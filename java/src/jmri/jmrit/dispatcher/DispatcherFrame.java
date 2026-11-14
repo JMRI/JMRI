@@ -184,6 +184,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         if (autoAllocate != null) {
             autoAllocate.setAbort();
         }
+        _powerOffHold.dispose();
     }
 
     /**
@@ -562,6 +563,9 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
     private boolean _SupportVSDecoder = false;
     private int _MinThrottleInterval = 100; //default time (in ms) between consecutive throttle commands
     private int _FullRampTime = 10000; //default time (in ms) for RAMP_FAST to go from 0% to 100%
+    private boolean _HoldTrainsWhilePowerOff = false;
+    private int _PowerResumeDelay = 5; // seconds after track power returns before held trains resume
+    private final PowerOffHold _powerOffHold = new PowerOffHold(this);
     private float maximumLineSpeed = 0.0f;
 
     // operational instance variables
@@ -3484,6 +3488,35 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
     protected void setFullRampTime(int set) {
         _FullRampTime = set;
+    }
+
+    /**
+     * @return true if automatic trains are stopped while track power is off,
+     *         and set running again when it comes back
+     */
+    protected boolean getHoldTrainsWhilePowerOff() {
+        return _HoldTrainsWhilePowerOff;
+    }
+
+    protected void setHoldTrainsWhilePowerOff(boolean set) {
+        _HoldTrainsWhilePowerOff = set;
+        jmri.util.ThreadingUtil.runOnLayout(() -> _powerOffHold.setEnabled(set));
+    }
+
+    /**
+     * @return seconds after track power comes back before held trains are set
+     *         running again
+     */
+    protected int getPowerResumeDelay() {
+        return _PowerResumeDelay;
+    }
+
+    protected void setPowerResumeDelay(int seconds) {
+        _PowerResumeDelay = Math.max(0, seconds);
+    }
+
+    protected PowerOffHold getPowerOffHold() {
+        return _powerOffHold;
     }
 
     protected boolean getHasOccupancyDetection() {
