@@ -478,10 +478,11 @@ public abstract class AbstractVariableLight
         int origState = mState;
         double origCurrent = mCurrentIntensity;
 
-        if (mCurrentIntensity >= getMaxIntensity()) {
+        // the value asked for, not the intensity it is at now
+        if (value >= getMaxIntensity()) {
             mState = ON;
             mCurrentIntensity = getMaxIntensity();
-        } else if (mCurrentIntensity <= getMinIntensity()) {
+        } else if (value <= getMinIntensity()) {
             mState = OFF;
             mCurrentIntensity = getMinIntensity();
         } else {
