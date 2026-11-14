@@ -1238,6 +1238,10 @@ public class RosterSpeedProfile {
 
     private long lastTimeTimerStarted = 0L;
 
+    // how far the steps of the current change have run behind their planned
+    // times, still to be made up by cutting later steps short
+    private long stepsLateMs = 0L;
+
     /**
      * reset everything back to default once the change has finished.
      */
@@ -1266,6 +1270,7 @@ public class RosterSpeedProfile {
         lastIssuedSpeedSetting = -1.0f;
         synchronized (this) {
             distanceTravelled = 0;
+            stepsLateMs = 0L;
             stepQueue = new LinkedList<>();
         }
         _throttle = null;
@@ -1796,21 +1801,32 @@ public class RosterSpeedProfile {
             finishChange();
             return;
         }
+        long now = System.nanoTime();
         if (stopTimer != null) {
-            //Reduce the distanceRemaining and calculate the distance travelling
+            // Reduce the distanceRemaining by the distance travelled in the
+            // step just finished. The step lasted from when its timer started
+            // until now: the timer runs on the GUI thread, so it can fire
+            // late when that thread is busy, and the train runs at the old
+            // speed for the extra time too.
+            long stepMs = (now - lastTimeTimerStarted) / 1_000_000L;
             float distanceTravelledThisStep = getDistanceTravelled(_throttle.getIsForward(),
-                    getEffectiveCurrentSpeedSetting(), ((float) (stopTimer.getDelay() / 1000.0)));
+                    getEffectiveCurrentSpeedSetting(), stepMs / 1000.0f);
             distanceTravelled = distanceTravelled + distanceTravelledThisStep;
             distanceRemaining = distanceRemaining - distanceTravelledThisStep;
+            // and catch up: later steps are cut short by as much as the steps
+            // so far have run late, so the schedule ends when it was planned to
+            stepsLateMs = Math.max(0L, stepsLateMs + stepMs - stopTimer.getDelay());
         }
         stepQueue.removeFirst();
         lastIssuedSpeedSetting = ss.getSpeedStep();
         _throttle.setSpeedSetting(lastIssuedSpeedSetting);
-        stopTimer = new javax.swing.Timer(ss.getDuration(), (java.awt.event.ActionEvent e) -> {
+        int duration = (int) Math.max(1L, ss.getDuration() - stepsLateMs);
+        stepsLateMs -= ss.getDuration() - duration;
+        stopTimer = new javax.swing.Timer(duration, (java.awt.event.ActionEvent e) -> {
             setNextStep();
         });
         stopTimer.setRepeats(false);
-        lastTimeTimerStarted = System.nanoTime();
+        lastTimeTimerStarted = now;
         stopTimer.start();
 
     }
