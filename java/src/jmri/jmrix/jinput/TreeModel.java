@@ -281,7 +281,10 @@ public final class TreeModel extends DefaultTreeModel {
 
         if (controllers().length == 0) {
             log.warn("No controllers found; tool is probably not working");
-            jmri.util.HelpUtil.displayHelpRef("package.jmri.jmrix.jinput.treemodel.TreeFrame");
+            // the help page says what to check; there is no screen to show it on when headless
+            if (!java.awt.GraphicsEnvironment.isHeadless()) {
+                jmri.util.HelpUtil.displayHelpRef("package.jmri.jmrix.jinput.treemodel.TreeFrame");
+            }
             return false;
         }
 

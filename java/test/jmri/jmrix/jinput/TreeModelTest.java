@@ -1,5 +1,8 @@
 package jmri.jmrix.jinput;
 
+import java.awt.GraphicsEnvironment;
+
+import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
 
@@ -33,6 +36,23 @@ public class TreeModelTest {
         }
         // then kill the thread
         TreeModel.instance().terminateThreads();
+    }
+
+    @Test
+    public void testNoHelpPageWhenHeadless() throws InterruptedException {
+        Assumptions.assumeTrue(GraphicsEnvironment.isHeadless(), "only when headless");
+        TreeModel model;
+        try {
+            model = TreeModel.instance();
+        } catch (Throwable e) {
+            Assumptions.abort("JInput is not available here: " + e);
+            return;
+        }
+        Assumptions.assumeFalse(model.loadSystem(), "only with no controllers");
+        // the help page says what to check, but there is no screen to show it on
+        Assertions.assertNull(JUnitAppender.checkForMessageStartingWith("unable to show help page"),
+            "no attempt to show the help page");
+        model.terminateThreads();
     }
 
     @BeforeEach
