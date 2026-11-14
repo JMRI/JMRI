@@ -133,6 +133,22 @@ public class KeepOffDispatcherTrackTest {
     }
 
     @Test
+    public void testKeepOffEntryExitRoutes() throws ReflectiveOperationException {
+        section.setState(Section.FREE);
+        BlockHolders.Source nx = track -> BlockHolders.isSameTrack(track, ob)
+                ? List.of(new BlockHolders.Holding("R1", BlockHolders.Kind.ENTRY_EXIT, "Entry/Exit route R1"))
+                : List.of();
+        InstanceManager.getDefault(BlockHolders.class).addSource(nx);
+        Warrant w = newWarrant("W5");
+        WarrantPreferences.getDefault().setKeepOffDispatcherTrack(true);
+        assertNull(stopCondition(w), "a route counts only with its own preference");
+        WarrantPreferences.getDefault().setKeepOffEntryExitRoutes(true);
+        assertNotNull(stopCondition(w), "stop before a block the route holds");
+        WarrantPreferences.getDefault().setKeepOffEntryExitRoutes(false);
+        InstanceManager.getDefault(BlockHolders.class).removeSource(nx);
+    }
+
+    @Test
     public void testPreferenceSavedOnlyWhenOn() {
         WarrantPreferences prefs = WarrantPreferences.getDefault();
         Element root = new Element("root");
@@ -143,13 +159,16 @@ public class KeepOffDispatcherTrackTest {
         assertNull(params.getChild(WarrantPreferences.KEEP_OFF_TRACK_AHEAD_OF_TRAINS), "not written when off");
         prefs.setKeepOffDispatcherTrack(true);
         prefs.setKeepOffTrackAheadOfTrains(true);
+        prefs.setKeepOffEntryExitRoutes(true);
         root = new Element("root");
         prefs.store(root);
         prefs.setKeepOffDispatcherTrack(false);
         prefs.setKeepOffTrackAheadOfTrains(false);
+        prefs.setKeepOffEntryExitRoutes(false);
         prefs.loadLayoutParams(root.getChild(WarrantPreferences.LAYOUT_PARAMS));
         assertTrue(prefs.getKeepOffDispatcherTrack(), "read back on");
         assertTrue(prefs.getKeepOffTrackAheadOfTrains(), "read back on");
+        assertTrue(prefs.getKeepOffEntryExitRoutes(), "read back on");
     }
 
     @BeforeEach
@@ -177,6 +196,7 @@ public class KeepOffDispatcherTrackTest {
         JUnitUtil.deregisterBlockManagerShutdownTask();
         WarrantPreferences.getDefault().setKeepOffDispatcherTrack(false);
         WarrantPreferences.getDefault().setKeepOffTrackAheadOfTrains(false);
+        WarrantPreferences.getDefault().setKeepOffEntryExitRoutes(false);
         InstanceManager.getDefault(jmri.implementation.TrainHoldsBlockAhead.class).stop();
         JUnitUtil.tearDown();
     }

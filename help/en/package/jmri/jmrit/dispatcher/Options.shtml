@@ -156,6 +156,15 @@
         </li>
 
         <li>
+          <a id="KeepOffEntryExitRoutes" name="KeepOffEntryExitRoutes"></a>
+          <p>Check <strong>Keep Off Entry/Exit Routes</strong> to stop Dispatcher allocating a
+          Section while an Entry/Exit route set with full interlocking holds the track of one of
+          its Blocks, as for a train driven by hand along a route set from a panel. With Auto
+          Allocate the request is tried again as the route clears. Unchecked, the default,
+          Dispatcher doesn't look at Entry/Exit routes.</p>
+        </li>
+
+        <li>
           <p>Check <strong>Trust Known State of Turnouts?</strong> to suppress sending of turnout
           commands if the known state already matches the desired state. This can be used where
           reliable turnout feedback is in place.</p>

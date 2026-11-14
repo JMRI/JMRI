@@ -2183,7 +2183,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             log.debug("{}: section [{}] is not free", at.getTrainName(), s.getDisplayName(USERSYS));
             return null;
         }
-        if (_KeepOffWarrantTrack || _KeepOffTrackAheadOfTrains) {
+        if (_KeepOffWarrantTrack || _KeepOffTrackAheadOfTrains || _KeepOffEntryExitRoutes) {
             jmri.BlockHolders.Holding other = getOtherHolding(s);
             if (other != null) {
                 log.debug("{}: section [{}] not allocated: held by {}", at.getTrainName(),
@@ -3485,6 +3485,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
     private boolean _KeepOffWarrantTrack = false;
     private boolean _KeepOffTrackAheadOfTrains = false;
+    private boolean _KeepOffEntryExitRoutes = false;
     // looks again at waiting requests when another system lets go of track
     private final jmri.BlockHolders.Source _holdersSource = new jmri.BlockHolders.Source() {
         @Override
@@ -3494,7 +3495,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
         @Override
         public void released(Block track) {
-            if ((_KeepOffWarrantTrack || _KeepOffTrackAheadOfTrains) && _AutoAllocate) {
+            if ((_KeepOffWarrantTrack || _KeepOffTrackAheadOfTrains || _KeepOffEntryExitRoutes) && _AutoAllocate) {
                 queueScanOfAllocationRequests();
             }
         }
@@ -3513,7 +3514,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         jmri.BlockHolders holders = InstanceManager.getDefault(jmri.BlockHolders.class);
         if (set) {
             holders.addSource(_holdersSource);
-        } else if (!_KeepOffTrackAheadOfTrains) {
+        } else if (!_KeepOffTrackAheadOfTrains && !_KeepOffEntryExitRoutes) {
             holders.removeSource(_holdersSource);
         }
     }
@@ -3542,11 +3543,31 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         switch (h.getKind()) {
             case WARRANT:
                 return _KeepOffWarrantTrack;
+            case ENTRY_EXIT:
+                return _KeepOffEntryExitRoutes;
             case MOVING_TRAIN:
                 return _KeepOffTrackAheadOfTrains && !(h.getHolder() instanceof jmri.TrainRecord
                         && isOwnTrain((jmri.TrainRecord) h.getHolder()));
             default:
                 return false;
+        }
+    }
+
+    /**
+     * @return true if a Section is not allocated while an Entry/Exit route
+     *         holds the track of one of its Blocks
+     */
+    protected boolean getKeepOffEntryExitRoutes() {
+        return _KeepOffEntryExitRoutes;
+    }
+
+    protected void setKeepOffEntryExitRoutes(boolean set) {
+        _KeepOffEntryExitRoutes = set;
+        jmri.BlockHolders holders = InstanceManager.getDefault(jmri.BlockHolders.class);
+        if (set) {
+            holders.addSource(_holdersSource);
+        } else if (!_KeepOffWarrantTrack && !_KeepOffTrackAheadOfTrains) {
+            holders.removeSource(_holdersSource);
         }
     }
 
@@ -3573,7 +3594,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         if (set) {
             InstanceManager.getDefault(jmri.implementation.TrainHoldsBlockAhead.class).start();
             holders.addSource(_holdersSource);
-        } else if (!_KeepOffWarrantTrack) {
+        } else if (!_KeepOffWarrantTrack && !_KeepOffEntryExitRoutes) {
             holders.removeSource(_holdersSource);
         }
     }

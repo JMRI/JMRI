@@ -286,6 +286,10 @@
         warrant's own train. Unchecked, the default, warrants don't look at other trains'
         movements.</li>
 
+        <li id="keepOffEntryExitRoutes"><strong>Keep off Entry/Exit routes</strong> - with it
+        checked, a warrant stops before a block whose track an Entry/Exit route holds, and goes on
+        as the route clears. Unchecked, the default, warrants don't look at Entry/Exit routes.</li>
+
         <li><strong>Ramp Step time increment</strong> and <strong>Ramp Step Throttle
         Increment</strong> regulate the smoothness and prototypical look of speed changes.<br>
         For locos with no momentum, short times and smaller throttle increments make smoother

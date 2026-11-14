@@ -93,6 +93,21 @@ public class DispatcherKeepOffWarrantTrackTest {
     }
 
     @Test
+    public void testKeepOffEntryExitRoutes() {
+        Block blk = section.getBlockList().get(0);
+        jmri.BlockHolders.Source nx = track -> track == blk
+                ? java.util.List.of(new jmri.BlockHolders.Holding("R1", jmri.BlockHolders.Kind.ENTRY_EXIT, "Entry/Exit route R1"))
+                : java.util.List.of();
+        InstanceManager.getDefault(jmri.BlockHolders.class).addSource(nx);
+        d.setKeepOffWarrantTrack(true);
+        assertNull(d.getOtherHolding(section), "a route counts only with its own option");
+        d.setKeepOffEntryExitRoutes(true);
+        assertEquals("Entry/Exit route R1", d.getOtherHolding(section).getDescription());
+        d.setKeepOffEntryExitRoutes(false);
+        InstanceManager.getDefault(jmri.BlockHolders.class).removeSource(nx);
+    }
+
+    @Test
     public void testOwnSectionsAreNotOtherHoldings() {
         Section other = InstanceManager.getDefault(SectionManager.class).createNewSection("Other");
         other.addBlock(section.getBlockList().get(0));
@@ -115,12 +130,15 @@ public class DispatcherKeepOffWarrantTrackTest {
             d.setKeepOffWarrantTrack(true);
             options.writeDispatcherOptions(d);
             d.setKeepOffTrackAheadOfTrains(true);
+            d.setKeepOffEntryExitRoutes(true);
             options.writeDispatcherOptions(d);
+            d.setKeepOffEntryExitRoutes(false);
             d.setKeepOffWarrantTrack(false);
             d.setKeepOffTrackAheadOfTrains(false);
             options.readDispatcherOptions(d);
             assertTrue(d.getKeepOffWarrantTrack(), "read back on");
             assertTrue(d.getKeepOffTrackAheadOfTrains(), "read back on");
+            assertTrue(d.getKeepOffEntryExitRoutes(), "read back on");
         } finally {
             OptionsFile.setDefaultFileName("java/test/jmri/jmrit/dispatcher/dispatcheroptions.xml");
         }
