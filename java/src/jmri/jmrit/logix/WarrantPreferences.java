@@ -60,6 +60,7 @@ public class WarrantPreferences extends AbstractPreferencesManager {
     public static final String PROMPT   = "PROMPT";
     public static final String MERGE_ALL = "MERGE_ALL";
     public static final String TRACE = "Trace";
+    public static final String MOMENTUM_BY_DECODER = "MomentumByDecoder"; // NOI18N
     public static final String SPEED_ASSISTANCE = "SpeedAssistance";
 
     private String _fileName;
@@ -78,6 +79,7 @@ public class WarrantPreferences extends AbstractPreferencesManager {
     private Shutdown _shutdown = Shutdown.PROMPT;     // choice for handling session RosterSpeedProfiles
 
     private boolean _trace = false;         // trace warrant activity to log.info on the console
+    private boolean _momentumByDecoder = false; // CV3 and CV4 in the decoder maker's units
     private float _slowSpeedAssistance = 0.02f;
 
     /**
@@ -158,6 +160,10 @@ public class WarrantPreferences extends AbstractPreferencesManager {
         Element trace = layoutParm.getChild(TRACE);
         if (trace != null) {
             _trace = "true".equals(trace.getText());
+        }
+        Element momentumByDecoder = layoutParm.getChild(MOMENTUM_BY_DECODER);
+        if (momentumByDecoder != null) {
+            _momentumByDecoder = "true".equals(momentumByDecoder.getText());
         }
         Element speedAssistance = layoutParm.getChild(SPEED_ASSISTANCE);
         if (speedAssistance != null) {
@@ -336,6 +342,12 @@ public class WarrantPreferences extends AbstractPreferencesManager {
             tracePref.setText(_trace ? "true" : "false");
             prefs.addContent(tracePref);
 
+            if (_momentumByDecoder) {
+                Element momentumPref = new Element(MOMENTUM_BY_DECODER);
+                momentumPref.setText("true");
+                prefs.addContent(momentumPref);
+            }
+
             Element speedAssistancePref = new Element(SPEED_ASSISTANCE);
             speedAssistancePref.setText(String.valueOf(_slowSpeedAssistance));
             prefs.addContent(speedAssistancePref);
@@ -440,6 +452,28 @@ public class WarrantPreferences extends AbstractPreferencesManager {
 
     void setTrace(boolean t) {
         _trace = t;
+    }
+
+    /**
+     * Whether warrants read a decoder's momentum CVs, CV3 and CV4, in the
+     * decoder maker's units where they differ from NMRA S-9.2.2's, as ESU's
+     * do. Only for a warrant driving its roster entry's own address.
+     *
+     * @return true to use the maker's units; false, the default, for NMRA
+     *         S-9.2.2's units for every decoder
+     */
+    public boolean getMomentumByDecoder() {
+        return _momentumByDecoder;
+    }
+
+    /**
+     * Set whether warrants read a decoder's momentum CVs in the decoder
+     * maker's units.
+     *
+     * @param set true to use the maker's units, false for NMRA S-9.2.2's
+     */
+    public void setMomentumByDecoder(boolean set) {
+        _momentumByDecoder = set;
     }
 
     float getSpeedAssistance() {
