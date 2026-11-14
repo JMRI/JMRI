@@ -3561,8 +3561,9 @@ public class AutoActiveTrain implements ThrottleListener {
                 return false;
             }
             boolean forward = getIsForward();
-            float deceleration = profile.getBrakingDeceleration(forward);
             float speed = profile.getSpeed(throttle.getSpeedSetting(), forward);
+            // at this speed, where the braking test ran at more than one
+            float deceleration = profile.getBrakingDeceleration(forward, speed);
             float decoderStop = profile.getDecoderStopDistance(forward);
             if (!toMinimum && decoderStop > 0.0f && speed > 0.0f) {
                 // the decoder stops in a set distance whatever its speed: keep

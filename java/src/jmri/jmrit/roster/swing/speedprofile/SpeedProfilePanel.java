@@ -1614,12 +1614,14 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
     static void keepBraking(RosterSpeedProfile sp, BrakingFit forward, BrakingFit reverse) {
         if (forward != null) {
             sp.setBrakingDeceleration(true, forward.decelerationMms2);
+            sp.setBrakingBySpeed(true, forward.bySpeed);
             if (forward.delayFitted) {
                 sp.setOverRunTimeForward(forward.delaySec * 1000.0f);
             }
         }
         if (reverse != null) {
             sp.setBrakingDeceleration(false, reverse.decelerationMms2);
+            sp.setBrakingBySpeed(false, reverse.bySpeed);
             if (reverse.delayFitted) {
                 sp.setOverRunTimeReverse(reverse.delaySec * 1000.0f);
             }

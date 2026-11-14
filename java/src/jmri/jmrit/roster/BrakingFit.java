@@ -3,6 +3,8 @@ package jmri.jmrit.roster;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.SortedMap;
+import java.util.TreeMap;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
@@ -65,13 +67,25 @@ public final class BrakingFit {
     public final float rmsErrorMm;
     /** The number of runs used. */
     public final int runsUsed;
+    /**
+     * The deceleration found at each speed run at, mm/s/s by speed in mm/s,
+     * with the same delay; empty if the runs were at one speed. A decoder
+     * with variable momentum slows at different rates at different speeds.
+     */
+    public final SortedMap<Float, Float> bySpeed;
 
     private BrakingFit(float decelerationMms2, float delaySec, boolean delayFitted, float rmsErrorMm, int runsUsed) {
+        this(decelerationMms2, delaySec, delayFitted, rmsErrorMm, runsUsed, new TreeMap<>());
+    }
+
+    private BrakingFit(float decelerationMms2, float delaySec, boolean delayFitted, float rmsErrorMm, int runsUsed,
+            SortedMap<Float, Float> bySpeed) {
         this.decelerationMms2 = decelerationMms2;
         this.delaySec = delaySec;
         this.delayFitted = delayFitted;
         this.rmsErrorMm = rmsErrorMm;
         this.runsUsed = runsUsed;
+        this.bySpeed = Collections.unmodifiableSortedMap(bySpeed);
     }
 
     // speeds closer than this are taken to be the same, mm/s
@@ -113,7 +127,37 @@ public final class BrakingFit {
                 best = f;
             }
         }
-        return best;
+        if (best == null) {
+            return null;
+        }
+        return new BrakingFit(best.decelerationMms2, best.delaySec, true, best.rmsErrorMm, best.runsUsed,
+                bySpeed(used, best.delaySec));
+    }
+
+    /**
+     * The deceleration at each speed run at, with the delay found for all.
+     */
+    private static SortedMap<Float, Float> bySpeed(List<Run> runs, float delay) {
+        List<Run> sorted = new ArrayList<>(runs);
+        sorted.sort((a, b) -> Float.compare(a.speedMms, b.speedMms));
+        SortedMap<Float, Float> result = new TreeMap<>();
+        int i = 0;
+        while (i < sorted.size()) {
+            List<Run> group = new ArrayList<>();
+            float first = sorted.get(i).speedMms;
+            while (i < sorted.size() && sorted.get(i).speedMms - first < SAME_SPEED) {
+                group.add(sorted.get(i++));
+            }
+            BrakingFit f = fitFor(group, delay, true);
+            if (f != null) {
+                float speed = 0.0f;
+                for (Run r : group) {
+                    speed += r.speedMms;
+                }
+                result.put(speed / group.size(), f.decelerationMms2);
+            }
+        }
+        return result.size() > 1 ? result : new TreeMap<>();
     }
 
     /**

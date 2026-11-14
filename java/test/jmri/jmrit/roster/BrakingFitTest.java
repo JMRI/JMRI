@@ -55,6 +55,57 @@ public class BrakingFitTest {
     }
 
     @Test
+    public void testDecelerationBySpeed() {
+        // a decoder that slows harder from higher speeds, with one delay
+        List<BrakingFit.Run> runs = new ArrayList<>();
+        runs.add(new BrakingFit.Run(250.0f, LENGTH, time(250.0f, 100.0f, 0.2f)));
+        runs.add(new BrakingFit.Run(250.0f, LENGTH, time(250.0f, 100.0f, 0.2f)));
+        runs.add(new BrakingFit.Run(450.0f, LENGTH, time(450.0f, 200.0f, 0.2f)));
+        runs.add(new BrakingFit.Run(450.0f, LENGTH, time(450.0f, 200.0f, 0.2f)));
+        BrakingFit fit = BrakingFit.fit(runs, 0.0f);
+        assertNotNull(fit);
+        assertEquals(2, fit.bySpeed.size(), "one for each speed");
+        float slow = fit.bySpeed.get(fit.bySpeed.firstKey());
+        float fast = fit.bySpeed.get(fit.bySpeed.lastKey());
+        // the one delay found for both takes up some of the difference, so
+        // only the order is certain
+        assertTrue(fast > slow, "harder from the higher speed: " + slow + ", " + fast);
+
+        RosterEntry re = new RosterEntry();
+        re.setId("bySpeed");
+        RosterSpeedProfile sp = new RosterSpeedProfile(re);
+        sp.setBrakingDeceleration(true, fit.decelerationMms2);
+        sp.setBrakingBySpeed(true, java.util.Map.of(250.0f, 100.0f, 450.0f, 200.0f));
+        assertEquals(150.0f, sp.getBrakingDeceleration(true, 350.0f), 0.01f, "between them");
+        assertEquals(100.0f, sp.getBrakingDeceleration(true, 100.0f), 0.01f, "below the lowest");
+        assertEquals(200.0f, sp.getBrakingDeceleration(true, 600.0f), 0.01f, "above the highest");
+        assertEquals(0.0f, sp.getBrakingDeceleration(false, 350.0f), 0.01f, "reverse not measured");
+
+        sp.setSpeed(500, 100.0f, 90.0f);
+        Element e = new Element("locomotive");
+        sp.store(e);
+        RosterSpeedProfile loaded = new RosterSpeedProfile(re);
+        loaded.load(e.getChild("speedprofile"));
+        assertEquals(150.0f, loaded.getBrakingDeceleration(true, 350.0f), 0.01f, "kept with the profile");
+    }
+
+    @Test
+    public void testOneSpeedHasNoDecelerationBySpeed() {
+        List<BrakingFit.Run> runs = new ArrayList<>();
+        runs.add(new BrakingFit.Run(250.0f, LENGTH, time(250.0f, 120.0f, 0.25f)));
+        BrakingFit fit = BrakingFit.fit(runs, 0.25f);
+        assertNotNull(fit);
+        assertTrue(fit.bySpeed.isEmpty());
+        RosterSpeedProfile sp = new RosterSpeedProfile(new RosterEntry());
+        sp.setBrakingDeceleration(true, 120.0f);
+        assertEquals(120.0f, sp.getBrakingDeceleration(true, 350.0f), 0.01f, "the single figure");
+        Element e = new Element("locomotive");
+        sp.setSpeed(500, 100.0f, 90.0f);
+        sp.store(e);
+        assertNull(e.getChild("speedprofile").getChild("brakingBySpeed"), "stored as before");
+    }
+
+    @Test
     public void testOneSpeedUsesTheDelayGiven() {
         List<BrakingFit.Run> runs = new ArrayList<>();
         runs.add(new BrakingFit.Run(250.0f, LENGTH, time(250.0f, 120.0f, 0.25f)));

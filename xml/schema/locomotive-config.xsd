@@ -295,6 +295,19 @@
             </xs:sequence>
           </xs:complexType>
         </xs:element>
+        <xs:element name="brakingBySpeed" minOccurs="0" maxOccurs="1" >
+          <xs:annotation>
+            <xs:documentation>
+              Deceleration measured by the braking test at each speed it ran at, mm/s/s by speed in mm/s.
+            </xs:documentation>
+          </xs:annotation>
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="forward" type="BrakingPointsType"/>
+              <xs:element name="reverse" type="BrakingPointsType"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
         <xs:element name="startDelay" minOccurs="0" maxOccurs="1" >
           <xs:annotation>
             <xs:documentation>
@@ -322,6 +335,17 @@
             </xs:sequence>
           </xs:complexType>
         </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="BrakingPointsType">
+    <xs:sequence>
+      <xs:element name="point" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="speed" type="xs:decimal" use="required"/>
+          <xs:attribute name="deceleration" type="xs:decimal" use="required"/>
+        </xs:complexType>
+      </xs:element>
     </xs:sequence>
   </xs:complexType>
 

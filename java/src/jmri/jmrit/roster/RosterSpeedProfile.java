@@ -1,10 +1,13 @@
 package jmri.jmrit.roster;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Map.Entry;
+import java.util.SortedMap;
 import java.util.TreeMap;
 
 import javax.annotation.CheckForNull;
@@ -37,6 +40,9 @@ public class RosterSpeedProfile {
     // braking deceleration measured by the braking test, mm/s/s; 0 if not measured
     private float brakingForward = 0.0f;
     private float brakingReverse = 0.0f;
+    // braking deceleration at each speed the braking test ran at, mm/s/s by mm/s; empty if not measured
+    private TreeMap<Float, Float> brakingBySpeedForward = new TreeMap<>();
+    private TreeMap<Float, Float> brakingBySpeedReverse = new TreeMap<>();
     // time from being told to move, from rest, to moving, ms; 0 if not set
     private float startDelayForward = 0.0f;
     private float startDelayReverse = 0.0f;
@@ -64,6 +70,8 @@ public class RosterSpeedProfile {
         overRunTimeForward = pProfile.overRunTimeForward;
         brakingForward = pProfile.brakingForward;
         brakingReverse = pProfile.brakingReverse;
+        brakingBySpeedForward = new TreeMap<>(pProfile.brakingBySpeedForward);
+        brakingBySpeedReverse = new TreeMap<>(pProfile.brakingBySpeedReverse);
         startDelayForward = pProfile.startDelayForward;
         startDelayReverse = pProfile.startDelayReverse;
         decoderStopForward = pProfile.decoderStopForward;
@@ -100,6 +108,67 @@ public class RosterSpeedProfile {
 
     public void setOverRunTimeReverse(float dt) {
         overRunTimeReverse = dt;
+    }
+
+    /**
+     * Get the braking deceleration at a speed: interpolated between the
+     * speeds the braking test ran at, where it ran at more than one, so that
+     * a decoder whose momentum varies with speed is allowed for; otherwise
+     * the single figure of {@link #getBrakingDeceleration(boolean)}.
+     *
+     * @param forward  true for forward, false for reverse
+     * @param speedMms the speed, mm/s
+     * @return the deceleration in mm/s/s, or 0 if not measured
+     */
+    public float getBrakingDeceleration(boolean forward, float speedMms) {
+        TreeMap<Float, Float> map = forward ? brakingBySpeedForward : brakingBySpeedReverse;
+        if (map.size() < 2) {
+            return getBrakingDeceleration(forward);
+        }
+        Map.Entry<Float, Float> below = map.floorEntry(speedMms);
+        Map.Entry<Float, Float> above = map.ceilingEntry(speedMms);
+        if (below == null) {
+            return above.getValue();
+        }
+        if (above == null || above.getKey().equals(below.getKey())) {
+            return below.getValue();
+        }
+        float f = (speedMms - below.getKey()) / (above.getKey() - below.getKey());
+        return below.getValue() + f * (above.getValue() - below.getValue());
+    }
+
+    /**
+     * Get the braking deceleration measured at each speed.
+     *
+     * @param forward true for forward, false for reverse
+     * @return mm/s/s by speed in mm/s; empty if not measured at more than one
+     *         speed
+     */
+    public SortedMap<Float, Float> getBrakingBySpeed(boolean forward) {
+        return Collections.unmodifiableSortedMap(forward ? brakingBySpeedForward : brakingBySpeedReverse);
+    }
+
+    /**
+     * Set the braking deceleration measured at each speed. It is kept with
+     * the profile.
+     *
+     * @param forward true for forward
+     * @param bySpeed mm/s/s by speed in mm/s; fewer than two speeds clears it
+     */
+    public void setBrakingBySpeed(boolean forward, Map<Float, Float> bySpeed) {
+        TreeMap<Float, Float> map = new TreeMap<>();
+        if (bySpeed != null && bySpeed.size() > 1) {
+            bySpeed.forEach((s, a) -> {
+                if (s > 0.0f && a > 0.0f) {
+                    map.put(s, a);
+                }
+            });
+        }
+        if (forward) {
+            brakingBySpeedForward = map.size() > 1 ? map : new TreeMap<>();
+        } else {
+            brakingBySpeedReverse = map.size() > 1 ? map : new TreeMap<>();
+        }
     }
 
     /**
@@ -1797,6 +1866,12 @@ public class RosterSpeedProfile {
             b.addContent(new Element("reverse").addContent(Float.toString(brakingReverse)));
             d.addContent(b);
         }
+        if (!brakingBySpeedForward.isEmpty() || !brakingBySpeedReverse.isEmpty()) {
+            Element bs = new Element("brakingBySpeed");
+            bs.addContent(brakingPoints("forward", brakingBySpeedForward));
+            bs.addContent(brakingPoints("reverse", brakingBySpeedReverse));
+            d.addContent(bs);
+        }
         // only when set, so that profiles without one are stored as before
         if (startDelayForward > 0.0f || startDelayReverse > 0.0f) {
             Element sd = new Element("startDelay");
@@ -1813,6 +1888,24 @@ public class RosterSpeedProfile {
         e.addContent(d);
     }
 
+    private static Element brakingPoints(String name, SortedMap<Float, Float> map) {
+        Element el = new Element(name);
+        map.forEach((s, a) -> el.addContent(new Element("point")
+                .setAttribute("speed", Float.toString(s))
+                .setAttribute("deceleration", Float.toString(a))));
+        return el;
+    }
+
+    private static Map<Float, Float> readBrakingPoints(Element el) {
+        Map<Float, Float> map = new TreeMap<>();
+        if (el != null) {
+            for (Element p : el.getChildren("point")) {
+                map.put(Float.valueOf(p.getAttributeValue("speed")), Float.valueOf(p.getAttributeValue("deceleration")));
+            }
+        }
+        return map;
+    }
+
     public void load(Element e) {
         Element braking = e.getChild("braking");
         if (braking != null && braking.getChildText("forward") != null && braking.getChildText("reverse") != null) {
@@ -1821,6 +1914,15 @@ public class RosterSpeedProfile {
                 setBrakingDeceleration(false, Float.parseFloat(braking.getChildText("reverse")));
             } catch (NumberFormatException ex) {
                 log.error("Braking not loaded for {}", _re == null ? "" : _re.getId());
+            }
+        }
+        Element brakingBySpeed = e.getChild("brakingBySpeed");
+        if (brakingBySpeed != null) {
+            try {
+                setBrakingBySpeed(true, readBrakingPoints(brakingBySpeed.getChild("forward")));
+                setBrakingBySpeed(false, readBrakingPoints(brakingBySpeed.getChild("reverse")));
+            } catch (NumberFormatException ex) {
+                log.error("Braking by speed not loaded for {}", _re == null ? "" : _re.getId());
             }
         }
         Element startDelay = e.getChild("startDelay");

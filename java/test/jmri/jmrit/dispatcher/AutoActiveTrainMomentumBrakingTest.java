@@ -107,6 +107,17 @@ public class AutoActiveTrainMomentumBrakingTest {
     }
 
     @Test
+    public void testBrakesAtTheDecelerationForItsSpeed() {
+        aat.setMomentumBraking(true);
+        // 250 mm/s: by speed 2000 mm/s/s, 15.625 mm to stop: 50 mm at speed first, 200 ms
+        Mockito.when(profile.getBrakingDeceleration(ArgumentMatchers.eq(true), ArgumentMatchers.eq(250.0f)))
+                .thenReturn(2000.0f);
+        engineer.slowOverDistance(65.625f, false);
+        assertEquals(0.5f, throttle.getSpeedSetting(), 0.0001f, "keeps speed");
+        JUnitUtil.waitFor(() -> throttle.getSpeedSetting() == 0.0f, "told to stop");
+    }
+
+    @Test
     public void testSlowsToTheMinimumAtTheBrakePoint() {
         aat.setMomentumBraking(true);
         // 0.2 is 100 mm/s: (250^2 - 100^2) / 2000 = 26.25 mm
@@ -169,6 +180,9 @@ public class AutoActiveTrainMomentumBrakingTest {
         Mockito.when(profile.getSpeed(ArgumentMatchers.anyFloat(), ArgumentMatchers.anyBoolean()))
                 .thenAnswer(i -> ((Float) i.getArgument(0)) * 500.0f);
         Mockito.when(profile.getBrakingDeceleration(ArgumentMatchers.anyBoolean())).thenReturn(1000.0f);
+        // by speed: as the single figure, as for a braking test at one speed
+        Mockito.when(profile.getBrakingDeceleration(ArgumentMatchers.anyBoolean(), ArgumentMatchers.anyFloat()))
+                .thenAnswer(i -> profile.getBrakingDeceleration((Boolean) i.getArgument(0)));
         re.setSpeedProfile(profile);
         setField("re", re);
         setField("_dispatcher", dispatcher);
