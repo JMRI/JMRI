@@ -483,6 +483,16 @@
           stepped speeds and run on.</p>
         </li>
 
+        <li id="reckoninblock">
+          <p><span class="since">since 5.19.1</span><strong>Reckon Position in Block</strong>, off
+          unless checked: the train reckons how far its front is into its Block from its speed
+          profile, from when it entered the Block. When it stops by distance, it starts from there.
+          Without it, the front of the train is taken to be at the start of its Block, so a train
+          that stopped part way along a Block and then has to stop again in the same Section stops
+          short. The reckoning starts again each time the front enters a Block, and is not used
+          after the train reverses, until it enters the next Block.</p>
+        </li>
+
         <li>
           <p><span class="since">since 5.15.4</span>
           If <strong>Physics</strong> based ramping has been selected the options in the blue box

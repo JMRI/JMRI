@@ -382,6 +382,7 @@ public class TrainInfoFile extends jmri.jmrit.XmlFile {
                         }
                     }
                     tInfo.setMomentumBraking("yes".equals(traininfo.getAttributeValue("momentumbraking")));
+                    tInfo.setReckonInBlock("yes".equals(traininfo.getAttributeValue("reckoninblock")));
                     if (traininfo.getAttribute("stopbyspeedprofile") != null) {
                         tInfo.setStopBySpeedProfile(false);
                         if (traininfo.getAttribute("stopbyspeedprofile").getValue().equals("yes")) {
@@ -711,6 +712,9 @@ public class TrainInfoFile extends jmri.jmrit.XmlFile {
         if (tf.getMomentumBraking()) {
             // only when chosen, so that other trains are written as before
             traininfo.setAttribute("momentumbraking", "yes");
+        }
+        if (tf.getReckonInBlock()) {
+            traininfo.setAttribute("reckoninblock", "yes");
         }
         traininfo.setAttribute("stopbyspeedprofileadjust", Float.toString(tf.getStopBySpeedProfileAdjust()));
         traininfo.setAttribute("usestopsensor", (tf.getUseStopSensor() ? "yes" : "no"));

@@ -414,6 +414,24 @@ public class TrainInfo {
 
     private boolean momentumBraking = false;
 
+    /**
+     * @param b true to reckon how far the head is into its Block, so that a
+     *          train stopped part way along a Block starts from there when it
+     *          next stops by distance
+     */
+    public void setReckonInBlock(boolean b) {
+        reckonInBlock = b;
+    }
+
+    /**
+     * @return true to reckon how far the head is into its Block
+     */
+    public boolean getReckonInBlock() {
+        return reckonInBlock;
+    }
+
+    private boolean reckonInBlock = false;
+
     public void setStopBySpeedProfile(boolean b) {
         stopBySpeedProfile = b;
     }

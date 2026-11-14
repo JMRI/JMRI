@@ -419,6 +419,55 @@ public class AutoActiveTrain implements ThrottleListener {
 
     private boolean _momentumBraking = false;
 
+    /**
+     * Reckon how far the head is into its Block from the train's speed, so
+     * that a train stopped part way along a Block starts from there when it
+     * next stops by distance. Off by default, when the head is taken to be at
+     * the start of its Block. Used only with a speed profile for the
+     * direction of travel.
+     *
+     * @param on true to reckon
+     */
+    public void setReckonInBlock(boolean on) {
+        _reckonInBlock = on;
+    }
+
+    public boolean getReckonInBlock() {
+        return _reckonInBlock;
+    }
+
+    private boolean _reckonInBlock = false;
+    private HeadReckoner _headReckoner = null;
+
+    /**
+     * The head has entered a Block: reckon from its start, if reckoning.
+     */
+    private void reckonFromBlockStart(Block b) {
+        if (!_reckonInBlock || re == null || re.getSpeedProfile() == null || _throttle == null) {
+            return;
+        }
+        if (_headReckoner == null) {
+            RosterSpeedProfile profile = re.getSpeedProfile();
+            DccThrottle throttle = _throttle;
+            _headReckoner = new HeadReckoner(() -> {
+                boolean forward = throttle.getIsForward();
+                boolean known = forward ? profile.hasForwardSpeeds() : profile.hasReverseSpeeds();
+                return known ? profile.getSpeed(throttle.getSpeedSetting(), forward) : 0.0;
+            }, System::nanoTime);
+            _headReckoner.start();
+        }
+        _headReckoner.headEntered(b, _throttle.getIsForward());
+    }
+
+    /**
+     * @return how far the head is reckoned to be into its Block, mm; 0 if not
+     *         reckoning
+     */
+    private float reckonedIntoCurrentBlock() {
+        HeadReckoner r = _headReckoner;
+        return (r == null || _throttle == null) ? 0.0f : r.mmInto(_currentBlock, _throttle.getIsForward());
+    }
+
     public void setStopBySpeedProfile(boolean tf) {
         _stopBySpeedProfile = tf;
     }
@@ -874,6 +923,7 @@ public class AutoActiveTrain implements ThrottleListener {
             if (b == _nextBlock || _nextBlock == null) {
                 _activeTrain.setCurrentBlock(_currentBlock, b);
                 _currentBlock = b;
+                reckonFromBlockStart(b);
                 if (_backstop != null) {
                     _backstop.headEntered(b);
                 }
@@ -2026,6 +2076,8 @@ public class AutoActiveTrain implements ThrottleListener {
         // the head is taken to be at the start of the Block it is in
         float covered = (_currentBlock == null) ? 0.0f
                 : Math.max(0.0f, sectionLength - _currentAllocatedSection.getLengthRemaining(_currentBlock));
+        // or, where reckoning, part way along it
+        covered += reckonedIntoCurrentBlock();
         float remainingMm = Math.max(0.0f, distanceMm - covered);
         log.debug("{}: stop by distance {}mm, {}mm still to go, then {}", _activeTrain.getTrainName(),
                 distanceMm, remainingMm, stopSensor == null ? "stop" : "stop at sensor " + stopSensor.getDisplayName(USERSYS));
@@ -2927,6 +2979,11 @@ public class AutoActiveTrain implements ThrottleListener {
         waitForHornsOff();
         // a terminated train has no stop tasks left to run, nor a stop to wait for
         _waitForTrainToStop = null;
+        HeadReckoner reckoner = _headReckoner;
+        _headReckoner = null;
+        if (reckoner != null) {
+            reckoner.dispose();
+        }
         synchronized (this) {
             cancelStoppingBySensor();
         }
