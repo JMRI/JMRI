@@ -78,6 +78,7 @@ public class WarrantPreferencesPanel extends JPanel implements PreferencesPanel,
         leftPanel.add(layoutScalePanel());
         leftPanel.add(searchDepthPanel(true));
         leftPanel.add(keepOffDispatcherTrackPanel());
+        leftPanel.add(keepOffTrackAheadOfTrainsPanel());
         _timeIncre = new JSpinner(new SpinnerNumberModel(750, 200, 10000, 1));
         leftPanel.add(timeIncrementPanel(true, _timeIncre));
         _rampIncre = new JTextField(6);
@@ -236,6 +237,17 @@ public class WarrantPreferencesPanel extends JPanel implements PreferencesPanel,
 
     private final javax.swing.JCheckBox _keepOffDispatcherTrackBox =
             new javax.swing.JCheckBox(Bundle.getMessage("KeepOffDispatcherTrack"));
+
+    private final javax.swing.JCheckBox _keepOffTrackAheadOfTrainsBox =
+            new javax.swing.JCheckBox(Bundle.getMessage("KeepOffTrackAheadOfTrains"));
+
+    private JPanel keepOffTrackAheadOfTrainsPanel() {
+        _keepOffTrackAheadOfTrainsBox.setSelected(WarrantPreferences.getDefault().getKeepOffTrackAheadOfTrains());
+        _keepOffTrackAheadOfTrainsBox.setToolTipText(Bundle.getMessage("ToolTipKeepOffTrackAheadOfTrains"));
+        JPanel p = new JPanel();
+        p.add(_keepOffTrackAheadOfTrainsBox);
+        return p;
+    }
 
     private JPanel keepOffDispatcherTrackPanel() {
         _keepOffDispatcherTrackBox.setSelected(WarrantPreferences.getDefault().getKeepOffDispatcherTrack());
@@ -550,6 +562,11 @@ public class WarrantPreferencesPanel extends JPanel implements PreferencesPanel,
         int depth = (Integer) _searchDepth.getValue();
         if (preferences.getSearchDepth() != depth) {
             preferences.setSearchDepth(depth);
+            _isDirty = true;
+        }
+
+        if (preferences.getKeepOffTrackAheadOfTrains() != _keepOffTrackAheadOfTrainsBox.isSelected()) {
+            preferences.setKeepOffTrackAheadOfTrains(_keepOffTrackAheadOfTrainsBox.isSelected());
             _isDirty = true;
         }
 

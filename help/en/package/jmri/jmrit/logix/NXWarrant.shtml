@@ -278,6 +278,14 @@
         Warrants</strong>, so the two never take the same track. Unchecked, the default, warrants
         don't look at Dispatcher's Sections.</li>
 
+        <li id="keepOffTrackAheadOfTrains"><strong>Keep off track ahead of moving trains</strong> -
+        with it checked, a warrant stops before a block that another moving train, such as one
+        driven by hand, is about to enter, and goes on when that train stops or moves on. The train
+        is known from its train record, as for Dispatcher's option <strong>Keep Off Track Ahead of
+        Moving Trains</strong>; a record with the warrant's train name or roster entry is the
+        warrant's own train. Unchecked, the default, warrants don't look at other trains'
+        movements.</li>
+
         <li><strong>Ramp Step time increment</strong> and <strong>Ramp Step Throttle
         Increment</strong> regulate the smoothness and prototypical look of speed changes.<br>
         For locos with no momentum, short times and smaller throttle increments make smoother

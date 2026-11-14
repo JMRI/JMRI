@@ -42,6 +42,7 @@ public class DispatcherKeepOffWarrantTrackTest {
     @Test
     public void testOffByDefault() {
         assertFalse(d.getKeepOffWarrantTrack(), "off by default");
+        assertFalse(d.getKeepOffTrackAheadOfTrains(), "off by default");
     }
 
     @Test
@@ -57,6 +58,38 @@ public class DispatcherKeepOffWarrantTrackTest {
 
         assertTrue(ob.deAllocate(warrant));
         assertNull(d.getOtherHolding(section), "nothing else holds its track");
+    }
+
+    @Test
+    public void testKeepOffTrackAheadOfAMovingTrain() throws ReflectiveOperationException {
+        d.setAutoAllocate(true); // no dialog
+        Block blk = section.getBlockList().get(0);
+        Block behind = new Block("IB0", "East block");
+        behind.addPath(new jmri.Path(blk, jmri.Path.WEST, jmri.Path.EAST));
+        jmri.TrainRecord r = InstanceManager.getDefault(jmri.TrainRecordManager.class).newRecord("Shunter");
+        jmri.util.ThreadingUtil.runOnLayout(() -> r.place(java.util.List.of(behind), true));
+        java.lang.reflect.Method m = r.getClass().getDeclaredMethod("commanded", jmri.TrainRecord.SpeedCommand.class);
+        m.setAccessible(true);
+        jmri.util.ThreadingUtil.runOnLayout(() -> {
+            try {
+                m.invoke(r, new jmri.TrainRecord.SpeedCommand(new jmri.DccLocoAddress(3, false), 0.4f, true, false,
+                        System.nanoTime(), java.time.Instant.now()));
+            } catch (ReflectiveOperationException e) {
+                fail("commanded", e);
+            }
+        });
+
+        d.setKeepOffWarrantTrack(true);
+        assertNull(d.getOtherHolding(section), "a train ahead counts only with its own option");
+        d.setKeepOffTrackAheadOfTrains(true);
+        assertNotNull(d.getOtherHolding(section), "the shunter is about to enter the Section");
+        AllocationRequest ar = new AllocationRequest(section, 1, Section.FORWARD, train);
+        assertNull(d.allocateSection(ar, null), "not allocated");
+
+        when(train.getTrainRecord()).thenReturn(r);
+        d.getActiveTrainsList().add(train);
+        assertNull(d.getOtherHolding(section), "Dispatcher's own train is not in its way");
+        d.getActiveTrainsList().remove(train);
     }
 
     @Test
@@ -78,11 +111,16 @@ public class DispatcherKeepOffWarrantTrackTest {
             OptionsFile options = InstanceManager.getDefault(OptionsFile.class);
             options.writeDispatcherOptions(d);
             assertFalse(Files.readString(file.toPath()).contains("keepoffwarranttrack"), "not written when off");
+            assertFalse(Files.readString(file.toPath()).contains("keepofftrackaheadoftrains"), "not written when off");
             d.setKeepOffWarrantTrack(true);
             options.writeDispatcherOptions(d);
+            d.setKeepOffTrackAheadOfTrains(true);
+            options.writeDispatcherOptions(d);
             d.setKeepOffWarrantTrack(false);
+            d.setKeepOffTrackAheadOfTrains(false);
             options.readDispatcherOptions(d);
             assertTrue(d.getKeepOffWarrantTrack(), "read back on");
+            assertTrue(d.getKeepOffTrackAheadOfTrains(), "read back on");
         } finally {
             OptionsFile.setDefaultFileName("java/test/jmri/jmrit/dispatcher/dispatcheroptions.xml");
         }
@@ -120,6 +158,8 @@ public class DispatcherKeepOffWarrantTrackTest {
     public void tearDown() {
         if (d != null) {
             d.setKeepOffWarrantTrack(false);
+            d.setKeepOffTrackAheadOfTrains(false);
+            InstanceManager.getDefault(jmri.implementation.TrainHoldsBlockAhead.class).stop();
             JUnitUtil.dispose(d);
         }
         if (le != null) {

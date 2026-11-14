@@ -142,6 +142,7 @@ public class OptionsMenu extends JMenu {
     JCheckBox preventDeadlockCheckBox = new JCheckBox(Bundle.getMessage("preventDeadlock"));
     JCheckBox useStrictTrainTrackingBox = new JCheckBox(Bundle.getMessage("useStrictTrackChecking"));
     JCheckBox keepOffWarrantTrackBox = new JCheckBox(Bundle.getMessage("KeepOffWarrantTrack"));
+    JCheckBox keepOffTrackAheadOfTrainsBox = new JCheckBox(Bundle.getMessage("KeepOffTrackAheadOfTrains"));
     JCheckBox waitWhereTrainsCanStopCheckBox = new JCheckBox(Bundle.getMessage("waitWhereTrainsCanStop"));
 
     String[] signalTypes = {Bundle.getMessage("SignalType1"), Bundle.getMessage("SignalType2"), Bundle.getMessage("SignalType3")};
@@ -240,6 +241,8 @@ public class OptionsMenu extends JMenu {
             p16w.setLayout(new FlowLayout());
             p16w.add(keepOffWarrantTrackBox);
             keepOffWarrantTrackBox.setToolTipText(Bundle.getMessage("KeepOffWarrantTrackHint"));
+            p16w.add(keepOffTrackAheadOfTrainsBox);
+            keepOffTrackAheadOfTrainsBox.setToolTipText(Bundle.getMessage("KeepOffTrackAheadOfTrainsHint"));
             optionsPane.add(p16w);
             JPanel p16c = new JPanel();
             p16c.setLayout(new FlowLayout());
@@ -397,6 +400,7 @@ public class OptionsMenu extends JMenu {
         nameInBlockCheckBox.setSelected(dispatcher.getShortNameInBlock());
         rosterInBlockCheckBox.setSelected(dispatcher.getRosterEntryInBlock());
         keepOffWarrantTrackBox.setSelected(dispatcher.getKeepOffWarrantTrack());
+        keepOffTrackAheadOfTrainsBox.setSelected(dispatcher.getKeepOffTrackAheadOfTrains());
         extraColorForAllocatedCheckBox.setSelected(dispatcher.getExtraColorForAllocated());
         nameInAllocatedBlockCheckBox.setSelected(dispatcher.getNameInAllocatedBlock());
         supportVSDecoderCheckBox.setSelected(dispatcher.getSupportVSDecoder());
@@ -448,6 +452,7 @@ public class OptionsMenu extends JMenu {
         dispatcher.setShortActiveTrainNames(shortNameCheckBox.isSelected());
         dispatcher.setShortNameInBlock(nameInBlockCheckBox.isSelected());
         dispatcher.setKeepOffWarrantTrack(keepOffWarrantTrackBox.isSelected());
+        dispatcher.setKeepOffTrackAheadOfTrains(keepOffTrackAheadOfTrainsBox.isSelected());
         dispatcher.setExtraColorForAllocated(extraColorForAllocatedCheckBox.isSelected());
         dispatcher.setNameInAllocatedBlock(nameInAllocatedBlockCheckBox.isSelected());
         dispatcher.setRosterEntryInBlock(rosterInBlockCheckBox.isSelected());

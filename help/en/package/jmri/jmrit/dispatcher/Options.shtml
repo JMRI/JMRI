@@ -144,6 +144,18 @@
         </li>
 
         <li>
+          <a id="KeepOffTrackAheadOfTrains" name="KeepOffTrackAheadOfTrains"></a>
+          <p>Check <strong>Keep Off Track Ahead of Moving Trains</strong> on a layout where trains
+          driven by hand share track with Dispatcher's. A Section is then not allocated while a
+          moving train that Dispatcher isn't running is about to enter one of its Blocks. A train is
+          known from its train record: it must be placed, with its front known, and its locos'
+          last speed, from any throttle JMRI sees, must be above 0. The Block it is about to enter is
+          each Block joined to its front Block by a Path that is set, other than the one it came
+          from. With Auto Allocate the request waits and is tried again when the train stops or
+          moves on. Unchecked, the default, Dispatcher doesn't look at other trains' movements.</p>
+        </li>
+
+        <li>
           <p>Check <strong>Trust Known State of Turnouts?</strong> to suppress sending of turnout
           commands if the known state already matches the desired state. This can be used where
           reliable turnout feedback is in place.</p>

@@ -484,7 +484,9 @@ public class OBlock extends jmri.Block implements java.beans.PropertyChangeListe
 
     /**
      * What holds the track of a block that a warrant wants, of the kinds the
-     * Warrant preferences say to keep off.
+     * Warrant preferences say to keep off: Dispatcher's Sections with "Keep off
+     * track held by Dispatcher", and moving trains other than the warrant's
+     * own with "Keep off track ahead of moving trains".
      *
      * @param block   the block
      * @param warrant the warrant that wants it
@@ -493,11 +495,30 @@ public class OBlock extends jmri.Block implements java.beans.PropertyChangeListe
     @CheckForNull
     static jmri.BlockHolders.Holding otherHolding(@Nonnull OBlock block, @Nonnull Warrant warrant) {
         WarrantPreferences prefs = WarrantPreferences.getDefault();
-        if (!prefs.getKeepOffDispatcherTrack()) {
+        if (!prefs.getKeepOffDispatcherTrack() && !prefs.getKeepOffTrackAheadOfTrains()) {
             return null;
         }
-        return InstanceManager.getDefault(jmri.BlockHolders.class).getHolding(block,
-                h -> h.getKind() == jmri.BlockHolders.Kind.DISPATCHER);
+        return InstanceManager.getDefault(jmri.BlockHolders.class).getHolding(block, h -> {
+            switch (h.getKind()) {
+                case DISPATCHER:
+                    return prefs.getKeepOffDispatcherTrack();
+                case MOVING_TRAIN:
+                    return prefs.getKeepOffTrackAheadOfTrains()
+                            && !(h.getHolder() instanceof jmri.TrainRecord
+                                    && isWarrantsTrain((jmri.TrainRecord) h.getHolder(), warrant));
+                default:
+                    return false;
+            }
+        });
+    }
+
+    private static boolean isWarrantsTrain(jmri.TrainRecord r, Warrant warrant) {
+        if (r.getName().equals(warrant.getTrainName())) {
+            return true;
+        }
+        jmri.BasicRosterEntry first = r.getFirstRosterEntry();
+        String rosterId = warrant.getSpeedUtil().getRosterId();
+        return first != null && rosterId != null && rosterId.equals(first.getId());
     }
 
     // Highlights track icons to show that block is allocated.
