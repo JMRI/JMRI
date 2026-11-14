@@ -282,6 +282,19 @@
             </xs:sequence>
           </xs:complexType>
       </xs:element>
+        <xs:element name="braking" minOccurs="0" maxOccurs="1" >
+          <xs:annotation>
+            <xs:documentation>
+              Deceleration measured by the speed profile tool's braking test, in mm/s/s; 0 if not measured.
+            </xs:documentation>
+          </xs:annotation>
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="forward" type='xs:decimal'/>
+              <xs:element name="reverse" type='xs:decimal'/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
     </xs:sequence>
   </xs:complexType>
 

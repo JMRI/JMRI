@@ -34,6 +34,10 @@ public class RosterSpeedProfile {
     private float overRunTimeReverse = 0.0f;
     private float overRunTimeForward = 0.0f;
 
+    // braking deceleration measured by the braking test, mm/s/s; 0 if not measured
+    private float brakingForward = 0.0f;
+    private float brakingReverse = 0.0f;
+
     private boolean _hasForwardSpeeds = false;
     private boolean _hasReverseSpeeds = false;
 
@@ -52,6 +56,8 @@ public class RosterSpeedProfile {
         }
         overRunTimeReverse = pProfile.overRunTimeReverse;
         overRunTimeForward = pProfile.overRunTimeForward;
+        brakingForward = pProfile.brakingForward;
+        brakingReverse = pProfile.brakingReverse;
         _hasForwardSpeeds = pProfile._hasForwardSpeeds;
         _hasReverseSpeeds = pProfile._hasReverseSpeeds;
         pProfile.speeds.keySet().stream().forEachOrdered( i -> {
@@ -84,6 +90,33 @@ public class RosterSpeedProfile {
 
     public void setOverRunTimeReverse(float dt) {
         overRunTimeReverse = dt;
+    }
+
+    /**
+     * Get the deceleration measured by the speed profile tool's braking test,
+     * with the decoder's own momentum, from a speed setting of 0.
+     *
+     * @param forward true for forward, false for reverse
+     * @return the deceleration in mm/s/s, or 0 if not measured
+     */
+    public float getBrakingDeceleration(boolean forward) {
+        return forward ? brakingForward : brakingReverse;
+    }
+
+    /**
+     * Set the deceleration measured by the braking test. It is kept with the
+     * profile only when measured.
+     *
+     * @param forward true for forward, false for reverse
+     * @param mmPerSec2 the deceleration in mm/s/s; 0 or less for not measured
+     */
+    public void setBrakingDeceleration(boolean forward, float mmPerSec2) {
+        float value = (mmPerSec2 > 0.0f && !Float.isInfinite(mmPerSec2)) ? mmPerSec2 : 0.0f;
+        if (forward) {
+            brakingForward = value;
+        } else {
+            brakingReverse = value;
+        }
     }
 
     public void clearCurrentProfile() {
@@ -1690,10 +1723,26 @@ public class RosterSpeedProfile {
             s.addContent(ss);
         });
         d.addContent(s);
+        // only when measured, so that profiles without a braking test are stored as before
+        if (brakingForward > 0.0f || brakingReverse > 0.0f) {
+            Element b = new Element("braking");
+            b.addContent(new Element("forward").addContent(Float.toString(brakingForward)));
+            b.addContent(new Element("reverse").addContent(Float.toString(brakingReverse)));
+            d.addContent(b);
+        }
         e.addContent(d);
     }
 
     public void load(Element e) {
+        Element braking = e.getChild("braking");
+        if (braking != null && braking.getChildText("forward") != null && braking.getChildText("reverse") != null) {
+            try {
+                setBrakingDeceleration(true, Float.parseFloat(braking.getChildText("forward")));
+                setBrakingDeceleration(false, Float.parseFloat(braking.getChildText("reverse")));
+            } catch (NumberFormatException ex) {
+                log.error("Braking not loaded for {}", _re == null ? "" : _re.getId());
+            }
+        }
         try {
             setOverRunTimeForward(Float.parseFloat(e.getChild("overRunTimeForward").getText()));
         } catch (NumberFormatException ex) {

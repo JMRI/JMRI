@@ -202,6 +202,32 @@
       <p>Results will vary especially at the higher speed steps, where you will more likely experience
       an over run.</p>
 
+      <h3 id="braking">Braking Test</h3>
+
+      <p>The braking test measures how the loco slows when it is told to stop, with its decoder's
+      own momentum (CV4 and the like). The loco needs a speed profile, forward and in reverse,
+      which gives the speed it is going when it is told to stop.</p>
+
+      <p>Place the loco in the starting Block, as for profiling, and enter the speeds to test at
+      in <strong>Speeds (%)</strong>, as percentages of full throttle separated by commas, such as
+      <code>40, 70</code>. Then press <strong>Start</strong> in the Braking Test box. For each speed
+      the loco runs forward and then in reverse. As it enters the timed Block it is told to stop,
+      and the time until it reaches the far end of the Block is measured. It is then moved on
+      slowly into the Block beyond, ready to run back. The Blocks either side of the timed Block
+      must be long enough for the loco to stop in; if it runs right through one, the test
+      stops.</p>
+
+      <p>A run in which the loco stops before the far end of the timed Block tells nothing of how
+      fast it slows, and is not used: test at higher speeds, or use a shorter Block. Each run
+      should start far enough back for the loco to reach a steady speed before the timed
+      Block.</p>
+
+      <p>At the end the tool shows, for each direction, how fast the loco slows (in mm per second
+      per second) and the delay before it starts to slow, and asks whether to keep these in the
+      loco's speed profile. With two or more speeds the delay is measured too, and is kept as the
+      profile's overrun time; with one speed the overrun time already in the profile is used. A
+      profile without a braking test is stored as before.</p>
+
       <img src="images/SpeedProfileTable.png" width="619" height="445" class="floatRight" alt=
       "Speed Profiling Setup">
 
