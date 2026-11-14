@@ -114,6 +114,10 @@ public class RosterMenu extends JMenu {
         AbstractAction speedProfileAction = new SpeedProfileAction(Bundle.getMessage("MenuSpeedProfile"));
         speedProfileAction.setEnabled(false);
 
+        AbstractAction stoppingCheckAction = new StoppingCheckAction(
+                Bundle.getMessage("MenuStoppingCheck"));
+        stoppingCheckAction.setEnabled(false);
+
         // Need a frame here, but are not passed one
         Frame newFrame = new Frame();
         AbstractAction printAction = new PrintRosterAction(Bundle.getMessage("MenuItemPrintSummary"), newFrame, false);
@@ -154,6 +158,7 @@ public class RosterMenu extends JMenu {
         add(rosterImportAction);
         add(serviceDueAction);
         add(speedProfileAction);
+        add(stoppingCheckAction);
 
         // activate the correct items
         switch (pMenuType) {
@@ -179,6 +184,7 @@ public class RosterMenu extends JMenu {
                 rosterImportAction.setEnabled(true);
                 serviceDueAction.setEnabled(true);
                 speedProfileAction.setEnabled(true);
+                stoppingCheckAction.setEnabled(true);
                 break;
             case SELECTMENU:
             case ENTRYMENU:
