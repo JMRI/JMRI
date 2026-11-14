@@ -432,6 +432,24 @@ public class TrainInfo {
 
     private boolean reckonInBlock = false;
 
+    /**
+     * @param b true to allow for the start delay kept in the train's speed
+     *          profile: after a start from rest, hold the train's first speed
+     *          step, and its reckoning, until the delay has passed
+     */
+    public void setAllowStartDelay(boolean b) {
+        allowStartDelay = b;
+    }
+
+    /**
+     * @return true to allow for the speed profile's start delay
+     */
+    public boolean getAllowStartDelay() {
+        return allowStartDelay;
+    }
+
+    private boolean allowStartDelay = false;
+
     public void setStopBySpeedProfile(boolean b) {
         stopBySpeedProfile = b;
     }

@@ -295,6 +295,19 @@
             </xs:sequence>
           </xs:complexType>
         </xs:element>
+        <xs:element name="startDelay" minOccurs="0" maxOccurs="1" >
+          <xs:annotation>
+            <xs:documentation>
+              Time the loco takes to start moving after it is told to move from rest, in ms; 0 if not set.
+            </xs:documentation>
+          </xs:annotation>
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="forward" type='xs:decimal'/>
+              <xs:element name="reverse" type='xs:decimal'/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
     </xs:sequence>
   </xs:complexType>
 

@@ -183,6 +183,15 @@ public class SpeedProfilePanelTest {
         assertTrue(text.contains(Bundle.getMessage("BrakingStoppedShort", 1)), text);
     }
 
+    @Test
+    public void testParseStartDelaySeconds() {
+        assertEquals(0.0f, SpeedProfilePanel.parseSeconds(""), 0.0001f, "empty is none");
+        assertEquals(2.5f, SpeedProfilePanel.parseSeconds(java.text.NumberFormat.getNumberInstance().format(2.5)),
+                0.0001f);
+        assertEquals(-1.0f, SpeedProfilePanel.parseSeconds("soon"), 0.0001f);
+        assertEquals(-1.0f, SpeedProfilePanel.parseSeconds("-2"), 0.0001f);
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

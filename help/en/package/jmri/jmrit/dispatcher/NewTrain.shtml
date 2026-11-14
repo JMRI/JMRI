@@ -493,6 +493,16 @@
           after the train reverses, until it enters the next Block.</p>
         </li>
 
+        <li id="allowstartdelay">
+          <p><span class="since">since 5.19.1</span><strong>Allow for Start Delay</strong>, off
+          unless checked: many sound decoders wait before moving after they are told to, for their
+          engine or blow-off sound. Without this, the train's speed is raised step by step while the
+          decoder waits, and the loco then surges. With it, after a start from rest, the train holds
+          its first speed step for the start delay kept in its speed profile (set in the Speed
+          Profile tool), and its reckoning counts no distance until then. A train without a start
+          delay in its profile is unchanged.</p>
+        </li>
+
         <li>
           <p><span class="since">since 5.15.4</span>
           If <strong>Physics</strong> based ramping has been selected the options in the blue box

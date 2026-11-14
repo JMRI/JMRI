@@ -440,6 +440,47 @@ public class AutoActiveTrain implements ThrottleListener {
     private HeadReckoner _headReckoner = null;
 
     /**
+     * Allow for the start delay kept in the train's speed profile: after a
+     * start from rest, hold the first speed step until the delay has passed,
+     * and reckon no distance until then. Off by default, when the train is
+     * taken to move as soon as it is told to.
+     *
+     * @param on true to allow for the start delay
+     */
+    public void setAllowStartDelay(boolean on) {
+        _allowStartDelay = on;
+    }
+
+    public boolean getAllowStartDelay() {
+        return _allowStartDelay;
+    }
+
+    private boolean _allowStartDelay = false;
+    // until when, by System.nanoTime(), the train is taken to be still waiting to move
+    private volatile long _startDelayUntilNanos = 0;
+
+    /**
+     * The start delay to allow for now, if the option is on: from the speed
+     * profile, for the direction of travel.
+     *
+     * @return milliseconds; 0 if none
+     */
+    int startDelayMs() {
+        if (!_allowStartDelay || re == null || re.getSpeedProfile() == null || _throttle == null) {
+            return 0;
+        }
+        return Math.round(re.getSpeedProfile().getStartDelay(_throttle.getIsForward()));
+    }
+
+    /**
+     * @return true while the train is taken to be waiting to move after a
+     *         start from rest
+     */
+    boolean inStartDelay() {
+        return _startDelayUntilNanos != 0 && System.nanoTime() - _startDelayUntilNanos < 0;
+    }
+
+    /**
      * The head has entered a Block: reckon from its start, if reckoning.
      */
     private void reckonFromBlockStart(Block b) {
@@ -452,7 +493,10 @@ public class AutoActiveTrain implements ThrottleListener {
             _headReckoner = new HeadReckoner(() -> {
                 boolean forward = throttle.getIsForward();
                 boolean known = forward ? profile.hasForwardSpeeds() : profile.hasReverseSpeeds();
-                return known ? profile.getSpeed(throttle.getSpeedSetting(), forward) : 0.0;
+                if (!known || inStartDelay()) {
+                    return 0.0;
+                }
+                return profile.getSpeed(throttle.getSpeedSetting(), forward);
             }, System::nanoTime);
             _headReckoner.start();
         }
@@ -3594,7 +3638,13 @@ public class AutoActiveTrain implements ThrottleListener {
                 // Up (accelerate)
                 float newSpeed = throttle.getSpeedSetting();
                 if (newSpeed < minReliableOperatingSpeed) {
-                    stepQueue.add(new SpeedSetting(minReliableOperatingSpeed, throttleInterval));
+                    // from rest, with the start delay allowed for: hold the
+                    // first step until the decoder has started the train
+                    int delay = newSpeed <= 0.0f ? startDelayMs() : 0;
+                    if (delay > 0) {
+                        _startDelayUntilNanos = System.nanoTime() + delay * 1_000_000L;
+                    }
+                    stepQueue.add(new SpeedSetting(minReliableOperatingSpeed, throttleInterval + delay));
                     newSpeed = minReliableOperatingSpeed;
                 }
                 while (newSpeed < getTargetSpeed()) {

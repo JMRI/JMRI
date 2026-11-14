@@ -78,6 +78,10 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
     JButton brakingButton = new JButton(Bundle.getMessage("ButtonBrakingTest"));
     JButton brakingCancelButton = new JButton(Bundle.getMessage("ButtonCancel"));
     JTextField brakingSpeeds = new JTextField(10);
+    JTextField startDelayForward = new JTextField(5);
+    JTextField startDelayReverse = new JTextField(5);
+    JButton startDelayFromDecoderButton = new JButton(Bundle.getMessage("ButtonStartDelayFromDecoder"));
+    JButton startDelayKeepButton = new JButton(Bundle.getMessage("ButtonStartDelayKeep"));
     JButton clearNewDataButton = new JButton(Bundle.getMessage("ButtonClearNewData"));
     JButton viewNewButton = new JButton(Bundle.getMessage("ButtonViewNew"));
     JButton viewMergedButton = new JButton(Bundle.getMessage("ButtonViewMerged"));
@@ -264,6 +268,24 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
         right = makePadPanel(brakingControl);
         addRow(main, gb, c, gridRow++, left, right);
 
+        JPanel startDelayPanel = new JPanel();
+        startDelayPanel.setBorder(BorderFactory.createTitledBorder(Bundle.getMessage("TitleStartDelay")));
+        startDelayPanel.setLayout(new BoxLayout(startDelayPanel, BoxLayout.LINE_AXIS));
+        startDelayPanel.add(new MakeLabelPanel("LabelStartDelayForward", startDelayForward));
+        startDelayPanel.add(new MakeLabelPanel("LabelStartDelayReverse", startDelayReverse));
+        startDelayForward.setToolTipText(Bundle.getMessage("StartDelayToolTip"));
+        startDelayReverse.setToolTipText(Bundle.getMessage("StartDelayToolTip"));
+        left = makePadPanel(startDelayPanel);
+        JPanel startDelayControl = new JPanel();
+        startDelayControl.setBorder(BorderFactory.createTitledBorder(Bundle.getMessage("TitleStartDelay")));
+        startDelayControl.setLayout(new BoxLayout(startDelayControl, BoxLayout.LINE_AXIS));
+        startDelayControl.add(startDelayFromDecoderButton);
+        startDelayFromDecoderButton.setToolTipText(Bundle.getMessage("StartDelayFromDecoderToolTip"));
+        startDelayControl.add(startDelayKeepButton);
+        startDelayKeepButton.setToolTipText(Bundle.getMessage("StartDelayKeepToolTip"));
+        right = makePadPanel(startDelayControl);
+        addRow(main, gb, c, gridRow++, left, right);
+
         c.fill = GridBagConstraints.HORIZONTAL;
         c.gridx = 0;
         c.gridy = gridRow++;
@@ -339,6 +361,13 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
 
         reBox.addActionListener(e -> {
             getSpeedSteps();
+            showStartDelay();
+        });
+        startDelayFromDecoderButton.addActionListener((ActionEvent e) -> {
+            startDelayFromDecoder();
+        });
+        startDelayKeepButton.addActionListener((ActionEvent e) -> {
+            keepStartDelay();
         });
         profileButton.addActionListener((ActionEvent e) -> {
             profile = true;
@@ -1355,6 +1384,85 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
             middleBlockSensor.getSensor().removePropertyChangeListener(middleListener);
         }
         setButtonStates(true);
+    }
+
+    /**
+     * Show the selected roster entry's start delay, in seconds.
+     */
+    void showStartDelay() {
+        RosterEntry entry = selectedEntry();
+        RosterSpeedProfile sp = entry == null ? null : entry.getSpeedProfile();
+        startDelayForward.setText(sp == null ? "" : formatSeconds(sp.getStartDelay(true)));
+        startDelayReverse.setText(sp == null ? "" : formatSeconds(sp.getStartDelay(false)));
+    }
+
+    /**
+     * Fill in the start delay from the selected roster entry's decoder
+     * settings, where they give one.
+     */
+    void startDelayFromDecoder() {
+        RosterEntry entry = selectedEntry();
+        if (entry == null) {
+            return;
+        }
+        float ms = jmri.jmrit.roster.DecoderStartDelay.fromRoster(entry);
+        if (ms < 0.0f) {
+            JmriJOptionPane.showMessageDialog(this, Bundle.getMessage("StartDelayNotInDecoder"));
+            return;
+        }
+        startDelayForward.setText(formatSeconds(ms));
+        startDelayReverse.setText(formatSeconds(ms));
+    }
+
+    /**
+     * Keep the start delay typed in, in the selected roster entry's speed
+     * profile.
+     */
+    void keepStartDelay() {
+        RosterEntry entry = selectedEntry();
+        if (entry == null) {
+            return;
+        }
+        float forward = parseSeconds(startDelayForward.getText());
+        float reverse = parseSeconds(startDelayReverse.getText());
+        if (forward < 0.0f || reverse < 0.0f) {
+            JmriJOptionPane.showMessageDialog(this, Bundle.getMessage("ErrorStartDelay"));
+            return;
+        }
+        RosterSpeedProfile sp = entry.getSpeedProfile();
+        if (sp == null) {
+            sp = new RosterSpeedProfile(entry);
+            entry.setSpeedProfile(sp);
+        }
+        sp.setStartDelay(true, forward * 1000.0f);
+        sp.setStartDelay(false, reverse * 1000.0f);
+        entry.updateFile();
+        Roster.getDefault().writeRoster();
+    }
+
+    private RosterEntry selectedEntry() {
+        RosterEntry[] entries = reBox.getSelectedRosterEntries();
+        return entries.length == 0 ? null : entries[0];
+    }
+
+    private static String formatSeconds(float ms) {
+        return java.text.NumberFormat.getNumberInstance().format(Math.round(ms / 100.0f) / 10.0f);
+    }
+
+    /**
+     * @param text seconds, such as "2.5"; empty means 0
+     * @return the seconds, or -1 if the text is not a number of 0 or more
+     */
+    static float parseSeconds(String text) {
+        if (text == null || text.trim().isEmpty()) {
+            return 0.0f;
+        }
+        try {
+            float s = java.text.NumberFormat.getNumberInstance().parse(text.trim()).floatValue();
+            return s >= 0.0f ? s : -1.0f;
+        } catch (java.text.ParseException e) {
+            return -1.0f;
+        }
     }
 
     /**

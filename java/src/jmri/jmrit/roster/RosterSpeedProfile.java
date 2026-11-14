@@ -37,6 +37,9 @@ public class RosterSpeedProfile {
     // braking deceleration measured by the braking test, mm/s/s; 0 if not measured
     private float brakingForward = 0.0f;
     private float brakingReverse = 0.0f;
+    // time from being told to move, from rest, to moving, ms; 0 if not set
+    private float startDelayForward = 0.0f;
+    private float startDelayReverse = 0.0f;
 
     private boolean _hasForwardSpeeds = false;
     private boolean _hasReverseSpeeds = false;
@@ -58,6 +61,8 @@ public class RosterSpeedProfile {
         overRunTimeForward = pProfile.overRunTimeForward;
         brakingForward = pProfile.brakingForward;
         brakingReverse = pProfile.brakingReverse;
+        startDelayForward = pProfile.startDelayForward;
+        startDelayReverse = pProfile.startDelayReverse;
         _hasForwardSpeeds = pProfile._hasForwardSpeeds;
         _hasReverseSpeeds = pProfile._hasReverseSpeeds;
         pProfile.speeds.keySet().stream().forEachOrdered( i -> {
@@ -90,6 +95,34 @@ public class RosterSpeedProfile {
 
     public void setOverRunTimeReverse(float dt) {
         overRunTimeReverse = dt;
+    }
+
+    /**
+     * Get how long the loco takes to start moving after it is told to move
+     * from rest, for a direction.
+     *
+     * @param forward true for forward, false for reverse
+     * @return the delay in milliseconds, or 0 if not set
+     */
+    public float getStartDelay(boolean forward) {
+        return forward ? startDelayForward : startDelayReverse;
+    }
+
+    /**
+     * Set how long the loco takes to start moving after it is told to move
+     * from rest, such as a sound decoder's wait for its engine or its
+     * blow-off. It is kept with the profile.
+     *
+     * @param forward true for forward
+     * @param ms      the delay in milliseconds; a negative value is taken as 0
+     */
+    public void setStartDelay(boolean forward, float ms) {
+        float value = Math.max(0.0f, ms);
+        if (forward) {
+            startDelayForward = value;
+        } else {
+            startDelayReverse = value;
+        }
     }
 
     /**
@@ -1730,6 +1763,13 @@ public class RosterSpeedProfile {
             b.addContent(new Element("reverse").addContent(Float.toString(brakingReverse)));
             d.addContent(b);
         }
+        // only when set, so that profiles without one are stored as before
+        if (startDelayForward > 0.0f || startDelayReverse > 0.0f) {
+            Element sd = new Element("startDelay");
+            sd.addContent(new Element("forward").addContent(Float.toString(startDelayForward)));
+            sd.addContent(new Element("reverse").addContent(Float.toString(startDelayReverse)));
+            d.addContent(sd);
+        }
         e.addContent(d);
     }
 
@@ -1741,6 +1781,16 @@ public class RosterSpeedProfile {
                 setBrakingDeceleration(false, Float.parseFloat(braking.getChildText("reverse")));
             } catch (NumberFormatException ex) {
                 log.error("Braking not loaded for {}", _re == null ? "" : _re.getId());
+            }
+        }
+        Element startDelay = e.getChild("startDelay");
+        if (startDelay != null && startDelay.getChildText("forward") != null
+                && startDelay.getChildText("reverse") != null) {
+            try {
+                setStartDelay(true, Float.parseFloat(startDelay.getChildText("forward")));
+                setStartDelay(false, Float.parseFloat(startDelay.getChildText("reverse")));
+            } catch (NumberFormatException ex) {
+                log.error("Start delay not loaded for {}", _re == null ? "" : _re.getId());
             }
         }
         try {
