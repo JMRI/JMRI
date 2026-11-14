@@ -155,6 +155,32 @@ public class OlcbSensorTest extends jmri.implementation.AbstractSensorTestBase {
         Assert.assertEquals(Sensor.INACTIVE, s.getKnownState());
     }
 
+    /**
+     * OpenLCB gives a node's own event reports back to its own consumers, in
+     * order, after the set that sent them (see the OpenLCB threading notes).
+     * So a set made straight after another is followed by the earlier one's
+     * report, and for a moment the earlier state shows. A reader that waits
+     * for the reports to come back, as {@code testSensor} does, sees the state
+     * set; this test reads at once, so it waits for them first.
+     */
+    @Test
+    @Override
+    public void testSensorSetKnownState() throws JmriException {
+        setAndCheck(Sensor.ACTIVE, "ACTIVE");
+        setAndCheck(Sensor.INACTIVE, "INACTIVE");
+        setAndCheck(Sensor.UNKNOWN, "UNKNOWN");
+        // Reset known state to something normal
+        setAndCheck(Sensor.ACTIVE, "ACTIVE");
+        setAndCheck(Sensor.INCONSISTENT, "INCONSISTENT");
+    }
+
+    private void setAndCheck(int state, String name) throws JmriException {
+        t.setKnownState(state);
+        ti.flush();
+        ThreadingUtil.runOnLayout(() -> { });  // the reports given back on the layout thread
+        Assert.assertEquals(name, state, t.getState());
+    }
+
     @Test
     public void testLocalChange() throws JmriException {
         ti.tc.rcvMessage = null;
