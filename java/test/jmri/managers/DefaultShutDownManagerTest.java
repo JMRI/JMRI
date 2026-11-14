@@ -228,6 +228,41 @@ public class DefaultShutDownManagerTest {
     }
 
     @Test
+    @jmri.util.junit.annotations.DisabledIfHeadless
+    public void testWindowsClosedOnGuiThread() {
+        java.util.List<Boolean> onGui = new java.util.ArrayList<>();
+        javax.swing.JFrame f = new javax.swing.JFrame("Shut down test window");
+        f.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosing(java.awt.event.WindowEvent e) {
+                onGui.add(javax.swing.SwingUtilities.isEventDispatchThread());
+            }
+        });
+        jmri.util.ThreadingUtil.runOnGUI(f::pack);
+        dsdm.shutdown(0, false);
+        JUnitUtil.waitFor( () -> dsdm.isShutDownComplete(),"ShutDown Completed");
+        assertThat(onGui).containsExactly(true);
+        JUnitUtil.dispose(f);
+    }
+
+    @Test
+    @jmri.util.junit.annotations.DisabledIfHeadless
+    public void testWindowFailingToCloseDoesNotStopShutDown() {
+        javax.swing.JFrame f = new javax.swing.JFrame("Failing shut down test window");
+        f.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosing(java.awt.event.WindowEvent e) {
+                throw new IllegalStateException("can't close");
+            }
+        });
+        jmri.util.ThreadingUtil.runOnGUI(f::pack);
+        dsdm.shutdown(0, false);
+        JUnitUtil.waitFor( () -> dsdm.isShutDownComplete(),"ShutDown Completed");
+        JUnitAppender.assertErrorMessageStartsWith("Frame \"Failing shut down test window\" failed while closing");
+        JUnitUtil.dispose(f);
+    }
+
+    @Test
     public void testInstanceManagerCreates() {
         assertThat(InstanceManager.getNullableDefault(ShutDownManager.class)).isNotNull();
     }
