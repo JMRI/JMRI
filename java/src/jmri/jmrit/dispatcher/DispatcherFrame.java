@@ -2183,6 +2183,16 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             log.debug("{}: allocation is held, [{}] not allocated", at.getTrainName(), s.getDisplayName(USERSYS));
             return null;
         }
+        if (SectionTrainTypes.isClosedTo(s, at)) {
+            log.debug("{}: section [{}] is not for train type {}", at.getTrainName(), s.getDisplayName(USERSYS),
+                    at.getTrainTypeText());
+            if (!_AutoAllocate) {
+                JmriJOptionPane.showMessageDialog(dispatcherFrame,
+                        Bundle.getMessage("SectionNotForTrainType", s.getDisplayName(USERSYS), at.getTrainTypeText()),
+                        Bundle.getMessage("WarningTitle"), JmriJOptionPane.WARNING_MESSAGE);
+            }
+            return null;
+        }
         if (s.getState() != Section.FREE) {
             log.debug("{}: section [{}] is not free", at.getTrainName(), s.getDisplayName(USERSYS));
             return null;
