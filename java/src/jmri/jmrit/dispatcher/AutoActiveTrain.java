@@ -456,6 +456,65 @@ public class AutoActiveTrain implements ThrottleListener {
     }
 
     private boolean _allowStartDelay = false;
+
+    /**
+     * Functions to turn off when the train is set running, such as a sound
+     * decoder's brake or drive hold functions, which stop the loco moving if
+     * left on.
+     *
+     * @param functions function numbers, such as "9, 10"; empty for none
+     */
+    public void setFunctionsOffAtStart(String functions) {
+        _functionsOffAtStart = parseFunctions(functions);
+    }
+
+    public List<Integer> getFunctionsOffAtStart() {
+        return new ArrayList<>(_functionsOffAtStart);
+    }
+
+    private List<Integer> _functionsOffAtStart = new ArrayList<>();
+
+    /**
+     * Read function numbers.
+     *
+     * @param text numbers 0 to 68, separated by commas or spaces, each
+     *             optionally with an F in front, such as "F9, 10"
+     * @return the numbers; empty if the text is empty or not such a list
+     */
+    static List<Integer> parseFunctions(String text) {
+        List<Integer> result = new ArrayList<>();
+        if (text == null || text.trim().isEmpty()) {
+            return result;
+        }
+        for (String part : text.trim().split("[,;\\s]+")) {
+            String n = part.startsWith("F") || part.startsWith("f") ? part.substring(1) : part;
+            try {
+                int f = Integer.parseInt(n);
+                if (f < 0 || f > 68) {
+                    return new ArrayList<>();
+                }
+                if (!result.contains(f)) {
+                    result.add(f);
+                }
+            } catch (NumberFormatException e) {
+                return new ArrayList<>();
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Turn off the functions to be off when the train is set running.
+     */
+    private void turnFunctionsOffAtStart() {
+        DccThrottle t = _throttle;
+        if (t == null) {
+            return;
+        }
+        for (int f : _functionsOffAtStart) {
+            t.setFunction(f, false);
+        }
+    }
     // until when, by System.nanoTime(), the train is taken to be still waiting to move
     private volatile long _startDelayUntilNanos = 0;
 
@@ -723,6 +782,7 @@ public class AutoActiveTrain implements ThrottleListener {
                         _dispatcher.getMinThrottleInterval(), _currentRampRate);
                 _autoEngineer.setSpeedLimits(_minReliableOperatingSpeed, _maxSpeed, _speedFactor);
             }
+            turnFunctionsOffAtStart();
             if (_resumingAutomatic) {
                 _resumingAutomatic = false;
                 _activeTrain.setStatus(ActiveTrain.RUNNING);

@@ -450,6 +450,24 @@ public class TrainInfo {
 
     private boolean allowStartDelay = false;
 
+    /**
+     * @param s function numbers to turn off when the train is set running,
+     *          such as "9, 10"; empty for none
+     */
+    public void setFunctionsOffAtStart(String s) {
+        functionsOffAtStart = s == null ? "" : s.trim();
+    }
+
+    /**
+     * @return function numbers to turn off when the train is set running;
+     *         empty for none
+     */
+    public String getFunctionsOffAtStart() {
+        return functionsOffAtStart;
+    }
+
+    private String functionsOffAtStart = "";
+
     public void setStopBySpeedProfile(boolean b) {
         stopBySpeedProfile = b;
     }

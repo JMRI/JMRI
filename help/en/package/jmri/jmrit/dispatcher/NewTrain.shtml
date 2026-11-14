@@ -510,6 +510,14 @@
           delay in its profile is unchanged.</p>
         </li>
 
+        <li id="functionsoffatstart">
+          <p><span class="since">since 5.19.1</span><strong>Functions Off at Start</strong>, empty
+          unless filled in: function numbers, such as <code>9, 10</code>, that Dispatcher turns off
+          when the train is set running. Sound decoders have functions that stop the loco moving
+          while they are on, such as ESU's drive hold and independent brake, and a train left with
+          one on doesn't move when Dispatcher starts it. Empty, no functions are changed.</p>
+        </li>
+
         <li>
           <p><span class="since">since 5.15.4</span>
           If <strong>Physics</strong> based ramping has been selected the options in the blue box
