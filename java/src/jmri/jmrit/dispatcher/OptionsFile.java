@@ -180,6 +180,10 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
                             dispatcher.setUseOccupiedTrackSpeed(true);
                         }
                     }
+                    if (options.getAttribute("keepoffwarranttrack") != null) {
+                        dispatcher.setKeepOffWarrantTrack(
+                                options.getAttribute("keepoffwarranttrack").getValue().equals("yes"));
+                    }
                     if (options.getAttribute("usestricttraintracking") != null) {
                         dispatcher.setUseStrictTrainTracking(true);
                         if (options.getAttribute("usestricttraintracking").getValue().equals("no")) {
@@ -326,6 +330,9 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
         options.setAttribute("trustknownturnouts", "" + (dispatcher.getTrustKnownTurnouts() ? "yes" : "no"));
         options.setAttribute("useturnoutconnectiondelay", "" + (dispatcher.getUseTurnoutConnectionDelay() ? "yes" : "no"));
         options.setAttribute("useoccupiedtrackspeed", "" + (dispatcher.getUseOccupiedTrackSpeed() ? "yes" : "no"));
+        if (dispatcher.getKeepOffWarrantTrack()) {
+            options.setAttribute("keepoffwarranttrack", "yes");
+        }
         options.setAttribute("waitwheretrainscanstop", "" + (dispatcher.getWaitWhereTrainsCanStop() ? "yes" : "no"));
         options.setAttribute("preventdeadlock", "" + (dispatcher.getPreventDeadlock() ? "yes" : "no"));
         options.setAttribute("usestricttraintracking", "" + (dispatcher.getUseStrictTrainTracking() ? "yes" : "no"));

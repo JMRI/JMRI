@@ -463,6 +463,10 @@ public class OBlock extends jmri.Block implements java.beans.PropertyChangeListe
                 return null;
             }
         }
+        jmri.BlockHolders.Holding other = otherHolding(this, warrant);
+        if (other != null) {
+            return Bundle.getMessage("TrackHeldElsewhere", getDisplayName(), other.getDescription());
+        }
         /*
         int state = getState();
         if ((state & OUT_OF_SERVICE) != 0) {
@@ -476,6 +480,24 @@ public class OBlock extends jmri.Block implements java.beans.PropertyChangeListe
         }
         super.setState(getState() | ALLOCATED);
         return null;
+    }
+
+    /**
+     * What holds the track of a block that a warrant wants, of the kinds the
+     * Warrant preferences say to keep off.
+     *
+     * @param block   the block
+     * @param warrant the warrant that wants it
+     * @return the holding, or null if there is none to keep off
+     */
+    @CheckForNull
+    static jmri.BlockHolders.Holding otherHolding(@Nonnull OBlock block, @Nonnull Warrant warrant) {
+        WarrantPreferences prefs = WarrantPreferences.getDefault();
+        if (!prefs.getKeepOffDispatcherTrack()) {
+            return null;
+        }
+        return InstanceManager.getDefault(jmri.BlockHolders.class).getHolding(block,
+                h -> h.getKind() == jmri.BlockHolders.Kind.DISPATCHER);
     }
 
     // Highlights track icons to show that block is allocated.
@@ -570,6 +592,9 @@ public class OBlock extends jmri.Block implements java.beans.PropertyChangeListe
             }
         }
         super.setState(getState() & ~(ALLOCATED | RUNNING));  // unset allocated and running bits
+        if (InstanceManager.containsDefault(jmri.BlockHolders.class)) {
+            InstanceManager.getDefault(jmri.BlockHolders.class).released(List.of(this));
+        }
         return true;
     }
 

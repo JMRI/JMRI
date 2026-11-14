@@ -77,6 +77,7 @@ public class WarrantPreferencesPanel extends JPanel implements PreferencesPanel,
         rightPanel.setLayout(new BoxLayout(rightPanel, BoxLayout.PAGE_AXIS));
         leftPanel.add(layoutScalePanel());
         leftPanel.add(searchDepthPanel(true));
+        leftPanel.add(keepOffDispatcherTrackPanel());
         _timeIncre = new JSpinner(new SpinnerNumberModel(750, 200, 10000, 1));
         leftPanel.add(timeIncrementPanel(true, _timeIncre));
         _rampIncre = new JTextField(6);
@@ -231,6 +232,17 @@ public class WarrantPreferencesPanel extends JPanel implements PreferencesPanel,
             }
             return super.toString();
         }
+    }
+
+    private final javax.swing.JCheckBox _keepOffDispatcherTrackBox =
+            new javax.swing.JCheckBox(Bundle.getMessage("KeepOffDispatcherTrack"));
+
+    private JPanel keepOffDispatcherTrackPanel() {
+        _keepOffDispatcherTrackBox.setSelected(WarrantPreferences.getDefault().getKeepOffDispatcherTrack());
+        _keepOffDispatcherTrackBox.setToolTipText(Bundle.getMessage("ToolTipKeepOffDispatcherTrack"));
+        JPanel p = new JPanel();
+        p.add(_keepOffDispatcherTrackBox);
+        return p;
     }
 
     private JPanel searchDepthPanel(boolean vertical) {
@@ -538,6 +550,11 @@ public class WarrantPreferencesPanel extends JPanel implements PreferencesPanel,
         int depth = (Integer) _searchDepth.getValue();
         if (preferences.getSearchDepth() != depth) {
             preferences.setSearchDepth(depth);
+            _isDirty = true;
+        }
+
+        if (preferences.getKeepOffDispatcherTrack() != _keepOffDispatcherTrackBox.isSelected()) {
+            preferences.setKeepOffDispatcherTrack(_keepOffDispatcherTrackBox.isSelected());
             _isDirty = true;
         }
 

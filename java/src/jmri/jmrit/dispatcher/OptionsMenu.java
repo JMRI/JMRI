@@ -141,6 +141,7 @@ public class OptionsMenu extends JMenu {
     JCheckBox useOccupiedTrackSpeedCheckBox = new JCheckBox(Bundle.getMessage("useOccupiedTrackSpeed"));
     JCheckBox preventDeadlockCheckBox = new JCheckBox(Bundle.getMessage("preventDeadlock"));
     JCheckBox useStrictTrainTrackingBox = new JCheckBox(Bundle.getMessage("useStrictTrackChecking"));
+    JCheckBox keepOffWarrantTrackBox = new JCheckBox(Bundle.getMessage("KeepOffWarrantTrack"));
     JCheckBox waitWhereTrainsCanStopCheckBox = new JCheckBox(Bundle.getMessage("waitWhereTrainsCanStop"));
 
     String[] signalTypes = {Bundle.getMessage("SignalType1"), Bundle.getMessage("SignalType2"), Bundle.getMessage("SignalType3")};
@@ -235,6 +236,11 @@ public class OptionsMenu extends JMenu {
             p16b.add(useOccupiedTrackSpeedCheckBox);
             useOccupiedTrackSpeedCheckBox.setToolTipText(Bundle.getMessage("useOccupiedTrackSpeedHint"));
             optionsPane.add(p16b);
+            JPanel p16w = new JPanel();
+            p16w.setLayout(new FlowLayout());
+            p16w.add(keepOffWarrantTrackBox);
+            keepOffWarrantTrackBox.setToolTipText(Bundle.getMessage("KeepOffWarrantTrackHint"));
+            optionsPane.add(p16w);
             JPanel p16c = new JPanel();
             p16c.setLayout(new FlowLayout());
             p16c.add(useStrictTrainTrackingBox);
@@ -390,6 +396,7 @@ public class OptionsMenu extends JMenu {
         shortNameCheckBox.setSelected(dispatcher.getShortActiveTrainNames());
         nameInBlockCheckBox.setSelected(dispatcher.getShortNameInBlock());
         rosterInBlockCheckBox.setSelected(dispatcher.getRosterEntryInBlock());
+        keepOffWarrantTrackBox.setSelected(dispatcher.getKeepOffWarrantTrack());
         extraColorForAllocatedCheckBox.setSelected(dispatcher.getExtraColorForAllocated());
         nameInAllocatedBlockCheckBox.setSelected(dispatcher.getNameInAllocatedBlock());
         supportVSDecoderCheckBox.setSelected(dispatcher.getSupportVSDecoder());
@@ -440,6 +447,7 @@ public class OptionsMenu extends JMenu {
         }
         dispatcher.setShortActiveTrainNames(shortNameCheckBox.isSelected());
         dispatcher.setShortNameInBlock(nameInBlockCheckBox.isSelected());
+        dispatcher.setKeepOffWarrantTrack(keepOffWarrantTrackBox.isSelected());
         dispatcher.setExtraColorForAllocated(extraColorForAllocatedCheckBox.isSelected());
         dispatcher.setNameInAllocatedBlock(nameInAllocatedBlockCheckBox.isSelected());
         dispatcher.setRosterEntryInBlock(rosterInBlockCheckBox.isSelected());

@@ -2183,6 +2183,19 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             log.debug("{}: section [{}] is not free", at.getTrainName(), s.getDisplayName(USERSYS));
             return null;
         }
+        if (_KeepOffWarrantTrack) {
+            jmri.BlockHolders.Holding other = getOtherHolding(s);
+            if (other != null) {
+                log.debug("{}: section [{}] not allocated: held by {}", at.getTrainName(),
+                        s.getDisplayName(USERSYS), other);
+                if (!_AutoAllocate) {
+                    JmriJOptionPane.showMessageDialog(dispatcherFrame,
+                            Bundle.getMessage("SectionHeldElsewhere", s.getDisplayName(USERSYS), other.getDescription()),
+                            Bundle.getMessage("WarningTitle"), JmriJOptionPane.WARNING_MESSAGE);
+                }
+                return null;
+            }
+        }
         // skip occupancy check if this is the first allocation and the train is occupying the Section
         boolean checkOccupancy = true;
         if ((at.getLastAllocatedSection() == null) && (s.containsBlock(at.getStartBlock()))) {
@@ -3468,6 +3481,69 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
     protected void setUseTurnoutConnectionDelay(boolean set) {
         _useTurnoutConnectionDelay = set;
+    }
+
+    private boolean _KeepOffWarrantTrack = false;
+    // looks again at waiting requests when another system lets go of track
+    private final jmri.BlockHolders.Source _holdersSource = new jmri.BlockHolders.Source() {
+        @Override
+        public List<jmri.BlockHolders.Holding> getHoldings(Block track) {
+            return new ArrayList<>(); // Dispatcher's holdings are its Sections, read by BlockHolders itself
+        }
+
+        @Override
+        public void released(Block track) {
+            if (_KeepOffWarrantTrack && _AutoAllocate) {
+                queueScanOfAllocationRequests();
+            }
+        }
+    };
+
+    /**
+     * @return true if a Section is not allocated while another system, such as
+     *         a Warrant, holds the track of one of its Blocks
+     */
+    protected boolean getKeepOffWarrantTrack() {
+        return _KeepOffWarrantTrack;
+    }
+
+    protected void setKeepOffWarrantTrack(boolean set) {
+        _KeepOffWarrantTrack = set;
+        jmri.BlockHolders holders = InstanceManager.getDefault(jmri.BlockHolders.class);
+        if (set) {
+            holders.addSource(_holdersSource);
+        } else {
+            holders.removeSource(_holdersSource);
+        }
+    }
+
+    /**
+     * The first holding, by something other than Dispatcher, of the track of
+     * a Block in a Section.
+     *
+     * @param s the Section
+     * @return the holding, or null if none of its Blocks' track is held
+     *         elsewhere
+     */
+    @CheckForNull
+    protected jmri.BlockHolders.Holding getOtherHolding(@Nonnull Section s) {
+        jmri.BlockHolders holders = InstanceManager.getDefault(jmri.BlockHolders.class);
+        for (Block b : s.getBlockList()) {
+            jmri.BlockHolders.Holding h = holders.getHolding(b, this::keepsOff);
+            if (h != null) {
+                return h;
+            }
+        }
+        return null;
+    }
+
+    private boolean keepsOff(jmri.BlockHolders.Holding h) {
+        switch (h.getKind()) {
+            case WARRANT:
+                return _KeepOffWarrantTrack;
+            default:
+                return false;
+        }
     }
 
     protected int getMinThrottleInterval() {
