@@ -791,6 +791,9 @@ public class JUnitUtil {
     public static void resetInstanceManager() {
         // clear all instances from the static InstanceManager
         InstanceManager.getDefault().clearAll();
+        // a loaded panel file can change the state new internal sensors start in;
+        // it is kept in a static, so put it back for the next test
+        InternalSensorManager.setDefaultStateForNewSensors(jmri.Sensor.UNKNOWN);
         // ensure the auto-default UserPreferencesManager is not created by installing a test one
         InstanceManager.setDefault(UserPreferencesManager.class, new TestUserPreferencesManager());
         InstanceManager.getDefault(jmri.configurexml.ShutdownPreferences.class).setEnableStoreCheck(false);
