@@ -379,6 +379,46 @@ public class AutoActiveTrain implements ThrottleListener {
         return _useSpeedProfileRequested;
     }
 
+    /**
+     * How long to keep speed before telling a train to slow with its decoder's
+     * momentum, so that it slows to a speed at a distance.
+     *
+     * @param speedMms       its speed, mm/s
+     * @param targetMms      the speed to slow to, mm/s
+     * @param decelerationMms2 how fast the decoder slows it, mm/s/s
+     * @param delaySec       the delay before the decoder starts to slow it, s
+     * @param distanceMm     the distance, mm
+     * @return the time to keep speed, ms; 0 or less to tell it now
+     */
+    static long brakePointMs(float speedMms, float targetMms, float decelerationMms2, float delaySec,
+            float distanceMm) {
+        if (speedMms <= targetMms || speedMms <= 0.0f || decelerationMms2 <= 0.0f) {
+            return 0;
+        }
+        float brakingMm = speedMms * delaySec
+                + (speedMms * speedMms - targetMms * targetMms) / (2.0f * decelerationMms2);
+        return (long) ((distanceMm - brakingMm) / speedMms * 1000.0f);
+    }
+
+    /**
+     * Stop by distance with the decoder's own momentum: keep speed until the
+     * distance the train takes to stop, from its speed profile's braking test,
+     * then tell it to slow, and let the decoder slow it. Off by default, when
+     * the speed profile's planner slows the train step by step. Used only if
+     * the train's speed profile has a measured braking for the direction.
+     *
+     * @param on true to brake with the decoder's momentum
+     */
+    public void setMomentumBraking(boolean on) {
+        _momentumBraking = on;
+    }
+
+    public boolean getMomentumBraking() {
+        return _momentumBraking;
+    }
+
+    private boolean _momentumBraking = false;
+
     public void setStopBySpeedProfile(boolean tf) {
         _stopBySpeedProfile = tf;
     }
@@ -3386,6 +3426,9 @@ public class AutoActiveTrain implements ThrottleListener {
             stopAllTimers();
             RosterSpeedProfile profile = rosterEntry.getSpeedProfile();
             profile.setMinCommandIntervalMs(_dispatcher.getMinThrottleInterval());
+            if (brakeWithMomentum(profile, distanceMm, toMinimum)) {
+                return;
+            }
             warnScaleCapNotApplicable(toMinimum ? "slowOverDistance (approach-to-minimum stop)"
                     : "slowOverDistance (distance stop-to-zero)", getIsForward());
             profile.setMinMaxLimitsKmh(minReliableOperatingSpeed, maxSpeed, _maxSpeedScaleKmh,
@@ -3395,6 +3438,62 @@ public class AutoActiveTrain implements ThrottleListener {
                 profile.planApproachToMinOverDistance(throttle, distanceMm, speedFactor);
             } else {
                 profile.planStopToZeroOverDistance(throttle, distanceMm, speedFactor);
+            }
+        }
+
+        private javax.swing.Timer brakePointTimer;
+        // with momentum braking, when the train is taken to have stopped after being told to
+        private boolean coasting = false;
+        private long coastUntilNanos = 0;
+
+        /**
+         * Brake with the decoder's momentum, if the train is set to and its
+         * speed profile has a measured braking for the direction: keep the
+         * speed until the train is its stopping distance short of the
+         * distance, then tell it to stop, or to go at its minimum reliable
+         * speed.
+         *
+         * @return true if braking with momentum; false to slow step by step
+         */
+        private boolean brakeWithMomentum(RosterSpeedProfile profile, float distanceMm, boolean toMinimum) {
+            if (!_momentumBraking) {
+                return false;
+            }
+            boolean forward = getIsForward();
+            float deceleration = profile.getBrakingDeceleration(forward);
+            if (deceleration <= 0.0f) {
+                return false;
+            }
+            float target = toMinimum ? minReliableOperatingSpeed : 0.0f;
+            float speed = profile.getSpeed(throttle.getSpeedSetting(), forward);
+            float targetSpeedMms = target > 0.0f ? profile.getSpeed(target, forward) : 0.0f;
+            float delaySec = (forward ? profile.getOverRunTimeForward() : profile.getOverRunTimeReverse()) / 1000.0f;
+            long holdMs = brakePointMs(speed, targetSpeedMms, deceleration, delaySec, distanceMm);
+            log.debug("{}: momentum braking from {}mm/s to {}mm/s at {}mm/s/s over {}mm: in {}ms",
+                    _activeTrain.getTrainName(), speed, targetSpeedMms, deceleration, distanceMm, holdMs);
+            if (holdMs <= 0) {
+                brakeNow(target, speed, deceleration, delaySec);
+            } else {
+                brakePointTimer = new javax.swing.Timer((int) Math.min(holdMs, Integer.MAX_VALUE), e -> {
+                    synchronized (AutoEngineer.this) {
+                        if (brakePointTimer == e.getSource()) {
+                            brakePointTimer = null;
+                            brakeNow(target, speed, deceleration, delaySec);
+                        }
+                    }
+                });
+                brakePointTimer.setRepeats(false);
+                brakePointTimer.start();
+            }
+            return true;
+        }
+
+        private void brakeNow(float target, float speed, float deceleration, float delaySec) {
+            throttle.setSpeedSetting(target);
+            if (target <= 0.0f) {
+                // the decoder slows the train after the delay
+                coastUntilNanos = System.nanoTime() + (long) ((delaySec + speed / deceleration) * 1.0e9);
+                coasting = true;
             }
         }
 
@@ -3418,6 +3517,10 @@ public class AutoActiveTrain implements ThrottleListener {
                 rampingTimer = null;
             }
             stepQueue = null;
+            if (brakePointTimer != null) {
+                brakePointTimer.stop();
+                brakePointTimer = null;
+            }
         }
 
         LinkedList<SpeedSetting> stepQueue;
@@ -3547,7 +3650,8 @@ public class AutoActiveTrain implements ThrottleListener {
          */
         public synchronized boolean isStopped() {
             // when stopping by speed profile you must refresh the throttle speed.
-            return throttle.getSpeedSetting() <= 0.0004f;
+            // with momentum braking, the decoder is still slowing the train for a time
+            return throttle.getSpeedSetting() <= 0.0004f && (!coasting || System.nanoTime() - coastUntilNanos >= 0);
         }
 
         /**

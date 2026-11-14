@@ -61,6 +61,7 @@
     <!ATTLIST traininfo allocatealltheway       CDATA "no">
     <!ATTLIST traininfo usespeedprofile         CDATA "no">
     <!ATTLIST traininfo stopbyspeedprofile      CDATA "no">
+    <!ATTLIST traininfo momentumbraking         CDATA "no">
     <!ATTLIST traininfo stopbyspeedprofileadjust CDATA "1500">
     <!ATTLIST traininfo waittime                CDATA "0">
     <!ATTLIST traininfo blockname               CDATA #IMPLIED>

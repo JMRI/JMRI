@@ -1336,10 +1336,12 @@ public class ActivateTrainFrame extends JmriJFrame {
         stopBySpeedProfileCheckBox.setEnabled(b);
         stopBySpeedProfileAdjustLabel.setEnabled(b);
         stopBySpeedProfileAdjustSpinner.setEnabled(b);
+        momentumBrakingCheckBox.setEnabled(b);
         minReliableOperatingScaleSpeedLabel.setVisible(b);
         if (!b) {
             useSpeedProfileCheckBox.setSelected(false);
             stopBySpeedProfileCheckBox.setSelected(false);
+            momentumBrakingCheckBox.setSelected(false);
 
         }
         updateStopByDistanceEnable();
@@ -2231,6 +2233,7 @@ public class ActivateTrainFrame extends JmriJFrame {
     private final JCheckBox useSpeedProfileCheckBox = new JCheckBox( );
     private final JLabel stopBySpeedProfileLabel = new JLabel(Bundle.getMessage("StopBySpeedProfileLabel"));
     private final JCheckBox stopBySpeedProfileCheckBox = new JCheckBox( );
+    private final JCheckBox momentumBrakingCheckBox = new JCheckBox(Bundle.getMessage("MomentumBrakingLabel"));
     private final JLabel stopBySpeedProfileAdjustLabel = new JLabel(Bundle.getMessage("StopBySpeedProfileAdjustLabel"));
     // Explicit override: ignore hardware Stop Sensors in Sections (default OFF = use sensors)
     private final JCheckBox overrideStopSensorCheckBox = new JCheckBox(Bundle.getMessage("OverrideStopSensorLabel"));
@@ -2790,6 +2793,8 @@ public class ActivateTrainFrame extends JmriJFrame {
         stopByDistanceHead.setSelected(true);
         pa2b.add(stopByDistanceHead);
         pa2b.add(stopByDistanceTail);
+        pa2b.add(momentumBrakingCheckBox);
+        momentumBrakingCheckBox.setToolTipText(Bundle.getMessage("MomentumBrakingHint"));
         
         initiatePane.add(pa2b);
 
@@ -3175,6 +3180,7 @@ public class ActivateTrainFrame extends JmriJFrame {
         useSpeedProfileCheckBox.setSelected(info.getUseSpeedProfile());
         stopBySpeedProfileCheckBox.setSelected(info.getStopBySpeedProfile());
         stopBySpeedProfileAdjustSpinner.setValue(info.getStopBySpeedProfileAdjust());
+        momentumBrakingCheckBox.setSelected(info.getMomentumBraking());
         overrideStopSensorCheckBox.setSelected(!info.getUseStopSensor());
         updateStopByDistanceEnable();
         stopByDistanceEnableCheckBox.setSelected(info.getStopByDistanceMm() > 0.0f);
@@ -3246,10 +3252,12 @@ public class ActivateTrainFrame extends JmriJFrame {
             info.setUseSpeedProfile(useSpeedProfileCheckBox.isSelected());
             info.setStopBySpeedProfile(stopBySpeedProfileCheckBox.isSelected());
             info.setStopBySpeedProfileAdjust((float) stopBySpeedProfileAdjustSpinner.getValue());
+            info.setMomentumBraking(momentumBrakingCheckBox.isSelected());
         } else {
             info.setUseSpeedProfile(false);
             info.setStopBySpeedProfile(false);
             info.setStopBySpeedProfileAdjust(1.0f);
+            info.setMomentumBraking(false);
         }       
 
          // Persist inverse of “Override stop sensor” (unchecked = use sensors)

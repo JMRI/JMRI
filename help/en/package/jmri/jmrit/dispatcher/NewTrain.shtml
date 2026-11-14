@@ -471,6 +471,18 @@
           <a href="Dispatcher.shtml#automatic">Running trains automatically</a>.</p>
         </li>
 
+        <li id="momentumbraking">
+          <p><span class="since">since 5.19.1</span><strong>Brake with Decoder Momentum</strong>, off
+          unless checked: when stopping by distance, the train keeps its speed until it is its
+          stopping distance from where it is to stop or slow, then is told to stop (or to go at its
+          minimum reliable speed) all at once, and the decoder's own momentum slows it. Without it,
+          the speed is stepped down over the distance. The stopping distance comes from the
+          <a href="../roster/swing/speedprofile/SpeedProfileFrame.shtml#braking">Braking Test</a> of
+          the loco's speed profile; in a direction without one the train stops as without this
+          option. Use it for locos whose decoders have much momentum (CV4), which otherwise lag the
+          stepped speeds and run on.</p>
+        </li>
+
         <li>
           <p><span class="since">since 5.15.4</span>
           If <strong>Physics</strong> based ramping has been selected the options in the blue box

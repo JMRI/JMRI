@@ -397,6 +397,23 @@ public class TrainInfo {
         return useSpeedProfile;
     }
 
+    /**
+     * @param b true to stop by distance with the decoder's own momentum, where
+     *          the train's speed profile has a measured braking
+     */
+    public void setMomentumBraking(boolean b) {
+        momentumBraking = b;
+    }
+
+    /**
+     * @return true to stop by distance with the decoder's own momentum
+     */
+    public boolean getMomentumBraking() {
+        return momentumBraking;
+    }
+
+    private boolean momentumBraking = false;
+
     public void setStopBySpeedProfile(boolean b) {
         stopBySpeedProfile = b;
     }
