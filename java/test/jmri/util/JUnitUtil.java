@@ -266,6 +266,9 @@ public class JUnitUtil {
         }
         System.setProperty("jmri.prefsdir", initPrefsDir);
 
+        // don't open help or web pages in the developer's browser
+        System.setProperty(HelpUtil.NO_BROWSER_PROPERTY, "true");
+
         // silence the Jemmy GUI unit testing framework
         JUnitUtil.silenceGUITestOutput();
         // let the Jemmy timeouts be shared with the threads that close dialogs
