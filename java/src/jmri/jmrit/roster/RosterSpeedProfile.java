@@ -40,6 +40,9 @@ public class RosterSpeedProfile {
     // time from being told to move, from rest, to moving, ms; 0 if not set
     private float startDelayForward = 0.0f;
     private float startDelayReverse = 0.0f;
+    // distance the decoder stops in when told speed step 0, with its constant braking distance on, mm; 0 if not set
+    private float decoderStopForward = 0.0f;
+    private float decoderStopReverse = 0.0f;
 
     private boolean _hasForwardSpeeds = false;
     private boolean _hasReverseSpeeds = false;
@@ -63,6 +66,8 @@ public class RosterSpeedProfile {
         brakingReverse = pProfile.brakingReverse;
         startDelayForward = pProfile.startDelayForward;
         startDelayReverse = pProfile.startDelayReverse;
+        decoderStopForward = pProfile.decoderStopForward;
+        decoderStopReverse = pProfile.decoderStopReverse;
         _hasForwardSpeeds = pProfile._hasForwardSpeeds;
         _hasReverseSpeeds = pProfile._hasReverseSpeeds;
         pProfile.speeds.keySet().stream().forEachOrdered( i -> {
@@ -95,6 +100,35 @@ public class RosterSpeedProfile {
 
     public void setOverRunTimeReverse(float dt) {
         overRunTimeReverse = dt;
+    }
+
+    /**
+     * Get the distance the loco's decoder stops it in when told speed step 0,
+     * for a decoder set to stop in a constant distance (such as ESU CV27 bit 7
+     * with CV254, or Zimo CV140 2 or 3 with CV141), for a direction.
+     *
+     * @param forward true for forward, false for reverse
+     * @return the distance in mm, or 0 if not set
+     */
+    public float getDecoderStopDistance(boolean forward) {
+        return forward ? decoderStopForward : decoderStopReverse;
+    }
+
+    /**
+     * Set the distance the loco's decoder stops it in when told speed step
+     * 0, measured with its constant braking distance on. It is kept with the
+     * profile.
+     *
+     * @param forward true for forward
+     * @param mm      the distance; a negative value is taken as 0
+     */
+    public void setDecoderStopDistance(boolean forward, float mm) {
+        float value = Math.max(0.0f, mm);
+        if (forward) {
+            decoderStopForward = value;
+        } else {
+            decoderStopReverse = value;
+        }
     }
 
     /**
@@ -1770,6 +1804,12 @@ public class RosterSpeedProfile {
             sd.addContent(new Element("reverse").addContent(Float.toString(startDelayReverse)));
             d.addContent(sd);
         }
+        if (decoderStopForward > 0.0f || decoderStopReverse > 0.0f) {
+            Element ds = new Element("decoderStopDistance");
+            ds.addContent(new Element("forward").addContent(Float.toString(decoderStopForward)));
+            ds.addContent(new Element("reverse").addContent(Float.toString(decoderStopReverse)));
+            d.addContent(ds);
+        }
         e.addContent(d);
     }
 
@@ -1791,6 +1831,16 @@ public class RosterSpeedProfile {
                 setStartDelay(false, Float.parseFloat(startDelay.getChildText("reverse")));
             } catch (NumberFormatException ex) {
                 log.error("Start delay not loaded for {}", _re == null ? "" : _re.getId());
+            }
+        }
+        Element decoderStop = e.getChild("decoderStopDistance");
+        if (decoderStop != null && decoderStop.getChildText("forward") != null
+                && decoderStop.getChildText("reverse") != null) {
+            try {
+                setDecoderStopDistance(true, Float.parseFloat(decoderStop.getChildText("forward")));
+                setDecoderStopDistance(false, Float.parseFloat(decoderStop.getChildText("reverse")));
+            } catch (NumberFormatException ex) {
+                log.error("Decoder stop distance not loaded for {}", _re == null ? "" : _re.getId());
             }
         }
         try {

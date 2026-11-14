@@ -3562,16 +3562,36 @@ public class AutoActiveTrain implements ThrottleListener {
             }
             boolean forward = getIsForward();
             float deceleration = profile.getBrakingDeceleration(forward);
+            float speed = profile.getSpeed(throttle.getSpeedSetting(), forward);
+            float decoderStop = profile.getDecoderStopDistance(forward);
+            if (!toMinimum && decoderStop > 0.0f && speed > 0.0f) {
+                // the decoder stops in a set distance whatever its speed: keep
+                // the speed until that distance short, then tell it to stop
+                long holdMs = (long) ((distanceMm - decoderStop) / speed * 1000.0f);
+                // taken to have stopped after slowing evenly over the distance
+                float decel = deceleration > 0.0f ? deceleration : speed * speed / (2.0f * decoderStop);
+                log.debug("{}: decoder stops in {}mm from {}mm/s over {}mm: in {}ms",
+                        _activeTrain.getTrainName(), decoderStop, speed, distanceMm, holdMs);
+                scheduleBrake(holdMs, 0.0f, speed, decel, 0.0f);
+                return true;
+            }
             if (deceleration <= 0.0f) {
                 return false;
             }
             float target = toMinimum ? minReliableOperatingSpeed : 0.0f;
-            float speed = profile.getSpeed(throttle.getSpeedSetting(), forward);
             float targetSpeedMms = target > 0.0f ? profile.getSpeed(target, forward) : 0.0f;
             float delaySec = (forward ? profile.getOverRunTimeForward() : profile.getOverRunTimeReverse()) / 1000.0f;
             long holdMs = brakePointMs(speed, targetSpeedMms, deceleration, delaySec, distanceMm);
             log.debug("{}: momentum braking from {}mm/s to {}mm/s at {}mm/s/s over {}mm: in {}ms",
                     _activeTrain.getTrainName(), speed, targetSpeedMms, deceleration, distanceMm, holdMs);
+            scheduleBrake(holdMs, target, speed, deceleration, delaySec);
+            return true;
+        }
+
+        /**
+         * Tell the train to go at the target speed now, or after a time.
+         */
+        private void scheduleBrake(long holdMs, float target, float speed, float deceleration, float delaySec) {
             if (holdMs <= 0) {
                 brakeNow(target, speed, deceleration, delaySec);
             } else {
@@ -3586,7 +3606,6 @@ public class AutoActiveTrain implements ThrottleListener {
                 brakePointTimer.setRepeats(false);
                 brakePointTimer.start();
             }
-            return true;
         }
 
         private void brakeNow(float target, float speed, float deceleration, float delaySec) {

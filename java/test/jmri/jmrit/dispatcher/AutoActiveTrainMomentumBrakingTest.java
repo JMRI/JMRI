@@ -81,6 +81,32 @@ public class AutoActiveTrainMomentumBrakingTest {
     }
 
     @Test
+    public void testDecoderStopDistance() {
+        aat.setMomentumBraking(true);
+        // no braking test, but the decoder stops in 31.25 mm: 50 mm at 250 mm/s first, 200 ms
+        Mockito.when(profile.getBrakingDeceleration(ArgumentMatchers.anyBoolean())).thenReturn(0.0f);
+        Mockito.when(profile.getDecoderStopDistance(true)).thenReturn(31.25f);
+        engineer.slowOverDistance(81.25f, false);
+        Mockito.verify(profile, Mockito.never()).planStopToZeroOverDistance(ArgumentMatchers.any(),
+                ArgumentMatchers.anyFloat(), ArgumentMatchers.anyFloat());
+        assertEquals(0.5f, throttle.getSpeedSetting(), 0.0001f, "keeps speed");
+        JUnitUtil.waitFor(() -> throttle.getSpeedSetting() == 0.0f, "told to stop");
+        assertFalse(engineer.isStopped(), "still stopping in the decoder's distance");
+        JUnitUtil.waitFor(() -> engineer.isStopped(), "stopped");
+    }
+
+    @Test
+    public void testDecoderStopDistanceNotUsedToSlowToTheMinimum() {
+        aat.setMomentumBraking(true);
+        Mockito.when(profile.getBrakingDeceleration(ArgumentMatchers.anyBoolean())).thenReturn(0.0f);
+        Mockito.when(profile.getDecoderStopDistance(true)).thenReturn(31.25f);
+        engineer.slowOverDistance(200.0f, true);
+        // slowing to the minimum isn't a stop: stepped down as before
+        Mockito.verify(profile).planApproachToMinOverDistance(ArgumentMatchers.eq(throttle),
+                ArgumentMatchers.eq(200.0f), ArgumentMatchers.anyFloat());
+    }
+
+    @Test
     public void testSlowsToTheMinimumAtTheBrakePoint() {
         aat.setMomentumBraking(true);
         // 0.2 is 100 mm/s: (250^2 - 100^2) / 2000 = 26.25 mm

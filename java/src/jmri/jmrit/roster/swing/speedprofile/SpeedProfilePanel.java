@@ -82,6 +82,9 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
     JTextField startDelayReverse = new JTextField(5);
     JButton startDelayFromDecoderButton = new JButton(Bundle.getMessage("ButtonStartDelayFromDecoder"));
     JButton startDelayKeepButton = new JButton(Bundle.getMessage("ButtonStartDelayKeep"));
+    JTextField decoderStopForward = new JTextField(5);
+    JTextField decoderStopReverse = new JTextField(5);
+    JButton decoderStopKeepButton = new JButton(Bundle.getMessage("ButtonStartDelayKeep"));
     JButton clearNewDataButton = new JButton(Bundle.getMessage("ButtonClearNewData"));
     JButton viewNewButton = new JButton(Bundle.getMessage("ButtonViewNew"));
     JButton viewMergedButton = new JButton(Bundle.getMessage("ButtonViewMerged"));
@@ -286,6 +289,22 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
         right = makePadPanel(startDelayControl);
         addRow(main, gb, c, gridRow++, left, right);
 
+        JPanel decoderStopPanel = new JPanel();
+        decoderStopPanel.setBorder(BorderFactory.createTitledBorder(Bundle.getMessage("TitleDecoderStop")));
+        decoderStopPanel.setLayout(new BoxLayout(decoderStopPanel, BoxLayout.LINE_AXIS));
+        decoderStopPanel.add(new MakeLabelPanel("LabelDecoderStopForward", decoderStopForward));
+        decoderStopPanel.add(new MakeLabelPanel("LabelDecoderStopReverse", decoderStopReverse));
+        decoderStopForward.setToolTipText(Bundle.getMessage("DecoderStopToolTip"));
+        decoderStopReverse.setToolTipText(Bundle.getMessage("DecoderStopToolTip"));
+        left = makePadPanel(decoderStopPanel);
+        JPanel decoderStopControl = new JPanel();
+        decoderStopControl.setBorder(BorderFactory.createTitledBorder(Bundle.getMessage("TitleDecoderStop")));
+        decoderStopControl.setLayout(new BoxLayout(decoderStopControl, BoxLayout.LINE_AXIS));
+        decoderStopControl.add(decoderStopKeepButton);
+        decoderStopKeepButton.setToolTipText(Bundle.getMessage("DecoderStopKeepToolTip"));
+        right = makePadPanel(decoderStopControl);
+        addRow(main, gb, c, gridRow++, left, right);
+
         c.fill = GridBagConstraints.HORIZONTAL;
         c.gridx = 0;
         c.gridy = gridRow++;
@@ -368,6 +387,9 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
         });
         startDelayKeepButton.addActionListener((ActionEvent e) -> {
             keepStartDelay();
+        });
+        decoderStopKeepButton.addActionListener((ActionEvent e) -> {
+            keepDecoderStopDistance();
         });
         profileButton.addActionListener((ActionEvent e) -> {
             profile = true;
@@ -1394,6 +1416,38 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
         RosterSpeedProfile sp = entry == null ? null : entry.getSpeedProfile();
         startDelayForward.setText(sp == null ? "" : formatSeconds(sp.getStartDelay(true)));
         startDelayReverse.setText(sp == null ? "" : formatSeconds(sp.getStartDelay(false)));
+        decoderStopForward.setText(sp == null ? "" : formatMm(sp.getDecoderStopDistance(true)));
+        decoderStopReverse.setText(sp == null ? "" : formatMm(sp.getDecoderStopDistance(false)));
+    }
+
+    /**
+     * Keep the decoder stopping distance typed in, in the selected roster
+     * entry's speed profile.
+     */
+    void keepDecoderStopDistance() {
+        RosterEntry entry = selectedEntry();
+        if (entry == null) {
+            return;
+        }
+        float forward = parseSeconds(decoderStopForward.getText());  // a plain number of 0 or more
+        float reverse = parseSeconds(decoderStopReverse.getText());
+        if (forward < 0.0f || reverse < 0.0f) {
+            JmriJOptionPane.showMessageDialog(this, Bundle.getMessage("ErrorDecoderStop"));
+            return;
+        }
+        RosterSpeedProfile sp = entry.getSpeedProfile();
+        if (sp == null) {
+            sp = new RosterSpeedProfile(entry);
+            entry.setSpeedProfile(sp);
+        }
+        sp.setDecoderStopDistance(true, forward);
+        sp.setDecoderStopDistance(false, reverse);
+        entry.updateFile();
+        Roster.getDefault().writeRoster();
+    }
+
+    private static String formatMm(float mm) {
+        return java.text.NumberFormat.getIntegerInstance().format(Math.round(mm));
     }
 
     /**

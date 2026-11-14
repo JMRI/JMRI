@@ -481,6 +481,13 @@
           the loco's speed profile; in a direction without one the train stops as without this
           option. Use it for locos whose decoders have much momentum (CV4), which otherwise lag the
           stepped speeds and run on.</p>
+
+          <p>For a loco whose decoder stops in a set distance whatever its speed (ESU's constant
+          brake distance, CV27 bit 7; Zimo's distance controlled stopping, CV140 2 or 3), enter that
+          distance as <a href="../roster/swing/speedprofile/SpeedProfileFrame.shtml#decoderstop">Decoder
+          Stops In</a> in the Speed Profile tool. The train then keeps its speed until it is that
+          distance from where it is to stop, and is told to stop there; the decoder does the
+          rest.</p>
         </li>
 
         <li id="reckoninblock">

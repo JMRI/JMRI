@@ -308,6 +308,20 @@
             </xs:sequence>
           </xs:complexType>
         </xs:element>
+        <xs:element name="decoderStopDistance" minOccurs="0" maxOccurs="1" >
+          <xs:annotation>
+            <xs:documentation>
+              Distance the decoder stops the loco in when told speed step 0, with its constant braking
+              distance on, in mm; 0 if not set.
+            </xs:documentation>
+          </xs:annotation>
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="forward" type='xs:decimal'/>
+              <xs:element name="reverse" type='xs:decimal'/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
     </xs:sequence>
   </xs:complexType>
 

@@ -105,6 +105,25 @@ public class BrakingFitTest {
         assertEquals(0.0f, sp.getBrakingDeceleration(true), 0.0001f, "not a deceleration");
     }
 
+    @Test
+    public void testDecoderStopDistanceKeptOnlyWhenSet() {
+        RosterEntry re = new RosterEntry();
+        re.setId("decoderStop");
+        RosterSpeedProfile sp = new RosterSpeedProfile(re);
+        sp.setSpeed(500, 100.0f, 90.0f);
+        Element e = new Element("locomotive");
+        sp.store(e);
+        assertNull(e.getChild("speedprofile").getChild("decoderStopDistance"), "stored as before");
+        sp.setDecoderStopDistance(true, 250.0f);
+        sp.setDecoderStopDistance(false, 240.0f);
+        e = new Element("locomotive");
+        sp.store(e);
+        RosterSpeedProfile loaded = new RosterSpeedProfile(re);
+        loaded.load(e.getChild("speedprofile"));
+        assertEquals(250.0f, loaded.getDecoderStopDistance(true), 0.0001f);
+        assertEquals(240.0f, loaded.getDecoderStopDistance(false), 0.0001f);
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

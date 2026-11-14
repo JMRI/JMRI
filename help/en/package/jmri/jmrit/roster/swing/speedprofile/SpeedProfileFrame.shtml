@@ -242,6 +242,17 @@
       uses it for trains with <a href="../../../dispatcher/NewTrain.shtml#allowstartdelay">Allow for
       Start Delay</a>. A profile without a start delay is stored as before.</p>
 
+      <h3 id="decoderstop">Decoder Stops In</h3>
+
+      <p>Some decoders can stop in a set distance whatever their speed when told to stop: ESU's
+      constant brake distance (CV27 bit 7, with the distance in CV254 forward and CV255 reverse)
+      and Zimo's distance controlled stopping (CV140 2 or 3, with the distance in CV141). The
+      decoder's units must be found by trial on the track, so measure the distance the loco
+      stops in, forward and in reverse, enter it in mm and press <strong>Keep</strong>.
+      Dispatcher uses it for trains with <a href="../../../dispatcher/NewTrain.shtml#momentumbraking">Brake
+      with Decoder Momentum</a>. Leave it empty for other decoders. A profile without it is
+      stored as before.</p>
+
       <h3>Viewing</h3>
 
       <p>Click one of the buttons in the View area to open a table showing the profile values for
