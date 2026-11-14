@@ -105,6 +105,35 @@ public class ThrottlesTableModel extends AbstractTableModel implements java.bean
         return throttleFrameManager.getThrottleControllersContainerAt(col_tw);
     }
 
+    /**
+     * Redraw the cells of the throttle controllers using a throttle, after its
+     * speed or direction has changed. Only those cells are redrawn, rather than
+     * the whole table. If no controller uses it, the whole table is redrawn.
+     *
+     * @param throttle the throttle that changed
+     */
+    public void fireThrottleChanged(Throttle throttle) {
+        boolean found = false;
+        int columns = getColumnCount();
+        for (int col = 0; col < columns; col++) {
+            ThrottleControllersUIContainer tw = throttleFrameManager.getThrottleControllersContainerAt(col);
+            if (tw == null) {
+                continue;
+            }
+            int rows = tw.getNbThrottlesControllers();
+            for (int row = 0; row < rows; row++) {
+                ThrottleControllerUI tc = tw.getThrottleControllerAt(row);
+                if (tc != null && tc.getThrottle() == throttle) {
+                    fireTableCellUpdated(row, col);
+                    found = true;
+                }
+            }
+        }
+        if (!found) {
+            fireTableDataChanged();
+        }
+    }
+
     @Override
     public void propertyChange(java.beans.PropertyChangeEvent e) {
         if (e.getPropertyName().equals("ThrottleFrameChanged")) {

@@ -1172,14 +1172,14 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
             log.debug("Throttle panel speed updated to {} increment {}", speed,
                     throttle.getSpeedIncrement());
             setSpeedValues( throttle.getSpeedIncrement(), speed);
-            throttleFrameManager.getThrottlesListPanel().getTableModel().fireTableDataChanged();
+            throttleFrameManager.getThrottlesListPanel().getTableModel().fireThrottleChanged(throttle);
         } else if (e.getPropertyName().equals(Throttle.SPEEDSTEPS)) {
             SpeedStepMode steps = (SpeedStepMode)e.getNewValue();
             setSpeedStepsMode(steps);
         } else if (e.getPropertyName().equals(Throttle.ISFORWARD)) {
             boolean Forward = ((Boolean) e.getNewValue());
             setIsForward(Forward);
-            throttleFrameManager.getThrottlesListPanel().getTableModel().fireTableDataChanged();
+            throttleFrameManager.getThrottlesListPanel().getTableModel().fireThrottleChanged(throttle);
         } else if (e.getPropertyName().equals(switchSliderFunction)) {
             if ((Boolean) e.getNewValue()) { // switch only if displaying sliders
                 updateSlidersLabelDisplay();
