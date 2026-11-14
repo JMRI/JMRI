@@ -557,6 +557,12 @@
             <p>You can also enter a default value for the "Owner" field in DecoderPro roster
             entries here. This fills in the value for new entries, which can save you a little bit
             of typing. It has no effect on existing entries, even if changed.</p>
+
+            <p><span class="since">since 5.19.2</span><strong>Record how long each loco runs</strong>
+            adds up how long each roster loco runs, under any throttle JMRI sees, so that
+            <strong>Roster &gt; Locos Due for Service</strong> can say when one is due for service.
+            Off unless checked. See <a href="../jmri/jmrit/roster/swing/ServiceDue.shtml">Locos Due
+            for Service</a>.</p>
           </dd>
         </dl>
       </div>
