@@ -11,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.DoubleSupplier;
 
 import javax.annotation.CheckForNull;
+import javax.annotation.Nonnull;
 
 import jmri.*;
 import jmri.implementation.SignalSpeedMap;
@@ -1584,7 +1585,7 @@ public class AutoActiveTrain implements ThrottleListener {
 
         if ((_controllingSignalMast.getAppearanceMap().getSpecificAppearance(SignalAppearanceMap.DANGER).equals(displayedAspect))
                 || !_controllingSignalMast.getLit() || _controllingSignalMast.getHeld()) {
-            checkForSignalPassedOrStop(_controllingSignalMast.getDisplayName(USERSYS));
+            checkForSignalPassedOrStop(_controllingSignalMast.getDisplayName(USERSYS), _controllingSignalMast);
         } else if (_controllingSignalMast.getAppearanceMap().getSpecificAppearance(SignalAppearanceMap.PERMISSIVE) != null
                 && _controllingSignalMast.getAppearanceMap().getSpecificAppearance(SignalAppearanceMap.PERMISSIVE).equals(displayedAspect)) {
             setTargetSpeedState(RESTRICTED_SPEED);
@@ -1697,7 +1698,7 @@ public class AutoActiveTrain implements ThrottleListener {
 
             log.trace("BlockSpeed[{}] SignalSpeed[{}]", blockSpeed, signalSpeed);
             if (useSpeed < 0.01f) {
-                checkForSignalPassedOrStop(_controllingSignal.getDisplayName(USERSYS));
+                checkForSignalPassedOrStop(_controllingSignal.getDisplayName(USERSYS), null);
             } else {
                 setTargetSpeedByProfile(useSpeed,_stopBySpeedProfileAdjust,true);
             }
@@ -1711,7 +1712,7 @@ public class AutoActiveTrain implements ThrottleListener {
                     // check to to see if its allocated to us!!!
                     //      check Block occupancy sensor if it is in an allocated block, which must change before signal
                     // If the train has no _currentAllocatedSection it is in a first block outside transit.
-                    checkForSignalPassedOrStop(_controllingSignal.getDisplayName(USERSYS));
+                    checkForSignalPassedOrStop(_controllingSignal.getDisplayName(USERSYS), null);
                     break;
                 case SignalHead.YELLOW:
                 case SignalHead.FLASHYELLOW:
@@ -1742,8 +1743,9 @@ public class AutoActiveTrain implements ThrottleListener {
      * new signal exists.
      *
      * @param displayName name of signal for debug messages.
+     * @param mast        the Signal Mast stopped for, or null for a Signal Head
      */
-    private void checkForSignalPassedOrStop(String displayName) {
+    private void checkForSignalPassedOrStop(String displayName, @CheckForNull SignalMast mast) {
         // if current section is null we are in a pre transit block.
         if (_currentAllocatedSection != null) {
             Section next = (_nextSection != null && _activeTrain.isInAllocatedList(_nextSection)) ? _nextSection : null;
@@ -1754,7 +1756,7 @@ public class AutoActiveTrain implements ThrottleListener {
             } else {
                 log.debug("{}: stopping for signal [{}] ", _activeTrain.getTrainName(),
                         displayName);
-                stopInCurrentSection(NO_TASK);
+                stopInCurrentSection(NO_TASK, mast);
             }
         }
     }
@@ -1858,6 +1860,60 @@ public class AutoActiveTrain implements ThrottleListener {
     }
 
     /**
+     * Stop for a Signal Mast, or for a Signal Head if the mast is null.
+     *
+     * @param task the task to run once the train has stopped
+     * @param mast the Signal Mast, or null
+     */
+    private synchronized void stopInCurrentSection(int task, @CheckForNull SignalMast mast) {
+        if (mast == null) {
+            stopInCurrentSection(task, StopContext.OTHER);
+            return;
+        }
+        if (nearerStopShortOfMast(mast)) {
+            return;
+        }
+        _stopForMast = mast;
+        try {
+            stopInCurrentSection(task, StopContext.SIGNAL);
+        } finally {
+            _stopForMast = null;
+        }
+    }
+
+    // the Signal Mast being stopped for, while the stop is planned
+    private SignalMast _stopForMast = null;
+
+    /**
+     * A train already stopping by distance in the current Section, further on
+     * than a Signal Mast it must now stop short of, stops short of the mast
+     * instead.
+     *
+     * @param mast the Signal Mast
+     * @return true if the stop was moved back
+     */
+    private boolean nearerStopShortOfMast(@Nonnull SignalMast mast) {
+        if (!_stoppingUsingSpeedProfile || _currentAllocatedSection == null
+                || _distanceStopSection != _currentAllocatedSection) {
+            return false;
+        }
+        float shortOfMastMm = stopShortOfMastMm(mast, _currentAllocatedSection, _conSignalProtectedBlock);
+        if (shortOfMastMm < 0.0f || shortOfMastMm >= _distanceStopMm) {
+            return false;
+        }
+        log.debug("{}: already stopping {}mm into Section {}; now {}mm, short of Signal Mast {}",
+                _activeTrain.getTrainName(), _distanceStopMm,
+                _currentAllocatedSection.getSection().getDisplayName(USERSYS), shortOfMastMm,
+                mast.getDisplayName(USERSYS));
+        _distanceStopMm = shortOfMastMm;
+        _distanceStopToMinimum = false;
+        float headMm = (_currentBlock == null) ? 0.0f : Math.max(0.0f,
+                _currentAllocatedSection.getActualLength() - _currentAllocatedSection.getLengthRemaining(_currentBlock));
+        replanStopByDistance(_currentAllocatedSection, headMm, "stopping for Signal Mast " + mast.getDisplayName(USERSYS));
+        return true;
+    }
+
+    /**
      * Stop by distance, if the train has a speed profile for its direction of
      * travel and there is a distance to stop at. Where the train ends its
      * trip, that is its own stop distance if it has one; otherwise, and at
@@ -1875,6 +1931,12 @@ public class AutoActiveTrain implements ThrottleListener {
      * failing.</li>
      * <li>Without one, it slows to a stop at the distance.</li>
      * </ul>
+     * Where the train is stopping for a Signal Mast that has a distance to
+     * stop short of it ({@link SignalMastStopShort}), it stops that far short
+     * of the mast instead, if that is nearer than the Section's stop point or
+     * the Section has none, and no stopping sensor is used. The mast is taken
+     * to be at the start of the Block it protects, or at the end of the
+     * Section if that Block is beyond it.
      *
      * @param task        the task to run once the train has stopped
      * @param destination true if the train is ending its trip here
@@ -1904,7 +1966,13 @@ public class AutoActiveTrain implements ThrottleListener {
             distanceMm = _stopByDistanceMm + (_stopByDistanceRefTail ? getMaxTrainLengthMM() : 0.0f);
         } else {
             distanceMm = section.getStopPointMm(section.getState() == Section.FORWARD ? Section.FORWARD : Section.REVERSE);
-            if (distanceMm <= 0.0f) {
+            float shortOfMastMm = (destination || _stopForMast == null) ? -1.0f : stopShortOfMastMm(_stopForMast, _currentAllocatedSection, _conSignalProtectedBlock);
+            if (shortOfMastMm >= 0.0f && (distanceMm <= 0.0f || shortOfMastMm < distanceMm)) {
+                log.debug("{}: stopping {}mm into Section {}, short of Signal Mast {}", _activeTrain.getTrainName(),
+                        shortOfMastMm, section.getDisplayName(USERSYS), _stopForMast.getDisplayName(USERSYS));
+                distanceMm = shortOfMastMm;
+                stopSensor = null;
+            } else if (distanceMm <= 0.0f) {
                 return false;
             }
         }
@@ -1937,6 +2005,39 @@ public class AutoActiveTrain implements ThrottleListener {
         }
         startWaitForTrainToStop(task);
         return true;
+    }
+
+    /**
+     * Find where to stop short of a Signal Mast.
+     *
+     * @param mast           the Signal Mast
+     * @param as             the Allocated Section the train stops in
+     * @param protectedBlock the Block the mast protects; null, or a Block not
+     *                       in the Section, if the mast is at its end or
+     *                       beyond
+     * @return the distance from the start of the Section, or -1 if the mast
+     *         has no distance to stop short of it, or a Block of the Section
+     *         has no length
+     */
+    static float stopShortOfMastMm(@Nonnull SignalMast mast, @Nonnull AllocatedSection as,
+            @CheckForNull Block protectedBlock) {
+        Float shortBy = SignalMastStopShort.get(mast);
+        if (shortBy == null) {
+            return -1.0f;
+        }
+        Section section = as.getSection();
+        for (Block b : section.getBlockList()) {
+            if (b.getLengthMm() <= 0.0f) {
+                log.debug("Block {} has no length, so a train stops for Signal Mast {} as usual",
+                        b.getDisplayName(USERSYS), mast.getDisplayName(USERSYS));
+                return -1.0f;
+            }
+        }
+        float sectionLength = as.getActualLength();
+        float mastMm = (protectedBlock != null && section.containsBlock(protectedBlock))
+                ? sectionLength - as.getLengthRemaining(protectedBlock)
+                : sectionLength;
+        return Math.max(0.0f, mastMm - shortBy);
     }
 
     private void rememberStopByDistance(float distanceMm, boolean toMinimum) {
