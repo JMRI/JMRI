@@ -131,7 +131,12 @@ public final class TrainTrackingChecks {
          */
         DETECTOR_NO_EMPTY_WAIT,
         /** Settings in different parts of JMRI that disagree, from a {@link SetUpCheck}. */
-        SETTINGS_DISAGREE
+        SETTINGS_DISAGREE,
+        /**
+         * A signal mast that Layout Editor can't place on the track, from a
+         * {@link SetUpCheck}.
+         */
+        SIGNAL_MAST_OFF_TRACK
     }
 
     /**
