@@ -1074,7 +1074,7 @@ public class AutoActiveTrain implements ThrottleListener {
        boolean foundSearchFromBlock = false;
        for (AllocatedSection allocatedSection : _activeTrain.getAllocatedSectionList()) {
            Section sec = allocatedSection.getSection();
-           log.info("Section[{}]",sec.getDisplayName());
+           log.debug("Section[{}]", sec.getDisplayName());
            if (allocatedSection.getDirection() == Section.FORWARD) {
                for (int ixB = 0; ixB < sec.getNumBlocks(); ixB++) {
                    if ( sec.getBlockBySequenceNumber(ixB) == _nextBlock) {
