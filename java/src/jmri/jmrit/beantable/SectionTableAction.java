@@ -1236,6 +1236,9 @@ public class SectionTableAction extends AbstractTableAction<Section> {
                 }
             }
         });
+        JMenuItem fromBlocks = new JMenuItem(Bundle.getMessage("SectionsFromBlocksMenu"));
+        toolsMenu.add(fromBlocks);
+        fromBlocks.addActionListener((ActionEvent e) -> createSectionsFromBlocks());
         JMenuItem removeDirSensors = new JMenuItem(rbx.getString("RemoveDirectionSensors") + "...");
         toolsMenu.add(removeDirSensors);
         removeDirSensors.addActionListener((ActionEvent e) -> {
@@ -1254,6 +1257,41 @@ public class SectionTableAction extends AbstractTableAction<Section> {
                 }
             }
         });
+    }
+
+    /**
+     * Show the Sections that would be made, one for each Block with a Sensor
+     * that is in no Section, and make them if asked.
+     */
+    void createSectionsFromBlocks() {
+        java.util.List<SectionsFromBlocks.Plan> plans = SectionsFromBlocks.plan();
+        if (plans.isEmpty()) {
+            JmriJOptionPane.showMessageDialog(frame, Bundle.getMessage("SectionsFromBlocksNone"),
+                    Bundle.getMessage("SectionsFromBlocksTitle"), JmriJOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        String text = SectionsFromBlocks.text(plans);
+        JTextArea area = new JTextArea(text, Math.min(20, plans.size() + 1), 60);
+        area.setEditable(false);
+        JPanel p = new JPanel(new BorderLayout());
+        p.add(new JLabel(Bundle.getMessage("SectionsFromBlocksQuestion", plans.size())), BorderLayout.NORTH);
+        p.add(new JScrollPane(area), BorderLayout.CENTER);
+        Object[] choices = {Bundle.getMessage("SectionsFromBlocksCreate"), Bundle.getMessage("SectionsFromBlocksCopy"),
+            Bundle.getMessage("ButtonCancel")};
+        int choice;
+        do {
+            choice = JmriJOptionPane.showOptionDialog(frame, p, Bundle.getMessage("SectionsFromBlocksTitle"),
+                    JmriJOptionPane.DEFAULT_OPTION, JmriJOptionPane.QUESTION_MESSAGE, null, choices, choices[0]);
+            if (choice == 1) {
+                java.awt.Toolkit.getDefaultToolkit().getSystemClipboard()
+                        .setContents(new java.awt.datatransfer.StringSelection(text), null);
+            }
+        } while (choice == 1);
+        if (choice == 0) {
+            int n = SectionsFromBlocks.create(plans).size();
+            JmriJOptionPane.showMessageDialog(frame, Bundle.getMessage("SectionsFromBlocksMade", n),
+                    Bundle.getMessage("SectionsFromBlocksTitle"), JmriJOptionPane.INFORMATION_MESSAGE);
+        }
     }
 
     JmriJFrame frame = null;

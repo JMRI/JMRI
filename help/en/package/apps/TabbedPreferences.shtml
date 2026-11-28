@@ -264,7 +264,23 @@
 
           <dd>Have the program automatically execute various menu selections at startup. For
           example, you can have the Turnout Table automatically open, or automatically open a
-          window for programming on the main.</dd>
+          window for programming on the main.
+
+          <p id="unknownStates"><span class="since">since 5.19.2</span>Two actions set the
+          layout's own items that are still UNKNOWN, as at start-up before the hardware has
+          reported, or with a simulator connection that never reports. Internal items, and those
+          already in a known state, are left as they are. Put them after "Load table content and
+          panels...".</p>
+          <ul>
+            <li><strong>Set Unknown Sensors Inactive</strong> sets each such Sensor INACTIVE. It
+            replaces the SetAllUnknownSensorsToInactive.py script.</li>
+
+            <li><strong>Set Unknown Turnouts Closed</strong> sets each such Turnout CLOSED, one
+            every 125 milliseconds so the command station is not flooded. This moves Turnouts:
+            make sure no train stands on one whose state is unknown. With the Sensors action, it
+            replaces the InitUnknownTurnoutsSensorsExceptInternal.py and
+            SetUnknownTurnoutsClosed.py scripts.</li>
+          </ul></dd>
 
           <dt>Run script...</dt>
 

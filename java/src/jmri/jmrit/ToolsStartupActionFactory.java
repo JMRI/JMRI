@@ -18,13 +18,18 @@ public final class ToolsStartupActionFactory extends AbstractStartupActionFactor
             return Bundle.getMessage(locale, "StartMemoryFrameAction");
         } else if (clazz.equals(XmlFileValidateAction.class)) {
             return Bundle.getMessage(locale, "XmlFileValidateAction");
+        } else if (clazz.equals(SetUnknownSensorsInactiveAction.class)) {
+            return Bundle.getMessage(locale, "SetUnknownSensorsInactiveAction");
+        } else if (clazz.equals(SetUnknownTurnoutsClosedAction.class)) {
+            return Bundle.getMessage(locale, "SetUnknownTurnoutsClosedAction");
         }
         throw new IllegalArgumentException(clazz.getName() + " is not supported by " + this.getClass().getName());
     }
 
     @Override
     public Class<?>[] getActionClasses() {
-        return new Class[]{MemoryFrameAction.class, XmlFileValidateAction.class};
+        return new Class[]{MemoryFrameAction.class, XmlFileValidateAction.class,
+            SetUnknownSensorsInactiveAction.class, SetUnknownTurnoutsClosedAction.class};
     }
     
 }
