@@ -2,6 +2,13 @@ package jmri.jmrit.beantable.sensor;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.swing.AbstractButton;
+
 import jmri.InstanceManager;
 import jmri.JmriException;
 import jmri.Sensor;
@@ -54,15 +61,32 @@ public class SensorActivityFrameTest {
 
         ThreadingUtil.runOnGUI(() -> {
             frame.getFindField().setText("");
-            frame.getPause().doClick();
+            frame.getFreeze().doClick();
         });
         set(platform, Sensor.INACTIVE);
-        assertEquals(2, frame.getRowCount(), "paused: the list stays");
-        ThreadingUtil.runOnGUI(() -> frame.getPause().doClick());
+        assertEquals(2, frame.getRowCount(), "frozen: the list stays");
+        ThreadingUtil.runOnGUI(() -> frame.getFreeze().doClick());
         assertEquals(3, frame.getRowCount(), "but the change was recorded");
 
         ThreadingUtil.runOnGUI(() -> frame.clear());
         assertEquals(0, frame.getRowCount());
+    }
+
+    @Test
+    public void testControlsAlongTheBottomAsOnTheMonitors() {
+        List<String> names = new ArrayList<>();
+        ThreadingUtil.runOnGUI(() -> {
+            assertEquals(BorderLayout.SOUTH, ((BorderLayout) frame.getContentPane().getLayout())
+                    .getConstraints(frame.getControls()), "the controls are along the bottom");
+            for (Component c : frame.getControls().getComponents()) {
+                names.add(((AbstractButton) c).getText());
+            }
+            assertSame(frame.getFreeze(), frame.getControls().getComponent(2));
+        });
+        assertEquals(List.of(Bundle.getMessage("SensorActivityCopy"), Bundle.getMessage("SensorActivityClear"),
+                Bundle.getMessage("SensorActivityFreeze"), Bundle.getMessage("SensorActivitySaveCsv")), names,
+                "named and ordered as in the communications monitor windows");
+        assertEquals("Freeze screen", Bundle.getMessage("SensorActivityFreeze"));
     }
 
     @BeforeEach

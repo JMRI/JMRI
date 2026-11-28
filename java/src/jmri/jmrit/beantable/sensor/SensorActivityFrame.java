@@ -34,7 +34,7 @@ import jmri.util.table.JTableToCsvAction;
 /**
  * Lists each change of state of any Sensor as it happens: the time, the fast
  * clock time, the Sensor, its new state, and how long it was in its old one,
- * which shows a Sensor that bounces. The list can be filtered, paused, copied
+ * which shows a Sensor that bounces. The list can be filtered, frozen, copied
  * as text and saved as CSV. It keeps the latest {@value #MAX_ROWS} changes.
  * <p>
  * It only listens: it changes nothing.
@@ -50,7 +50,8 @@ public class SensorActivityFrame extends JmriJFrame {
     private final JTable table = new JTable(model);
     private final JTextField findField = new JTextField(12);
     private final JCheckBox internal = new JCheckBox(Bundle.getMessage("SensorActivityInternal"), true);
-    private final JToggleButton pause = new JToggleButton(Bundle.getMessage("SensorActivityPause"));
+    private final JToggleButton freeze = new JToggleButton(Bundle.getMessage("SensorActivityFreeze"));
+    private final JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT));
     private final transient LinkedList<Change> changes = new LinkedList<>();
     private final transient Map<Sensor, Long> lastChange = new HashMap<>();
     private final transient List<Sensor> listened = new ArrayList<>();
@@ -71,23 +72,23 @@ public class SensorActivityFrame extends JmriJFrame {
         top.add(findField);
         internal.setToolTipText(Bundle.getMessage("SensorActivityInternalHint"));
         top.add(internal);
-        pause.setToolTipText(Bundle.getMessage("SensorActivityPauseHint"));
-        top.add(pause);
         getContentPane().add(top, BorderLayout.NORTH);
         getContentPane().add(new JScrollPane(table), BorderLayout.CENTER);
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton clear = new JButton(Bundle.getMessage("SensorActivityClear"));
-        clear.addActionListener(e -> clear());
-        buttons.add(clear);
+        // along the bottom, named and ordered as in the communications monitor windows
         JButton copy = new JButton(Bundle.getMessage("SensorActivityCopy"));
         copy.setToolTipText(Bundle.getMessage("SensorActivityCopyHint"));
         copy.addActionListener(e -> Toolkit.getDefaultToolkit().getSystemClipboard()
                 .setContents(new StringSelection(text()), null));
-        buttons.add(copy);
-        buttons.add(new JButton(new JTableToCsvAction(Bundle.getMessage("SensorActivitySaveCsv"), table, model,
+        controls.add(copy);
+        JButton clear = new JButton(Bundle.getMessage("SensorActivityClear"));
+        clear.addActionListener(e -> clear());
+        controls.add(clear);
+        freeze.setToolTipText(Bundle.getMessage("SensorActivityFreezeHint"));
+        controls.add(freeze);
+        controls.add(new JButton(new JTableToCsvAction(Bundle.getMessage("SensorActivitySaveCsv"), table, model,
                 "SensorActivity.csv", new int[]{})));
-        getContentPane().add(buttons, BorderLayout.SOUTH);
+        getContentPane().add(controls, BorderLayout.SOUTH);
 
         internal.addActionListener(e -> showRows());
         findField.getDocument().addDocumentListener(new DocumentListener() {
@@ -106,7 +107,7 @@ public class SensorActivityFrame extends JmriJFrame {
                 showRows();
             }
         });
-        pause.addActionListener(e -> showRows());
+        freeze.addActionListener(e -> showRows());
 
         SensorManager sm = InstanceManager.getDefault(SensorManager.class);
         sm.addPropertyChangeListener(Manager.PROPERTY_BEANS, managerListener);
@@ -140,7 +141,7 @@ public class SensorActivityFrame extends JmriJFrame {
             if (changes.size() > MAX_ROWS) {
                 changes.removeFirst();
             }
-            if (!pause.isSelected()) {
+            if (!freeze.isSelected()) {
                 showRows();
             }
         });
@@ -210,8 +211,12 @@ public class SensorActivityFrame extends JmriJFrame {
         return internal;
     }
 
-    JToggleButton getPause() {
-        return pause;
+    JToggleButton getFreeze() {
+        return freeze;
+    }
+
+    JPanel getControls() {
+        return controls;
     }
 
     @Override
