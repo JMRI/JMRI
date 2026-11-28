@@ -1,7 +1,10 @@
 package jmri.jmrit.beantable;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Insets;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.awt.print.PrinterException;
@@ -17,7 +20,11 @@ import javax.annotation.CheckForNull;
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.border.CompoundBorder;
+import javax.swing.border.EmptyBorder;
 import javax.swing.table.AbstractTableModel;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.TableColumn;
 import javax.swing.table.TableRowSorter;
 
 import jmri.InstanceManager;
@@ -89,10 +96,14 @@ public class TransitActionsFrame extends JmriJFrame {
                 }
             }
         }));
+        sizeSequenceColumn();
         getContentPane().add(new JScrollPane(table), BorderLayout.CENTER);
 
+        // The summary has a line of its own, above the buttons, so they never cover it.
         JPanel bottom = new JPanel(new BorderLayout());
-        bottom.add(summary, BorderLayout.WEST);
+        JPanel summaryLine = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        summaryLine.add(summary);
+        bottom.add(summaryLine, BorderLayout.NORTH);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         JButton copyTo = new JButton(rbx.getString("ActionsReportCopyTo"));
         copyTo.setToolTipText(rbx.getString("ActionsReportCopyToHint"));
@@ -115,7 +126,7 @@ public class TransitActionsFrame extends JmriJFrame {
         JButton print = new JButton(rbx.getString("ActionsReportPrint"));
         print.addActionListener(e -> print());
         buttons.add(print);
-        bottom.add(buttons, BorderLayout.EAST);
+        bottom.add(buttons, BorderLayout.CENTER);
         getContentPane().add(bottom, BorderLayout.SOUTH);
 
         transitBox.addActionListener(e -> applyFilter());
@@ -139,7 +150,41 @@ public class TransitActionsFrame extends JmriJFrame {
 
         refresh();
         pack();
+        // Not narrower than the filters or the buttons, so none is hidden or cut off.
+        Insets in = getInsets();
+        int width = Math.max(top.getPreferredSize().width, buttons.getPreferredSize().width) + in.left + in.right;
+        setMinimumSize(new Dimension(width, getMinimumSize().height));
     }
+
+    /**
+     * Size the Seq column to its heading or a 4-digit number, whichever is
+     * wider, and pad its numbers on the right to keep them apart from the
+     * Section names.
+     */
+    private void sizeSequenceColumn() {
+        DefaultTableCellRenderer seqRenderer = new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable t, Object value, boolean selected,
+                    boolean focus, int row, int col) {
+                Component c = super.getTableCellRendererComponent(t, value, selected, focus, row, col);
+                setBorder(new CompoundBorder(getBorder(), new EmptyBorder(0, 0, 0, SEQ_PAD)));
+                return c;
+            }
+        };
+        seqRenderer.setHorizontalAlignment(SwingConstants.RIGHT);
+        TableColumn seq = table.getColumnModel().getColumn(ActionsTableModel.SEQUENCE);
+        seq.setCellRenderer(seqRenderer);
+        Component header = table.getTableHeader().getDefaultRenderer().getTableCellRendererComponent(
+                table, seq.getHeaderValue(), false, false, -1, ActionsTableModel.SEQUENCE);
+        int width = Math.max(header.getPreferredSize().width,
+                table.getFontMetrics(table.getFont()).stringWidth("9999")) + 2 * SEQ_PAD;
+        seq.setMinWidth(width);
+        seq.setPreferredWidth(width);
+        seq.setMaxWidth(width);
+    }
+
+    /** Space in pixels each side of a Seq number. */
+    static final int SEQ_PAD = 8;
 
     /**
      * Read the Transits and their actions again.

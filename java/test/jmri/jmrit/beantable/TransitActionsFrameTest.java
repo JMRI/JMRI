@@ -208,6 +208,63 @@ public class TransitActionsFrameTest {
                 .getTransitSectionList().get(0).getTransitSectionActionList().size());
     }
 
+    @Test
+    public void testCopyToClipboardButton() {
+        open();
+        ThreadingUtil.runOnGUI(() -> frame.setVisible(true));
+        JFrameOperator jfo = new JFrameOperator(frame);
+        assertEquals("Copy to clipboard", new JButtonOperator(jfo, "Copy to clipboard").getText());
+    }
+
+    @Test
+    public void testSeqColumnFixedWidthWithPadding() {
+        open();
+        ThreadingUtil.runOnGUI(() -> {
+            frame.setVisible(true);
+            frame.setSize(900, 300);
+            frame.validate();
+        });
+        javax.swing.JTable t = frame.getTable();
+        javax.swing.table.TableColumn seq = t.getColumnModel().getColumn(1);
+        int digits = t.getFontMetrics(t.getFont()).stringWidth("9999");
+        assertEquals(seq.getMaxWidth(), seq.getWidth(), "Seq does not take the window's extra width");
+        assertTrue(seq.getWidth() >= digits + 2 * TransitActionsFrame.SEQ_PAD, "room for 4 digits and padding");
+        assertTrue(seq.getWidth() < t.getColumnModel().getColumn(2).getWidth(), "narrower than Section");
+        javax.swing.JComponent cell = (javax.swing.JComponent) t.prepareRenderer(t.getCellRenderer(0, 1), 0, 1);
+        assertEquals(javax.swing.SwingConstants.RIGHT, ((javax.swing.JLabel) cell).getHorizontalAlignment());
+        assertTrue(cell.getInsets().right >= TransitActionsFrame.SEQ_PAD, "padding before the Section column");
+    }
+
+    @Test
+    public void testNarrowWindowKeepsSummaryAndButtonsApart() {
+        open();
+        ThreadingUtil.runOnGUI(() -> {
+            frame.setVisible(true);
+            frame.setSize(420, 400);
+            frame.validate();
+        });
+        JFrameOperator jfo = new JFrameOperator(frame);
+        java.awt.Component label = new JLabelOperator(jfo, "actions in").getSource();
+        java.awt.Container pane = frame.getContentPane();
+        java.awt.Rectangle inside = ThreadingUtil.runOnGUIwithReturn(() -> new java.awt.Rectangle(pane.getSize()));
+        java.awt.Rectangle text = ThreadingUtil.runOnGUIwithReturn(() -> bounds(label, pane));
+        int textWanted = ThreadingUtil.runOnGUIwithReturn(() -> label.getPreferredSize().width);
+        assertTrue(text.width >= textWanted, "the whole summary is shown");
+        for (String name : new String[]{"Copy to Section...", "Replace Name...", "Refresh", "Copy to clipboard",
+            "Save as CSV...", "Print..."}) {
+            java.awt.Component b = new JButtonOperator(jfo, name).getSource();
+            java.awt.Rectangle r = ThreadingUtil.runOnGUIwithReturn(() -> bounds(b, pane));
+            java.awt.Rectangle row = ThreadingUtil.runOnGUIwithReturn(() -> bounds(b.getParent(), pane));
+            assertFalse(r.intersects(text), name + " covers the summary");
+            assertTrue(inside.contains(r) && row.contains(r), name + " is cut off: " + r);
+        }
+    }
+
+    /** A component's bounds in another container's coordinates; call on the GUI thread. */
+    private static java.awt.Rectangle bounds(java.awt.Component c, java.awt.Container in) {
+        return javax.swing.SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), in);
+    }
+
     @BeforeEach
     public void setUp(@TempDir File tempDir) throws IOException {
         JUnitUtil.setUp();

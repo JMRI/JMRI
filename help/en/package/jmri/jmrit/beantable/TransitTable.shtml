@@ -155,7 +155,7 @@
         <li>Copying and replacing leave a Transit in use by an Active Train as it is. Use Store
         to save the changes.</li>
 
-        <li><strong>Refresh</strong> reads the Transits again, after a change. <strong>Copy</strong>
+        <li><strong>Refresh</strong> reads the Transits again, after a change. <strong>Copy to clipboard</strong>
         puts the rows shown on the clipboard as text, each Transit with its Sections and their
         Actions' When and What, to paste into a message or a support question;
         <strong>Save as CSV...</strong> saves them to a file; <strong>Print...</strong> prints
