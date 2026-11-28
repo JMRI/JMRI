@@ -18,6 +18,9 @@ import jmri.TurnoutManager;
 import jmri.TurnoutOperation;
 import jmri.TurnoutOperationManager;
 import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
+import jmri.util.junit.annotations.DisabledIfHeadless;
+import jmri.util.swing.JemmyUtil;
 import jmri.util.gui.GuiLafPreferencesManager;
 import jmri.util.swing.XTableColumnModel;
 
@@ -130,6 +133,36 @@ public class TurnoutTableDataModelTest extends jmri.jmrit.beantable.AbstractBean
 
         model.setValueAt(Boolean.FALSE, row, TurnoutTableDataModel.LOCKCOL);
         Assert.assertFalse("unlocked", turnout.isLocked());
+        model.dispose();
+    }
+
+    /**
+     * A Turnout never set and not known to be closed or thrown can't be
+     * locked: the table says why, rather than leaving the box unticked
+     * without a word.
+     */
+    @Test
+    @DisabledIfHeadless
+    public void testLockColumnSaysWhyAnUnknownTurnoutIsNotLocked() {
+        Turnout turnout = InstanceManager.getDefault(TurnoutManager.class).provideTurnout("IT8");
+        assertEquals(Turnout.UNKNOWN, turnout.getKnownState());
+        // the model lists the turnouts there are when it is made
+        TurnoutTableDataModel model = new TurnoutTableDataModel();
+        int row = -1;
+        for (int i = 0; i < model.getRowCount(); i++) {
+            if (turnout == model.getValueAt(i, TurnoutTableDataModel.SYSNAMECOL)) {
+                row = i;
+            }
+        }
+        assertTrue("row found", row >= 0);
+        int r = row;
+
+        Thread warning = JemmyUtil.createModalDialogOperatorThread(
+                Bundle.getMessage("WarningTitle"), Bundle.getMessage("ButtonOK"));
+        ThreadingUtil.runOnGUI(() -> model.setValueAt(Boolean.TRUE, r, TurnoutTableDataModel.LOCKCOL));
+        JUnitUtil.waitFor(() -> !warning.isAlive(), "warning shown and closed");
+        Assert.assertFalse("not locked", turnout.isLocked());
+        assertEquals(Boolean.FALSE, model.getValueAt(row, TurnoutTableDataModel.LOCKCOL));
         model.dispose();
     }
 

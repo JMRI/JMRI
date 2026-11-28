@@ -409,7 +409,15 @@ public class TurnoutTableDataModel extends BeanTableDataModel<Turnout>{
                 t.setInverted((Boolean) value);
             }
         } else if (col == LOCKCOL) {
-            t.setLocked(Turnout.CABLOCKOUT | Turnout.PUSHBUTTONLOCKOUT, (Boolean) value);
+            boolean lock = (Boolean) value;
+            t.setLocked(Turnout.CABLOCKOUT | Turnout.PUSHBUTTONLOCKOUT, lock);
+            if (lock && !t.isLocked()) {
+                // JMRI locks a turnout in the position it is commanded to or
+                // known to be in, so one in neither can't be locked yet
+                JmriJOptionPane.showMessageDialog(null,
+                        Bundle.getMessage("TurnoutLockNoPosition", t.getDisplayName()),
+                        Bundle.getMessage("WarningTitle"), JmriJOptionPane.WARNING_MESSAGE);
+            }
         } else if (col == MODECOL) {
             @SuppressWarnings("unchecked")
             String modeName = (String) ((JComboBox<String>) value).getSelectedItem();
