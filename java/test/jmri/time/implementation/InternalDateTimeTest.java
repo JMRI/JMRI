@@ -1,9 +1,10 @@
 package jmri.time.implementation;
 
 import java.time.*;
-import java.util.ArrayList;
 import java.util.List;
 
+import jmri.time.EventRecorder;
+import jmri.time.RateSetter;
 import jmri.time.TimeProvider;
 
 import jmri.util.JUnitUtil;
@@ -41,11 +42,11 @@ public class InternalDateTimeTest {
             }
         };
         clock.init();
-        List<String> events = new ArrayList<>();
-        clock.addPropertyChangeListener(evt -> events.add(evt.getPropertyName()));
+        EventRecorder recorder = new EventRecorder();
+        clock.addPropertyChangeListener(recorder);
         clock.start();
         clock.setDateTime(ZonedDateTime.of(2026, 11, 26, 10, 15, 30, 0, ZoneOffset.UTC));
-        events.clear();
+        recorder.names.clear();
 
         // a stalled timer: the next tick comes exactly 60 s later, on the same second
         fakeNow[0] += 60_000;
@@ -53,27 +54,50 @@ public class InternalDateTimeTest {
         ThreadingUtil.runOnGUI(clock::tick);
 
         assertEquals(ZonedDateTime.of(2026, 11, 26, 10, 16, 30, 0, ZoneOffset.UTC), clock.getTime());
-        assertTrue(events.contains(TimeProvider.PROPERTY_CHANGE_SECONDS), "seconds event fired");
-        assertTrue(events.contains(TimeProvider.PROPERTY_CHANGE_MINUTES), "minutes event fired");
+        assertTrue(recorder.names.contains(TimeProvider.PROPERTY_CHANGE_SECONDS), "seconds event fired");
+        assertTrue(recorder.names.contains(TimeProvider.PROPERTY_CHANGE_MINUTES), "minutes event fired");
+        clock.dispose();
+    }
+
+    @Test
+    public void testSetRateOnRateObjectFiresOneRateEvent() {
+        EventRecorder recorder = new EventRecorder();
+        idt.addPropertyChangeListener(recorder);
+        ((RateSetter) idt.getRate()).setRate(4.0);
+        assertEquals(4.0, idt.getRate().getRate(), "rate");
+        assertEquals(List.of(TimeProvider.PROPERTY_CHANGE_RATE), recorder.names);
+    }
+
+    @Test
+    public void testSetRateOnRateObjectDoesNotJump() {
+        long[] fakeNow = {1_000_000L};
+        InternalDateTime clock = new InternalDateTime("IU2") {
+            @Override
+            long now() {
+                return fakeNow[0];
+            }
+        };
+        clock.init();
+        clock.start();
+        clock.setDateTime(ZonedDateTime.of(2026, 11, 26, 10, 0, 0, 0, ZoneOffset.UTC));
+
+        // 10 s at 1:1 then 1 s at 10:1 is 20 fast seconds; without catching up it would be 110
+        fakeNow[0] += 10_000;
+        ((RateSetter) clock.getRate()).setRate(10.0);
+        fakeNow[0] += 1_000;
+        ThreadingUtil.runOnGUI(clock::tick);
+
+        assertEquals(ZonedDateTime.of(2026, 11, 26, 10, 0, 20, 0, ZoneOffset.UTC), clock.getTime());
         clock.dispose();
     }
 
     @Test
     public void testSetRateInternalFiresNoEvent() {
-        List<String> events = new ArrayList<>();
-        idt.addPropertyChangeListener(evt -> events.add(evt.getPropertyName()));
-        idt.setRateInternal(4.0);
+        EventRecorder recorder = new EventRecorder();
+        idt.addPropertyChangeListener(recorder);
+        ((RateSetter) idt.getRate()).setRateInternal(4.0);
         assertEquals(4.0, idt.getRate().getRate(), "rate");
-        assertTrue(events.isEmpty(), "events: " + events);
-    }
-
-    @Test
-    public void testSetRateFiresOneRateEvent() {
-        List<String> events = new ArrayList<>();
-        idt.addPropertyChangeListener(evt -> events.add(evt.getPropertyName()));
-        idt.setRate(4.0);
-        assertEquals(4.0, idt.getRate().getRate(), "rate");
-        assertEquals(List.of(TimeProvider.PROPERTY_CHANGE_RATE), events);
+        assertTrue(recorder.names.isEmpty(), "events: " + recorder.names);
     }
 
     @BeforeEach

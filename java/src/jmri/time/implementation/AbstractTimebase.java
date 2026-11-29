@@ -107,33 +107,6 @@ public abstract class AbstractTimebase extends AbstractNamedBean implements Time
     }
 
     @Override
-    public void setRate(double factor) throws TimebaseRateException {
-        setRateOnClock(factor);
-    }
-
-    @Override
-    public void userSetRate(double factor) throws TimebaseRateException {
-        setRateOnClock(factor);
-    }
-
-    // no rate event here; the Timebase fires its own after the hardware clocks are updated
-    private void setRateOnClock(double factor) {
-        TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
-                .getCurrentTimeProvider();
-        if (tp instanceof RateSetter) {
-            RateSetter rs = (RateSetter)tp;
-            if (rs.canSetRate()) {
-                rs.setRateInternal(factor);
-            } else {
-                throw new UnsupportedOperationException("The current TimeProvider can not start/stop time");
-            }
-        } else {
-            throw new UnsupportedOperationException("The current TimeProvider is not a RateSetter: "
-                    + (tp != null ? tp.getClass().getName() : null));
-        }
-    }
-
-    @Override
     public double getRate() {
         return InstanceManager.getDefault(TimeProviderManager.class)
                 .getCurrentTimeProvider().getRate().getRate();

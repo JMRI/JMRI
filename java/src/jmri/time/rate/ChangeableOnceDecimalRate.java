@@ -1,23 +1,35 @@
 package jmri.time.rate;
 
+import jmri.time.RateSetter;
+
 /**
  * A rate of integer values.
  *
  * @author Daniel Bergqvist (C) 2025
  */
 public class ChangeableOnceDecimalRate extends OnceDecimalRate
-        {
+        implements RateSetter {
 
     public ChangeableOnceDecimalRate(int rateTimesTen) {
         super(rateTimesTen);
     }
 
-    /**
-     * Set the rate, rounded to one decimal.
-     * @param rate the rate
-     * @throws UnsupportedOperationException if the rate couldn't be set
-     */
+    /** {@inheritDoc} */
+    @Override
+    public boolean canSetRate() {
+        return true;
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public void setRate(double rate) throws UnsupportedOperationException {
+        // a rate on its own has no event to fire
+        setRateInternal(rate);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void setRateInternal(double rate) throws UnsupportedOperationException {
         this._rateTimesTen = (int) Math.round(rate * 10);
     }
 

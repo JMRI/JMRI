@@ -1,7 +1,5 @@
 package jmri;
 
-import java.beans.PropertyChangeEvent;
-import java.beans.PropertyChangeListener;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -13,6 +11,7 @@ import java.util.ResourceBundle;
 import jmri.implementation.DefaultClockControl;
 import jmri.jmrit.simpleclock.configurexml.SimpleTimebaseXml;
 import jmri.jmrix.internal.InternalSystemConnectionMemo;
+import jmri.time.EventRecorder;
 import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 
@@ -66,17 +65,6 @@ public abstract class TimebaseBehaviorTestBase {
         @Override
         public void initializeHardwareClock(double rate, Date now, boolean getTime) {
             calls.add("initialize");
-        }
-    }
-
-    // records the names of the events a listener gets
-    protected static class EventRecorder implements PropertyChangeListener {
-
-        final List<String> names = Collections.synchronizedList(new ArrayList<>());
-
-        @Override
-        public void propertyChange(PropertyChangeEvent evt) {
-            names.add(evt.getPropertyName());
         }
     }
 
@@ -194,11 +182,33 @@ public abstract class TimebaseBehaviorTestBase {
     public void testHardwareMasterRateUpdateFiresNoRateEvent() throws TimebaseRateException {
         // connections such as NCE call setRate to follow a hardware master; SimpleTimebase keeps that quiet
         clock.setInternalMaster(false, false);
+        clock.initializeHardwareClock(); // a hardware master only adjusts the rate after startup
         EventRecorder recorder = new EventRecorder();
         clock.addPropertyChangeListener(Timebase.PROPERTY_CHANGE_RATE, recorder);
         clock.setRate(4.0);
         assertFalse(recorder.names.contains(Timebase.PROPERTY_CHANGE_RATE), "no rate event");
         assertEquals(1.0, memory("RATEFACTOR").getValue(), "rate memory unchanged");
+    }
+
+    @Test
+    public void testUserSetRateFiresEvenIfAdjustedRateMatches() throws TimebaseRateException {
+        clock.setInternalMaster(false, false);
+        clock.initializeHardwareClock(); // a hardware master only adjusts the rate after startup
+        clock.setRate(2.0);
+        EventRecorder recorder = new EventRecorder();
+        clock.addPropertyChangeListener(Timebase.PROPERTY_CHANGE_RATE, recorder);
+        clock.userSetRate(2.0);
+        assertEquals(1, recorder.names.size(), "rate events: " + recorder.names);
+        assertEquals(2.0, memory("RATEFACTOR").getValue(), "rate memory");
+    }
+
+    @Test
+    public void testSwitchToInternalMasterClearsAdjustedRate() throws TimebaseRateException {
+        clock.setInternalMaster(false, false);
+        clock.initializeHardwareClock(); // a hardware master only adjusts the rate after startup
+        clock.setRate(1.03);
+        clock.setInternalMaster(true, false);
+        assertEquals(1.0, clock.getRate(), "rate");
     }
 
     @Test

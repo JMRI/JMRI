@@ -14,7 +14,7 @@ import jmri.util.TimerUtil;
  * @author Daniel Bergqvist (C) 2025
  */
 public class InternalDateTime extends AbstractTimeProvider
-        implements TimeSetter, DateProvider, StartStopTimeProvider, RateSetter {
+        implements TimeSetter, DateProvider, StartStopTimeProvider {
 
     private static final int _100_MILLISECONDS = 100;
 
@@ -22,7 +22,31 @@ public class InternalDateTime extends AbstractTimeProvider
     // So _time is volatile instead. This works since ZonedDateTime is immutable.
     private volatile ZonedDateTime _time = ZonedDateTime.now();
 
-    private final ChangeableDoubleRate _rate = new ChangeableDoubleRate(1.0);
+    // changing the rate catches up the time first, so the clock doesn't jump
+    private final ChangeableDoubleRate _rate = new ChangeableDoubleRate(1.0) {
+        @Override
+        public void setRate(double rate) {
+            double oldRate;
+            double newRate;
+            synchronized(_lock) {
+                oldRate = getRate();
+                setRateInternal(rate);
+                newRate = getRate();
+            }
+            // fire outside the lock, as start() and stop() do
+            InternalDateTime.this.firePropertyChange(PROPERTY_CHANGE_RATE, oldRate, newRate);
+        }
+
+        @Override
+        public void setRateInternal(double rate) {
+            synchronized(_lock) {
+                // catch up at the old rate, then count at the new one from here
+                _time = currentTime();
+                resetLast();
+                super.setRateInternal(rate);
+            }
+        }
+    };
     private boolean _isRunning;
     private boolean _isLockedFromRunning;
     private final TimerTask _timerTask;
@@ -259,34 +283,6 @@ public class InternalDateTime extends AbstractTimeProvider
     @Override
     public boolean canSetDateTime() {
         return true;
-    }
-
-    @Override
-    public boolean canSetRate() {
-        return true;
-    }
-
-    @Override
-    public void setRate(double rate) {
-        double oldRate;
-        double newRate;
-        synchronized(_lock) {
-            oldRate = _rate.getRate();
-            setRateInternal(rate);
-            newRate = _rate.getRate();
-        }
-        // fire outside the lock, as start() and stop() do
-        firePropertyChange(PROPERTY_CHANGE_RATE, oldRate, newRate);
-    }
-
-    @Override
-    public void setRateInternal(double rate) {
-        synchronized(_lock) {
-            // catch up at the old rate, then count at the new one from here
-            _time = currentTime();
-            resetLast();
-            _rate.setRate(rate);
-        }
     }
 
 }
