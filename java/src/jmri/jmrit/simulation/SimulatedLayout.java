@@ -80,6 +80,15 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
     public static final int STEP_MS = 50;
     static final long STEP_NANOS = STEP_MS * 1_000_000L;
     static final double STEP_SECONDS = STEP_MS / 1000.0;
+    /**
+     * The longest the mover catches up on, ns. A thread can be held up for a
+     * second or two by a busy machine (as on a loaded test runner, where
+     * stalls of 1.6 and 2.3 s have been seen), and catching up moves the
+     * trains as far as they would have gone. A longer gap, as after the
+     * computer has slept, is skipped instead, with a warning, so the trains
+     * don't run on for all that time at once.
+     */
+    static final long MAX_CATCH_UP_NANOS = 10_000_000_000L;
     /** Name of the mover's thread. */
     public static final String THREAD_NAME = "Simulated trains";
 
@@ -849,7 +858,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
                         wait(wait / 1_000_000L, (int) (wait % 1_000_000L));
                         continue;
                     }
-                    if (now - next > 1_000_000_000L) {
+                    if (now - next > MAX_CATCH_UP_NANOS) {
                         log.warn("Simulated trains fell {} ms behind; time skipped", (now - next) / 1_000_000L);
                         lastTick = now - STEP_NANOS;
                         next = now;
