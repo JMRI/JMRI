@@ -15,7 +15,20 @@ public class ChangeableDoubleRate extends DoubleRate implements RateSetter {
 
     /** {@inheritDoc} */
     @Override
+    public boolean canSetRate() {
+        return true;
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public void setRate(double rate) {
+        // a rate on its own has no event to fire
+        setRateInternal(rate);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void setRateInternal(double rate) {
         this._rate = rate;
     }
 

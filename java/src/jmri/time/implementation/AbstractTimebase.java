@@ -107,52 +107,6 @@ public abstract class AbstractTimebase extends AbstractNamedBean implements Time
     }
 
     @Override
-    public void setRate(double factor) throws TimebaseRateException {
-        TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
-                .getCurrentTimeProvider();
-        if (tp instanceof CanSetRate) {
-            if (tp.getRate() instanceof RateSetter) {
-                CanSetRate csr = (CanSetRate)tp;
-                RateSetter rs = (RateSetter)tp.getRate();
-                if (csr.canSetRate()) {
-                    rs.setRate(factor);
-                } else {
-                    throw new UnsupportedOperationException("The current TimeProvider can not start/stop time");
-                }
-            } else {
-                throw new UnsupportedOperationException("The current TimeProvider rate is not a RateSetter: "
-                        + (tp.getRate() != null ? tp.getRate().getClass().getName() : null));
-            }
-        } else {
-            throw new UnsupportedOperationException("The current TimeProvider is not a CanSetRate: "
-                    + (tp != null ? tp.getClass().getName() : null));
-        }
-    }
-
-    @Override
-    public void userSetRate(double factor) throws TimebaseRateException {
-        TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
-                .getCurrentTimeProvider();
-        if (tp instanceof CanSetRate) {
-            if (tp.getRate() instanceof RateSetter) {
-                CanSetRate csr = (CanSetRate)tp;
-                RateSetter rs = (RateSetter)tp.getRate();
-                if (csr.canSetRate()) {
-                    rs.setRate(factor);
-                } else {
-                    throw new UnsupportedOperationException("The current TimeProvider can not start/stop time");
-                }
-            } else {
-                throw new UnsupportedOperationException("The current TimeProvider rate is not a RateSetter: "
-                        + (tp.getRate() != null ? tp.getRate().getClass().getName() : null));
-            }
-        } else {
-            throw new UnsupportedOperationException("The current TimeProvider is not a CanSetRate: "
-                    + (tp != null ? tp.getClass().getName() : null));
-        }
-    }
-
-    @Override
     public double getRate() {
         return InstanceManager.getDefault(TimeProviderManager.class)
                 .getCurrentTimeProvider().getRate().getRate();

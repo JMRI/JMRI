@@ -1,12 +1,18 @@
 package jmri.time.implementation;
 
-import jmri.JmriException;
+import jmri.InstanceManager;
 import jmri.Timebase;
 import jmri.TimebaseBehaviorTestBase;
 import jmri.TimebaseRateException;
 import jmri.jmrix.internal.InternalSystemConnectionMemo;
+import jmri.time.EventRecorder;
+import jmri.time.RateSetter;
+import jmri.time.TimeProvider;
+import jmri.time.TimeProviderManager;
 
 import org.junit.jupiter.api.*;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 // TEMPORARY: each @Disabled override below is a known gap; the PR that fixes it deletes the override
 /** Runs the shared Timebase behavior tests against DefaultTimebase. */
@@ -19,93 +25,45 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
 
     @Test
     @Override
-    @Disabled("TEMPORARY: a new DefaultTimebase is stopped, though the run sensor says it's running")
-    public void testNewClockIsRunning() {
-        super.testNewClockIsRunning();
-    }
-
-    @Test
-    @Override
-    @Disabled("TEMPORARY: DefaultTimebase doesn't send changes to ClockControl yet")
-    public void testHardwareToldRate() throws TimebaseRateException {
-        super.testHardwareToldRate();
-    }
-
-    @Test
-    @Override
-    @Disabled("TEMPORARY: DefaultTimebase doesn't send changes to ClockControl yet")
-    public void testHardwareToldTime() {
-        super.testHardwareToldTime();
-    }
-
-    @Test
-    @Override
-    @Disabled("TEMPORARY: DefaultTimebase doesn't send changes to ClockControl yet")
-    public void testHardwareToldStop() {
-        super.testHardwareToldStop();
-    }
-
-    @Test
-    @Override
-    @Disabled("TEMPORARY: DefaultTimebase doesn't send changes to ClockControl yet")
-    public void testHardwareToldStart() {
-        super.testHardwareToldStart();
-    }
-
-    @Test
-    @Override
-    @Disabled("TEMPORARY: DefaultTimebase doesn't update the rate memory yet")
-    public void testRateMemoryFollowsRate() throws TimebaseRateException {
-        super.testRateMemoryFollowsRate();
-    }
-
-    @Test
-    @Override
-    @Disabled("TEMPORARY: DefaultTimebase doesn't update the time memory yet")
-    public void testTimeMemoryFollowsTime() {
-        super.testTimeMemoryFollowsTime();
-    }
-
-    @Test
-    @Override
-    @Disabled("TEMPORARY: DefaultTimebase doesn't set the run sensor from setRun yet")
-    public void testSetRunUpdatesSensor() {
-        super.testSetRunUpdatesSensor();
-    }
-
-    @Test
-    @Override
-    @Disabled("TEMPORARY: the run sensor can't restart DefaultTimebase yet, pauseTime is never set")
-    public void testSensorRestartsClock() throws JmriException {
-        super.testSensorRestartsClock();
-    }
-
-    @Test
-    @Override
-    @Disabled("TEMPORARY: DefaultTimebase passes only minutes events to listeners yet")
-    public void testRateEvent() throws TimebaseRateException {
-        super.testRateEvent();
-    }
-
-    @Test
-    @Override
-    @Disabled("TEMPORARY: DefaultTimebase passes only minutes events to listeners yet")
-    public void testRunEvent() {
-        super.testRunEvent();
-    }
-
-    @Test
-    @Override
-    @Disabled("TEMPORARY: DefaultTimebase renames minutes events to time yet")
-    public void testMinutesEventOnSetTime() {
-        super.testMinutesEventOnSetTime();
-    }
-
-    @Test
-    @Override
     @Disabled("TEMPORARY: DefaultTimebase doesn't check the rate range yet")
     public void testRateOutOfRangeThrows() {
         super.testRateOutOfRangeThrows();
+    }
+
+    @Test
+    public void testDirectProviderRateChangeIsTheUserRate() {
+        clock.setInternalMaster(false, false);
+        clock.initializeHardwareClock(); // a hardware master only adjusts the rate after startup
+        EventRecorder recorder = new EventRecorder();
+        clock.addPropertyChangeListener(Timebase.PROPERTY_CHANGE_RATE, recorder);
+        setProviderRate(6.0);
+        assertEquals(1, recorder.names.size(), "rate events: " + recorder.names);
+        assertEquals(6.0, clock.userGetRate(), "user rate");
+        assertEquals(6.0, memory("RATEFACTOR").getValue(), "rate memory");
+    }
+
+    @Test
+    public void testSwitchToInternalMasterKeepsDirectProviderRate() {
+        setProviderRate(4.0);
+        clock.setInternalMaster(false, false);
+        clock.setInternalMaster(true, false);
+        assertEquals(4.0, clock.getRate(), "rate");
+    }
+
+    @Test
+    public void testHardwareMasterSetRateBeforeStartupFires() throws TimebaseRateException {
+        // unlike SimpleTimebase: before startup this sets the user rate, so the event and memory follow it
+        clock.setInternalMaster(false, false);
+        EventRecorder recorder = new EventRecorder();
+        clock.addPropertyChangeListener(Timebase.PROPERTY_CHANGE_RATE, recorder);
+        clock.setRate(4.0);
+        assertEquals(1, recorder.names.size(), "rate events: " + recorder.names);
+        assertEquals(4.0, memory("RATEFACTOR").getValue(), "rate memory");
+    }
+
+    private void setProviderRate(double rate) {
+        TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class).getCurrentTimeProvider();
+        ((RateSetter) tp.getRate()).setRate(rate);
     }
 
 }

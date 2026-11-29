@@ -1,13 +1,20 @@
 package jmri.time.implementation;
 
 import java.time.*;
+import java.util.List;
+
+import jmri.time.EventRecorder;
+import jmri.time.RateSetter;
+import jmri.time.TimeProvider;
 
 import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
 
 import org.junit.jupiter.api.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests for InternalDateTime class.
@@ -23,6 +30,74 @@ public class InternalDateTimeTest {
     public void testCheckStartValues(){
         assertEquals(1.0, idt.getRate().getRate(), "initial rate");
         assertFalse(idt.isRunning(), "initial running");
+    }
+
+    @Test
+    public void testTickExactlyOneMinuteLaterFiresMinutes() {
+        long[] fakeNow = {1_000_000L};
+        InternalDateTime clock = new InternalDateTime("IU2") {
+            @Override
+            long now() {
+                return fakeNow[0];
+            }
+        };
+        clock.init();
+        EventRecorder recorder = new EventRecorder();
+        clock.addPropertyChangeListener(recorder);
+        clock.start();
+        clock.setDateTime(ZonedDateTime.of(2026, 11, 26, 10, 15, 30, 0, ZoneOffset.UTC));
+        recorder.names.clear();
+
+        // a stalled timer: the next tick comes exactly 60 s later, on the same second
+        fakeNow[0] += 60_000;
+        // on the GUI thread, like the clock's own timer, so the two ticks can't overlap
+        ThreadingUtil.runOnGUI(clock::tick);
+
+        assertEquals(ZonedDateTime.of(2026, 11, 26, 10, 16, 30, 0, ZoneOffset.UTC), clock.getTime());
+        assertTrue(recorder.names.contains(TimeProvider.PROPERTY_CHANGE_SECONDS), "seconds event fired");
+        assertTrue(recorder.names.contains(TimeProvider.PROPERTY_CHANGE_MINUTES), "minutes event fired");
+        clock.dispose();
+    }
+
+    @Test
+    public void testSetRateOnRateObjectFiresOneRateEvent() {
+        EventRecorder recorder = new EventRecorder();
+        idt.addPropertyChangeListener(recorder);
+        ((RateSetter) idt.getRate()).setRate(4.0);
+        assertEquals(4.0, idt.getRate().getRate(), "rate");
+        assertEquals(List.of(TimeProvider.PROPERTY_CHANGE_RATE), recorder.names);
+    }
+
+    @Test
+    public void testSetRateOnRateObjectDoesNotJump() {
+        long[] fakeNow = {1_000_000L};
+        InternalDateTime clock = new InternalDateTime("IU2") {
+            @Override
+            long now() {
+                return fakeNow[0];
+            }
+        };
+        clock.init();
+        clock.start();
+        clock.setDateTime(ZonedDateTime.of(2026, 11, 26, 10, 0, 0, 0, ZoneOffset.UTC));
+
+        // 10 s at 1:1 then 1 s at 10:1 is 20 fast seconds; without catching up it would be 110
+        fakeNow[0] += 10_000;
+        ((RateSetter) clock.getRate()).setRate(10.0);
+        fakeNow[0] += 1_000;
+        ThreadingUtil.runOnGUI(clock::tick);
+
+        assertEquals(ZonedDateTime.of(2026, 11, 26, 10, 0, 20, 0, ZoneOffset.UTC), clock.getTime());
+        clock.dispose();
+    }
+
+    @Test
+    public void testSetRateInternalFiresNoEvent() {
+        EventRecorder recorder = new EventRecorder();
+        idt.addPropertyChangeListener(recorder);
+        ((RateSetter) idt.getRate()).setRateInternal(4.0);
+        assertEquals(4.0, idt.getRate().getRate(), "rate");
+        assertTrue(recorder.names.isEmpty(), "events: " + recorder.names);
     }
 
     @BeforeEach

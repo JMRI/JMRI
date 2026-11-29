@@ -15,7 +15,20 @@ public class ChangeableIntegerRate extends IntegerRate implements RateSetter {
 
     /** {@inheritDoc} */
     @Override
+    public boolean canSetRate() {
+        return true;
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public void setRate(double rate) throws UnsupportedOperationException {
+        // a rate on its own has no event to fire
+        setRateInternal(rate);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void setRateInternal(double rate) throws UnsupportedOperationException {
         this._rate = (int) Math.round(rate);
     }
 
