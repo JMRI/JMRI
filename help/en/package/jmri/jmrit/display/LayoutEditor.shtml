@@ -1209,6 +1209,8 @@
       linked to actual turnouts, turnout drawings show the "known states" of the turnouts they
       represent. When the turnout's state is UNKNOWN, both legs of the turnout are drawn.
       You can change this to drawing a "?" character instead using the contextual
+      menu on the turnout. When the turnout's state is INCONSISTENT, both legs of the turnout are NOT drawn.
+      You can change this to drawing a "X" character instead using the contextual
       menu on the turnout.
       </p>
 
