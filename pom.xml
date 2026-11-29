@@ -461,7 +461,7 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.16.0</version>
                 <configuration>
-                    <release>17</release>
+                    <release>11</release>
                     <compilerArgs>
                         <arg>-proc:full</arg>
                     </compilerArgs>
