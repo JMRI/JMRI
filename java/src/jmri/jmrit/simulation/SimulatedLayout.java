@@ -51,8 +51,11 @@ import jmri.util.ThreadingUtil;
  * Speed commands come from {@link SimulatedSpeedSource}s; detection goes out
  * through {@link SimulatedDetectorOutput}s, one chosen for each sensor by the
  * connection it belongs to. Internal sensors are reported by an
- * {@link InternalSensorOutput}; a sensor no output reports is left alone and
- * listed by {@link #getSensorsNotReported()}. The default layout, and any made
+ * {@link InternalSensorOutput}, and the sensors of any other simulator
+ * connection without an output of its own by a
+ * {@link SimulatorConnectionSensorOutput}, which sets their known state; a
+ * sensor no output reports is left alone and listed by
+ * {@link #getSensorsNotReported()}. The default layout, and any made
  * with the public constructor, also takes commands from the Internal
  * connection's throttles ({@link InternalThrottleSpeedSource}), so in a
  * profile with an Internal connection placed trains obey Dispatcher, Warrants,
@@ -127,6 +130,8 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
     /** Sensors already warned about as having no output. */
     @GuardedBy("this")
     private final Set<Sensor> warnedNotReported = new HashSet<>();
+    @GuardedBy("this")
+    private boolean pointsGivenPositions = false;
     /**
      * Sensor reports, queued in order under this layout's lock and delivered
      * after it is released, so an output is never called with the lock held.
@@ -167,6 +172,8 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         this.manual = manual;
         this.manualClock = System.nanoTime();
         outputs.add(new InternalSensorOutput());
+        // last, so an output a connection adds for its own sensors comes first
+        outputs.add(new SimulatorConnectionSensorOutput());
         reporterOutputs.add(new InternalReporterOutput());
     }
 
@@ -332,6 +339,10 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
      */
     private void withFreshSnapshot(Runnable placing) {
         TrackSnapshot fresh = TrackSnapshot.take(new ArrayList<>(outputs), new ArrayList<>(reporterOutputs));
+        if (givePointsPositions(fresh)) {
+            fresh.dispose();
+            fresh = TrackSnapshot.take(new ArrayList<>(outputs), new ArrayList<>(reporterOutputs));
+        }
         TrackSnapshot old;
         synchronized (this) {
             old = models.use(fresh);
@@ -442,6 +453,39 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         });
         deliver();
         watchAddresses();
+    }
+
+    /**
+     * Real turnouts are always in one position or the other. When the first
+     * train is placed, every turnout or slip drawn on a Layout Editor panel
+     * that JMRI doesn't yet know to be closed or thrown, as none has been set
+     * since start-up, is set closed; otherwise a simulated train stops at
+     * a turnout nobody has touched.
+     *
+     * @param snapshot the layout's track, as drawn
+     * @return true if any was set
+     */
+    private boolean givePointsPositions(TrackSnapshot snapshot) {
+        synchronized (this) {
+            if (pointsGivenPositions) {
+                return false;
+            }
+            pointsGivenPositions = true;
+        }
+        List<String> set = new ArrayList<>();
+        ThreadingUtil.runOnLayout(() -> {
+            for (jmri.Turnout t : snapshot.turnouts()) {
+                if (t.getKnownState() == jmri.Turnout.UNKNOWN) {
+                    t.setCommandedState(jmri.Turnout.CLOSED);
+                    set.add(t.getDisplayName());
+                }
+            }
+        });
+        if (!set.isEmpty()) {
+            log.info("Simulated trains: {} turnouts not yet set since start-up were set closed, as real turnouts are always "
+                    + "one way or the other: {}", set.size(), String.join(", ", set));
+        }
+        return !set.isEmpty();
     }
 
     private synchronized void checkCanPlace(VirtualTrain train) {
