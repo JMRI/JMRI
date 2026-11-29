@@ -318,7 +318,25 @@ final class TrackSnapshot {
     private final Map<TrackSegment, Segment> segments = new HashMap<>();
     private final Map<PositionablePoint, Point> points = new HashMap<>();
     private final Map<LayoutTrack, Node> nodes = new HashMap<>();
+
+    /**
+     * @return the turnouts of the turnouts, crossovers and slips drawn, each
+     *         once
+     */
+    @Nonnull
+    List<Turnout> turnouts() {
+        java.util.Set<Turnout> found = new java.util.LinkedHashSet<>();
+        for (Node n : nodes.values()) {
+            for (Turnout t : new Turnout[]{n.turnout, n.second, n.turnoutB}) {
+                if (t != null) {
+                    found.add(t);
+                }
+            }
+        }
+        return new ArrayList<>(found);
+    }
     private final List<LayoutTrack> pieces = new ArrayList<>();
+    private final Map<LayoutTrack, LayoutEditor> panels = new HashMap<>();
     private final Map<Block, BlockData> blocks = new HashMap<>();
     private final Map<Portal, PortalData> portals = new HashMap<>();
     private final Map<Sensor, String> unreported = new HashMap<>();
@@ -377,6 +395,7 @@ final class TrackSnapshot {
             for (LayoutEditor le : editors.getAll(LayoutEditor.class)) {
                 for (LayoutTrack t : le.getLayoutTracks()) {
                     pieces.add(t);
+                    panels.put(t, le);
                     if (t instanceof TrackSegment) {
                         segments.put((TrackSegment) t, new Segment((TrackSegment) t, drawnLength(le, (TrackSegment) t)));
                     } else if (t instanceof PositionablePoint) {
@@ -515,6 +534,17 @@ final class TrackSnapshot {
 
     List<LayoutTrack> pieces() {
         return Collections.unmodifiableList(pieces);
+    }
+
+    /**
+     * The panel a piece of track is drawn on.
+     *
+     * @param t the piece
+     * @return the panel, or null if the piece is not in the snapshot
+     */
+    @CheckForNull
+    LayoutEditor panel(LayoutTrack t) {
+        return panels.get(t);
     }
 
     @CheckForNull

@@ -725,6 +725,10 @@ public final class JSON {
      * {@value #AUDIO_STOPPED}
      */
     public static final int AUDIO_STOPPED = Audio.STATE_STOPPED;
+    /**
+     * {@value #AUDIO_INITIAL}
+     */
+    public static final int AUDIO_INITIAL = Audio.STATE_INITIAL;
 
     /* Route state */
     /**
@@ -806,11 +810,11 @@ public final class JSON {
     /**
      * {@value #OUT_OF_SERVICE}
      */
-    public static final int OUT_OF_SERVICE = 0x30;
+    public static final int OUT_OF_SERVICE = 0x40;
     /**
      * {@value #TRACK_ERROR}
      */
-    public static final int TRACK_ERROR = 0x40;
+    public static final int TRACK_ERROR = 0x80;
 
     /**
      * {@value #UNIT}
