@@ -89,6 +89,28 @@ public class BlockValuesFrameTest {
         assertTrue(frame.text().contains("Yard: Train 1\n"), frame.text());
     }
 
+    @Test
+    @DisabledIfSystemProperty(named = "java.awt.headless", matches = "true")
+    public void testCopyToClipboardButton() {
+        ThreadingUtil.runOnGUI(() -> {
+            frame = new BlockValuesFrame();
+            frame.initComponents();
+        });
+        assertTrue(ThreadingUtil.runOnGUIwithReturn(() -> hasButton(frame.getContentPane(), "Copy to clipboard")));
+    }
+
+    static boolean hasButton(java.awt.Container c, String text) {
+        for (java.awt.Component x : c.getComponents()) {
+            if (x instanceof javax.swing.JButton && text.equals(((javax.swing.JButton) x).getText())) {
+                return true;
+            }
+            if (x instanceof java.awt.Container && hasButton((java.awt.Container) x, text)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static javax.swing.JCheckBox findCheckBox(java.awt.Container c) {
         for (java.awt.Component x : c.getComponents()) {
             if (x instanceof javax.swing.JCheckBox) {

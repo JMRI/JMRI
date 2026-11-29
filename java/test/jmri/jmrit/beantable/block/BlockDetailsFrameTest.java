@@ -52,6 +52,8 @@ public class BlockDetailsFrameTest {
             f[0].show(points);
         });
         assertEquals(BlockDetailsFrame.details(points), f[0].getText());
+        assertTrue(ThreadingUtil.runOnGUIwithReturn(
+                () -> BlockValuesFrameTest.hasButton(f[0].getContentPane(), "Copy to clipboard")));
         JUnitUtil.dispose(f[0]);
     }
 
