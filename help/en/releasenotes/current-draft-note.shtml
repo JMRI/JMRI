@@ -796,6 +796,11 @@
                 into a list of its own, so building that page twice at
                 once can no longer break the sort with "Comparison method
                 violates its general contract".</li>
+            <li>JmriFaceless now always starts the web server, with the
+                settings of the profile. Thus the JSON API is available on a
+                computer without a display. While the web server runs,
+                JmriFaceless no longer stops at once when the profile starts
+                no other server.</li>
             <li></li>
             <li>In a profile whose connections are all simulators, a loco
                 marker dragged onto a Block's track on a Layout Editor
