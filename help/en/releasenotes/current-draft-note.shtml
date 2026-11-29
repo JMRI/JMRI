@@ -748,6 +748,17 @@
                 globally can now start a source that hasn't played yet. The
                 JSON schemas for audio now match what the server sends and
                 accepts.</li>
+            <li>JSON server: a client can now configure the connections to the
+                layout hardware, without the preferences window. The new
+                <code>connectionType</code> type lists the connection types
+                and their parameters. A put, post or delete on
+                <code>systemConnection</code> creates, changes or removes a
+                connection in the active profile. A post on the new
+                <code>restart</code> type restarts JMRI, which applies the
+                changes. These requests need the permission system and the
+                new permission "Configure connections and restart JMRI
+                remotely", which no role has by default. The JSON protocol
+                version is now 5.6.0.</li>
             <li></li>
         </ul>
 

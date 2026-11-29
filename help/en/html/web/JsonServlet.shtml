@@ -403,6 +403,97 @@ code {
 						LocationUnknown.</td>
 				</tr>
 			</table>
+			<h3 id="connection_configuration">Configuring Connections</h3>
+			<p>
+				A client can configure the connections to the layout hardware without the
+				JMRI preferences window. The same messages work over a WebSocket and over
+				HTTP: a get is <code>GET /json/connectionType</code>, a put is
+				<code>PUT /json/systemConnection</code>, a post is
+				<code>POST /json/systemConnection/<i>name</i></code> and a delete is
+				<code>DELETE /json/systemConnection/<i>name</i></code>.
+			</p>
+			<ul>
+				<li><code>{"list":"connectionType"}</code> gives the class name and the
+					manufacturer of each connection type. Add <code>"data":{"mfg":"Digitrax"}</code>
+					(over HTTP <code>?mfg="Digitrax"</code>) to list only the types of one
+					manufacturer, with their names. This list needs the permission below, because it
+					creates objects of the types.</li>
+				<li>A get of one <code>connectionType</code> gives its parameters. This get needs the
+					permission below, because it creates a port adapter of the type. Each parameter
+					has a <code>name</code>, a <code>label</code>, a <code>type</code>
+					(<code>text</code>, <code>password</code>, <code>choice</code> or
+					<code>integer</code>), the allowed <code>choices</code>, the default
+					<code>value</code>, and <code>advanced</code>. A serial connection has the
+					parameters <code>serialPort</code> and <code>baudRate</code>. A network connection
+					has <code>host</code> and <code>networkPort</code>. A USB connection has
+					<code>usbPort</code>. The other parameters are the options of the connection
+					type.</li>
+				<li>A put on <code>systemConnection</code> creates a connection, a post changes it
+					and a delete removes it. The values go in <code>"values"</code>, by parameter
+					name. A get of one configured connection with the token of a session that has the
+					permission below also gives its parameters with the current values. The server
+					never sends the value of a password.</li>
+				<li>JMRI saves each change in the active profile, and applies it when JMRI starts
+					again. A new connection name is in use at once. A network connection that reconnects
+					after a lost link uses a new host and port at once. A removed connection continues to
+					run until JMRI stops, and keeps its name and system prefix until then. Its Start Up
+					actions stay in the profile; the preferences window can remove or move them. The system
+					prefix of a running connection cannot change. The responses contain <code>"restartRequired":true</code>. Over HTTP, a
+					delete has no response body; get <code>/json/restart</code> to read
+					<code>restartRequired</code>. This HTTP response is a list with one
+					<code>restart</code> object.</li>
+				<li>A post on <code>restart</code> asks JMRI to restart one second after the response.
+					JMRI stops with exit status 100, and the JMRI launch scripts start JMRI again.
+					If JMRI does not run from a launch script, JMRI only stops. Two requests close
+					together restart JMRI once. A shutdown task can
+					stop or delay the restart, for example a question about unsaved panels on a
+					computer with a display. The client is not told; it can read
+					<code>hello</code> again after the restart.</li>
+				<li>A put, a post or a delete on <code>systemConnection</code>, and a post on
+					<code>restart</code>, need the permission system to be on and the permission
+					"Configure connections and restart JMRI remotely". By default, no role has this
+					permission. Log in with <code>sessionLogin</code> and send its token as
+					<code>"token"</code>. Over HTTP, send the token in the JSON body of a put, post or
+					delete. A GET has no body: add the token as a query parameter with a JSON string
+					value, for example <code>?token="Ab3dE6gH9k"</code>. The token is then in the URL
+					and can be in logs, thus prefer the WebSocket for these gets.</li>
+				<li>A put or a post accepts only the fields of the client schema. An unknown field is
+					an error.</li>
+			</ul>
+			<table>
+				<caption><b>Example connection configuration commands and responses</b></caption>
+				<tr>
+					<th>command</th>
+					<th>response</th>
+					<th>notes</th>
+				</tr>
+				<tr>
+					<td><code>{"type":"connectionType","data":{"name":"jmri.jmrix.loconet.loconetovertcp.ConnectionConfig","token":"Ab3dE6gH9k"}}</code></td>
+					<td><code>{"type":"connectionType","data":{"name":"jmri.jmrix.loconet.loconetovertcp.ConnectionConfig","mfg":"Digitrax","userName":"LocoNet over TCP","parameters":[{"name":"host","label":"IP Address/Host Name","type":"text","choices":[],"value":null,"advanced":false},{"name":"networkPort","label":"TCP/UDP Port","type":"integer","choices":[],"value":"1234","advanced":false}, ...]}}</code></td>
+					<td>get the parameters of a connection type</td>
+				</tr>
+				<tr>
+					<td><code>{"type":"systemConnection","method":"put","data":{"name":"LocoNet","mfg":"Digitrax","connectionType":"jmri.jmrix.loconet.loconetovertcp.ConnectionConfig","prefix":"L","values":{"host":"192.168.0.20","networkPort":1234},"token":"Ab3dE6gH9k"}}</code></td>
+					<td><code>{"type":"systemConnection","data":{"name":"LocoNet","prefix":"L","mfg":"Digitrax","description":"...","connectionType":"jmri.jmrix.loconet.loconetovertcp.ConnectionConfig","parameters":[...],"restartRequired":true}}</code></td>
+					<td>create a connection; JMRI uses it after a restart</td>
+				</tr>
+				<tr>
+					<td><code>{"type":"systemConnection","method":"post","data":{"name":"LocoNet","values":{"networkPort":1235},"token":"Ab3dE6gH9k"}}</code></td>
+					<td><code>{"type":"systemConnection","data":{"name":"LocoNet", ...,"restartRequired":true}}</code></td>
+					<td>change a connection; add <code>"userName"</code> to rename it</td>
+				</tr>
+				<tr>
+					<td><code>{"type":"systemConnection","method":"delete","data":{"name":"LocoNet","token":"Ab3dE6gH9k"}}</code></td>
+					<td><code>{"type":"systemConnection","method":"delete","data":{"name":"LocoNet", ...,"restartRequired":true}}</code></td>
+					<td>remove a connection</td>
+				</tr>
+				<tr>
+					<td><code>{"type":"restart","method":"post","data":{"token":"Ab3dE6gH9k"}}</code></td>
+					<td><code>{"type":"restart","data":{"restartRequired":true}}</code></td>
+					<td>restart JMRI to apply the changes; <code>restartRequired</code> is the value
+						before the restart</td>
+				</tr>
+			</table>
 			<!--#include virtual="/help/en/parts/Footer.shtml" -->
 		</div>
 		<!-- closes #mainContent-->
