@@ -7,9 +7,6 @@ on:
         description: 'Branch, tag or commit to build (blank for the branch this runs on)'
         required: false
         default: ''
-  # TEMPORARY: lets the workflow run in a fork during development, remove before merging
-  push:
-    branches: [ installer-build-sign-15958 ]
 
 permissions:
   contents: read
