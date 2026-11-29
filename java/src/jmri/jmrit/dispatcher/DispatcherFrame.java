@@ -108,6 +108,11 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
     public static boolean dispatcherSystemSchedulingInOperation = false;    // required for Dispatcher System
                                 // to inhibit error message if train being scheduled is not in required station
 
+    // true while the constructor runs
+    private boolean constructing = true;
+    // the message that Auto Allocate needs a panel is queued, while constructing
+    private boolean autoAllocateMessageQueued = false;
+
     public DispatcherFrame() {
         super(true, true); // remember size a position.
 
@@ -135,6 +140,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             fastClock.addMinuteChangeListener(minuteChangeListener);
         }
         jmri.InstanceManager.getDefault(jmri.ShutDownManager.class).register(new DispatcherShutDownTask("Dispatch Shutdown"));
+        constructing = false;
     }
 
     /**
@@ -3483,8 +3489,23 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                     autoAllocateThread.start();
                 }
             } else {
-                JmriJOptionPane.showMessageDialog(dispatcherFrame, Bundle.getMessage("Error39"),
-                        Bundle.getMessage("MessageTitle"), JmriJOptionPane.INFORMATION_MESSAGE);
+                if (constructing) {
+                    // While the InstanceManager makes this Dispatcher, it holds
+                    // its lock for the Dispatcher: a modal dialog now would keep
+                    // every other thread asking for the Dispatcher waiting until
+                    // the user closes it. Show the message once it is made, once
+                    // for both options (Auto Allocate and Auto Release).
+                    if (!autoAllocateMessageQueued) {
+                        autoAllocateMessageQueued = true;
+                        log.warn("Auto Allocate requires a Layout Editor panel; it is turned off");
+                        ThreadingUtil.runOnGUIEventually(() -> JmriJOptionPane.showMessageDialog(dispatcherFrame,
+                                Bundle.getMessage("Error39"), Bundle.getMessage("MessageTitle"),
+                                JmriJOptionPane.INFORMATION_MESSAGE));
+                    }
+                } else {
+                    JmriJOptionPane.showMessageDialog(dispatcherFrame, Bundle.getMessage("Error39"),
+                            Bundle.getMessage("MessageTitle"), JmriJOptionPane.INFORMATION_MESSAGE);
+                }
                 _AutoAllocate = false;
                 if (autoAllocateBox != null) {
                     autoAllocateBox.setSelected(_AutoAllocate);
