@@ -285,7 +285,12 @@
             Sensors action, it
             replaces the InitUnknownTurnoutsSensorsExceptInternal.py and
             SetUnknownTurnoutsClosed.py scripts.</li>
-          </ul></dd>
+          </ul>
+          <p>LogixNG is started after the start-up actions, so a LogixNG that reacts to Turnout
+          commands, such as one using "Simulate turnout feedback", does not see the commands
+          these actions give. With such a LogixNG, close the Turnouts once JMRI is running, with
+          <a href="../jmri/jmrit/beantable/TurnoutTable.shtml#tools">Tools &gt; Set Unknown
+          Turnouts Closed</a> in the Turnout Table, or from the LogixNG itself.</p></dd>
 
           <dt>Run script...</dt>
 
