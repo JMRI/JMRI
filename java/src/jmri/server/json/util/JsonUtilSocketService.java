@@ -61,6 +61,13 @@ public class JsonUtilSocketService extends JsonSocketService<JsonUtilHttpService
             case JSON.SESSION_LOGOUT:
                 this.onSessionLogoutMessage(type, data, request);
                 break;
+            case JSON.SYSTEM_CONNECTION:
+            case JSON.SYSTEM_CONNECTIONS:
+            case JSON.CONNECTION_TYPE:
+            case JSON.CONNECTION_TYPES:
+            case JSON.RESTART:
+                this.onConfigurationMessage(type, name, data, request);
+                break;
             default:
                 this.connection.sendMessage(this.service.doPost(type, name, data, request), request.id);
                 break;
@@ -112,6 +119,40 @@ public class JsonUtilSocketService extends JsonSocketService<JsonUtilHttpService
         if (request.method.equals(JSON.POST)) {
             // JMRI developers assess the risk of logging the token further down the stack as low
             this.connection.sendMessage(this.service.doPost(type, data.path(JSON.USERNAME).asText(), data, request), request.id);
+        }
+    }
+
+    /**
+     * Process a message about the configuration of connections or a restart.
+     * The method of the request selects the action, as for the HTTP methods.
+     *
+     * @param type    the message type
+     * @param name    the name of the object
+     * @param data    the JSON payload
+     * @param request the original request
+     * @throws IOException   if the message cannot be sent
+     * @throws JsonException if the request is not valid or not permitted
+     */
+    private void onConfigurationMessage(String type, String name, JsonNode data, JsonRequest request)
+            throws IOException, JsonException {
+        switch (request.method) {
+            case JSON.PUT:
+                this.connection.sendMessage(this.service.doPut(type, name, data, request), request.id);
+                break;
+            case JSON.POST:
+                this.connection.sendMessage(this.service.doPost(type, name, data, request), request.id);
+                break;
+            case JSON.DELETE:
+                if (JSON.SYSTEM_CONNECTION.equals(type) || JSON.SYSTEM_CONNECTIONS.equals(type)) {
+                    this.connection.sendMessage(this.service.deleteSystemConnection(name, data, request), request.id);
+                } else {
+                    this.service.doDelete(type, name, data, request);
+                }
+                break;
+            default:
+                this.connection.sendMessage(this.service.doGet(type, name.isEmpty() ? null : name, data, request),
+                        request.id);
+                break;
         }
     }
 

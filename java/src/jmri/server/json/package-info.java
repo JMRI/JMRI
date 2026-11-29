@@ -166,6 +166,20 @@
  * <a href="https://semver.org">semantic version rules</a>,
  * prior to that the version is just a major.minor version.
  * <dl>
+ * <dt>5.6.0 (JMRI 5.19.2)</dt>
+ * <dd>
+ * <ul>
+ * <li>Adds the {@code connectionType} type, which lists the connection types
+ * and gives the parameters of one connection type.</li>
+ * <li>systemConnection accepts put, post and delete to create, change and
+ * remove a connection in the active profile. A configured connection adds
+ * {@code connectionType}. A get of one configured connection, with the
+ * permission below, adds {@code parameters}.</li>
+ * <li>Adds the {@code restart} type. A post restarts JMRI.</li>
+ * <li>The changes need the permission system and the permission to configure
+ * connections and restart JMRI remotely.</li>
+ * </ul>
+ * </dd>
  * <dt>5.5.0 (JMRI 5.19.1)</dt>
  * <dd>
  * <ul>
