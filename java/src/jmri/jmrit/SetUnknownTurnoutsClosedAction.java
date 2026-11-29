@@ -7,6 +7,8 @@ import java.util.List;
 import javax.swing.AbstractAction;
 
 import jmri.InstanceManager;
+import jmri.JmriException;
+import jmri.Sensor;
 import jmri.Turnout;
 import jmri.TurnoutManager;
 import jmri.util.ThreadingUtil;
@@ -16,6 +18,13 @@ import jmri.util.ThreadingUtil;
  * time, {@value #GAP_MS} ms apart so the command station is not flooded.
  * Internal Turnouts, and Turnouts already CLOSED or THROWN, are left as they
  * are. It can be a start-up action.
+ * <p>
+ * Before a TWOSENSOR Turnout is closed, its Thrown Sensor (the first) is set
+ * INACTIVE if it is neither ACTIVE nor INACTIVE: the Turnout is being closed,
+ * so its Thrown Sensor is not to show it thrown. Its Closed Sensor is left for
+ * the layout to report, so the Turnout shows CLOSED only once it is seen to
+ * be. A ONESENSOR Turnout's Sensor is left too, as its INACTIVE state is what
+ * shows the Turnout CLOSED.
  * <p>
  * This moves Turnouts on the layout: as with any start-up action that sets
  * Turnouts, make sure no train stands on one whose state is unknown.
@@ -68,7 +77,10 @@ public class SetUnknownTurnoutsClosedAction extends AbstractAction {
     public static int close(List<Turnout> turnouts, int gapMs) {
         int n = 0;
         for (Turnout t : turnouts) {
-            ThreadingUtil.runOnLayout(() -> t.setCommandedState(Turnout.CLOSED));
+            ThreadingUtil.runOnLayout(() -> {
+                clearThrownSensor(t);
+                t.setCommandedState(Turnout.CLOSED);
+            });
             n++;
             try {
                 Thread.sleep(gapMs);
@@ -79,6 +91,28 @@ public class SetUnknownTurnoutsClosedAction extends AbstractAction {
         }
         log.info("Closed {} Turnouts that were Unknown", n);
         return n;
+    }
+
+    /**
+     * For a TWOSENSOR Turnout, set its Thrown Sensor INACTIVE if it is neither
+     * ACTIVE nor INACTIVE.
+     *
+     * @param t the Turnout about to be closed
+     */
+    static void clearThrownSensor(Turnout t) {
+        Sensor thrown = t.getFirstSensor();
+        if (t.getFeedbackMode() != Turnout.TWOSENSOR || thrown == null) {
+            return;
+        }
+        int state = thrown.getKnownState();
+        if (state != Sensor.ACTIVE && state != Sensor.INACTIVE) {
+            try {
+                thrown.setKnownState(Sensor.INACTIVE);
+            } catch (JmriException ex) {
+                log.warn("Could not set Sensor {} of Turnout {} Inactive: {}", thrown.getDisplayName(),
+                        t.getDisplayName(), ex.getMessage());
+            }
+        }
     }
 
     /**

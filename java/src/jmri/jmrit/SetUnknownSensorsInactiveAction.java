@@ -1,6 +1,8 @@
 package jmri.jmrit;
 
 import java.awt.event.ActionEvent;
+import java.util.HashSet;
+import java.util.Set;
 
 import javax.swing.AbstractAction;
 
@@ -8,6 +10,8 @@ import jmri.InstanceManager;
 import jmri.JmriException;
 import jmri.Sensor;
 import jmri.SensorManager;
+import jmri.Turnout;
+import jmri.TurnoutManager;
 import jmri.util.ThreadingUtil;
 
 /**
@@ -15,6 +19,12 @@ import jmri.util.ThreadingUtil;
  * start-up before its hardware has reported, or with a simulator connection
  * that never reports. Internal Sensors, and Sensors already ACTIVE or INACTIVE,
  * are left as they are. It can be a start-up action.
+ * <p>
+ * A Sensor that gives a Turnout its feedback (ONESENSOR or TWOSENSOR) is also
+ * left: it reports where the Turnout is. Setting it would show a Turnout
+ * position nobody has seen, and setting both of a TWOSENSOR Turnout's Sensors
+ * INACTIVE shows the Turnout INCONSISTENT. {@link SetUnknownTurnoutsClosedAction}
+ * deals with those Sensors when it closes the Turnout.
  *
  * @author Keith Bruce Copyright (C) 2026
  */
@@ -40,10 +50,12 @@ public class SetUnknownSensorsInactiveAction extends AbstractAction {
      */
     public static int setUnknownInactive() {
         String internal = internalPrefix(InstanceManager.getDefault(SensorManager.class));
+        Set<Sensor> feedback = turnoutFeedbackSensors();
         int n = 0;
         for (Sensor s : InstanceManager.getDefault(SensorManager.class).getNamedBeanSet()) {
             int state = s.getKnownState();
-            if (!s.getSystemName().startsWith(internal) && state != Sensor.ACTIVE && state != Sensor.INACTIVE) {
+            if (!s.getSystemName().startsWith(internal) && state != Sensor.ACTIVE && state != Sensor.INACTIVE
+                    && !feedback.contains(s)) {
                 try {
                     s.setKnownState(Sensor.INACTIVE);
                     n++;
@@ -54,6 +66,32 @@ public class SetUnknownSensorsInactiveAction extends AbstractAction {
         }
         log.info("Set {} Sensors that were Unknown to Inactive", n);
         return n;
+    }
+
+    /**
+     * The Sensors that give Turnouts their feedback.
+     *
+     * @return the first Sensor of each ONESENSOR Turnout, and both Sensors of
+     *         each TWOSENSOR Turnout
+     */
+    static Set<Sensor> turnoutFeedbackSensors() {
+        Set<Sensor> set = new HashSet<>();
+        for (Turnout t : InstanceManager.getDefault(TurnoutManager.class).getNamedBeanSet()) {
+            int mode = t.getFeedbackMode();
+            if (mode == Turnout.ONESENSOR || mode == Turnout.TWOSENSOR) {
+                Sensor s = t.getFirstSensor();
+                if (s != null) {
+                    set.add(s);
+                }
+            }
+            if (mode == Turnout.TWOSENSOR) {
+                Sensor s = t.getSecondSensor();
+                if (s != null) {
+                    set.add(s);
+                }
+            }
+        }
+        return set;
     }
 
     /**
