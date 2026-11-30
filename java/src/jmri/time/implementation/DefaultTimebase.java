@@ -20,6 +20,10 @@ import jmri.time.*;
  */
 public class DefaultTimebase extends AbstractTimebase {
 
+    // the same limits as SimpleTimebase
+    private static final double MINIMUM_RATE = 0.1;
+    private static final double MAXIMUM_RATE = 100;
+
     private final SystemConnectionMemo memo;
 
     /**
@@ -60,6 +64,7 @@ public class DefaultTimebase extends AbstractTimebase {
     // one object, so dispose() removes the same listener it added
     private final PropertyChangeListener clockSensorListener = this::clockSensorChanged;
     private final MainTimeProviderHandler timeProviderHandler;
+    private double lastFiredRate = 1.0; // the user rate the last rate event reported
     private int oldMinutes = -1;
     private Date oldDate = null;
 
@@ -82,6 +87,7 @@ public class DefaultTimebase extends AbstractTimebase {
         timeProviderHandler.addPropertyChangeListener(timeProviderListener);
         // init() set the time before this listener was added, so fill in the memory now
         updateMemory(getTime());
+        lastFiredRate = userGetRate(); // a panel file may have set the rate already
     }
 
     private void init(){
@@ -165,8 +171,7 @@ public class DefaultTimebase extends AbstractTimebase {
 
     @Override
     public void setRate(double factor) throws TimebaseRateException {
-        double oldFactor = mFactor;
-        super.setRate(factor);
+        setRateOnTimeProvider(factor);
         // initializeHardwareClock() sends these, so keep them current as SimpleTimebase does
         mFactor = factor;
         if (internalMaster || notInitialized) {
@@ -178,17 +183,14 @@ public class DefaultTimebase extends AbstractTimebase {
                 InstanceManager.getDefault(ClockControl.class).setRate(factor);
             }
         }
-        // like SimpleTimebase, fire only as internal master; with a hardware master, its rate updates don't fire
-        if (internalMaster) {
-            firePropertyChange(PROPERTY_CHANGE_RATE, oldFactor, factor);
-        }
+        // following a hardware master adjusts the rate but not the user rate, so that does not fire
+        fireRateIfChanged();
     }
 
     @Override
     public void userSetRate(double factor) throws TimebaseRateException {
         // this call is used when user changes fast clock rate either in Setup Fast Clock or via a ClockControl
-        double oldFactor = hardwareFactor;
-        super.userSetRate(factor);
+        setRateOnTimeProvider(factor);
         mFactor = factor;
         hardwareFactor = factor;
         if (synchronizeWithHardware) {
@@ -198,11 +200,43 @@ public class DefaultTimebase extends AbstractTimebase {
             // if not synchronizing, send to the hardware time source if there is one
             hardwareTimeSource.setRate(factor);
         }
-        // a user's change always updates the memory and fires, as in SimpleTimebase
-        if (factorMemory != null) {
-            factorMemory.setValue(factor);
+        fireRateIfChanged();
+    }
+
+    @Override
+    public double userGetRate() {
+        // with a hardware master the time provider may run at an adjusted rate, so report the user rate
+        return internalMaster ? getRate() : hardwareFactor;
+    }
+
+    // like SimpleTimebase, the rate event and memory follow the user rate, not the adjusted one
+    private void fireRateIfChanged() {
+        double rate = userGetRate();
+        if (Double.compare(rate, lastFiredRate) == 0) {
+            return;
         }
-        firePropertyChange(PROPERTY_CHANGE_RATE, oldFactor, factor);
+        double oldRate = lastFiredRate;
+        lastFiredRate = rate;
+        if (factorMemory != null) {
+            factorMemory.setValue(rate);
+        }
+        firePropertyChange(PROPERTY_CHANGE_RATE, oldRate, rate);
+    }
+
+    // check, then set: say no with the TimebaseRateException callers already handle
+    // the internal setter fires nothing, so the rate setters here fire the one event
+    private void setRateOnTimeProvider(double factor) throws TimebaseRateException {
+        if (factor < MINIMUM_RATE || factor > MAXIMUM_RATE) {
+            log.error("rate of {} is out of reasonable range {} - {}", factor, MINIMUM_RATE, MAXIMUM_RATE);
+            throw new TimebaseRateException(Bundle.getMessage("IncorrectRate", factor, MINIMUM_RATE, MAXIMUM_RATE));
+        }
+        TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
+                .getCurrentTimeProvider();
+        Rate rate = tp != null ? tp.getRate() : null;
+        if (!(rate instanceof RateSetter) || !((RateSetter)rate).canSetRate()) {
+            throw new TimebaseRateException(Bundle.getMessage("ClockCantSetRate", tp != null ? tp.getDisplayName() : null));
+        }
+        ((RateSetter)rate).setRateInternal(factor);
     }
 
     @Override
@@ -224,7 +258,16 @@ public class DefaultTimebase extends AbstractTimebase {
         if (master != internalMaster) {
             internalMaster = master;
             if (internalMaster) {
-                mFactor = hardwareFactor; // get rid of any fiddled rate present
+                mFactor = hardwareFactor; // get rid of any adjusted rate present
+                if (Double.compare(getRate(), hardwareFactor) != 0) {
+                    // the time provider holds the adjusted rate too, so reset it there
+                    try {
+                        setRateOnTimeProvider(hardwareFactor);
+                    } catch (TimebaseRateException e) {
+                        // a time provider that can't set its rate has no adjusted rate to clear
+                        log.warn("Unable to reset the time provider rate: {}", e.getMessage());
+                    }
+                }
             }
             if (update) {
                 // Note if there are multiple hardware clocks, this should be a loop over all hardware clocks
@@ -241,6 +284,8 @@ public class DefaultTimebase extends AbstractTimebase {
                 hardwareTimeSource = InstanceManager.getDefault(ClockControl.class);
                 masterName = hardwareTimeSource.getHardwareClockName();
             }
+            // the user rate comes from a different place now
+            fireRateIfChanged();
             firePropertyChange("config", 0, 1); // inform listeners that the clock config has changed
         }
     }
@@ -486,11 +531,10 @@ public class DefaultTimebase extends AbstractTimebase {
                 minuteChanged();
                 break;
             case TimeProvider.PROPERTY_CHANGE_RATE:
-                // only a change made on the clock itself; the rate setters here fire their own event
-                if (factorMemory != null) {
-                    factorMemory.setValue(userGetRate());
-                }
-                firePropertyChange(PROPERTY_CHANGE_RATE, evt.getOldValue(), evt.getNewValue());
+                // set on the time provider directly, so it is the user rate; our own setters fire themselves
+                mFactor = getRate();
+                hardwareFactor = mFactor;
+                fireRateIfChanged();
                 break;
             case TimeProvider.PROPERTY_CHANGE_RUN:
                 updateClockSensor();

@@ -19,10 +19,6 @@ import jmri.time.*;
  */
 public abstract class AbstractTimebase extends AbstractNamedBean implements Timebase {
 
-    // the same limits as SimpleTimebase
-    private static final double MINIMUM_RATE = 0.1;
-    private static final double MAXIMUM_RATE = 100;
-
     public AbstractTimebase(String sysName) {
         super(sysName);
     }
@@ -102,31 +98,6 @@ public abstract class AbstractTimebase extends AbstractNamedBean implements Time
     public boolean getRun() {
         return InstanceManager.getDefault(TimeProviderManager.class)
                 .getCurrentTimeProvider().isRunning();
-    }
-
-    @Override
-    public void setRate(double factor) throws TimebaseRateException {
-        setRateOnClock(factor);
-    }
-
-    @Override
-    public void userSetRate(double factor) throws TimebaseRateException {
-        setRateOnClock(factor);
-    }
-
-    // check, then set: say no with the TimebaseRateException callers already handle
-    // no rate event here; the Timebase fires its own after the hardware clocks are updated
-    private void setRateOnClock(double factor) throws TimebaseRateException {
-        if (factor < MINIMUM_RATE || factor > MAXIMUM_RATE) {
-            log.error("rate of {} is out of reasonable range {} - {}", factor, MINIMUM_RATE, MAXIMUM_RATE);
-            throw new TimebaseRateException(Bundle.getMessage("IncorrectRate", factor, MINIMUM_RATE, MAXIMUM_RATE));
-        }
-        TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
-                .getCurrentTimeProvider();
-        if (!(tp instanceof RateSetter) || !((RateSetter)tp).canSetRate()) {
-            throw new TimebaseRateException(Bundle.getMessage("ClockCantSetRate", tp != null ? tp.getDisplayName() : null));
-        }
-        ((RateSetter)tp).setRateInternal(factor);
     }
 
     @Override
