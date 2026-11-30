@@ -432,6 +432,9 @@ public class SRCPVisitor extends SRCPParserDefaultVisitor {
                 ts.startTime();
                 ts.sendTime();
             } catch (java.io.IOException ie) {
+            } catch (IllegalStateException ise) {
+                // the current clock can't set its time or run right now
+                outputString = "413 ERROR temporarily prohibited";
             }
         } else {
             outputString = "422 ERROR unsupported device group";
