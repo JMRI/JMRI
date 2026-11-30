@@ -14,6 +14,10 @@ import jmri.time.*;
  *
  * This code relates to all the code that don't relate to TimeProvider.
  *
+ * <p>
+ * Use it on the GUI thread, as with SimpleTimebase; see
+ * <a href="https://www.jmri.org/help/en/html/doc/Technical/Threads.shtml">JMRI threading</a>.
+ *
  * @author Bob Jacobsen Copyright (C) 2004, 2007
  * @author Dave Duchamp Copyright (C) 2007. additions/revisions for handling one hardware clock
  * @author Daniel Bergqvist Copyright (C) 2025
@@ -118,6 +122,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setTime(Date d) {
         // don't send the hardware a time the clock itself didn't take
         if (!setTimeOnClock(d)) {
@@ -130,6 +135,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void userSetTime(Date d) {
         // this call only results from user changing fast clock time in Setup Fast Clock
         if (!setTimeOnClock(d)) {
@@ -145,6 +151,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setRun(boolean run) {
         boolean wasRunning = getRun();
         super.setRun(run);
@@ -170,6 +177,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setRate(double factor) throws TimebaseRateException {
         setRateOnTimeProvider(factor);
         // initializeHardwareClock() sends these, so keep them current as SimpleTimebase does
@@ -188,6 +196,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void userSetRate(double factor) throws TimebaseRateException {
         // this call is used when user changes fast clock rate either in Setup Fast Clock or via a ClockControl
         setRateOnTimeProvider(factor);
@@ -259,6 +268,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setInternalMaster(boolean master, boolean update) {
         if (master != internalMaster) {
             internalMaster = master;
@@ -301,6 +311,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setMasterName(String name) {
         if (!internalMaster) {
             masterName = name;
@@ -319,6 +330,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setSynchronize(boolean synchronize, boolean update) {
         if (synchronizeWithHardware != synchronize) {
             synchronizeWithHardware = synchronize;
@@ -337,6 +349,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setCorrectHardware(boolean correct, boolean update) {
         if (correctHardware != correct) {
             correctHardware = correct;
@@ -355,6 +368,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void set12HourDisplay(boolean display, boolean update) {
         if (display != display12HourClock) {
             display12HourClock = display;
@@ -372,6 +386,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setClockInitialRunState(ClockInitialRunState state) {
         if (initialState != state) {
             initialState = state;
@@ -385,6 +400,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setShowStopButton(boolean displayed) {
         if (showStopButton != displayed) {
             showStopButton = displayed;
@@ -398,6 +414,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setStartSetTime(boolean set, Date time) {
         if (startSetTime!=set || !startTime.equals(time)) {
             startSetTime = set;
@@ -412,6 +429,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setStartRate(double factor) {
         if (Math.abs(startupFactor - factor) > 0.0001) { //avoid possible float precision errors
             startupFactor = factor;
@@ -430,6 +448,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setSetRateAtStart(boolean set) {
         if (startSetRate != set) {
             startSetRate = set;
@@ -448,6 +467,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setStartClockOption(int option) {
         if (startClockOption != option) {
             startClockOption = option;
@@ -461,6 +481,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void initializeClock() {
         switch (startClockOption) {
             case NIXIE_CLOCK:
@@ -485,6 +506,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void initializeHardwareClock() {
         boolean startStopped = (initialState == ClockInitialRunState.DO_STOP);
         if (synchronizeWithHardware || correctHardware) {

@@ -2,10 +2,15 @@ package jmri.time;
 
 import java.time.ZonedDateTime;
 
+import jmri.InvokeOnGuiThread;
 import jmri.NamedBean;
 
 /**
  * A time provider.
+ *
+ * <p>
+ * Use it on the GUI thread, as with SimpleTimebase; see
+ * <a href="https://www.jmri.org/help/en/html/doc/Technical/Threads.shtml">JMRI threading</a>.
  *
  * @author Daniel Bergqvist (C) 2025
  */
@@ -45,18 +50,21 @@ public interface TimeProvider extends NamedBean {
      * of date.
      * @return the time and possibly date.
      */
+    @InvokeOnGuiThread
     ZonedDateTime getTime();
 
     /**
      * Get the rate object of this time provider.
      * @return the Rate object.
      */
+    @InvokeOnGuiThread
     Rate getRate();
 
     /**
      * Is the time provider running?
      * @return true if running, false if stopped.
      */
+    @InvokeOnGuiThread
     boolean isRunning();
 
 }
