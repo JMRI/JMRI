@@ -328,7 +328,11 @@ public class MrcClockControl extends DefaultClockControl implements MrcTrafficLi
         now.setMinutes(mrcLastMinute);
         now.setSeconds(0);
         if (clockMode == SYNCMODE_MRC_MASTER) {
-            internalClock.userSetTime(now);
+            try {
+                internalClock.userSetTime(now);
+            } catch (IllegalStateException e) {
+                log.warn("Unable to set the fast clock from MRC: {}", e.getMessage());
+            }
         }
     }
 
