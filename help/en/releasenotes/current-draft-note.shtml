@@ -584,6 +584,7 @@
     <h3>Permissions</h3>
         <a id="Permissions" name="Permissions"></a>
         <ul>
+            <li>Fixed a bug when log in using web client with no username or password.</li>
             <li></li>
         </ul>
 
