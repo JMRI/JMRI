@@ -748,6 +748,9 @@
                 globally can now start a source that hasn't played yet. The
                 JSON schemas for audio now match what the server sends and
                 accepts.</li>
+            <li>JSON server: with client message validation turned on, valid
+                messages are no longer rejected, and <code>forceDelete</code>
+                now works for named beans such as sensors and turnouts.</li>
             <li></li>
         </ul>
 

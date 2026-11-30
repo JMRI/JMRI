@@ -51,6 +51,10 @@
         "useExtraColor": {
             "type": "boolean",
             "description": "\"true\" is extra colors are to be used; \"false\" otherwise"
+        },
+        "forceDelete": {
+            "type": "string",
+            "description": "Token from an earlier 409 delete conflict error; send it with a delete to delete the object anyway"
         }
     },
     "additionalProperties": false,
