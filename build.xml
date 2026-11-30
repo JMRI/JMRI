@@ -1393,6 +1393,16 @@
         </antcall>
     </target>
 
+    <target name="jmrifaceless-config"
+            depends="debug"
+            description="build and run build and run JmriFaceless app">
+        <antcall target="-run-jmri-application">
+            <param name="application.classname" value="apps.JmriFaceless"/>
+            <param name="antargline" value="JmriFacelessConfig3.properties"/>
+            <param name="antargline" value="/config"/>
+        </antcall>
+    </target>
+
     <target name="mcan-tcp-bridge"
             depends="debug"
             description="build and run MCAN Protocol Serial-to-TCP Bridge">
