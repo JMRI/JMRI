@@ -306,15 +306,15 @@ public class CbusNodeCanListener implements jmri.jmrix.can.CanListener {
 
     /**
      * Whether this node's writes complete on GRSP: a VLCB node, with the
-     * Node Manager's option to use GRSP for VLCB modules set. Otherwise they
-     * complete on WRACK, as for a CBUS node. CMDERR completes a failed write
-     * either way.
+     * Node Manager's option to use the VLCB protocol for VLCB modules set.
+     * Otherwise they complete on WRACK, as for a CBUS node. CMDERR completes a
+     * failed write either way.
      *
      * @return true to complete writes on GRSP
      */
     private boolean completesOnGrsp() {
         jmri.jmrix.can.cbus.CbusPreferences p = memo.get(jmri.jmrix.can.cbus.CbusPreferences.class);
-        return p != null && p.getVlcbCompleteWritesOnGrsp() && _node.getNodeParamManager().isVlcb();
+        return p != null && p.getUseVlcbProtocol() && _node.getNodeParamManager().isVlcb();
     }
 
     private void processInLearnMode(CanReply m){

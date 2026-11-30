@@ -328,7 +328,7 @@ public class CbusNodeCanListenerTest {
 
     @Test
     public void testVlcbNvWritesCompleteOnGrspWhenChosen() {
-        memo.get(CbusPreferences.class).setVlcbCompleteWritesOnGrsp(true);
+        memo.get(CbusPreferences.class).setUseVlcbProtocol(true);
         vlcbNodeWithThreeNvs();
         AtomicInteger errorsAtCompletion = new AtomicInteger(-1);
         nodeToEdit.addPropertyChangeListener(e -> {
@@ -371,7 +371,7 @@ public class CbusNodeCanListenerTest {
 
     @Test
     public void testCbusNodeIgnoresTheGrspOption() {
-        memo.get(CbusPreferences.class).setVlcbCompleteWritesOnGrsp(true);
+        memo.get(CbusPreferences.class).setUseVlcbProtocol(true);
         nodeToEdit.getNodeParamManager().setParameters(new int[]{8,165,2,19,4,2,3,1,0x08}); // a CBUS node
         nodeToEdit.getNodeNvManager().setNVs(new int[]{3,1,2,3});
         nodeToEdit.getNodeNvManager().sendNvsToNode(new int[]{3,11,12,3});
@@ -382,7 +382,7 @@ public class CbusNodeCanListenerTest {
 
     @Test
     public void testVlcbEventTeachCompletesOnGrspWhenChosen() {
-        memo.get(CbusPreferences.class).setVlcbCompleteWritesOnGrsp(true);
+        memo.get(CbusPreferences.class).setUseVlcbProtocol(true);
         // 2 event variables per event, flags with bit 6 set: a VLCB node
         nodeToEdit.getNodeParamManager().setParameters(new int[]{8,165,2,5,4,2,3,7,0x40 | 0x08});
         CbusNodeEvent ev = new CbusNodeEvent(memo, 123, 456, 7961, -1, 2);
@@ -407,6 +407,37 @@ public class CbusNodeCanListenerTest {
 
         nodeToEdit.getCanListener().reply(grsp(CbusConstants.CBUS_EVLRN, CbusNodeCanListener.GRSP_OK));
         JUnitUtil.waitFor(() -> tcis.outbound.size() > sent, "next EVLRN sent");
+        assertEquals( "[5f8] D2 00 7B 01 C8 02 FF", tcis.outbound.lastElement().toString(), "EV2 taught");
+    }
+
+    @Test
+    public void testCbusNodeEventTeachIgnoresTheVlcbOption() {
+        memo.get(CbusPreferences.class).setUseVlcbProtocol(true);
+        // 2 event variables per event, flags without bit 6: a CBUS node
+        nodeToEdit.getNodeParamManager().setParameters(new int[]{8,165,2,5,4,2,3,7,0x08});
+        assertFalse( nodeToEdit.getNodeParamManager().isVlcb(), "a CBUS node");
+        CbusNodeEvent ev = new CbusNodeEvent(memo, 123, 456, 7961, -1, 2);
+        ev.setEvArr(new int[]{1,255});
+        ArrayList<CbusNodeEvent> list = new ArrayList<>();
+        list.add(ev);
+        nodeToEdit.getNodeEventManager().sendNewEvSToNode(list);
+        JUnitUtil.waitFor(() -> tcis.outbound.size() > 1, "NNLRN and first EVLRN sent");
+        assertEquals( "[5f8] D2 00 7B 01 C8 01 01", tcis.outbound.lastElement().toString(), "EV1 taught");
+
+        CanMessage learn = new CanMessage(tcis.getCanid());
+        learn.setNumDataElements(3);
+        learn.setElement(0, CbusConstants.CBUS_NNLRN);
+        learn.setElement(1, 0x1F);
+        learn.setElement(2, 0x19);
+        nodeToEdit.getCanListener().message(learn);
+        assertTrue( nodeToEdit.getNodeInLearnMode(), "node in learn mode");
+        int sent = tcis.outbound.size();
+
+        nodeToEdit.getCanListener().reply(grsp(CbusConstants.CBUS_EVLRN, CbusNodeCanListener.GRSP_OK));
+        assertEquals( sent, tcis.outbound.size(), "GRSP doesn't complete a teach to a CBUS node");
+
+        nodeToEdit.getCanListener().reply(wrack());
+        JUnitUtil.waitFor(() -> tcis.outbound.size() > sent, "a CBUS node's teach completes on WRACK");
         assertEquals( "[5f8] D2 00 7B 01 C8 02 FF", tcis.outbound.lastElement().toString(), "EV2 taught");
     }
 
@@ -559,7 +590,7 @@ public class CbusNodeCanListenerTest {
         memo.setProtocol(jmri.jmrix.can.CanConfigurationManager.MERGCBUS);
 
         memo.get(CbusPreferences.class).setNodeBackgroundFetchDelay(0);
-        memo.get(CbusPreferences.class).setVlcbCompleteWritesOnGrsp(false); // saved in the profile between tests
+        memo.get(CbusPreferences.class).setUseVlcbProtocol(false); // saved in the profile between tests
         nodeModel = memo.get(CbusConfigurationManager.class)
             .provide(CbusNodeTableDataModel.class);
 

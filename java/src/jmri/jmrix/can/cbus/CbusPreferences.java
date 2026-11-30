@@ -28,7 +28,7 @@ public class CbusPreferences extends PreferencesBean {
     private boolean _startupSearchForNodes = false;
     private boolean searchForNodesBackupXmlOnStartup = false;
     private boolean _saveRestoreEventTable = true;
-    private boolean _vlcbCompleteWritesOnGrsp = false;
+    private boolean _useVlcbProtocol = false;
     private int minimumNumBackupsToKeep = 10;
     private int bootWriteDelay = CbusNode.BOOT_PROG_TIMEOUT_FAST;
     // Default to no programmers available. The p[rogrammer manager will validate
@@ -62,8 +62,8 @@ public class CbusPreferences extends PreferencesBean {
             "bootWriteDelay",this.getBootWriteDelay() );
         this._saveRestoreEventTable = sharedPreferences.getBoolean(
             "saveRestoreEventTable",this.getSaveRestoreEventTable() );
-        this._vlcbCompleteWritesOnGrsp = sharedPreferences.getBoolean(
-            "vlcbCompleteWritesOnGrsp", this.getVlcbCompleteWritesOnGrsp() );
+        this._useVlcbProtocol = sharedPreferences.getBoolean(
+            "useVlcbProtocol", this.getUseVlcbProtocol() );
 
         this._isGlobalProgrammerAvailable = sharedPreferences.getBoolean(
             "globalprogrammer", this.isGlobalProgrammerAvailable() );
@@ -91,7 +91,7 @@ public class CbusPreferences extends PreferencesBean {
         sharedPreferences.putInt("minimumNumBackupsToKeep", this.getMinimumNumBackupsToKeep() );
         sharedPreferences.putInt("bootWriteDelay", this.getBootWriteDelay() );
         sharedPreferences.putBoolean("saveRestoreEventTable", this.getSaveRestoreEventTable() );
-        sharedPreferences.putBoolean("vlcbCompleteWritesOnGrsp", this.getVlcbCompleteWritesOnGrsp() );
+        sharedPreferences.putBoolean("useVlcbProtocol", this.getUseVlcbProtocol() );
 
         sharedPreferences.putBoolean("globalprogrammer", this.isGlobalProgrammerAvailable() );
         sharedPreferences.putBoolean("addressedprogrammer", this.isAddressedModePossible() );
@@ -237,25 +237,27 @@ public class CbusPreferences extends PreferencesBean {
     }
 
     /**
-     * Whether the Node Manager completes each NV write and event teach to a
-     * VLCB module when the module answers it with GRSP, as VLCB specifies,
-     * rather than with WRACK, which VLCB deprecates. Off by default.
+     * Whether the Node Manager uses the VLCB protocol with nodes that report
+     * themselves as VLCB (bit 6 of their flags). CBUS nodes are not affected.
+     * At present this completes each NV write and event teach to a VLCB node
+     * when the node answers it with GRSP, as VLCB specifies, rather than with
+     * WRACK, which VLCB deprecates. Off by default.
      *
-     * @return true to complete writes to VLCB modules on GRSP
+     * @return true to use the VLCB protocol with VLCB nodes
      * @since 5.19.2
      */
-    public boolean getVlcbCompleteWritesOnGrsp() {
-        return _vlcbCompleteWritesOnGrsp;
+    public boolean getUseVlcbProtocol() {
+        return _useVlcbProtocol;
     }
 
     /**
-     * Set whether the Node Manager completes writes to VLCB modules on GRSP.
+     * Set whether the Node Manager uses the VLCB protocol with VLCB nodes.
      *
-     * @param newVal true to complete writes to VLCB modules on GRSP
+     * @param newVal true to use the VLCB protocol with VLCB nodes
      * @since 5.19.2
      */
-    public void setVlcbCompleteWritesOnGrsp(boolean newVal) {
-        _vlcbCompleteWritesOnGrsp = newVal;
+    public void setUseVlcbProtocol(boolean newVal) {
+        _useVlcbProtocol = newVal;
         savePreferences();
     }
 

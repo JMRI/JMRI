@@ -425,12 +425,12 @@ public class NodeConfigToolPane extends jmri.jmrix.can.swing.CanPanel implements
         optionsMenu.add( new JSeparator() );
         optionsMenu.add( numBackupsMenu );
         if ( preferences != null ) {
-            JCheckBoxMenuItem vlcbGrsp = new JCheckBoxMenuItem(Bundle.getMessage("VlcbWritesOnGrsp"));
-            vlcbGrsp.setToolTipText(Bundle.getMessage("VlcbWritesOnGrspTip"));
-            vlcbGrsp.setSelected( preferences.getVlcbCompleteWritesOnGrsp() );
-            vlcbGrsp.addActionListener( ae -> preferences.setVlcbCompleteWritesOnGrsp( vlcbGrsp.isSelected() ) );
+            JCheckBoxMenuItem useVlcb = new JCheckBoxMenuItem(Bundle.getMessage("UseVlcbProtocol"));
+            useVlcb.setToolTipText(Bundle.getMessage("UseVlcbProtocolTip"));
+            useVlcb.setSelected( preferences.getUseVlcbProtocol() );
+            useVlcb.addActionListener( ae -> preferences.setUseVlcbProtocol( useVlcb.isSelected() ) );
             optionsMenu.add( new JSeparator() );
-            optionsMenu.add( vlcbGrsp );
+            optionsMenu.add( useVlcb );
         }
 
         menuList.add(fileMenu);
