@@ -12,8 +12,8 @@ import jmri.NamedBean;
 public interface TimeProvider extends NamedBean {
 
     /**
-     * Property Change sent when the minute value changes.
-     * The values are the number of seconds since epoc.
+     * Property Change sent when the second value changes.
+     * The values are the number of seconds since epoch.
      */
     String PROPERTY_CHANGE_SECONDS = "seconds";
 
@@ -34,7 +34,7 @@ public interface TimeProvider extends NamedBean {
     String PROPERTY_CHANGE_RUN = "run";
 
     /**
-     * Property Change sent when the minute value changes.
+     * Property Change sent when the second value changes.
      * The values are {@link ZonedDateTime}.
      */
     String PROPERTY_CHANGE_DATETIME = "datetime";

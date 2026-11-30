@@ -33,6 +33,15 @@ public class InternalDateTimeTest {
     }
 
     @Test
+    public void testSetTimeInSameMinuteFiresDatetime() {
+        idt.setDateTime(ZonedDateTime.of(2026, 1, 15, 10, 5, 0, 0, ZoneOffset.UTC));
+        EventRecorder recorder = new EventRecorder();
+        idt.addPropertyChangeListener(TimeProvider.PROPERTY_CHANGE_DATETIME, recorder);
+        idt.setDateTime(ZonedDateTime.of(2026, 1, 15, 10, 5, 30, 0, ZoneOffset.UTC));
+        assertEquals(List.of(TimeProvider.PROPERTY_CHANGE_DATETIME), recorder.names);
+    }
+
+    @Test
     public void testSetTimeOfDayKeepsZone() {
         ZoneId denver = ZoneId.of("America/Denver");
         idt.setDateTime(ZonedDateTime.of(2026, 1, 15, 10, 0, 0, 0, denver));
