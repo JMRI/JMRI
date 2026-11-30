@@ -170,7 +170,11 @@ public class AnalogClock2Display extends PositionableJComponent implements Linki
         popup.add(rateMenu);
         runMenu = new JMenuItem(getRun() ? "Stop" : "Start");
         runMenu.addActionListener(e -> {
-            setRun(!getRun());
+            try {
+                setRun(!getRun());
+            } catch (IllegalStateException ex) {
+                log.warn("Unable to start or stop the clock: {}", ex.getMessage());
+            }
             update();
         });
         popup.add(runMenu);
