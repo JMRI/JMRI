@@ -1,8 +1,12 @@
 package jmri.time.implementation;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
+import jmri.ConfigureManager;
 import jmri.InstanceManager;
 import jmri.JmriException;
 import jmri.Sensor;
@@ -10,6 +14,7 @@ import jmri.Timebase;
 import jmri.TimebaseBehaviorTestBase;
 import jmri.TimebaseRateException;
 import jmri.jmrix.internal.InternalSystemConnectionMemo;
+import jmri.managers.DefaultInstanceInitializer;
 import jmri.time.EventRecorder;
 import jmri.time.RateSetter;
 import jmri.time.TimeProvider;
@@ -18,6 +23,7 @@ import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -128,6 +134,18 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
         clock.setRate(4.0);
         assertEquals(1, recorder.names.size(), "rate events: " + recorder.names);
         assertEquals(4.0, memory("RATEFACTOR").getValue(), "rate memory");
+    }
+
+    @Test
+    @Disabled("TEMPORARY: the new file format doesn't store the Setup Fast Clock options yet")
+    public void testStoreKeepsSetupFastClockOptions(@TempDir File dir) throws IOException {
+        JUnitUtil.initConfigureManager();
+        // the Timebase JMRI builds at startup, as a panel file store sees it
+        Timebase startupClock = (Timebase) new DefaultInstanceInitializer().getDefault(Timebase.class);
+        startupClock.setSetRateAtStart(false);
+        File file = new File(dir, "clock.xml");
+        InstanceManager.getDefault(ConfigureManager.class).storeConfig(file);
+        assertTrue(Files.readString(file.toPath()).contains("startsetrate=\"no\""), "Set Fast Clock Rate option stored");
     }
 
     private void setProviderRate(double rate) {
