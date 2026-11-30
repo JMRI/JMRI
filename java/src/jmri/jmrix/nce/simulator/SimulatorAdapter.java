@@ -94,6 +94,8 @@ public class SimulatorAdapter extends NcePortController implements Runnable {
     NceTrafficController tc;
     // private control members
     private Thread sourceThread;
+    /** Set by dispose(), so the thread ends when its read is interrupted. */
+    private volatile boolean stopping = false;
 
     // streams to share with user class
     private DataOutputStream pout = null; // this is provided to classes who want to write to us
@@ -261,6 +263,14 @@ public class SimulatorAdapter extends NcePortController implements Runnable {
         log.info("NCE Simulator Started");
         while (true) {
             NceMessage m = readMessage();
+            if (m == null) {
+                if (stopping) {
+                    // the read was interrupted, as dispose() does: the simulator ends
+                    log.debug("interrupted, ending");
+                    return;
+                }
+                continue; // nothing read
+            }
             if (log.isDebugEnabled()) {
                 StringBuilder buf = new StringBuilder();
                 for (int i = 0; i < m.getNumDataElements(); i++) {
@@ -268,18 +278,30 @@ public class SimulatorAdapter extends NcePortController implements Runnable {
                 }
                 log.debug("Nce simulator received message: {}", buf );
             }
-            if (m != null) {
-                NceReply r = generateReply(m);
-                writeReply(r);
-                if (log.isDebugEnabled() && r != null) {
-                    StringBuilder buf = new StringBuilder();
-                    for (int i = 0; i < r.getNumDataElements(); i++) {
-                        buf.append(Integer.toHexString(0xFF & r.getElement(i)).toUpperCase()).append(" ");
-                    }
-                    log.debug("Nce simulator sent reply: {}", buf.toString());
+            NceReply r = generateReply(m);
+            writeReply(r);
+            if (log.isDebugEnabled() && r != null) {
+                StringBuilder buf = new StringBuilder();
+                for (int i = 0; i < r.getNumDataElements(); i++) {
+                    buf.append(Integer.toHexString(0xFF & r.getElement(i)).toUpperCase()).append(" ");
                 }
+                log.debug("Nce simulator sent reply: {}", buf.toString());
             }
         }
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Also ends the simulator's thread.
+     */
+    @Override
+    public void dispose() {
+        stopping = true;
+        if (sourceThread != null) {
+            sourceThread.interrupt();
+        }
+        super.dispose();
     }
 
     // readMessage reads one incoming message from the buffer

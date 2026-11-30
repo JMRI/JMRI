@@ -173,6 +173,19 @@ public class NceSimulatedTrainsTest {
         ThreadingUtil.runOnLayout(() -> th.release(null));
     }
 
+    /** The NCE simulator threads running before this test's started. */
+    private java.util.Set<Thread> before;
+
+    private static java.util.Set<Thread> simulatorThreads() {
+        java.util.Set<Thread> found = new java.util.HashSet<>();
+        for (Thread t : Thread.getAllStackTraces().keySet()) {
+            if ("Nce Simulator".equals(t.getName()) && t.isAlive()) {
+                found.add(t);
+            }
+        }
+        return found;
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();
@@ -181,6 +194,7 @@ public class NceSimulatedTrainsTest {
         JUnitUtil.initConnectionConfigManager();
         JUnitUtil.initInternalSensorManager();
         JUnitUtil.initInternalTurnoutManager();
+        before = simulatorThreads();
         adapter = new SimulatorAdapter();
         memo = adapter.getSystemConnectionMemo();
         adapter.openPort("(None Selected)", "JMRI test");
@@ -194,8 +208,16 @@ public class NceSimulatedTrainsTest {
         for (Sensor s : recorded) {
             s.removePropertyChangeListener(recorder);
         }
+        // stop the sensor manager's AIU poll thread first: left running, it goes on polling a stopped
+        // traffic controller and warns of timeouts during later tests
+        ThreadingUtil.runOnLayout(() -> memo.getSensorManager().dispose());
         memo.getNceTrafficController().terminateThreads();
         ThreadingUtil.runOnLayout(adapter::dispose);
+        for (Thread t : simulatorThreads()) {
+            if (!before.contains(t)) {
+                JUnitUtil.waitThreadTerminated(t); // this test's simulator
+            }
+        }
         JUnitUtil.deregisterBlockManagerShutdownTask();
         JUnitUtil.tearDown();
     }
