@@ -605,7 +605,16 @@ public class JsonUtilHttpService extends JsonHttpService {
         // Extract token
         String token = data.path("token").asText("");
 
+        if (token.isBlank()) {
+            throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
+                    Bundle.getMessage(request.locale, "ErrorMissingParameter", "token"), request.id);
+        }
+
         PermissionManager mngr = InstanceManager.getDefault(PermissionManager.class);
+        if (!mngr.isRemotelyLoggedIn(token)) {
+            throw new JsonException(HttpServletResponse.SC_NOT_FOUND,
+                    Bundle.getMessage(request.locale, "ErrorUnknownSession"), request.id);
+        }
         mngr.remoteLogout(token);
 
         // Build success response

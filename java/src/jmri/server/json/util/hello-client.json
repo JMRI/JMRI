@@ -17,8 +17,5 @@
             "description": "The JSON protocol version the client will use"
         }
     },
-    "additionalProperties": false,
-    "required": [
-        "name"
-    ]
+    "additionalProperties": false
 }
