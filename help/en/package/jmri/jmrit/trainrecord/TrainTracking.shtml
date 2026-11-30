@@ -82,6 +82,12 @@
       between, its detector didn't see the train pass (a dead spot, or a faulty detector), and
       the train's <strong>Why?</strong> says so.</p>
 
+      <p>A train shorter than a Block can't be on both sides of it. So when a Block in the middle
+      of a train empties and the train is shorter than that Block, the train has left every
+      Block behind it. A Block behind that still shows occupied is then listed as occupied with
+      no train to explain it: its detector may be stuck on, or stock may have been left there.
+      This needs the train's length (its Max Train Length in Dispatcher, say) and the Block's.</p>
+
       <p>Train tracking can't see a train lifted off the track or put back by hand. Tell it
       where the train is with <strong>Train here</strong> in the Block dialog.</p>
 

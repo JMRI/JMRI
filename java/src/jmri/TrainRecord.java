@@ -894,6 +894,15 @@ public interface TrainRecord extends PropertyChangeProvider {
             LEFT,
             /** Left the Blocks with no detector behind a Block it was seen to leave. */
             LEFT_DARK_BEHIND,
+            /**
+             * Left a Block behind one it was seen to leave, though that
+             * Block's detector still shows it occupied: the train is shorter
+             * than the Block it left, so it can't still be in both. The Block
+             * is then occupied with no train to explain it.
+             *
+             * @since 5.19.2
+             */
+            LEFT_STUCK_BEHIND,
             /** A Block it is in went unoccupied, but it can't have left it. */
             KEPT_AFTER_DROPOUT,
             /** None of its Blocks with a detector shows it. */

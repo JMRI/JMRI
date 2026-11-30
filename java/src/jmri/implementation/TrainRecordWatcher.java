@@ -857,6 +857,28 @@ public class TrainRecordWatcher {
                 for (Block b : behind) {
                     r.left(b, detector(b) == null ? Reason.Rule.LEFT_DARK_BEHIND : Reason.Rule.LEFT);
                 }
+            } else if (blocks.size() > 1 && shorterThan(r, block) && r.getLeadingEnd() != null) {
+                // the train is shorter than this Block, so it can't be on both sides of it: it has left this Block
+                // and every Block behind it, though a detector there may still show it occupied (stuck, or stock
+                // left behind)
+                List<Block> behind = r.getLeadingEnd() == TrainRecord.End.REAR
+                        ? new ArrayList<>(blocks.subList(0, i + 1)) : new ArrayList<>(blocks.subList(i, blocks.size()));
+                if (r.getLeadingEnd() != TrainRecord.End.REAR) {
+                    Collections.reverse(behind);
+                }
+                for (Block b : behind) {
+                    if (b == block) {
+                        r.left(b, Reason.Rule.LEFT);
+                    } else if (detector(b) == null) {
+                        r.left(b, Reason.Rule.LEFT_DARK_BEHIND);
+                    } else {
+                        r.left(b, Reason.Rule.LEFT_STUCK_BEHIND);
+                        if (b.getState() == Block.OCCUPIED && !placer.isUntrusted(b)) {
+                            placer.unexplained(b, true);
+                            unexplained.add(b);
+                        }
+                    }
+                }
             } else if (blocks.size() > 1 && onlyDarkBehind(r, blocks, i)) {
                 // the rear has left this Block, so it has left the dark Blocks behind it too
                 List<Block> behind = r.getLeadingEnd() == TrainRecord.End.REAR
@@ -1054,6 +1076,21 @@ public class TrainRecordWatcher {
             }
         }
         return false;
+    }
+
+    /**
+     * Is the train shorter than a Block? Then it can't be in the Blocks on
+     * both sides of it at once.
+     *
+     * @param r     a train's record
+     * @param block one of its Blocks
+     * @return true if the train's length and the Block's are both known, and
+     *         the train's longest length is less than the Block's
+     */
+    private static boolean shorterThan(DefaultTrainRecord r, Block block) {
+        Double length = r.getHoldingLength();
+        float blockLength = block.getLengthMm();
+        return length != null && blockLength > 0 && length < blockLength;
     }
 
     /**

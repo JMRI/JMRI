@@ -592,6 +592,52 @@ public class TrainRecordWatcherTest {
     }
 
     @Test
+    public void testDetectorStuckBehindAShortTrain() {
+        // A's detector sticks on after the train has left it; the train is shorter than B, so once B empties the
+        // train can't be in A as well
+        Block[] b = line("A", "B", "C", "D");
+        for (Block x : b) {
+            x.setLength(600);
+        }
+        TrainRecord r = train("T1", 3, 0.4f, nanos);
+        ThreadingUtil.runOnLayout(() -> r.setLength(TrainRecord.LengthSource.ENTERED, 190.0));
+        place(r, true, b[0]);
+        occupy(b[1]);
+        occupy(b[2]); // A and B are still shown occupied: A is stuck on
+        assertEquals(List.of(b[2], b[1], b[0]), r.getBlocks());
+        clear(b[1]);
+        assertEquals(List.of(b[2]), r.getBlocks(), "left B, and A behind it");
+        assertEquals(Confidence.CONFIRMED, r.getConfidence(), "still seen in C");
+        assertTrue(r.getHistory().stream().anyMatch(x -> x.getRule() == Rule.LEFT_STUCK_BEHIND && x.getBlock() == b[0]),
+                "A left though still shown occupied");
+        assertTrue(manager.getUnexplained().contains(b[0]), "A: occupied, with no train to explain it");
+        occupy(b[3]);
+        clear(b[2]);
+        assertEquals(List.of(b[3]), r.getBlocks(), "followed on as usual");
+        clear(b[0]); // the stuck detector clears at last
+        assertFalse(manager.getUnexplained().contains(b[0]));
+        assertEquals(List.of(b[3]), r.getBlocks());
+    }
+
+    @Test
+    public void testLongTrainKeptAcrossABlockThatEmpties() {
+        // the train is longer than B, so B emptying is a drop-out: it can still be in A and C
+        Block[] b = line("A", "B", "C");
+        for (Block x : b) {
+            x.setLength(600);
+        }
+        TrainRecord r = train("T1", 3, 0.4f, nanos);
+        ThreadingUtil.runOnLayout(() -> r.setLength(TrainRecord.LengthSource.ENTERED, 900.0));
+        place(r, true, b[0]);
+        occupy(b[1]);
+        occupy(b[2]);
+        clear(b[1]);
+        assertEquals(List.of(b[2], b[1], b[0]), r.getBlocks(), "kept in all three");
+        assertEquals(Confidence.ESTIMATED, r.getConfidence());
+        assertFalse(manager.getUnexplained().contains(b[0]));
+    }
+
+    @Test
     public void testLeftPastABlockWhoseDetectorMissedIt() {
         // D shows occupied with no train to explain it; C's detector doesn't see the train pass (a dead spot, or a
         // failed detector), so the train in B, told to move, leaves B and is next seen in D

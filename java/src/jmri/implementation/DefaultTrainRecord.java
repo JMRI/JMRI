@@ -802,9 +802,11 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
      * is still in others. Called by the {@link TrainRecordWatcher}.
      *
      * @param block the Block left
-     * @param rule  {@link jmri.TrainRecord.Reason.Rule#LEFT}, or
+     * @param rule  {@link jmri.TrainRecord.Reason.Rule#LEFT};
      *              {@link jmri.TrainRecord.Reason.Rule#LEFT_DARK_BEHIND} for a Block with no
-     *              detector behind one it was seen to leave
+     *              detector behind one it was seen to leave; or
+     *              {@link jmri.TrainRecord.Reason.Rule#LEFT_STUCK_BEHIND} for one whose
+     *              detector still shows it occupied
      */
     @InvokeOnLayoutThread
     void left(@Nonnull Block block, @Nonnull Reason.Rule rule) {
