@@ -38,6 +38,13 @@ public class InternalDateTimeXmlTest {
         assertEquals(1.0, clock.getRate().getRate(), "rate unchanged");
     }
 
+    @Test
+    public void testNotANumberRateIsSkipped() throws JmriConfigureXmlException {
+        new InternalDateTimeXml().load(storedWithRate("NaN"), null);
+        JUnitAppender.assertErrorMessageStartsWith("Stored rate NaN is outside");
+        assertEquals(1.0, clock.getRate().getRate(), "rate unchanged");
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

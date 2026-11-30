@@ -73,7 +73,7 @@ public class InternalDateTimeXml extends jmri.managers.configurexml.AbstractName
                 try  {
                     double rate = Double.parseDouble(elem.getTextTrim());
                     // the bridge's limits; a hand-edited rate of 0 would otherwise freeze the clock
-                    if (rate < DefaultTimebase.MINIMUM_RATE || rate > DefaultTimebase.MAXIMUM_RATE) {
+                    if (!DefaultTimebase.isRateInRange(rate)) {
                         log.error("Stored rate {} is outside {} - {}, keeping {}", rate,
                                 DefaultTimebase.MINIMUM_RATE, DefaultTimebase.MAXIMUM_RATE, idt.getRate().getRate());
                     } else {

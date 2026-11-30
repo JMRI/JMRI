@@ -112,9 +112,27 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
 
     @Test
     public void testDirectProviderRateChangeGoesToHardware() {
+        clock.initializeHardwareClock();
         syncWithHardware();
         setProviderRate(6.0);
         assertTrue(hardware.calls.contains("setRate 6.0"), "calls: " + hardware.calls);
+    }
+
+    @Test
+    public void testDirectProviderRateBeforeStartupWaitsForStartup() {
+        // like a panel file loading the clock's rate
+        syncWithHardware();
+        setProviderRate(6.0);
+        assertTrue(hardware.calls.isEmpty(), "calls: " + hardware.calls);
+    }
+
+    @Test
+    public void testDirectProviderRateOutOfRangeNotSentToHardware() {
+        clock.initializeHardwareClock();
+        syncWithHardware();
+        setProviderRate(500.0);
+        JUnitAppender.assertWarnMessageStartingWith("Rate 500.0 is outside");
+        assertTrue(hardware.calls.isEmpty(), "calls: " + hardware.calls);
     }
 
     @Test

@@ -28,6 +28,17 @@ public class DefaultTimebase extends AbstractTimebase {
     public static final double MINIMUM_RATE = 0.1;
     public static final double MAXIMUM_RATE = 100;
 
+    /**
+     * Check a rate against the limits SimpleTimebase uses.
+     *
+     * @param rate the rate to check
+     * @return true if the rate is a number from MINIMUM_RATE to MAXIMUM_RATE
+     */
+    public static boolean isRateInRange(double rate) {
+        // written this way so NaN is out of range too
+        return rate >= MINIMUM_RATE && rate <= MAXIMUM_RATE;
+    }
+
     private final SystemConnectionMemo memo;
 
     /**
@@ -240,7 +251,7 @@ public class DefaultTimebase extends AbstractTimebase {
     // check, then set: say no with the TimebaseRateException callers already handle
     // the internal setter fires nothing, so the rate setters here fire the one event
     private void setRateOnTimeProvider(double factor) throws TimebaseRateException {
-        if (factor < MINIMUM_RATE || factor > MAXIMUM_RATE) {
+        if (!isRateInRange(factor)) {
             log.error("rate of {} is out of reasonable range {} - {}", factor, MINIMUM_RATE, MAXIMUM_RATE);
             throw new TimebaseRateException(Bundle.getMessage("IncorrectRate", factor, MINIMUM_RATE, MAXIMUM_RATE));
         }
@@ -561,7 +572,12 @@ public class DefaultTimebase extends AbstractTimebase {
                 // set on the time provider directly, so it is the user rate; our own setters fire themselves
                 mFactor = getRate();
                 hardwareFactor = mFactor;
-                sendUserRateToHardware(mFactor);
+                if (!isRateInRange(mFactor)) {
+                    log.warn("Rate {} is outside {} - {}, not sent to the hardware", mFactor, MINIMUM_RATE, MAXIMUM_RATE);
+                } else if (!notInitialized) {
+                    // before startup, initializeHardwareClock() sends it
+                    sendUserRateToHardware(mFactor);
+                }
                 fireRateIfChanged();
                 break;
             case TimeProvider.PROPERTY_CHANGE_RUN:
