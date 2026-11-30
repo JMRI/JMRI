@@ -52,7 +52,10 @@
 
         <h4>DCC++ and DCC-EX</h4>
             <ul>
-                <li></li>
+                <li>Simulated trains can run on a DCC-EX Simulator connection: they obey its throttles,
+                    and its simulated command station reports their detection on its sensors. Once
+                    simulated trains use the connection, the simulator stops sending random sensor
+                    reports. The connection's Simulated trains setting can leave it out.</li>
             </ul>
 
         <h4>DCC4pc</h4>
@@ -63,6 +66,12 @@
         <h4>Direct</h4>
             <ul>
                 <li></li>
+            </ul>
+
+        <h4>EasyDCC</h4>
+            <ul>
+                <li>Simulated trains obey an EasyDCC Simulator connection's throttles. The
+                    connection's Simulated trains setting can leave it out.</li>
             </ul>
 
         <h4>ESU</h4>
@@ -102,6 +111,14 @@
 
         <h4>LocoNet</h4>
             <ul>
+                <li>Simulated trains run on a LocoNet Simulator connection. It has a simulated
+                    command station, which keeps loco slots and answers the throttles' slot
+                    messages, so LocoNet throttles, Dispatcher and Warrants use slots in
+                    simulation; simulated trains obey the slots and report occupancy on the
+                    connection's sensors, with sensor input reports on the simulated LocoNet.
+                    The connection's Simulated trains setting can leave it out, and its
+                    Simulated command station setting goes back to the debug throttles used
+                    before.</li>
                 <li>New USB connection for the Uhlenbrock "LocoNet-USB and WLAN
                     Interface" 63860, listed under the "Uhlenbrock" system
                     manufacturer. See the
@@ -138,7 +155,8 @@
 
         <h4>MRC</h4>
             <ul>
-                <li></li>
+                <li>Simulated trains obey an MRC Simulator connection's throttles. The connection's
+                    Simulated trains setting can leave it out.</li>
             </ul>
 
         <h4>NCE</h4>
@@ -183,7 +201,9 @@
 
         <h4>SPROG</h4>
             <ul>
-                <li></li>
+                <li>Simulated trains obey a SPROG Simulator connection's throttles, as a programmer or
+                    as a command station. The connection's Simulated trains setting can leave it
+                    out.</li>
             </ul>
 
         <h4>SRCP</h4>
@@ -198,7 +218,9 @@
 
         <h4>TMCC</h4>
             <ul>
-                <li></li>
+                <li>Simulated trains obey a TMCC Simulator connection's engine throttles. The
+                    connection's Simulated trains setting can leave it out. The TMCC Simulator's
+                    thread now ends when the connection is closed.</li>
             </ul>
 
         <h4>Uhlenbrock Intellibox</h4>
@@ -440,7 +462,8 @@
     <h3>Control Panel Editor</h3>
         <a id="CPE" name="CPE"></a>
         <ul>
-            <li></li>
+            <li>Include the <strong>Edit Memory Icon...</strong> menu item for <strong>Display Memory</strong>
+            context popups.</li>
         </ul>
         <h4>Circuit Builder</h4>
             <a id="CPE-CB" name="CPE-CB"></a>
@@ -694,8 +717,19 @@
    <h3>Web Server</h3>
         <a id="server" name="server"></a>
         <ul>
+            <li>JSON server: setting a layout block's occupied or extra
+                color no longer changes its track color instead. Setting an
+                OBlock out of service (64) or to track error (128) now uses
+                the same numbers the server sends, and keeps the block's
+                other status flags. The JSON schemas for blocks, layout
+                blocks and OBlocks now match what the server sends and
+                accepts.</li>
             <li>Web panels: a panel showing a sensor as text no longer
                 reloads in the browser each time the sensor changes.</li>
+            <li>JSON server: the JSON schemas for sensors, lights, memories,
+                routes, idTags and turnouts now match what the server sends
+                and accepts. Sending a turnout more than two feedback sensors
+                now gets a clear error instead of a server error.</li>
             <li>JSON server: signal heads and signal masts now accept
                 <code>lit</code> and <code>held</code> as true/false, the
                 same way the server sends them. Over a WebSocket or JSON
@@ -713,6 +747,14 @@
                 or shunting function no longer causes errors. The JSON
                 schemas for roster messages now match what the server sends
                 and accepts.</li>
+            <li>JSON server: listing audio no longer fails with an error,
+                and lists only audio sources. Getting a source that hasn't
+                played yet no longer fails; its state is 0. A post with an
+                unknown command no longer changes the user name or comment
+                before it's rejected. Web panel audio icons set to play
+                globally can now start a source that hasn't played yet. The
+                JSON schemas for audio now match what the server sends and
+                accepts.</li>
             <li></li>
         </ul>
 
@@ -773,5 +815,11 @@
                 dropped marker does what it did before. See the <a href=
                 "https://www.jmri.org/help/en/html/tools/simulatedtrains/index.shtml#placing">Simulated
                 Trains</a> page.</li>
+            <li>A simulated train no longer stops with "The track ends"
+                in a Block drawn on more than one panel, where a panel
+                showing part of the layout draws the Block as far as an
+                end bumper. It follows the panel where the track goes on.
+                Placing a train where two panels draw the same way into a
+                Block no longer says it could be in more than one place.</li>
         </ul>
 
