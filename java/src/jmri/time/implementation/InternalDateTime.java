@@ -277,7 +277,7 @@ public class InternalDateTime extends AbstractTimeProvider
     @Override
     public void dispose() {
         super.dispose();
-        // cancel the GUI wrapper; cancelling _timerTask alone wouldn't stop it
+        // cancel the GUI wrapper; canceling _timerTask alone wouldn't stop it
         if (_scheduledTask != null) _scheduledTask.cancel();
     }
 
