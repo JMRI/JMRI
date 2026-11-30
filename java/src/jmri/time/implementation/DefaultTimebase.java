@@ -604,19 +604,19 @@ public class DefaultTimebase extends AbstractTimebase {
      * Handle a change in the clock running sensor
      */
     private void clockSensorChanged(java.beans.PropertyChangeEvent e) {
-        if (clockSensor.getKnownState() == Sensor.ACTIVE) {
-            // simply return if clock is already running
-            if (getRun()) {
-                return;
-            }
-            setRun(true);
-        } else {
-            // simply return if clock is already stopped
-            if (!getRun()) {
-                return;
-            }
-            setRun(false);
+        boolean run = clockSensor.getKnownState() == Sensor.ACTIVE;
+        // simply return if the clock already matches the sensor
+        if (run == getRun()) {
+            return;
         }
+        TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
+                .getCurrentTimeProvider();
+        if (!(tp instanceof StartStopTimeProvider) || !((StartStopTimeProvider)tp).canStartAndStop()) {
+            // put the sensor back once this change is done, then tell whoever changed it
+            jmri.util.ThreadingUtil.runOnGUIDelayed(this::updateClockSensor, 0);
+            throw new IllegalStateException(Bundle.getMessage("ClockCantStartStop", tp != null ? tp.getDisplayName() : null));
+        }
+        setRun(run);
     }
 
     /**

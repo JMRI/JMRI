@@ -15,6 +15,7 @@ import jmri.time.RateSetter;
 import jmri.time.TimeProvider;
 import jmri.time.TimeProviderManager;
 import jmri.util.JUnitAppender;
+import jmri.util.JUnitUtil;
 
 import org.junit.jupiter.api.*;
 
@@ -61,9 +62,9 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
     @Test
     public void testComputerClockSensorGoesBackToRunning() throws JmriException {
         useComputerClock();
-        clockRunningSensor().setKnownState(Sensor.INACTIVE);
-        JUnitAppender.assertWarnMessageStartingWith("IUSystemClock can't start or stop now");
-        assertEquals(Sensor.ACTIVE, clockRunningSensor().getKnownState(), "sensor matches the running clock");
+        Sensor sensor = clockRunningSensor();
+        assertThrows(IllegalStateException.class, () -> sensor.setKnownState(Sensor.INACTIVE));
+        JUnitUtil.waitFor(() -> sensor.getKnownState() == Sensor.ACTIVE, "sensor back to match the running clock");
     }
 
     @Test
