@@ -8,6 +8,7 @@ import jmri.time.RateSetter;
 import jmri.time.TimeProvider;
 import jmri.time.TimeProviderManager;
 import jmri.time.configurexml.ZonedDateTimeXml;
+import jmri.time.implementation.DefaultTimebase;
 import jmri.time.implementation.InternalDateTime;
 import jmri.time.rate.configurexml.ChangeableDoubleRateXml;
 
@@ -71,7 +72,13 @@ public class InternalDateTimeXml extends jmri.managers.configurexml.AbstractName
             if (elem != null) {
                 try  {
                     double rate = Double.parseDouble(elem.getTextTrim());
-                    ((RateSetter) idt.getRate()).setRate(rate);
+                    // the bridge's limits; a hand-edited rate of 0 would otherwise freeze the clock
+                    if (rate < DefaultTimebase.MINIMUM_RATE || rate > DefaultTimebase.MAXIMUM_RATE) {
+                        log.error("Stored rate {} is outside {} - {}, keeping {}", rate,
+                                DefaultTimebase.MINIMUM_RATE, DefaultTimebase.MAXIMUM_RATE, idt.getRate().getRate());
+                    } else {
+                        ((RateSetter) idt.getRate()).setRate(rate);
+                    }
                 } catch (NumberFormatException e) {
                     log.error("Rate is not a double: {}", elem.getTextTrim());
                     return false;

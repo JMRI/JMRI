@@ -21,8 +21,8 @@ import jmri.time.*;
 public class DefaultTimebase extends AbstractTimebase {
 
     // the same limits as SimpleTimebase
-    private static final double MINIMUM_RATE = 0.1;
-    private static final double MAXIMUM_RATE = 100;
+    public static final double MINIMUM_RATE = 0.1;
+    public static final double MAXIMUM_RATE = 100;
 
     private final SystemConnectionMemo memo;
 
