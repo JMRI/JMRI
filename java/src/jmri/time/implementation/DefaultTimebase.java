@@ -24,21 +24,6 @@ import jmri.time.*;
  */
 public class DefaultTimebase extends AbstractTimebase {
 
-    // the same limits as SimpleTimebase
-    public static final double MINIMUM_RATE = 0.1;
-    public static final double MAXIMUM_RATE = 100;
-
-    /**
-     * Check a rate against the limits SimpleTimebase uses.
-     *
-     * @param rate the rate to check
-     * @return true if the rate is a number from MINIMUM_RATE to MAXIMUM_RATE
-     */
-    public static boolean isRateInRange(double rate) {
-        // written this way so NaN is out of range too
-        return rate >= MINIMUM_RATE && rate <= MAXIMUM_RATE;
-    }
-
     private final SystemConnectionMemo memo;
 
     /**
@@ -256,13 +241,13 @@ public class DefaultTimebase extends AbstractTimebase {
     // check, then set: say no with the TimebaseRateException callers already handle
     // the internal setter fires nothing, so the rate setters here fire the one event
     private void setRateOnTimeProvider(double factor) throws TimebaseRateException {
-        if (!isRateInRange(factor)) {
-            log.error("rate of {} is out of reasonable range {} - {}", factor, MINIMUM_RATE, MAXIMUM_RATE);
-            throw new TimebaseRateException(Bundle.getMessage("IncorrectRate", factor, MINIMUM_RATE, MAXIMUM_RATE));
-        }
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
                 .getCurrentTimeProvider();
         Rate rate = tp != null ? tp.getRate() : null;
+        if (rate != null && !rate.isRateInRange(factor)) {
+            log.error("rate of {} is out of reasonable range {} - {}", factor, rate.getMinimumRate(), rate.getMaximumRate());
+            throw new TimebaseRateException(Bundle.getMessage("IncorrectRate", factor, rate.getMinimumRate(), rate.getMaximumRate()));
+        }
         if (!(rate instanceof RateSetter) || !((RateSetter)rate).canSetRate()) {
             throw new TimebaseRateException(Bundle.getMessage("ClockCantSetRate", tp != null ? tp.getDisplayName() : null));
         }
@@ -577,8 +562,9 @@ public class DefaultTimebase extends AbstractTimebase {
                 // set on the time provider directly, so it is the user rate; our own setters fire themselves
                 mFactor = getRate();
                 hardwareFactor = mFactor;
-                if (!isRateInRange(mFactor)) {
-                    log.warn("Rate {} is outside {} - {}, not sent to the hardware", mFactor, MINIMUM_RATE, MAXIMUM_RATE);
+                Rate rate = timeProviderHandler.getCurrentTimeProvider().getRate();
+                if (!rate.isRateInRange(mFactor)) {
+                    log.warn("Rate {} is outside {} - {}, not sent to the hardware", mFactor, rate.getMinimumRate(), rate.getMaximumRate());
                 } else if (!notInitialized) {
                     // before startup, initializeHardwareClock() sends it
                     sendUserRateToHardware(mFactor);

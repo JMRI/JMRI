@@ -28,4 +28,33 @@ public interface Rate {
     @InvokeOnGuiThread
     String getRateString();
 
+    /**
+     * Get the lowest rate this clock accepts.
+     * @return the lowest rate; the default is the same as SimpleTimebase
+     */
+    @InvokeOnGuiThread
+    default double getMinimumRate() {
+        return 0.1;
+    }
+
+    /**
+     * Get the highest rate this clock accepts.
+     * @return the highest rate; the default is the same as SimpleTimebase
+     */
+    @InvokeOnGuiThread
+    default double getMaximumRate() {
+        return 100;
+    }
+
+    /**
+     * Check a rate against this clock's limits.
+     * @param rate the rate to check
+     * @return true if the rate is from getMinimumRate() to getMaximumRate()
+     */
+    @InvokeOnGuiThread
+    default boolean isRateInRange(double rate) {
+        // written this way so NaN is out of range too
+        return rate >= getMinimumRate() && rate <= getMaximumRate();
+    }
+
 }
