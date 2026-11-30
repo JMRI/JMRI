@@ -473,39 +473,20 @@ public abstract class AbstractVariableLight
 
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Sets the target intensity, as {@link #setTargetIntensity(double)} does,
+     * so a transition time is honoured. A value outside the min and max
+     * intensity is limited to them.
+     */
     @Override
     public void setCommandedAnalogValue(double value) throws JmriException {
-        int origState = mState;
-        double origCurrent = mCurrentIntensity;
-
-        // the value asked for, not the intensity it is at now
-        if (value >= getMaxIntensity()) {
-            mState = ON;
-            mCurrentIntensity = getMaxIntensity();
-        } else if (value <= getMinIntensity()) {
-            mState = OFF;
-            mCurrentIntensity = getMinIntensity();
-        } else {
-            mState = INTERMEDIATE;
-            mCurrentIntensity = value;
+        if (Double.isNaN(value) || Double.isInfinite(value)) {
+            throw new IllegalArgumentException("Analog value " + value + " is not a number");
         }
-
-        mTransitionTargetIntensity = mCurrentIntensity;
-
-        // first, send the on command
-        sendOnOffCommand(mState);
-
-        // command new intensity
-        sendIntensity(mCurrentIntensity);
         log.debug("set analog value: {}", value);
-
-        firePropertyChange(PROPERTY_CURRENT_INTENSITY, origCurrent, mCurrentIntensity);
-        log.debug("firePropertyChange intensity {} -> {}", origCurrent, mCurrentIntensity);
-
-        if (origState != mState) {
-            firePropertyChange(PROPERTY_KNOWN_STATE, origState, mState);
-            log.debug("firePropertyChange intensity {} -> {}", origCurrent, mCurrentIntensity);
-        }
+        setTargetIntensity(Math.max(getMinIntensity(), Math.min(getMaxIntensity(), value)));
     }
 
     /**

@@ -6,6 +6,7 @@ import org.junit.jupiter.api.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -59,6 +60,39 @@ public class VariableLightTest {
         light.setCommandedAnalogValue(0.6);
         assertEquals(VariableLight.INTERMEDIATE, light.getState(), "from off to part way");
         assertEquals(0.6, light.getCurrentIntensity(), 0.0001);
+    }
+
+    @Test
+    public void testAnalogValueFollowsTransitionTime() throws jmri.JmriException {
+        AnalogLight light = new AnalogLight("IL3");
+        light.setCommandedAnalogValue(1.0);
+        assertEquals(VariableLight.ON, light.getState(), "full on");
+        // 100 steps over 2 fast minutes: half the range each fast minute
+        light.setTransitionTime(2.0);
+        light.sent = -1.0;
+
+        light.setCommandedAnalogValue(0.4);
+        assertEquals(VariableLight.TRANSITIONINGLOWER, light.getState(), "transition started");
+        assertEquals(1.0, light.getCurrentIntensity(), 0.0001, "no jump to the value");
+        assertEquals(-1.0, light.sent, 0.0001, "nothing sent yet");
+
+        clock.setTime(java.time.Instant.EPOCH.plusSeconds(60));
+        assertEquals(VariableLight.TRANSITIONINGLOWER, light.getState(), "after one fast minute");
+        assertEquals(0.5, light.getCurrentIntensity(), 0.0001);
+        assertEquals(0.5, light.sent, 0.0001, "first step sent");
+
+        clock.setTime(java.time.Instant.EPOCH.plusSeconds(120));
+        assertEquals(VariableLight.INTERMEDIATE, light.getState(), "after two fast minutes");
+        assertEquals(0.4, light.getCurrentIntensity(), 0.0001);
+        assertEquals(0.4, light.sent, 0.0001, "value reached");
+    }
+
+    @Test
+    public void testAnalogValueNotANumber() {
+        AnalogLight light = new AnalogLight("IL4");
+        assertThrows(IllegalArgumentException.class, () -> light.setCommandedAnalogValue(Double.NaN));
+        assertThrows(IllegalArgumentException.class,
+                () -> light.setCommandedAnalogValue(Double.POSITIVE_INFINITY));
     }
 
     private static class AnalogLight extends AbstractVariableLight {
