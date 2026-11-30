@@ -882,6 +882,17 @@ public class TrainRecordWatcher {
                 r.entered(List.of(), ahead, true, System.nanoTime(), Instant.now(), Reason.Rule.ENTERED_UNEXPLAINED);
                 beforeAmbiguity.remove(r);
                 r.left(block, Reason.Rule.LEFT);
+            } else if (blocks.size() == 1 && unexplainedBeyond(r, block) != null) {
+                // as above, but the Block shown occupied is one further on: the empty Block between, which has a
+                // detector, didn't see the train pass
+                Map.Entry<Block, Block> beyond = Objects.requireNonNull(unexplainedBeyond(r, block), "beyond");
+                Block ahead = beyond.getValue();
+                unexplained.remove(ahead);
+                placer.unexplained(ahead, false);
+                r.enteredPastUnseen(beyond.getKey(), ahead, true, System.nanoTime(), Instant.now(),
+                        Reason.Rule.ENTERED_UNEXPLAINED_BEYOND);
+                beforeAmbiguity.remove(r);
+                r.left(block, Reason.Rule.LEFT);
             } else if (r.getConfidence() == Confidence.CONFIRMED
                     && (blocks.size() > 1 || darkNeighbours(block, blocks).isEmpty())) {
                 // it can't have left; from its only Block it may have gone on into a dark Block, and is just not seen
@@ -959,11 +970,7 @@ public class TrainRecordWatcher {
         if (Boolean.FALSE.equals(isMoving(r, System.nanoTime()))) {
             return null; // told to stop long enough ago: a drop-out, not a departure
         }
-        List<TrainRecord.TrailEntry> trail = r.getTrail();
-        Block from = null;
-        if (!trail.isEmpty() && trail.get(trail.size() - 1).getBlock() == block) {
-            from = trail.get(trail.size() - 1).getFrom();
-        }
+        Block from = cameFrom(r, block);
         Block found = null;
         for (Path p : block.getPaths()) {
             Block n = p.getBlock();
@@ -977,6 +984,76 @@ public class TrainRecordWatcher {
             found = n;
         }
         return found;
+    }
+
+    /**
+     * The Block a train in one Block has gone into through an empty
+     * neighbour whose detector didn't see it pass. That is so if its Block
+     * emptied while the train was not known to have stopped; no neighbour
+     * joined to it along a set path, other than the Block the train came
+     * from, is occupied; and exactly one Block beyond such a neighbour,
+     * joined to it along a set path, is occupied with no train to explain
+     * it. The neighbour must have a detector, be trusted, and hold no train.
+     *
+     * @param r     a train's record
+     * @param block its only Block, now empty
+     * @return the neighbour passed through, with the Block beyond, or null if
+     *         there isn't exactly one
+     */
+    @CheckForNull
+    private Map.Entry<Block, Block> unexplainedBeyond(@Nonnull DefaultTrainRecord r, @Nonnull Block block) {
+        if (Boolean.FALSE.equals(isMoving(r, System.nanoTime()))) {
+            return null; // told to stop long enough ago: a drop-out, not a departure
+        }
+        Block from = cameFrom(r, block);
+        Map.Entry<Block, Block> found = null;
+        for (Path p : block.getPaths()) {
+            Block n = p.getBlock();
+            if (n == null || n == block || n == from || !joinedBySetPath(block, n)) {
+                continue;
+            }
+            if (n.getState() == Block.OCCUPIED) {
+                return null; // the train may be there
+            }
+            if (detector(n) == null || placer.isUntrusted(n) || holdsATrain(n)) {
+                continue;
+            }
+            for (Path q : n.getPaths()) {
+                Block m = q.getBlock();
+                if (m == null || m == n || m == block || m == from || !unexplained.contains(m) || m.getState() != Block.OCCUPIED
+                        || !joinedBySetPath(n, m)) {
+                    continue;
+                }
+                if (found != null && (found.getKey() != n || found.getValue() != m)) {
+                    return null;
+                }
+                found = Map.entry(n, m);
+            }
+        }
+        return found;
+    }
+
+    /**
+     * @param r     a train's record
+     * @param block its only Block
+     * @return the Block it entered that one from, or null if not known
+     */
+    @CheckForNull
+    private static Block cameFrom(@Nonnull DefaultTrainRecord r, @Nonnull Block block) {
+        List<TrainRecord.TrailEntry> trail = r.getTrail();
+        if (!trail.isEmpty() && trail.get(trail.size() - 1).getBlock() == block) {
+            return trail.get(trail.size() - 1).getFrom();
+        }
+        return null;
+    }
+
+    private boolean holdsATrain(@Nonnull Block b) {
+        for (DefaultTrainRecord other : records.get()) {
+            if (other.isPlaced() && !other.isDisposed() && other.getBlocks().contains(b)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

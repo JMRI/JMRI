@@ -872,6 +872,15 @@ public interface TrainRecord extends PropertyChangeProvider {
              */
             ENTERED_UNEXPLAINED,
             /**
+             * Left its only Block, and the Block beyond its neighbour was
+             * already shown occupied with no train to explain it, while the
+             * neighbour, empty, has a detector: that detector didn't see the
+             * train pass, and the train is taken to be in the Block beyond.
+             *
+             * @since 5.19.2
+             */
+            ENTERED_UNEXPLAINED_BEYOND,
+            /**
              * One of several trains that could have entered a Block, and its
              * only Block then emptied while the Block it could have entered
              * still showed occupied: it was the one that entered.
@@ -916,8 +925,9 @@ public interface TrainRecord extends PropertyChangeProvider {
          * @param block   the Block it is about, or null
          * @param from    the Block it came from, or null
          * @param sensor  the sensor whose change set it off, or null
-         * @param through Blocks with no detector passed through, in order;
-         *                empty if none
+         * @param through Blocks passed through where no detector saw the
+         *                train (with no detector, or one that didn't see
+         *                it), in order; empty if none
          * @param time    when
          */
         public Reason(@Nonnull Rule rule, @CheckForNull Block block, @CheckForNull Block from,
@@ -975,7 +985,8 @@ public interface TrainRecord extends PropertyChangeProvider {
         }
 
         /**
-         * @return the Blocks with no detector passed through, in order
+         * @return the Blocks passed through where no detector saw the train,
+         *         in order
          */
         @Nonnull
         public List<Block> getThrough() {

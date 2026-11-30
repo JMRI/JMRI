@@ -723,8 +723,34 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
     @InvokeOnLayoutThread
     void entered(@Nonnull List<Block> through, @Nonnull Block block, boolean atFirst, long timeNanos,
             @Nonnull Instant time, @Nonnull Reason.Rule rule) {
+        entered(through, null, block, atFirst, timeNanos, time, rule);
+    }
+
+    /**
+     * The train has entered a Block through one whose detector didn't see it
+     * pass, for the reason given. That Block is not added to the train's
+     * Blocks: it shows empty, and its detector won't show the train leave it.
+     * Called by the {@link TrainRecordWatcher}.
+     *
+     * @param unseen    the Block passed through, which has a detector
+     * @param block     the Block entered
+     * @param atFirst   true if it entered at the end of its first Block
+     * @param timeNanos when
+     * @param time      when, as a wall-clock time
+     * @param rule      why it is taken to have entered:
+     *                  {@link jmri.TrainRecord.Reason.Rule#ENTERED_UNEXPLAINED_BEYOND}
+     */
+    @InvokeOnLayoutThread
+    void enteredPastUnseen(@Nonnull Block unseen, @Nonnull Block block, boolean atFirst, long timeNanos,
+            @Nonnull Instant time, @Nonnull Reason.Rule rule) {
+        entered(List.of(), unseen, block, atFirst, timeNanos, time, rule);
+    }
+
+    private void entered(@Nonnull List<Block> through, @CheckForNull Block unseen, @Nonnull Block block,
+            boolean atFirst, long timeNanos, @Nonnull Instant time, @Nonnull Reason.Rule rule) {
         boolean settled = rule == Reason.Rule.SETTLED_BY_VALUE;
-        if (disposed || blocks.isEmpty() || blocks.contains(block)) {
+        if (disposed || blocks.isEmpty() || blocks.contains(block) || unseen == block
+                || (unseen != null && blocks.contains(unseen))) {
             return;
         }
         for (Block b : through) {
@@ -733,8 +759,10 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
             }
         }
         List<Block> old = getBlocks();
+        // the Block it came from: the reason names the one it left; the trail, the one next to the Block entered
         Block from = through.isEmpty() ? (atFirst ? blocks.get(0) : blocks.get(blocks.size() - 1))
                 : through.get(through.size() - 1);
+        Block trailFrom = unseen != null ? unseen : from;
         if (!frontKnown && !atFirst) {
             Collections.reverse(blocks);
             atFirst = true;
@@ -751,12 +779,13 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
             blocks.add(block);
             end = End.REAR;
         }
-        TrailEntry entry = new TrailEntry(block, from, end, timeNanos, time);
+        TrailEntry entry = new TrailEntry(block, trailFrom, end, timeNanos, time);
         addToTrail(entry);
         if (settled) {
             identifiedByValue = true;
         }
-        Reason reason = new Reason(rule, block, from, block.getSensor(), through, time);
+        Reason reason = new Reason(rule, block, from, block.getSensor(), unseen != null ? List.of(unseen) : through,
+                time);
         blockReasons.put(block, reason);
         for (Block b : through) {
             blockReasons.put(b, reason);
@@ -857,6 +886,7 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         return PLACING_OR_MOVING.contains(rule) || rule == Reason.Rule.SETTLED_BY_MOVEMENT
                 || rule == Reason.Rule.SETTLED_BY_DIRECTION || rule == Reason.Rule.SETTLED_BY_RESERVATION
                 || rule == Reason.Rule.ENTERED_UNEXPLAINED
+                || rule == Reason.Rule.ENTERED_UNEXPLAINED_BEYOND
                 || rule == Reason.Rule.SETTLED_BY_LEAVING;
     }
 

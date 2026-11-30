@@ -592,6 +592,65 @@ public class TrainRecordWatcherTest {
     }
 
     @Test
+    public void testLeftPastABlockWhoseDetectorMissedIt() {
+        // D shows occupied with no train to explain it; C's detector doesn't see the train pass (a dead spot, or a
+        // failed detector), so the train in B, told to move, leaves B and is next seen in D
+        Block[] b = line("A", "B", "C", "D", "E");
+        TrainRecord r = train("T1", 3, 0.4f, nanos);
+        place(r, true, b[0]);
+        occupy(b[1]);
+        clear(b[0]);
+        assertEquals(List.of(b[1]), r.getBlocks());
+        occupy(b[3]);
+        assertTrue(manager.getUnexplained().contains(b[3]), "D unexplained: no train next to it");
+        clear(b[1]);
+        assertEquals(List.of(b[3]), r.getBlocks(), "the train is in D, not kept in B");
+        assertEquals(Confidence.CONFIRMED, r.getConfidence());
+        TrainRecord.Reason reason = Objects.requireNonNull(r.getReason(b[3]), "reason");
+        assertEquals(Rule.ENTERED_UNEXPLAINED_BEYOND, reason.getRule());
+        assertEquals(b[1], reason.getFrom(), "it left B");
+        assertEquals(List.of(b[2]), reason.getThrough(), "through C, whose detector didn't see it");
+        assertEquals(b[2], last(r).getFrom(), "its trail has it come into D from C");
+        assertFalse(manager.getUnexplained().contains(b[3]), "D explained by the train");
+        occupy(b[4]);
+        clear(b[3]);
+        assertEquals(List.of(b[4]), r.getBlocks(), "followed on from D as usual");
+        assertEquals(Rule.ENTERED, Objects.requireNonNull(r.getReason(b[4]), "reason").getRule());
+    }
+
+    @Test
+    public void testStoppedTrainKeptWhenItsBlockEmptiesTwoShortOfAnUnexplainedOne() {
+        Block[] b = line("B", "C", "D");
+        place(manager.newRecord("Elsewhere"), true, block("E")); // a train placed, so occupancy is followed
+        TrainRecord r = train("T1", 3, 0f, nanos - 60_000_000_000L);
+        occupy(b[2]); // shown occupied before the train is placed
+        place(r, true, b[0]);
+        assertTrue(manager.getUnexplained().contains(b[2]), "D unexplained");
+        clear(b[0]);
+        assertEquals(List.of(b[0]), r.getBlocks(), "told to stop long ago: a drop-out, kept in B");
+        assertEquals(Confidence.ESTIMATED, r.getConfidence());
+    }
+
+    @Test
+    public void testNotTakenPastAnUnseenBlockWhenTwoWaysLeadToUnexplainedOnes() {
+        // from B, C1 leads to D1 and C2 to D2, both shown occupied with no train to explain them: which isn't known
+        Block[] b = line("A", "B", "C1", "D1");
+        Block[] other = line("C2", "D2");
+        join(b[1], other[0]);
+        TrainRecord r = train("T1", 3, 0.4f, nanos);
+        place(r, true, b[0]);
+        occupy(b[1]);
+        clear(b[0]);
+        occupy(b[3]);
+        occupy(other[1]);
+        clear(b[1]);
+        assertEquals(List.of(b[1]), r.getBlocks(), "kept in B");
+        assertEquals(Confidence.ESTIMATED, r.getConfidence());
+        assertTrue(manager.getUnexplained().contains(b[3]), "D1 still unexplained");
+        assertTrue(manager.getUnexplained().contains(other[1]), "D2 still unexplained");
+    }
+
+    @Test
     public void testStoppedTrainKeptWhenItsBlockEmptiesNextToAnUnexplainedOne() {
         Block[] b = line("A", "B", "C");
         place(manager.newRecord("Elsewhere"), true, block("D")); // a train placed, so occupancy is followed

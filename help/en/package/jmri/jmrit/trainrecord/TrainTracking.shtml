@@ -76,6 +76,12 @@
       Block's detector until it is trusted again, from the Warnings window or the Block dialog;
       nothing else that uses the sensor changes.</p>
 
+      <p>When a train not told to stop leaves its only Block, and along a set path the next Block,
+      or the one after it, is the only one shown occupied with no train to explain it, the train
+      is taken to have gone into that Block, and the warning ends. Where an empty Block lies
+      between, its detector didn't see the train pass (a dead spot, or a faulty detector), and
+      the train's <strong>Why?</strong> says so.</p>
+
       <h2 id="blockDialog">The Block dialog</h2>
 
       <p>On a Layout Editor panel in operating mode, right-click a Block's track and choose
