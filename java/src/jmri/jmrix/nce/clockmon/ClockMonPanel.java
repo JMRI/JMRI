@@ -1428,7 +1428,7 @@ public class ClockMonPanel extends jmri.jmrix.nce.swing.NcePanel implements NceL
         try {
             internalClock.setRun(run);
         } catch (IllegalStateException e) {
-            log.warn("Unable to start or stop the fast clock from NCE: {}", e.getMessage());
+            jmri.util.LoggingUtil.warnOnce(log, "Unable to start or stop the fast clock from NCE: {}", e.getMessage());
         }
     }
 
@@ -1437,7 +1437,7 @@ public class ClockMonPanel extends jmri.jmrix.nce.swing.NcePanel implements NceL
         try {
             internalClock.setTime(newTime);
         } catch (IllegalStateException e) {
-            log.warn("Unable to set the fast clock from NCE: {}", e.getMessage());
+            jmri.util.LoggingUtil.warnOnce(log, "Unable to set the fast clock from NCE: {}", e.getMessage());
         }
         log.debug("setInternalClockFromNce nceClock: {}", newTime);
     }

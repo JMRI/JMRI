@@ -336,7 +336,7 @@ public class LnClockControl extends DefaultClockControl implements SlotListener 
                 clock.setTime(new Date(nNumMSec));
             }
         } catch (IllegalStateException e) {
-            log.warn("Unable to set the fast clock from LocoNet: {}", e.getMessage());
+            jmri.util.LoggingUtil.warnOnce(log, "Unable to set the fast clock from LocoNet: {}", e.getMessage());
         }
         // Once we have done everything else set the flag to say we are in sync
         inSyncWithInternalFastClock = true;
