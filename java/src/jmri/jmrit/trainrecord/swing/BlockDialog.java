@@ -279,7 +279,7 @@ public class BlockDialog extends JmriJFrame {
             if (whyText.length() > 0) {
                 whyText.append("\n");
             }
-            whyText.append(TrainRecordReasons.why(r, block));
+            whyText.append(TrainRecordReasons.whyInFull(r, block));
         }
         if (untrusted) {
             whyText.append("\n").append(Bundle.getMessage("BlockDialogUntrusted"));

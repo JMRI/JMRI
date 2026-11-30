@@ -82,13 +82,17 @@
       between, its detector didn't see the train pass (a dead spot, or a faulty detector), and
       the train's <strong>Why?</strong> says so.</p>
 
+      <p>Train tracking can't see a train lifted off the track or put back by hand. Tell it
+      where the train is with <strong>Train here</strong> in the Block dialog.</p>
+
       <h2 id="blockDialog">The Block dialog</h2>
 
       <p>On a Layout Editor panel in operating mode, right-click a Block's track and choose
       <strong>Block ...</strong>; or right-click a Block Contents icon (its double-click still
       edits the Block's value). The dialog shows the trains in the Block and how sure train
       tracking is of each. <strong>Why</strong>
-      says how each train came to be there, and <strong>History</strong> lists the last 20
+      says how each train came to be there, and why train tracking is less than sure of it if
+      it is, and <strong>History</strong> lists the last 20
       things that happened in the Block.</p>
 
       <h2 id="measurements">Measurements</h2>
@@ -112,7 +116,9 @@
 
       <p>The Block Table has a <strong>Train</strong> column, showing the trains train tracking
       has in each Block, and a <strong>Why?</strong> column, both hidden until chosen from the
-      column header's right-click menu. The Block's <strong>Value</strong> column is unchanged.</p>
+      column header's right-click menu. <strong>Why?</strong> gives one line for each train: why
+      train tracking is less than sure of where it is, if it is, or else how it came to be there.
+      The Block's <strong>Value</strong> column is unchanged.</p>
 
       <h2>Operations</h2>
 
