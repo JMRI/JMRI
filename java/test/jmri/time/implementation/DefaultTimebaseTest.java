@@ -104,6 +104,13 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
     }
 
     @Test
+    public void testDirectProviderRateChangeGoesToHardware() {
+        syncWithHardware();
+        setProviderRate(6.0);
+        assertTrue(hardware.calls.contains("setRate 6.0"), "calls: " + hardware.calls);
+    }
+
+    @Test
     public void testSwitchToInternalMasterKeepsDirectProviderRate() {
         setProviderRate(4.0);
         clock.setInternalMaster(false, false);

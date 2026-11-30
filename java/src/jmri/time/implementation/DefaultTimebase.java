@@ -193,6 +193,12 @@ public class DefaultTimebase extends AbstractTimebase {
         setRateOnTimeProvider(factor);
         mFactor = factor;
         hardwareFactor = factor;
+        sendUserRateToHardware(factor);
+        fireRateIfChanged();
+    }
+
+    // a user rate goes to the hardware, wherever it was set
+    private void sendUserRateToHardware(double factor) {
         if (synchronizeWithHardware) {
             // send new rate to all hardware clocks, including the hardware time source if there is one
             InstanceManager.getDefault(ClockControl.class).setRate(factor);
@@ -200,7 +206,6 @@ public class DefaultTimebase extends AbstractTimebase {
             // if not synchronizing, send to the hardware time source if there is one
             hardwareTimeSource.setRate(factor);
         }
-        fireRateIfChanged();
     }
 
     @Override
@@ -534,6 +539,7 @@ public class DefaultTimebase extends AbstractTimebase {
                 // set on the time provider directly, so it is the user rate; our own setters fire themselves
                 mFactor = getRate();
                 hardwareFactor = mFactor;
+                sendUserRateToHardware(mFactor);
                 fireRateIfChanged();
                 break;
             case TimeProvider.PROPERTY_CHANGE_RUN:
