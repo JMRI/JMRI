@@ -15,7 +15,9 @@ import jmri.jmrit.display.layoutEditor.HitPointType;
 import jmri.jmrit.display.layoutEditor.LayoutEditor;
 import jmri.jmrit.display.layoutEditor.LayoutSlip;
 import jmri.jmrit.display.layoutEditor.LayoutTrack;
+import jmri.jmrit.display.layoutEditor.LayoutTraverser;
 import jmri.jmrit.display.layoutEditor.LayoutTurnout;
+import jmri.jmrit.display.layoutEditor.LayoutTurntable;
 import jmri.jmrit.display.layoutEditor.LevelXing;
 import jmri.jmrit.display.layoutEditor.PositionablePoint;
 import jmri.jmrit.display.layoutEditor.TrackSegment;
@@ -35,13 +37,24 @@ import jmri.jmrit.display.layoutEditor.TrackSegment;
  * {@link TrackSnapshot}, copied on the layout thread (Swing thread), so the
  * walking can be done on the mover's own thread.
  * <p>
- * Turntables and traversers are not followed yet: a train reaching one stops
- * at the Block boundary before it, with a warning.
+ * A turntable or traverser is a deck in its own Block. A train runs onto the
+ * deck only from the track it is lined up with, which the simulator works out
+ * from the ray or slot turnouts' known states: exactly one of them in the
+ * state that lines the deck up with its track. Otherwise the train stops at
+ * the edge of the pit. JMRI knows which track a turntable is lined up with,
+ * not which end of the deck faces it, so a train on a turntable deck is taken
+ * to leave by the track the deck is lined up with if that is not the track it
+ * came from, as Dispatcher sets turntables; lined up with the track it came
+ * from, it leaves by the ray straight across, if there is one. A traverser's
+ * deck keeps its sides: a train leaves by the slot across the deck from the
+ * side it is on. Moving the deck with a train wholly on it carries the train;
+ * moving it with a train partly on it derails the train.
  * <p>
- * An entry is one of three kinds: about to run along a track segment from one
+ * An entry is one of four kinds: about to run along a track segment from one
  * of its ends; about to run through a turnout, slip or crossing from one of its
- * connection points; or inside a crossover whose two halves are in different
- * Blocks, in the half it leaves by.
+ * connection points; inside a crossover whose two halves are in different
+ * Blocks, in the half it leaves by; or onto, or already on, a turntable or
+ * traverser deck, from one of its tracks.
  *
  * @author Keith Bruce Copyright (C) 2026
  */
@@ -53,7 +66,7 @@ final class LayoutEntry extends TrackEntry {
     }
 
     private enum Kind {
-        SEGMENT, NODE, INSIDE
+        SEGMENT, NODE, INSIDE, DECK
     }
 
     private final TrackModels models;
@@ -64,15 +77,23 @@ final class LayoutEntry extends TrackEntry {
     private final Port from;
     @CheckForNull
     private final Port to;
+    /** On a deck already, rather than about to run onto it. */
+    private final boolean aboard;
 
     private LayoutEntry(TrackModels models, Kind kind, LayoutTrack piece, int end, @CheckForNull Port from,
             @CheckForNull Port to) {
+        this(models, kind, piece, end, from, to, false);
+    }
+
+    private LayoutEntry(TrackModels models, Kind kind, LayoutTrack piece, int end, @CheckForNull Port from,
+            @CheckForNull Port to, boolean aboard) {
         this.models = models;
         this.kind = kind;
         this.piece = piece;
         this.end = end;
         this.from = from;
         this.to = to;
+        this.aboard = aboard;
     }
 
     static LayoutEntry segment(TrackModels models, TrackSegment s, int end) {
@@ -85,6 +106,53 @@ final class LayoutEntry extends TrackEntry {
 
     static LayoutEntry inside(TrackModels models, LayoutTurnout n, Port from, Port to) {
         return new LayoutEntry(models, Kind.INSIDE, n, 0, from, to);
+    }
+
+    /**
+     * About to run onto a turntable or traverser deck.
+     *
+     * @param models the track models
+     * @param deck   the turntable or traverser
+     * @param track  the connection index of the ray or slot the train comes
+     *               from
+     * @return the entry
+     */
+    static LayoutEntry deck(TrackModels models, LayoutTrack deck, int track) {
+        return new LayoutEntry(models, Kind.DECK, deck, track, null, null, false);
+    }
+
+    /**
+     * On a turntable or traverser deck already.
+     *
+     * @param models the track models
+     * @param deck   the turntable or traverser
+     * @param track  the connection index of the ray or slot the deck's rear
+     *               end faces, or -1 for none
+     * @return the entry
+     */
+    static LayoutEntry aboard(TrackModels models, LayoutTrack deck, int track) {
+        return new LayoutEntry(models, Kind.DECK, deck, track, null, null, true);
+    }
+
+    /**
+     * @return true if this entry is onto or on a turntable or traverser deck
+     */
+    boolean isDeck() {
+        return kind == Kind.DECK;
+    }
+
+    /**
+     * The same place on a deck, for a train already on it, which follows the
+     * deck as it moves.
+     *
+     * @return the entry, aboard
+     */
+    @Nonnull
+    LayoutEntry aboard() {
+        if (kind != Kind.DECK) {
+            throw new IllegalStateException("not a deck: " + describe());
+        }
+        return aboard ? this : aboard(models, piece, end);
     }
 
     // ---------------------------------------------------------------------
@@ -122,6 +190,111 @@ final class LayoutEntry extends TrackEntry {
      */
     static boolean isNode(TrackSnapshot snap, @CheckForNull LayoutTrack t) {
         return t != null && snap.node(t) != null;
+    }
+
+    /**
+     * The connection index of a turntable ray or traverser slot.
+     *
+     * @param deck the turntable or traverser
+     * @param type the connection type a segment end attaches to it by
+     * @return the index, or -1 if the type is not one of its rays or slots
+     */
+    static int deckIndex(LayoutTrack deck, @CheckForNull HitPointType type) {
+        if (type == null) {
+            return -1;
+        }
+        HitPointType first;
+        HitPointType last;
+        if (deck instanceof LayoutTurntable) {
+            first = HitPointType.TURNTABLE_RAY_0;
+            last = HitPointType.TURNTABLE_RAY_63;
+        } else if (deck instanceof LayoutTraverser) {
+            first = HitPointType.TRAVERSER_SLOT_0;
+            last = HitPointType.TRAVERSER_SLOT_63;
+        } else {
+            return -1;
+        }
+        if (type.compareTo(first) < 0 || type.compareTo(last) > 0) {
+            return -1;
+        }
+        return type.ordinal() - first.ordinal();
+    }
+
+    /**
+     * The connection type of a turntable ray or traverser slot.
+     *
+     * @param deck  the turntable or traverser
+     * @param index the ray's or slot's connection index, 0 to 63
+     * @return the connection type
+     */
+    static HitPointType deckType(LayoutTrack deck, int index) {
+        HitPointType first = (deck instanceof LayoutTurntable) ? HitPointType.TURNTABLE_RAY_0
+                : HitPointType.TRAVERSER_SLOT_0;
+        return HitPointType.values()[first.ordinal() + index];
+    }
+
+    /**
+     * Which track a deck is lined up with, from the ray or slot turnouts'
+     * states as last told: exactly one of them must be in the state that lines
+     * the deck up with its track. This repeats what the turntable and
+     * traverser classes work out, on purpose.
+     *
+     * @param snap the snapshot, which holds the turnouts' states
+     * @param d    the deck
+     * @return for a turntable the ray's connection index, for a traverser the
+     *         lane (a slot's index halved); -1 if not known to be lined up
+     */
+    static int linedUp(TrackSnapshot snap, TrackSnapshot.Deck d) {
+        if (!d.turnoutControlled) {
+            return -1;
+        }
+        int found = -1;
+        for (TrackSnapshot.Deck.Track t : d.tracks.values()) {
+            if (t.turnout != null && snap.state(t.turnout) == t.turnoutState) {
+                int at = d.traverser ? t.index / 2 : t.index;
+                if (found >= 0 && found != at) {
+                    return -1; // lined up with two: moving, or wrongly set
+                }
+                found = at;
+            }
+        }
+        return found;
+    }
+
+    /**
+     * @param snap  the snapshot
+     * @param d     the deck
+     * @param track a ray's or slot's connection index
+     * @return true if the deck is lined up with that track
+     */
+    static boolean linesUpWith(TrackSnapshot snap, TrackSnapshot.Deck d, int track) {
+        int at = linedUp(snap, d);
+        return at >= 0 && at == (d.traverser ? track / 2 : track);
+    }
+
+    /**
+     * The track straight across a deck from another.
+     *
+     * @param d     the deck
+     * @param track a ray's or slot's connection index, or -1
+     * @return the turntable ray 180 degrees round (within a degree), or the
+     *         traverser slot paired with it, or -1 if there is none
+     */
+    static int across(TrackSnapshot.Deck d, int track) {
+        TrackSnapshot.Deck.Track t = d.tracks.get(track);
+        if (t == null) {
+            return -1;
+        }
+        if (d.traverser) {
+            return d.tracks.containsKey(track ^ 1) ? (track ^ 1) : -1;
+        }
+        for (TrackSnapshot.Deck.Track o : d.tracks.values()) {
+            double turn = Math.abs(((o.angle - t.angle) % 360.0 + 360.0) % 360.0 - 180.0);
+            if (o.index != track && turn <= 1.0) {
+                return o.index;
+            }
+        }
+        return -1;
     }
 
     @CheckForNull
@@ -261,7 +434,7 @@ final class LayoutEntry extends TrackEntry {
     Port wayThrough(TrackSnapshot snap, LayoutTrack n, Port p, Message[] why) {
         TrackSnapshot.Node t = snap.node(n);
         if (t == null) {
-            why[0] = models.message("TrackNotSupported", n.getName());
+            why[0] = models.message("TrackNotFollowed", n.getName());
             return null;
         }
         LayoutTurnout.TurnoutType type = t.type;
@@ -411,6 +584,10 @@ final class LayoutEntry extends TrackEntry {
                 return blockOf(snap, (TrackSegment) piece);
             case NODE:
                 return blockOf(snap, piece, Objects.requireNonNull(from));
+            case DECK: {
+                TrackSnapshot.Deck d = snap.deck(piece);
+                return d == null ? null : d.block;
+            }
             default:
                 return blockOf(snap, piece, Objects.requireNonNull(to));
         }
@@ -456,6 +633,12 @@ final class LayoutEntry extends TrackEntry {
                 return node(models, c, p);
             }
         }
+        if (c != null && snap.deck(c) != null) {
+            int i = deckIndex(c, type);
+            if (i >= 0) {
+                return deck(models, c, i);
+            }
+        }
         return null;
     }
 
@@ -472,6 +655,10 @@ final class LayoutEntry extends TrackEntry {
             return pp.type == PositionablePoint.PointType.NONE;
         }
         HitPointType type = typeOf(snap, s, e);
+        TrackSnapshot.Deck d = snap.deck(c);
+        if (d != null) {
+            return d.block == null || deckIndex(c, type) < 0;
+        }
         return !isNode(snap, c) || type == null || portOf(c, type) == null;
     }
 
@@ -491,6 +678,8 @@ final class LayoutEntry extends TrackEntry {
                 int f = endAt(snap, s, piece, null, typeOf(piece, p), 0);
                 return f == 0 ? null : segment(models, s, f);
             }
+            case DECK:
+                return offDeck(snap, end);
             default:
                 return inside(models, (LayoutTurnout) piece, Objects.requireNonNull(to), Objects.requireNonNull(from));
         }
@@ -546,6 +735,9 @@ final class LayoutEntry extends TrackEntry {
             return new Passage(this, TrackModels.DEFAULT_LENGTH_MM, new LayoutRoute(null, steps, new double[0]), null, null,
                     Passage.Stop.BLOCKED, models.message("TrackWithoutBlock", piece.getName()));
         }
+        if (kind == Kind.DECK) {
+            return followDeck(snap, block);
+        }
         Set<Object> seen = new HashSet<>();
         LayoutEntry at = this;
         while (true) {
@@ -561,12 +753,15 @@ final class LayoutEntry extends TrackEntry {
                 int far = 3 - at.end;
                 LayoutEntry back = segment(models, s, far);
                 if (unsupportedAt(snap, s, far)) {
-                    return blocked(block, steps, models.message("TrackNotSupported",
+                    return blocked(block, steps, models.message("TrackNotFollowed",
                             Objects.requireNonNull(connectOf(snap, s, far)).getName()));
                 }
                 LayoutEntry next = beyond(snap, s, far);
                 if (next == null) {
                     return end(block, steps, back);
+                }
+                if (next.kind == Kind.DECK && next.blockIn(snap) == block) {
+                    return blocked(block, steps, models.message("DeckNeedsOwnBlock", next.piece.getName()));
                 }
                 if (next.blockIn(snap) != block) {
                     return boundary(block, steps, next, back);
@@ -612,6 +807,77 @@ final class LayoutEntry extends TrackEntry {
         }
     }
 
+    /**
+     * The entry into the Block of a deck's ray or slot, running off the deck.
+     *
+     * @param snap  the snapshot
+     * @param track the ray's or slot's connection index, or -1
+     * @return the entry, or null if there is no track there
+     */
+    @CheckForNull
+    private LayoutEntry offDeck(TrackSnapshot snap, int track) {
+        TrackSnapshot.Deck d = snap.deck(piece);
+        TrackSnapshot.Deck.Track t = (d == null || track < 0) ? null : d.tracks.get(track);
+        TrackSegment s = (t == null) ? null : t.connect;
+        if (s == null) {
+            return null;
+        }
+        int f = endAt(snap, s, piece, null, deckType(piece, track), 0);
+        return f == 0 ? null : segment(models, s, f);
+    }
+
+    /**
+     * Across a turntable or traverser deck, as it is lined up now.
+     */
+    private Passage followDeck(TrackSnapshot snap, Block block) {
+        TrackSnapshot.Deck d = Objects.requireNonNull(snap.deck(piece), "a deck in the snapshot");
+        int rear;
+        int exit;
+        if (!aboard) {
+            // running onto the deck: only from the track it is lined up with
+            if (!linesUpWith(snap, d, end)) {
+                List<Object> none = new ArrayList<>();
+                return blocked(block, none, models.message("DeckNotLinedUp", piece.getName()));
+            }
+            rear = end;
+            exit = across(d, end);
+        } else {
+            int at = linedUp(snap, d);
+            if (at < 0) {
+                rear = end;
+                exit = -1; // lined up with nothing: the train can't leave
+            } else if (d.traverser) {
+                int side = (end < 0) ? 0 : (end & 1);
+                rear = 2 * at + side;
+                exit = 2 * at + 1 - side;
+                if (!d.tracks.containsKey(rear)) {
+                    rear = -1;
+                }
+            } else if (at == end) {
+                rear = end;
+                exit = across(d, end);
+            } else {
+                rear = across(d, at);
+                exit = at;
+            }
+        }
+        LayoutEntry entry = aboard ? aboard(models, piece, rear) : this;
+        List<Object> steps = new ArrayList<>();
+        steps.add(new DeckStep(piece, rear, exit));
+        LayoutRoute route = new LayoutRoute(block, steps, new double[0]);
+        double length = models.length(block, 0);
+        LayoutEntry next = offDeck(snap, exit);
+        LayoutEntry back = (exit < 0) ? null : deck(models, piece, exit);
+        if (next != null && next.blockIn(snap) == block) {
+            return blocked(block, steps, models.message("DeckNeedsOwnBlock", piece.getName()));
+        }
+        if (next == null) {
+            return new Passage(entry, length, route, null, back, Passage.Stop.END_OF_TRACK,
+                    models.message("EndOfTrack", models.name(block)));
+        }
+        return new Passage(entry, length, route, next, back, Passage.Stop.NONE, null);
+    }
+
     private Passage boundary(Block block, List<Object> steps, LayoutEntry next, LayoutEntry back) {
         return new Passage(this, models.length(block, 0), new LayoutRoute(block, steps, drawn(steps)), next, back,
                 Passage.Stop.NONE, null);
@@ -648,7 +914,7 @@ final class LayoutEntry extends TrackEntry {
     }
 
     private Object key() {
-        return java.util.Arrays.asList(kind, piece, end, from, to);
+        return java.util.Arrays.asList(kind, piece, end, from, to, aboard);
     }
 
     @Override
@@ -658,6 +924,8 @@ final class LayoutEntry extends TrackEntry {
                 return "segment " + piece.getName() + " end " + end;
             case NODE:
                 return piece.getName() + " at " + from;
+            case DECK:
+                return piece.getName() + (aboard ? " deck, rear at " : " from ") + end;
             default:
                 return piece.getName() + " " + from + " to " + to;
         }
@@ -669,12 +937,13 @@ final class LayoutEntry extends TrackEntry {
             return false;
         }
         LayoutEntry e = (LayoutEntry) o;
-        return e.kind == kind && e.piece == piece && e.end == end && e.from == from && e.to == to;
+        return e.kind == kind && e.piece == piece && e.end == end && e.from == from && e.to == to
+                && e.aboard == aboard;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(kind, piece, end, from, to);
+        return Objects.hash(kind, piece, end, from, to, aboard);
     }
 
     // ---------------------------------------------------------------------
@@ -795,6 +1064,34 @@ final class LayoutEntry extends TrackEntry {
         }
     }
 
+    /** Across a turntable or traverser deck, from the track its rear faces to the one ahead. */
+    static final class DeckStep {
+
+        final LayoutTrack deck;
+        final int from;
+        final int to;
+
+        DeckStep(LayoutTrack deck, int from, int to) {
+            this.deck = deck;
+            this.from = from;
+            this.to = to;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (!(o instanceof DeckStep)) {
+                return false;
+            }
+            DeckStep d = (DeckStep) o;
+            return d.deck == deck && d.from == from && d.to == to;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(deck, from, to);
+        }
+    }
+
     /** The pieces followed through one Block, in order. */
     static final class LayoutRoute implements Route {
 
@@ -840,6 +1137,9 @@ final class LayoutEntry extends TrackEntry {
                     if (a instanceof NodeStep && b instanceof NodeStep && ((NodeStep) a).node == ((NodeStep) b).node
                             && ((NodeStep) a).fouls((NodeStep) b)) {
                         return true;
+                    }
+                    if (a instanceof DeckStep && b instanceof DeckStep && ((DeckStep) a).deck == ((DeckStep) b).deck) {
+                        return true; // one deck, one track
                     }
                 }
             }
@@ -887,6 +1187,9 @@ final class LayoutEntry extends TrackEntry {
                 Object s = steps.get(i);
                 if (s instanceof SegmentStep) {
                     r.add(new SegmentStep(((SegmentStep) s).segment, 3 - ((SegmentStep) s).end));
+                } else if (s instanceof DeckStep) {
+                    DeckStep d = (DeckStep) s;
+                    r.add(new DeckStep(d.deck, d.to, d.from));
                 } else {
                     NodeStep n = (NodeStep) s;
                     r.add(new NodeStep(n.node, n.to, n.from));
@@ -931,6 +1234,17 @@ final class LayoutEntry extends TrackEntry {
                     Block other = (rev == null) ? null : ((LayoutEntry) rev).blockIn(snap);
                     if (other != block && other == from && !unsupportedAt(snap, s, e)) {
                         add(result, entry);
+                    }
+                }
+            } else if (snap.deck(t) != null) {
+                TrackSnapshot.Deck d = Objects.requireNonNull(snap.deck(t));
+                if (d.block != block) {
+                    continue;
+                }
+                for (TrackSnapshot.Deck.Track x : d.tracks.values()) {
+                    Block other = (x.connect == null) ? null : blockOf(snap, x.connect);
+                    if (x.connect != null && other != block && other == from) {
+                        add(result, deck(models, t, x.index));
                     }
                 }
             } else if (isNode(snap, t)) {
