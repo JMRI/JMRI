@@ -381,23 +381,36 @@ public class DefaultConditionalExecute {
     }
 
     @SuppressWarnings({"deprecation"})  // date.setHours, date.setMinutes, date.setSeconds
-    void setFastClockTime(@Nonnull ConditionalAction action, @Nonnull Reference<Integer> actionCount) {
+    void setFastClockTime(@Nonnull ConditionalAction action, @Nonnull Reference<Integer> actionCount,
+            @Nonnull List<String> errorList) {
         Date date = InstanceManager.getDefault(Timebase.class).getTime();
         date.setHours(action.getActionData() / 60);
         date.setMinutes(action.getActionData() - ((action.getActionData() / 60) * 60));
         date.setSeconds(0);
-        InstanceManager.getDefault(Timebase.class).userSetTime(date);
-        increaseCounter(actionCount);
+        try {
+            InstanceManager.getDefault(Timebase.class).userSetTime(date);
+            increaseCounter(actionCount);
+        } catch (IllegalStateException e) {
+            errorList.add("Exception in set fast clock time action - " + e.getMessage());  // NOI18N
+        }
     }
 
-    void startFastClock(@Nonnull Reference<Integer> actionCount) {
-        InstanceManager.getDefault(Timebase.class).setRun(true);
-        increaseCounter(actionCount);
+    void startFastClock(@Nonnull Reference<Integer> actionCount, @Nonnull List<String> errorList) {
+        try {
+            InstanceManager.getDefault(Timebase.class).setRun(true);
+            increaseCounter(actionCount);
+        } catch (IllegalStateException e) {
+            errorList.add("Exception in start fast clock action - " + e.getMessage());  // NOI18N
+        }
     }
 
-    void stopFastClock(@Nonnull Reference<Integer> actionCount) {
-        InstanceManager.getDefault(Timebase.class).setRun(false);
-        increaseCounter(actionCount);
+    void stopFastClock(@Nonnull Reference<Integer> actionCount, @Nonnull List<String> errorList) {
+        try {
+            InstanceManager.getDefault(Timebase.class).setRun(false);
+            increaseCounter(actionCount);
+        } catch (IllegalStateException e) {
+            errorList.add("Exception in stop fast clock action - " + e.getMessage());  // NOI18N
+        }
     }
 
     void controlAudio(@Nonnull ConditionalAction action, String devName) {
