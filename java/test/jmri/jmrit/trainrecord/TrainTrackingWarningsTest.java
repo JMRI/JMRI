@@ -177,6 +177,25 @@ public class TrainTrackingWarningsTest {
         assertEquals(Confidence.LOST, r.getConfidence(), "nothing tells it to move: lost");
     }
 
+    /** A train stalled as soon as it is made, before its warning's listeners are added, is still listed. */
+    @Test
+    public void testStalledAsSoonAsMadeIsListed() {
+        SensorManager sm = InstanceManager.getDefault(SensorManager.class);
+        Block home = new Block("IB4", "Home");
+        home.setSensor(sm.provideSensor("IS4").getSystemName());
+        InstanceManager.getDefault(jmri.BlockManager.class).register(home);
+        TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
+        TrainTrackingWarnings warnings = InstanceManager.getDefault(TrainTrackingWarnings.class);
+        ThreadingUtil.runOnGUI(() -> {
+            sm.provideSensor("IS4").setCommandedState(Sensor.ACTIVE);
+            TrainRecord t = manager.newRecord("T1");
+            t.place(List.of(home), false);
+            manager.reportOverdue(t, home, true);
+        });
+        JUnitUtil.waitFor(() -> warnings.getWarnings().size() == 1, "listed");
+        assertEquals(Warning.Kind.STALLED, warnings.getWarnings().get(0).getKind());
+    }
+
     /** The lead loco of {@link #shunterEntersB} told to stop at a moment. */
     private static void stopAt(long nanos) {
         jmri.LocoSpeedSource stop = new jmri.LocoSpeedSource() {

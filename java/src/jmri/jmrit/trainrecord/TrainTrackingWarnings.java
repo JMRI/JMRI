@@ -152,6 +152,11 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
                     TrainRecord r = (TrainRecord) e.getNewValue();
                     r.addPropertyChangeListener(TrainRecord.PROPERTY_CONFIDENCE, recordListener);
                     r.addPropertyChangeListener(TrainRecord.PROPERTY_BLOCKS, recordListener);
+                    // it may have been stalled or lost before these listeners were added
+                    Warning w = warningFor(r);
+                    if (w != null && warnings.stream().noneMatch(x -> x.getRecord() == r)) {
+                        add(w);
+                    }
                 }
                 if (e.getOldValue() instanceof TrainRecord) {
                     TrainRecord r = (TrainRecord) e.getOldValue();
