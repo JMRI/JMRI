@@ -1,10 +1,15 @@
 name: Build Installers
+run-name: Installers for ${{ inputs.branch || inputs.ref || github.ref_name }}${{ inputs.branch && inputs.ref && format(' at {0}', inputs.ref) || '' }}
 
 on:
   workflow_dispatch:
     inputs:
       ref:
         description: 'Branch, tag or commit to build (blank for the branch this runs on)'
+        required: false
+        default: ''
+      branch:
+        description: 'Branch name for the run title and upload folder (blank to use the ref)'
         required: false
         default: ''
 
@@ -45,6 +50,17 @@ jobs:
           dist/release/*.exe
         compression-level: 0
         if-no-files-found: error
+    # tells later workflows, like the jmri.org upload, which branch and commit this was; the run's own branch is always master
+    - name: Write build info
+      env:
+        BRANCH: ${{ inputs.branch || inputs.ref || github.ref_name }}
+      run: |
+        jq -n --arg branch "$BRANCH" --arg commit "$(git rev-parse HEAD)" '{branch: $branch, commit: $commit}' > dist/release/build-info.json
+    - uses: actions/upload-artifact@v7
+      with:
+        name: build-info
+        path: dist/release/build-info.json
+        if-no-files-found: error
     - uses: actions/upload-artifact@v7
       with:
         name: macos-unsigned
@@ -60,9 +76,9 @@ jobs:
     timeout-minutes: 120
     # secrets live in this environment; restrict it to protected branches
     environment: installer-signing
-    # only one signing run at a time; never cancel one, since that wastes a notarization
+    # one signing run per branch at a time, so different branches don't bump each other; never cancel one, since that wastes a notarization
     concurrency:
-      group: macos-signing
+      group: macos-signing-${{ inputs.branch || inputs.ref || github.ref_name }}
       cancel-in-progress: false
     env:
       HAS_SIGNING_CERT: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 != '' }}
