@@ -69,7 +69,8 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
     public void testComputerClockSensorGoesBackToRunning() throws JmriException {
         useComputerClock();
         Sensor sensor = clockRunningSensor();
-        assertThrows(IllegalStateException.class, () -> sensor.setKnownState(Sensor.INACTIVE));
+        sensor.setKnownState(Sensor.INACTIVE);
+        JUnitAppender.assertWarnMessageStartingWith("Clock running sensor ignored: IUSystemClock can't start or stop now");
         JUnitUtil.waitFor(() -> sensor.getKnownState() == Sensor.ACTIVE, "sensor back to match the running clock");
     }
 

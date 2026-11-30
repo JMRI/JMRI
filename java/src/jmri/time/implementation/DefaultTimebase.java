@@ -638,14 +638,14 @@ public class DefaultTimebase extends AbstractTimebase {
         if (run == getRun()) {
             return;
         }
-        TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
-                .getCurrentTimeProvider();
-        if (!(tp instanceof StartStopTimeProvider) || !((StartStopTimeProvider)tp).canStartAndStop()) {
-            // put the sensor back once this change is done, then tell whoever changed it
+        try {
+            setRun(run);
+        } catch (IllegalStateException ex) {
+            // warn, not throw: a throw here stops the sensor's other listeners from hearing the change
+            log.warn("Clock running sensor ignored: {}", ex.getMessage());
+            // put the sensor back once this change is done
             jmri.util.ThreadingUtil.runOnGUIDelayed(this::updateClockSensor, 0);
-            throw new IllegalStateException(Bundle.getMessage("ClockCantStartStop", tp != null ? tp.getDisplayName() : null));
         }
-        setRun(run);
     }
 
     /**
