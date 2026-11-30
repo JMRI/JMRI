@@ -204,22 +204,6 @@ public class SimpleTimebaseTest {
     }
 
     @Test
-    @Disabled("Disabled in JUnit 3")
-    public void testShortDelay() throws TimebaseRateException {
-        SimpleTimebase p = new SimpleTimebase(memo);
-        Date now = new Date();
-        p.setTime(now);
-        p.setRate(100.);
-        JUnitUtil.waitFor(100);
-        Date then = p.getTime();
-        long delta = then.getTime() - now.getTime();
-        Assert.assertTrue("delta ge 50 (nominal value)", delta >= 50);
-        Assert.assertTrue("delta lt 150 (nominal value)", delta < 150);
-
-        p.dispose();
-    }
-
-    @Test
     public void testBundleTimeStorageFormats() {
         String classToSearchFor = "SimpleTimebase.class";
         try {
