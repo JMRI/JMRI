@@ -45,17 +45,14 @@ public abstract class AbstractTimebase extends AbstractNamedBean implements Time
         setTimeOnClock(d);
     }
 
-    // sets the current clock's time; returns false if it can't set its time now
-    protected boolean setTimeOnClock(Date d) {
+    // sets the current clock's time, or throws if it can't set its time now
+    protected void setTimeOnClock(Date d) {
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
                 .getCurrentTimeProvider();
-        // setTime declares no exception and SimpleTimebase never threw here, so warn and skip
         if (!(tp instanceof TimeSetter) || !((TimeSetter)tp).canSetDateTime()) {
-            log.warn("{} can't set its time now, ignoring", tp != null ? tp.getDisplayName() : null);
-            return false;
+            throw new IllegalStateException(Bundle.getMessage("ClockCantSetTime", tp != null ? tp.getDisplayName() : null));
         }
         ((TimeSetter)tp).setDateTime(convertToZonedDateTime(d));
-        return true;
     }
 
     @Override
@@ -79,11 +76,10 @@ public abstract class AbstractTimebase extends AbstractNamedBean implements Time
     public void setRun(boolean y) {
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
                 .getCurrentTimeProvider();
-        // setRun declares no exception and SimpleTimebase never threw here, so warn and skip
         if (!(tp instanceof StartStopTimeProvider) || !((StartStopTimeProvider)tp).canStartAndStop()) {
-            // only warn about a real change, not e.g. a panel file asking a running computer clock to run
+            // only a real change is refused, not e.g. a panel file asking a running computer clock to run
             if (tp == null || tp.isRunning() != y) {
-                log.warn("{} can't start or stop now, ignoring", tp != null ? tp.getDisplayName() : null);
+                throw new IllegalStateException(Bundle.getMessage("ClockCantStartStop", tp != null ? tp.getDisplayName() : null));
             }
             return;
         }
@@ -113,6 +109,6 @@ public abstract class AbstractTimebase extends AbstractNamedBean implements Time
     }
 
 
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AbstractTimebase.class);
+//    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AbstractTimebase.class);
 
 }

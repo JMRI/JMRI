@@ -49,19 +49,17 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
     }
 
     @Test
-    public void testComputerClockSetRunWarnsAndSkips() {
+    public void testComputerClockSetRunThrows() {
         useComputerClock();
-        clock.setRun(false);
-        JUnitAppender.assertWarnMessageStartingWith("IUSystemClock can't start or stop now");
+        assertThrows(IllegalStateException.class, () -> clock.setRun(false));
         assertTrue(clock.getRun(), "still running");
     }
 
     @Test
-    public void testComputerClockSetTimeSkipsHardware() {
+    public void testComputerClockSetTimeThrowsAndSkipsHardware() {
         useComputerClock();
         syncWithHardware();
-        clock.setTime(at(6, 0));
-        JUnitAppender.assertWarnMessageStartingWith("IUSystemClock can't set its time now");
+        assertThrows(IllegalStateException.class, () -> clock.setTime(at(6, 0)));
         assertTrue(hardware.calls.isEmpty(), "hardware not sent a time the clock didn't take: " + hardware.calls);
     }
 
@@ -76,7 +74,7 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
     @Test
     public void testComputerClockRunWhileRunningIsQuiet() {
         useComputerClock();
-        clock.setRun(true); // tearDown fails on any unexpected warning
+        clock.setRun(true); // no change, so nothing is refused
         assertTrue(clock.getRun());
     }
 

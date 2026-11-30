@@ -132,26 +132,31 @@ public class DefaultTimebase extends AbstractTimebase {
 
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * @throws IllegalStateException if the current clock can't set its time now
+     */
     @Override
     @InvokeOnGuiThread
     public void setTime(Date d) {
-        // don't send the hardware a time the clock itself didn't take
-        if (!setTimeOnClock(d)) {
-            return;
-        }
+        setTimeOnClock(d);
         if (synchronizeWithHardware && InstanceManager.getDefault(ClockControl.class) != hardwareTimeSource) {
             // send new time to all hardware clocks, except the hardware time source if there is one
             InstanceManager.getDefault(ClockControl.class).setTime(d);
         }
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * @throws IllegalStateException if the current clock can't set its time now
+     */
     @Override
     @InvokeOnGuiThread
     public void userSetTime(Date d) {
         // this call only results from user changing fast clock time in Setup Fast Clock
-        if (!setTimeOnClock(d)) {
-            return;
-        }
+        setTimeOnClock(d);
         if (synchronizeWithHardware) {
             // send new time to all hardware clocks, including the hardware time source if there is one
             InstanceManager.getDefault(ClockControl.class).setTime(d);
@@ -161,17 +166,17 @@ public class DefaultTimebase extends AbstractTimebase {
         }
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * @throws IllegalStateException if the current clock can't start or stop now
+     */
     @Override
     @InvokeOnGuiThread
     public void setRun(boolean run) {
         boolean wasRunning = getRun();
         super.setRun(run);
-        // compare with the clock, since super.setRun skips a clock that can't start or stop
         boolean isRunning = getRun();
-        if (isRunning != run) {
-            // the clock couldn't change, so put the run sensor back to match it
-            updateClockSensor();
-        }
         if (isRunning && !wasRunning) {
             if (synchronizeWithHardware) {
                 InstanceManager.getDefault(ClockControl.class).startHardwareClock(getTime());
