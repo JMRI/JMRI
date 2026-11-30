@@ -81,14 +81,25 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
     static final long STEP_NANOS = STEP_MS * 1_000_000L;
     static final double STEP_SECONDS = STEP_MS / 1000.0;
     /**
-     * The longest the mover catches up on, ns. A thread can be held up for a
-     * second or two by a busy machine (as on a loaded test runner, where
-     * stalls of 1.6 and 2.3 s have been seen), and catching up moves the
-     * trains as far as they would have gone. A longer gap, as after the
-     * computer has slept, is skipped instead, with a warning, so the trains
-     * don't run on for all that time at once.
+     * The longest the mover catches up on, ns. A thread can be held up by a
+     * busy machine: for a second or two on a loaded test runner (stalls of
+     * 1.6 and 2.3 s have been seen), and for longer while JMRI loads a large
+     * panel (13.6 s has been seen at start-up). Catching up moves the trains
+     * as far as they would have gone. A longer gap, as after the computer has
+     * slept, is skipped instead, with a warning, so the trains don't run on
+     * for all that time at once.
      */
-    static final long MAX_CATCH_UP_NANOS = 10_000_000_000L;
+    static final long MAX_CATCH_UP_NANOS = 60_000_000_000L;
+    /**
+     * Does the mover skip time it has fallen behind, rather than catch up?
+     *
+     * @param behindNanos how far behind it is, ns
+     * @return true if more than {@link #MAX_CATCH_UP_NANOS}
+     */
+    static boolean skipsTime(long behindNanos) {
+        return behindNanos > MAX_CATCH_UP_NANOS;
+    }
+
     /** Name of the mover's thread. */
     public static final String THREAD_NAME = "Simulated trains";
 
@@ -858,7 +869,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
                         wait(wait / 1_000_000L, (int) (wait % 1_000_000L));
                         continue;
                     }
-                    if (now - next > MAX_CATCH_UP_NANOS) {
+                    if (skipsTime(now - next)) {
                         log.warn("Simulated trains fell {} ms behind; time skipped", (now - next) / 1_000_000L);
                         lastTick = now - STEP_NANOS;
                         next = now;

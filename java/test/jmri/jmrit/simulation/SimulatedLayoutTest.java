@@ -746,6 +746,16 @@ public class SimulatedLayoutTest {
         JUnitUtil.waitThreadTerminated(SimulatedLayout.THREAD_NAME);
     }
 
+    @Test
+    public void testMoverCatchesUpAStartUpStallAndSkipsASleep() {
+        // a stall of 13.6 s was seen while JMRI loaded a large panel at start-up: caught up
+        assertFalse(SimulatedLayout.skipsTime(13_600_000_000L), "a start-up stall is caught up");
+        assertFalse(SimulatedLayout.skipsTime(60_000_000_000L), "a minute is caught up");
+        // a computer that has slept: skipped, so the trains don't run on for all that time at once
+        assertTrue(SimulatedLayout.skipsTime(60_000_000_001L), "more than a minute is skipped");
+        assertTrue(SimulatedLayout.skipsTime(3_600_000_000_000L), "an hour asleep is skipped");
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();
