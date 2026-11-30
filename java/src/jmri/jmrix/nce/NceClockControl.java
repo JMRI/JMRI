@@ -436,7 +436,11 @@ public class NceClockControl extends DefaultClockControl implements NceListener 
             }
             now.setMinutes(nceLastMinute);
             now.setSeconds(nceLastSecond);
-            internalClock.userSetTime(now);
+            try {
+                internalClock.userSetTime(now);
+            } catch (IllegalStateException e) {
+                log.warn("Unable to set the fast clock from NCE: {}", e.getMessage());
+            }
         }
         int sc = r.getElement(CS_CLOCK_SCALE) & 0xFF;
         if (sc > 0) {

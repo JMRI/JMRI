@@ -619,7 +619,7 @@ public class ClockMonPanel extends jmri.jmrix.nce.swing.NcePanel implements NceL
                     nceSyncInitStateCounter = -1;
                 }
                 nceSyncInitStates();
-                internalClock.setRun(nceLastRunning);
+                setInternalClockRun(nceLastRunning);
             }
         }
         updateSettingsFromNce();
@@ -1319,7 +1319,7 @@ public class ClockMonPanel extends jmri.jmrix.nce.swing.NcePanel implements NceL
                     // make sure other state is off
                     nceSyncRunStateCounter = 0;
                     // stop internal clock
-                    internalClock.setRun(false);
+                    setInternalClockRun(false);
                     if (alarmSyncUpdate != null) {
                         alarmSyncUpdate.stop();
                     }
@@ -1345,7 +1345,7 @@ public class ClockMonPanel extends jmri.jmrix.nce.swing.NcePanel implements NceL
                     }
                     // get time from NCE settings and set internal clock
                     setInternalClockFromNce();
-                    internalClock.setRun(true);
+                    setInternalClockRun(true);
                     nceSyncInitStateCounter = 0; // init is done
                     nceSyncRunStateCounter = 1;
                     nceSyncRunStates();
@@ -1423,9 +1423,22 @@ public class ClockMonPanel extends jmri.jmrix.nce.swing.NcePanel implements NceL
         }
     }
 
+    // a clock that can't start or stop now is left as it is
+    private void setInternalClockRun(boolean run) {
+        try {
+            internalClock.setRun(run);
+        } catch (IllegalStateException e) {
+            log.warn("Unable to start or stop the fast clock from NCE: {}", e.getMessage());
+        }
+    }
+
     private void setInternalClockFromNce() {
         Date newTime = getNceDate();
-        internalClock.setTime(newTime);
+        try {
+            internalClock.setTime(newTime);
+        } catch (IllegalStateException e) {
+            log.warn("Unable to set the fast clock from NCE: {}", e.getMessage());
+        }
         log.debug("setInternalClockFromNce nceClock: {}", newTime);
     }
 
