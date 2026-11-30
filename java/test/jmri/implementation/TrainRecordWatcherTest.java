@@ -710,6 +710,105 @@ public class TrainRecordWatcherTest {
     }
 
     @Test
+    public void testIsMovingAfterAnEmergencyStop() {
+        TrainRecord r = train("T1", 3, -1f, 1_000_000_000L);
+        assertEquals(null, TrainRecordWatcher.isMoving(r, 2_000_000_000L), "1 s after an emergency stop: may still roll");
+        assertEquals(Boolean.FALSE, TrainRecordWatcher.isMoving(r,
+                1_000_000_000L + (long) (TrainRecordWatcher.STOPPED_AFTER_EMERGENCY_SECONDS * 1e9)),
+                "stopped once the emergency stop time has passed, whatever its decoder's deceleration");
+        assertEquals(TrainRecordWatcher.STOPPED_AFTER_SECONDS,
+                TrainRecordWatcher.stoppedAfterSeconds(manager.newRecord("No locos")), 1e-9,
+                "a train with no roster entries: the usual time");
+    }
+
+    @Test
+    public void testOfTwoTrainsTheOneWhoseFrontFacesTheBlockEntered() {
+        // T1 is in B and A, front in B; T2 came from C into D. C goes occupied: both are next to it and both were
+        // told to move, but only T1's front faces C; T2 has C behind it
+        Block[] b = line("A", "B", "C", "D", "E");
+        TrainRecord t2 = train("T2", 4, 0.4f, nanos);
+        place(t2, true, b[2]);
+        occupy(b[3]);
+        clear(b[2]);
+        assertEquals(List.of(b[3]), t2.getBlocks());
+        TrainRecord t1 = train("T1", 3, 0.4f, nanos);
+        place(t1, true, b[0]);
+        occupy(b[1]);
+        assertEquals(List.of(b[1], b[0]), t1.getBlocks(), "T1 in B and A, front in B");
+        occupy(b[2]);
+        assertEquals(List.of(b[2], b[1], b[0]), t1.getBlocks(), "T1 entered C");
+        assertEquals(Rule.SETTLED_BY_DIRECTION, Objects.requireNonNull(t1.getReason(b[2]), "reason").getRule());
+        assertEquals(List.of(b[3]), t2.getBlocks(), "T2 is where it was");
+        assertEquals(Confidence.CONFIRMED, t2.getConfidence());
+    }
+
+    @Test
+    public void testNotTakenPastAnUnseenBlockThatIsUntrusted() {
+        // C's detector is marked stuck (untrusted): it says nothing about whether the train passed, so the train
+        // isn't taken past it to D
+        Block[] b = line("A", "B", "C", "D");
+        TrainRecord r = train("T1", 3, 0.4f, nanos);
+        place(r, true, b[0]);
+        occupy(b[1]);
+        clear(b[0]);
+        ThreadingUtil.runOnLayout(() -> manager.setUntrusted(b[2], true));
+        occupy(b[3]);
+        assertTrue(manager.getUnexplained().contains(b[3]), "D unexplained");
+        clear(b[1]);
+        assertEquals(List.of(b[1]), r.getBlocks(), "kept in B");
+        assertEquals(Confidence.ESTIMATED, r.getConfidence());
+    }
+
+    @Test
+    public void testNotTakenPastABlockWhereAnotherTrainStands() {
+        // T2 stands in C; T1 comes into B. When B empties T1 may have run up behind T2, so it isn't taken through
+        // C to D, though D is occupied with no train to explain it
+        Block[] b = line("A", "B", "C", "D");
+        TrainRecord t2 = train("T2", 4, 0f, nanos - 60_000_000_000L);
+        place(t2, true, b[2]);
+        TrainRecord t1 = train("T1", 3, 0.4f, nanos);
+        place(t1, true, b[0]);
+        occupy(b[1]);
+        clear(b[0]);
+        assertEquals(List.of(b[1]), t1.getBlocks());
+        occupy(b[3]); // next to C, where T2 stands: T2 may have entered it
+        clear(b[1]);
+        assertFalse(t1.getBlocks().contains(b[3]), "T1 not taken through C into D: " + t1.getBlocks());
+    }
+
+    @Test
+    public void testStuckDetectorThatIsUntrustedIsNotReportedAgain() {
+        Block[] b = line("A", "B", "C");
+        for (Block x : b) {
+            x.setLength(600);
+        }
+        TrainRecord r = train("T1", 3, 0.4f, nanos);
+        ThreadingUtil.runOnLayout(() -> r.setLength(TrainRecord.LengthSource.ENTERED, 190.0));
+        place(r, true, b[0]);
+        occupy(b[1]);
+        occupy(b[2]);
+        ThreadingUtil.runOnLayout(() -> manager.setUntrusted(b[0], true)); // already marked stuck
+        clear(b[1]);
+        assertEquals(List.of(b[2]), r.getBlocks(), "left B and A");
+        assertFalse(manager.getUnexplained().contains(b[0]), "A is already known to be stuck: not listed again");
+    }
+
+    @Test
+    public void testTrainOfNoKnownLengthKeptAcrossABlockThatEmpties() {
+        Block[] b = line("A", "B", "C");
+        for (Block x : b) {
+            x.setLength(600);
+        }
+        TrainRecord r = train("T1", 3, 0.4f, nanos);
+        place(r, true, b[0]);
+        occupy(b[1]);
+        occupy(b[2]);
+        clear(b[1]);
+        assertEquals(List.of(b[2], b[1], b[0]), r.getBlocks(), "no length: it may be long enough to be in all three");
+        assertEquals(Confidence.ESTIMATED, r.getConfidence());
+    }
+
+    @Test
     public void testIsMoving() {
         TrainRecord r = train("T1", 3, 0f, 1_000_000_000L);
         assertEquals(null, TrainRecordWatcher.isMoving(r, 10_000_000_000L), "stopped 9 s before: may still roll");

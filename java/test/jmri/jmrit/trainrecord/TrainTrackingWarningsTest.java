@@ -177,6 +177,19 @@ public class TrainTrackingWarningsTest {
         assertEquals(Confidence.LOST, r.getConfidence(), "nothing tells it to move: lost");
     }
 
+    /** As {@link #testStoppedBeyondTheNextBoundaryIsLost}, stopped by an emergency stop. */
+    @Test
+    public void testEmergencyStopBeyondTheNextBoundaryIsLost() {
+        TrainRecord r = shunterEntersB(false);
+        TrainTrackingWarnings warnings = InstanceManager.getDefault(TrainTrackingWarnings.class);
+        long entered = r.getTrail().get(r.getTrail().size() - 1).getTimeNanos();
+        stopAt(entered + 4 * S, -1f);
+        JUnitUtil.waitFor(() -> r.getCommands().size() == 4, "the stop reached the record");
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 5 * S));
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 10 * S));
+        assertEquals(Confidence.LOST, r.getConfidence(), "an emergency stop doesn't tell it to move: lost");
+    }
+
     /** A train stalled as soon as it is made, before its warning's listeners are added, is still listed. */
     @Test
     public void testStalledAsSoonAsMadeIsListed() {
@@ -196,12 +209,49 @@ public class TrainTrackingWarningsTest {
         assertEquals(Warning.Kind.STALLED, warnings.getWarnings().get(0).getKind());
     }
 
+    /** Warnings that stand when the warnings are first made are listed. */
+    @Test
+    public void testWarningsAlreadyStandingAreListed() {
+        SensorManager sm = InstanceManager.getDefault(SensorManager.class);
+        Block far = new Block("IB3", "Far");
+        far.setSensor(sm.provideSensor("IS3").getSystemName());
+        InstanceManager.getDefault(jmri.BlockManager.class).register(far);
+        TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
+        Block home = new Block("IB4", "Home");
+        home.setSensor(sm.provideSensor("IS4").getSystemName());
+        InstanceManager.getDefault(jmri.BlockManager.class).register(home);
+        TrainRecord r = ThreadingUtil.runOnGUIwithReturn(() -> {
+            sm.provideSensor("IS4").setCommandedState(Sensor.ACTIVE);
+            TrainRecord t = manager.newRecord("T1");
+            t.place(List.of(home), false);
+            sm.provideSensor("IS3").setCommandedState(Sensor.ACTIVE);
+            manager.reportOverdue(t, home, true);
+            return t;
+        });
+        JUnitUtil.waitFor(() -> manager.getUnexplained().contains(far), "Far unexplained");
+        assertEquals(Confidence.STALLED, r.getConfidence());
+
+        TrainTrackingWarnings warnings = new TrainTrackingWarnings(manager);
+        List<Warning> w = warnings.getWarnings();
+        assertEquals(2, w.size(), w.toString());
+        assertEquals(Warning.Kind.UNEXPLAINED, w.get(0).getKind());
+        assertSame(far, w.get(0).getBlock());
+        assertEquals(Warning.Kind.STALLED, w.get(1).getKind());
+        assertSame(home, w.get(1).getBlock());
+        ThreadingUtil.runOnGUI(warnings::dispose);
+    }
+
     /** The lead loco of {@link #shunterEntersB} told to stop at a moment. */
     private static void stopAt(long nanos) {
+        stopAt(nanos, 0f);
+    }
+
+    /** The lead loco of {@link #shunterEntersB} told a speed, -1 for an emergency stop, at a moment. */
+    private static void stopAt(long nanos, float speed) {
         jmri.LocoSpeedSource stop = new jmri.LocoSpeedSource() {
             @Override
             public void addLocoSpeedListener(jmri.LocoSpeedSource.Listener listener) {
-                listener.speedCommanded(new jmri.DccLocoAddress(7, false), 0f, true, nanos);
+                listener.speedCommanded(new jmri.DccLocoAddress(7, false), speed, true, nanos);
             }
 
             @Override

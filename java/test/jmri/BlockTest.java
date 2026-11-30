@@ -191,6 +191,22 @@ public class BlockTest {
         assertFalse(b1.isValueFollowed(), "no value: not followed");
     }
 
+    // A value restored after a brief drop-out is followed, not set
+    @Test
+    public void testValueRestoredAfterADropOutIsFollowed() throws JmriException {
+        SensorManager sm = new InternalSensorManager(InstanceManager.getDefault(InternalSystemConnectionMemo.class));
+        Block b1 = new Block("SystemName1");
+        Sensor s1 = sm.provideSensor("IS1");
+        b1.setNamedSensor(InstanceManager.getDefault(NamedBeanHandleManager.class).getNamedBeanHandle("IS1", s1));
+        s1.setState(Sensor.ACTIVE);
+        b1.setValue("train");
+        s1.setState(Sensor.INACTIVE);
+        s1.setState(Sensor.ACTIVE);
+        assertEquals("train", b1.getValue(), "restored");
+        assertTrue(b1.isValueFollowed(), "restored, not set by anyone");
+        JUnitUtil.deregisterBlockManagerShutdownTask();
+    }
+
     // Test going active with two neighbors, one active.
     // b2 is between b1 and b3. b1 contains a train
     @Test

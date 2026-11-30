@@ -3,6 +3,7 @@ package jmri.jmrit.trainrecord.swing;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -109,6 +110,63 @@ public class WarningDialogTest {
         JUnitUtil.waitFor(() -> !manager.isUntrusted(far), "trusted again");
         assertTrue(manager.getUntrusted().isEmpty());
         JUnitUtil.dispose(frame.getWindow());
+    }
+
+    /**
+     * With windows turned on, a stalled train opens one by itself; opening it
+     * again brings the same window forward; "Show Me" opens the Block; it
+     * closes when the train is found. An unexplained occupancy's window marks
+     * the detector stuck, and "Later" closes a window.
+     */
+    @Test
+    @DisabledIfHeadless
+    public void testWindowOpensAndCloses() {
+        SensorManager sm = InstanceManager.getDefault(SensorManager.class);
+        Block a = new Block("IB1", "A");
+        Block far = new Block("IB2", "B7 Goods Loop");
+        a.setSensor(sm.provideSensor("IS1").getSystemName());
+        far.setSensor(sm.provideSensor("IS2").getSystemName());
+        InstanceManager.getDefault(jmri.BlockManager.class).register(a);
+        InstanceManager.getDefault(jmri.BlockManager.class).register(far);
+        TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
+        TrainTrackingWarnings warnings = InstanceManager.getDefault(TrainTrackingWarnings.class);
+        InstanceManager.getDefault(UserPreferencesManager.class)
+                .setPreferenceState(WarningDialog.Preferences.class.getName(), WarningDialog.SHOW_WINDOWS, true);
+        WarningDialog.start();
+        jmri.TrainRecord r = ThreadingUtil.runOnGUIwithReturn(() -> {
+            sm.provideSensor("IS1").setCommandedState(Sensor.ACTIVE);
+            jmri.TrainRecord t = manager.newRecord("T1");
+            t.place(List.of(a), false);
+            manager.reportOverdue(t, a, true);
+            return t;
+        });
+        JUnitUtil.waitFor(() -> !warnings.getWarnings().isEmpty(), "warning: " + r.getConfidence());
+        JUnitUtil.waitFor(() -> JmriJFrame.getFrame(Bundle.getMessage("WarningDialogTitle")) != null,
+                "the stalled train's window opened by itself");
+        WarningDialog d = (WarningDialog) JmriJFrame.getFrame(Bundle.getMessage("WarningDialogTitle"));
+        assertEquals(Warning.Kind.STALLED, d.getWarning().getKind());
+        assertSame(d, ThreadingUtil.runOnGUIwithReturn(() -> WarningDialog.open(d.getWarning())), "the same window");
+
+        JFrameOperator op = new JFrameOperator(d);
+        new JButtonOperator(op, Bundle.getMessage("WarningShowMe")).doClick();
+        JFrameOperator block = new JFrameOperator(Bundle.getMessage("BlockDialogTitle",
+                a.getDisplayName(jmri.NamedBean.DisplayOptions.USERNAME_SYSTEMNAME)));
+        JUnitUtil.dispose(block.getWindow());
+
+        ThreadingUtil.runOnGUI(() -> r.place(List.of(a), true));
+        JUnitUtil.waitFor(() -> !d.isDisplayable(), "closed once the train is found");
+
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.ACTIVE));
+        JUnitUtil.waitFor(() -> warnings.getWarnings().size() == 1, "an unexplained occupancy warning");
+        WarningDialog u = ThreadingUtil.runOnGUIwithReturn(() -> WarningDialog.open(warnings.getWarnings().get(0)));
+        new JButtonOperator(new JFrameOperator(u), Bundle.getMessage("WarningDetectorStuck")).doClick();
+        JUnitUtil.waitFor(() -> manager.isUntrusted(far), "marked untrusted");
+        assertFalse(u.isDisplayable(), "and closed");
+
+        WarningDialog later = ThreadingUtil.runOnGUIwithReturn(
+                () -> WarningDialog.open(new Warning(Warning.Kind.LOST, a, r)));
+        new JButtonOperator(new JFrameOperator(later), Bundle.getMessage("WarningLater")).doClick();
+        JUnitUtil.waitFor(() -> !later.isDisplayable(), "Later closes it");
     }
 
     @BeforeEach
