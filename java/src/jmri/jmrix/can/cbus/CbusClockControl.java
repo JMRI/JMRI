@@ -239,7 +239,11 @@ public class CbusClockControl extends jmri.implementation.DefaultClockControl im
             }
         }
         if (specificDate!=null) {
-            clock.setTime(specificDate.atZone( ZoneId.systemDefault()).toInstant());
+            try {
+                clock.setTime(specificDate.atZone( ZoneId.systemDefault()).toInstant());
+            } catch (IllegalStateException e) {
+                log.warn("Unable to set the fast clock from CBUS: {}", e.getMessage());
+            }
         }
     }
     
@@ -248,11 +252,15 @@ public class CbusClockControl extends jmri.implementation.DefaultClockControl im
      * @param rate new fast clock speed multiplier.
      */
     private void setRateFromReply(int rate){
-        if ( clock.getRun() && rate==0 ){
-            clock.setRun(false);
-        }
-        if ( !clock.getRun() && rate!=0 ){
-            clock.setRun(true);
+        try {
+            if ( clock.getRun() && rate==0 ){
+                clock.setRun(false);
+            }
+            if ( !clock.getRun() && rate!=0 ){
+                clock.setRun(true);
+            }
+        } catch (IllegalStateException e) {
+            log.warn("Unable to start or stop the fast clock from CBUS: {}", e.getMessage());
         }
         double oldRate = clock.getRate();
         if ( (Math.abs(rate - oldRate) > 0.0001) && rate!=0 ) {
