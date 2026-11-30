@@ -83,14 +83,12 @@ public class PermissionServlet extends HttpServlet {
             for (String param : textBuilder.toString().split("&")) {
                 String[] parts = param.split("=");
 
-                if (parts.length < 2) {
-                    sendPage("Response.html", Bundle.getMessage("BadUsernameOrPassword"), request, response);
-                    return;
-                }
-
                 switch (parts[0]) {
                     case "username":
-                        username = URLDecoder.decode(parts[1], StandardCharsets.UTF_8);
+                        if (parts.length > 1)
+                            username = URLDecoder.decode(parts[1], StandardCharsets.UTF_8);
+                        else
+                            username = null;
                         break;
                     case "password":
                         if (parts.length > 1)
