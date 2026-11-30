@@ -13,6 +13,7 @@ import jmri.Sensor;
 import jmri.Timebase;
 import jmri.TimebaseBehaviorTestBase;
 import jmri.TimebaseRateException;
+import jmri.jmrit.simpleclock.configurexml.SimpleTimebaseXml;
 import jmri.jmrix.internal.InternalSystemConnectionMemo;
 import jmri.managers.DefaultInstanceInitializer;
 import jmri.time.EventRecorder;
@@ -22,6 +23,7 @@ import jmri.time.TimeProviderManager;
 import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 
+import org.jdom2.Element;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -69,6 +71,20 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
         Sensor sensor = clockRunningSensor();
         assertThrows(IllegalStateException.class, () -> sensor.setKnownState(Sensor.INACTIVE));
         JUnitUtil.waitFor(() -> sensor.getKnownState() == Sensor.ACTIVE, "sensor back to match the running clock");
+    }
+
+    @Test
+    public void testComputerClockLoadsOldFileSettings() {
+        useComputerClock();
+        Element element = new Element("timebase");
+        element.setAttribute("class", "jmri.jmrit.simpleclock.configurexml.SimpleTimebaseXml");
+        element.setAttribute("time", "Mon Dec 22 06:00:00 UTC 2025");
+        element.setAttribute("startsettime", "yes");
+        element.setAttribute("startstopped", "yes");
+        assertTrue(new SimpleTimebaseXml().load(element, null), "loaded");
+        JUnitAppender.assertWarnMessageStartingWith("Stored run state not applied: IUSystemClock can't start or stop now");
+        JUnitAppender.assertWarnMessageStartingWith("Stored time not applied: IUSystemClock can't set its time now");
+        assertEquals(Timebase.ClockInitialRunState.DO_STOP, clock.getClockInitialRunState(), "rest of the settings still load");
     }
 
     @Test
