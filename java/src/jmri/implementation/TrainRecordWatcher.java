@@ -316,6 +316,15 @@ public class TrainRecordWatcher {
         }
         if (candidates.isEmpty()) {
             candidates = throughDarkBlocks(block, timeNanos, time);
+        } else {
+            // a train reaching the Block through Blocks with no detector may have come in as well as one next to it,
+            // as when one train stands or pulls away beside the Block while another comes towards it through a dark
+            // Block: which did is for the rules below
+            for (Candidate d : throughDarkBlocks(block, timeNanos, time)) {
+                if (candidates.stream().noneMatch(c -> c.record == d.record)) {
+                    candidates.add(d);
+                }
+            }
         }
         if (!candidates.isEmpty() && candidates.stream().allMatch(c -> Boolean.TRUE.equals(isBehind(c, block, timeNanos)))
                 && keptBeyond(block, timeNanos, true) != null) {

@@ -430,6 +430,125 @@ public class TrainRecordWatcherTest {
         return new Object[]{b, behind, ahead};
     }
 
+    /**
+     * One train pulls away from Q, its rear still in P next to it, while
+     * another comes towards Q from X through D, a Block with no detector.
+     * Q is behind the train pulling away, which wasn't told to change
+     * direction: the train coming through D entered it. (On a layout, the
+     * Block went to the train pulling away, and the other was lost.)
+     */
+    @Test
+    public void testTrainThroughADarkBlockEntersBehindOnePullingAway() {
+        Block[] b = line("Y", "P", "Q");
+        Block[] w = line("W", "X");
+        Block d = InstanceManager.getDefault(BlockManager.class).provideBlock("IBD");
+        d.setUserName("D");
+        join(w[1], d);
+        join(d, b[2]);
+        TrainRecord away = train("Away", 3, 0.4f, nanos);
+        TrainRecord toward = train("Toward", 4, 0.4f, nanos);
+        place(away, true, b[2]);
+        occupy(b[1]);
+        clear(b[2]);
+        occupy(b[0]); // front into Y, rear still in P
+        place(toward, true, w[0]);
+        occupy(w[1]);
+        clear(w[0]); // in X, come from W
+        assertEquals(List.of(b[0], b[1]), away.getBlocks());
+        assertEquals(List.of(w[1]), toward.getBlocks());
+
+        occupy(b[2]);
+        assertEquals(List.of(b[2], d, w[1]), toward.getBlocks(), "the train coming through D entered Q");
+        assertEquals(TrainRecord.Reason.Rule.SETTLED_BY_DIRECTION, toward.getReason(b[2]).getRule());
+        assertEquals(Confidence.CONFIRMED, toward.getConfidence());
+        assertEquals(List.of(b[0], b[1]), away.getBlocks(), "the one pulling away is where it was");
+        assertEquals(Confidence.CONFIRMED, away.getConfidence());
+    }
+
+    /**
+     * As on a layout: a train standing in Q's neighbour P, having come into
+     * it from Q, with another backing towards Q from X through D, a Block
+     * with no detector. Q went to the standing train, and the moving one was
+     * lost in X.
+     */
+    @Test
+    public void testTrainThroughADarkBlockEntersBehindOneStanding() {
+        Block[] b = line("Q", "P");
+        Block[] w = line("W", "X");
+        Block d = InstanceManager.getDefault(BlockManager.class).provideBlock("IBD");
+        d.setUserName("D");
+        join(w[1], d);
+        join(d, b[0]);
+        TrainRecord standing = train("Standing", 3, 0.4f, nanos);
+        TrainRecord backing = train("Backing", 4, 0.4f, nanos);
+        place(standing, true, b[0]);
+        occupy(b[1]);
+        clear(b[0]); // in P, come from Q
+        ThreadingUtil.runOnLayout(() -> ((DefaultTrainRecord) standing).commanded(new TrainRecord.SpeedCommand(
+                standing.getFirstRosterEntry().getDccLocoAddress(), 0f, true, false, nanos, java.time.Instant.now())));
+        place(backing, true, w[0]);
+        occupy(w[1]);
+        clear(w[0]); // in X, come from W
+        assertEquals(List.of(b[1]), standing.getBlocks());
+
+        occupy(b[0]);
+        assertEquals(List.of(b[0], d, w[1]), backing.getBlocks(), "the train coming through D entered Q");
+        assertEquals(Confidence.CONFIRMED, backing.getConfidence());
+        assertEquals(List.of(b[1]), standing.getBlocks(), "the standing one is where it was");
+    }
+
+    /**
+     * As on a layout: a train lost from its record, kept in D, a Block with
+     * no detector, and long since told to stop, while another train runs from
+     * M through D into T. T went to the lost train, which is next to it, and
+     * the moving one was lost too.
+     */
+    @Test
+    public void testMovingTrainThroughADarkBlockBeatsOneKeptThere() {
+        Block[] b = line("L", "M");
+        Block t = block("T");
+        Block d = InstanceManager.getDefault(BlockManager.class).provideBlock("IBD");
+        d.setUserName("D");
+        join(b[1], d);
+        join(d, t);
+        TrainRecord kept = train("Kept", 3, 0f, nanos - 60_000_000_000L);
+        TrainRecord moving = train("Moving", 4, 0.4f, nanos);
+        ThreadingUtil.runOnGUI(() -> kept.place(List.of(d), true));
+        place(moving, true, b[0]);
+        occupy(b[1]);
+        clear(b[0]); // in M, come from L
+
+        occupy(t);
+        assertEquals(List.of(t, d, b[1]), moving.getBlocks(), "the moving train came through D into T");
+        assertEquals(Confidence.CONFIRMED, moving.getConfidence());
+        assertEquals(List.of(d), kept.getBlocks(), "the stopped one is where it was kept");
+    }
+
+    /**
+     * As above, but the train coming through D may have reversed: which of
+     * the two entered Q isn't known.
+     */
+    @Test
+    public void testTrainThroughADarkBlockOrOnePullingAwayIsAmbiguous() {
+        Block[] b = line("Y", "P", "Q");
+        Block[] w = line("W", "X");
+        Block d = InstanceManager.getDefault(BlockManager.class).provideBlock("IBD");
+        d.setUserName("D");
+        join(w[1], d);
+        join(d, b[2]);
+        TrainRecord away = train("Away", 3, 0.4f, nanos);
+        TrainRecord toward = train("Toward", 4, null, 0); // its throttle isn't heard
+        place(away, true, b[2]);
+        occupy(b[1]);
+        clear(b[2]);
+        occupy(b[0]);
+        place(toward, true, w[1]);
+
+        occupy(b[2]);
+        assertEquals(Confidence.AMBIGUOUS, away.getConfidence());
+        assertEquals(Confidence.AMBIGUOUS, toward.getConfidence());
+    }
+
     @Test
     public void testOnlyTheTrainHeadingThereEntered() {
         // B is next to the front of the train behind, and to the rear of the one ahead
