@@ -2243,13 +2243,7 @@ public class AutoActiveTrain implements ThrottleListener {
             // try to stop by watching Section Block occupancy
             if (_currentAllocatedSection.getSection().getNumBlocks() == 1) {
                 if (_previousAllocatedSection != null) {
-                    Block tBlock;
-                    // just because current section has one block does not mean the previous one did.
-                    if (_previousAllocatedSection.getSection().getNumBlocks() == 1) {
-                        tBlock = _previousAllocatedSection.getSection().getLastBlock();
-                    } else {
-                        tBlock = _previousAllocatedSection.getSection().getExitBlock();
-                    }
+                    Block tBlock = blockLeftBehind(_previousAllocatedSection);
                     if ((tBlock != null) && (tBlock.getState() == Block.OCCUPIED)) {
                         _stoppingBlock = tBlock;
                         setStopByBlockOccupancy(true);
@@ -2610,6 +2604,29 @@ public class AutoActiveTrain implements ThrottleListener {
         } else {
             setStopNow();
         }
+    }
+
+    /**
+     * The Block of the previous Section that the train leaves it by, into the
+     * Section it is stopping in: the Block to watch for the tail to clear.
+     * <p>
+     * That is where the route leaves the previous Section for the next one,
+     * which need not be the far end of the Section: a train can enter and
+     * leave a Section by the same Block, through a turnout, without running
+     * through the rest of it. Where the route's exit is not known, the far
+     * end of the Section in its direction of travel is taken.
+     *
+     * @param previous the previous Allocated Section
+     * @return the Block, or null if there is none
+     */
+    @CheckForNull
+    static Block blockLeftBehind(AllocatedSection previous) {
+        Section s = previous.getSection();
+        if (s.getNumBlocks() == 1) {
+            return s.getLastBlock();
+        }
+        Block exit = previous.getExitBlock();
+        return (exit != null) ? exit : s.getExitBlock();
     }
 
     /**
