@@ -532,8 +532,9 @@ public class ConnectionConfigurator implements InstanceManagerAutoDefault {
         PortAdapter adapter = config.getAdapter();
         if (config instanceof AbstractSerialConnectionConfig) {
             SerialPortAdapter serial = (SerialPortAdapter) adapter;
+            List<String> names = new ArrayList<>(serial.getPortNames());
             parameters.add(new Parameter(SERIAL_PORT, Bundle.getMessage("SerialPortLabel"), ParameterType.CHOICE,
-                    new ArrayList<>(serial.getPortNames()), serial.getCurrentPortName(), false, false));
+                    names, currentPortName(config, names, serial::getCurrentPortName), false, false));
             int[] baudNumbers = serial.validBaudNumbers();
             if (baudNumbers != null && baudNumbers.length > 0) {
                 parameters.add(new Parameter(BAUD_RATE, Bundle.getMessage("BaudRateLabel"), ParameterType.INTEGER,
@@ -542,8 +543,9 @@ public class ConnectionConfigurator implements InstanceManagerAutoDefault {
             }
         } else if (config instanceof AbstractUsbConnectionConfig && adapter instanceof UsbPortAdapter) {
             UsbPortAdapter usb = (UsbPortAdapter) adapter;
+            List<String> names = new ArrayList<>(usb.getPortNames());
             parameters.add(new Parameter(USB_PORT, Bundle.getMessage("SerialPortLabel"), ParameterType.CHOICE,
-                    new ArrayList<>(usb.getPortNames()), usb.getCurrentPortName(), false, false));
+                    names, currentPortName(config, names, usb::getCurrentPortName), false, false));
         } else if (config instanceof AbstractNetworkConnectionConfig) {
             NetworkPortAdapter network = (NetworkPortAdapter) adapter;
             parameters.add(new Parameter(HOST, Bundle.getMessage("HostFieldLabel"), ParameterType.TEXT,
@@ -564,6 +566,20 @@ public class ConnectionConfigurator implements InstanceManagerAutoDefault {
                     adapter.getOptionState(option), adapter.isOptionAdvanced(option), true));
         }
         return parameters;
+    }
+
+    /**
+     * Get the port of a connection. A port adapter that was not saved has no
+     * port, and on a computer without ports getCurrentPortName() then logs an
+     * error. Thus do not ask it for a new connection when there are no ports.
+     */
+    @CheckForNull
+    private static String currentPortName(ConnectionConfig config, List<String> names, Supplier<String> current) {
+        if (names.isEmpty() && !Arrays.asList(InstanceManager.getDefault(ConnectionConfigManager.class)
+                .getConnections()).contains(config)) {
+            return null;
+        }
+        return current.get();
     }
 
     private void validate(ConnectionConfig config, @CheckForNull String userName, @CheckForNull String prefix,
