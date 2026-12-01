@@ -331,7 +331,7 @@ public class MrcClockControl extends DefaultClockControl implements MrcTrafficLi
             try {
                 internalClock.userSetTime(now);
             } catch (IllegalStateException e) {
-                jmri.util.LoggingUtil.warnOnce(log, "Unable to set the fast clock from MRC: {}", e.getMessage());
+                jmri.util.LoggingUtil.warnOnce(log, "Unable to set the fast clock {} from MRC: {}", internalClock.getClass().getName(), e.getMessage());
             }
         }
     }

@@ -242,7 +242,7 @@ public class CbusClockControl extends jmri.implementation.DefaultClockControl im
             try {
                 clock.setTime(specificDate.atZone( ZoneId.systemDefault()).toInstant());
             } catch (IllegalStateException e) {
-                jmri.util.LoggingUtil.warnOnce(log, "Unable to set the fast clock from CBUS: {}", e.getMessage());
+                jmri.util.LoggingUtil.warnOnce(log, "Unable to set the fast clock {} from CBUS: {}", clock.getClass().getName(), e.getMessage());
             }
         }
     }
@@ -260,7 +260,7 @@ public class CbusClockControl extends jmri.implementation.DefaultClockControl im
                 clock.setRun(true);
             }
         } catch (IllegalStateException e) {
-            jmri.util.LoggingUtil.warnOnce(log, "Unable to start or stop the fast clock from CBUS: {}", e.getMessage());
+            jmri.util.LoggingUtil.warnOnce(log, "Unable to start or stop the fast clock {} from CBUS: {}", clock.getClass().getName(), e.getMessage());
         }
         double oldRate = clock.getRate();
         if ( (Math.abs(rate - oldRate) > 0.0001) && rate!=0 ) {

@@ -439,7 +439,7 @@ public class NceClockControl extends DefaultClockControl implements NceListener 
             try {
                 internalClock.userSetTime(now);
             } catch (IllegalStateException e) {
-                jmri.util.LoggingUtil.warnOnce(log, "Unable to set the fast clock from NCE: {}", e.getMessage());
+                jmri.util.LoggingUtil.warnOnce(log, "Unable to set the fast clock {} from NCE: {}", internalClock.getClass().getName(), e.getMessage());
             }
         }
         int sc = r.getElement(CS_CLOCK_SCALE) & 0xFF;

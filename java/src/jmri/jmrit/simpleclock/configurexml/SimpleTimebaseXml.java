@@ -233,7 +233,7 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
         try {
             clock.setRun(run);
         } catch (IllegalStateException e) {
-            log.warn("Stored run state not applied: {}", e.getMessage());
+            log.warn("Stored run state not applied to clock {}: {}", clock.getClass().getName(), e.getMessage());
         }
     }
 
@@ -242,7 +242,7 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
         try {
             clock.setTime(time);
         } catch (IllegalStateException e) {
-            log.warn("Stored time not applied: {}", e.getMessage());
+            log.warn("Stored time not applied to clock {}: {}", clock.getClass().getName(), e.getMessage());
         }
     }
 

@@ -54,7 +54,7 @@ public class OlcbClockControl extends DefaultClockControl {
                 try {
                     jmriClock.setRun(hardwareClock.isRunning());
                 } catch (IllegalStateException e) {
-                    jmri.util.LoggingUtil.warnOnce(log, "Failed to set OpenLCB run state to internal clock: {}", e.getMessage());
+                    jmri.util.LoggingUtil.warnOnce(log, "Failed to set OpenLCB run state to clock {}: {}", jmriClock.getClass().getName(), e.getMessage());
                 }
                 break;
             case TimeProtocol.PROP_RATE_UPDATE:
@@ -68,7 +68,7 @@ public class OlcbClockControl extends DefaultClockControl {
                 try {
                     jmriClock.setTime(new Date(hardwareClock.getTimeInMsec()));
                 } catch (IllegalStateException e) {
-                    jmri.util.LoggingUtil.warnOnce(log, "Failed to set OpenLCB time to internal clock: {}", e.getMessage());
+                    jmri.util.LoggingUtil.warnOnce(log, "Failed to set OpenLCB time to clock {}: {}", jmriClock.getClass().getName(), e.getMessage());
                 }
                 break;
             default:

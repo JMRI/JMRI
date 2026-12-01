@@ -180,7 +180,7 @@ public class DCCppClockControl extends DefaultClockControl implements DCCppListe
             try {
                 timebase.setTime(new Date(ms));  //set the fastclock from this msecs value
             } catch (IllegalStateException e) {
-                jmri.util.LoggingUtil.warnOnce(log, "Unable to set the fast clock from DCC-EX: {}", e.getMessage());
+                jmri.util.LoggingUtil.warnOnce(log, "Unable to set the fast clock {} from DCC-EX: {}", timebase.getClass().getName(), e.getMessage());
             }
         }
     }

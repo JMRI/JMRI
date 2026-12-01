@@ -70,7 +70,7 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
         useComputerClock();
         Sensor sensor = clockRunningSensor();
         sensor.setKnownState(Sensor.INACTIVE);
-        JUnitAppender.assertWarnMessageStartingWith("Clock running sensor ignored: IUSystemClock can't start or stop now");
+        JUnitAppender.assertWarnMessageStartingWith("Clock running sensor ignored since the clock jmri.time.implementation.SystemDateTime cannot start or stop: IUSystemClock can't start or stop now");
         JUnitUtil.waitFor(() -> sensor.getKnownState() == Sensor.ACTIVE, "sensor back to match the running clock");
     }
 
@@ -83,8 +83,8 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
         element.setAttribute("startsettime", "yes");
         element.setAttribute("startstopped", "yes");
         assertTrue(new SimpleTimebaseXml().load(element, null), "loaded");
-        JUnitAppender.assertWarnMessageStartingWith("Stored run state not applied: IUSystemClock can't start or stop now");
-        JUnitAppender.assertWarnMessageStartingWith("Stored time not applied: IUSystemClock can't set its time now");
+        JUnitAppender.assertWarnMessageStartingWith("Stored run state not applied to clock jmri.time.implementation.DefaultTimebase: IUSystemClock can't start or stop now");
+        JUnitAppender.assertWarnMessageStartingWith("Stored time not applied to clock jmri.time.implementation.DefaultTimebase: IUSystemClock can't set its time now");
         assertEquals(Timebase.ClockInitialRunState.DO_STOP, clock.getClockInitialRunState(), "rest of the settings still load");
     }
 
