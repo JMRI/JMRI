@@ -5,7 +5,6 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
-import java.util.TimeZone;
 
 import jmri.InstanceManager;
 import jmri.Timebase;
@@ -28,7 +27,6 @@ public class LnClockControl2Test {
     private LocoNetInterfaceScaffold lnis;
     private LocoNetSystemConnectionMemo memo;
     private SlotManager slotmanager;
-    private TimeZone originalTimeZone;
 
     @Test
     public void testCheckStartValues(){
@@ -42,9 +40,6 @@ public class LnClockControl2Test {
 
     @BeforeEach
     public void setUp() {
-        // LnClockControl works in whole hours from UTC, so pin a zone where midnight is exact
-        originalTimeZone = TimeZone.getDefault();
-        TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
         JUnitUtil.setUp();
         JUnitUtil.resetProfileManager();
         JUnitUtil.initConfigureManager();
@@ -67,8 +62,6 @@ public class LnClockControl2Test {
         lnis = null;
 
         JUnitUtil.tearDown();
-        TimeZone.setDefault(originalTimeZone);
-        originalTimeZone = null;
     }
 
 }
