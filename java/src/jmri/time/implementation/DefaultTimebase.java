@@ -119,8 +119,6 @@ public class DefaultTimebase extends AbstractTimebase {
 
     /**
      * {@inheritDoc}
-     *
-     * @throws IllegalStateException if the current clock can't set its time now
      */
     @Override
     @InvokeOnGuiThread
@@ -134,8 +132,6 @@ public class DefaultTimebase extends AbstractTimebase {
 
     /**
      * {@inheritDoc}
-     *
-     * @throws IllegalStateException if the current clock can't set its time now
      */
     @Override
     @InvokeOnGuiThread
@@ -153,8 +149,6 @@ public class DefaultTimebase extends AbstractTimebase {
 
     /**
      * {@inheritDoc}
-     *
-     * @throws IllegalStateException if the current clock can't start or stop now
      */
     @Override
     @InvokeOnGuiThread

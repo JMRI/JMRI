@@ -798,6 +798,11 @@
                     <li>Switching back to JMRI as the master clears the small
                         rate correction a hardware clock (such as NCE) makes
                         for drift.</li>
+                    <li>Setting the time, or starting and stopping the clock,
+                        now throws an IllegalStateException if the current
+                        clock can't do it (for example the computer clock).
+                        Scripts that set the fast clock may need to catch
+                        it.</li>
                 </ul></li>
             <li>Tools &gt; Train Tracking &gt; Measurements lists, for each Block
                 and way through it, how many times trains have crossed it this
