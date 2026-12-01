@@ -125,6 +125,8 @@ This is the next release in the 5.18 cycle. It's intended to be created from the
 
 - Disable the [Jenkins Packages job](https://builds.jmri.org/jenkins/job/development/job/packages/) to prevent any hybrid development releases
 
+- Also disable the [Scheduled Installers workflow](https://github.com/JMRI/JMRI/actions/workflows/installers-schedule.yml): click the "..." button at the top right and pick "Disable workflow"
+
 - Go to the master branch on your local repository. Pull back from the main JMRI/JMRI repository to make sure you're up to date.
 ```
         git checkout master
@@ -420,6 +422,18 @@ If you're developing any additional (post-5.19.1) changes that you want in the J
 
 ================================================================================
 
+## Build Files with GitHub Actions
+
+- Go to [Build Installers](https://github.com/JMRI/JMRI/actions/workflows/installers.yml) and click "Run workflow"
+
+- Leave "Use workflow from" on master (only master can get to the signing secrets). Put `release-5.19.1` in the "What to build" box and click "Run workflow". A `release-` branch always gets an official build
+
+- Wait for it to finish (about 20 minutes). The run is called "Official installers for release-5.19.1". Its "Verify signatures" step checks the macOS signing and notarization, so a green run means signing worked
+
+- The installers are under "Artifacts" at the bottom of the run page. The run also leaves a draft release `v5.19.1` on the [releases page](https://github.com/JMRI/JMRI/releases), which only people with write access can see. Building again replaces the draft
+
+(Jenkins still works too, as below, until the Jenkins installer jobs are turned off)
+
 ## Build Files with Jenkins
 
 (If you can't build with Jenkins, see the "Local Build Alternative" section near the bottom)
@@ -479,6 +493,8 @@ Recommended content:
 First JMRI 5.19.1 files are available in the usual way at:
 
 https://builds.jmri.org/jenkins/job/testreleases/job/5.19.1/
+
+(or, if built with GitHub Actions, the "Artifacts" section of the run page: https://github.com/JMRI/JMRI/actions/runs/RUN_ID)
 
 The Jenkins machine is currently getting a heavy load of web-spider requests, and you may get errors accessing that page.  I'm sorry about that, but I don't know what else to do about it. Please try again in that case.
 
@@ -583,6 +599,12 @@ ${EDITOR} ../website/releaselist ../website/releasenotes/jmri5.19.1.shtml script
 
 Note: Once a GitHub Release is created it is *not* possible to change it to refer to different contents. *Once this step is done, you need to move on to the next release number.*
 
+If the files were built with GitHub Actions, you can skip the download, upload and checksum steps below:
+
+- Open the draft release `v5.19.1` on the [releases page](https://github.com/JMRI/JMRI/releases). It has the tested installers and a checksum table, and its last line names the build it came from. Check that's the build that was tested, attach `properties.5.19.1.zip`, and click "Publish release"
+
+Otherwise, with Jenkins files:
+
 - Disable the Jenkins [release-build project](https://builds.jmri.org/jenkins/job/testreleases/job/5.19.1/); this is so it doesn't fail after later steps
 
 - on GitHub JMRI/JMRI go to the "[releases](https://github.com/JMRI/JMRI/releases/new)" link, then click "Draft a new release" e.g.
@@ -621,6 +643,8 @@ File | SHA256 checksum
 - Click "Publish Release"
 
 - Reenable the [Jenkins Packages job](https://builds.jmri.org/jenkins/job/development/job/packages/) to restart creation of development releases
+
+- Reenable the [Scheduled Installers workflow](https://github.com/JMRI/JMRI/actions/workflows/installers-schedule.yml) the same way it was disabled
 
 ====================================================================================
 
