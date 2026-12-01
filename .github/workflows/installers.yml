@@ -56,7 +56,7 @@ jobs:
           branch=$ref
           checkout=$ref
           if [[ "$ref" == release-* ]]; then
-            [[ "$ref" =~ ^release-[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "'$ref' doesn't look like a release branch, like release-5.19.1"
+            [[ "$ref" =~ ^release-[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "$ref is not a valid release branch"
             official=true
           fi
           tip=$ref
