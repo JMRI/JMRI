@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: 'What to build: a branch (master, pre-release-5.17.6), a PR number (#16071), or a release branch (release-5.19.1), which makes an official release build and a draft release'
+        description: 'What to build: a branch (master, pre-release-5.17.6), a PR number (#16071), or a release branch (release-5.18 or release-5.19.2), which makes an official release build and a draft release'
         required: false
         default: ''
       commit:
@@ -56,7 +56,19 @@ jobs:
           branch=$ref
           checkout=$ref
           if [[ "$ref" == release-* ]]; then
-            [[ "$ref" =~ ^release-[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "$ref is not a valid release branch"
+            # production is X.Y with an even Y; test releases (and rare production patches) are X.Y.Z
+            version=${ref#release-}
+            if [[ "$version" =~ ^[0-9]+\.([0-9]+)$ ]]; then
+              (( BASH_REMATCH[1] % 2 == 0 )) || fail "$ref is not a valid release branch"
+            elif [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              fail "$ref is not a valid release branch"
+            fi
+            # the installers take their version from release.properties, which is edited by hand
+            props=$(gh api "repos/$REPO/contents/release.properties?ref=$ref" --jq .content | base64 -d) || fail "Couldn't read release.properties on $ref"
+            prop() { sed -n "s/^release\.$1=//p" <<< "$props" | tr -d ' \r'; }
+            built="$(prop major).$(prop minor)"
+            [ "$(prop build)" = 0 ] || built="$built.$(prop build)"
+            [ "$built" = "$version" ] || fail "release.properties on $ref says $built"
             official=true
           fi
           tip=$ref

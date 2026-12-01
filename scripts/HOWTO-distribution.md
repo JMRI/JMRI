@@ -426,7 +426,7 @@ If you're developing any additional (post-5.19.1) changes that you want in the J
 
 - Go to [Build Installers](https://github.com/JMRI/JMRI/actions/workflows/installers.yml) and click "Run workflow"
 
-- Leave "Use workflow from" on master (only master can get to the signing secrets). Put `release-5.19.1` in the "What to build" box and click "Run workflow". A `release-` branch always gets an official build
+- Leave "Use workflow from" on master (only master can get to the signing secrets). Put `release-5.19.1` in the "What to build" box (a production release branch has two numbers, like `release-5.18`) and click "Run workflow". A `release-` branch always gets an official build. It stops within seconds if the branch name and the version in `release.properties` don't match
 
 - Wait for it to finish (about 20 minutes). The run is called "Official installers for release-5.19.1". Its "Verify signatures" step checks the macOS signing and notarization, so a green run means signing worked
 
