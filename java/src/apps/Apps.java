@@ -706,7 +706,7 @@ public class Apps extends JPanel implements PropertyChangeListener, WindowListen
                             and the if the debugFired hasn't been set, this allows us to ensure that we don't
                             miss the user pressing F8, while we are checking*/
                             debugmsg = true;
-                            if (e.getID() == KeyEvent.KEY_PRESSED && e instanceof KeyEvent && ((KeyEvent) e).getKeyCode() == 119) {     // F8
+                            if (e.getID() == KeyEvent.KEY_PRESSED && e instanceof KeyEvent && ((KeyEvent) e).getKeyCode() == 119) {     //  F8
                                 startupDebug();
                             } else if (e.getID() == KeyEvent.KEY_PRESSED && e instanceof KeyEvent && ((KeyEvent) e).getKeyCode() == 120) {  // F9
                                 InstanceManager.getDefault(LogixNG_Manager.class).startLogixNGsOnLoad(false);
@@ -763,9 +763,12 @@ public class Apps extends JPanel implements PropertyChangeListener, WindowListen
             debugmsg = false;
             return;
         }
+
+        jmri.util.startup.configurexml.PerformScriptModelXml.runScriptsWhenLoaded = false;
         InstanceManager.getDefault(jmri.LogixManager.class).setLoadDisabled(true);
         InstanceManager.getDefault(LogixNG_Manager.class).setLoadDisabled(true);
-        log.info("Requested loading with Logixs and LogixNGs disabled.");
+        
+        log.info("Requested loading with scripts, Logixs and LogixNGs disabled.");
         debugmsg = false;
     }
 
