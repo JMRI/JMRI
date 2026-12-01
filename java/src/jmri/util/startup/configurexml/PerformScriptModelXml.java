@@ -51,7 +51,11 @@ public class PerformScriptModelXml extends jmri.configurexml.AbstractXmlAdapter 
         return true;
     }
 
-    public static boolean runScriptsWhenLoaded = true;
+    private static boolean runScriptsWhenLoaded = true;
+    
+    public static void setRunScriptsWhenLoaded(boolean value) {
+        runScriptsWhenLoaded = value;
+    }
     
     @Override
     public boolean load(Element shared, Element perNode) {

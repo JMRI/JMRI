@@ -764,7 +764,7 @@ public class Apps extends JPanel implements PropertyChangeListener, WindowListen
             return;
         }
 
-        jmri.util.startup.configurexml.PerformScriptModelXml.runScriptsWhenLoaded = false;
+        jmri.util.startup.configurexml.PerformScriptModelXml.setRunScriptsWhenLoaded(false);
         InstanceManager.getDefault(jmri.LogixManager.class).setLoadDisabled(true);
         InstanceManager.getDefault(LogixNG_Manager.class).setLoadDisabled(true);
         
