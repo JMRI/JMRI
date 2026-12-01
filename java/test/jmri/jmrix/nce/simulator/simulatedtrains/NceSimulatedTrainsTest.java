@@ -142,6 +142,26 @@ public class NceSimulatedTrainsTest {
     }
 
     @Test
+    public void testDetectorStartsClearWhateverTheSensorShows() throws JmriException {
+        Sensor d = memo.getSensorManager().provideSensor("NS1:4");
+        ThreadingUtil.runOnLayoutWithJmriException(() -> {
+            d.setInverted(true);
+            // as a poll answered with fixed values, before any input was set, can leave it
+            d.setKnownState(Sensor.ACTIVE);
+        });
+        SimulatorAdapter spy = org.mockito.Mockito.spy(adapter);
+        NceSimulatedSensorOutput out = new NceSimulatedSensorOutput(spy);
+        ThreadingUtil.runOnLayout(() -> assertTrue(out.reports(d)));
+        // no train there: the inverted sensor's input starts active, so the sensor shows its Block clear
+        org.mockito.Mockito.verify(spy).setAiuInput(3, true);
+        // occupied, then the layout copied again: the input stays as reported
+        out.report(d, Sensor.ACTIVE, System.nanoTime());
+        org.mockito.Mockito.verify(spy).setAiuInput(3, false);
+        ThreadingUtil.runOnLayout(() -> assertTrue(out.reports(d)));
+        org.mockito.Mockito.verify(spy, org.mockito.Mockito.times(1)).setAiuInput(3, true);
+    }
+
+    @Test
     public void testNceThrottleDrivesTrainPastAiuInputs() throws JmriException {
         Block[] b = line(true);
         VirtualTrain t = SimulationTestUtil.train("T", 3, 100, 400);

@@ -26,6 +26,8 @@ import jmri.jmrix.nce.simulator.SimulatorAdapter;
 public class NceSimulatedSensorOutput implements SimulatedDetectorOutput {
 
     private final SimulatorAdapter adapter;
+    /** Each sensor's state as last reported, or as its detector started. */
+    private final java.util.Map<Sensor, Integer> reported = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
      * @param adapter the NCE Simulator connection's simulated command station
@@ -38,9 +40,12 @@ public class NceSimulatedSensorOutput implements SimulatedDetectorOutput {
      * {@inheritDoc}
      * <p>
      * True for a sensor of this connection, by its system name's prefix, on
-     * an AIU input. Its input is set to match the sensor now, unreported: a
-     * poll gives all fourteen inputs of an AIU together, so an inverted
-     * sensor's input must start active for the sensor to stay inactive.
+     * an AIU input. The first time, its detector starts as it is with no train
+     * there: a poll gives all fourteen inputs of an AIU together, so an
+     * inverted sensor's input must start active for the sensor to show its
+     * Block clear. The sensor's known state is not used for this, as polls
+     * answered with fixed values before any input was set may have set it.
+     * A later call leaves an input already reported as it is.
      */
     @Override
     @InvokeOnLayoutThread
@@ -49,9 +54,12 @@ public class NceSimulatedSensorOutput implements SimulatedDetectorOutput {
         if (input < 0) {
             return false;
         }
-        adapter.setAiuInput(input, (sensor.getKnownState() == Sensor.ACTIVE) != sensor.getInverted());
+        if (reported.putIfAbsent(sensor, Sensor.INACTIVE) == null) {
+            adapter.setAiuInput(input, sensor.getInverted());
+        }
         return true;
     }
+
 
     /**
      * {@inheritDoc}
@@ -66,6 +74,7 @@ public class NceSimulatedSensorOutput implements SimulatedDetectorOutput {
         if (input < 0) {
             throw new IllegalArgumentException("Not an NCE Simulator AIU input: " + sensor.getSystemName());
         }
+        reported.put(sensor, state);
         adapter.setAiuInput(input, (state == Sensor.ACTIVE) != sensor.getInverted());
     }
 
