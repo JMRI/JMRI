@@ -19,6 +19,7 @@ import jmri.jmrix.swing.ComponentFactory;
 import jmri.profile.NullProfile;
 import jmri.profile.ProfileManager;
 import jmri.profile.ProfileUtils;
+import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 
 import org.junit.jupiter.api.AfterEach;
@@ -189,6 +190,11 @@ public class ConnectionConfiguratorTest {
         assertThat(config.getAdapter().getSystemConnectionMemo().getSystemPrefix()).isEqualTo("Z5");
         assertThat(profileText()).contains("Zimo test");
         configurator.remove(config);
+        // MX-1 is a serial type without a port. On a computer without serial
+        // ports, AbstractSerialConnectionConfigXml.store() logs this error
+        // when it saves the connection, as it does from the preferences window.
+        JUnitAppender.suppressErrorMessage("No usable ports returned");
+        JUnitAppender.suppressErrorMessage("No usable ports returned");
     }
 
     @Test
