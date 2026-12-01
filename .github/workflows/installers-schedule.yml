@@ -48,6 +48,6 @@ jobs:
             continue
           fi
           echo "$branch: building $sha"
-          gh workflow run installers.yml -R "$REPO" --ref "$GITHUB_REF_NAME" -f ref="$sha" -f branch="$branch"
+          gh workflow run installers.yml -R "$REPO" --ref "$GITHUB_REF_NAME" -f ref="$branch" -f commit="$sha"
           budget=$((budget - 1))
         done
