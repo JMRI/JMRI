@@ -40,6 +40,7 @@ import jmri.BooleanPermission;
 import jmri.DccLocoAddress;
 import jmri.InstanceManager;
 import jmri.Metadata;
+import jmri.Permission;
 import jmri.PermissionManager;
 import jmri.PermissionsSystemAdmin;
 import jmri.ShutDownManager;
@@ -723,7 +724,8 @@ public class JsonUtilHttpService extends JsonHttpService {
      * @throws JsonException if the client does not have the permission
      */
     private JsonNode postRestart(@Nonnull JsonNode data, @Nonnull JsonRequest request) throws JsonException {
-        checkRemoteConfigurationPermission(data, request);
+        checkPermission(PermissionsSystemAdmin.PERMISSION_REMOTE_RESTART, "ErrorRemoteRestartNotPermitted", data,
+                request);
         log.info("Restart requested by a JSON client");
         // two requests close together restart JMRI once
         if (!InstanceManager.getDefault(ShutDownManager.class).isShuttingDown()
@@ -927,17 +929,34 @@ public class JsonUtilHttpService extends JsonHttpService {
     }
 
     /**
-     * Check that the client may configure connections and restart JMRI. The
-     * permission system must be enabled, the client must send the token of a
-     * session from {@value JSON#SESSION_LOGIN}, and the user of the session
-     * must have {@link PermissionsSystemAdmin#PERMISSION_REMOTE_CONFIGURATION}.
+     * Check that the client may configure connections.
      *
      * @param data    the request data with the session token
      * @param request the JSON request
      * @throws JsonException if the client does not have the permission
+     * @see #checkPermission(Permission, String, JsonNode, JsonRequest)
      */
     private void checkRemoteConfigurationPermission(@Nonnull JsonNode data, @Nonnull JsonRequest request)
             throws JsonException {
+        checkPermission(PermissionsSystemAdmin.PERMISSION_REMOTE_CONFIGURATION, "ErrorRemoteConfigurationNotPermitted",
+                data, request);
+    }
+
+    /**
+     * Check that the client has a permission. The permission system must be
+     * enabled, the client must send the token of a session from
+     * {@value JSON#SESSION_LOGIN}, and the user of the session must have the
+     * permission.
+     *
+     * @param permission      the permission
+     * @param notPermittedKey the bundle key of the error if the user does not
+     *                        have the permission
+     * @param data            the request data with the session token
+     * @param request         the JSON request
+     * @throws JsonException if the client does not have the permission
+     */
+    private void checkPermission(@Nonnull Permission permission, @Nonnull String notPermittedKey,
+            @Nonnull JsonNode data, @Nonnull JsonRequest request) throws JsonException {
         PermissionManager manager = InstanceManager.getDefault(PermissionManager.class);
         if (!manager.isEnabled()) {
             throw new JsonException(HttpServletResponse.SC_FORBIDDEN,
@@ -948,10 +967,9 @@ public class JsonUtilHttpService extends JsonHttpService {
             throw new JsonException(HttpServletResponse.SC_UNAUTHORIZED,
                     Bundle.getMessage(request.locale, "ErrorRemoteConfigurationNotLoggedIn"), request.id);
         }
-        if (!manager.hasAtLeastRemotePermission(token, PermissionsSystemAdmin.PERMISSION_REMOTE_CONFIGURATION,
-                BooleanPermission.BooleanValue.TRUE)) {
+        if (!manager.hasAtLeastRemotePermission(token, permission, BooleanPermission.BooleanValue.TRUE)) {
             throw new JsonException(HttpServletResponse.SC_FORBIDDEN,
-                    Bundle.getMessage(request.locale, "ErrorRemoteConfigurationNotPermitted"), request.id);
+                    Bundle.getMessage(request.locale, notPermittedKey), request.id);
         }
     }
 

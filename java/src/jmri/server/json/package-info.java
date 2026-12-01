@@ -174,10 +174,11 @@
  * <li>systemConnection accepts put, post and delete to create, change and
  * remove a connection in the active profile. A configured connection adds
  * {@code connectionType}. A get of one configured connection, with the
- * permission below, adds {@code parameters}.</li>
+ * permission to configure connections remotely, adds {@code parameters}.</li>
  * <li>Adds the {@code restart} type. A post restarts JMRI.</li>
  * <li>The changes need the permission system and the permission to configure
- * connections and restart JMRI remotely.</li>
+ * connections remotely. The restart needs the permission to restart JMRI
+ * remotely.</li>
  * </ul>
  * </dd>
  * <dt>5.5.0 (JMRI 5.19.1)</dt>

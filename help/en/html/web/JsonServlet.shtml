@@ -416,10 +416,10 @@ code {
 				<li><code>{"list":"connectionType"}</code> gives the class name and the
 					manufacturer of each connection type. Add <code>"data":{"mfg":"Digitrax"}</code>
 					(over HTTP <code>?mfg="Digitrax"</code>) to list only the types of one
-					manufacturer, with their names. This list needs the permission below, because it
+					manufacturer, with their names. This list needs the permission to configure connections, because it
 					creates objects of the types.</li>
 				<li>A get of one <code>connectionType</code> gives its parameters. This get needs the
-					permission below, because it creates a port adapter of the type. Each parameter
+					permission to configure connections, because it creates a port adapter of the type. Each parameter
 					has a <code>name</code>, a <code>label</code>, a <code>type</code>
 					(<code>text</code>, <code>password</code>, <code>choice</code> or
 					<code>integer</code>), the allowed <code>choices</code>, the default
@@ -431,7 +431,7 @@ code {
 				<li>A put on <code>systemConnection</code> creates a connection, a post changes it
 					and a delete removes it. The values go in <code>"values"</code>, by parameter
 					name. A get of one configured connection with the token of a session that has the
-					permission below also gives its parameters with the current values. The server
+					permission to configure connections also gives its parameters with the current values. The server
 					never sends the value of a password.</li>
 				<li>JMRI saves each change in the active profile, and applies it when JMRI starts
 					again. A new connection name is in use at once. A network connection that reconnects
@@ -449,10 +449,11 @@ code {
 					stop or delay the restart, for example a question about unsaved panels on a
 					computer with a display. The client is not told; it can read
 					<code>hello</code> again after the restart.</li>
-				<li>A put, a post or a delete on <code>systemConnection</code>, and a post on
-					<code>restart</code>, need the permission system to be on and the permission
-					"Configure connections and restart JMRI remotely". By default, no role has this
-					permission. Log in with <code>sessionLogin</code> and send its token as
+				<li>A put, a post or a delete on <code>systemConnection</code> needs the permission
+					system to be on and the permission "Configure connections remotely". A post on
+					<code>restart</code> needs the permission system to be on and the permission
+					"Restart JMRI remotely". By default, only the administrator role has these
+					permissions. Change the default admin password before you use them. Log in with <code>sessionLogin</code> and send its token as
 					<code>"token"</code>. Over HTTP, send the token in the JSON body of a put, post or
 					delete. A GET has no body: add the token as a query parameter with a JSON string
 					value, for example <code>?token="Ab3dE6gH9k"</code>. The token is then in the URL

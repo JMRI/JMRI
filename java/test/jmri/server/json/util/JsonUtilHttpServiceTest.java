@@ -638,12 +638,23 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
      * configuration permission to the session {@value #TOKEN} only.
      */
     private void permitRemoteConfiguration() {
+        permit(jmri.PermissionsSystemAdmin.PERMISSION_REMOTE_CONFIGURATION);
+    }
+
+    /**
+     * Use a permission manager that is enabled and gives the permissions to
+     * the session {@value #TOKEN} only.
+     *
+     * @param permissions the permissions of the session
+     */
+    private void permit(jmri.Permission... permissions) {
         jmri.PermissionManager manager = org.mockito.Mockito.mock(jmri.PermissionManager.class);
         org.mockito.Mockito.when(manager.isEnabled()).thenReturn(true);
         org.mockito.Mockito.when(manager.isRemotelyLoggedIn(TOKEN)).thenReturn(true);
-        org.mockito.Mockito.when(manager.hasAtLeastRemotePermission(TOKEN,
-                jmri.PermissionsSystemAdmin.PERMISSION_REMOTE_CONFIGURATION,
-                jmri.BooleanPermission.BooleanValue.TRUE)).thenReturn(true);
+        for (jmri.Permission permission : permissions) {
+            org.mockito.Mockito.when(manager.hasAtLeastRemotePermission(TOKEN, permission,
+                    jmri.BooleanPermission.BooleanValue.TRUE)).thenReturn(true);
+        }
         InstanceManager.setDefault(jmri.PermissionManager.class, manager);
     }
 
@@ -831,7 +842,6 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
 
     @Test
     public void testPostRestart() throws JsonException {
-        permitRemoteConfiguration();
         jmri.ShutDownManager shutDownManager = org.mockito.Mockito.mock(jmri.ShutDownManager.class);
         // like the real manager, the mock is shutting down after restart()
         java.util.concurrent.atomic.AtomicBoolean shuttingDown = new java.util.concurrent.atomic.AtomicBoolean(false);
@@ -844,6 +854,12 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
         JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.POST, 42);
         ObjectNode data = mapper.createObjectNode().put(JSON.TOKEN, TOKEN);
         validateData(JSON.RESTART, data, false);
+        // the permission to configure connections does not permit a restart
+        permitRemoteConfiguration();
+        JsonException denied = assertThrows(JsonException.class,
+                () -> service.doPost(JSON.RESTART, null, data, request));
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, denied.getCode());
+        permit(jmri.PermissionsSystemAdmin.PERMISSION_REMOTE_RESTART);
         JsonNode result = service.doPost(JSON.RESTART, null, data, request);
         // a second request, before or after the timer, does not restart JMRI again
         service.doPost(JSON.RESTART, null, data, request);
