@@ -1503,19 +1503,18 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
     }
 
     /**
-     * Counts Blocks becoming occupied, so that the order in which two Blocks
-     * became occupied can be told without comparing times.
-     */
-    /**
      * Whether a train can pass along one of this Block's paths as the
      * turnouts lie now. A path names only the turnouts in its own Block, as
      * Layout Editor makes them, so the neighbour's paths back to this Block
      * are checked as well: points in the neighbour set away from this Block
-     * close the way, even though this Block's path names none.
+     * close the way, even though this Block's path names none. The
+     * neighbour's points close it only when they are known to be set away: a
+     * turnout whose state isn't known, or is changing, may be set for this
+     * Block.
      *
      * @param p one of this Block's paths
      * @return true if the path is set, and the neighbour, if it has paths
-     *         back to this Block, has one of them set
+     *         back to this Block, has one of them that may be set
      * @since 5.19.2
      */
     public boolean isPathSet(@Nonnull Path p) {
@@ -1529,7 +1528,7 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
         boolean anyBack = false;
         for (Path back : other.getPaths()) {
             if (back.getBlock() == this) {
-                if (back.checkPathSet()) {
+                if (mayBeSet(back)) {
                     return true;
                 }
                 anyBack = true;
@@ -1539,12 +1538,28 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
     }
 
     /**
+     * @param p a path
+     * @return false if any of its turnouts (or other beans) is known to be in
+     *         another state than the path needs; true otherwise, so a path
+     *         whose turnouts' states aren't known may be set
+     */
+    private static boolean mayBeSet(Path p) {
+        for (BeanSetting s : p.getSettings()) {
+            int state = s.getBean().getState();
+            if (state != NamedBean.UNKNOWN && state != NamedBean.INCONSISTENT && state != s.getSetting()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Whether a train can pass between this Block and another as the
      * turnouts lie now (see {@link #isPathSet(Path)}).
      *
      * @param other another Block
      * @return true if one of this Block's paths to it is set, or, if this
-     *         Block has none, one of its paths back to this Block is
+     *         Block has none, one of its paths back to this Block may be
      * @since 5.19.2
      */
     public boolean isJoinedBySetPath(@Nonnull Block other) {
@@ -1561,13 +1576,17 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
             return false;
         }
         for (Path back : other.getPaths()) {
-            if (back.getBlock() == this && back.checkPathSet()) {
+            if (back.getBlock() == this && mayBeSet(back)) {
                 return true;
             }
         }
         return false;
     }
 
+    /**
+     * Counts Blocks becoming occupied, so that the order in which two Blocks
+     * became occupied can be told without comparing times.
+     */
     private static final AtomicLong OCCUPIED_COUNT = new AtomicLong();
 
     /** The value of {@link #OCCUPIED_COUNT} when this Block last became occupied. */

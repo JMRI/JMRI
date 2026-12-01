@@ -296,6 +296,30 @@ public class BlockTest {
 
     }
 
+    // The neighbour's points, named only on its path back, aren't known yet (as before they are first
+    // moved or reported): they may be set for this Block, so its train is still taken to have entered
+    @Test
+    public void testNeighbourWithPointsNotKnownIsAnEntrant() throws JmriException {
+        SensorManager sm = new InternalSensorManager(InstanceManager.getDefault(InternalSystemConnectionMemo.class));
+        Turnout t = InstanceManager.turnoutManagerInstance().provideTurnout("IT1");
+        assertEquals(Turnout.UNKNOWN, t.getKnownState());
+
+        Block b1 = new Block("SystemName1");
+        Block b2 = new Block("SystemName2");
+        Sensor s1 = sm.provideSensor("IS1");
+        b1.setNamedSensor(InstanceManager.getDefault(NamedBeanHandleManager.class).getNamedBeanHandle("IS1", s1));
+        s1.setState(Sensor.ACTIVE);
+        b1.setValue("b1 contents");
+        b1.addPath(new Path(b2, Path.RIGHT, Path.LEFT, new BeanSetting(t, Turnout.THROWN)));
+        b2.addPath(new Path(b1, Path.RIGHT, Path.LEFT));
+
+        b2.goingActive();
+        assertEquals("b1 contents", b2.getValue(), "may have come from b1");
+        assertTrue(b2.isJoinedBySetPath(b1));
+        t.setCommandedState(Turnout.CLOSED);
+        assertFalse(b2.isJoinedBySetPath(b1), "known to be set away");
+    }
+
     // Two occupied neighbours, but points in one of them are set away from this Block:
     // only the other one's train can have entered. The neighbour's own path to this Block
     // names its points; this Block's path back, as Layout Editor makes it, names none.
