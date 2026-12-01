@@ -208,18 +208,15 @@ final class TrackSnapshot {
             final TrackSegment connect;
             /** A ray's angle in degrees; 0 for a slot. */
             final double angle;
+            /** Its turnout, thrown to line the deck up with it. */
             @CheckForNull
             final Turnout turnout;
-            /** The state of its turnout that lines the deck up with it. */
-            final int turnoutState;
 
-            Track(int index, @CheckForNull TrackSegment connect, double angle, @CheckForNull Turnout turnout,
-                    int turnoutState) {
+            Track(int index, @CheckForNull TrackSegment connect, double angle, @CheckForNull Turnout turnout) {
                 this.index = index;
                 this.connect = connect;
                 this.angle = angle;
                 this.turnout = turnout;
-                this.turnoutState = turnoutState;
             }
         }
 
@@ -235,7 +232,7 @@ final class TrackSnapshot {
             turnoutControlled = t.isTurnoutControlled();
             for (LayoutTurntable.RayTrack r : t.getRayTrackList()) {
                 tracks.put(r.getConnectionIndex(), new Track(r.getConnectionIndex(), r.getConnect(), r.getAngle(),
-                        r.getTurnout(), r.getTurnoutState()));
+                        r.getTurnout()));
             }
         }
 
@@ -245,7 +242,7 @@ final class TrackSnapshot {
             turnoutControlled = t.isTurnoutControlled();
             for (LayoutTraverser.SlotTrack r : t.getSlotList()) {
                 tracks.put(r.getConnectionIndex(), new Track(r.getConnectionIndex(), r.getConnect(), 0.0,
-                        r.getTurnout(), r.getTurnoutState()));
+                        r.getTurnout()));
             }
         }
     }

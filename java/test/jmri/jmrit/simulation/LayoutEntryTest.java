@@ -64,6 +64,10 @@ public class LayoutEntryTest {
     private TrackModels models;
     private int count;
 
+    private static Sensor sensorOf(Block b) {
+        return Objects.requireNonNull(b.getSensor(), b.getDisplayName() + " has a sensor");
+    }
+
     private Block block(String name, double length) {
         LayoutBlock lb = Objects.requireNonNull(
                 InstanceManager.getDefault(LayoutBlockManager.class).createNewLayoutBlock(null, name),
@@ -599,6 +603,16 @@ public class LayoutEntryTest {
      * @return A, B, C and D
      */
     private Block[] turntable() {
+        return turntable(Turnout.THROWN);
+    }
+
+    /**
+     * The same turntable, with each ray turnout's own state setting as given.
+     *
+     * @param rayState the state set for each ray's turnout in the turntable's editor
+     * @return A, B, C and D
+     */
+    private Block[] turntable(int rayState) {
         Block[] b = {block("A", 300), block("B", 300), block("C", 300), block("D", 300)};
         String[] turnouts = {turnout("IT10").getSystemName(), turnout("IT11").getSystemName(),
             turnout("IT12").getSystemName()};
@@ -611,7 +625,7 @@ public class LayoutEntryTest {
             c.addRay(90.0);
             c.setTurnoutControlled(true);
             for (int i = 0; i < 3; i++) {
-                c.setRayTurnout(i, turnouts[i], Turnout.THROWN);
+                c.setRayTurnout(i, turnouts[i], rayState);
             }
             return c;
         });
@@ -627,8 +641,12 @@ public class LayoutEntryTest {
             turnout("IT1" + i).setCommandedState(Turnout.CLOSED);
         }
         copy();
+        this.turntable = tt;
         return b;
     }
+
+    /** The turntable the last {@link #turntable(int)} made. */
+    private LayoutTurntable turntable;
 
     /**
      * Line a turntable or traverser up by its turnouts: the one given thrown, the others closed.
@@ -719,6 +737,36 @@ public class LayoutEntryTest {
         layout.dispose();
     }
 
+    /**
+     * The turntable lines up with a ray when its turnout is thrown, whatever
+     * the state set for that turnout in the turntable's editor (Closed by
+     * default), as the turntable itself and Dispatcher take it.
+     */
+    @Test
+    public void testTrainRunsOntoATurntableWhoseRayTurnoutsAreSetClosed() {
+        Block[] b = turntable(Turnout.CLOSED);
+        ThreadingUtil.runOnGUI(() -> turntable.setPosition(0)); // as clicking ray 0 on the panel does
+        assertEquals(0, (int) ThreadingUtil.runOnGUIwithReturn(() -> turntable.getPosition()),
+                "the turntable takes itself to be lined up with ray 0");
+        SimulatedLayout layout = new SimulatedLayout(true);
+        InMemorySpeedSource throttle = new InMemorySpeedSource();
+        layout.addSpeedSource(throttle);
+        DccLocoAddress loco = new DccLocoAddress(3, false);
+        VirtualTrain t = VirtualTrain.builder("T")
+                .loco(SimulatedLoco.builder(loco).length(100).fullSpeed(126).build())
+                .length(100).build();
+        layout.place(t, b[0], null, 250.0);
+        throttle.setSpeed(loco, 100, SpeedStepMode.NMRA_DCC_128, true, layout.now());
+        layout.runFor(2.0); // 50 mm to the deck, then 150 mm onto it: wholly on the deck
+        throttle.setSpeed(loco, 0, SpeedStepMode.NMRA_DCC_128, true, layout.now());
+        layout.runFor(0.5);
+        SimulationTruth.TrainTruth truth = Objects.requireNonNull(layout.getTruth().getTrain(t), "T placed");
+        assertEquals(List.of(b[3]), truth.getBlocks(), "wholly on the deck");
+        JUnitUtil.waitFor(() -> sensorOf(b[3]).getKnownState() == Sensor.ACTIVE, "the deck shows occupied");
+        JUnitUtil.waitFor(() -> sensorOf(b[0]).getKnownState() == Sensor.INACTIVE, "the ray shows clear");
+        layout.dispose();
+    }
+
     @Test
     public void testTurningTheDeckUnderATrainPartlyOnItDerailsIt() {
         Block[] b = turntable();
@@ -775,8 +823,9 @@ public class LayoutEntryTest {
             c.addSlotPair();
             c.addSlotPair();
             c.setTurnoutControlled(true);
-            c.setSlotTurnout(0, turnouts[0], Turnout.THROWN);
-            c.setSlotTurnout(2, turnouts[1], Turnout.THROWN);
+            // set Closed: a slot lines up when its turnout is thrown, whatever this setting
+            c.setSlotTurnout(0, turnouts[0], Turnout.CLOSED);
+            c.setSlotTurnout(2, turnouts[1], Turnout.CLOSED);
             return c;
         });
         HitPointType[] slots = {HitPointType.TRAVERSER_SLOT_0, HitPointType.TRAVERSER_SLOT_1,

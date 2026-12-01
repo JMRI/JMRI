@@ -235,9 +235,10 @@ final class LayoutEntry extends TrackEntry {
 
     /**
      * Which track a deck is lined up with, from the ray or slot turnouts'
-     * states as last told: exactly one of them must be in the state that lines
-     * the deck up with its track. This repeats what the turntable and
-     * traverser classes work out, on purpose.
+     * states as last told: exactly one of them must be thrown, as the
+     * turntable and traverser classes and Dispatcher take it (the state set
+     * for each turnout in the editor is not used for this). This repeats what
+     * the turntable and traverser classes work out, on purpose.
      *
      * @param snap the snapshot, which holds the turnouts' states
      * @param d    the deck
@@ -250,7 +251,7 @@ final class LayoutEntry extends TrackEntry {
         }
         int found = -1;
         for (TrackSnapshot.Deck.Track t : d.tracks.values()) {
-            if (t.turnout != null && snap.state(t.turnout) == t.turnoutState) {
+            if (t.turnout != null && snap.state(t.turnout) == Turnout.THROWN) {
                 int at = d.traverser ? t.index / 2 : t.index;
                 if (found >= 0 && found != at) {
                     return -1; // lined up with two: moving, or wrongly set
