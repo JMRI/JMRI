@@ -924,6 +924,18 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         return confidenceReason;
     }
 
+    /**
+     * Keep the end that led before the train was taken to have entered a
+     * Block behind it: its rear seen again, not a reversal. Called by the
+     * {@link TrainRecordWatcher}.
+     *
+     * @param leading the end that led
+     */
+    @InvokeOnLayoutThread
+    void keepLeadingEnd(@Nonnull End leading) {
+        setDirection(frontKnown, leading);
+    }
+
     private void setDirection(boolean frontKnown, End leading) {
         if (frontKnown == this.frontKnown && leading == leadingEnd) {
             return;

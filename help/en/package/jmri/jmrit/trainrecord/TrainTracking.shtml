@@ -80,7 +80,14 @@
       or the one after it, is the only one shown occupied with no train to explain it, the train
       is taken to have gone into that Block, and the warning ends. Where an empty Block lies
       between, its detector didn't see the train pass (a dead spot, or a faulty detector), and
-      the train's <strong>Why?</strong> says so.</p>
+      the train's <strong>Why?</strong> says so. The same holds when the train's Block empties
+      first and the Block after the empty one becomes occupied later, as with a short train. A
+      train kept in a Block that emptied is not taken to be seen again there if another train,
+      told to move, could have come in.</p>
+
+      <p>A Block behind a train, not told to change direction, that shows occupied again just
+      after the train's rear left it is taken as the rear seen again, not as the train
+      reversing, so the train's direction is still known.</p>
 
       <p>A train shorter than a Block can't be on both sides of it. So when a Block in the middle
       of a train empties and the train is shorter than that Block, the train has left every
