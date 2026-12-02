@@ -22,6 +22,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
       DAILY_CAP: 20
+      MAX_FAILURES: 2
     steps:
     - name: Dispatch builds for changed branches
       run: |
@@ -34,13 +35,28 @@ jobs:
         titles=$(gh run list -R "$REPO" --workflow installers.yml --limit 200 \
           --json displayTitle,status,conclusion \
           --jq '.[] | select(.status != "completed" or .conclusion == "success") | .displayTitle')
+        # titles of failed runs, so a commit that keeps failing stops being retried
+        failed=$(gh run list -R "$REPO" --workflow installers.yml --limit 200 \
+          --json displayTitle,conclusion \
+          --jq '.[] | select(.conclusion == "failure") | .displayTitle')
         # master first, then pre-release branches
         url="https://github.com/$REPO"
+        tags=$(git ls-remote --tags "$url" 'v*' | awk '{print $2}')
         { git ls-remote --heads "$url" master; git ls-remote --heads "$url" 'pre-release-*'; } \
           | while read -r sha ref; do
           branch=${ref#refs/heads/}
+          # pre-release-X is done once vX is tagged, and old ones can't build anyway
+          if [[ "$branch" == pre-release-* ]] && grep -qxF "refs/tags/v${branch#pre-release-}" <<< "$tags"; then
+            echo "$branch: v${branch#pre-release-} is already released, skipping"
+            continue
+          fi
           if grep -qF "Installers for $branch at $sha" <<< "$titles"; then
             echo "$branch: $sha already built"
+            continue
+          fi
+          failures=$(grep -cF "Installers for $branch at $sha" <<< "$failed" || true)
+          if [ "$failures" -ge "$MAX_FAILURES" ]; then
+            echo "$branch: $sha failed $failures times, not retrying"
             continue
           fi
           if [ "$budget" -le 0 ]; then

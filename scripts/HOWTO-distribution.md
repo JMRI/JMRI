@@ -434,13 +434,9 @@ If you're developing any additional (post-5.19.1) changes that you want in the J
 
 (Jenkins still works too, as below, until the Jenkins installer jobs are turned off)
 
-If the scheduled development builds stop appearing (no new runs on the [Scheduled Installers page](https://github.com/JMRI/JMRI/actions/workflows/installers-schedule.yml) for a day), someone with write access should:
+Scheduled development builds often start hours late, and some get skipped. If you need one now, click "Run workflow" on the [Scheduled Installers page](https://github.com/JMRI/JMRI/actions/workflows/installers-schedule.yml). Otherwise, they're scheduled for 01:17, 07:17, 13:17 and 19:17 UTC.
 
-- Click the "..." button at the top right of that page and pick "Disable workflow"
-- Click "Enable workflow"
-- Optionally click "Run workflow" to start a check right away; otherwise it runs at the next scheduled time (17 minutes past 1, 7, 13 and 19 UTC)
-
-GitHub runs a schedule as the person who last changed it, so re-enabling it puts it under someone who can still run it.
+The schedule skips a `pre-release-X` branch once the `vX` tag exists, and stops retrying a commit after two failed builds. To build a commit that was given up on, use "Run workflow" on the [Installers page](https://github.com/JMRI/JMRI/actions/workflows/installers.yml).
 
 ## Build Files with Jenkins
 
