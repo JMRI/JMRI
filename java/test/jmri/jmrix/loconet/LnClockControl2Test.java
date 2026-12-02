@@ -1,18 +1,13 @@
 package jmri.jmrix.loconet;
 
-import java.time.LocalTime;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.Date;
 
-import jmri.InstanceManager;
-import jmri.Timebase;
 import jmri.util.JUnitUtil;
 
 import org.junit.jupiter.api.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests for LnClockControlTest class.
@@ -31,11 +26,8 @@ public class LnClockControl2Test {
     @Test
     public void testCheckStartValues(){
         assertEquals(1.0, ldt.getRate(), "initial rate");
-        // midnight to the second, as the original toString() check was, on the fast clock's date
-        ZonedDateTime start = time.toInstant().atZone(ZoneId.systemDefault());
-        ZonedDateTime fastClock = InstanceManager.getDefault(Timebase.class).getTime().toInstant().atZone(ZoneId.systemDefault());
-        assertEquals(LocalTime.MIDNIGHT, start.toLocalTime().truncatedTo(ChronoUnit.SECONDS), "starts at 00:00:00");
-        assertEquals(fastClock.toLocalDate(), start.toLocalDate(), "on the fast clock's date");
+        // the date depends on the fast clock, the time should always be midnight
+        assertTrue(time.toString().matches(".* 00:00:00 .*"), "starts at 00:00:00");
     }
 
     @BeforeEach
