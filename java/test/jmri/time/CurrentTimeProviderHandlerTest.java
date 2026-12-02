@@ -9,15 +9,15 @@ import org.junit.jupiter.api.*;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
- * Tests for the MainTimeProviderHandler class.
+ * Tests for the CurrentTimeProviderHandler class.
  * @author Daniel Bergqvist (C) 2025
  */
-public class MainTimeProviderHandlerTest {
+public class CurrentTimeProviderHandlerTest {
 
     @Test
     public void testCheckStartValues(){
         assertNotNull(InstanceManager.getDefault(TimeProviderManager.class)
-                .getMainTimeProviderHandler());
+                .getCurrentTimeProviderHandler());
 //        assertEquals(1.0, idt.getRate().getRate(), "initial rate");
 //        assertFalse(idt.isRunning(), "initial running");
     }

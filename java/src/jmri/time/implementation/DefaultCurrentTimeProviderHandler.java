@@ -6,15 +6,15 @@ import java.beans.PropertyChangeListener;
 import javax.swing.event.SwingPropertyChangeSupport;
 
 import jmri.time.TimeProvider;
-import jmri.time.MainTimeProviderHandler;
+import jmri.time.CurrentTimeProviderHandler;
 
 /**
- * Default main time provider handler.
+ * Default current time provider handler.
  *
  * @author Daniel Bergqvist (C) 2025
  */
-public class DefaultMainTimeProviderHandler
-        implements MainTimeProviderHandler, PropertyChangeListener {
+public class DefaultCurrentTimeProviderHandler
+        implements CurrentTimeProviderHandler, PropertyChangeListener {
 
     private final SwingPropertyChangeSupport propertyChangeSupport = new SwingPropertyChangeSupport(this);
 

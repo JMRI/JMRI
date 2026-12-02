@@ -1,8 +1,8 @@
 package jmri.jmrix.internal;
 
-import jmri.time.implementation.DefaultMainTimeProviderHandler;
+import jmri.time.implementation.DefaultCurrentTimeProviderHandler;
 import jmri.managers.AbstractTimeProviderManager;
-import jmri.time.MainTimeProviderHandler;
+import jmri.time.CurrentTimeProviderHandler;
 
 /**
  * Implement a time provider manager for "Internal" time providers.
@@ -11,14 +11,14 @@ import jmri.time.MainTimeProviderHandler;
  */
 public class InternalTimeProviderManager extends AbstractTimeProviderManager {
 
-    private final MainTimeProviderHandler _mainClockHandler = new DefaultMainTimeProviderHandler();
+    private final CurrentTimeProviderHandler _mainClockHandler = new DefaultCurrentTimeProviderHandler();
 
     public InternalTimeProviderManager(InternalSystemConnectionMemo memo) {
         super(memo);
     }
 
     @Override
-    public MainTimeProviderHandler getMainTimeProviderHandler() {
+    public CurrentTimeProviderHandler getCurrentTimeProviderHandler() {
         return _mainClockHandler;
     }
 

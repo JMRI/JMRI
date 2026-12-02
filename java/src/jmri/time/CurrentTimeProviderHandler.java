@@ -5,9 +5,9 @@ import java.beans.PropertyChangeListener;
 import javax.annotation.Nonnull;
 
 /**
- * Handle the main time provider in JMRI.
+ * Handle the current time provider in JMRI.
  *
- * The main time provider is the time provider that is currently shown by JMRI
+ * The current time provider is the time provider that is currently shown by JMRI
  * unless a specific time provider is configured to use another time provider. The
  * benefit with this interface is that it allows the user to quickly switch
  * between different time provider, for example a fast time provider and the
@@ -15,7 +15,7 @@ import javax.annotation.Nonnull;
  *
  * @author Daniel Bergqvist (C) 2025
  */
-public interface MainTimeProviderHandler {
+public interface CurrentTimeProviderHandler {
 
     /**
      * Get the current time provider.

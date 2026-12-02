@@ -56,7 +56,7 @@ public class AnalogClock2DisplayTest extends PositionableJComponentTest {
 
     // the computer clock can't change its rate or stop
     private void useComputerClock() {
-        InstanceManager.getDefault(TimeProviderManager.class).getMainTimeProviderHandler().setUsePrimaryTimeProvider(false);
+        InstanceManager.getDefault(TimeProviderManager.class).getCurrentTimeProviderHandler().setUsePrimaryTimeProvider(false);
     }
 
     private void clickAndCloseErrorDialog(JMenuItem item) {

@@ -5,7 +5,7 @@ import jmri.time.TimeProvider;
 import javax.annotation.Nonnull;
 
 import jmri.*;
-import jmri.time.MainTimeProviderHandler;
+import jmri.time.CurrentTimeProviderHandler;
 import jmri.time.TimeProviderManager;
 import jmri.time.implementation.InternalDateTime;
 import jmri.time.implementation.SystemDateTime;
@@ -29,7 +29,7 @@ public class ProxyTimeProviderManager extends AbstractProxyManager<TimeProvider>
         register(internalTimeProvider);
         TimeProvider systemClock = new SystemDateTime(makeSystemName("SystemClock")).init();
         register(systemClock);
-        MainTimeProviderHandler mtph = getMainTimeProviderHandler();
+        CurrentTimeProviderHandler mtph = getCurrentTimeProviderHandler();
         mtph.setPrimaryTimeProvider(internalTimeProvider);
         mtph.setSecondaryTimeProvider(systemClock);
         mtph.setUsePrimaryTimeProvider(true);
@@ -79,13 +79,13 @@ public class ProxyTimeProviderManager extends AbstractProxyManager<TimeProvider>
     }
 
     @Override
-    public MainTimeProviderHandler getMainTimeProviderHandler() {
-        return makeInternalManager().getMainTimeProviderHandler();
+    public CurrentTimeProviderHandler getCurrentTimeProviderHandler() {
+        return makeInternalManager().getCurrentTimeProviderHandler();
     }
 
     @Override
     public final TimeProvider getCurrentTimeProvider() {
-        return getMainTimeProviderHandler().getCurrentTimeProvider();
+        return getCurrentTimeProviderHandler().getCurrentTimeProvider();
     }
 
     // initialize logging

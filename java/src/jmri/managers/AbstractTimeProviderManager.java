@@ -43,7 +43,7 @@ public abstract class AbstractTimeProviderManager extends AbstractManager<TimePr
     @Override
     public final TimeProvider getCurrentTimeProvider() {
         return InstanceManager.getDefault(TimeProviderManager.class)
-                .getMainTimeProviderHandler().getCurrentTimeProvider();
+                .getCurrentTimeProviderHandler().getCurrentTimeProvider();
     }
 
     @Override
