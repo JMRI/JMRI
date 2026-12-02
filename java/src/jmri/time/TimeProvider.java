@@ -67,4 +67,16 @@ public interface TimeProvider extends NamedBean {
     @InvokeOnGuiThread
     boolean isRunning();
 
+    /**
+     * Can this time provider be the current time provider right now?
+     * A time provider that can't, for example one that only follows another
+     * time provider or one that hasn't received a valid time yet, is refused
+     * by {@link CurrentTimeProviderHandler#setCurrentTimeProvider(TimeProvider)}.
+     * @return true if it can be the current time provider, false otherwise
+     */
+    @InvokeOnGuiThread
+    default boolean canBeCurrent() {
+        return true;
+    }
+
 }
