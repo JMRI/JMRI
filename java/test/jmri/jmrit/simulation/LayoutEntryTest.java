@@ -767,6 +767,34 @@ public class LayoutEntryTest {
         layout.dispose();
     }
 
+    /**
+     * A train backs off a ray with no ray straight across from it onto the
+     * deck. Backing, its rear leads: the deck behind it must be followed from
+     * its far end, where there is no track.
+     */
+    @Test
+    public void testTrainBacksOntoTheDeckFromARayWithNoRayAcross() {
+        Block[] b = turntable(); // ray 2, at 90 degrees to C, has nothing at 270
+        lineUp("IT12", "IT10", "IT11", "IT12");
+        SimulatedLayout layout = new SimulatedLayout(true);
+        InMemorySpeedSource throttle = new InMemorySpeedSource();
+        layout.addSpeedSource(throttle);
+        DccLocoAddress loco = new DccLocoAddress(3, false);
+        VirtualTrain t = VirtualTrain.builder("T")
+                .loco(SimulatedLoco.builder(loco).length(100).fullSpeed(126).build())
+                .length(100).build();
+        layout.place(t, b[2], b[3], 150.0); // facing the bumper, rear 50 mm from the pit
+        throttle.setSpeed(loco, 100, SpeedStepMode.NMRA_DCC_128, false, layout.now());
+        layout.runFor(2.0); // back 200 mm: wholly on the deck, short of its far end
+        throttle.setSpeed(loco, 0, SpeedStepMode.NMRA_DCC_128, false, layout.now());
+        layout.runFor(0.5);
+        SimulationTruth.TrainTruth truth = Objects.requireNonNull(layout.getTruth().getTrain(t), "T placed");
+        assertEquals(List.of(b[3]), truth.getBlocks(), "wholly on the deck");
+        JUnitUtil.waitFor(() -> sensorOf(b[3]).getKnownState() == Sensor.ACTIVE, "the deck shows occupied");
+        JUnitUtil.waitFor(() -> sensorOf(b[2]).getKnownState() == Sensor.INACTIVE, "the ray shows clear");
+        layout.dispose();
+    }
+
     @Test
     public void testTurningTheDeckUnderATrainPartlyOnItDerailsIt() {
         Block[] b = turntable();

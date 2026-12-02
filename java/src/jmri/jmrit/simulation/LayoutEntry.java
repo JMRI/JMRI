@@ -127,7 +127,9 @@ final class LayoutEntry extends TrackEntry {
      * @param models the track models
      * @param deck   the turntable or traverser
      * @param track  the connection index of the ray or slot the deck's rear
-     *               end faces, or -1 for none
+     *               end faces, or -1 for none; for a traverser, the index of
+     *               the slot on that side of the lane, which gives the side
+     *               even where there is no slot
      * @return the entry
      */
     static LayoutEntry aboard(TrackModels models, LayoutTrack deck, int track) {
@@ -868,7 +870,15 @@ final class LayoutEntry extends TrackEntry {
         LayoutRoute route = new LayoutRoute(block, steps, new double[0]);
         double length = models.length(block, 0);
         LayoutEntry next = offDeck(snap, exit);
-        LayoutEntry back = (exit < 0) ? null : deck(models, piece, exit);
+        LayoutEntry back;
+        if (exit >= 0) {
+            back = deck(models, piece, exit); // about to run on from the track at the far end
+        } else if (rear >= 0 && (!aboard || linedUp(snap, d) >= 0)) {
+            // no track at the far end: a train there is already on the deck, its rear facing nothing
+            back = aboard(models, piece, d.traverser ? rear ^ 1 : -1);
+        } else {
+            back = null; // lined up with nothing: there is no way back on
+        }
         if (next != null && next.blockIn(snap) == block) {
             return blocked(block, steps, models.message("DeckNeedsOwnBlock", piece.getName()));
         }
