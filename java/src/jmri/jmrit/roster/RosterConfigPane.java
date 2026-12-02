@@ -34,6 +34,7 @@ public class RosterConfigPane extends JPanel implements PreferencesPanel {
 
     JLabel filename;
     JTextField owner = new JTextField(20);
+    javax.swing.JCheckBox recordRunningTime = new javax.swing.JCheckBox(Bundle.getMessage("LabelRecordRunningTime"));
     JFileChooser fc;
 
     public RosterConfigPane() {
@@ -116,6 +117,14 @@ public class RosterConfigPane extends JPanel implements PreferencesPanel {
         owner.setText(InstanceManager.getDefault(RosterConfigManager.class).getDefaultOwner());
         p2.add(owner);
         add(p2);
+
+        JPanel p3 = new JPanel();
+        p3.setLayout(new FlowLayout());
+        recordRunningTime.setToolTipText(Bundle.getMessage("ToolTipRecordRunningTime"));
+        recordRunningTime.setSelected(InstanceManager.getDefault(RosterConfigManager.class)
+                .isRecordRunningTime(ProfileManager.getDefault().getActiveProfile()));
+        p3.add(recordRunningTime);
+        add(p3);
     }
     
     private void packTopFrame(){
@@ -178,13 +187,16 @@ public class RosterConfigPane extends JPanel implements PreferencesPanel {
         RosterConfigManager manager = InstanceManager.getDefault(RosterConfigManager.class);
         manager.setDefaultOwner(project, this.getDefaultOwner());
         manager.setDirectory(project, this.getSelectedItem());
+        manager.setRecordRunningTime(project, recordRunningTime.isSelected());
         manager.savePreferences(project);
     }
 
     @Override
     public boolean isDirty() {
         return (this.isFileLocationChanged()
-                || !InstanceManager.getDefault(RosterConfigManager.class).getDefaultOwner().equals(this.getDefaultOwner()));
+                || !InstanceManager.getDefault(RosterConfigManager.class).getDefaultOwner().equals(this.getDefaultOwner())
+                || InstanceManager.getDefault(RosterConfigManager.class)
+                        .isRecordRunningTime(ProfileManager.getDefault().getActiveProfile()) != recordRunningTime.isSelected());
     }
 
     @Override
