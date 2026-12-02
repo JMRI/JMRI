@@ -174,6 +174,7 @@ public class AnalogClock2Display extends PositionableJComponent implements Linki
             try {
                 setRun(!getRun());
             } catch (IllegalStateException ex) {
+                log.warn("Unable to start or stop the clock: {}", ex.getMessage());
                 JmriJOptionPane.showMessageDialog(this, ex.getMessage(),
                         Bundle.getMessage("ErrorTitle"), JmriJOptionPane.ERROR_MESSAGE);
             }

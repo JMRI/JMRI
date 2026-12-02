@@ -334,6 +334,7 @@ public class AnalogClockFrame extends JmriJFrame implements java.beans.PropertyC
             try {
                 clock.setRun(!clock.getRun());
             } catch (IllegalStateException e) {
+                log.warn("Unable to start or stop the clock: {}", e.getMessage());
                 JmriJOptionPane.showMessageDialog(AnalogClockFrame.this, e.getMessage(),
                         Bundle.getMessage("ErrorTitle"), JmriJOptionPane.ERROR_MESSAGE);
             }
@@ -347,5 +348,7 @@ public class AnalogClockFrame extends JmriJFrame implements java.beans.PropertyC
         clock.removePropertyChangeListener(this);
         super.dispose();
     }
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AnalogClockFrame.class);
 
 }

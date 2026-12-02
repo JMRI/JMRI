@@ -189,6 +189,7 @@ public class NixieClockFrame extends JmriJFrame implements java.beans.PropertyCh
             try {
                 clock.setRun(!clock.getRun());
             } catch (IllegalStateException e) {
+                log.warn("Unable to start or stop the clock: {}", e.getMessage());
                 JmriJOptionPane.showMessageDialog(NixieClockFrame.this, e.getMessage(),
                         Bundle.getMessage("ErrorTitle"), JmriJOptionPane.ERROR_MESSAGE);
             }
@@ -202,5 +203,7 @@ public class NixieClockFrame extends JmriJFrame implements java.beans.PropertyCh
         clock.removePropertyChangeListener(this);
         super.dispose();
     }
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(NixieClockFrame.class);
 
 }
