@@ -13,10 +13,9 @@ import java.beans.PropertyChangeListener;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.HashSet;
-import jmri.InstanceManager;
 import jmri.JmriException;
 import jmri.NamedBean;
-import jmri.ReporterManager;
+import jmri.util.ThreadingUtil;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,9 +35,11 @@ public class JsonNamedBeanSocketService<T extends NamedBean, H extends JsonNamed
     protected final ManagerListener managerListener = new ManagerListener();
     private static final Logger log = LoggerFactory.getLogger(JsonNamedBeanSocketService.class);
 
+    // whether the client has asked for the list, so is sent it again when it changes
+    private boolean listening = false;
+
     public JsonNamedBeanSocketService(JsonConnection connection, H service) {
         super(connection, service);
-        service.getManager().addPropertyChangeListener(managerListener);
     }
 
     @Override
@@ -82,12 +83,24 @@ public class JsonNamedBeanSocketService<T extends NamedBean, H extends JsonNamed
     @Override
     public void onList(String type, JsonNode data, JsonRequest request) throws IOException, JmriException, JsonException {
         connection.sendMessage(service.doGetList(type, data, request), request.id);
+        // send the list again when it changes
+        synchronized (this) {
+            if (!listening) {
+                listening = true;
+                service.getManager().addPropertyChangeListener(managerListener);
+            }
+        }
     }
 
     @Override
     public void onClose() {
         beanListeners.values().stream().forEach(listener -> listener.bean.removePropertyChangeListener(listener));
         beanListeners.clear();
+        stopListening();
+    }
+
+    private synchronized void stopListening() {
+        listening = false;
         service.getManager().removePropertyChangeListener(managerListener);
     }
 
@@ -136,28 +149,50 @@ public class JsonNamedBeanSocketService<T extends NamedBean, H extends JsonNamed
         }
     }
 
+    /**
+     * Sends the list again when the manager's list changes.
+     * <p>
+     * The list is sent once for all the changes made in one go on the layout
+     * thread (Swing thread): adding a bean, for example, changes "beans" then
+     * "length", and loading a file adds many beans. A list still waiting to be
+     * sent to a client that is behind is replaced by the newer one.
+     */
     protected class ManagerListener implements PropertyChangeListener {
+
+        private boolean pending = false;
 
         @Override
         public void propertyChange(PropertyChangeEvent evt) {
+            synchronized (this) {
+                if (pending) {
+                    return;
+                }
+                pending = true;
+            }
+            ThreadingUtil.runOnLayoutEventually(this::sendList);
+        }
+
+        private void sendList() {
+            synchronized (this) {
+                pending = false;
+            }
+            // a bean may have been removed: forget its listener
+            removeListenersFromRemovedBeans();
             try {
-                handleChange(evt);
+                handleChange();
             } catch (IOException ex) {
                 // if we get an error, unregister as listener
-                log.debug("deregistering reportersListener due to IOException");
-                InstanceManager.getDefault(ReporterManager.class).removePropertyChangeListener(this);
+                log.debug("deregistering {} manager listener due to IOException", service.getType());
+                stopListening();
             }
         }
 
-        private void handleChange(PropertyChangeEvent evt) throws IOException {
+        private void handleChange() throws IOException {
+            JsonRequest request = new JsonRequest(getLocale(), getVersion(), JSON.GET, 0);
             try {
                 // send the new list
                 connection.sendMessage(service.doGetList(service.getType(),
-                        service.getObjectMapper().createObjectNode(), new JsonRequest(getLocale(), getVersion(), JSON.GET, 0)), 0);
-                //child added or removed, reset listeners
-                if (evt.getPropertyName().equals("length")) { // NOI18N
-                    removeListenersFromRemovedBeans();
-                }
+                        service.getObjectMapper().createObjectNode(), request), request, this);
             } catch (JsonException ex) {
                 log.warn("json error sending {}: {}", service.getType(), ex.getJsonMessage());
                 connection.sendMessage(ex.getJsonMessage(), 0);

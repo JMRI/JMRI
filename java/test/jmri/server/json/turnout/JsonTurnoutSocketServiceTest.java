@@ -119,20 +119,13 @@ public class JsonTurnoutSocketServiceTest {
         message = connection.getMessage();
         assertNotNull( message, "Message is not null");
         assertEquals( manager.getNamedBeanSet().size(), message.size(), "Manager and message have same size");
+        // the list is sent again, on the layout thread (Swing thread), once the change is made
         manager.register(turnout1);
-        JUnitUtil.waitFor(() -> {
-            return manager.getBySystemName("IT1") != null;
-        },"IT1 not null");
-        message = connection.getMessage();
-        assertNotNull( message, "Message is not null");
-        assertEquals( manager.getNamedBeanSet().size(), message.size(), "Manager and message have same size");
+        JUnitUtil.waitFor(() -> connection.getMessage().size() == manager.getNamedBeanSet().size(), "list with IT1 sent");
+        assertEquals( manager.getNamedBeanSet().size(), connection.getMessage().size(), "Manager and message have same size");
         manager.register(turnout2);
-        JUnitUtil.waitFor(() -> {
-            return manager.getBySystemName("IT2") != null;
-        },"match for IT2");
-        message = connection.getMessage();
-        assertNotNull( message, "Message is not null");
-        assertEquals( manager.getNamedBeanSet().size(), message.size(), "Manager and message have same size");
+        JUnitUtil.waitFor(() -> connection.getMessage().size() == manager.getNamedBeanSet().size(), "list with IT2 sent");
+        assertEquals( manager.getNamedBeanSet().size(), connection.getMessage().size(), "Manager and message have same size");
         assertNotNull( turnout2, "Turnout 2 exists");
         assertDoesNotThrow( () ->
             manager.deleteBean(turnout2, TurnoutManager.PROPERTY_DO_DELETE),
@@ -141,11 +134,66 @@ public class JsonTurnoutSocketServiceTest {
         JUnitUtil.waitFor(() -> {
             return manager.getBySystemName("IT2") == null;
         },"no match for IT2");
-        message = connection.getMessage();
-        assertNotNull( message, "Message is not null");
-        assertEquals( manager.getNamedBeanSet().size(), message.size(), "Manager and message have same size");
+        JUnitUtil.waitFor(() -> connection.getMessage().size() == manager.getNamedBeanSet().size(), "list without IT2 sent");
 
         connection.close();
+    }
+
+    @Test
+    public void testNoListUnlessAsked() throws IOException, JmriException, JsonException {
+        JsonMockConnection connection = new JsonMockConnection((DataOutputStream) null);
+        JsonTurnoutSocketService service = new JsonTurnoutSocketService(connection);
+        TurnoutManager manager = InstanceManager.getDefault(TurnoutManager.class);
+        manager.provide("IT1");
+        service.onMessage(JsonTurnout.TURNOUT, connection.getObjectMapper().createObjectNode().put(JSON.NAME, "IT1"),
+                new JsonRequest(locale, JSON.V5, JSON.GET, 42));
+        assertEquals(1, connection.getMessages().size(), "the turnout");
+        manager.provide("IT2");
+        flush();
+        assertEquals(1, connection.getMessages().size(), "no list sent to a client that asked for none");
+        service.onClose();
+    }
+
+    @Test
+    public void testOneListPerChange() throws IOException, JmriException, JsonException {
+        JsonMockConnection connection = new JsonMockConnection((DataOutputStream) null);
+        JsonTurnoutSocketService service = new JsonTurnoutSocketService(connection);
+        TurnoutManager manager = InstanceManager.getDefault(TurnoutManager.class);
+        service.onList(JsonTurnout.TURNOUT, connection.getObjectMapper().createObjectNode(),
+                new JsonRequest(locale, JSON.V5, JSON.GET, 0));
+        assertEquals(1, connection.getMessages().size(), "the list");
+        // as loading a file does: several turnouts added on the layout thread (Swing thread) in one go
+        jmri.util.ThreadingUtil.runOnLayout(() -> {
+            for (int i = 1; i <= 5; i++) {
+                manager.provide("IT" + i);
+            }
+        });
+        flush();
+        assertEquals(2, connection.getMessages().size(), "the list sent once again");
+        assertEquals(manager.getNamedBeanSet().size(), connection.getMessage().size(), "with all the turnouts");
+        service.onClose();
+    }
+
+    @Test
+    public void testNoListAfterSendFails() throws IOException, JmriException, JsonException {
+        JsonMockConnection connection = new JsonMockConnection((DataOutputStream) null);
+        JsonTurnoutSocketService service = new JsonTurnoutSocketService(connection);
+        TurnoutManager manager = InstanceManager.getDefault(TurnoutManager.class);
+        service.onList(JsonTurnout.TURNOUT, connection.getObjectMapper().createObjectNode(),
+                new JsonRequest(locale, JSON.V5, JSON.GET, 0));
+        connection.setThrowIOException(true);
+        manager.provide("IT1");
+        flush();
+        assertEquals(1, connection.getMessages().size(), "the send failed");
+        manager.provide("IT2");
+        flush();
+        assertEquals(1, connection.getMessages().size(), "no more lists sent once a send has failed");
+        service.onClose();
+    }
+
+    // run what is waiting on the layout thread (Swing thread)
+    private static void flush() {
+        jmri.util.ThreadingUtil.runOnLayout(() -> { });
     }
 
     @Test
