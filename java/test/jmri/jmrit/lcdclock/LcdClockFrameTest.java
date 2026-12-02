@@ -73,7 +73,7 @@ public class LcdClockFrameTest extends jmri.util.JmriJFrameTestBase {
 
         ThreadingUtil.runOnGUI( () -> frame.setVisible(true));
         // the computer clock can't stop
-        InstanceManager.getDefault(TimeProviderManager.class).getCurrentTimeProviderHandler().setUsePrimaryTimeProvider(false);
+        JUnitUtil.useComputerTimeProvider();
 
         JFrameOperator jfo = new JFrameOperator( frame);
         Thread dialog = JemmyUtil.createModalDialogOperatorThread(Bundle.getMessage("ErrorTitle"), Bundle.getMessage("ButtonOK"));

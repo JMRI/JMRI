@@ -41,7 +41,7 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
 
     // the computer clock can't change its rate or stop
     private void useComputerClock() {
-        InstanceManager.getDefault(TimeProviderManager.class).getCurrentTimeProviderHandler().setUsePrimaryTimeProvider(false);
+        JUnitUtil.useComputerTimeProvider();
     }
 
     @Test

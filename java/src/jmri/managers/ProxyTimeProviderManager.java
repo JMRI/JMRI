@@ -29,11 +29,7 @@ public class ProxyTimeProviderManager extends AbstractProxyManager<TimeProvider>
         register(internalTimeProvider);
         TimeProvider systemClock = new SystemDateTime(makeSystemName("SystemClock")).init();
         register(systemClock);
-        CurrentTimeProviderHandler mtph = getCurrentTimeProviderHandler();
-        mtph.setPrimaryTimeProvider(internalTimeProvider);
-        mtph.setSecondaryTimeProvider(systemClock);
-        mtph.setUsePrimaryTimeProvider(true);
-//        mtph.setUsePrimaryTimeProvider(false);
+        getCurrentTimeProviderHandler().setCurrentTimeProvider(internalTimeProvider);
     }
 
     @Override

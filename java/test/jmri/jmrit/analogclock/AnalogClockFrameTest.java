@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import jmri.InstanceManager;
-import jmri.time.TimeProviderManager;
 import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
@@ -95,7 +94,7 @@ public class AnalogClockFrameTest extends jmri.util.JmriJFrameTestBase {
 
         ThreadingUtil.runOnGUI( () -> frame.setVisible(true));
         // the computer clock can't stop
-        InstanceManager.getDefault(TimeProviderManager.class).getCurrentTimeProviderHandler().setUsePrimaryTimeProvider(false);
+        JUnitUtil.useComputerTimeProvider();
 
         JFrameOperator jfo = new JFrameOperator( frame);
         Thread dialog = JemmyUtil.createModalDialogOperatorThread(Bundle.getMessage("ErrorTitle"), Bundle.getMessage("ButtonOK"));
