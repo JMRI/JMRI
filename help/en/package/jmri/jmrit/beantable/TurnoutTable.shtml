@@ -98,6 +98,15 @@
           lockout. See <a href="#Turnout_lock_feature">Turnout Lock feature</a> below.
         </dd>
 
+        <dt><strong>Locked By</strong>
+        </dt>
+
+        <dd>
+          What holds the Turnout's lock: a Route, a Signal Mast Logic, Logix, LogixNG, this table,
+          or a script. Hidden until chosen from the column menu. See <a href="#locked_by">Who holds
+          a lock</a> below.
+        </dd>
+
         <dt><strong>Edit</strong>
         </dt>
 
@@ -597,6 +606,17 @@
       position it was last commanded to, or, if it hasn't been commanded, the position it is known
       to be in. This lock doesn't stop cabs or pushbuttons on the layout; the lockouts below do
       that, where the system supports them.
+
+      <h4 id="locked_by">Who holds a lock</h4>
+      Each feature that locks a Turnout holds its own lock: each Route, each Signal Mast Logic
+      pair, all of Logix together, all of LogixNG together, and this table. The Turnout stays
+      locked while any of them holds it, and one releasing its lock leaves the others' in place,
+      so a Route being unlocked no longer unlocks a Turnout a Signal Mast Logic has locked. In the
+      same way, unchecking the Locked box releases only the lock set in this table: if the box
+      stays checked, something else still holds the Turnout. The <strong>Locked By</strong>
+      column, hidden until chosen from the column menu (right-click a column heading), names what
+      holds each Turnout's lock. A cab or pushbutton lockout stays on while any holder that asked
+      for it holds the Turnout.
 
       <h4>Cab Lockout</h4>
       To do the Cab Lockout, JMRI works with the DCC system to prevent people from changing the

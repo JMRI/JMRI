@@ -1423,6 +1423,17 @@ public class DefaultSignalMastLogic extends AbstractNamedBean implements SignalM
         boolean reportedActive = false; // active state last reported by checkStates
         boolean destMastInit = false;
 
+        /**
+         * Names this logic, as the holder of the turnouts it locks.
+         *
+         * @return the source and destination masts
+         */
+        @Override
+        public String toString() {
+            return Bundle.getMessage("LockHolderSignalMastLogic", source.getDisplayName(),
+                    destinationSignalMast == null ? "?" : destinationSignalMast.getDisplayName());
+        }
+
         float minimumBlockSpeed = 0.0f;
 
         boolean useLayoutEditor = false;
@@ -2861,12 +2872,12 @@ public class DefaultSignalMastLogic extends AbstractNamedBean implements SignalM
             }
 
             userSetTurnouts.stream().map(nbh -> (Turnout) nbh.getBean()).forEachOrdered(key -> {
-                key.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
+                key.setLocked(this, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
             });
             Enumeration<Turnout> keys = autoTurnouts.keys();
             while (keys.hasMoreElements()) {
                 Turnout key = keys.nextElement();
-                key.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
+                key.setLocked(this, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
             }
         }
 
@@ -2880,11 +2891,11 @@ public class DefaultSignalMastLogic extends AbstractNamedBean implements SignalM
             Enumeration<Turnout> keys = autoTurnouts.keys();
             while (keys.hasMoreElements()) {
                 Turnout key = keys.nextElement();
-                key.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+                key.setLocked(this, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
             }
 
             userSetTurnouts.stream().map(nbh -> (Turnout) nbh.getBean()).forEachOrdered(key ->
-                key.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false));
+                key.setLocked(this, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false));
         }
 
         protected void calculateSpeed() {

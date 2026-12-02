@@ -349,6 +349,27 @@ public abstract class AbstractTurnoutTestBase {
     }
 
     @Test
+    public void testSetLockedForAHolderReleasesOnlyItsOwnLock() {
+        t.setCommandedState(Turnout.CLOSED);
+        t.setLocked("holder A", Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
+        t.setLocked("holder B", Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
+        assertEquals( java.util.List.of("holder A", "holder B"), new java.util.ArrayList<>(t.getLockHolders()),
+            "each holder locks for itself");
+
+        t.setLocked("holder A", Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        assertTrue( t.isLocked(), "still locked by B");
+        t.setCommandedState(Turnout.THROWN);
+        assertEquals( Turnout.CLOSED, t.getCommandedState(), "throw refused while B holds");
+        jmri.util.JUnitAppender.assertWarnMessageStartsWith("Turnout " + t.getDisplayName() + " not set");
+
+        t.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        assertTrue( t.isLocked(), "setLocked without a holder doesn't release B");
+
+        t.setLocked("holder B", Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        assertFalse( t.isLocked(), "unlocked once B releases");
+    }
+
+    @Test
     public void testLockOnlyClosedOrThrown() {
         Assertions.assertThrows( IllegalArgumentException.class, () -> t.lock("holder A", Turnout.UNKNOWN));
         assertTrue( t.getLockHolders().isEmpty(), "nothing locked");

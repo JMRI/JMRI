@@ -46,7 +46,7 @@ public class TurnoutTableDataModelTest extends jmri.jmrit.beantable.AbstractBean
     
     @Override
     public int getModelColumnCount(){
-        return 20;
+        return 21;
     }
     
     @Test
@@ -109,6 +109,37 @@ public class TurnoutTableDataModelTest extends jmri.jmrit.beantable.AbstractBean
         InstanceManager.getDefault(GuiLafPreferencesManager.class).setGraphicTableState(true);
         // the model reads the preference in its constructor, so create a fresh one
         return new TurnoutTableDataModel();
+    }
+
+    @Test
+    public void testLockedByNamesEachHolderAndTheTableReleasesOnlyItsOwn() {
+        Turnout turnout = InstanceManager.getDefault(TurnoutManager.class).provideTurnout("IT8");
+        turnout.setCommandedState(Turnout.CLOSED);
+        jmri.Route route = new jmri.implementation.DefaultRoute("IO8", "Up Main");
+        turnout.lock(route, Turnout.CLOSED);
+        TurnoutTableDataModel model = new TurnoutTableDataModel();
+        int row = -1;
+        for (int i = 0; i < model.getRowCount(); i++) {
+            if (turnout == model.getValueAt(i, TurnoutTableDataModel.SYSNAMECOL)) {
+                row = i;
+            }
+        }
+        assertTrue("row found", row >= 0);
+        assertEquals("Locked By", model.getColumnName(TurnoutTableDataModel.LOCKEDBYCOL));
+        Assert.assertFalse("not editable", model.isCellEditable(row, TurnoutTableDataModel.LOCKEDBYCOL));
+        assertEquals("Route Up Main", model.getValueAt(row, TurnoutTableDataModel.LOCKEDBYCOL));
+
+        model.setValueAt(Boolean.TRUE, row, TurnoutTableDataModel.LOCKCOL);
+        assertEquals("Route Up Main, Turnout Table", model.getValueAt(row, TurnoutTableDataModel.LOCKEDBYCOL));
+
+        model.setValueAt(Boolean.FALSE, row, TurnoutTableDataModel.LOCKCOL);
+        assertEquals("the table releases only its own lock", "Route Up Main",
+                model.getValueAt(row, TurnoutTableDataModel.LOCKEDBYCOL));
+        assertEquals(Boolean.TRUE, model.getValueAt(row, TurnoutTableDataModel.LOCKCOL));
+
+        turnout.unlock(route);
+        assertEquals("", model.getValueAt(row, TurnoutTableDataModel.LOCKEDBYCOL));
+        model.dispose();
     }
 
     @Test

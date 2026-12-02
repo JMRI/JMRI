@@ -77,6 +77,42 @@ public class NceTurnoutTest extends AbstractTurnoutTestBase {
         Assert.assertTrue( t1.canLock(Turnout.CABLOCKOUT | Turnout.PUSHBUTTONLOCKOUT));
     }
 
+    @Test
+    public void testHardwareLockoutStaysWhileAnyHolderAsks() {
+        // with MONITORING feedback an NCE turnout has a cab lockout
+        t.setFeedbackMode(Turnout.MONITORING);
+        t.setCommandedState(Turnout.CLOSED);
+        Assert.assertTrue("cab lockout possible", t.canLock(Turnout.CABLOCKOUT));
+
+        t.setLocked("holder A", Turnout.CABLOCKOUT, true);
+        t.setLocked("holder B", Turnout.CABLOCKOUT, true);
+        t.setLocked("holder A", Turnout.CABLOCKOUT, false);
+        Assert.assertTrue("cab lockout kept for B", t.getLocked(Turnout.CABLOCKOUT));
+
+        t.setLocked(Turnout.CABLOCKOUT, false);
+        Assert.assertTrue("setLocked without a holder doesn't release B's lockout",
+                t.getLocked(Turnout.CABLOCKOUT));
+
+        t.unlock("holder B");
+        Assert.assertFalse("unlocking B releases its lockout too", t.getLocked(Turnout.CABLOCKOUT));
+        Assert.assertFalse("not locked", t.isLocked());
+    }
+
+    @Test
+    public void testCabLockoutAsBeforeHolders() {
+        t.setFeedbackMode(Turnout.MONITORING);
+        t.setLocked(Turnout.CABLOCKOUT, true);
+        Assert.assertTrue("cab lockout on", t.getLocked(Turnout.CABLOCKOUT));
+        t.setLocked(Turnout.CABLOCKOUT, false);
+        Assert.assertFalse("cab lockout off", t.getLocked(Turnout.CABLOCKOUT));
+
+        t.setLocked("holder A", Turnout.CABLOCKOUT, true);
+        t.setFeedbackMode(Turnout.DIRECT);
+        Assert.assertFalse("a change of feedback mode releases the cab lockout", t.getLocked(Turnout.CABLOCKOUT));
+        t.setFeedbackMode(Turnout.MONITORING);
+        Assert.assertFalse("and it stays released", t.getLocked(Turnout.CABLOCKOUT));
+    }
+
     @Override
     public void checkThrownMsgSent() {
         Assert.assertTrue("message sent", tcis.outbound.size() > 0);
