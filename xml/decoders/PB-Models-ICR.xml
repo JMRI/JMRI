@@ -1,0 +1,1390 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?>
+<!-- Copyright (C) JMRI 2001, 2005, 2007, 2-009, 2010 All rights reserved -->
+<!--                                                                        -->
+<!-- JMRI is free software; you can redistribute it and/or modify it under  -->
+<!-- the terms of version 2 of the GNU General Public License as published  -->
+<!-- by the Free Software Foundation. See the "COPYING" file for a copy     -->
+<!-- of this license.                                                       -->
+<!--                                                                        -->
+<!-- JMRI is distributed in the hope that it will be useful, but WITHOUT    -->
+<!-- ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or  -->
+<!-- FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License  -->
+<!-- for more details.                                                      -->
+<decoder-config xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
+
+  <version author="Ronald Kuhn" version="1.0" lastUpdated="2026/11/19"/>
+  <!-- This decoder configuration file is based on various existing DecoderPro configuration files. -->
+  <!-- The manufacturer-specific settings were taken from the manual from PB Models -->
+  <!-- The file was created with the aid of AI, particularly in the design of the tables and the translations. -->
+
+  <decoder>
+    <family name="Carriages" mfg="PB Models">
+      <model model="ICR carriages" lowVersionID="10" highVersionID="10"/>
+    </family>
+
+  <programming direct="yes" paged="no" register="no" ops="yes"/>
+
+   <variables>
+
+      <xi:include href="http://jmri.org/xml/decoders/nmra/shortAndLongAddress.xml"/>
+      <xi:include href="http://jmri.org/xml/decoders/nmra/mfgVersionId.xml"/>
+      <xi:include href="http://jmri.org/xml/decoders/nmra/consistAddrDirection.xml"/>
+      <xi:include href="http://jmri.org/xml/decoders/nmra/cv29direction.xml"/>
+      <xi:include href="http://jmri.org/xml/decoders/nmra/cv29speedSteps.xml"/>
+      <xi:include href="http://jmri.org/xml/decoders/nmra/cv29analog.xml"/>
+
+
+      <variable CV="108" item="Dimmer Value" default="12">
+        <decVal min="0" max="15"/>
+        <label>Dimmer Value</label>
+        <label xml:lang="de">Dimmwert</label>
+        <label xml:lang="nl">Dimmerwaarde</label>
+        <label xml:lang="cs">Hodnota stmívače</label>
+        <label xml:lang="pl">Wartość ściemniacza</label>
+        <label xml:lang="hu">Fényerő-szabályozási érték</label>
+        <label xml:lang="fr">Valeur du variateur</label>
+        <label xml:lang="es">Valor del atenuador</label>
+        <label xml:lang="it">Valore del dimmer</label>
+        <tooltip>Value subtracted from CV113–115 when the dimmer function is activated by function mapping.</tooltip>
+        <tooltip xml:lang="de">Wert, der von CV113–115 abgezogen wird, wenn die Dimmerfunktion per Funktionsmapping aktiviert ist.</tooltip>
+        <tooltip xml:lang="nl">Waarde die van CV113–115 wordt afgetrokken wanneer de dimmerfunctie via functiemapping wordt geactiveerd.</tooltip>
+        <tooltip xml:lang="cs">Hodnota odečítaná od CV113–115 při aktivaci stmívače pomocí mapování funkcí.</tooltip>
+        <tooltip xml:lang="pl">Wartość odejmowana od CV113–115 po aktywacji ściemniacza przez mapowanie funkcji.</tooltip>
+        <tooltip xml:lang="hu">A CV113–115 értékeiből levont érték, amikor a fényerő-szabályozást a funkcióleképezés aktiválja.</tooltip>
+        <tooltip xml:lang="fr">Valeur soustraite de CV113–115 lorsque le variateur est activé par le mappage des fonctions.</tooltip>
+        <tooltip xml:lang="es">Valor que se resta de CV113–115 cuando el atenuador se activa mediante el mapeo de funciones.</tooltip>
+        <tooltip xml:lang="it">Valore sottratto da CV113–115 quando il dimmer viene attivato tramite la mappatura delle funzioni.</tooltip>
+      </variable>
+      <variable CV="111" item="Fade Speed" default="10">
+        <decVal min="1" max="255"/>
+        <label>Fade Speed</label>
+        <label xml:lang="de">Fade-Geschwindigkeit</label>
+        <label xml:lang="nl">Fade-snelheid</label>
+        <label xml:lang="cs">Rychlost plynulého přechodu</label>
+        <label xml:lang="pl">Prędkość płynnego rozjaśniania</label>
+        <label xml:lang="hu">Fokozatos átmenet sebessége</label>
+        <label xml:lang="fr">Vitesse du fondu</label>
+        <label xml:lang="es">Velocidad de fundido</label>
+        <label xml:lang="it">Velocità del fade</label>
+        <tooltip>Speed at which outputs configured for fade in-/out.</tooltip>
+        <tooltip xml:lang="de">Geschwindigkeit, mit der für Fade konfigurierte Ausgänge ein- und ausblenden.</tooltip>
+        <tooltip xml:lang="nl">Snelheid waarmee voor fade geconfigureerde uitgangen in- en uitfaden.</tooltip>
+        <tooltip xml:lang="cs">Rychlost, jakou se výstupy nastavené pro plynulý přechod rozsvěcují a zhasínají.</tooltip>
+        <tooltip xml:lang="pl">Prędkość, z jaką wyjścia skonfigurowane do płynnego przejścia rozjaśniają się i wygaszają.</tooltip>
+        <tooltip xml:lang="hu">A fade funkcióra beállított kimenetek be- és kifakulásának sebessége.</tooltip>
+        <tooltip xml:lang="fr">Vitesse à laquelle les sorties configurées pour le fondu s’allument et s’éteignent progressivement.</tooltip>
+        <tooltip xml:lang="es">Velocidad con la que las salidas configuradas para fundido se encienden y apagan progresivamente.</tooltip>
+        <tooltip xml:lang="it">Velocità con cui le uscite configurate per il fade si accendono e si spengono gradualmente.</tooltip>
+      </variable>
+      <variable CV="112" item="Blink Speed" default="128">
+        <decVal min="1" max="255"/>
+        <label>Blink Speed</label>
+        <label xml:lang="de">Blinkgeschwindigkeit</label>
+        <label xml:lang="nl">Knippersnelheid</label>
+        <label xml:lang="cs">Rychlost blikání</label>
+        <label xml:lang="pl">Prędkość migania</label>
+        <label xml:lang="hu">Villogási sebesség</label>
+        <label xml:lang="fr">Vitesse de clignotement</label>
+        <label xml:lang="es">Velocidad de parpadeo</label>
+        <label xml:lang="it">Velocità di lampeggio</label>
+        <tooltip>Speed of outputs configured for blinking.</tooltip>
+        <tooltip xml:lang="de">Geschwindigkeit der für Blinken konfigurierten Ausgänge.</tooltip>
+        <tooltip xml:lang="nl">Snelheid van uitgangen die voor knipperen zijn geconfigureerd.</tooltip>
+        <tooltip xml:lang="cs">Rychlost výstupů nastavených pro blikání.</tooltip>
+        <tooltip xml:lang="pl">Prędkość wyjść skonfigurowanych do migania.</tooltip>
+        <tooltip xml:lang="hu">A villogásra beállított kimenetek sebessége.</tooltip>
+        <tooltip xml:lang="fr">Vitesse des sorties configurées pour clignoter.</tooltip>
+        <tooltip xml:lang="es">Velocidad de las salidas configuradas para parpadear.</tooltip>
+        <tooltip xml:lang="it">Velocità delle uscite configurate per il lampeggio.</tooltip>
+      </variable>
+
+
+      <variable CV="113" item="Tail Lights Front Intensity" mask="XXXXVVVV">
+        <decVal min="0" max="15"/>
+        <label>Light Intensity / Dimmer</label>
+        <label xml:lang="de">Lichtintensität / Dimmer</label>
+        <label xml:lang="nl">Lichtintensiteit / dimmer</label>
+        <label xml:lang="cs">Intenzita světla / stmívač</label>
+        <label xml:lang="pl">Intensywność światła / ściemniacz</label>
+        <label xml:lang="hu">Fényerő / fényerő-szabályozó</label>
+        <label xml:lang="fr">Intensité lumineuse / variateur</label>
+        <label xml:lang="es">Intensidad de luz / atenuador</label>
+        <label xml:lang="it">Intensità luminosa / dimmer</label>
+        <tooltip>0 = fully dimmed, 15 = maximum light intensity.</tooltip>
+        <tooltip xml:lang="de">0 = vollständig gedimmt, 15 = maximale Lichtstärke.</tooltip>
+        <tooltip xml:lang="nl">0 = volledig gedimd, 15 = maximale lichtsterkte.</tooltip>
+        <tooltip xml:lang="cs">0 = zcela ztlumeno, 15 = maximální intenzita světla.</tooltip>
+        <tooltip xml:lang="pl">0 = całkowicie ściemnione, 15 = maksymalna jasność.</tooltip>
+        <tooltip xml:lang="hu">0 = teljesen elhalványítva, 15 = maximális fényerő.</tooltip>
+        <tooltip xml:lang="fr">0 = totalement atténué, 15 = intensité lumineuse maximale.</tooltip>
+        <tooltip xml:lang="es">0 = totalmente atenuado, 15 = máxima intensidad luminosa.</tooltip>
+        <tooltip xml:lang="it">0 = completamente attenuato, 15 = massima intensità luminosa.</tooltip>
+      </variable>
+      <variable CV="113" item="Tail Lights Front Slow On Off" mask="XXXVXXXX">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Slow On / Off</label>
+        <label xml:lang="de">Langsames Ein- / Ausschalten</label>
+        <label xml:lang="nl">Langzaam in- / uitschakelen</label>
+        <label xml:lang="cs">Pomalé zapnutí / vypnutí</label>
+        <label xml:lang="pl">Powolne włączanie / wyłączanie</label>
+        <label xml:lang="hu">Lassú be-/kikapcsolás</label>
+        <label xml:lang="fr">Allumage / extinction lente</label>
+        <label xml:lang="es">Encendido / apagado lento</label>
+        <label xml:lang="it">Accensione / spegnimento lento</label>
+        <tooltip>0 = off, 1 = on. Fade speed is controlled by CV111.</tooltip>
+        <tooltip xml:lang="de">0 = aus, 1 = an. Die Fade-Geschwindigkeit wird mit CV111 eingestellt.</tooltip>
+        <tooltip xml:lang="nl">0 = uit, 1 = aan. De fadesnelheid wordt geregeld met CV111.</tooltip>
+        <tooltip xml:lang="cs">0 = vypnuto, 1 = zapnuto. Rychlost přechodu se nastavuje v CV111.</tooltip>
+        <tooltip xml:lang="pl">0 = wyłączone, 1 = włączone. Prędkość przejścia ustawia CV111.</tooltip>
+        <tooltip xml:lang="hu">0 = ki, 1 = be. A fade sebességét a CV111 szabályozza.</tooltip>
+        <tooltip xml:lang="fr">0 = désactivé, 1 = activé. La vitesse du fondu est réglée par CV111.</tooltip>
+        <tooltip xml:lang="es">0 = apagado, 1 = encendido. La velocidad del fundido se ajusta en CV111.</tooltip>
+        <tooltip xml:lang="it">0 = spento, 1 = acceso. La velocità del fade è regolata da CV111.</tooltip>
+      </variable>
+      <variable CV="114" item="Tail Lights Rear Intensity" mask="XXXXVVVV">
+        <decVal min="0" max="15"/>
+        <label>Light Intensity / Dimmer</label>
+        <label xml:lang="de">Lichtintensität / Dimmer</label>
+        <label xml:lang="nl">Lichtintensiteit / dimmer</label>
+        <label xml:lang="cs">Intenzita světla / stmívač</label>
+        <label xml:lang="pl">Intensywność światła / ściemniacz</label>
+        <label xml:lang="hu">Fényerő / fényerő-szabályozó</label>
+        <label xml:lang="fr">Intensité lumineuse / variateur</label>
+        <label xml:lang="es">Intensidad de luz / atenuador</label>
+        <label xml:lang="it">Intensità luminosa / dimmer</label>
+        <tooltip>0 = fully dimmed, 15 = maximum light intensity.</tooltip>
+        <tooltip xml:lang="de">0 = vollständig gedimmt, 15 = maximale Lichtstärke.</tooltip>
+        <tooltip xml:lang="nl">0 = volledig gedimd, 15 = maximale lichtsterkte.</tooltip>
+        <tooltip xml:lang="cs">0 = zcela ztlumeno, 15 = maximální intenzita světla.</tooltip>
+        <tooltip xml:lang="pl">0 = całkowicie ściemnione, 15 = maksymalna jasność.</tooltip>
+        <tooltip xml:lang="hu">0 = teljesen elhalványítva, 15 = maximális fényerő.</tooltip>
+        <tooltip xml:lang="fr">0 = totalement atténué, 15 = intensité lumineuse maximale.</tooltip>
+        <tooltip xml:lang="es">0 = totalmente atenuado, 15 = máxima intensidad luminosa.</tooltip>
+        <tooltip xml:lang="it">0 = completamente attenuato, 15 = massima intensità luminosa.</tooltip>
+      </variable>
+      <variable CV="114" item="Tail Lights Rear Slow On Off" mask="XXXVXXXX">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Slow On / Off</label>
+        <label xml:lang="de">Langsames Ein- / Ausschalten</label>
+        <label xml:lang="nl">Langzaam in- / uitschakelen</label>
+        <label xml:lang="cs">Pomalé zapnutí / vypnutí</label>
+        <label xml:lang="pl">Powolne włączanie / wyłączanie</label>
+        <label xml:lang="hu">Lassú be-/kikapcsolás</label>
+        <label xml:lang="fr">Allumage / extinction lente</label>
+        <label xml:lang="es">Encendido / apagado lento</label>
+        <label xml:lang="it">Accensione / spegnimento lento</label>
+        <tooltip>0 = off, 1 = on. Fade speed is controlled by CV111.</tooltip>
+        <tooltip xml:lang="de">0 = aus, 1 = an. Die Fade-Geschwindigkeit wird mit CV111 eingestellt.</tooltip>
+        <tooltip xml:lang="nl">0 = uit, 1 = aan. De fadesnelheid wordt geregeld met CV111.</tooltip>
+        <tooltip xml:lang="cs">0 = vypnuto, 1 = zapnuto. Rychlost přechodu se nastavuje v CV111.</tooltip>
+        <tooltip xml:lang="pl">0 = wyłączone, 1 = włączone. Prędkość przejścia ustawia CV111.</tooltip>
+        <tooltip xml:lang="hu">0 = ki, 1 = be. A fade sebességét a CV111 szabályozza.</tooltip>
+        <tooltip xml:lang="fr">0 = désactivé, 1 = activé. La vitesse du fondu est réglée par CV111.</tooltip>
+        <tooltip xml:lang="es">0 = apagado, 1 = encendido. La velocidad del fundido se ajusta en CV111.</tooltip>
+        <tooltip xml:lang="it">0 = spento, 1 = acceso. La velocità del fade è regolata da CV111.</tooltip>
+      </variable>
+      <variable CV="115" item="Interior Light Intensity" mask="XXXXVVVV">
+        <decVal min="0" max="15"/>
+        <label>Light Intensity / Dimmer</label>
+        <label xml:lang="de">Lichtintensität / Dimmer</label>
+        <label xml:lang="nl">Lichtintensiteit / dimmer</label>
+        <label xml:lang="cs">Intenzita světla / stmívač</label>
+        <label xml:lang="pl">Intensywność światła / ściemniacz</label>
+        <label xml:lang="hu">Fényerő / fényerő-szabályozó</label>
+        <label xml:lang="fr">Intensité lumineuse / variateur</label>
+        <label xml:lang="es">Intensidad de luz / atenuador</label>
+        <label xml:lang="it">Intensità luminosa / dimmer</label>
+        <tooltip>0 = fully dimmed, 15 = maximum light intensity.</tooltip>
+        <tooltip xml:lang="de">0 = vollständig gedimmt, 15 = maximale Lichtstärke.</tooltip>
+        <tooltip xml:lang="nl">0 = volledig gedimd, 15 = maximale lichtsterkte.</tooltip>
+        <tooltip xml:lang="cs">0 = zcela ztlumeno, 15 = maximální intenzita světla.</tooltip>
+        <tooltip xml:lang="pl">0 = całkowicie ściemnione, 15 = maksymalna jasność.</tooltip>
+        <tooltip xml:lang="hu">0 = teljesen elhalványítva, 15 = maximális fényerő.</tooltip>
+        <tooltip xml:lang="fr">0 = totalement atténué, 15 = intensité lumineuse maximale.</tooltip>
+        <tooltip xml:lang="es">0 = totalmente atenuado, 15 = máxima intensidad luminosa.</tooltip>
+        <tooltip xml:lang="it">0 = completamente attenuato, 15 = massima intensità luminosa.</tooltip>
+      </variable>
+      <variable CV="115" item="Interior Light Slow On Off" mask="XXXVXXXX">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Slow On / Off</label>
+        <label xml:lang="de">Langsames Ein- / Ausschalten</label>
+        <label xml:lang="nl">Langzaam in- / uitschakelen</label>
+        <label xml:lang="cs">Pomalé zapnutí / vypnutí</label>
+        <label xml:lang="pl">Powolne włączanie / wyłączanie</label>
+        <label xml:lang="hu">Lassú be-/kikapcsolás</label>
+        <label xml:lang="fr">Allumage / extinction lente</label>
+        <label xml:lang="es">Encendido / apagado lento</label>
+        <label xml:lang="it">Accensione / spegnimento lento</label>
+        <tooltip>0 = off, 1 = on. Fade speed is controlled by CV111.</tooltip>
+        <tooltip xml:lang="de">0 = aus, 1 = an. Die Fade-Geschwindigkeit wird mit CV111 eingestellt.</tooltip>
+        <tooltip xml:lang="nl">0 = uit, 1 = aan. De fadesnelheid wordt geregeld met CV111.</tooltip>
+        <tooltip xml:lang="cs">0 = vypnuto, 1 = zapnuto. Rychlost přechodu se nastavuje v CV111.</tooltip>
+        <tooltip xml:lang="pl">0 = wyłączone, 1 = włączone. Prędkość przejścia ustawia CV111.</tooltip>
+        <tooltip xml:lang="hu">0 = ki, 1 = be. A fade sebességét a CV111 szabályozza.</tooltip>
+        <tooltip xml:lang="fr">0 = désactivé, 1 = activé. La vitesse du fondu est réglée par CV111.</tooltip>
+        <tooltip xml:lang="es">0 = apagado, 1 = encendido. La velocidad del fundido se ajusta en CV111.</tooltip>
+        <tooltip xml:lang="it">0 = spento, 1 = acceso. La velocità del fade è regolata da CV111.</tooltip>
+      </variable>
+
+
+      <variable CV="141" item="FL(f) controls output 1" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="141" item="FL(f) controls output 2" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="141" item="FL(f) controls output 3" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="142" item="FL(f) controls output 4" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="142" item="FL(f) controls output 5" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="142" item="FL(f) controls output 6" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="144" item="FL(r) controls output 1" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="144" item="FL(r) controls output 2" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="144" item="FL(r) controls output 3" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="145" item="FL(r) controls output 4" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="145" item="FL(r) controls output 5" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="145" item="FL(r) controls output 6" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="147" item="F1 controls output 1" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="147" item="F1 controls output 2" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="147" item="F1 controls output 3" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="148" item="F1 controls output 4" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="148" item="F1 controls output 5" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="148" item="F1 controls output 6" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="150" item="F1 controls output 1r" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="150" item="F1 controls output 2r" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="150" item="F1 controls output 3r" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="151" item="F1 controls output 4r" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="151" item="F1 controls output 5r" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="151" item="F1 controls output 6r" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="153" item="F2 controls output 1" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="153" item="F2 controls output 2" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="153" item="F2 controls output 3" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="154" item="F2 controls output 4" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="154" item="F2 controls output 5" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="154" item="F2 controls output 6" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="156" item="F2 controls output 1r" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="156" item="F2 controls output 2r" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="156" item="F2 controls output 3r" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="157" item="F2 controls output 4r" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="157" item="F2 controls output 5r" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="157" item="F2 controls output 6r" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="159" item="F3 controls output 1" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="159" item="F3 controls output 2" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="159" item="F3 controls output 3" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="160" item="F3 controls output 4" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="160" item="F3 controls output 5" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="160" item="F3 controls output 6" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="162" item="F3 controls output 1r" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="162" item="F3 controls output 2r" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="162" item="F3 controls output 3r" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="163" item="F3 controls output 4r" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="163" item="F3 controls output 5r" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="163" item="F3 controls output 6r" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="165" item="F4 controls output 1" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="165" item="F4 controls output 2" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="165" item="F4 controls output 3" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="166" item="F4 controls output 4" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="166" item="F4 controls output 5" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="166" item="F4 controls output 6" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="168" item="F4 controls output 1r" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="168" item="F4 controls output 2r" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="168" item="F4 controls output 3r" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="169" item="F4 controls output 4r" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="169" item="F4 controls output 5r" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="169" item="F4 controls output 6r" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="171" item="F5 controls output 1" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="171" item="F5 controls output 2" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="171" item="F5 controls output 3" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="172" item="F5 controls output 4" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="172" item="F5 controls output 5" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="172" item="F5 controls output 6" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="174" item="F5 controls output 1r" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="174" item="F5 controls output 2r" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="174" item="F5 controls output 3r" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="175" item="F5 controls output 4r" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="175" item="F5 controls output 5r" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="175" item="F5 controls output 6r" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="177" item="F6 controls output 1" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="177" item="F6 controls output 2" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="177" item="F6 controls output 3" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="178" item="F6 controls output 4" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="178" item="F6 controls output 5" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="178" item="F6 controls output 6" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="180" item="F6 controls output 1r" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="180" item="F6 controls output 2r" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="180" item="F6 controls output 3r" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="181" item="F6 controls output 4r" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="181" item="F6 controls output 5r" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="181" item="F6 controls output 6r" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="183" item="F7 controls output 1" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="183" item="F7 controls output 2" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="183" item="F7 controls output 3" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="184" item="F7 controls output 4" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="184" item="F7 controls output 5" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="184" item="F7 controls output 6" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="186" item="F7 controls output 1r" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="186" item="F7 controls output 2r" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="186" item="F7 controls output 3r" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="187" item="F7 controls output 4r" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="187" item="F7 controls output 5r" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="187" item="F7 controls output 6r" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="189" item="F8 controls output 1" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="189" item="F8 controls output 2" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="189" item="F8 controls output 3" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="190" item="F8 controls output 4" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="190" item="F8 controls output 5" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="190" item="F8 controls output 6" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="192" item="F8 controls output 1r" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="192" item="F8 controls output 2r" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="192" item="F8 controls output 3r" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+      <variable CV="193" item="F8 controls output 4r" mask="XXXXXXXV" minOut="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="193" item="F8 controls output 5r" mask="XXXXXXVX" minOut="2">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="193" item="F8 controls output 6r" mask="XXXXXVXX" minOut="3">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+   </variables>
+  </decoder>
+
+
+<!-- Pane Analog Controls for disabeling -->
+<pane exclude="ICR carriages">
+  <name>Analog Controls</name>
+</pane>
+
+<!-- Pane Lighting Effects -->
+ <pane>
+  <name>Lighting Effects</name>
+  <name xml:lang="de">Lichteffekte</name>
+  <name xml:lang="nl">Lichteffecten</name>
+  <name xml:lang="cs">Světelné efekty</name>
+  <name xml:lang="pl">Efekty świetlne</name>
+  <name xml:lang="hu">Fényeffektek</name>
+  <name xml:lang="fr">Effets lumineux</name>
+  <name xml:lang="es">Efectos de iluminación</name>
+  <name xml:lang="it">Effetti luminosi</name>
+
+  <column>
+
+   <row>
+    <column>
+         <grid gridy="NEXT" weightx="1" ipadx="1">
+<!-- Headline -->
+          <griditem gridx="0" gridy="0" gridwidth="1" anchor="LINE_END">
+           <label>
+             <text>&lt;html&gt;&lt;h2&gt;&lt;u&gt;Use this sheet to adjust the light effects&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="de">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Einstellungen der Lichteffekte&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="nl">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Gebruik dit blad om de lichteffecten aan te passen&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="cs">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Tento list použijte k nastavení světelných efektů&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="pl">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Użyj tego arkusza, aby dostosować efekty świetlne&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="hu">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Ezzel a lappal állíthatja be a fényeffekteket&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="fr">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Utilisez cette fiche pour régler les effets lumineux&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="es">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Utilice esta hoja para ajustar los efectos de iluminación&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="it">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Utilizza questo foglio per regolare gli effetti di luce&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+            </label>
+           <label>
+            <text> </text>
+          </label>
+          </griditem>
+         </grid>
+
+         <grid gridy="NEXT" weightx="1" ipadx="1">
+
+<!-- placeholder -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="CENTER">
+           <label>
+             <text> </text>
+           </label>
+          </griditem>
+
+<!-- differend options -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="LINE_END">
+            <display item="Dimmer Value">
+            </display>
+            <display item="Dimmer Value" format="hslider" label=""/>
+          </griditem>
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="LINE_END">
+            <display item="Fade Speed">
+            </display>
+            <display item="Fade Speed" format="hslider" label=""/>
+          </griditem>
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="LINE_END">
+            <display item="Blink Speed">
+            </display>
+            <display item="Blink Speed" format="hslider" label=""/>
+          </griditem>
+
+         </grid>
+    </column>
+   </row>
+
+   <separator/>
+
+   <row>
+    <grid>
+
+<!-- ==================== OUTPUT 1 ==================== -->
+
+    <griditem gridx="0" gridy="0" weightx="1" insets="5,5,5,5" anchor="LINE_END">
+      <column>
+        <label>
+          <text>Tail Light – Front</text>
+          <text xml:lang="de">Schlusslicht – vorn</text>
+          <text xml:lang="nl">Achterlicht – voor</text>
+          <text xml:lang="cs">Koncové světlo – přední</text>
+          <text xml:lang="pl">Światło końcowe – przód</text>
+          <text xml:lang="hu">Zárófény – elöl</text>
+          <text xml:lang="fr">Feu arrière – avant</text>
+          <text xml:lang="es">Luz trasera – delantera</text>
+          <text xml:lang="it">Luce di coda – anteriore</text>
+        </label>
+        <separator/>
+        <display item="Tail Lights Front Intensity"/>
+        <display item="Tail Lights Front Intensity" format="hslider" label=""/>
+         <label>
+          <text> </text>
+         </label>
+        <display item="Tail Lights Front Slow On Off" format="checkbox"/>
+      </column>
+    </griditem>
+
+<!-- ==================== OUTPUT 2 ==================== -->
+
+    <griditem gridx="0" gridy="1" weightx="1" insets="5,5,5,5" anchor="LINE_END">
+      <column>
+        <label>
+          <text>Tail Light – Rear</text>
+          <text xml:lang="de">Schlusslicht – hinten</text>
+          <text xml:lang="nl">Achterlicht – achter</text>
+          <text xml:lang="cs">Koncové světlo – zadní</text>
+          <text xml:lang="pl">Światło końcowe – tył</text>
+          <text xml:lang="hu">Zárófény – hátul</text>
+          <text xml:lang="fr">Feu arrière – arrière</text>
+          <text xml:lang="es">Luz trasera – trasera</text>
+          <text xml:lang="it">Luce di coda – posteriore</text>
+        </label>
+        <separator/>
+        <display item="Tail Lights Rear Intensity"/>
+        <display item="Tail Lights Rear Intensity" format="hslider" label=""/>
+         <label>
+          <text> </text>
+         </label>
+        <display item="Tail Lights Rear Slow On Off" format="checkbox"/>
+      </column>
+    </griditem>
+
+<!-- ==================== OUTPUT 3 ==================== -->
+
+    <griditem gridx="0" gridy="2" weightx="1" insets="5,5,5,5" anchor="LINE_END">
+      <column>
+        <label>
+          <text>Interior Light</text>
+          <text xml:lang="de">Innenbeleuchtung</text>
+          <text xml:lang="nl">Binnenverlichting</text>
+          <text xml:lang="cs">Vnitřní osvětlení</text>
+          <text xml:lang="pl">Oświetlenie wnętrza</text>
+          <text xml:lang="hu">Belső világítás</text>
+          <text xml:lang="fr">Éclairage intérieur</text>
+          <text xml:lang="es">Iluminación interior</text>
+          <text xml:lang="it">Illuminazione interna</text>
+        </label>
+        <separator/>
+        <display item="Interior Light Intensity"/>
+        <display item="Interior Light Intensity" format="hslider" label=""/>
+         <label>
+          <text> </text>
+         </label>
+        <display item="Interior Light Slow On Off" format="checkbox"/>
+      </column>
+    </griditem>
+
+
+
+    </grid>
+   </row>
+
+<!-- Blank line -->
+   <row>
+    <label><text> </text></label>
+   </row>
+
+  </column>
+ </pane>
+
+<!-- Pane Function Map -->
+ <pane>
+    <name>Function Map</name>
+    <name xml:lang="de">Funktionszuordnung</name>
+    <name xml:lang="nl">Functietoewijzing</name>
+    <name xml:lang="cs">Přiřazení funkcí</name>
+    <name xml:lang="pl">Przypisanie funkcji</name>
+    <name xml:lang="hu">Funkciók hozzárendelése</name>
+    <name xml:lang="fr">Carte des Fonctions</name>
+    <name xml:lang="es">Mapa de funciones</name>
+    <name xml:lang="it">Mappa Funzioni</name>
+    <name xml:lang="ca">Mapejat de funcions</name>
+    <name xml:lang="da">Funktions Indstillinger</name>
+
+    <column>
+      <row>
+        <column>
+         <grid gridy="NEXT" weightx="1" ipadx="1">
+<!-- Headline -->
+          <griditem gridx="0" gridy="0" gridwidth="1" anchor="CENTER">
+           <label>
+            <text>&lt;html&gt;&lt;h2&gt;&lt;u&gt;Use this sheet to determine which functions will control which outputs&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+            <text xml:lang="de">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Hier einstellen, welche Funktion welchen Ausgang steuert&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+            <text xml:lang="nl">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Gebruik dit blad om te bepalen welke functies welke uitgangen aansturen&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+            <text xml:lang="cs">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Použijte tento list k určení, které funkce budou ovládat které výstupy&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+            <text xml:lang="pl">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Użyj tego arkusza, aby określić, które funkcje będą sterować poszczególnymi wyjściami&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+            <text xml:lang="hu">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Ezen a lapon állíthatja be, hogy mely funkciók mely kimeneteket vezéreljék&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+            <text xml:lang="fr">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Utiliser cette feuille pour déterminer quelles fonctions contrôlent quelles sorties&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+            <text xml:lang="es">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Utilice esta hoja para determinar qué funciones controlarán qué salidas&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+            <text xml:lang="it">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Usa questo foglio per determinare quali funzioni controlleranno quali uscite&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+            <text xml:lang="ca">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Usa aquesta pestanya per establir quina funció controla cada sortida&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+           </label>
+           <label>
+            <text> </text>
+           </label>
+          </griditem>
+
+<!-- placeholder -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="CENTER">
+           <label>
+             <text> </text>
+           </label>
+          </griditem>
+         </grid>
+        </column>
+      </row>
+
+   <separator/>
+
+      <row>
+        <grid gridy="NEXT" weightx="1" ipadx="10">
+<!-- Headline -->
+          <griditem gridx="0" gridy="0" gridwidth="1" anchor="LINE_START">
+            <label>
+              <text>F-Key</text>
+              <text xml:lang="de">F-Taste</text>
+              <text xml:lang="nl">F-toets</text>
+              <text xml:lang="cs">F-klávesa</text>
+              <text xml:lang="pl">Klawisz F</text>
+              <text xml:lang="hu">F-gomb</text>
+              <text xml:lang="fr">Touche F</text>
+              <text xml:lang="es">Tecla F</text>
+              <text xml:lang="it">Tasto F</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="0" gridwidth="3">
+            <label>
+              <text>Output</text>
+              <text xml:lang="de">Ausgang</text>
+              <text xml:lang="nl">Uitgang</text>
+              <text xml:lang="cs">Výstup</text>
+              <text xml:lang="pl">Wyjście</text>
+              <text xml:lang="hu">Kimenet</text>
+              <text xml:lang="fr">Sortie</text>
+              <text xml:lang="es">Salida</text>
+              <text xml:lang="it">Uscita</text>
+            </label>
+          </griditem>
+          <griditem gridx="4" gridy="0" gridwidth="3">
+            <label>
+              <text>Dimming</text>
+              <text xml:lang="de">Dimmung</text>
+              <text xml:lang="nl">Dimmen</text>
+              <text xml:lang="cs">Stmívání</text>
+              <text xml:lang="pl">Ściemnianie</text>
+              <text xml:lang="hu">Fényerő-szabályozás</text>
+              <text xml:lang="fr">Variation d’intensité</text>
+              <text xml:lang="es">Regulación de intensidad</text>
+              <text xml:lang="it">Regolazione dell'intensità</text>
+            </label>
+          </griditem>
+          <griditem gridx="1" gridy="NEXT" gridwidth="1">
+            <label>
+              <text>Tail light – Side A</text>
+              <text xml:lang="de">Schlusslicht – Seite A</text>
+              <text xml:lang="nl">Achterlicht – zijde A</text>
+              <text xml:lang="cs">Koncové světlo – strana A</text>
+              <text xml:lang="pl">Światło końcowe – strona A</text>
+              <text xml:lang="hu">Zárófény – A oldal</text>
+              <text xml:lang="fr">Feu arrière – côté A</text>
+              <text xml:lang="es">Luz trasera – lado A</text>
+              <text xml:lang="it">Luce di coda – lato A</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <label>
+              <text>Tail light – Side B</text>
+              <text xml:lang="de">Schlusslicht – Seite B</text>
+              <text xml:lang="nl">Achterlicht – zijde B</text>
+              <text xml:lang="cs">Koncové světlo – strana B</text>
+              <text xml:lang="pl">Światło końcowe – strona B</text>
+              <text xml:lang="hu">Zárófény – B oldal</text>
+              <text xml:lang="fr">Feu arrière – côté B</text>
+              <text xml:lang="es">Luz trasera – lado B</text>
+              <text xml:lang="it">Luce di coda – lato B</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <label>
+              <text>Interior lighting</text>
+              <text xml:lang="de">Innenbeleuchtung</text>
+              <text xml:lang="nl">Binnenverlichting</text>
+              <text xml:lang="cs">Vnitřní osvětlení</text>
+              <text xml:lang="pl">Oświetlenie wnętrza</text>
+              <text xml:lang="hu">Belső világítás</text>
+              <text xml:lang="fr">Éclairage intérieur</text>
+              <text xml:lang="es">Iluminación interior</text>
+              <text xml:lang="it">Illuminazione interna</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <label>
+              <text>Tail light – Side A</text>
+              <text xml:lang="de">Schlusslicht – Seite A</text>
+              <text xml:lang="nl">Achterlicht – zijde A</text>
+              <text xml:lang="cs">Koncové světlo – strana A</text>
+              <text xml:lang="pl">Światło końcowe – strona A</text>
+              <text xml:lang="hu">Zárófény – A oldal</text>
+              <text xml:lang="fr">Feu arrière – côté A</text>
+              <text xml:lang="es">Luz trasera – lado A</text>
+              <text xml:lang="it">Luce di coda – lato A</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <label>
+              <text>Tail light – Side B</text>
+              <text xml:lang="de">Schlusslicht – Seite B</text>
+              <text xml:lang="nl">Achterlicht – zijde B</text>
+              <text xml:lang="cs">Koncové světlo – strana B</text>
+              <text xml:lang="pl">Światło końcowe – strona B</text>
+              <text xml:lang="hu">Zárófény – B oldal</text>
+              <text xml:lang="fr">Feu arrière – côté B</text>
+              <text xml:lang="es">Luz trasera – lado B</text>
+              <text xml:lang="it">Luce di coda – lato B</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <label>
+              <text>Interior lighting</text>
+              <text xml:lang="de">Innenbeleuchtung</text>
+              <text xml:lang="nl">Binnenverlichting</text>
+              <text xml:lang="cs">Vnitřní osvětlení</text>
+              <text xml:lang="pl">Oświetlenie wnętrza</text>
+              <text xml:lang="hu">Belső világítás</text>
+              <text xml:lang="fr">Éclairage intérieur</text>
+              <text xml:lang="es">Iluminación interior</text>
+              <text xml:lang="it">Illuminazione interna</text>
+            </label>
+          </griditem>
+
+<!-- F0 forward -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="LINE_START">
+            <label>
+              <text>F0(f)</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="FL(f) controls output 1" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="FL(f) controls output 2" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="FL(f) controls output 3" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="FL(f) controls output 4" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="FL(f) controls output 5" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="FL(f) controls output 6" format="checkbox" label=""/>
+          </griditem>
+
+<!-- F0 backward -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="LINE_START">
+            <label>
+              <text>F0(r)</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="FL(r) controls output 1" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="FL(r) controls output 2" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="FL(r) controls output 3" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="FL(r) controls output 4" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="FL(r) controls output 5" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="FL(r) controls output 6" format="checkbox" label=""/>
+          </griditem>
+
+<!-- F1 forward -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="LINE_START">
+            <label>
+              <text>F1</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F1 controls output 1" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F1 controls output 2" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F1 controls output 3" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F1 controls output 4" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F1 controls output 5" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F1 controls output 6" format="checkbox" label=""/>
+          </griditem>
+
+<!-- F1 backward -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="LINE_START">
+            <label>
+              <text>F1(r)</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F1 controls output 1r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F1 controls output 2r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F1 controls output 3r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F1 controls output 4r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F1 controls output 5r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F1 controls output 6r" format="checkbox" label=""/>
+          </griditem>
+
+<!-- F2 forward -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="LINE_START">
+            <label>
+              <text>F2</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F2 controls output 1" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F2 controls output 2" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F2 controls output 3" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F2 controls output 4" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F2 controls output 5" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F2 controls output 6" format="checkbox" label=""/>
+          </griditem>
+
+<!-- F2 backward -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="LINE_START">
+            <label>
+              <text>F2(r)</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F2 controls output 1r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F2 controls output 2r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F2 controls output 3r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F2 controls output 4r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F2 controls output 5r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F2 controls output 6r" format="checkbox" label=""/>
+          </griditem>
+
+<!-- F3 forward -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="LINE_START">
+            <label>
+              <text>F3</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F3 controls output 1" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F3 controls output 2" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F3 controls output 3" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F3 controls output 4" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F3 controls output 5" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F3 controls output 6" format="checkbox" label=""/>
+          </griditem>
+
+<!-- F3 backward -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="LINE_START">
+            <label>
+              <text>F3(r)</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F3 controls output 1r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F3 controls output 2r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F3 controls output 3r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F3 controls output 4r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F3 controls output 5r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F3 controls output 6r" format="checkbox" label=""/>
+          </griditem>
+
+<!-- F4 forward -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="LINE_START">
+            <label>
+              <text>F4</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F4 controls output 1" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F4 controls output 2" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F4 controls output 3" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F4 controls output 4" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F4 controls output 5" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F4 controls output 6" format="checkbox" label=""/>
+          </griditem>
+
+<!-- F4 backward -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="LINE_START">
+            <label>
+              <text>F4(r)</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F4 controls output 1r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F4 controls output 2r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F4 controls output 3r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F4 controls output 4r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F4 controls output 5r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F4 controls output 6r" format="checkbox" label=""/>
+          </griditem>
+
+<!-- F5 forward -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="LINE_START">
+            <label>
+              <text>F5</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F5 controls output 1" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F5 controls output 2" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F5 controls output 3" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F5 controls output 4" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F5 controls output 5" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F5 controls output 6" format="checkbox" label=""/>
+          </griditem>
+
+<!-- F5 backward -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="LINE_START">
+            <label>
+              <text>F5(r)</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F5 controls output 1r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F5 controls output 2r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F5 controls output 3r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F5 controls output 4r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F5 controls output 5r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F5 controls output 6r" format="checkbox" label=""/>
+          </griditem>
+
+<!-- F6 forward -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="LINE_START">
+            <label>
+              <text>F6</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F6 controls output 1" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F6 controls output 2" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F6 controls output 3" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F6 controls output 4" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F6 controls output 5" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F6 controls output 6" format="checkbox" label=""/>
+          </griditem>
+
+<!-- F6 backward -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="LINE_START">
+            <label>
+              <text>F6(r)</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F6 controls output 1r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F6 controls output 2r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F6 controls output 3r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F6 controls output 4r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F6 controls output 5r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F6 controls output 6r" format="checkbox" label=""/>
+          </griditem>
+
+<!-- F7 forward -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="LINE_START">
+            <label>
+              <text>F7</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F7 controls output 1" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F7 controls output 2" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F7 controls output 3" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F7 controls output 4" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F7 controls output 5" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F7 controls output 6" format="checkbox" label=""/>
+          </griditem>
+
+<!-- F7 backward -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="LINE_START">
+            <label>
+              <text>F7(r)</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F7 controls output 1r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F7 controls output 2r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F7 controls output 3r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F7 controls output 4r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F7 controls output 5r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F7 controls output 6r" format="checkbox" label=""/>
+          </griditem>
+
+<!-- F8 forward -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="LINE_START">
+            <label>
+              <text>F8</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F8 controls output 1" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F8 controls output 2" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F8 controls output 3" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F8 controls output 4" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F8 controls output 5" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F8 controls output 6" format="checkbox" label=""/>
+          </griditem>
+
+<!-- F8 backward -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="LINE_START">
+            <label>
+              <text>F8(r)</text>
+            </label>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F8 controls output 1r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F8 controls output 2r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F8 controls output 3r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F8 controls output 4r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F8 controls output 5r" format="checkbox" label=""/>
+          </griditem>
+          <griditem gridx="NEXT" gridy="CURRENT" gridwidth="1">
+            <display item="F8 controls output 6r" format="checkbox" label=""/>
+          </griditem>
+
+     </grid>
+    </row>
+
+<!-- Blank line -->
+      <row>
+       <label><text> </text></label>
+      </row>
+
+    </column>
+ </pane>
+
+</decoder-config>

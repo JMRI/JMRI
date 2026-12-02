@@ -1,0 +1,1915 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?>
+
+<!-- version 1.0, Ronald Kuhn, 2026/11/25 -->
+
+<pane xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
+  <name>Lighting Effects</name>
+  <name xml:lang="de">Lichteffekte</name>
+  <name xml:lang="nl">Lichteffecten</name>
+  <name xml:lang="cs">Světelné efekty</name>
+  <name xml:lang="pl">Efekty świetlne</name>
+  <name xml:lang="hu">Fényeffektek</name>
+  <name xml:lang="fr">Effets lumineux</name>
+  <name xml:lang="es">Efectos de iluminación</name>
+  <name xml:lang="it">Effetti luminosi</name>
+
+  <column>
+
+   <row>
+    <column>
+         <grid gridy="NEXT" weightx="1" ipadx="1">
+<!-- Headline -->
+          <griditem gridx="0" gridy="0" gridwidth="1" anchor="LINE_END">
+           <label>
+             <text>&lt;html&gt;&lt;h2&gt;&lt;u&gt;Use this sheet to adjust the light effects&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="de">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Einstellungen der Lichteffekte&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="nl">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Gebruik dit blad om de lichteffecten aan te passen&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="cs">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Tento list použijte k nastavení světelných efektů&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="pl">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Użyj tego arkusza, aby dostosować efekty świetlne&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="hu">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Ezzel a lappal állíthatja be a fényeffekteket&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="fr">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Utilisez cette fiche pour régler les effets lumineux&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="es">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Utilice esta hoja para ajustar los efectos de iluminación&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="it">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Utilizza questo foglio per regolare gli effetti di luce&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="ca">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Utilitza aquesta fulla per ajustar els efectes de llum.&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+            </label>
+           <label>
+            <text> </text>
+          </label>
+          </griditem>
+         </grid>
+
+        <group exclude="140-VB_N">
+         <grid gridy="NEXT" weightx="1" ipadx="1">
+<!-- Instructions -->
+          <griditem gridx="0" gridy="0" gridwidth="1" anchor="CENTER">
+           <label>
+             <text>&lt;html&gt;The CV33–CV49, CV51–CV55 and CV112–CV248 are used by both power carriages and trailer or supplementary carriages.&lt;br&gt;
+             It is therefore necessary to use CV15 to specify which vehicle is to be programmed.&lt;br&gt;
+             &lt;br&gt;
+             CV15 = 0 -> Select motor carriage&lt;br&gt;
+             CV15 = 1 -> Select trailer carriage&lt;br&gt;
+             CV15 = 2 -> Select supplementary carriage&lt;br&gt;
+             &lt;br&gt;
+             To programme a multi-unit train, the following steps are required:&lt;br&gt;
+             &lt;br&gt;
+             1. Use the automatic detection function to locate the first decoder. This will usually be the motor car.&lt;br&gt;
+             2. Read out this decoder and save the data.&lt;br&gt;
+             3. Now set CV15 to the value of the next vehicle (value 1 = trailer, value 2 = additional carriage)&lt;br&gt;
+             4. Use automatic detection again to locate the decoder of the other vehicle, then read and save its data accordingly.&lt;br&gt;
+             5. Once all programming is complete, reprogram CV15 to the value 0 (selection: motor coach).&lt;br&gt;
+             &lt;br&gt;
+             A separate roster file must be created for each vehicle in a multi-unit train.&lt;/html&gt;</text>
+             <text xml:lang="de">&lt;html&gt;Die CV33-CV49, CV51-CV55, CV112-CV248 werden sowohl vom Trieb- also auch den Bei- bzw. Ergänzungswagen verwendet.&lt;br&gt;
+             Deshalb ist es notwendig mit der CV15 festzulegen, welches Fahrzeug programmiert werden soll.&lt;br&gt;
+             &lt;br&gt;
+             CV15 = 0 -> Auswahl Triebwagen&lt;br&gt;
+             CV15 = 1 -> Auswahl Beiwagen&lt;br&gt;
+             CV15 = 2 -> Auswahl Ergänzungswagen&lt;br&gt;
+             &lt;br&gt;
+             Um einen mehrteiligen Zug zu programmieren sind folgende Schritte notwendig:&lt;br&gt;
+             &lt;br&gt;
+             1. Ersten Decoder über die automatische Erkennung finden lassen. In der Regel wird dies der Triebwagen sein.&lt;br&gt;
+             2. Diesen Decoder auslesen und speichern.&lt;br&gt;
+             3. Hier nun CV15 auf den Wert des nächsten Fahrzeuges programmieren (Wert 1 = Beiwagen, Wert 2 = Ergänzungswagen)&lt;br&gt;
+             4. Erneut über die automatische Erkennung den Decoder des anderen Fahrzeuges finden lassen und entsprechend auslesen und speichern.&lt;br&gt;
+             5. Nach Abschluss aller Programmierungen CV15 wieder auf den Wert 0 (Auswahl Triebwagen) programmieren.&lt;br&gt;
+             &lt;br&gt;
+             Für jedes Fahrzeug eines mehrteiligen Zuges ist eine separate Roster-Datei anzulegen.&lt;/html&gt;</text>
+             <text xml:lang="nl">&lt;html&gt;De CV33-CV49, CV51-CV55 en CV112-CV248 worden gebruikt door zowel motorrijtuigen als aanhangrijtuigen of aanvullende rijtuigen.&lt;br&gt;
+             Daarom is het noodzakelijk om met CV15 aan te geven welk voertuig geprogrammeerd moet worden.&lt;br&gt;
+             &lt;br&gt;
+             CV15 = 0 -> Motorrijtuig selecteren&lt;br&gt;
+             CV15 = 1 -> Aanhangrijtuig selecteren&lt;br&gt;
+             CV15 = 2 -> Aanvullend rijtuig selecteren&lt;br&gt;
+             &lt;br&gt;
+             Voor het programmeren van een meerdelige trein zijn de volgende stappen nodig:&lt;br&gt;
+             &lt;br&gt;
+             1. Gebruik de automatische detectiefunctie om de eerste decoder te vinden. Dit is meestal het motorrijtuig.&lt;br&gt;
+             2. Lees deze decoder uit en sla de gegevens op.&lt;br&gt;
+             3. Stel CV15 vervolgens in op de waarde van het volgende voertuig (waarde 1 = aanhangrijtuig, waarde 2 = aanvullend rijtuig)&lt;br&gt;
+             4. Gebruik opnieuw de automatische detectie om de decoder van het andere voertuig te vinden en lees en sla de gegevens daarvan op.&lt;br&gt;
+             5. Programmeer CV15 na voltooiing van alle programmeringen weer naar de waarde 0 (selectie: motorrijtuig).&lt;br&gt;
+             &lt;br&gt;
+             Voor elk voertuig van een meerdelige trein moet een afzonderlijk rosterbestand worden aangemaakt.&lt;/html&gt;</text>
+             <text xml:lang="cs">&lt;html&gt;CV33-CV49, CV51-CV55 a CV112-CV248 jsou používány jak motorovými vozy, tak přívěsnými nebo doplňkovými vozy.&lt;br&gt;
+             Proto je nutné pomocí CV15 určit, které vozidlo má být naprogramováno.&lt;br&gt;
+             &lt;br&gt;
+             CV15 = 0 -> Vybrat motorový vůz&lt;br&gt;
+             CV15 = 1 -> Vybrat přívěsný vůz&lt;br&gt;
+             CV15 = 2 -> Vybrat doplňkový vůz&lt;br&gt;
+             &lt;br&gt;
+             Pro naprogramování vícedílného vlaku jsou nutné následující kroky:&lt;br&gt;
+             &lt;br&gt;
+             1. Pomocí automatické detekce vyhledejte první dekodér. Obvykle se bude jednat o dekodér motorového vozu.&lt;br&gt;
+             2. Načtěte tento dekodér a data uložte.&lt;br&gt;
+             3. Nyní nastavte CV15 na hodnotu následujícího vozidla (hodnota 1 = přívěsný vůz, hodnota 2 = doplňkový vůz)&lt;br&gt;
+             4. Znovu použijte automatickou detekci k nalezení dekodéru druhého vozidla a poté jeho data načtěte a uložte.&lt;br&gt;
+             5. Po dokončení veškerého programování znovu naprogramujte CV15 na hodnotu 0 (výběr: motorový vůz).&lt;br&gt;
+             &lt;br&gt;
+             Pro každé vozidlo vícedílného vlaku musí být vytvořen samostatný soubor rosteru.&lt;/html&gt;</text>
+             <text xml:lang="pl">&lt;html&gt;CV33-CV49, CV51-CV55 oraz CV112-CV248 są używane zarówno przez wagony silnikowe, jak i wagony doczepne lub dodatkowe.&lt;br&gt;
+             Dlatego konieczne jest użycie CV15 do określenia, który pojazd ma zostać zaprogramowany.&lt;br&gt;
+             &lt;br&gt;
+             CV15 = 0 -> Wybierz wagon silnikowy&lt;br&gt;
+             CV15 = 1 -> Wybierz wagon doczepny&lt;br&gt;
+             CV15 = 2 -> Wybierz wagon dodatkowy&lt;br&gt;
+             &lt;br&gt;
+             Aby zaprogramować pociąg wieloczłonowy, należy wykonać następujące kroki:&lt;br&gt;
+             &lt;br&gt;
+             1. Użyj funkcji automatycznego wykrywania, aby znaleźć pierwszy dekoder. Zwykle będzie to dekoder wagonu silnikowego.&lt;br&gt;
+             2. Odczytaj ten dekoder i zapisz dane.&lt;br&gt;
+             3. Następnie ustaw CV15 na wartość kolejnego pojazdu (wartość 1 = wagon doczepny, wartość 2 = wagon dodatkowy)&lt;br&gt;
+             4. Ponownie użyj automatycznego wykrywania, aby znaleźć dekoder drugiego pojazdu, a następnie odczytaj i zapisz jego dane.&lt;br&gt;
+             5. Po zakończeniu całego programowania ponownie zaprogramuj CV15 na wartość 0 (wybór: wagon silnikowy).&lt;br&gt;
+             &lt;br&gt;
+             Dla każdego pojazdu pociągu wieloczłonowego należy utworzyć osobny plik rosteru.&lt;/html&gt;</text>
+             <text xml:lang="hu">&lt;html&gt;A CV33–CV49, CV51–CV55 és CV112–CV248 értékeket a motorkocsik, valamint a pótkocsik és kiegészítő kocsik egyaránt használják.&lt;br&gt;
+             Ezért a CV15 segítségével meg kell adni, melyik járművet kívánja programozni.&lt;br&gt;
+             &lt;br&gt;
+             CV15 = 0 -> Motorkocsi kiválasztása&lt;br&gt;
+             CV15 = 1 -> Pótkocsi kiválasztása&lt;br&gt;
+             CV15 = 2 -> Kiegészítő kocsi kiválasztása&lt;br&gt;
+             &lt;br&gt;
+             Egy több kocsiból álló szerelvény programozásához a következő lépéseket kell végrehajtani:&lt;br&gt;
+             &lt;br&gt;
+             1. Az automatikus felismerés funkcióval keresse meg az első dekódert. Ez általában a motorkocsi dekódere lesz.&lt;br&gt;
+             2. Olvassa ki ezt a dekódert, majd mentse el az adatokat.&lt;br&gt;
+             3. Állítsa a CV15 értékét a következő járműnek megfelelő értékre (1 = pótkocsi, 2 = kiegészítő kocsi).&lt;br&gt;
+             4. Ismét használja az automatikus felismerést a másik jármű dekóderének megkereséséhez, majd olvassa ki és mentse el annak adatait.&lt;br&gt;
+             5. Az összes programozás befejezése után állítsa vissza a CV15 értékét 0-ra (motorkocsi kiválasztása).&lt;br&gt;
+             &lt;br&gt;
+             A több kocsiból álló szerelvény minden járművéhez külön rosterfájlt kell létrehozni.&lt;/html&gt;</text>
+             <text xml:lang="fr">&lt;html&gt;Les CV33-CV49, CV51-CV55 et CV112-CV248 sont utilisés aussi bien par les motrices que par les remorques ou les voitures supplémentaires.&lt;br&gt;
+             Il est donc nécessaire de définir, à l'aide du paramètre CV15, quel véhicule doit être programmé.&lt;br&gt;
+             &lt;br&gt;
+             CV15 = 0 -> Sélection d’une motrice&lt;br&gt;
+             CV15 = 1 -> Sélection d’une remorque&lt;br&gt;
+             CV15 = 2 -> Sélection d’une remorque supplémentaire&lt;br&gt;
+             &lt;br&gt;
+             Pour programmer un train à plusieurs voitures, les étapes suivantes sont nécessaires :&lt;br&gt;
+             &lt;br&gt;
+             1. Rechercher le premier décodeur via la détection automatique. En règle générale, il s’agira de la motrice.&lt;br&gt;
+             2. Lire ce décodeur et l’enregistrer.&lt;br&gt;
+             3. Programmez ensuite le CV15 sur la valeur du véhicule suivant (valeur 1 = voiture remorquée, valeur 2 = voiture supplémentaire)&lt;br&gt;
+             4. Utilisez à nouveau la détection automatique pour localiser le décodeur de l’autre véhicule, puis lisez-le et enregistrez-le.&lt;br&gt;
+             5. Une fois toutes les programmations terminées, reprogrammez CV15 sur la valeur 0 (sélection d’une motrice).&lt;br&gt;
+             &lt;br&gt;
+             Un fichier de liste distinct doit être créé pour chaque véhicule d’un train à plusieurs éléments.&lt;/html&gt;</text>
+             <text xml:lang="es">&lt;html&gt;Los CV33-CV49, CV51-CV55 y CV112-CV248 son utilizados tanto por los coches motores como por los coches remolque o suplementarios.&lt;br&gt;
+             Por lo tanto, es necesario utilizar el CV15 para especificar qué vehículo se debe programar.&lt;br&gt;
+             &lt;br&gt;
+             CV15 = 0 -> Seleccionar coche motor&lt;br&gt;
+             CV15 = 1 -> Seleccionar coche remolque&lt;br&gt;
+             CV15 = 2 -> Seleccionar coche suplementario&lt;br&gt;
+             &lt;br&gt;
+             Para programar un tren de varias unidades, se requieren los siguientes pasos:&lt;br&gt;
+             &lt;br&gt;
+             1. Utilice la función de detección automática para localizar el primer decodificador. Normalmente será el coche motor.&lt;br&gt;
+             2. Lea este decodificador y guarde los datos.&lt;br&gt;
+             3. Ahora ajuste el CV15 al valor del siguiente vehículo (valor 1 = coche remolque, valor 2 = coche adicional)&lt;br&gt;
+             4. Utilice de nuevo la detección automática para localizar el decodificador del otro vehículo y, a continuación, lea y guarde sus datos.&lt;br&gt;
+             5. Una vez completada toda la programación, vuelva a programar el CV15 con el valor 0 (selección: coche motor).&lt;br&gt;
+             &lt;br&gt;
+             Debe crearse un archivo de inventario independiente para cada vehículo de un tren de varias unidades.&lt;/html&gt;</text>
+             <text xml:lang="it">&lt;html&gt;I CV33-CV49, CV51-CV55 e CV112-CV248 sono utilizzati sia dalle motrici sia dalle carrozze rimorchiate o supplementari.&lt;br&gt;
+             È pertanto necessario utilizzare il CV15 per specificare quale veicolo deve essere programmato.&lt;br&gt;
+             &lt;br&gt;
+             CV15 = 0 -> Seleziona motrice&lt;br&gt;
+             CV15 = 1 -> Seleziona carrozza rimorchiata&lt;br&gt;
+             CV15 = 2 -> Seleziona carrozza supplementare&lt;br&gt;
+             &lt;br&gt;
+             Per programmare un treno composto da più unità, sono necessari i seguenti passaggi:&lt;br&gt;
+             &lt;br&gt;
+             1. Utilizzare la funzione di rilevamento automatico per individuare il primo decoder. Di norma sarà quello della motrice.&lt;br&gt;
+             2. Leggere questo decoder e salvare i dati.&lt;br&gt;
+             3. Impostare quindi il CV15 sul valore del veicolo successivo (valore 1 = carrozza rimorchiata, valore 2 = carrozza aggiuntiva)&lt;br&gt;
+             4. Utilizzare nuovamente il rilevamento automatico per individuare il decoder dell'altro veicolo, quindi leggerlo e salvare i relativi dati.&lt;br&gt;
+             5. Al termine di tutta la programmazione, riprogrammare il CV15 al valore 0 (selezione: motrice).&lt;br&gt;
+             &lt;br&gt;
+             Per ogni veicolo di un treno composto da più unità deve essere creato un file roster separato.&lt;/html&gt;</text>
+           </label>
+          </griditem>
+
+<!-- placeholder -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="CENTER">
+           <label>
+             <text> </text>
+           </label>
+          </griditem>
+
+<!-- Vehicle selection with placeholder-->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="CENTER">
+            <display item="Vehicle selection">
+            </display>
+          </griditem>
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="CENTER">
+           <label>
+             <text> </text>
+           </label>
+          </griditem>
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="CENTER">
+           <label>
+             <text> </text>
+           </label>
+          </griditem>
+
+         </grid>
+        </group>
+    </column>
+   </row>
+
+   <separator/>
+
+   <row>
+    <grid>
+
+<!-- ==================== OUTPUT 1 ==================== -->
+
+    <griditem gridx="0" gridy="0" weightx="1" insets="5,5,5,5" anchor="LINE_END">
+      <column>
+        <label>
+              <text>FO1</text>
+              <text xml:lang="de">FA1</text>
+            </label>
+         <group include="91-ET,98-VB,98-VM,98-VT,135-VT,135-VT_N,171-VB,171-VM,171-VS,171-VT,412,412_H0,412_N,628">
+        <label>
+          <text>Front lower white signal light</text>
+          <text xml:lang="de">Spitzenlicht vorn unten</text>
+          <text xml:lang="nl">Wit signaallicht voor onder</text>
+          <text xml:lang="cs">Přední spodní bílé signální světlo</text>
+          <text xml:lang="pl">Przednie dolne białe światło sygnalizacyjne</text>
+          <text xml:lang="hu">Első alsó fehér jelzőfény</text>
+          <text xml:lang="fr">Feu blanc inférieur avant</text>
+          <text xml:lang="es">Luz de señal blanca delantera inferior</text>
+          <text xml:lang="it">Luce di segnalazione bianca anteriore inferiore</text>
+        </label>
+         </group>
+         <group include="18-VTa,18-VTb,137-K-VTa,137-K-VTb,137-S-VTa,137-S-VTa_N,137-S-VTb,137-S-VTb_N">
+        <label>
+          <text>Front white left signal light</text>
+          <text xml:lang="de">Spitzenlicht links unten</text>
+          <text xml:lang="nl">Wit signaallicht linksvoor</text>
+          <text xml:lang="cs">Přední levé bílé signální světlo</text>
+          <text xml:lang="pl">Przednie lewe białe światło sygnalizacyjne</text>
+          <text xml:lang="hu">Első bal oldali fehér jelzőfény</text>
+        </label>
+         </group>
+         <group include="18-VMc">
+        <label>
+          <text>Staff toilet</text>
+          <text xml:lang="de">Personaltoilette</text>
+          <text xml:lang="nl">Personeelswc</text>
+          <text xml:lang="cs">Toaleta pro zaměstnance</text>
+          <text xml:lang="pl">Toaleta dla personelu</text>
+          <text xml:lang="hu">Munkavállalói WC</text>
+          <text xml:lang="fr">Toilettes du personnel</text>
+          <text xml:lang="es">Aseo del personal</text>
+          <text xml:lang="it">Servizi igienici per il personale</text>
+        </label>
+         </group>
+         <group include="18-VMd,18-VMe1,18-VMe2,137-K-VM">
+        <label>
+          <text>Toilet I lighting</text>
+          <text xml:lang="de">Toilette I</text>
+          <text xml:lang="nl">Toiletverlichting I</text>
+          <text xml:lang="cs">Osvětlení toalety I</text>
+          <text xml:lang="pl">Oświetlenie toalety I</text>
+          <text xml:lang="hu">Mosdó megvilágítása I</text>
+          <text xml:lang="fr">Éclairage des toilettes I</text>
+          <text xml:lang="es">Iluminación del aseo I</text>
+          <text xml:lang="it">Illuminazione del bagno I</text>
+        </label>
+         </group>
+         <group include="98-VS,928">
+        <label>
+          <text>Rear lower white signal light</text>
+          <text xml:lang="de">Spitzenlicht hinten unten</text>
+          <text xml:lang="nl">Wit signaallicht achter onder</text>
+          <text xml:lang="cs">Zadní spodní bílé signální světlo</text>
+          <text xml:lang="pl">Tylne dolne białe światło sygnalizacyjne</text>
+          <text xml:lang="hu">Hátsó alsó fehér jelzőfény</text>
+          <text xml:lang="fr">Feu blanc inférieur arrière</text>
+          <text xml:lang="es">Luz de señal blanca trasera inferior</text>
+          <text xml:lang="it">Luce di segnalazione bianca posteriore inferiore</text>
+        </label>
+         </group>
+         <group include="140-VB,140-VB_N,140-VM">
+        <label>
+          <text>Front tail light</text>
+          <text xml:lang="de">Schlusslicht vorn</text>
+          <text xml:lang="nl">Rood achterlicht voor</text>
+          <text xml:lang="cs">Přední červené koncové světlo</text>
+          <text xml:lang="pl">Przednie czerwone światło tylne</text>
+          <text xml:lang="hu">Első piros zárófény</text>
+          <text xml:lang="fr">Feu rouge arrière avant</text>
+          <text xml:lang="es">Luz trasera roja delantera</text>
+          <text xml:lang="it">Luce posteriore rossa anteriore</text>
+        </label>
+         </group>
+         <group include="670">
+          <label>
+           <text>Front white signal light</text>
+           <text xml:lang="de">Spitzenlicht vorn</text>
+           <text xml:lang="nl">Wit frontseinlicht</text>
+           <text xml:lang="cs">Přední bílé návěstní světlo</text>
+           <text xml:lang="pl">Przednie białe światło sygnałowe</text>
+           <text xml:lang="hu">Első fehér jelzőfény</text>
+           <text xml:lang="fr">Feu de signalisation blanc avant</text>
+           <text xml:lang="es">Luz de señalización blanca delantera</text>
+           <text xml:lang="it">Luce di segnalazione bianca anteriore</text>
+          </label>
+         </group>
+        <separator/>
+        <display item="Effect output 1"/>
+        <display item="PWM output 1"/>
+        <display item="PWM output 1" format="hslider" label=""/>
+        <display item="Effect dim level output 1"/>
+        <display item="Effect dim level output 1" format="hslider" label=""/>
+        <display item="Effect on time output 1"/>
+        <display item="Effect on time output 1" format="hslider" label=""/>
+        <display item="Effect off time output 1"/>
+        <display item="Effect off time output 1" format="hslider" label=""/>
+      </column>
+    </griditem>
+
+<!-- ==================== OUTPUT 2 ==================== -->
+
+    <griditem gridx="1" gridy="0" weightx="1" insets="5,5,5,5" anchor="LINE_END">
+      <column>
+        <label>
+          <text>FO2</text>
+          <text xml:lang="de">FA2</text>
+        </label>
+         <group include="18-VTa,18-VTb,137-K-VTa,137-K-VTb,137-S-VTa,137-S-VTa_N,137-S-VTb,137-S-VTb_N">
+        <label>
+          <text>Front white right signal light</text>
+          <text xml:lang="de">Spitzenlicht rechts unten</text>
+          <text xml:lang="nl">Wit signaallicht rechtsvoor</text>
+          <text xml:lang="cs">Přední pravé bílé signální světlo</text>
+          <text xml:lang="pl">Przednie prawe białe światło sygnalizacyjne</text>
+          <text xml:lang="hu">Első jobb oldali fehér jelzőfény</text>
+        </label>
+         </group>
+         <group include="18-VMc">
+        <label>
+          <text>Kitchen</text>
+          <text xml:lang="de">Küche</text>
+          <text xml:lang="nl">Keuken</text>
+          <text xml:lang="cs">Kuchyně</text>
+          <text xml:lang="pl">Kuchnia</text>
+          <text xml:lang="hu">Konyha</text>
+          <text xml:lang="fr">Cuisine</text>
+          <text xml:lang="es">Cocina</text>
+          <text xml:lang="it">Cucina</text>
+        </label>
+         </group>
+         <group include="18-VMd,18-VMe1,18-VMe2">
+        <label>
+          <text>Interior lighting</text>
+          <text xml:lang="de">Innenbeleuchtung</text>
+          <text xml:lang="nl">Binnenverlichting</text>
+          <text xml:lang="cs">Vnitřní osvětlení</text>
+          <text xml:lang="pl">Oświetlenie wnętrza</text>
+          <text xml:lang="hu">Belső világítás</text>
+          <text xml:lang="fr">Éclairage intérieur</text>
+          <text xml:lang="es">Iluminación interior</text>
+          <text xml:lang="it">Illuminazione interna</text>
+        </label>
+         </group>
+         <group include="91-ET,98-VT,135-VT,135-VT_N,171-VB,171-VM,171-VS,171-VT,412,412_H0,412_N,628">
+        <label>
+          <text>Front upper white signal light</text>
+          <text xml:lang="de">Spitzenlicht vorn oben</text>
+          <text xml:lang="nl">Wit signaallicht voor boven</text>
+          <text xml:lang="cs">Přední horní bílé signální světlo</text>
+          <text xml:lang="pl">Przednie górne białe światło sygnalizacyjne</text>
+          <text xml:lang="hu">Első felső fehér jelzőfény</text>
+          <text xml:lang="fr">Feu blanc supérieur avant</text>
+          <text xml:lang="es">Luz de señal blanca delantera superior</text>
+          <text xml:lang="it">Luce di segnalazione bianca anteriore superiore</text>
+        </label>
+         </group>
+         <group include="98-VB,98-VM">
+        <label>
+          <text>Front tail light</text>
+          <text xml:lang="de">Schlusslicht vorn</text>
+          <text xml:lang="nl">Rood achterlicht voor</text>
+          <text xml:lang="cs">Přední červené koncové světlo</text>
+          <text xml:lang="pl">Przednie czerwone światło tylne</text>
+          <text xml:lang="hu">Első piros zárófény</text>
+          <text xml:lang="fr">Feu rouge arrière avant</text>
+          <text xml:lang="es">Luz trasera roja delantera</text>
+          <text xml:lang="it">Luce posteriore rossa anteriore</text>
+        </label>
+         </group>
+         <group include="98-VS,928">
+        <label>
+          <text>Rear upper white signal light</text>
+          <text xml:lang="de">Spitzenlicht hinten oben</text>
+          <text xml:lang="nl">Wit signaallicht achter boven</text>
+          <text xml:lang="cs">Zadní horní bílé signální světlo</text>
+          <text xml:lang="pl">Tylne górne białe światło sygnalizacyjne</text>
+          <text xml:lang="hu">Hátsó felső fehér jelzőfény</text>
+          <text xml:lang="fr">Feu blanc supérieur arrière</text>
+          <text xml:lang="es">Luz de señal blanca trasera superior</text>
+          <text xml:lang="it">Luce di segnalazione bianca posteriore superiore</text>
+        </label>
+         </group>
+         <group include="137-K-VM">
+        <label>
+          <text>Compartment 1</text>
+          <text xml:lang="de">Abteil 1</text>
+          <text xml:lang="nl">Compartiment 1</text>
+          <text xml:lang="cs">Oddíl 1</text>
+          <text xml:lang="pl">Przedział 1</text>
+          <text xml:lang="hu">1. fülke</text>
+        </label>
+         </group>
+         <group include="140-VB,140-VB_N,140-VM">
+          <label>
+           <text>Rear red tail light</text>
+           <text xml:lang="de">Schlusslicht hinten</text>
+           <text xml:lang="nl">Rood achterlicht</text>
+           <text xml:lang="cs">Zadní červené koncové světlo</text>
+           <text xml:lang="pl">Tylne czerwone światło tylne</text>
+           <text xml:lang="hu">Hátsó piros zárófény</text>
+           <text xml:lang="fr">Feu rouge arrière</text>
+           <text xml:lang="es">Luz trasera roja</text>
+           <text xml:lang="it">Luce posteriore rossa</text>
+         </label>
+        </group>
+         <group include="670">
+          <label>
+            <text>Front right red tail light</text>
+            <text xml:lang="de">Schlusslicht vorn rechts</text>
+            <text xml:lang="nl">Rood sluitlicht voor rechts</text>
+            <text xml:lang="cs">Přední pravé červené koncové světlo</text>
+            <text xml:lang="pl">Przednie prawe czerwone światło końcowe</text>
+            <text xml:lang="hu">Első jobb oldali piros zárófény</text>
+            <text xml:lang="fr">Feu arrière rouge avant droit</text>
+            <text xml:lang="es">Luz roja de cola delantera derecha</text>
+            <text xml:lang="it">Luce rossa di coda anteriore destra</text>
+          </label>
+         </group>
+        <separator/>
+        <display item="Effect output 2"/>
+        <display item="PWM output 2"/>
+        <display item="PWM output 2" format="hslider" label=""/>
+        <display item="Effect dim level output 2"/>
+        <display item="Effect dim level output 2" format="hslider" label=""/>
+        <display item="Effect on time output 2"/>
+        <display item="Effect on time output 2" format="hslider" label=""/>
+        <display item="Effect off time output 2"/>
+        <display item="Effect off time output 2" format="hslider" label=""/>
+      </column>
+    </griditem>
+
+<!-- ==================== OUTPUT 3 ==================== -->
+
+    <griditem gridx="2" gridy="0" weightx="1" insets="5,5,5,5" anchor="LINE_END">
+      <column>
+        <label>
+          <text>FO3</text>
+          <text xml:lang="de">FA3</text>
+        </label>
+         <group include="18-VTa,18-VTb,137-K-VTa,137-K-VTb,137-S-VTa,137-S-VTa_N,137-S-VTb,137-S-VTb_N">
+        <label>
+          <text>Front white upper signal light</text>
+          <text xml:lang="de">Spitzenlicht oben</text>
+          <text xml:lang="nl">Wit signaallicht voor boven</text>
+          <text xml:lang="cs">Přední horní bílé signální světlo</text>
+          <text xml:lang="pl">Przednie górne białe światło sygnalizacyjne</text>
+          <text xml:lang="hu">Első felső fehér jelzőfény</text>
+        </label>
+         </group>
+         <group include="18-VMc">
+        <label>
+          <text>Sideboard</text>
+          <text xml:lang="de">Anrichte</text>
+          <text xml:lang="nl">Dressoir</text>
+          <text xml:lang="cs">Příborník</text>
+          <text xml:lang="pl">Kredens</text>
+          <text xml:lang="hu">Tálalószekrény</text>
+          <text xml:lang="fr">Buffet</text>
+          <text xml:lang="es">Aparador</text>
+          <text xml:lang="it">Credenza</text>
+        </label>
+         </group>
+         <group include="18-VMd,18-VMe1,18-VMe2,140-VB_N">
+        <label>
+          <text>Interior lighting</text>
+          <text xml:lang="de">Innenbeleuchtung</text>
+          <text xml:lang="nl">Binnenverlichting</text>
+          <text xml:lang="cs">Vnitřní osvětlení</text>
+          <text xml:lang="pl">Oświetlenie wnętrza</text>
+          <text xml:lang="hu">Belső világítás</text>
+          <text xml:lang="fr">Éclairage intérieur</text>
+          <text xml:lang="es">Iluminación interior</text>
+          <text xml:lang="it">Illuminazione interna</text>
+        </label>
+         </group>
+         <group include="91-ET,98-VT,135-VT,135-VT_N,171-VB,171-VM,171-VS,171-VT,412,412_H0,412_N">
+        <label>
+          <text>Front tail light</text>
+          <text xml:lang="de">Schlusslicht vorn</text>
+          <text xml:lang="nl">Rood achterlicht voor</text>
+          <text xml:lang="cs">Přední červené koncové světlo</text>
+          <text xml:lang="pl">Przednie czerwone światło tylne</text>
+          <text xml:lang="hu">Első piros zárófény</text>
+          <text xml:lang="fr">Feu rouge arrière avant</text>
+          <text xml:lang="es">Luz trasera roja delantera</text>
+          <text xml:lang="it">Luce posteriore rossa anteriore</text>
+        </label>
+         </group>
+         <group include="137-K-VM">
+        <label>
+          <text>Compartment 2</text>
+          <text xml:lang="de">Abteil 2</text>
+          <text xml:lang="nl">Compartiment 2</text>
+          <text xml:lang="cs">Oddíl 2</text>
+          <text xml:lang="pl">Przedział 2</text>
+          <text xml:lang="hu">2. fülke</text>
+        </label>
+         </group>
+         <group include="140-VB,140-VM">
+        <label>
+          <text>Interior lighting</text>
+          <text xml:lang="de">Innenbeleuchtung</text>
+          <text xml:lang="nl">Binnenverlichting</text>
+          <text xml:lang="cs">Vnitřní osvětlení</text>
+          <text xml:lang="pl">Oświetlenie wnętrza</text>
+          <text xml:lang="hu">Belső világítás</text>
+          <text xml:lang="fr">Éclairage intérieur</text>
+          <text xml:lang="es">Iluminación interior</text>
+          <text xml:lang="it">Illuminazione interna</text>
+        </label>
+         </group>
+         <group include="628">
+        <label>
+          <text>Front red tail light left</text>
+          <text xml:lang="de">Schlusslicht links</text>
+          <text xml:lang="nl">Rood achterlicht linksvoor</text>
+          <text xml:lang="cs">Přední levé červené koncové světlo</text>
+          <text xml:lang="pl">Przednie lewe czerwone światło tylne</text>
+          <text xml:lang="hu">Első bal oldali piros zárófény</text>
+        </label>
+         </group>
+         <group include="670">
+          <label>
+            <text>Front left red tail light</text>
+            <text xml:lang="de">Schlusslicht vorn links</text>
+            <text xml:lang="nl">Rood sluitlicht voor links</text>
+            <text xml:lang="cs">Přední levé červené koncové světlo</text>
+            <text xml:lang="pl">Przednie lewe czerwone światło końcowe</text>
+            <text xml:lang="hu">Első bal oldali piros zárófény</text>
+            <text xml:lang="fr">Feu arrière rouge avant gauche</text>
+            <text xml:lang="es">Luz roja de cola delantera izquierda</text>
+            <text xml:lang="it">Luce rossa di coda anteriore sinistra</text>
+          </label>
+         </group>
+         <group include="98-VB,98-VM">
+          <label>
+           <text>Rear white signal light</text>
+           <text xml:lang="de">Spitzenlicht hinten</text>
+           <text xml:lang="nl">Wit sluitseinlicht</text>
+           <text xml:lang="cs">Zadní bílé návěstní světlo</text>
+           <text xml:lang="pl">Tylne białe światło sygnałowe</text>
+           <text xml:lang="hu">Hátsó fehér jelzőfény</text>
+           <text xml:lang="fr">Feu de signalisation blanc arrière</text>
+           <text xml:lang="es">Luz de señalización blanca trasera</text>
+           <text xml:lang="it">Luce di segnalazione bianca posteriore</text>
+          </label>
+         </group>
+         <group include="98-VS">
+        <label>
+          <text>Rear red tail light</text>
+          <text xml:lang="de">Schlusslicht hinten</text>
+          <text xml:lang="nl">Rood achterlicht</text>
+          <text xml:lang="cs">Zadní červené koncové světlo</text>
+          <text xml:lang="pl">Tylne czerwone światło tylne</text>
+          <text xml:lang="hu">Hátsó piros zárófény</text>
+          <text xml:lang="fr">Feu rouge arrière</text>
+          <text xml:lang="es">Luz trasera roja</text>
+          <text xml:lang="it">Luce posteriore rossa</text>
+        </label>
+         </group>
+         <group include="928">
+          <label>
+            <text>Rear left red tail light</text>
+            <text xml:lang="de">Schlusslicht hinten links</text>
+            <text xml:lang="nl">Rood sluitlicht achter links</text>
+            <text xml:lang="cs">Zadní levé červené koncové světlo</text>
+            <text xml:lang="pl">Tylne lewe czerwone światło końcowe</text>
+            <text xml:lang="hu">Hátsó bal oldali piros zárófény</text>
+            <text xml:lang="fr">Feu arrière rouge arrière gauche</text>
+            <text xml:lang="es">Luz roja de cola trasera izquierda</text>
+            <text xml:lang="it">Luce rossa di coda posteriore sinistra</text>
+          </label>
+         </group>
+        <separator/>
+        <display item="Effect output 3"/>
+        <display item="PWM output 3"/>
+        <display item="PWM output 3" format="hslider" label=""/>
+        <display item="Effect dim level output 3"/>
+        <display item="Effect dim level output 3" format="hslider" label=""/>
+        <display item="Effect on time output 3"/>
+        <display item="Effect on time output 3" format="hslider" label=""/>
+        <display item="Effect off time output 3"/>
+        <display item="Effect off time output 3" format="hslider" label=""/>
+      </column>
+    </griditem>
+
+   <group exclude="140-VB_N">
+<!-- ==================== OUTPUT 4 ==================== -->
+
+    <griditem gridx="0" gridy="1" weightx="1" insets="5,5,5,5" anchor="LINE_END">
+      <column>
+        <label>
+          <text>FO4</text>
+          <text xml:lang="de">FA4</text>
+        </label>
+         <group include="18-VTa,18-VTb,137-K-VTa,137-K-VTb,137-S-VTa,137-S-VTb">
+        <label>
+          <text>Front red tail light left</text>
+          <text xml:lang="de">Schlusslicht links</text>
+          <text xml:lang="nl">Rood achterlicht linksvoor</text>
+          <text xml:lang="cs">Přední levé červené koncové světlo</text>
+          <text xml:lang="pl">Przednie lewe czerwone światło tylne</text>
+          <text xml:lang="hu">Első bal oldali piros zárófény</text>
+        </label>
+         </group>
+         <group include="18-VMc">
+        <label>
+          <text>Corridor 1</text>
+          <text xml:lang="de">Gang 1</text>
+          <text xml:lang="nl">Gang 1</text>
+          <text xml:lang="cs">Chodba 1</text>
+          <text xml:lang="pl">Korytarz 1</text>
+          <text xml:lang="hu">Folyosó 1</text>
+        </label>
+         </group>
+         <group include="18-VMd,18-VMe1,18-VMe2">
+        <label>
+          <text>Interior lighting</text>
+          <text xml:lang="de">Innenbeleuchtung</text>
+          <text xml:lang="nl">Binnenverlichting</text>
+          <text xml:lang="cs">Vnitřní osvětlení</text>
+          <text xml:lang="pl">Oświetlenie wnętrza</text>
+          <text xml:lang="hu">Belső világítás</text>
+          <text xml:lang="fr">Éclairage intérieur</text>
+          <text xml:lang="es">Iluminación interior</text>
+          <text xml:lang="it">Illuminazione interna</text>
+        </label>
+         </group>
+         <group include="91-ET,98-VT,135-VT,135-VT_N,171-VB,171-VM,171-VS,171-VT,412,412_H0,412_N">
+        <label>
+          <text>Rear lower white signal light</text>
+          <text xml:lang="de">Spitzenlicht hinten unten</text>
+          <text xml:lang="nl">Wit signaallicht achter onder</text>
+          <text xml:lang="cs">Zadní spodní bílé signální světlo</text>
+          <text xml:lang="pl">Tylne dolne białe światło sygnalizacyjne</text>
+          <text xml:lang="hu">Hátsó alsó fehér jelzőfény</text>
+          <text xml:lang="fr">Feu blanc inférieur arrière</text>
+          <text xml:lang="es">Luz de señal blanca trasera inferior</text>
+          <text xml:lang="it">Luce di segnalazione bianca posteriore inferiore</text>
+        </label>
+         </group>
+         <group include="137-K-VM">
+        <label>
+          <text>Compartment 3</text>
+          <text xml:lang="de">Abteil 3</text>
+          <text xml:lang="nl">Compartiment 3</text>
+          <text xml:lang="cs">Oddíl 3</text>
+          <text xml:lang="pl">Przedział 3</text>
+          <text xml:lang="hu">3. fülke</text>
+        </label>
+         </group>
+         <group include="140-VB,140-VM">
+        <label>
+          <text>Toilet lighting</text>
+          <text xml:lang="de">Toilette</text>
+          <text xml:lang="nl">Toiletverlichting</text>
+          <text xml:lang="cs">Osvětlení toalety</text>
+          <text xml:lang="pl">Oświetlenie toalety</text>
+          <text xml:lang="hu">Mosdó megvilágítása</text>
+          <text xml:lang="fr">Éclairage des toilettes</text>
+          <text xml:lang="es">Iluminación del aseo</text>
+          <text xml:lang="it">Illuminazione del bagno</text>
+        </label>
+         </group>
+         <group include="670">
+          <label>
+           <text>Rear white signal light</text>
+           <text xml:lang="de">Spitzenlicht hinten</text>
+           <text xml:lang="nl">Wit sluitseinlicht</text>
+           <text xml:lang="cs">Zadní bílé návěstní světlo</text>
+           <text xml:lang="pl">Tylne białe światło sygnałowe</text>
+           <text xml:lang="hu">Hátsó fehér jelzőfény</text>
+           <text xml:lang="fr">Feu de signalisation blanc arrière</text>
+           <text xml:lang="es">Luz de señalización blanca trasera</text>
+           <text xml:lang="it">Luce di segnalazione bianca posteriore</text>
+          </label>
+         </group>
+         <group include="137-S-VTb_N,98-VB,98-VM">
+        <label>
+          <text>Rear red tail light</text>
+          <text xml:lang="de">Schlusslicht hinten</text>
+          <text xml:lang="nl">Rood achterlicht</text>
+          <text xml:lang="cs">Zadní červené koncové světlo</text>
+          <text xml:lang="pl">Tylne czerwone światło tylne</text>
+          <text xml:lang="hu">Hátsó piros zárófény</text>
+          <text xml:lang="fr">Feu rouge arrière</text>
+          <text xml:lang="es">Luz trasera roja</text>
+          <text xml:lang="it">Luce posteriore rossa</text>
+        </label>
+         </group>
+         <group include="98-VS,137-S-VTa_N">
+        <label>
+          <text>Front tail light</text>
+          <text xml:lang="de">Schlusslicht vorn</text>
+          <text xml:lang="nl">Rood achterlicht voor</text>
+          <text xml:lang="cs">Přední červené koncové světlo</text>
+          <text xml:lang="pl">Przednie czerwone światło tylne</text>
+          <text xml:lang="hu">Első piros zárófény</text>
+          <text xml:lang="fr">Feu rouge arrière avant</text>
+          <text xml:lang="es">Luz trasera roja delantera</text>
+          <text xml:lang="it">Luce posteriore rossa anteriore</text>
+        </label>
+         </group>
+         <group include="628">
+           <label>
+            <text>Front red tail light right</text>
+            <text xml:lang="de">Schlusslicht rechts</text>
+            <text xml:lang="nl">Rood achterlicht rechtsvoor</text>
+            <text xml:lang="cs">Přední pravé červené koncové světlo</text>
+            <text xml:lang="pl">Przednie prawe czerwone światło tylne</text>
+            <text xml:lang="hu">Első jobb oldali piros zárófény</text>
+          </label>
+         </group>
+         <group include="928">
+          <label>
+            <text>Rear right red tail light</text>
+            <text xml:lang="de">Schlusslicht hinten rechts</text>
+            <text xml:lang="nl">Rood sluitlicht achter rechts</text>
+            <text xml:lang="cs">Zadní pravé červené koncové světlo</text>
+            <text xml:lang="pl">Tylne prawe czerwone światło końcowe</text>
+            <text xml:lang="hu">Hátsó jobb oldali piros zárófény</text>
+            <text xml:lang="fr">Feu arrière rouge arrière droit</text>
+            <text xml:lang="es">Luz roja de cola trasera derecha</text>
+            <text xml:lang="it">Luce rossa di coda posteriore destra</text>
+          </label>
+         </group>
+        <separator/>
+        <display item="Effect output 4"/>
+        <display item="PWM output 4"/>
+        <display item="PWM output 4" format="hslider" label=""/>
+        <display item="Effect dim level output 4"/>
+        <display item="Effect dim level output 4" format="hslider" label=""/>
+        <display item="Effect on time output 4"/>
+        <display item="Effect on time output 4" format="hslider" label=""/>
+        <display item="Effect off time output 4"/>
+        <display item="Effect off time output 4" format="hslider" label=""/>
+      </column>
+    </griditem>
+
+<!-- FO5 - FO11 -->
+   <group exclude="140-VB,140-VM">
+
+<!-- ==================== OUTPUT 5 ==================== -->
+
+    <griditem gridx="1" gridy="1" weightx="1" insets="5,5,5,5" anchor="LINE_END">
+      <column>
+        <label>
+          <text>FO5</text>
+          <text xml:lang="de">FA5</text>
+        </label>
+         <group include="18-VTa,18-VTb,137-K-VTa,137-K-VTb,137-S-VTa,137-S-VTb">
+           <label>
+            <text>Front red tail light right</text>
+            <text xml:lang="de">Schlusslicht rechts</text>
+            <text xml:lang="nl">Rood achterlicht rechtsvoor</text>
+            <text xml:lang="cs">Přední pravé červené koncové světlo</text>
+            <text xml:lang="pl">Przednie prawe czerwone światło tylne</text>
+            <text xml:lang="hu">Első jobb oldali piros zárófény</text>
+          </label>
+         </group>
+         <group include="18-VMc">
+        <label>
+          <text>Corridor 2</text>
+          <text xml:lang="de">Gang 2</text>
+          <text xml:lang="nl">Gang 2</text>
+          <text xml:lang="cs">Chodba 2</text>
+          <text xml:lang="pl">Korytarz 2</text>
+          <text xml:lang="hu">Folyosó 2</text>
+        </label>
+         </group>
+         <group include="18-VMd,18-VMe1,18-VMe2">
+        <label>
+          <text>Interior lighting</text>
+          <text xml:lang="de">Innenbeleuchtung</text>
+          <text xml:lang="nl">Binnenverlichting</text>
+          <text xml:lang="cs">Vnitřní osvětlení</text>
+          <text xml:lang="pl">Oświetlenie wnętrza</text>
+          <text xml:lang="hu">Belső világítás</text>
+          <text xml:lang="fr">Éclairage intérieur</text>
+          <text xml:lang="es">Iluminación interior</text>
+          <text xml:lang="it">Illuminazione interna</text>
+        </label>
+         </group>
+         <group include="98-VB,98-VM,98-VS">
+        <label>
+          <text>Front entrance area</text>
+          <text xml:lang="de">Einstiegsbereich vorn</text>
+          <text xml:lang="nl">Instapgebied voor</text>
+          <text xml:lang="cs">Přední nástupní prostor</text>
+          <text xml:lang="pl">Przednia strefa wejściowa</text>
+          <text xml:lang="hu">Első beszállóterület</text>
+          <text xml:lang="fr">Éclairage de la zone d’entrée avant</text>
+          <text xml:lang="es">Zona de entrada delantera</text>
+          <text xml:lang="it">Zona di ingresso anteriore</text>
+        </label>
+         </group>
+         <group include="91-ET,98-VT,135-VT,135-VT_N,171-VB,171-VM,171-VS,171-VT,412,412_H0,412_N">
+        <label>
+          <text>Rear upper white signal light</text>
+          <text xml:lang="de">Spitzenlicht hinten oben</text>
+          <text xml:lang="nl">Wit signaallicht achter boven</text>
+          <text xml:lang="cs">Zadní horní bílé signální světlo</text>
+          <text xml:lang="pl">Tylne górne białe światło sygnalizacyjne</text>
+          <text xml:lang="hu">Hátsó felső fehér jelzőfény</text>
+          <text xml:lang="fr">Feu blanc supérieur arrière</text>
+          <text xml:lang="es">Luz de señal blanca trasera superior</text>
+          <text xml:lang="it">Luce di segnalazione bianca posteriore superiore</text>
+        </label>
+         </group>
+         <group include="137-K-VM">
+        <label>
+          <text>Compartment 4</text>
+          <text xml:lang="de">Abteil 4</text>
+          <text xml:lang="nl">Compartiment 4</text>
+          <text xml:lang="cs">Oddíl 4</text>
+          <text xml:lang="pl">Przedział 4</text>
+          <text xml:lang="hu">4. fülke</text>
+        </label>
+         </group>
+         <group include="137-S-VTa_N,137-S-VTb_N">
+        <label>
+          <text>Crew Cab</text>
+          <text xml:lang="de">Führerstand</text>
+          <text xml:lang="nl">Bestuurderscabine</text>
+          <text xml:lang="cs">Kabina strojvedoucího</text>
+          <text xml:lang="pl">Kabina maszynisty</text>
+          <text xml:lang="hu">Vezetőfülke</text>
+        </label>
+         </group>
+         <group include="628,928">
+          <label>
+            <text>Destination display</text>
+            <text xml:lang="de">Zugzielanzeiger</text>
+            <text xml:lang="nl">Bestemmingsaanduiding</text>
+            <text xml:lang="cs">Ukazatel cíle vlaku</text>
+            <text xml:lang="pl">Wyświetlacz kierunku jazdy</text>
+            <text xml:lang="hu">Célállomás-kijelző</text>
+            <text xml:lang="fr">Afficheur de destination</text>
+            <text xml:lang="es">Indicador de destino</text>
+            <text xml:lang="it">Indicatore di destinazione</text>
+          </label>
+         </group>
+         <group include="670">
+          <label>
+            <text>Rear right red tail light</text>
+            <text xml:lang="de">Schlusslicht hinten rechts</text>
+            <text xml:lang="nl">Rood sluitlicht achter rechts</text>
+            <text xml:lang="cs">Zadní pravé červené koncové světlo</text>
+            <text xml:lang="pl">Tylne prawe czerwone światło końcowe</text>
+            <text xml:lang="hu">Hátsó jobb oldali piros zárófény</text>
+            <text xml:lang="fr">Feu arrière rouge arrière droit</text>
+            <text xml:lang="es">Luz roja de cola trasera derecha</text>
+            <text xml:lang="it">Luce rossa di coda posteriore destra</text>
+          </label>
+         </group>
+        <separator/>
+        <display item="Effect output 5"/>
+        <display item="PWM output 5"/>
+        <display item="PWM output 5" format="hslider" label=""/>
+        <display item="Effect dim level output 5"/>
+        <display item="Effect dim level output 5" format="hslider" label=""/>
+        <display item="Effect on time output 5"/>
+        <display item="Effect on time output 5" format="hslider" label=""/>
+        <display item="Effect off time output 5"/>
+        <display item="Effect off time output 5" format="hslider" label=""/>
+      </column>
+    </griditem>
+
+<!-- ==================== OUTPUT 6 ==================== -->
+
+    <griditem gridx="2" gridy="1" weightx="1" insets="5,5,5,5" anchor="LINE_END">
+      <column>
+        <label>
+          <text>FO6</text>
+          <text xml:lang="de">FA6</text>
+        </label>
+         <group include="18-VTa,18-VTb">
+        <label>
+          <text>Engine room</text>
+          <text xml:lang="de">Maschinenraum</text>
+          <text xml:lang="nl">Machinekamer</text>
+          <text xml:lang="cs">Strojovna</text>
+          <text xml:lang="pl">Maszynownia</text>
+          <text xml:lang="hu">Gépház</text>
+          <text xml:lang="fr">Salle des machines</text>
+          <text xml:lang="es">Sala de máquinas</text>
+          <text xml:lang="it">Sala macchine</text>
+        </label>
+         </group>
+         <group include="18-VMc">
+        <label>
+          <text>Dining car interior lighting</text>
+          <text xml:lang="de">Innenbeleuchtung Speiseraum</text>
+          <text xml:lang="nl">Binnenverlichting restauratierijtuig</text>
+          <text xml:lang="cs">Vnitřní osvětlení jídelního vozu</text>
+          <text xml:lang="pl">Oświetlenie wnętrza wagonu restauracyjnego</text>
+          <text xml:lang="hu">Étkezőkocsi belső világítása</text>
+          <text xml:lang="fr">Éclairage intérieur de la voiture-restaurant</text>
+          <text xml:lang="es">Iluminación interior del coche restaurante</text>
+          <text xml:lang="it">Illuminazione interna della carrozza ristorante</text>
+        </label>
+         </group>
+         <group include="18-VMd">
+        <label>
+          <text>Toilet II lighting</text>
+          <text xml:lang="de">Toilette II</text>
+          <text xml:lang="nl">Toiletverlichting II</text>
+          <text xml:lang="cs">Osvětlení toalety II</text>
+          <text xml:lang="pl">Oświetlenie toalety II</text>
+          <text xml:lang="hu">Mosdó megvilágítása II</text>
+          <text xml:lang="fr">Éclairage des toilettes II</text>
+          <text xml:lang="es">Iluminación del aseo II</text>
+          <text xml:lang="it">Illuminazione del bagno II</text>
+        </label>
+         </group>
+         <group include="18-VMe1,18-VMe2,98-VB,98-VM,98-VS">
+        <label>
+          <text>Interior lighting</text>
+          <text xml:lang="de">Innenbeleuchtung</text>
+          <text xml:lang="nl">Binnenverlichting</text>
+          <text xml:lang="cs">Vnitřní osvětlení</text>
+          <text xml:lang="pl">Oświetlenie wnętrza</text>
+          <text xml:lang="hu">Belső világítás</text>
+          <text xml:lang="fr">Éclairage intérieur</text>
+          <text xml:lang="es">Iluminación interior</text>
+          <text xml:lang="it">Illuminazione interna</text>
+        </label>
+         </group>
+         <group include="91-ET,98-VT,135-VT,135-VT_N,171-VB,171-VM,171-VS,171-VT,412,412_H0,412_N">
+        <label>
+          <text>Rear red tail light</text>
+          <text xml:lang="de">Schlusslicht hinten</text>
+          <text xml:lang="nl">Rood achterlicht</text>
+          <text xml:lang="cs">Zadní červené koncové světlo</text>
+          <text xml:lang="pl">Tylne czerwone światło tylne</text>
+          <text xml:lang="hu">Hátsó piros zárófény</text>
+          <text xml:lang="fr">Feu rouge arrière</text>
+          <text xml:lang="es">Luz trasera roja</text>
+          <text xml:lang="it">Luce posteriore rossa</text>
+        </label>
+         </group>
+         <group include="137-K-VM">
+        <label>
+          <text>Compartment 5 + 9</text>
+          <text xml:lang="de">Abteil 5 + 9</text>
+          <text xml:lang="nl">Compartiment 5 + 9</text>
+          <text xml:lang="cs">Oddíl 5 + 9</text>
+          <text xml:lang="pl">Przedział 5 + 9</text>
+          <text xml:lang="hu">5. + 9. fülke</text>
+        </label>
+         </group>
+         <group include="137-K-VTa,137-K-VTb,137-S-VTa,137-S-VTb,,628,928">
+        <label>
+          <text>Crew Cab</text>
+          <text xml:lang="de">Führerstand</text>
+          <text xml:lang="nl">Bestuurderscabine</text>
+          <text xml:lang="cs">Kabina strojvedoucího</text>
+          <text xml:lang="pl">Kabina maszynisty</text>
+          <text xml:lang="hu">Vezetőfülke</text>
+        </label>
+         </group>
+         <group include="137-S-VTa_N">
+        <label>
+          <text>Mail Compartment</text>
+          <text xml:lang="de">Postabteil</text>
+          <text xml:lang="nl">Postcompartiment</text>
+          <text xml:lang="cs">Poštovní oddíl</text>
+          <text xml:lang="pl">Przedział pocztowy</text>
+          <text xml:lang="hu">Postafülke</text>
+        </label>
+         </group>
+         <group include="137-S-VTb_N">
+        <label>
+          <text>Entry</text>
+          <text xml:lang="de">Einstiege</text>
+          <text xml:lang="nl">Instap</text>
+          <text xml:lang="cs">Nástupní prostor</text>
+          <text xml:lang="pl">Wejście</text>
+          <text xml:lang="hu">Beszálló</text>
+        </label>
+         </group>
+         <group include="670">
+          <label>
+            <text>Rear left red tail light</text>
+            <text xml:lang="de">Schlusslicht hinten links</text>
+            <text xml:lang="nl">Rood sluitlicht achter links</text>
+            <text xml:lang="cs">Zadní levé červené koncové světlo</text>
+            <text xml:lang="pl">Tylne lewe czerwone światło końcowe</text>
+            <text xml:lang="hu">Hátsó bal oldali piros zárófény</text>
+            <text xml:lang="fr">Feu arrière rouge arrière gauche</text>
+            <text xml:lang="es">Luz roja de cola trasera izquierda</text>
+            <text xml:lang="it">Luce rossa di coda posteriore sinistra</text>
+          </label>
+         </group>
+        <separator/>
+        <display item="Effect output 6"/>
+        <display item="PWM output 6"/>
+        <display item="PWM output 6" format="hslider" label=""/>
+        <display item="Effect dim level output 6"/>
+        <display item="Effect dim level output 6" format="hslider" label=""/>
+        <display item="Effect on time output 6"/>
+        <display item="Effect on time output 6" format="hslider" label=""/>
+        <display item="Effect off time output 6"/>
+        <display item="Effect off time output 6" format="hslider" label=""/>
+      </column>
+    </griditem>
+
+<!-- FO7 - FO13 -->
+   <group exclude="18-VMd">
+
+<!-- ==================== OUTPUT 7 ==================== -->
+
+    <griditem gridx="0" gridy="2" weightx="1" insets="5,5,5,5" anchor="LINE_END">
+      <column>
+        <label>
+          <text>FO7</text>
+          <text xml:lang="de">FA7</text>
+        </label>
+         <group include="18-VTa,18-VTb,137-S-VTb_N">
+        <label>
+          <text>Corridor</text>
+          <text xml:lang="de">Gang</text>
+          <text xml:lang="nl">Gang</text>
+          <text xml:lang="cs">Chodba</text>
+          <text xml:lang="pl">Korytarz</text>
+          <text xml:lang="hu">Folyosó</text>
+        </label>
+         </group>
+         <group include="18-VMc">
+        <label>
+          <text>Dining car interior lighting</text>
+          <text xml:lang="de">Innenbeleuchtung Speiseraum</text>
+          <text xml:lang="nl">Binnenverlichting restauratierijtuig</text>
+          <text xml:lang="cs">Vnitřní osvětlení jídelního vozu</text>
+          <text xml:lang="pl">Oświetlenie wnętrza wagonu restauracyjnego</text>
+          <text xml:lang="hu">Étkezőkocsi belső világítása</text>
+          <text xml:lang="fr">Éclairage intérieur de la voiture-restaurant</text>
+          <text xml:lang="es">Iluminación interior del coche restaurante</text>
+          <text xml:lang="it">Illuminazione interna della carrozza ristorante</text>
+        </label>
+         </group>
+         <group include="18-VMe1,18-VMe2,91-ET,98-VS,135-VT_N">
+        <label>
+          <text>Interior lighting</text>
+          <text xml:lang="de">Innenbeleuchtung</text>
+          <text xml:lang="nl">Binnenverlichting</text>
+          <text xml:lang="cs">Vnitřní osvětlení</text>
+          <text xml:lang="pl">Oświetlenie wnętrza</text>
+          <text xml:lang="hu">Belső világítás</text>
+          <text xml:lang="fr">Éclairage intérieur</text>
+          <text xml:lang="es">Iluminación interior</text>
+          <text xml:lang="it">Illuminazione interna</text>
+        </label>
+         </group>
+         <group include="98-VB,98-VM">
+       <label>
+        <text>Rear entrance area</text>
+        <text xml:lang="de">Einstiegsbereich hinten</text>
+        <text xml:lang="nl">Instapgebied achter</text>
+        <text xml:lang="cs">Zadní nástupní prostor</text>
+        <text xml:lang="pl">Tylna strefa wejściowa</text>
+        <text xml:lang="hu">Hátsó beszállóterület</text>
+        <text xml:lang="fr">Zone d'accès arrière</text>
+        <text xml:lang="es">Zona de entrada trasera</text>
+        <text xml:lang="it">Zona di ingresso posteriore</text>
+       </label>
+         </group>
+         <group include="135-VT,171-VB,171-VM,171-VS,171-VT,98-VT">
+        <label>
+          <text>Front entrance area</text>
+          <text xml:lang="de">Einstiegsbereich vorn</text>
+          <text xml:lang="nl">Instapgebied voor</text>
+          <text xml:lang="cs">Přední nástupní prostor</text>
+          <text xml:lang="pl">Przednia strefa wejściowa</text>
+          <text xml:lang="hu">Első beszállóterület</text>
+          <text xml:lang="fr">Éclairage de la zone d’entrée avant</text>
+          <text xml:lang="es">Zona de entrada delantera</text>
+          <text xml:lang="it">Zona di ingresso anteriore</text>
+        </label>
+         </group>
+         <group include="137-K-VM">
+        <label>
+          <text>Compartment 6</text>
+          <text xml:lang="de">Abteil 6</text>
+          <text xml:lang="nl">Compartiment 6</text>
+          <text xml:lang="cs">Oddíl 6</text>
+          <text xml:lang="pl">Przedział 6</text>
+          <text xml:lang="hu">6. fülke</text>
+        </label>
+         </group>
+         <group include="137-K-VTa">
+        <label>
+          <text>Luggage compartment / Transfer compartment</text>
+          <text xml:lang="de">Gepäckraum / Übertragungsraum</text>
+          <text xml:lang="nl">Bagageruimte / Overdrachtsruimte</text>
+          <text xml:lang="cs">Zavazadlový prostor / Přenosový prostor</text>
+          <text xml:lang="pl">Bagażnik / Komora ładunkowa</text>
+          <text xml:lang="hu">Csomagtartó / Átviteli tér</text>
+        </label>
+         </group>
+         <group include="137-K-VTb,137-S-VTa_N">
+        <label>
+          <text>Entry</text>
+          <text xml:lang="de">Einstieg</text>
+          <text xml:lang="nl">Instap</text>
+          <text xml:lang="cs">Nástupní prostor</text>
+          <text xml:lang="pl">Wejście</text>
+          <text xml:lang="hu">Beszálló</text>
+        </label>
+         </group>
+         <group include="137-S-VTa,137-S-VTb">
+        <label>
+          <text>Mail Compartment / Entry</text>
+          <text xml:lang="de">Postabteil / Einstieg</text>
+          <text xml:lang="nl">Postcompartiment / instap</text>
+          <text xml:lang="cs">Poštovní oddíl / nástupní prostor</text>
+          <text xml:lang="pl">Przedział pocztowy / wejście</text>
+          <text xml:lang="hu">Postafülke / beszálló</text>
+        </label>
+         </group>
+         <group include="412,412_H0,412_N">
+        <label>
+          <text>Crew Cab front</text>
+          <text xml:lang="de">Führerstand vorn</text>
+          <text xml:lang="nl">Bestuurderscabine</text>
+          <text xml:lang="cs">Kabina strojvedoucího</text>
+          <text xml:lang="pl">Kabina maszynisty</text>
+          <text xml:lang="hu">Vezetőfülke</text>
+        </label>
+         </group>
+         <group include="628,928">
+        <label>
+            <text>Load compartment</text>
+            <text xml:lang="de">Traglastenabteil</text>
+            <text xml:lang="nl">Goederenafdeling</text>
+            <text xml:lang="cs">Nákladní oddíl</text>
+            <text xml:lang="pl">Przedział bagażowy</text>
+            <text xml:lang="hu">Teherszállító részleg</text>
+            <text xml:lang="fr">Compartiment de chargement</text>
+            <text xml:lang="es">Compartimento de carga</text>
+            <text xml:lang="it">Compartimento merci</text>
+        </label>
+         </group>
+         <group include="670">
+          <label>
+            <text>Front high beam</text>
+            <text xml:lang="de">Fernlicht vorn</text>
+            <text xml:lang="nl">Grootlicht voor</text>
+            <text xml:lang="cs">Přední dálkové světlo</text>
+            <text xml:lang="pl">Przednie światło drogowe</text>
+            <text xml:lang="hu">Első távolsági fényszóró</text>
+            <text xml:lang="fr">Feu de route avant</text>
+            <text xml:lang="es">Luz de carretera delantera</text>
+            <text xml:lang="it">Abbagliante anteriore</text>
+          </label>
+         </group>
+        <separator/>
+        <display item="Effect output 7"/>
+        <display item="PWM output 7"/>
+        <display item="PWM output 7" format="hslider" label=""/>
+        <display item="Effect dim level output 7"/>
+        <display item="Effect dim level output 7" format="hslider" label=""/>
+        <display item="Effect on time output 7"/>
+        <display item="Effect on time output 7" format="hslider" label=""/>
+        <display item="Effect off time output 7"/>
+        <display item="Effect off time output 7" format="hslider" label=""/>
+      </column>
+    </griditem>
+
+<!-- ==================== OUTPUT 8 ==================== -->
+
+    <griditem gridx="1" gridy="2" weightx="1" insets="5,5,5,5" anchor="LINE_END">
+      <column>
+        <label>
+          <text>FO8</text>
+          <text xml:lang="de">FA8</text>
+        </label>
+         <group include="18-VTa,18-VTb,18-VMe1,18-VMe2,98-VS,628,928">
+        <label>
+          <text>Interior lighting</text>
+          <text xml:lang="de">Innenbeleuchtung</text>
+          <text xml:lang="nl">Binnenverlichting</text>
+          <text xml:lang="cs">Vnitřní osvětlení</text>
+          <text xml:lang="pl">Oświetlenie wnętrza</text>
+          <text xml:lang="hu">Belső világítás</text>
+          <text xml:lang="fr">Éclairage intérieur</text>
+          <text xml:lang="es">Iluminación interior</text>
+          <text xml:lang="it">Illuminazione interna</text>
+        </label>
+         </group>
+         <group include="18-VMc">
+        <label>
+          <text>Dining car interior lighting</text>
+          <text xml:lang="de">Innenbeleuchtung Speiseraum</text>
+          <text xml:lang="nl">Binnenverlichting restauratierijtuig</text>
+          <text xml:lang="cs">Vnitřní osvětlení jídelního vozu</text>
+          <text xml:lang="pl">Oświetlenie wnętrza wagonu restauracyjnego</text>
+          <text xml:lang="hu">Étkezőkocsi belső világítása</text>
+          <text xml:lang="fr">Éclairage intérieur de la voiture-restaurant</text>
+          <text xml:lang="es">Iluminación interior del coche restaurante</text>
+          <text xml:lang="it">Illuminazione interna della carrozza ristorante</text>
+        </label>
+         </group>
+         <group include="91-ET">
+        <label>
+          <text>Entry</text>
+          <text xml:lang="de">Einstieg</text>
+          <text xml:lang="nl">Instap</text>
+          <text xml:lang="cs">Nástupní prostor</text>
+          <text xml:lang="pl">Wejście</text>
+          <text xml:lang="hu">Beszálló</text>
+        </label>
+         </group>
+         <group include="135-VT,135-VT_N,171-VB,171-VM,171-VS,171-VT,98-VB,98-VM,98-VT">
+        <label>
+          <text>Toilet lighting</text>
+          <text xml:lang="de">Toilette</text>
+          <text xml:lang="nl">Toiletverlichting</text>
+          <text xml:lang="cs">Osvětlení toalety</text>
+          <text xml:lang="pl">Oświetlenie toalety</text>
+          <text xml:lang="hu">Mosdó megvilágítása</text>
+          <text xml:lang="fr">Éclairage des toilettes</text>
+          <text xml:lang="es">Iluminación del aseo</text>
+          <text xml:lang="it">Illuminazione del bagno</text>
+        </label>
+         </group>
+         <group include="137-K-VM">
+        <label>
+          <text>Compartment 7</text>
+          <text xml:lang="de">Abteil 7</text>
+          <text xml:lang="nl">Compartiment 7</text>
+          <text xml:lang="cs">Oddíl 7</text>
+          <text xml:lang="pl">Przedział 7</text>
+          <text xml:lang="hu">7. fülke</text>
+        </label>
+         </group>
+         <group include="137-K-VTa,137-S-VTa,137-S-VTb">
+        <label>
+          <text>Entry / Corridor</text>
+          <text xml:lang="de">Einstieg / Gang</text>
+          <text xml:lang="nl">Instap / gang</text>
+          <text xml:lang="cs">Nástupní prostor / chodba</text>
+          <text xml:lang="pl">Wejście / korytarz</text>
+          <text xml:lang="hu">Beszálló / folyosó</text>
+        </label>
+         </group>
+         <group include="137-K-VTb">
+        <label>
+          <text>Corridor</text>
+          <text xml:lang="de">Gang</text>
+          <text xml:lang="nl">Gang</text>
+          <text xml:lang="cs">Chodba</text>
+          <text xml:lang="pl">Korytarz</text>
+          <text xml:lang="hu">Folyosó</text>
+        </label>
+         </group>
+         <group include="137-S-VTa_N">
+        <label>
+          <text>Compartment 1 at the back</text>
+          <text xml:lang="de">Abteil 1 hinten</text>
+          <text xml:lang="nl">Compartiment 1 achterin</text>
+          <text xml:lang="cs">Zadní část oddílu 1</text>
+          <text xml:lang="pl">Kompart 1 z tyłu</text>
+          <text xml:lang="hu">1. fülke, hátsó rész</text>
+        </label>
+         </group>
+         <group include="137-S-VTb_N">
+        <label>
+          <text>Compartment 1</text>
+          <text xml:lang="de">Abteil 1</text>
+          <text xml:lang="nl">Compartiment 1</text>
+          <text xml:lang="cs">Oddíl 1</text>
+          <text xml:lang="pl">Przedział 1</text>
+          <text xml:lang="hu">1. fülke</text>
+        </label>
+         </group>
+         <group include="412,412_H0,412_N">
+        <label>
+          <text>Crew Cab back</text>
+          <text xml:lang="de">Führerstand hinten</text>
+          <text xml:lang="nl">Bestuurderscabine</text>
+          <text xml:lang="cs">Kabina strojvedoucího</text>
+          <text xml:lang="pl">Kabina maszynisty</text>
+          <text xml:lang="hu">Vezetőfülke</text>
+        </label>
+         </group>
+         <group include="670">
+          <label>
+            <text>Rear high beam</text>
+            <text xml:lang="de">Fernlicht hinten</text>
+            <text xml:lang="nl">Grootlicht achter</text>
+            <text xml:lang="cs">Zadní dálkové světlo</text>
+            <text xml:lang="pl">Tylne światło drogowe</text>
+            <text xml:lang="hu">Hátsó távolsági fényszóró</text>
+            <text xml:lang="fr">Feu de route arrière</text>
+            <text xml:lang="es">Luz de carretera trasera</text>
+            <text xml:lang="it">Abbagliante posteriore</text>
+          </label>
+                   </group>
+        <separator/>
+        <display item="Effect output 8"/>
+        <display item="PWM output 8"/>
+        <display item="PWM output 8" format="hslider" label=""/>
+        <display item="Effect dim level output 8"/>
+        <display item="Effect dim level output 8" format="hslider" label=""/>
+        <display item="Effect on time output 8"/>
+        <display item="Effect on time output 8" format="hslider" label=""/>
+        <display item="Effect off time output 8"/>
+        <display item="Effect off time output 8" format="hslider" label=""/>
+      </column>
+    </griditem>
+
+<!-- FO9 - FO13 -->
+   <group exclude="98-VB,98-VM">
+<!-- ==================== OUTPUT 9 ==================== -->
+
+    <griditem gridx="2" gridy="2" weightx="1" insets="5,5,5,5" anchor="LINE_END">
+      <column>
+        <label>
+          <text>FO9</text>
+          <text xml:lang="de">FA9</text>
+        </label>
+         <group include="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VT,135-VT,171-VB,171-VM,171-VS,171-VT,412,412_H0,412_N,628,928">
+        <label>
+          <text>Interior lighting</text>
+          <text xml:lang="de">Innenbeleuchtung</text>
+          <text xml:lang="nl">Binnenverlichting</text>
+          <text xml:lang="cs">Vnitřní osvětlení</text>
+          <text xml:lang="pl">Oświetlenie wnętrza</text>
+          <text xml:lang="hu">Belső világítás</text>
+          <text xml:lang="fr">Éclairage intérieur</text>
+          <text xml:lang="es">Iluminación interior</text>
+          <text xml:lang="it">Illuminazione interna</text>
+        </label>
+         </group>
+         <group include="91-ET">
+        <label>
+          <text>Pantograph</text>
+          <text xml:lang="de">Pantograph</text>
+          <text xml:lang="nl">Pantograaf</text>
+          <text xml:lang="cs">Pantograf</text>
+          <text xml:lang="pl">Pantograf</text>
+          <text xml:lang="hu">Pantográf</text>
+        </label>
+         </group>
+         <group include="98-VS">
+       <label>
+        <text>Rear entrance area</text>
+        <text xml:lang="de">Einstiegsbereich hinten</text>
+        <text xml:lang="nl">Instapgebied achter</text>
+        <text xml:lang="cs">Zadní nástupní prostor</text>
+        <text xml:lang="pl">Tylna strefa wejściowa</text>
+        <text xml:lang="hu">Hátsó beszállóterület</text>
+        <text xml:lang="fr">Zone d'accès arrière</text>
+        <text xml:lang="es">Zona de entrada trasera</text>
+        <text xml:lang="it">Zona di ingresso posteriore</text>
+       </label>
+         </group>
+         <group include="135-VT_N">
+        <label>
+          <text>Crew Cab front</text>
+          <text xml:lang="de">Führerstand vorn</text>
+          <text xml:lang="nl">Bestuurderscabine</text>
+          <text xml:lang="cs">Kabina strojvedoucího</text>
+          <text xml:lang="pl">Kabina maszynisty</text>
+          <text xml:lang="hu">Vezetőfülke</text>
+        </label>
+         </group>
+         <group include="137-K-VM">
+        <label>
+          <text>Compartment 8</text>
+          <text xml:lang="de">Abteil 8</text>
+          <text xml:lang="nl">Compartiment 8</text>
+          <text xml:lang="cs">Oddíl 8</text>
+          <text xml:lang="pl">Przedział 8</text>
+          <text xml:lang="hu">8. fülke</text>
+        </label>
+         </group>
+         <group include="137-K-VTa">
+        <label>
+          <text>Dining room</text>
+          <text xml:lang="de">Speiseraum</text>
+          <text xml:lang="nl">Eetzaal</text>
+          <text xml:lang="cs">Jídelna</text>
+          <text xml:lang="pl">Jadalnia</text>
+          <text xml:lang="hu">Étkező</text>
+        </label>
+         </group>
+         <group include="137-K-VTb">
+        <label>
+          <text>Compartment 1 + 5</text>
+          <text xml:lang="de">Abteil 1 + 5</text>
+          <text xml:lang="nl">Compartiment 1 + 5</text>
+          <text xml:lang="cs">Oddíl 1 + 5</text>
+          <text xml:lang="pl">Przedział 1 + 5</text>
+          <text xml:lang="hu">1. + 5. fülke</text>
+        </label>
+         </group>
+         <group include="137-S-VTa,137-S-VTb">
+        <label>
+          <text>Compartment 1</text>
+          <text xml:lang="de">Abteil 1</text>
+          <text xml:lang="nl">Compartiment 1</text>
+          <text xml:lang="cs">Oddíl 1</text>
+          <text xml:lang="pl">Przedział 1</text>
+          <text xml:lang="hu">1. fülke</text>
+        </label>
+         </group>
+         <group include="137-S-VTa_N">
+        <label>
+          <text>Compartment 1 at the front</text>
+          <text xml:lang="de">Abteil 1 vorn</text>
+          <text xml:lang="nl">Compartiment 1 vooraan</text>
+          <text xml:lang="cs">První oddíl vpředu</text>
+          <text xml:lang="pl">Przedział 1 z przodu</text>
+          <text xml:lang="hu">1. fülke elöl</text>
+        </label>
+         </group>
+         <group include="137-S-VTb_N">
+        <label>
+          <text>Compartment 2</text>
+          <text xml:lang="de">Abteil 2</text>
+          <text xml:lang="nl">Compartiment 2</text>
+          <text xml:lang="cs">Oddíl 2</text>
+          <text xml:lang="pl">Przedział 2</text>
+          <text xml:lang="hu">2. fülke</text>
+        </label>
+         </group>
+         <group include="670">
+          <label>
+            <text>Front destination display</text>
+            <text xml:lang="de">Zugzielanzeiger vorn</text>
+            <text xml:lang="nl">Bestemmingsaanduiding voor</text>
+            <text xml:lang="cs">Přední ukazatel cíle vlaku</text>
+            <text xml:lang="pl">Przedni wyświetlacz kierunku jazdy</text>
+            <text xml:lang="hu">Első célállomás-kijelző</text>
+            <text xml:lang="fr">Afficheur de destination avant</text>
+            <text xml:lang="es">Indicador de destino delantero</text>
+            <text xml:lang="it">Indicatore di destinazione anteriore</text>
+          </label>
+         </group>
+        <separator/>
+        <display item="Effect output 9"/>
+        <display item="PWM output 9"/>
+        <display item="PWM output 9" format="hslider" label=""/>
+        <display item="Effect dim level output 9"/>
+        <display item="Effect dim level output 9" format="hslider" label=""/>
+        <display item="Effect on time output 9"/>
+        <display item="Effect on time output 9" format="hslider" label=""/>
+        <display item="Effect off time output 9"/>
+        <display item="Effect off time output 9" format="hslider" label=""/>
+      </column>
+    </griditem>
+
+<!-- FO10 - FO13 -->
+   <group exclude="91-ET">
+<!-- ==================== OUTPUT 10 ==================== -->
+
+    <griditem gridx="0" gridy="3" weightx="1" insets="5,5,5,5" anchor="LINE_END">
+      <column>
+        <label>
+          <text>FO10</text>
+          <text xml:lang="de">FA10</text>
+        </label>
+         <group include="18-VTa,18-VTb,18-VMc,98-VT,135-VT,171-VB,171-VM,171-VS,171-VT,412,412_H0,412_N,628,928">
+        <label>
+          <text>Interior lighting</text>
+          <text xml:lang="de">Innenbeleuchtung</text>
+          <text xml:lang="nl">Binnenverlichting</text>
+          <text xml:lang="cs">Vnitřní osvětlení</text>
+          <text xml:lang="pl">Oświetlenie wnętrza</text>
+          <text xml:lang="hu">Belső világítás</text>
+          <text xml:lang="fr">Éclairage intérieur</text>
+          <text xml:lang="es">Iluminación interior</text>
+          <text xml:lang="it">Illuminazione interna</text>
+        </label>
+         </group>
+         <group include="18-VMe1,18-VMe2,137-K-VM">
+        <label>
+          <text>Toilet II lighting</text>
+          <text xml:lang="de">Toilette II</text>
+          <text xml:lang="nl">Toiletverlichting II</text>
+          <text xml:lang="cs">Osvětlení toalety II</text>
+          <text xml:lang="pl">Oświetlenie toalety II</text>
+          <text xml:lang="hu">Mosdó megvilágítása II</text>
+          <text xml:lang="fr">Éclairage des toilettes II</text>
+          <text xml:lang="es">Iluminación del aseo II</text>
+          <text xml:lang="it">Illuminazione del bagno II</text>
+        </label>
+         </group>
+         <group include="135-VT_N">
+        <label>
+          <text>Crew Cab back</text>
+          <text xml:lang="de">Führerstand hinten</text>
+          <text xml:lang="nl">Bestuurderscabine</text>
+          <text xml:lang="cs">Kabina strojvedoucího</text>
+          <text xml:lang="pl">Kabina maszynisty</text>
+          <text xml:lang="hu">Vezetőfülke</text>
+        </label>
+         </group>
+         <group include="137-K-VTa,98-VS">
+        <label>
+          <text>Restroom</text>
+          <text xml:lang="de">Toilette</text>
+          <text xml:lang="nl">Toilet</text>
+          <text xml:lang="cs">Toaleta</text>
+          <text xml:lang="pl">Toaleta</text>
+          <text xml:lang="hu">Mosdó</text>
+        </label>
+         </group>
+         <group include="137-K-VTb">
+        <label>
+          <text>Compartment 2 + 8</text>
+          <text xml:lang="de">Abteil 2 + 8</text>
+          <text xml:lang="nl">Compartiment 2 + 8</text>
+          <text xml:lang="cs">Oddíl 2 + 8</text>
+          <text xml:lang="pl">Przedział 2 + 8</text>
+          <text xml:lang="hu">2. + 8. fülke</text>
+        </label>
+         </group>
+         <group include="137-S-VTa,137-S-VTa_N,137-S-VTb">
+        <label>
+          <text>Compartment 2</text>
+          <text xml:lang="de">Abteil 2</text>
+          <text xml:lang="nl">Compartiment 2</text>
+          <text xml:lang="cs">Oddíl 2</text>
+          <text xml:lang="pl">Przedział 2</text>
+          <text xml:lang="hu">2. fülke</text>
+        </label>
+         </group>
+         <group include="137-S-VTb_N">
+        <label>
+          <text>Compartment 3</text>
+          <text xml:lang="de">Abteil 3</text>
+          <text xml:lang="nl">compartiment 3</text>
+          <text xml:lang="cs">oddíl 3</text>
+          <text xml:lang="pl">przedział 3</text>
+          <text xml:lang="hu">3. fülke</text>
+        </label>
+         </group>
+         <group include="670">
+          <label>
+            <text>Rear destination display</text>
+            <text xml:lang="de">Zugzielanzeiger hinten</text>
+            <text xml:lang="nl">Bestemmingsaanduiding achter</text>
+            <text xml:lang="cs">Zadní ukazatel cíle vlaku</text>
+            <text xml:lang="pl">Tylny wyświetlacz kierunku jazdy</text>
+            <text xml:lang="hu">Hátsó célállomás-kijelző</text>
+            <text xml:lang="fr">Afficheur de destination arrière</text>
+            <text xml:lang="es">Indicador de destino trasero</text>
+            <text xml:lang="it">Indicatore di destinazione posteriore</text>
+          </label>
+         </group>
+        <separator/>
+        <display item="Effect output 10"/>
+        <display item="PWM output 10"/>
+        <display item="PWM output 10" format="hslider" label=""/>
+        <display item="Effect dim level output 10"/>
+        <display item="Effect dim level output 10" format="hslider" label=""/>
+        <display item="Effect on time output 10"/>
+        <display item="Effect on time output 10" format="hslider" label=""/>
+        <display item="Effect off time output 10"/>
+        <display item="Effect off time output 10" format="hslider" label=""/>
+      </column>
+    </griditem>
+
+    <group exclude="18-VMe1,18-VMe2,137-K-VTa,98-VS">
+<!-- ==================== OUTPUT 11 ==================== -->
+
+    <griditem gridx="1" gridy="3" weightx="1" insets="5,5,5,5" anchor="LINE_END">
+      <column>
+        <label>
+          <text>FO11</text>
+          <text xml:lang="de">FA11</text>
+        </label>
+         <group include="18-VTa,18-VTb,137-S-VTa_N">
+        <label>
+          <text>Restroom</text>
+          <text xml:lang="de">Toilette</text>
+          <text xml:lang="nl">Toilet</text>
+          <text xml:lang="cs">Toaleta</text>
+          <text xml:lang="pl">Toaleta</text>
+          <text xml:lang="hu">Mosdó</text>
+        </label>
+         </group>
+         <group include="18-VMc,98-VT,135-VT_N,171-VB,171-VM,171-VS,171-VT,412,412_H0,412_N,628,928">
+          <label>
+           <text>Interior lighting</text>
+           <text xml:lang="de">Innenbeleuchtung</text>
+           <text xml:lang="nl">Binnenverlichting</text>
+           <text xml:lang="cs">Vnitřní osvětlení</text>
+           <text xml:lang="pl">Oświetlenie wnętrza</text>
+           <text xml:lang="hu">Belső világítás</text>
+           <text xml:lang="fr">Éclairage intérieur</text>
+           <text xml:lang="es">Iluminación interior</text>
+           <text xml:lang="it">Illuminazione interna</text>
+          </label>
+         </group>
+         <group include="135-VT">
+       <label>
+        <text>Rear entrance area</text>
+        <text xml:lang="de">Einstiegsbereich hinten</text>
+        <text xml:lang="nl">Instapgebied achter</text>
+        <text xml:lang="cs">Zadní nástupní prostor</text>
+        <text xml:lang="pl">Tylna strefa wejściowa</text>
+        <text xml:lang="hu">Hátsó beszállóterület</text>
+        <text xml:lang="fr">Zone d'accès arrière</text>
+        <text xml:lang="es">Zona de entrada trasera</text>
+        <text xml:lang="it">Zona di ingresso posteriore</text>
+       </label>
+         </group>
+         <group include="137-K-VM">
+        <label>
+          <text>Corridor</text>
+          <text xml:lang="de">Gang</text>
+          <text xml:lang="nl">Gang</text>
+          <text xml:lang="cs">Chodba</text>
+          <text xml:lang="pl">Korytarz</text>
+          <text xml:lang="hu">Folyosó</text>
+        </label>
+         </group>
+         <group include="137-K-VTb">
+        <label>
+          <text>Compartment 3 + 6</text>
+          <text xml:lang="de">Abteil 3 + 6</text>
+          <text xml:lang="nl">Compartiment 3 + 6</text>
+          <text xml:lang="cs">Oddíl 3 + 6</text>
+          <text xml:lang="pl">Przedział 3 + 6</text>
+          <text xml:lang="hu">3. + 6. fülke</text>
+        </label>
+         </group>
+         <group include="137-S-VTa,137-S-VTb">
+        <label>
+          <text>Restroom / Compartment 3</text>
+          <text xml:lang="de">Toilette / Abteil 3</text>
+          <text xml:lang="nl">Toilet / compartiment 3</text>
+          <text xml:lang="cs">Toaleta / oddíl 3</text>
+          <text xml:lang="pl">Toaleta / przedział 3</text>
+          <text xml:lang="hu">Mosdó / 3. fülke</text>
+        </label>
+         </group>
+         <group include="137-S-VTb_N">
+        <label>
+          <text>Compartment 4</text>
+          <text xml:lang="de">Abteil 4</text>
+          <text xml:lang="nl">Compartiment 4</text>
+          <text xml:lang="cs">Oddíl 4</text>
+          <text xml:lang="pl">Przedział 4</text>
+          <text xml:lang="hu">4. fülke</text>
+        </label>
+         </group>
+         <group include="670">
+          <label>
+           <text>Interior lighting 1</text>
+           <text xml:lang="de">Innenbeleuchtung 1</text>
+           <text xml:lang="nl">Binnenverlichting 1</text>
+           <text xml:lang="cs">Vnitřní osvětlení 1</text>
+           <text xml:lang="pl">Oświetlenie wnętrza 1</text>
+           <text xml:lang="hu">Belső világítás 1</text>
+           <text xml:lang="fr">Éclairage intérieur 1</text>
+           <text xml:lang="es">Iluminación interior 1</text>
+           <text xml:lang="it">Illuminazione interna 1</text>
+          </label>
+         </group>
+        <separator/>
+        <display item="Effect output 11"/>
+        <display item="PWM output 11"/>
+        <display item="PWM output 11" format="hslider" label=""/>
+        <display item="Effect dim level output 11"/>
+        <display item="Effect dim level output 11" format="hslider" label=""/>
+        <display item="Effect on time output 11"/>
+        <display item="Effect on time output 11" format="hslider" label=""/>
+        <display item="Effect off time output 11"/>
+        <display item="Effect off time output 11" format="hslider" label=""/>
+      </column>
+    </griditem>
+
+    </group>
+   </group>
+  </group>
+ </group>
+</group>
+
+<!-- FO12 - FO13 -->
+    <group include="18-VTa,18-VTb,98-VT,135-VT_N,137-K-VTb,137-S-VTb,137-S-VTb_N,171-VB,171-VM,171-VS,171-VT,412,412_H0,412_N,628,670,928">
+<!-- ==================== OUTPUT 12 ==================== -->
+
+    <griditem gridx="2" gridy="3" weightx="1" insets="5,5,5,5" anchor="LINE_END">
+      <column>
+       <label>
+         <text>FO12</text>
+         <text xml:lang="de">FA12</text>
+       </label>
+         <group include="18-VTa,18-VTb">
+        <label>
+          <text>Boiler room</text>
+          <text xml:lang="de">Heizkesselraum</text>
+          <text xml:lang="nl">Stookruimte</text>
+          <text xml:lang="cs">Kotelna</text>
+          <text xml:lang="pl">Pomieszczenie kotłowni</text>
+          <text xml:lang="hu">Kazánház</text>
+        </label>
+         </group>
+         <group include="98-VT">
+       <label>
+        <text>Rear entrance area</text>
+        <text xml:lang="de">Einstiegsbereich hinten</text>
+        <text xml:lang="nl">Instapgebied achter</text>
+        <text xml:lang="cs">Zadní nástupní prostor</text>
+        <text xml:lang="pl">Tylna strefa wejściowa</text>
+        <text xml:lang="hu">Hátsó beszállóterület</text>
+        <text xml:lang="fr">Zone d'accès arrière</text>
+        <text xml:lang="es">Zona de entrada trasera</text>
+        <text xml:lang="it">Zona di ingresso posteriore</text>
+       </label>
+         </group>
+         <group include="135-VT_N,171-VB,171-VM,171-VS,171-VT,412,412_H0,412_N,628,928">
+          <label>
+          <text>Interior lighting</text>
+          <text xml:lang="de">Innenbeleuchtung</text>
+          <text xml:lang="nl">Binnenverlichting</text>
+          <text xml:lang="cs">Vnitřní osvětlení</text>
+          <text xml:lang="pl">Oświetlenie wnętrza</text>
+          <text xml:lang="hu">Belső világítás</text>
+          <text xml:lang="fr">Éclairage intérieur</text>
+          <text xml:lang="es">Iluminación interior</text>
+          <text xml:lang="it">Illuminazione interna</text>
+         </label>
+        </group>
+         <group include="137-K-VTb">
+        <label>
+          <text>Compartment 4</text>
+          <text xml:lang="de">Abteil 4</text>
+          <text xml:lang="nl">Compartiment 4</text>
+          <text xml:lang="cs">Oddíl 4</text>
+          <text xml:lang="pl">Przedział 4</text>
+          <text xml:lang="hu">4. fülke</text>
+        </label>
+         </group>
+         <group include="137-S-VTa,137-S-VTb">
+        <label>
+          <text>Compartment 4</text>
+          <text xml:lang="de">Abteil 4</text>
+          <text xml:lang="nl">Compartiment 4</text>
+          <text xml:lang="cs">Oddíl 4</text>
+          <text xml:lang="pl">Przedział 4</text>
+          <text xml:lang="hu">4. fülke</text>
+        </label>
+         </group>
+         <group include="137-S-VTb_N">
+        <label>
+          <text>Restroom</text>
+          <text xml:lang="de">Toilette</text>
+          <text xml:lang="nl">Toilet</text>
+          <text xml:lang="cs">Toaleta</text>
+          <text xml:lang="pl">Toaleta</text>
+          <text xml:lang="hu">Mosdó</text>
+        </label>
+         </group>
+         <group include="670">
+          <label>
+           <text>Interior lighting 2</text>
+           <text xml:lang="de">Innenbeleuchtung 2</text>
+           <text xml:lang="nl">Binnenverlichting 2</text>
+           <text xml:lang="cs">Vnitřní osvětlení 2</text>
+           <text xml:lang="pl">Oświetlenie wnętrza 2</text>
+           <text xml:lang="hu">Belső világítás 2</text>
+           <text xml:lang="fr">Éclairage intérieur 2</text>
+           <text xml:lang="es">Iluminación interior 2</text>
+           <text xml:lang="it">Illuminazione interna 2</text>
+          </label>
+         </group>
+       <separator/>
+       <display item="Effect output 12"/>
+       <display item="PWM output 12"/>
+       <display item="PWM output 12" format="hslider" label=""/>
+       <display item="Effect dim level output 12"/>
+       <display item="Effect dim level output 12" format="hslider" label=""/>
+       <display item="Effect on time output 12"/>
+       <display item="Effect on time output 12" format="hslider" label=""/>
+       <display item="Effect off time output 12"/>
+       <display item="Effect off time output 12" format="hslider" label=""/>
+      </column>
+    </griditem>
+
+<!-- FO13 -->
+    <group exclude="98-VT,135-VT_N,137-S-VTb_N,928">
+<!-- ==================== OUTPUT 13 ==================== -->
+
+    <griditem gridx="1" gridy="4" weightx="1" insets="5,5,5,5" anchor="LINE_END">
+      <column>
+       <label>
+        <text>FO13</text>
+        <text xml:lang="de">FA13</text>
+       </label>
+         <group include="18-VTa,18-VTb">
+        <label>
+          <text>Crew Cab</text>
+          <text xml:lang="de">Führerstand</text>
+          <text xml:lang="nl">Bestuurderscabine</text>
+          <text xml:lang="cs">Kabina strojvedoucího</text>
+          <text xml:lang="pl">Kabina maszynisty</text>
+          <text xml:lang="hu">Vezetőfülke</text>
+        </label>
+         </group>
+         <group include="137-K-VTb">
+        <label>
+          <text>Compartment 7</text>
+          <text xml:lang="de">Abteil 7</text>
+          <text xml:lang="nl">Compartiment 7</text>
+          <text xml:lang="cs">Oddíl 7</text>
+          <text xml:lang="pl">Przedział 7</text>
+          <text xml:lang="hu">7. fülke</text>
+        </label>
+         </group>
+         <group include="137-S-VTa,137-S-VTb,412,412_H0,412_N,628">
+        <label>
+          <text>Restroom</text>
+          <text xml:lang="de">Toilette</text>
+          <text xml:lang="nl">Toilet</text>
+          <text xml:lang="cs">Toaleta</text>
+          <text xml:lang="pl">Toaleta</text>
+          <text xml:lang="hu">Mosdó</text>
+        </label>
+         </group>
+         <group include="171-VB,171-VM,171-VS,171-VT">
+       <label>
+        <text>Rear entrance area</text>
+        <text xml:lang="de">Einstiegsbereich hinten</text>
+        <text xml:lang="nl">Instapgebied achter</text>
+        <text xml:lang="cs">Zadní nástupní prostor</text>
+        <text xml:lang="pl">Tylna strefa wejściowa</text>
+        <text xml:lang="hu">Hátsó beszállóterület</text>
+        <text xml:lang="fr">Zone d'accès arrière</text>
+        <text xml:lang="es">Zona de entrada trasera</text>
+        <text xml:lang="it">Zona di ingresso posteriore</text>
+       </label>
+         </group>
+         <group include="670">
+          <label>
+           <text>Interior lighting 3</text>
+           <text xml:lang="de">Innenbeleuchtung 3</text>
+           <text xml:lang="nl">Binnenverlichting 3</text>
+           <text xml:lang="cs">Vnitřní osvětlení 3</text>
+           <text xml:lang="pl">Oświetlenie wnętrza 3</text>
+           <text xml:lang="hu">Belső világítás 3</text>
+           <text xml:lang="fr">Éclairage intérieur 3</text>
+           <text xml:lang="es">Iluminación interior 3</text>
+           <text xml:lang="it">Illuminazione interna 3</text>
+          </label>
+         </group>
+       <separator/>
+       <display item="Effect output 13"/>
+       <display item="PWM output 13"/>
+       <display item="PWM output 13" format="hslider" label=""/>
+       <display item="Effect dim level output 13"/>
+       <display item="Effect dim level output 13" format="hslider" label=""/>
+       <display item="Effect on time output 13"/>
+       <display item="Effect on time output 13" format="hslider" label=""/>
+       <display item="Effect off time output 13"/>
+       <display item="Effect off time output 13" format="hslider" label=""/>
+      </column>
+    </griditem>
+
+    </group>
+   </group>
+  </group>
+
+
+    </grid>
+   </row>
+
+<!-- Blank line -->
+   <row>
+    <label><text> </text></label>
+   </row>
+
+  </column>
+</pane>
