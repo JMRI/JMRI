@@ -625,7 +625,8 @@
     <h3>Scripting</h3>
         <a id="Scripting" name="Scripting"></a>
         <ul>
-            <li></li>
+            <li>Pressing F8 on the small startup window 
+                now also disables scripts at startup.</li>
         </ul>
 
     <h3>Signals</h3>
