@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet href="/xml/XSLT/panelfile-5-5-5.xsl" type="text/xsl"?>
+<layout-config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/layout-5-5-5.xsd">
+  <jmriversion>
+    <major>5</major>
+    <minor>19</minor>
+    <test>2</test>
+    <modifier>ish</modifier>
+  </jmriversion>
+  <memories class="jmri.managers.configurexml.DefaultMemoryManagerXml">
+    <memory value="0">
+      <systemName>IM:AUTO:0001</systemName>
+      <userName>Count</userName>
+      <properties>
+        <property>
+          <key>Keep Value</key>
+          <value class="java.lang.Boolean">true</value>
+        </property>
+      </properties>
+    </memory>
+    <memory>
+      <systemName>IM2</systemName>
+      <comment>A comment before the properties</comment>
+      <properties>
+        <property>
+          <key>Keep Value</key>
+          <value class="java.lang.Boolean">false</value>
+        </property>
+      </properties>
+    </memory>
+  </memories>
+  <!--Written by JMRI version 5.19.2ish on Sun Nov 29 08:00:00 GMT 2026-->
+</layout-config>

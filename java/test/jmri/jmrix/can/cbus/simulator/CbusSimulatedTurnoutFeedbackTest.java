@@ -120,7 +120,8 @@ public class CbusSimulatedTurnoutFeedbackTest {
         CanReply fromPanel = new CanReply(new int[]{CbusEventSpec.ACON, 0, 1, 0, 30});
         new CbusSimulatedSend(memo).receiveAt(fromPanel, System.nanoTime());
         JUnitUtil.waitFor(() -> sensor("MS+N1E31").getKnownState() == Sensor.ACTIVE, "first sensor active");
-        Assertions.assertEquals(Sensor.INACTIVE, sensor("MS+N1E32").getKnownState());
+        // the two sensors are reported one after the other
+        JUnitUtil.waitFor(() -> sensor("MS+N1E32").getKnownState() == Sensor.INACTIVE, "second sensor inactive");
         JUnitUtil.waitFor(() -> t.getKnownState() == Turnout.THROWN, "turnout shown thrown by its feedback");
     }
 

@@ -719,6 +719,43 @@ public class SimulatedLayoutTest {
         JUnitUtil.waitThreadTerminated(SimulatedLayout.THREAD_NAME);
     }
 
+    @Test
+    public void testMoverCatchesUpAfterAStall() throws InterruptedException {
+        real = new SimulatedLayout();
+        SimulatedLayout real = this.real;
+        real.addSpeedSource(throttle);
+        Block[] b = line();
+        VirtualTrain t = train("T", 3, 100, Detection.entireTrain());
+        real.place(t, b[1], b[0], 10.0);
+        long sent = System.nanoTime();
+        throttle.setSpeed(new DccLocoAddress(3, false), 100, SpeedStepMode.NMRA_DCC_128, true, sent);
+        JUnitUtil.waitFor(() -> trainIn(real.getTruth(), t).getFrontPositionMm() > 10.0, "T moving");
+        // hold the mover up for 2 s, as a busy machine can; it was skipping time (and warning) after 1 s
+        synchronized (real) {
+            Thread.sleep(2000);
+        }
+        long released = System.nanoTime();
+        JUnitUtil.waitFor(() -> real.getTruth().getTimeNanos() > released, "mover caught up");
+        SimulationTruth truth = real.getTruth();
+        // 100 mm/s from when the command was sent, with no momentum: none of the stall lost
+        double expected = 10.0 + Math.max(0, truth.getTimeNanos() - sent) / 1e9 * 100.0;
+        assertEquals(expected, trainIn(truth, t).getFrontPositionMm(), 1e-3,
+                "the front is as far as 100 mm/s takes it, the stall caught up");
+        real.remove(t);
+        JUnitUtil.waitFor(() -> !real.isMoverRunning(), "mover stopped with the last train removed");
+        JUnitUtil.waitThreadTerminated(SimulatedLayout.THREAD_NAME);
+    }
+
+    @Test
+    public void testMoverCatchesUpAStartUpStallAndSkipsASleep() {
+        // a stall of 13.6 s was seen while JMRI loaded a large panel at start-up: caught up
+        assertFalse(SimulatedLayout.skipsTime(13_600_000_000L), "a start-up stall is caught up");
+        assertFalse(SimulatedLayout.skipsTime(60_000_000_000L), "a minute is caught up");
+        // a computer that has slept: skipped, so the trains don't run on for all that time at once
+        assertTrue(SimulatedLayout.skipsTime(60_000_000_001L), "more than a minute is skipped");
+        assertTrue(SimulatedLayout.skipsTime(3_600_000_000_000L), "an hour asleep is skipped");
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

@@ -4,15 +4,19 @@ import java.io.File;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
+
 import jmri.jmrit.XmlFile;
 import jmri.jmrit.symbolicprog.AbstractValue;
 import jmri.jmrit.symbolicprog.CvTableModel;
 import jmri.jmrit.symbolicprog.CvValue;
 import jmri.jmrit.symbolicprog.VariableTableModel;
 import jmri.jmrit.symbolicprog.VariableValue;
+
 import org.jdom2.Document;
 import org.jdom2.Element;
 import org.jdom2.ProcessingInstruction;
+import org.jdom2.input.SAXBuilder;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -21,7 +25,7 @@ import org.slf4j.LoggerFactory;
  * memory. The internal storage is a JDOM tree. See locomotive-config.xsd
  * <p>
  * This class is intended for use by RosterEntry only; you should not use it
- * directly. That's why this is not a public class.
+ * directly.
  *
  * @author Bob Jacobsen Copyright (C) 2001, 2002, 2008
  * @author Dennis Miller Copyright (C) 2004
@@ -401,6 +405,23 @@ public class LocoFile extends XmlFile {
         }
     }
 
+    /**
+     * LocoFiles don't support XInclude so set that option off
+     * on the Builder
+     * @param validate controls what kind of validation to do
+     * @return builder An XML SAXBuilder without XInclude support
+     */
+    @Override
+    public SAXBuilder getBuilder(Validate validate) {
+        var builder = super.getBuilder(validate);
+        
+        // disable XInclude handling
+        builder.setFeature("http://apache.org/xml/features/xinclude", false);
+
+        return builder;
+    }     
+     
+     
     public static String getFileLocation() {
         return Roster.getDefault().getRosterFilesLocation();
     }

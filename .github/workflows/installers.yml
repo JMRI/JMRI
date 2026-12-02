@@ -1,10 +1,15 @@
 name: Build Installers
+run-name: "${{ startsWith(inputs.ref, 'release-') && 'Official installers' || 'Installers' }} for ${{ startsWith(inputs.ref, '#') && format('PR {0}', inputs.ref) || inputs.ref || github.ref_name }}${{ inputs.commit && format(' at {0}', inputs.commit) || '' }}"
 
 on:
   workflow_dispatch:
     inputs:
       ref:
-        description: 'Branch, tag or commit to build (blank for the branch this runs on)'
+        description: 'What to build: a branch (master, pre-release-5.17.6), a PR number (#16071), or a release branch (release-5.18 or release-5.19.2), which makes an official release build and a draft release'
+        required: false
+        default: ''
+      commit:
+        description: 'Exact commit to build (optional; must be on the branch or PR above)'
         required: false
         default: ''
 
@@ -16,10 +21,72 @@ jobs:
     name: Linux and Windows installers
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      branch: ${{ steps.target.outputs.branch }}
+      pr: ${{ steps.target.outputs.pr }}
+      official: ${{ steps.target.outputs.official }}
     steps:
+    # catch mistakes in the form within seconds, not after a 15 minute build
+    - name: Work out what to build
+      id: target
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        REF: ${{ inputs.ref }}
+        COMMIT: ${{ inputs.commit }}
+        RUNS_ON: ${{ github.ref_name }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: |
+        fail() { echo "::error::$1"; exit 1; }
+        if [ "$REPO" = JMRI/JMRI ] && [ "$RUNS_ON" != "$DEFAULT_BRANCH" ]; then
+          fail "Leave 'Use workflow from' on $DEFAULT_BRANCH and put what you want built in 'What to build'"
+        fi
+        ref=${REF:-$RUNS_ON}
+        pr=''
+        official=false
+        if [[ "$ref" =~ ^#?([0-9]+)$ ]]; then
+          pr=${BASH_REMATCH[1]}
+          branch="pr-$pr"
+          checkout="refs/pull/$pr/head"
+          tip=$(gh api "repos/$REPO/pulls/$pr" --jq .head.sha) || fail "There's no PR #$pr"
+        else
+          branch=$ref
+          checkout=$ref
+          if [[ "$ref" == release-* ]]; then
+            # production is X.Y with an even Y; test releases (and rare production patches) are X.Y.Z
+            version=${ref#release-}
+            if [[ "$version" =~ ^[0-9]+\.([0-9]+)$ ]]; then
+              (( BASH_REMATCH[1] % 2 == 0 )) || fail "$ref is not a valid release branch"
+            elif [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              fail "$ref is not a valid release branch"
+            fi
+            # the installers take their version from release.properties, which is edited by hand
+            props=$(gh api "repos/$REPO/contents/release.properties?ref=$ref" --jq .content | base64 -d) || fail "Couldn't read release.properties on $ref"
+            prop() { sed -n "s/^release\.$1=//p" <<< "$props" | tr -d ' \r'; }
+            built="$(prop major).$(prop minor)"
+            [ "$(prop build)" = 0 ] || built="$built.$(prop build)"
+            [ "$built" = "$version" ] || fail "release.properties on $ref says $built"
+            official=true
+          fi
+          tip=$ref
+        fi
+        if [ -n "$COMMIT" ]; then
+          status=$(gh api "repos/$REPO/compare/$COMMIT...$tip" --jq .status) || fail "Couldn't find commit $COMMIT or '$ref'"
+          [ "$status" = identical ] || [ "$status" = ahead ] || fail "Commit $COMMIT isn't on '$ref'"
+          checkout=$COMMIT
+        fi
+        {
+          echo "branch=$branch"
+          echo "pr=$pr"
+          echo "official=$official"
+          echo "checkout=$checkout"
+        } >> "$GITHUB_OUTPUT"
     - uses: actions/checkout@v7
       with:
-        ref: ${{ inputs.ref }}
+        ref: ${{ steps.target.outputs.checkout }}
         persist-credentials: false
     - name: Set up JDK 11
       uses: actions/setup-java@v6
@@ -30,13 +97,44 @@ jobs:
       run: sudo apt-get update -q && sudo apt-get install -y -q ant nsis
     # one ant call so every installer gets the same version string; the Mac folder is built here since macOS runners are scarce
     - name: Build Linux and Windows installers and macOS folder
-      run: ant packages-ci
+      env:
+        OFFICIAL: ${{ steps.target.outputs.official }}
+      run: |
+        if [ "$OFFICIAL" = true ]; then
+          ant -Drelease.official=true packages-ci
+        else
+          ant packages-ci
+        fi
     # a tar keeps the Mac launchers executable
     - name: Pack macOS folder
       run: |
         version=$(basename dist/release/JMRI.*.tgz .tgz)
         version=${version#JMRI.}
         tar -C dist/MacOSX -cf "dist/release/JMRI.$version+macos.tar" JMRI
+    # for translators, as in HOWTO-distribution; the tag line lets returned translations be matched to the release
+    - name: Zip properties files
+      if: steps.target.outputs.official == 'true'
+      run: |
+        version=$(basename dist/release/JMRI.*.tgz .tgz)
+        version=${version#JMRI.}
+        version=${version%%+*}
+        out="$GITHUB_WORKSPACE/properties-zip"
+        mkdir "$out"
+        cd target
+        # a temp file, because some .properties files are empty
+        find classes -name '*.properties' | while read -r file; do
+          { printf '# from tag v%s\n' "$version"; cat "$file"; } > "$file.tmp"
+          mv "$file.tmp" "$file"
+        done
+        find classes -name '*.properties' | zip -q -@ "$out/properties.$version.zip"
+    # not named installer*, so the jmri.org upload doesn't pick it up
+    - uses: actions/upload-artifact@v7
+      if: steps.target.outputs.official == 'true'
+      with:
+        name: properties-zip
+        path: properties-zip/*.zip
+        compression-level: 0
+        if-no-files-found: error
     - uses: actions/upload-artifact@v7
       with:
         name: installers-linux-windows
@@ -44,6 +142,21 @@ jobs:
           dist/release/*.tgz
           dist/release/*.exe
         compression-level: 0
+        retention-days: ${{ steps.target.outputs.pr && 30 || '' }}
+        if-no-files-found: error
+    # tells later workflows, like the jmri.org upload, which branch and commit this was; the run's own branch is always master
+    - name: Write build info
+      env:
+        BRANCH: ${{ steps.target.outputs.branch }}
+        PR: ${{ steps.target.outputs.pr }}
+        OFFICIAL: ${{ steps.target.outputs.official }}
+      run: |
+        jq -n --arg branch "$BRANCH" --arg commit "$(git rev-parse HEAD)" --arg pr "$PR" --arg official "$OFFICIAL" \
+          '{branch: $branch, commit: $commit, pr: (if $pr == "" then null else ($pr | tonumber) end), official: ($official == "true")}' > dist/release/build-info.json
+    - uses: actions/upload-artifact@v7
+      with:
+        name: build-info
+        path: dist/release/build-info.json
         if-no-files-found: error
     - uses: actions/upload-artifact@v7
       with:
@@ -60,10 +173,10 @@ jobs:
     timeout-minutes: 120
     # secrets live in this environment; restrict it to protected branches
     environment: installer-signing
-    # only one signing run at a time; never cancel one, since that wastes a notarization
+    # one signing run per branch at a time; only a newer PR build cancels an older one, since a cancel wastes a notarization
     concurrency:
-      group: macos-signing
-      cancel-in-progress: false
+      group: macos-signing-${{ needs.linux-windows.outputs.branch }}
+      cancel-in-progress: ${{ needs.linux-windows.outputs.pr != '' }}
     env:
       HAS_SIGNING_CERT: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 != '' }}
       HAS_NOTARY_KEY: ${{ secrets.APPLE_API_KEY_P8 != '' && vars.APPLE_API_KEY_ID != '' && vars.APPLE_API_ISSUER_ID != '' }}
@@ -162,6 +275,7 @@ jobs:
         name: installer-macos
         path: dist/release/*.dmg
         compression-level: 0
+        retention-days: ${{ needs.linux-windows.outputs.pr && 30 || '' }}
         if-no-files-found: error
 
     - name: Clean up signing keychain
@@ -171,3 +285,93 @@ jobs:
           security delete-keychain "$SIGNING_KEYCHAIN" || true
         fi
         rm -f "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/cert.p12"
+
+  # release branches only: leaves a draft release for a maintainer to check and publish
+  draft-release:
+    name: Draft GitHub release
+    needs: [linux-windows, macos-sign]
+    if: needs.linux-windows.outputs.official == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        path: ${{ runner.temp }}/build
+    - name: Create or replace draft release
+      run: |
+        cd "$RUNNER_TEMP/build"
+        commit=$(jq -r .commit build-info/build-info.json)
+        files=$(find installers-linux-windows installer-macos -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.tgz' \) | sort)
+        tgz=$(basename "$(grep '\.tgz$' <<< "$files")")
+        version=${tgz#JMRI.}
+        version=${version%%+*}
+        if draft=$(gh release view "v$version" -R "$REPO" --json isDraft --jq .isDraft 2> /dev/null); then
+          if [ "$draft" != true ]; then
+            echo "::error::Release v$version is already published, so it can't be replaced"
+            exit 1
+          fi
+          gh release delete "v$version" -R "$REPO" --yes
+        fi
+        {
+          echo "[Release notes](https://jmri.org/releasenotes/jmri$version.shtml)"
+          echo
+          echo "Checksums:"
+          echo
+          echo "File | SHA256 checksum"
+          echo "---|---"
+          for file in $files; do
+            name=$(basename "$file")
+            echo "[$name](https://github.com/$REPO/releases/download/v$version/$name) | $(sha256sum "$file" | cut -d' ' -f1)"
+          done
+          echo
+          echo "Built from $commit by $RUN_URL"
+        } > notes.md
+        cat notes.md
+        # shellcheck disable=SC2086
+        gh release create "v$version" -R "$REPO" --draft --target "$commit" --title "Prod/Test Release $version" --notes-file notes.md $files "properties-zip/properties.$version.zip"
+
+  # PR builds only: tells the PR how the build went, with download links
+  pr-comment:
+    name: Comment on PR
+    needs: [linux-windows, macos-sign]
+    if: always() && needs.linux-windows.outputs.pr != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ needs.linux-windows.outputs.pr }}
+      COMMIT: ${{ inputs.commit }}
+      BUILD_RESULT: ${{ needs.linux-windows.result }}
+      SIGN_RESULT: ${{ needs.macos-sign.result }}
+      RUN_ID: ${{ github.run_id }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+    - name: Comment on PR
+      run: |
+        at=${COMMIT:+ (${COMMIT:0:9})}
+        if [ "$BUILD_RESULT" = cancelled ] || [ "$SIGN_RESULT" = cancelled ]; then
+          echo "Cancelled, most likely by a newer build of this PR, so no comment"
+          exit 0
+        fi
+        if [ "$BUILD_RESULT" != success ] || [ "$SIGN_RESULT" != success ]; then
+          gh pr comment "$PR" -R "$REPO" --body "Installer build for PR #$PR$at failed: $RUN_URL"
+          exit 0
+        fi
+        artifacts=$(gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts")
+        link() { echo "$RUN_URL/artifacts/$(jq -r --arg name "$1" '.artifacts[] | select(.name == $name) | .id' <<< "$artifacts")"; }
+        expires=$(jq -r '.artifacts[] | select(.name == "installer-macos") | .expires_at' <<< "$artifacts")
+        gh pr comment "$PR" -R "$REPO" --body "Installer build for PR #$PR$at finished:
+        - macOS: $(link installer-macos)
+        - Windows and Linux: $(link installers-linux-windows)
+
+        Available until $(date -u -d "$expires" '+%b %-d, %Y'). You need to be signed in to GitHub to download. For testing only, not published to jmri.org."

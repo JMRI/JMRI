@@ -76,23 +76,25 @@ public class MrcSimulatedTrainsTest {
 
     @Test
     public void testMrcThrottleDrivesTrain() {
-        Block[] b = SimulationTestUtil.line(500, "A", "B", "C", "D");
+        // The train starts just short of C at a low speed, and C is so long that the train can't reach the end of the
+        // track before the test's timeout: what is checked doesn't depend on how soon the test sees each change.
+        Block[] b = SimulationTestUtil.line(new String[]{"A", "B", "C"}, new double[]{500, 500, 10000});
         VirtualTrain t = SimulationTestUtil.train("T", 3, 100, 400);
-        SimulationTestUtil.place(t, b[1], b[0], 150);
+        SimulationTestUtil.place(t, b[1], b[0], 450);
         DccThrottle th = throttle(3);
         ThreadingUtil.runOnLayout(() -> {
             th.setIsForward(true);
-            th.setSpeedSetting(0.5f);
+            th.setSpeedSetting(0.1f);
         });
-        SimulationTestUtil.waitForFrontIn(t, b[3]);
+        SimulationTestUtil.waitForFrontIn(t, b[2]);
+        JUnitUtil.waitFor(() -> b[2].getSensor().getKnownState() == Sensor.ACTIVE, "C's Internal sensor set");
+        assertFalse(b[0].getSensor().getKnownState() == Sensor.ACTIVE, "A never entered");
         ThreadingUtil.runOnLayout(() -> th.setSpeedSetting(0f));
         SimulationTestUtil.waitForTruth(tr -> {
             SimulationTruth.TrainTruth tt = tr.getTrain(t);
             return tt != null && tt.getSpeedMmPerSecond() == 0;
         }, "T stopped");
-        assertEquals(b[3], SimulationTestUtil.truth(t).getFrontBlock());
-        JUnitUtil.waitFor(() -> b[3].getSensor().getKnownState() == Sensor.ACTIVE, "D's Internal sensor set");
-        assertFalse(b[0].getSensor().getKnownState() == Sensor.ACTIVE, "A never entered");
+        assertEquals(b[2], SimulationTestUtil.truth(t).getFrontBlock(), "stopped in C");
         ThreadingUtil.runOnLayout(() -> th.release(null));
     }
 
