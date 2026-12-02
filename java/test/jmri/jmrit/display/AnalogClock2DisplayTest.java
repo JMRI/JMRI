@@ -71,6 +71,7 @@ public class AnalogClock2DisplayTest extends PositionableJComponentTest {
         useComputerClock();
         a.setScaleMenu(new JPopupMenu());
         clickAndCloseErrorDialog(a.runMenu);
+        JUnitAppender.assertWarnMessage("Unable to start or stop the clock: IUSystemClock can't start or stop");
     }
 
     @Test

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import jmri.InstanceManager;
 import jmri.time.TimeProviderManager;
+import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
@@ -79,6 +80,7 @@ public class NixieClockFrameTest extends jmri.util.JmriJFrameTestBase {
         Thread dialog = JemmyUtil.createModalDialogOperatorThread(Bundle.getMessage("ErrorTitle"), Bundle.getMessage("ButtonOK"));
         new JButtonOperator(jfo).doClick();
         JUnitUtil.waitThreadTerminated(dialog);
+        JUnitAppender.assertWarnMessage("Unable to start or stop the clock: IUSystemClock can't start or stop");
         assertTrue( new JButtonOperator(jfo,Bundle.getMessage("ButtonPauseClock")).isEnabled(),
             "button matches the running clock");
 
