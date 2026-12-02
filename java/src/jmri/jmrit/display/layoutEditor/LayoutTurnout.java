@@ -1854,7 +1854,7 @@ abstract public class LayoutTurnout extends LayoutTrack {
                                 }
                             }
                         }
-                        models.redrawPanel();
+                        models.redrawLayoutTrack(this);
                     },
                     namedTurnout.getName(),
                     "Layout Editor Turnout"
