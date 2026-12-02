@@ -556,7 +556,9 @@ If you want to add something to release-5.19.1 and _not_ include other additions
 
 ## Create zipped .properties
 
-Once you have acceptable files available, you can proceed.
+If the files were built with GitHub Actions, the draft release already has `properties.5.19.1.zip` attached, so skip this section.
+
+Otherwise, once you have acceptable files available, you can proceed.
 
 The following will take several minutes, so be patient:
 
@@ -609,7 +611,7 @@ Note: Once a GitHub Release is created it is *not* possible to change it to refe
 
 If the files were built with GitHub Actions, you can skip the download, upload and checksum steps below:
 
-- Open the draft release `v5.19.1` on the [releases page](https://github.com/JMRI/JMRI/releases). It has the tested installers and a checksum table, and its last line names the build it came from. Check that's the build that was tested, attach `properties.5.19.1.zip`, and click "Publish release"
+- Open the draft release `v5.19.1` on the [releases page](https://github.com/JMRI/JMRI/releases). It has the tested installers and a checksum table, plus `properties.5.19.1.zip`, and its last line names the build it came from. Check that's the build that was tested and click "Publish release"
 
 Otherwise, with Jenkins files:
 
