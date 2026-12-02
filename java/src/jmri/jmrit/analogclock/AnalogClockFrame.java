@@ -23,6 +23,7 @@ import jmri.Timebase;
 import jmri.jmrit.catalog.NamedIcon;
 import jmri.util.JmriJFrame;
 import jmri.util.ThreadingUtil;
+import jmri.util.swing.JmriJOptionPane;
 
 /**
  * Creates a JFrame containing an analog clockface and hands.
@@ -333,7 +334,8 @@ public class AnalogClockFrame extends JmriJFrame implements java.beans.PropertyC
             try {
                 clock.setRun(!clock.getRun());
             } catch (IllegalStateException e) {
-                log.warn("Unable to start or stop the clock: {}", e.getMessage());
+                JmriJOptionPane.showMessageDialog(AnalogClockFrame.this, e.getMessage(),
+                        Bundle.getMessage("ErrorTitle"), JmriJOptionPane.ERROR_MESSAGE);
             }
             updateButtonText();
         }
@@ -345,7 +347,5 @@ public class AnalogClockFrame extends JmriJFrame implements java.beans.PropertyC
         clock.removePropertyChangeListener(this);
         super.dispose();
     }
-
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AnalogClockFrame.class);
 
 }

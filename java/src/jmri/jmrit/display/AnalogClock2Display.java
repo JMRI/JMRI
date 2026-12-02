@@ -23,6 +23,7 @@ import javax.swing.JRadioButtonMenuItem;
 import jmri.*;
 import jmri.jmrit.catalog.NamedIcon;
 import jmri.util.swing.JmriColorChooser;
+import jmri.util.swing.JmriJOptionPane;
 import jmri.util.swing.JmriMouseEvent;
 
 import org.slf4j.Logger;
@@ -173,7 +174,8 @@ public class AnalogClock2Display extends PositionableJComponent implements Linki
             try {
                 setRun(!getRun());
             } catch (IllegalStateException ex) {
-                log.warn("Unable to start or stop the clock: {}", ex.getMessage());
+                JmriJOptionPane.showMessageDialog(this, ex.getMessage(),
+                        Bundle.getMessage("ErrorTitle"), JmriJOptionPane.ERROR_MESSAGE);
             }
             update();
         });
@@ -243,6 +245,8 @@ public class AnalogClock2Display extends PositionableJComponent implements Linki
                     rate = r;
                 } catch (TimebaseRateException t) {
                     log.error("TimebaseRateException for rate= {}", r, t);
+                    JmriJOptionPane.showMessageDialog(AnalogClock2Display.this, t.getMessage(),
+                            Bundle.getMessage("ErrorTitle"), JmriJOptionPane.ERROR_MESSAGE);
                 }
             }
         });

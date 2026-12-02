@@ -18,6 +18,7 @@ import jmri.InstanceManager;
 import jmri.Timebase;
 import jmri.jmrit.catalog.NamedIcon;
 import jmri.util.JmriJFrame;
+import jmri.util.swing.JmriJOptionPane;
 
 /**
  * Frame providing a simple clock showing Lcd tubes.
@@ -190,7 +191,8 @@ public class LcdClockFrame extends JmriJFrame implements PropertyChangeListener 
             try {
                 clock.setRun(!clock.getRun());
             } catch (IllegalStateException e) {
-                log.warn("Unable to start or stop the clock: {}", e.getMessage());
+                JmriJOptionPane.showMessageDialog(LcdClockFrame.this, e.getMessage(),
+                        Bundle.getMessage("ErrorTitle"), JmriJOptionPane.ERROR_MESSAGE);
             }
             updateButtonText();
         }
@@ -202,7 +204,5 @@ public class LcdClockFrame extends JmriJFrame implements PropertyChangeListener 
         clock.removePropertyChangeListener(this);
         super.dispose();
     }
-
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(LcdClockFrame.class);
 
 }

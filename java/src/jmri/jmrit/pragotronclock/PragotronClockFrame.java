@@ -18,6 +18,7 @@ import jmri.InstanceManager;
 import jmri.Timebase;
 import jmri.jmrit.catalog.NamedIcon;
 import jmri.util.JmriJFrame;
+import jmri.util.swing.JmriJOptionPane;
 
 /**
  * Frame providing a simple clock showing Pragotron clock.
@@ -218,7 +219,8 @@ public class PragotronClockFrame extends JmriJFrame implements java.beans.Proper
             try {
                 clock.setRun(!clock.getRun());
             } catch (IllegalStateException e) {
-                log.warn("Unable to start or stop the clock: {}", e.getMessage());
+                JmriJOptionPane.showMessageDialog(PragotronClockFrame.this, e.getMessage(),
+                        Bundle.getMessage("ErrorTitle"), JmriJOptionPane.ERROR_MESSAGE);
             }
             updateButtonText();
         }
@@ -230,7 +232,5 @@ public class PragotronClockFrame extends JmriJFrame implements java.beans.Proper
         clock.removePropertyChangeListener(this);
         super.dispose();
     }
-
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(PragotronClockFrame.class);
 
 }
