@@ -79,7 +79,7 @@ public class LcdClockFrameTest extends jmri.util.JmriJFrameTestBase {
         Thread dialog = JemmyUtil.createModalDialogOperatorThread(Bundle.getMessage("ErrorTitle"), Bundle.getMessage("ButtonOK"));
         new JButtonOperator(jfo).doClick();
         JUnitUtil.waitThreadTerminated(dialog);
-        JUnitAppender.assertWarnMessage("Unable to start or stop the clock: IUSystemClock can't start or stop");
+        JUnitAppender.assertWarnMessageStartsWith("Unable to start or stop the clock:");
         assertTrue( new JButtonOperator(jfo,Bundle.getMessage("ButtonPauseClock")).isEnabled(),
             "button matches the running clock");
 

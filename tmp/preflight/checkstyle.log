@@ -1,0 +1,59 @@
+[INFO] Scanning for projects...
+[WARNING] 
+[WARNING] Some problems were encountered while building the effective model for org.jmri:jmri:jar:5.19.1-SNAPSHOT
+[WARNING] 'dependencies.dependency.systemPath' for org.openlcb:openlcb:jar should not point at files within the project directory, ${project.basedir}/lib/openlcb.jar will be unresolvable by dependent projects @ line 1587, column 29
+[WARNING] 
+[WARNING] It is highly recommended to fix these problems because they threaten the stability of your build.
+[WARNING] 
+[WARNING] For this reason, future Maven versions might no longer support building such malformed projects.
+[WARNING] 
+[INFO] 
+[INFO] ---------------------------< org.jmri:jmri >----------------------------
+[INFO] Building JMRI 5.19.1-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- checkstyle:3.1.0:check (default-cli) @ jmri ---
+[INFO] There are 7 errors reported by Checkstyle 8.29 with /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/checkstyle.xml ruleset.
+[WARNING] web/idtags_examples/Description of tag_locator webpage.docx:[158] (regexp) RegexpMultiline: CRLF line endings are prohibited
+[WARNING] web/idtags_examples/Description of tag_locator webpage.docx:[248] (regexp) RegexpMultiline: CRLF line endings are prohibited
+[WARNING] web/idtags_examples/Description of tag_locator webpage.docx:[556] (regexp) RegexpMultiline: CRLF line endings are prohibited
+[WARNING] web/idtags_examples/Description of tag_locator webpage.docx:[994] (regexp) RegexpMultiline: CRLF line endings are prohibited
+[WARNING] web/idtags_examples/Description of tag_locator webpage.docx:[1376] (regexp) RegexpMultiline: CRLF line endings are prohibited
+[WARNING] web/idtags_examples/Description of tag_locator webpage.docx:[1442] (regexp) RegexpMultiline: CRLF line endings are prohibited
+[WARNING] web/idtags_examples/Description of tag_locator webpage.docx:[1479] (regexp) RegexpMultiline: CRLF line endings are prohibited
+[WARNING] web/idtags_examples/Description of tag_locator webpage.docx:[1708] (regexp) RegexpMultiline: CRLF line endings are prohibited
+[WARNING] web/idtags_examples/Description of tag_locator webpage.docx:[1981] (regexp) RegexpMultiline: CRLF line endings are prohibited
+[WARNING] web/idtags_examples/Description of tag_locator webpage.docx:[2611] (regexp) RegexpMultiline: CRLF line endings are prohibited
+[WARNING] web/idtags_examples/Description of tag_locator webpage.docx:[2859] (regexp) RegexpMultiline: CRLF line endings are prohibited
+[WARNING] web/idtags_examples/Description of tag_locator webpage.docx:[2886] (regexp) RegexpMultiline: CRLF line endings are prohibited
+[WARNING] java/test/jmri/jmrit/logixng/panel_and_data_files/yard_table.ods:[12] (regexp) RegexpMultiline: CRLF line endings are prohibited
+[WARNING] java/test/jmri/jmrit/logixng/panel_and_data_files/turnout_and_signals.ods:[18] (regexp) RegexpMultiline: CRLF line endings are prohibited
+[WARNING] java/test/jmri/jmrit/logixng/panel_and_data_files/turnout_and_signals.ods:[32] (regexp) RegexpMultiline: CRLF line endings are prohibited
+[WARNING] java/graalvm/jmri/script/jsr223graalpython/GraalJSBindings.java:[44,8] (imports) UnusedImports: Unused import - java.util.Collections.
+[WARNING] java/graalvm/jmri/script/jsr223graalpython/GraalJSBindings.java:[55,8] (imports) UnusedImports: Unused import - org.graalvm.polyglot.proxy.ProxyObject.
+[WARNING] java/src/jmri/jmrit/logixng/NamedTable.java:[13] (design) InterfaceIsType: interfaces should describe a type and hence have methods.
+[WARNING] java/src/jmri/jmrix/openlcb/OlcbConstants.java:[9] (design) InterfaceIsType: interfaces should describe a type and hence have methods.
+[WARNING] java/src/jmri/jmrix/loconet/sdf/SdfConstants.java:[9] (design) InterfaceIsType: interfaces should describe a type and hence have methods.
+[ERROR] xml/decoders/tcs/enumSteamV4_6.xml:[1] (misc) NewlineAtEndOfFile: File does not end with a newline.
+[ERROR] xml/decoders/RampinoElektronic_Loco.xml:[1] (misc) NewlineAtEndOfFile: File does not end with a newline.
+[ERROR] xml/decoders/Decoderwerk_LokCommander.xml:[1] (misc) NewlineAtEndOfFile: File does not end with a newline.
+[WARNING] scripts/Release_Git_Flow.graffle:[737] (regexp) RegexpMultiline: CRLF line endings are prohibited
+[WARNING] scripts/Release_Git_Flow.graffle:[818] (regexp) RegexpMultiline: CRLF line endings are prohibited
+[ERROR] jython/MainWindowToBack.py:[1] (misc) NewlineAtEndOfFile: File does not end with a newline.
+[ERROR] jython/DCC-EX/SendDCCppMessages.py:[1] (misc) NewlineAtEndOfFile: File does not end with a newline.
+[ERROR] jython/setValidTurnoutsTwoSensor.py:[1] (misc) NewlineAtEndOfFile: File does not end with a newline.
+[ERROR] .idea/ant.xml:[1] (misc) NewlineAtEndOfFile: File does not end with a newline.
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD FAILURE
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  3.391 s
+[INFO] Finished at: 2026-12-02T13:40:54-07:00
+[INFO] ------------------------------------------------------------------------
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-checkstyle-plugin:3.1.0:check (default-cli) on project jmri: You have 29 Checkstyle violations. -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException

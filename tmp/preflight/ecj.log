@@ -1,0 +1,199 @@
+[INFO] Scanning for projects...
+[WARNING] 
+[WARNING] Some problems were encountered while building the effective model for org.jmri:jmri:jar:5.19.1-SNAPSHOT
+[WARNING] 'dependencies.dependency.systemPath' for org.openlcb:openlcb:jar should not point at files within the project directory, ${project.basedir}/lib/openlcb.jar will be unresolvable by dependent projects @ line 1587, column 29
+[WARNING] 
+[WARNING] It is highly recommended to fix these problems because they threaten the stability of your build.
+[WARNING] 
+[WARNING] For this reason, future Maven versions might no longer support building such malformed projects.
+[WARNING] 
+[INFO] 
+[INFO] ---------------------------< org.jmri:jmri >----------------------------
+[INFO] Building JMRI 5.19.1-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- antrun:3.2.0:run (default-cli) @ jmri ---
+[INFO] Executing tasks
+[WARNING]      [echo] settings.dir assumed to be /Users/chad.francis/Library/Preferences/JMRI
+[INFO]    [delete] Deleting directory /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target
+[INFO]    [delete] Deleting directory /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/temp
+[INFO]    [delete] Deleting /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/tests.log
+[INFO]     [mkdir] Created dir: /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target/classes
+[INFO]     [mkdir] Created dir: /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target/classes/resources
+[INFO]     [mkdir] Created dir: /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target/testreport
+[INFO]      [copy] Copying 20 files to /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target/classes/resources
+[INFO]      [copy] Copying 2114 files to /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target/classes
+[INFO]     [mkdir] Created dir: /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target/generated-sources/jjtree/jmri/jmris/srcp/parser
+[INFO]    [jjtree] Java Compiler Compiler Version 7.0.3 (Tree Builder)
+[INFO]    [jjtree] (type "jjtree" with no arguments for help)
+[INFO]    [jjtree] Reading from file /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/java/src/jmri/jmris/srcp/SRCPParser.jjt . . .
+[INFO]    [jjtree] opt:java
+[INFO]    [jjtree] File "Node.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "SimpleNode.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASThandshakecommand.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTcommand.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTserviceversion.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTconnectionmode.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTbus.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTaddress.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTvalue.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTcvno.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTzeroaddress.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTnonzeroaddress.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTport.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTdevicegroup.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTgo.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTget.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASThandshake_set.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTprotocollitteral.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTconnectionlitteral.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTset.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTterm.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTcheck.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTwait_cmd.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTinit.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTreset.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTverify.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTgl.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTsm.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTga.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTfb.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTtime.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTpower.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTserver.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTsession.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTlock.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTdescription.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTonoff.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTzeroone.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTdelay.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTtimeout.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTprogmode.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTcv.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTcvbit.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTreg.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTprotocol.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTdrivemode.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTfunctionmode.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "SRCPParserTreeConstants.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "SRCPParserVisitor.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "SRCPParserDefaultVisitor.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "JJTSRCPParserState.java" does not exist.  Will create one.
+[INFO]    [jjtree] Annotated grammar generated successfully in /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target/generated-sources/jjtree/jmri/jmris/srcp/parser/SRCPParser.jj
+[INFO]     [mkdir] Created dir: /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target/generated-sources/jjtree/jmri/jmrix/srcp/parser
+[INFO]    [jjtree] Java Compiler Compiler Version 7.0.3 (Tree Builder)
+[INFO]    [jjtree] (type "jjtree" with no arguments for help)
+[INFO]    [jjtree] Reading from file /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/java/src/jmri/jmrix/srcp/SRCPClientParser.jjt . . .
+[INFO]    [jjtree] opt:java
+[INFO]    [jjtree] File "Node.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "SimpleNode.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASThandshakeresponse.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTtimestamp.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTserviceversion.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTinforesponse.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTinfo.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTerror.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTok.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTcommandresponse.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTbus.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTpower.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTzeroaddress.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTnonzeroaddress.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTport.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTdevicegroup.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTgl.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTsm.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTga.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTfb.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTtime.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTserver.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTsession.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTlock.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTdescription.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTonoff.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "SRCPClientParserTreeConstants.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "SRCPClientParserVisitor.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "SRCPClientParserDefaultVisitor.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "JJTSRCPClientParserState.java" does not exist.  Will create one.
+[INFO]    [jjtree] Annotated grammar generated successfully in /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target/generated-sources/jjtree/jmri/jmrix/srcp/parser/SRCPClientParser.jj
+[INFO]     [mkdir] Created dir: /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target/generated-sources/jjtree/jmri/jmris/simpleserver/parser
+[INFO]    [jjtree] Java Compiler Compiler Version 7.0.3 (Tree Builder)
+[INFO]    [jjtree] (type "jjtree" with no arguments for help)
+[INFO]    [jjtree] Reading from file /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/java/src/jmri/jmris/simpleserver/JmriServerParser.jjt . . .
+[INFO]    [jjtree] opt:java
+[INFO]    [jjtree] File "Node.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "SimpleNode.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTcommand.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTpowercmd.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTpower.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTonoff.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTturnoutcmd.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTturnout.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTturnoutdevice.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTthrownclosed.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTlightcmd.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTlight.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTlightdevice.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTreportercmd.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTreporter.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTreporterdevice.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTsensorcmd.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTsensor.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTsensordevice.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASToperationscmd.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASToperations.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTtrains.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTlocations.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTterminate.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTtraincmd.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTattributelist.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTattributename.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "ASTvalue.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "JmriServerParserTreeConstants.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "JmriServerParserVisitor.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "JmriServerParserDefaultVisitor.java" does not exist.  Will create one.
+[INFO]    [jjtree] File "JJTJmriServerParserState.java" does not exist.  Will create one.
+[INFO]    [jjtree] Annotated grammar generated successfully in /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target/generated-sources/jjtree/jmri/jmris/simpleserver/parser/JmriServerParser.jj
+[INFO]     [mkdir] Created dir: /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target/generated-sources/javacc/jmri/jmris/srcp/parser
+[INFO]    [javacc] Java Compiler Compiler Version 7.0.3 (Parser Generator)
+[INFO]    [javacc] (type "javacc" with no arguments for help)
+[INFO]    [javacc] Reading from file /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target/generated-sources/jjtree/jmri/jmris/srcp/parser/SRCPParser.jj . . .
+[INFO]    [javacc] File "TokenMgrError.java" does not exist.  Will create one.
+[INFO]    [javacc] File "ParseException.java" does not exist.  Will create one.
+[INFO]    [javacc] File "Token.java" does not exist.  Will create one.
+[INFO]    [javacc] File "SimpleCharStream.java" does not exist.  Will create one.
+[INFO]    [javacc] Parser generated successfully.
+[INFO]     [mkdir] Created dir: /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target/generated-sources/javacc/jmri/jmrix/srcp/parser
+[INFO]    [javacc] Java Compiler Compiler Version 7.0.3 (Parser Generator)
+[INFO]    [javacc] (type "javacc" with no arguments for help)
+[INFO]    [javacc] Reading from file /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target/generated-sources/jjtree/jmri/jmrix/srcp/parser/SRCPClientParser.jj . . .
+[INFO]    [javacc] File "TokenMgrError.java" does not exist.  Will create one.
+[INFO]    [javacc] File "ParseException.java" does not exist.  Will create one.
+[INFO]    [javacc] File "Token.java" does not exist.  Will create one.
+[INFO]    [javacc] File "SimpleCharStream.java" does not exist.  Will create one.
+[INFO]    [javacc] Parser generated successfully.
+[INFO]     [mkdir] Created dir: /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target/generated-sources/javacc/jmri/jmris/simpleserver/parser
+[INFO]    [javacc] Java Compiler Compiler Version 7.0.3 (Parser Generator)
+[INFO]    [javacc] (type "javacc" with no arguments for help)
+[INFO]    [javacc] Reading from file /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target/generated-sources/jjtree/jmri/jmris/simpleserver/parser/JmriServerParser.jj . . .
+[INFO]    [javacc] File "TokenMgrError.java" does not exist.  Will create one.
+[INFO]    [javacc] File "ParseException.java" does not exist.  Will create one.
+[INFO]    [javacc] File "Token.java" does not exist.  Will create one.
+[INFO]    [javacc] File "SimpleCharStream.java" does not exist.  Will create one.
+[INFO]    [javacc] Parser generated successfully.
+[INFO]      [copy] Copying 1 file to /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target/classes
+[INFO]     [javac] Compiling 134 source files to /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target/classes
+[INFO]     [javac] Compiling 6763 source files to /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target/classes
+[INFO]     [mkdir] Created dir: /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target/test-classes
+[INFO]     [javac] Compiling 5474 source files to /Users/chad.francis/Projects/personal/JMRI/.claude/worktrees/time-bridge-fixes/target/test-classes
+1. INFO: GraalVmProcessor: writing GraalVM metadata for 1 Java classes to `META-INF/native-image/log4j-generated/jmri/jmri/reflect-config.json`.
+2. INFO: PluginProcessor: writing plugin descriptor for 1 Log4j Plugins to `META-INF/org/apache/logging/log4j/core/config/plugins/Log4j2Plugins.dat`.
+2 problems (2 infos)
+[INFO] Executed tasks
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  33.737 s
+[INFO] Finished at: 2026-12-02T13:41:29-07:00
+[INFO] ------------------------------------------------------------------------
