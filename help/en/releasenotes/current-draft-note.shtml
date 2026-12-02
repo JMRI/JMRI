@@ -538,6 +538,11 @@
         <a id="LE" name="LE"></a>
         <ul>
             <li></li>
+            <li>ormally, Layout Editor turnouts in INCONSISTENT state are indicated
+                by NOT drawing both legs of the turnout, instead of showing just one
+                as for CLOSED and THROWN.  There's a new option 'Show X When INCONSISTENT'
+                in the turnout's contextual menu that will make the INCONSISTENT state
+                more visible.</li>
         </ul>
 
         <h4>NX - Entry/Exit Tool</h4>
@@ -705,6 +710,8 @@
         <a id="WA" name="WA"></a>
         <ul>
             <li></li>
+            <li>Layout Editor has a turnout option to "Show X When Inconsistent".
+                This will now also show when displaying the panel via the web.</li>
         </ul>
 
    <h3>Web Server</h3>
