@@ -785,6 +785,25 @@
                 JMRI 5.13 series have been removed.</li>
             <li>Building JMRI with Maven now requires Maven 3.6.3 or newer.
                 Ant builds are not affected.</li>
+            <li>The fast clock now runs on JMRI's new time providers. It
+                works as before, with a few small differences:
+                <ul>
+                    <li>A rate set on the internal clock itself, for example
+                        from a script or LogixNG, counts as the rate the user
+                        chose, and is sent to the hardware clocks.</li>
+                    <li>Setting the rate with JMRI as the master updates the
+                        IMRATEFACTOR memory.</li>
+                    <li>With a hardware clock as the master, setting the rate
+                        before the clock starts up fires a rate change.</li>
+                    <li>Switching back to JMRI as the master clears the small
+                        rate correction a hardware clock (such as NCE) makes
+                        for drift.</li>
+                    <li>Setting the time, or starting and stopping the clock,
+                        now throws an IllegalStateException if the current
+                        clock can't do it (for example the computer clock).
+                        Scripts that set the fast clock may need to catch
+                        it.</li>
+                </ul></li>
             <li>Tools &gt; Train Tracking &gt; Measurements lists, for each Block
                 and way through it, how many times trains have crossed it this
                 session, their average speed, how that compares with their

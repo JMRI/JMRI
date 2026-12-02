@@ -7,6 +7,7 @@ import jmri.util.JUnitUtil;
 import org.junit.jupiter.api.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests for LnClockControlTest class.
@@ -25,7 +26,8 @@ public class LnClockControl2Test {
     @Test
     public void testCheckStartValues(){
         assertEquals(1.0, ldt.getRate(), "initial rate");
-        assertEquals("Mon Dec 22 00:00:00 CET 2025", time.toString());
+        // the date depends on the fast clock, the time should always be midnight
+        assertTrue(time.toString().matches(".* 00:00:00 .*"), "starts at 00:00:00");
     }
 
     @BeforeEach
@@ -36,9 +38,11 @@ public class LnClockControl2Test {
         JUnitUtil.initMemoryManager();
 
         // prepare an interface
-        lnis = new LocoNetInterfaceScaffold(memo);
+        lnis = new LocoNetInterfaceScaffold();
         slotmanager = new SlotManager(lnis);
         memo = new LocoNetSystemConnectionMemo(lnis, slotmanager);
+        lnis.setSystemConnectionMemo(memo);
+        slotmanager.setCommandStationType(LnCommandStationType.COMMAND_STATION_DCS050);
 
         ldt = new LnClockControl(memo);
         time = ldt.getTime();

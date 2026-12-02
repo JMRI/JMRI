@@ -71,7 +71,13 @@ public class InternalDateTimeXml extends jmri.managers.configurexml.AbstractName
             if (elem != null) {
                 try  {
                     double rate = Double.parseDouble(elem.getTextTrim());
-                    ((RateSetter) idt.getRate()).setRate(rate);
+                    // a hand-edited rate of 0 would otherwise freeze the clock
+                    if (!idt.getRate().isRateInRange(rate)) {
+                        log.error("Stored rate {} is outside {} - {}, keeping {}", rate,
+                                idt.getRate().getMinimumRate(), idt.getRate().getMaximumRate(), idt.getRate().getRate());
+                    } else {
+                        ((RateSetter) idt.getRate()).setRate(rate);
+                    }
                 } catch (NumberFormatException e) {
                     log.error("Rate is not a double: {}", elem.getTextTrim());
                     return false;

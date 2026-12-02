@@ -35,7 +35,7 @@ public abstract class TimebaseBehaviorTestBase {
     // stands in for a hardware clock and records what the Timebase tells it
     protected static class RecordingClockControl extends DefaultClockControl {
 
-        final List<String> calls = Collections.synchronizedList(new ArrayList<>());
+        public final List<String> calls = Collections.synchronizedList(new ArrayList<>());
 
         @Override
         public String getHardwareClockName() {
@@ -351,6 +351,21 @@ public abstract class TimebaseBehaviorTestBase {
         assertEquals(Timebase.NONE, clock.getStartClockOption(), "start clock option");
         assertTrue(clock.getShowStopButton(), "show stop button");
         assertTrue(clock.getSetRateAtStart(), "set rate at start");
+    }
+
+    @Test
+    public void testLoadOldTimebaseWithoutSetRateKeepsRate() {
+        // "Set Fast Clock Rate to" unchecked in Setup Fast Clock
+        Element element = new Element("timebase");
+        element.setAttribute("class", "jmri.jmrit.simpleclock.configurexml.SimpleTimebaseXml");
+        element.setAttribute("time", at(6, 0).toString());
+        element.setAttribute("rate", "5.0");
+        element.setAttribute("startrate", "5.0");
+        element.setAttribute("startsetrate", "no");
+        assertTrue(new SimpleTimebaseXml().load(element, null), "loaded");
+        assertEquals(1.0, clock.userGetRate(), 0.0001, "rate");
+        assertEquals(5.0, clock.getStartRate(), 0.0001, "start rate");
+        assertFalse(clock.getSetRateAtStart(), "set rate at start");
     }
 
     @BeforeEach

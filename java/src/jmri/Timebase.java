@@ -52,6 +52,7 @@ public interface Timebase extends NamedBean {
      * Set the current time.
      *
      * @param d the new time
+     * @throws IllegalStateException if the clock can't set its time
      */
     void setTime(@Nonnull Date d);
 
@@ -59,6 +60,7 @@ public interface Timebase extends NamedBean {
      * Set the current time.
      *
      * @param i the new time
+     * @throws IllegalStateException if the clock can't set its time
      */
     void setTime(@Nonnull Instant i);
 
@@ -66,6 +68,7 @@ public interface Timebase extends NamedBean {
      * Set the current time and force a synchronization with the DCC system.
      *
      * @param d the new time
+     * @throws IllegalStateException if the clock can't set its time
      */
     void userSetTime(@Nonnull Date d);
 
@@ -79,6 +82,7 @@ public interface Timebase extends NamedBean {
     /**
      * Set if Timebase is running.
      * @param y true if running else false.
+     * @throws IllegalStateException if the clock can't start or stop
      */
     void setRun(boolean y);
 

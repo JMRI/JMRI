@@ -1,6 +1,5 @@
 package jmri.time.implementation;
 
-import java.awt.event.ActionListener;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 
@@ -14,6 +13,10 @@ import jmri.time.*;
  * Default implementation of Timebase.
  *
  * This code relates to all the code that don't relate to TimeProvider.
+ *
+ * <p>
+ * Use it on the GUI thread, as with SimpleTimebase; see
+ * <a href="https://www.jmri.org/help/en/html/doc/Technical/Threads.shtml">JMRI threading</a>.
  *
  * @author Bob Jacobsen Copyright (C) 2004, 2007
  * @author Dave Duchamp Copyright (C) 2007. additions/revisions for handling one hardware clock
@@ -58,12 +61,13 @@ public class DefaultTimebase extends AbstractTimebase {
     private java.text.SimpleDateFormat timeStorageFormat = null;
 
     private final PropertyChangeListener timeProviderListener = this::timeProviderChanged;
+    // one object, so dispose() removes the same listener it added
+    private final PropertyChangeListener clockSensorListener = this::clockSensorChanged;
     private final MainTimeProviderHandler timeProviderHandler;
     private double lastFiredRate = 1.0; // the user rate the last rate event reported
     private int oldMinutes = -1;
     private Date oldDate = null;
 
-    private javax.swing.Timer timer = null;
 
 
     public DefaultTimebase(InternalSystemConnectionMemo memo) {
@@ -95,7 +99,7 @@ public class DefaultTimebase extends AbstractTimebase {
             clockSensor = InstanceManager.sensorManagerInstance().provideSensor(memo.getSystemPrefix()+"SCLOCKRUNNING");
             // match the clock, which the time provider manager starts and a panel file may stop
             clockSensor.setKnownState(getRun() ? Sensor.ACTIVE : Sensor.INACTIVE);
-            clockSensor.addPropertyChangeListener(this::clockSensorChanged);
+            clockSensor.addPropertyChangeListener(clockSensorListener);
         } catch (JmriException e) {
             log.warn("Exception setting CLOCKRUNNING sensor", e);
         }
@@ -113,25 +117,27 @@ public class DefaultTimebase extends AbstractTimebase {
 
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
+    @InvokeOnGuiThread
     public void setTime(Date d) {
-        super.setTime(d);
+        setTimeOnClock(d);
         if (synchronizeWithHardware && InstanceManager.getDefault(ClockControl.class) != hardwareTimeSource) {
             // send new time to all hardware clocks, except the hardware time source if there is one
             InstanceManager.getDefault(ClockControl.class).setTime(d);
         }
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public void setTime(java.time.Instant i) {
-        // same as SimpleTimebase; the inherited version drops the date and treats the time as UTC
-        setTime(Date.from(i));
-    }
-
-    @Override
+    @InvokeOnGuiThread
     public void userSetTime(Date d) {
         // this call only results from user changing fast clock time in Setup Fast Clock
-        super.setTime(d);
+        setTimeOnClock(d);
         if (synchronizeWithHardware) {
             // send new time to all hardware clocks, including the hardware time source if there is one
             InstanceManager.getDefault(ClockControl.class).setTime(d);
@@ -141,17 +147,22 @@ public class DefaultTimebase extends AbstractTimebase {
         }
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
+    @InvokeOnGuiThread
     public void setRun(boolean run) {
         boolean wasRunning = getRun();
         super.setRun(run);
-        if (run && !wasRunning) {
+        boolean isRunning = getRun();
+        if (isRunning && !wasRunning) {
             if (synchronizeWithHardware) {
                 InstanceManager.getDefault(ClockControl.class).startHardwareClock(getTime());
             } else if (!internalMaster && hardwareTimeSource != null) {
                 hardwareTimeSource.startHardwareClock(getTime());
             }
-        } else if (!run && wasRunning) {
+        } else if (!isRunning && wasRunning) {
             if (synchronizeWithHardware) {
                 InstanceManager.getDefault(ClockControl.class).stopHardwareClock();
             } else if (!internalMaster && hardwareTimeSource != null) {
@@ -161,6 +172,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setRate(double factor) throws TimebaseRateException {
         setRateOnTimeProvider(factor);
         // initializeHardwareClock() sends these, so keep them current as SimpleTimebase does
@@ -179,11 +191,18 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void userSetRate(double factor) throws TimebaseRateException {
         // this call is used when user changes fast clock rate either in Setup Fast Clock or via a ClockControl
         setRateOnTimeProvider(factor);
         mFactor = factor;
         hardwareFactor = factor;
+        sendUserRateToHardware(factor);
+        fireRateIfChanged();
+    }
+
+    // a user rate goes to the hardware, wherever it was set
+    private void sendUserRateToHardware(double factor) {
         if (synchronizeWithHardware) {
             // send new rate to all hardware clocks, including the hardware time source if there is one
             InstanceManager.getDefault(ClockControl.class).setRate(factor);
@@ -191,7 +210,6 @@ public class DefaultTimebase extends AbstractTimebase {
             // if not synchronizing, send to the hardware time source if there is one
             hardwareTimeSource.setRate(factor);
         }
-        fireRateIfChanged();
     }
 
     @Override
@@ -214,22 +232,20 @@ public class DefaultTimebase extends AbstractTimebase {
         firePropertyChange(PROPERTY_CHANGE_RATE, oldRate, rate);
     }
 
+    // check, then set: say no with the TimebaseRateException callers already handle
     // the internal setter fires nothing, so the rate setters here fire the one event
-    private void setRateOnTimeProvider(double factor) {
+    private void setRateOnTimeProvider(double factor) throws TimebaseRateException {
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
                 .getCurrentTimeProvider();
         Rate rate = tp != null ? tp.getRate() : null;
-        if (rate instanceof RateSetter) {
-            RateSetter rs = (RateSetter)rate;
-            if (rs.canSetRate()) {
-                rs.setRateInternal(factor);
-            } else {
-                throw new UnsupportedOperationException("The current TimeProvider rate can not be set");
-            }
-        } else {
-            throw new UnsupportedOperationException("The current TimeProvider rate is not a RateSetter: "
-                    + (rate != null ? rate.getClass().getName() : null));
+        if (rate != null && !rate.isRateInRange(factor)) {
+            log.error("rate of {} is out of reasonable range {} - {}", factor, rate.getMinimumRate(), rate.getMaximumRate());
+            throw new TimebaseRateException(Bundle.getMessage("IncorrectRate", factor, rate.getMinimumRate(), rate.getMaximumRate()));
         }
+        if (!(rate instanceof RateSetter) || !((RateSetter)rate).canSetRate()) {
+            throw new TimebaseRateException(Bundle.getMessage("ClockCantSetRate", tp != null ? tp.getDisplayName() : null));
+        }
+        ((RateSetter)rate).setRateInternal(factor);
     }
 
     @Override
@@ -247,6 +263,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setInternalMaster(boolean master, boolean update) {
         if (master != internalMaster) {
             internalMaster = master;
@@ -256,7 +273,7 @@ public class DefaultTimebase extends AbstractTimebase {
                     // the time provider holds the adjusted rate too, so reset it there
                     try {
                         setRateOnTimeProvider(hardwareFactor);
-                    } catch (UnsupportedOperationException e) {
+                    } catch (TimebaseRateException e) {
                         // a time provider that can't set its rate has no adjusted rate to clear
                         log.warn("Unable to reset the time provider rate: {}", e.getMessage());
                     }
@@ -289,6 +306,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setMasterName(String name) {
         if (!internalMaster) {
             masterName = name;
@@ -307,6 +325,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setSynchronize(boolean synchronize, boolean update) {
         if (synchronizeWithHardware != synchronize) {
             synchronizeWithHardware = synchronize;
@@ -325,6 +344,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setCorrectHardware(boolean correct, boolean update) {
         if (correctHardware != correct) {
             correctHardware = correct;
@@ -343,6 +363,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void set12HourDisplay(boolean display, boolean update) {
         if (display != display12HourClock) {
             display12HourClock = display;
@@ -360,6 +381,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setClockInitialRunState(ClockInitialRunState state) {
         if (initialState != state) {
             initialState = state;
@@ -373,6 +395,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setShowStopButton(boolean displayed) {
         if (showStopButton != displayed) {
             showStopButton = displayed;
@@ -386,8 +409,9 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setStartSetTime(boolean set, Date time) {
-        if (startSetTime!=set || startTime!=new Date(time.getTime())) {
+        if (startSetTime!=set || !startTime.equals(time)) {
             startSetTime = set;
             startTime = new Date(time.getTime());
             firePropertyChange("config", 0, 1); // inform listeners that the clock config has changed
@@ -400,6 +424,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setStartRate(double factor) {
         if (Math.abs(startupFactor - factor) > 0.0001) { //avoid possible float precision errors
             startupFactor = factor;
@@ -418,6 +443,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setSetRateAtStart(boolean set) {
         if (startSetRate != set) {
             startSetRate = set;
@@ -436,6 +462,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void setStartClockOption(int option) {
         if (startClockOption != option) {
             startClockOption = option;
@@ -449,6 +476,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void initializeClock() {
         switch (startClockOption) {
             case NIXIE_CLOCK:
@@ -473,6 +501,7 @@ public class DefaultTimebase extends AbstractTimebase {
     }
 
     @Override
+    @InvokeOnGuiThread
     public void initializeHardwareClock() {
         boolean startStopped = (initialState == ClockInitialRunState.DO_STOP);
         if (synchronizeWithHardware || correctHardware) {
@@ -527,6 +556,13 @@ public class DefaultTimebase extends AbstractTimebase {
                 // set on the time provider directly, so it is the user rate; our own setters fire themselves
                 mFactor = getRate();
                 hardwareFactor = mFactor;
+                Rate rate = timeProviderHandler.getCurrentTimeProvider().getRate();
+                if (!rate.isRateInRange(mFactor)) {
+                    log.warn("Rate {} is outside {} - {}, not sent to the hardware", mFactor, rate.getMinimumRate(), rate.getMaximumRate());
+                } else if (!notInitialized) {
+                    // before startup, initializeHardwareClock() sends it
+                    sendUserRateToHardware(mFactor);
+                }
                 fireRateIfChanged();
                 break;
             case TimeProvider.PROPERTY_CHANGE_RUN:
@@ -591,40 +627,29 @@ public class DefaultTimebase extends AbstractTimebase {
      * Handle a change in the clock running sensor
      */
     private void clockSensorChanged(java.beans.PropertyChangeEvent e) {
-        if (clockSensor.getKnownState() == Sensor.ACTIVE) {
-            // simply return if clock is already running
-            if (getRun()) {
-                return;
-            }
-            setRun(true);
-        } else {
-            // simply return if clock is already stopped
-            if (!getRun()) {
-                return;
-            }
-            setRun(false);
+        boolean run = clockSensor.getKnownState() == Sensor.ACTIVE;
+        // simply return if the clock already matches the sensor
+        if (run == getRun()) {
+            return;
+        }
+        try {
+            setRun(run);
+        } catch (IllegalStateException ex) {
+            // warn, not throw: a throw here stops the sensor's other listeners from hearing the change
+            log.warn("Clock running sensor ignored since the clock {} cannot start or stop",
+                    timeProviderHandler.getCurrentTimeProvider().getClass().getName(), ex);
+            // put the sensor back once this change is done
+            jmri.util.ThreadingUtil.runOnGUIDelayed(this::updateClockSensor, 0);
         }
     }
 
     /**
-     * Stops Timer.
      * {@inheritDoc}
      */
     @Override
     public void dispose() {
-        if (timer != null) {
-            // end this timer
-            timer.setRepeats(false); // just in case
-            timer.stop();
-
-            ActionListener[] listeners = timer.getListeners(ActionListener.class);
-            for (ActionListener listener : listeners) {
-                timer.removeActionListener(listener);
-            }
-            timer = null;
-        }
         if ( clockSensor != null ) {
-            clockSensor.removePropertyChangeListener(this::clockSensorChanged);
+            clockSensor.removePropertyChangeListener(clockSensorListener);
         }
         timeProviderHandler.removePropertyChangeListener(timeProviderListener);
         super.dispose(); // remove standard property change listeners

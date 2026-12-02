@@ -53,8 +53,9 @@ public abstract class AbstractTimeProvider extends AbstractNamedBean implements 
             firePropertyChange(TimeProvider.PROPERTY_CHANGE_SECONDS, oldSeconds, newSeconds);
             if (newMinutes != oldMinutes) {
                 firePropertyChange(TimeProvider.PROPERTY_CHANGE_MINUTES, oldMinutes, newMinutes);
-                firePropertyChange(TimeProvider.PROPERTY_CHANGE_DATETIME, oldTime, newTime);
             }
+            // every second, as the clocks' ticks do
+            firePropertyChange(TimeProvider.PROPERTY_CHANGE_DATETIME, oldTime, newTime);
         }
     }
 

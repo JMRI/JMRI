@@ -6,9 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import jmri.InstanceManager;
+import jmri.time.TimeProviderManager;
+import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
+import jmri.util.swing.JemmyUtil;
 
 import org.junit.jupiter.api.*;
 
@@ -60,6 +63,26 @@ public class LcdClockFrameTest extends jmri.util.JmriJFrameTestBase {
             new org.netbeans.jemmy.QueueTool().waitEmpty();
             assertNotNull(frame);
         }
+    }
+
+    /**
+     * Tests the user is told when the clock can't start or stop.
+     */
+    @Test
+    public void testButtonRefused(){
+
+        ThreadingUtil.runOnGUI( () -> frame.setVisible(true));
+        // the computer clock can't stop
+        InstanceManager.getDefault(TimeProviderManager.class).getMainTimeProviderHandler().setUsePrimaryTimeProvider(false);
+
+        JFrameOperator jfo = new JFrameOperator( frame);
+        Thread dialog = JemmyUtil.createModalDialogOperatorThread(Bundle.getMessage("ErrorTitle"), Bundle.getMessage("ButtonOK"));
+        new JButtonOperator(jfo).doClick();
+        JUnitUtil.waitThreadTerminated(dialog);
+        JUnitAppender.assertWarnMessageStartsWith("Unable to start or stop the clock:");
+        assertTrue( new JButtonOperator(jfo,Bundle.getMessage("ButtonPauseClock")).isEnabled(),
+            "button matches the running clock");
+
     }
 
     @Test

@@ -33,6 +33,34 @@ public class InternalDateTimeTest {
     }
 
     @Test
+    public void testSetTimeInSameMinuteFiresDatetime() {
+        idt.setDateTime(ZonedDateTime.of(2026, 1, 15, 10, 5, 0, 0, ZoneOffset.UTC));
+        EventRecorder recorder = new EventRecorder();
+        idt.addPropertyChangeListener(TimeProvider.PROPERTY_CHANGE_DATETIME, recorder);
+        idt.setDateTime(ZonedDateTime.of(2026, 1, 15, 10, 5, 30, 0, ZoneOffset.UTC));
+        assertEquals(List.of(TimeProvider.PROPERTY_CHANGE_DATETIME), recorder.names);
+    }
+
+    @Test
+    public void testSetTimeOfDayKeepsZone() {
+        ZoneId denver = ZoneId.of("America/Denver");
+        idt.setDateTime(ZonedDateTime.of(2026, 1, 15, 10, 0, 0, 0, denver));
+        idt.setTime(LocalTime.of(6, 0));
+        assertEquals(ZonedDateTime.of(2026, 1, 15, 6, 0, 0, 0, denver), idt.getTime());
+    }
+
+    @Test
+    public void testFirstStartKeepsTimeSetBefore() {
+        InternalDateTime clock = new InternalDateTime("IU2").init();
+        ZonedDateTime sixAm = ZonedDateTime.of(1957, 6, 14, 6, 0, 0, 0, ZoneId.systemDefault());
+        clock.setDateTime(sixAm);
+        clock.start();
+        assertEquals(sixAm.toLocalDate(), clock.getTime().toLocalDate(), "same day");
+        assertEquals(6, clock.getTime().getHour(), "still around 6:00");
+        clock.dispose();
+    }
+
+    @Test
     public void testTickExactlyOneMinuteLaterFiresMinutes() {
         long[] fakeNow = {1_000_000L};
         InternalDateTime clock = new InternalDateTime("IU2") {

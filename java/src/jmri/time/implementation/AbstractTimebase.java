@@ -35,36 +35,29 @@ public abstract class AbstractTimebase extends AbstractNamedBean implements Time
     protected void setTimeIfPossible(Date d) {
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
                 .getCurrentTimeProvider();
-        if (tp instanceof TimeSetter) {
+        if (tp instanceof TimeSetter && ((TimeSetter)tp).canSetDateTime()) {
             setTime(d);
         }
     }
 
     @Override
     public void setTime(Date d) {
+        setTimeOnClock(d);
+    }
+
+    // sets the current clock's time, or throws if it can't set its time now
+    protected void setTimeOnClock(Date d) {
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
                 .getCurrentTimeProvider();
-        if (tp instanceof TimeSetter) {
-            TimeSetter ts = (TimeSetter)tp;
-            ts.setDateTime(convertToZonedDateTime(d));
-        } else {
-            throw new UnsupportedOperationException("The current TimeProvider is not a TimeSetter: "
-                    + (tp != null ? tp.getClass().getName() : null));
+        if (!(tp instanceof TimeSetter) || !((TimeSetter)tp).canSetDateTime()) {
+            throw new IllegalStateException(Bundle.getMessage("ClockCantSetTime", tp != null ? tp.getDisplayName() : null));
         }
+        ((TimeSetter)tp).setDateTime(convertToZonedDateTime(d));
     }
 
     @Override
     public void setTime(Instant i) {
-        TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
-                .getCurrentTimeProvider();
-        if (tp instanceof TimeSetter) {
-            TimeSetter ts = (TimeSetter)tp;
-            LocalTime time = LocalTime.ofInstant(i, ZoneId.systemDefault());
-            ts.setTime(time);
-        } else {
-            throw new UnsupportedOperationException("The current TimeProvider is not a TimeSetter: "
-                    + (tp != null ? tp.getClass().getName() : null));
-        }
+        setTime(Date.from(i));
     }
 
     @Override
@@ -83,20 +76,17 @@ public abstract class AbstractTimebase extends AbstractNamedBean implements Time
     public void setRun(boolean y) {
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
                 .getCurrentTimeProvider();
-        if (tp instanceof StartStopTimeProvider) {
-            StartStopTimeProvider sstp = (StartStopTimeProvider)tp;
-            if (sstp.canStartAndStop()) {
-                if (y) {
-                    sstp.start();
-                } else {
-                    sstp.stop();
-                }
-            } else {
-                throw new UnsupportedOperationException("The current TimeProvider can not start/stop time");
+        if (!(tp instanceof StartStopTimeProvider) || !((StartStopTimeProvider)tp).canStartAndStop()) {
+            // only a real change is refused, not e.g. a panel file asking a running computer clock to run
+            if (tp == null || tp.isRunning() != y) {
+                throw new IllegalStateException(Bundle.getMessage("ClockCantStartStop", tp != null ? tp.getDisplayName() : null));
             }
+            return;
+        }
+        if (y) {
+            ((StartStopTimeProvider)tp).start();
         } else {
-            throw new UnsupportedOperationException("The current TimeProvider is not a StartStopTimeProvider: "
-                    + (tp != null ? tp.getClass().getName() : null));
+            ((StartStopTimeProvider)tp).stop();
         }
     }
 
