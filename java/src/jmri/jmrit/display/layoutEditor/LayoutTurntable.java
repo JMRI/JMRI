@@ -676,7 +676,7 @@ public class LayoutTurntable extends LayoutTrack {
                 if (rt.getConnectionIndex() == index) {
                     commandedIndex = index;
                     rt.setPosition();
-                    models.redrawPanel();
+                    models.redrawLayoutTrack(this);
                     models.setDirty();
                     found = true;
                     break;
@@ -985,12 +985,12 @@ public class LayoutTurntable extends LayoutTrack {
                                 knownIndex = -1;
                             }
                         }
-                        models.redrawPanel();
+                        models.redrawLayoutTrack(LayoutTurntable.this);
                         models.setDirty();
                     } else if ("CommandedState".equals(e.getPropertyName())) {
                         if ((Integer) e.getNewValue() == Turnout.THROWN) {
                             commandedIndex = connectionIndex;
-                            models.redrawPanel();
+                            models.redrawLayoutTrack(LayoutTurntable.this);
                             models.setDirty();
 
                             // This is the "Smart Listener" logic.

@@ -243,6 +243,14 @@
           so that you can work on a subset.
         </dd>
 
+        <dt id="servicedue"><span class="since">since 5.19.2</span>Locos Due for Service</dt>
+        <dd>
+          Shows how long each loco has run and whether it is due for service, when
+          <strong>Record how long each loco runs</strong> is checked in the Roster preferences.
+          See <a href="../../../package/jmri/jmrit/roster/swing/ServiceDue.shtml">Locos Due for
+          Service</a>.
+        </dd>
+
       </dl>
 
       <h3 id="loco_data"><span class="since">since 5.15.4</span>Locomotive Data</h3>

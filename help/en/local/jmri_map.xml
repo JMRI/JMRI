@@ -362,6 +362,7 @@
 <mapID target="package.jmri.jmrit.operations.Operations_Yards" url="package/jmri/jmrit/operations/Operations.shtml#Yards"/>
 <mapID target="package.jmri.jmrit.powerpanel.PowerPanelFrame" url="package/jmri/jmrit/powerpanel/PowerPanelFrame.shtml"/>
 <mapID target="package.jmri.jmrit.roster.swing.RosterGroupTable" url="package/jmri/jmrit/roster/swing/RosterGroupTable.shtml"/>
+<mapID target="package.jmri.jmrit.roster.swing.ServiceDue" url="package/jmri/jmrit/roster/swing/ServiceDue.shtml"/>
 <mapID target="package.jmri.jmrit.sendpacket.SendPacketFrame" url="package/jmri/jmrit/sendpacket/SendPacketFrame.shtml"/>
 <mapID target="package.jmri.jmrit.sensorgroup.SensorGroupFrame" url="package/jmri/jmrit/sensorgroup/SensorGroupFrame.shtml"/>
 <mapID target="package.jmri.jmrit.signalling.AddEditSignalingLogic" url="package/jmri/jmrit/signalling/AddEditSignalingLogic.shtml"/>

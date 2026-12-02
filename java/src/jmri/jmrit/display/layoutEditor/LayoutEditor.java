@@ -2517,7 +2517,37 @@ public final class LayoutEditor extends PanelEditor implements MouseWheelListene
             });
             disableLocoMarkerPopupMenuItem.setSelected(isLocoMarkerPopupDisabled());
             markerMenu.add(disableLocoMarkerPopupMenuItem);
+            JCheckBoxMenuItem namesTrain = new JCheckBoxMenuItem(Bundle.getMessage("MarkerNamesTrainInBlock"));
+            namesTrain.setToolTipText(Bundle.getMessage("MarkerNamesTrainInBlockToolTip"));
+            namesTrain.setSelected(isMarkerNamingTrainInBlock());
+            namesTrain.addActionListener(e -> setMarkerNamingTrainInBlock(namesTrain.isSelected()));
+            markerMenu.add(namesTrain);
         });
+    }
+
+    private String getMarkerNamesTrainInBlockRef() {
+        return "MarkerNamesTrainInBlock__" + getWindowFrameRef();
+    }
+
+    /**
+     * Should a loco marker dropped on a Block's track in operating mode set
+     * the Block's value to the train's name? Off unless chosen; kept for each
+     * panel in the user's preferences.
+     *
+     * @param value true to set the Block's value
+     */
+    public void setMarkerNamingTrainInBlock(boolean value) {
+        InstanceManager.getOptionalDefault(UserPreferencesManager.class)
+                .ifPresent(p -> p.setCheckboxPreferenceState(getMarkerNamesTrainInBlockRef(), value));
+    }
+
+    /**
+     * @return true if a loco marker dropped on a Block's track sets the
+     *         Block's value to the train's name
+     */
+    public boolean isMarkerNamingTrainInBlock() {
+        return InstanceManager.getOptionalDefault(UserPreferencesManager.class)
+                .map(p -> p.getCheckboxPreferenceState(getMarkerNamesTrainInBlockRef(), false)).orElse(false);
     }
 
     private void enableDisableLocoMarkerPopups() {
@@ -3138,7 +3168,74 @@ public final class LayoutEditor extends PanelEditor implements MouseWheelListene
         if (area == null) {
             return null;
         }
-        double margin = getWidestTrackLineReach() + REPAINT_MARGIN;
+        return toRepaintArea(area, getWidestTrackLineReach());
+    }
+
+    /**
+     * Redraw the part of this panel that shows a track, after a change to the
+     * state of the track, e.g. a turnout or slip that has moved. In edit mode,
+     * where selections, labels and edit controls can reach outside the track,
+     * the whole panel is redrawn.
+     *
+     * @param track the track that changed
+     */
+    @Override
+    public void redrawLayoutTrack(@Nonnull LayoutTrack track) {
+        if ((getTargetPanel() == null) || isEditable()) {
+            redrawPanel();
+        } else if (ThreadingUtil.isGUIThread()) {
+            repaintLayoutTrackArea(track);
+        } else {
+            // the tracks are read and drawn on the GUI thread
+            ThreadingUtil.runOnGUIEventually(() -> repaintLayoutTrackArea(track));
+        }
+    }
+
+    @InvokeOnGuiThread
+    private void repaintLayoutTrackArea(@Nonnull LayoutTrack track) {
+        JComponent targetPanel = getTargetPanel();
+        if (targetPanel == null) {
+            return;
+        }
+        Rectangle area = getLayoutTrackRepaintArea(track);
+        if (area == null) {
+            targetPanel.repaint(); // not drawn by a view of its own, redraw everything
+        } else {
+            targetPanel.repaint(area);
+        }
+    }
+
+    /**
+     * Get the part of the drawing that holds everything drawn for a track,
+     * allowing for the width of the lines and for turnout control circles, in
+     * the coordinates of the target panel (that is, zoomed).
+     *
+     * @param track the track
+     * @return the area, or null if this panel has no view of the track
+     */
+    @InvokeOnGuiThread
+    @CheckForNull
+    public Rectangle getLayoutTrackRepaintArea(@Nonnull LayoutTrack track) {
+        LayoutTrackView view = trkToView.get(track);
+        if (view == null) {
+            return null;
+        }
+        // a control circle, or the "?" drawn over one, is centred on the track
+        // or within a circle radius of a slip's centre
+        double reach = Math.max(getWidestTrackLineReach(), circleDiameter);
+        return toRepaintArea(view.getRepaintBounds(), reach);
+    }
+
+    /**
+     * Convert an area of the drawing to the target panel area to repaint.
+     *
+     * @param area  the area, in panel coordinates (not zoomed)
+     * @param reach how far lines drawn reach outside the area, not zoomed
+     * @return the area, zoomed and grown by the reach and a small margin
+     */
+    @Nonnull
+    private Rectangle toRepaintArea(@Nonnull Rectangle2D area, double reach) {
+        double margin = reach + REPAINT_MARGIN;
         double zoom = getZoom();
         int left = (int) Math.floor((area.getMinX() - margin) * zoom);
         int top = (int) Math.floor((area.getMinY() - margin) * zoom);
@@ -3829,14 +3926,22 @@ public final class LayoutEditor extends PanelEditor implements MouseWheelListene
      * @param block  the Block
      */
     private void markerTrainIsIn(@Nonnull LocoIcon marker, @Nonnull jmri.Block block) {
-        if (!jmri.jmrit.trainrecord.PermissionsTrainTracking.mayCorrect()) {
-            return;
-        }
         String name = marker.getText();
         if (name == null || name.isEmpty()) {
             name = marker.getUnRotatedText();
         }
         String text = name;
+        if (isMarkerNamingTrainInBlock()) {
+            // the train's name, as train tracking names it: its roster entry's, else the marker's text
+            jmri.jmrit.roster.RosterEntry entry = marker.getRosterEntry();
+            String trainName = entry != null ? entry.getId() : text;
+            if (trainName != null && !trainName.trim().isEmpty()) {
+                jmri.util.ThreadingUtil.runOnLayout(() -> block.setValue(trainName));
+            }
+        }
+        if (!jmri.jmrit.trainrecord.PermissionsTrainTracking.mayCorrect()) {
+            return;
+        }
         jmri.util.ThreadingUtil.runOnLayout(() -> {
             jmri.TrainRecord r = jmri.jmrit.trainrecord.TrainCorrections.recordForMarker(marker.getRosterEntry(), text);
             if (r != null) {

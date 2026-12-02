@@ -290,22 +290,30 @@ public class SimulatorAdapter extends SerialPortController implements Runnable {
     }
 
     /**
+     * Tell the listeners of the bytes just read, exactly as read: a read can
+     * hold part of a command, or more than one.
+     */
+    private void tellListeners(byte[] bytes, int count) {
+        if (messageListeners.isEmpty()) {
+            return;
+        }
+        long now = System.nanoTime();
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < count; i++) {
+            text.append(i == 0 ? "" : " ").append(String.format("%02X", bytes[i] & 0xFF));
+        }
+        for (MessageListener l : messageListeners) {
+            l.messageReceived(text.toString(), now);
+        }
+    }
+
+    /**
      * This is the heart of the simulation. It translates an
      * incoming SerialMessage into an outgoing SerialReply.
      *
      * As yet, no a meaningful reply. TODO: Throttle
      */
     private SerialReply generateReply(SerialMessage msg) {
-        if (!messageListeners.isEmpty()) {
-            long now = System.nanoTime();
-            StringBuilder text = new StringBuilder();
-            for (int i = 0; i < msg.getNumDataElements(); i++) {
-                text.append(i == 0 ? "" : " ").append(String.format("%02X", msg.getElement(i) & 0xFF));
-            }
-            for (MessageListener l : messageListeners) {
-                l.messageReceived(text.toString(), now);
-            }
-        }
         log.debug("Generate Reply to message type {} (string = {})", msg.toString().charAt(0), msg.toString());
 
         SerialReply reply = new SerialReply();
@@ -358,9 +366,14 @@ public class SimulatorAdapter extends SerialPortController implements Runnable {
 
         nchars = inpipe.read(rcvBuffer, 0, 32);
         //log.debug("new message received");
-        SerialMessage msg = new SerialMessage(nchars);
-
-        for (int i = 0; i < nchars; i++) {
+        if (nchars <= 0) {
+            return null;
+        }
+        tellListeners(rcvBuffer, nchars);
+        // SerialMessage(int) takes a command word, not a length: a message is 3 bytes,
+        // so a read of fewer or more bytes is copied into one of that size
+        SerialMessage msg = new SerialMessage();
+        for (int i = 0; i < Math.min(nchars, msg.getNumDataElements()); i++) {
             msg.setElement(i, rcvBuffer[i] & 0xFF);
         }
         return msg;

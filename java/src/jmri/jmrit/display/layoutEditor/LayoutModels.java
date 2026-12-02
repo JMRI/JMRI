@@ -40,6 +40,17 @@ public interface LayoutModels {
      */
     public void redrawPanel();
 
+    /**
+     * A change to the state of a track, such as a turnout that has moved,
+     * that should cause the presentation of that track to be updated.
+     * By default the whole panel is redrawn.
+     *
+     * @param track the track that changed
+     */
+    public default void redrawLayoutTrack(@Nonnull LayoutTrack track) {
+        redrawPanel();
+    }
+
     // ====================================
     // Access to related navigation objects
     // ====================================

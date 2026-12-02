@@ -1,0 +1,397 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?>
+<!-- Copyright (C) JMRI 2014 All rights reserved -->
+<!--                                                                        -->
+<!-- JMRI is free software; you can redistribute it and/or modify it under  -->
+<!-- the terms of version 2 of the GNU General Public License as published  -->
+<!-- by the Free Software Foundation. See the "COPYING" file for a copy     -->
+<!-- of this license.                                                       -->
+<!--                                                                        -->
+<!-- JMRI is distributed in the hope that it will be useful, but WITHOUT    -->
+<!-- ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or  -->
+<!-- FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License  -->
+<!-- for more details.                                                      -->
+<!--                                                                        -->
+<!-- version 1 - include file for Dietz microIS4 Decoder                    -->
+<!--                                                                        -->
+<enumVal xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
+  <enumChoice choice="None">
+    <choice>No Sound</choice>
+    <choice xml:lang="de">kein Sound</choice>
+    <choice xml:lang="nl">Geen geluid</choice>
+    <choice xml:lang="cs">Žádný zvuk</choice>
+    <choice xml:lang="pl">Brak dźwięku</choice>
+    <choice xml:lang="hu">Nincs hang</choice>
+    <choice xml:lang="fr">Aucun son</choice>
+    <choice xml:lang="es">Sin sonido</choice>
+    <choice xml:lang="it">Nessun suono</choice>
+  </enumChoice>
+  <enumChoice choice="Bell or Horn 1">
+    <choice>Bell or Horn 2</choice>
+    <choice xml:lang="de">Glocke oder Horn 2</choice>
+    <choice xml:lang="nl">Bel of hoorn 2</choice>
+    <choice xml:lang="cs">Zvon nebo houkačka 2</choice>
+    <choice xml:lang="pl">Dzwon lub syrena 2</choice>
+    <choice xml:lang="hu">Harang vagy kürt 2</choice>
+    <choice xml:lang="fr">Cloche ou avertisseur 2</choice>
+    <choice xml:lang="es">Campana o bocina 2</choice>
+    <choice xml:lang="it">Campana o tromba 2</choice>
+  </enumChoice>
+  <enumChoice choice="Whistle or Horn 2">
+    <choice>Whistle or Horn 1</choice>
+    <choice xml:lang="de">Pfeife oder Signalhorn 1</choice>
+    <choice xml:lang="nl">Fluit of hoorn 1</choice>
+    <choice xml:lang="cs">Píšťala nebo houkačka 1</choice>
+    <choice xml:lang="pl">Gwiazdek lub syrena 1</choice>
+    <choice xml:lang="hu">Síp vagy kürt 1</choice>
+    <choice xml:lang="fr">Sifflet ou avertisseur 1</choice>
+    <choice xml:lang="es">Silbato o bocina 1</choice>
+    <choice xml:lang="it">Fischietto o tromba 1</choice>
+  </enumChoice>
+  <enumChoice choice="Operating sounds of the loco">
+    <choice>Operating sounds of the loco</choice>
+    <choice xml:lang="de">Fahrgeräusch der Lok</choice>
+    <choice xml:lang="nl">Bedrijfsgeluiden van de locomotief</choice>
+    <choice xml:lang="cs">Provozní zvuky lokomotivy</choice>
+    <choice xml:lang="pl">Dźwięki pracy lokomotywy</choice>
+    <choice xml:lang="hu">A mozdony üzemi hangjai</choice>
+    <choice xml:lang="fr">Bruits de fonctionnement de la locomotive</choice>
+    <choice xml:lang="es">Sonidos de funcionamiento de la locomotora</choice>
+    <choice xml:lang="it">Suoni di funzionamento della locomotiva</choice>
+  </enumChoice>
+  <enumChoice choice="Uncoupling or door alarm">
+    <choice>Uncoupling or door alarm</choice>
+    <choice xml:lang="de">Entkuppler</choice>
+    <choice xml:lang="nl">Ontkoppeling of deuralarm</choice>
+    <choice xml:lang="cs">Odpojení nebo dveřní alarm</choice>
+    <choice xml:lang="pl">Rozłączanie sprzęgu lub alarm drzwi</choice>
+    <choice xml:lang="hu">Szétkapcsolás vagy ajtóriasztás</choice>
+    <choice xml:lang="fr">Dételage ou alarme de porte</choice>
+    <choice xml:lang="es">Desacoplamiento o alarma de puerta</choice>
+    <choice xml:lang="it">Sganciamento o allarme porta</choice>
+  </enumChoice>
+  <enumChoice choice="Conductor whistle short">
+    <choice>Conductor whistle short</choice>
+    <choice xml:lang="de">Schaffnerpfiff kurz</choice>
+    <choice xml:lang="nl">Korte conducteurfluit</choice>
+    <choice xml:lang="cs">Krátké zapískání průvodčího</choice>
+    <choice xml:lang="pl">Krótki gwizd konduktora</choice>
+    <choice xml:lang="hu">Rövid kalauzfütty</choice>
+    <choice xml:lang="fr">Coup de sifflet court du contrôleur</choice>
+    <choice xml:lang="es">Silbato corto del revisor</choice>
+    <choice xml:lang="it">Fischio breve del capotreno</choice>
+  </enumChoice>
+  <enumChoice choice="Station announcement">
+    <choice>Station announcement</choice>
+    <choice xml:lang="de">Stationsansage</choice>
+    <choice xml:lang="nl">Stationsomroep</choice>
+    <choice xml:lang="cs">Nádražní hlášení</choice>
+    <choice xml:lang="pl">Zapowiedź stacyjna</choice>
+    <choice xml:lang="hu">Állomási bemondás</choice>
+    <choice xml:lang="fr">Annonce en gare</choice>
+    <choice xml:lang="es">Anuncio de estación</choice>
+    <choice xml:lang="it">Annuncio in stazione</choice>
+  </enumChoice>
+  <!-- value 7 unused -->
+  <enumChoice choice="All sounds on/off" value="8">
+    <choice>All sounds on/off</choice>
+    <choice xml:lang="de">Ein- / Ausblenden gesamten Sounds</choice>
+    <choice xml:lang="nl">Alle geluiden aan/uit</choice>
+    <choice xml:lang="cs">Všechny zvuky zapnout/vypnout</choice>
+    <choice xml:lang="pl">Włączanie/wyłączanie wszystkich dźwięków</choice>
+    <choice xml:lang="hu">Minden hang be-/kikapcsolása</choice>
+    <choice xml:lang="fr">Activation/désactivation de tous les sons</choice>
+    <choice xml:lang="es">Activar/desactivar todos los sonidos</choice>
+    <choice xml:lang="it">Attivazione/disattivazione di tutti i suoni</choice>
+  </enumChoice>
+  <enumChoice choice="Pantograph (with E-Locs)" value="9">
+    <choice>Opening and closing the coupler / Pantograph</choice>
+    <choice xml:lang="de">Kupplung auf und zu / Pantograph</choice>
+    <choice xml:lang="nl">Koppeling openen en sluiten / stroomafnemer</choice>
+    <choice xml:lang="cs">Otevírání a zavírání spřáhla / sběrač</choice>
+    <choice xml:lang="pl">Otwieranie i zamykanie sprzęgu / pantograf</choice>
+    <choice xml:lang="hu">Kapcsoló nyitása és zárása / áramszedő</choice>
+    <choice xml:lang="fr">Ouverture et fermeture de l'attelage / pantographe</choice>
+    <choice xml:lang="es">Apertura y cierre del enganche / pantógrafo</choice>
+    <choice xml:lang="it">Apertura e chiusura del gancio / pantografo</choice>
+  </enumChoice>
+  <!-- value 10 unused -->
+  <enumChoice choice="Departure announcements" value="11">
+    <choice>Departure announcements</choice>
+    <choice xml:lang="de">Ansage Abfahren</choice>
+    <choice xml:lang="nl">Vertrekberichten</choice>
+    <choice xml:lang="cs">Hlášení o odjezdu</choice>
+    <choice xml:lang="pl">Zapowiedzi odjazdu</choice>
+    <choice xml:lang="hu">Indulási bemondások</choice>
+    <choice xml:lang="fr">Annonces de départ</choice>
+    <choice xml:lang="es">Anuncios de salida</choice>
+    <choice xml:lang="it">Annunci di partenza</choice>
+  </enumChoice>
+  <enumChoice choice="Conductor whistle long" value="12">
+    <choice>Conductor whistle long</choice>
+    <choice xml:lang="de">Schaffnerpfiff lang</choice>
+    <choice xml:lang="nl">Lange conducteurfluit</choice>
+    <choice xml:lang="cs">Dlouhé zapískání průvodčího</choice>
+    <choice xml:lang="pl">Długi gwizd konduktora</choice>
+    <choice xml:lang="hu">Hosszú kalauzfütty</choice>
+    <choice xml:lang="fr">Coup de sifflet long du contrôleur</choice>
+    <choice xml:lang="es">Silbato largo del revisor</choice>
+    <choice xml:lang="it">Fischio lungo del capotreno</choice>
+  </enumChoice>
+  <enumChoice choice="Injector / Compressed air" value="13">
+    <choice>Injector / Compressed air</choice>
+    <choice xml:lang="de">Injektor / Druckluft</choice>
+    <choice xml:lang="nl">Injector / perslucht</choice>
+    <choice xml:lang="cs">Injektor / stlačený vzduch</choice>
+    <choice xml:lang="pl">Inżektor / sprężone powietrze</choice>
+    <choice xml:lang="hu">Injektor / sűrített levegő</choice>
+    <choice xml:lang="fr">Injecteur / air comprimé</choice>
+    <choice xml:lang="es">Inyector / aire comprimido</choice>
+    <choice xml:lang="it">Iniettore / aria compressa</choice>
+  </enumChoice>
+  <enumChoice choice="Coal shovelling/Door closing tone" value="14">
+    <choice>Coal shovelling/Door closing tone</choice>
+    <choice xml:lang="de">Kohlen schaufeln/Türschließton</choice>
+    <choice xml:lang="nl">Kolenscheppen/deursluittoon</choice>
+    <choice xml:lang="cs">Přikládání uhlí/zvuk zavírání dveří</choice>
+    <choice xml:lang="pl">Dosypywanie węgla/dźwięk zamykania drzwi</choice>
+    <choice xml:lang="hu">Szénlapátolás/ajtózáró hang</choice>
+    <choice xml:lang="fr">Pelletage du charbon/son de fermeture de porte</choice>
+    <choice xml:lang="es">Paleado de carbón/tono de cierre de puerta</choice>
+    <choice xml:lang="it">Pala del carbone/suono di chiusura della porta</choice>
+  </enumChoice>
+  <enumChoice choice="Pump/Air compressor" value="15">
+    <choice>Pump/Air compressor</choice>
+    <choice xml:lang="de">Pumpe/Luftpresser</choice>
+    <choice xml:lang="nl">Pomp/luchtcompressor</choice>
+    <choice xml:lang="cs">Čerpadlo/vzduchový kompresor</choice>
+    <choice xml:lang="pl">Pompa/sprężarka powietrza</choice>
+    <choice xml:lang="hu">Szivattyú/légsűrítő</choice>
+    <choice xml:lang="fr">Pompe/compresseur d'air</choice>
+    <choice xml:lang="es">Bomba/compresor de aire</choice>
+    <choice xml:lang="it">Pompa/compressore d'aria</choice>
+  </enumChoice>
+  <enumChoice choice="Attention whistle" value="16">
+    <choice>Attention whistle</choice>
+    <choice xml:lang="de">Achtungspfiff</choice>
+    <choice xml:lang="nl">Waarschuwingsfluit</choice>
+    <choice xml:lang="cs">Výstražné zapískání</choice>
+    <choice xml:lang="pl">Gwizdek ostrzegawczy</choice>
+    <choice xml:lang="hu">Figyelmeztető sípszó</choice>
+    <choice xml:lang="fr">Sifflet d'avertissement</choice>
+    <choice xml:lang="es">Silbato de advertencia</choice>
+    <choice xml:lang="it">Fischio di avvertimento</choice>
+  </enumChoice>
+  <enumChoice choice="Blowdown/Vacant" value="17">
+    <choice>Blowdown/Vacant</choice>
+    <choice xml:lang="de">Abblasen/nicht belegt</choice>
+    <choice xml:lang="nl">Afblazen/niet toegewezen</choice>
+    <choice xml:lang="cs">Odkalování/neobsazeno</choice>
+    <choice xml:lang="pl">Przedmuchiwanie/nieprzypisane</choice>
+    <choice xml:lang="hu">Kifúvatás/nincs hozzárendelve</choice>
+    <choice xml:lang="fr">Purge/non attribué</choice>
+    <choice xml:lang="es">Purga/sin asignar</choice>
+    <choice xml:lang="it">Spurgo/non assegnato</choice>
+  </enumChoice>
+  <enumChoice choice="Vibrating stoker/Vacant" value="18">
+    <choice>Vibrating stoker/Vacant</choice>
+    <choice xml:lang="de">Schüttelrost/nicht belegt</choice>
+    <choice xml:lang="nl">Trilrooster/niet toegewezen</choice>
+    <choice xml:lang="cs">Vibrační rošt/neobsazeno</choice>
+    <choice xml:lang="pl">Ruszt wibracyjny/nieprzypisane</choice>
+    <choice xml:lang="hu">Rezgő rostély/nincs hozzárendelve</choice>
+    <choice xml:lang="fr">Grille vibrante/non attribué</choice>
+    <choice xml:lang="es">Parrilla vibratoria/sin asignar</choice>
+    <choice xml:lang="it">Griglia vibrante/non assegnato</choice>
+  </enumChoice>
+  <enumChoice choice="Shunting radio" value="19">
+    <choice>Shunting radio</choice>
+    <choice xml:lang="de">Rangierfunk</choice>
+    <choice xml:lang="nl">Rangeerradio</choice>
+    <choice xml:lang="cs">Posunovací radiostanice</choice>
+    <choice xml:lang="pl">Radiołączność manewrowa</choice>
+    <choice xml:lang="hu">Tolatórádió</choice>
+    <choice xml:lang="fr">Radio de manœuvre</choice>
+    <choice xml:lang="es">Radio de maniobras</choice>
+    <choice xml:lang="it">Radio di manovra</choice>
+  </enumChoice>
+  <enumChoice choice="Announcement 2" value="20">
+    <choice>Announcement 2</choice>
+    <choice xml:lang="de">Ansage 2</choice>
+    <choice xml:lang="nl">Omroepbericht 2</choice>
+    <choice xml:lang="cs">Hlášení 2</choice>
+    <choice xml:lang="pl">Komunikat 2</choice>
+    <choice xml:lang="hu">2. bemondás</choice>
+    <choice xml:lang="fr">Annonce 2</choice>
+    <choice xml:lang="es">Anuncio 2</choice>
+    <choice xml:lang="it">Annuncio 2</choice>
+  </enumChoice>
+  <enumChoice choice="Brake air" value="21">
+    <choice>Brake air</choice>
+    <choice xml:lang="de">Bremsluft</choice>
+    <choice xml:lang="nl">Remlucht</choice>
+    <choice xml:lang="cs">Brzdový vzduch</choice>
+    <choice xml:lang="pl">Powietrze hamulcowe</choice>
+    <choice xml:lang="hu">Féklevegő</choice>
+    <choice xml:lang="fr">Air de freinage</choice>
+    <choice xml:lang="es">Aire de freno</choice>
+    <choice xml:lang="it">Aria dei freni</choice>
+  </enumChoice>
+  <enumChoice choice="Different configurations 1" value="22">
+    <choice>Different configurations 1</choice>
+    <choice xml:lang="de">unterschiedliche Belegung 1</choice>
+    <choice xml:lang="nl">Verschillende configuraties 1</choice>
+    <choice xml:lang="cs">Různá nastavení 1</choice>
+    <choice xml:lang="pl">Różne konfiguracje 1</choice>
+    <choice xml:lang="hu">Különböző konfigurációk 1</choice>
+    <choice xml:lang="fr">Configurations différentes 1</choice>
+    <choice xml:lang="es">Configuraciones diferentes 1</choice>
+    <choice xml:lang="it">Configurazioni diverse 1</choice>
+  </enumChoice>
+  <enumChoice choice="Different configurations 2" value="23">
+    <choice>Different configurations 2</choice>
+    <choice xml:lang="de">unterschiedliche Belegung 2</choice>
+    <choice xml:lang="nl">Verschillende configuraties 2</choice>
+    <choice xml:lang="cs">Různá nastavení 2</choice>
+    <choice xml:lang="pl">Różne konfiguracje 2</choice>
+    <choice xml:lang="hu">Különböző konfigurációk 2</choice>
+    <choice xml:lang="fr">Configurations différentes 2</choice>
+    <choice xml:lang="es">Configuraciones diferentes 2</choice>
+    <choice xml:lang="it">Configurazioni diverse 2</choice>
+  </enumChoice>
+  <enumChoice choice="Different configurations 3" value="24">
+    <choice>Different configurations 3</choice>
+    <choice xml:lang="de">unterschiedliche Belegung 3</choice>
+    <choice xml:lang="nl">Verschillende configuraties 3</choice>
+    <choice xml:lang="cs">Různá nastavení 3</choice>
+    <choice xml:lang="pl">Różne konfiguracje 3</choice>
+    <choice xml:lang="hu">Különböző konfigurációk 3</choice>
+    <choice xml:lang="fr">Configurations différentes 3</choice>
+    <choice xml:lang="es">Configuraciones diferentes 3</choice>
+    <choice xml:lang="it">Configurazioni diverse 3</choice>
+  </enumChoice>
+  <enumChoice choice="Different configurations 4" value="25">
+    <choice>Different configurations 4</choice>
+    <choice xml:lang="de">unterschiedliche Belegung 4</choice>
+    <choice xml:lang="nl">Verschillende configuraties 4</choice>
+    <choice xml:lang="cs">Různá nastavení 4</choice>
+    <choice xml:lang="pl">Różne konfiguracje 4</choice>
+    <choice xml:lang="hu">Különböző konfigurációk 4</choice>
+    <choice xml:lang="fr">Configurations différentes 4</choice>
+    <choice xml:lang="es">Configuraciones diferentes 4</choice>
+    <choice xml:lang="it">Configurazioni diverse 4</choice>
+  </enumChoice>
+  <enumChoice choice="Manual brake squeaking" value="93">
+    <choice>Manual brake squeaking</choice>
+    <choice xml:lang="de">Bremsenquietschen manuell</choice>
+    <choice xml:lang="nl">Handmatig rempiepen</choice>
+    <choice xml:lang="cs">Ruční skřípání brzd</choice>
+    <choice xml:lang="pl">Ręczne piszczenie hamulców</choice>
+    <choice xml:lang="hu">Kézi fékcsikorgatás</choice>
+    <choice xml:lang="fr">Grincement manuel des freins</choice>
+    <choice xml:lang="es">Chirrido manual de frenos</choice>
+    <choice xml:lang="it">Stridio manuale dei freni</choice>
+  </enumChoice>
+  <enumChoice choice="Smoke generator always max." value="95">
+    <choice>Smoke generator always max.</choice>
+    <choice xml:lang="de">Rauchgenerator immer auf Max.</choice>
+    <choice xml:lang="nl">Rookgenerator altijd op maximum</choice>
+    <choice xml:lang="cs">Generátor kouře vždy na maximum</choice>
+    <choice xml:lang="pl">Generator dymu zawsze na maksimum</choice>
+    <choice xml:lang="hu">Füstgenerátor mindig maximális teljesítményen</choice>
+    <choice xml:lang="fr">Générateur de fumée toujours au maximum</choice>
+    <choice xml:lang="es">Generador de humo siempre al máximo</choice>
+    <choice xml:lang="it">Generatore di fumo sempre al massimo</choice>
+  </enumChoice>
+  <enumChoice choice="Smoke generator always off" value="96">
+    <choice>Smoke generator always off</choice>
+    <choice xml:lang="de">Rauchgenerator immer aus</choice>
+    <choice xml:lang="nl">Rookgenerator altijd uit</choice>
+    <choice xml:lang="cs">Generátor kouře vždy vypnutý</choice>
+    <choice xml:lang="pl">Generator dymu zawsze wyłączony</choice>
+    <choice xml:lang="hu">Füstgenerátor mindig kikapcsolva</choice>
+    <choice xml:lang="fr">Générateur de fumée toujours désactivé</choice>
+    <choice xml:lang="es">Generador de humo siempre apagado</choice>
+    <choice xml:lang="it">Generatore di fumo sempre spento</choice>
+  </enumChoice>
+  <enumChoice choice="Switch brake sounds off by Func." value="97">
+    <choice>Switch brake sounds off by Function</choice>
+    <choice xml:lang="de">Bremsgeräusch abschalten per Funktion</choice>
+    <choice xml:lang="nl">Remgeluiden uitschakelen via functie</choice>
+    <choice xml:lang="cs">Vypnutí zvuků brzd pomocí funkce</choice>
+    <choice xml:lang="pl">Wyłączanie dźwięków hamulców za pomocą funkcji</choice>
+    <choice xml:lang="hu">Fékhangok kikapcsolása funkcióval</choice>
+    <choice xml:lang="fr">Désactivation des sons de freinage par fonction</choice>
+    <choice xml:lang="es">Desactivar los sonidos de freno mediante función</choice>
+    <choice xml:lang="it">Disattivazione dei suoni dei freni tramite funzione</choice>
+  </enumChoice>
+  <enumChoice choice="Blower manual (on E-loc) by Function" value="98">
+    <choice>Blower manual (on E-loc) by Function</choice>
+    <choice xml:lang="de">Lüfter manuell (bei Ellok) per Funktion</choice>
+    <choice xml:lang="nl">Ventilator handmatig (bij elektrische locomotief) via functie</choice>
+    <choice xml:lang="cs">Ruční ovládání ventilátoru (u elektrické lokomotivy) funkcí</choice>
+    <choice xml:lang="pl">Ręczne sterowanie wentylatorem (w lokomotywie elektrycznej) za pomocą funkcji</choice>
+    <choice xml:lang="hu">Ventilátor kézi vezérlése (villamos mozdonynál) funkcióval</choice>
+    <choice xml:lang="fr">Commande manuelle du ventilateur (sur locomotive électrique) par fonction</choice>
+    <choice xml:lang="es">Control manual del ventilador (en locomotora eléctrica) mediante función</choice>
+    <choice xml:lang="it">Comando manuale del ventilatore (su locomotiva elettrica) tramite funzione</choice>
+  </enumChoice>
+  <enumChoice choice="Startup steam hiss manual (steam)" value="99">
+    <choice>Startup steam hiss manual (steam)</choice>
+    <choice xml:lang="de">Anfahrzischen manuell (Dampflok)</choice>
+    <choice xml:lang="nl">Handmatig startstoomgeluid (stoomlocomotief)</choice>
+    <choice xml:lang="cs">Ruční zvuk syčení při rozjezdu (parní lokomotiva)</choice>
+    <choice xml:lang="pl">Ręczny dźwięk syczenia podczas ruszania (parowóz)</choice>
+    <choice xml:lang="hu">Indulási gőzsziszegés kézi vezérlése (gőzmozdony)</choice>
+    <choice xml:lang="fr">Sifflement manuel au démarrage (locomotive à vapeur)</choice>
+    <choice xml:lang="es">Silbido manual de arranque (locomotora de vapor)</choice>
+    <choice xml:lang="it">Sibilo manuale di avviamento (locomotiva a vapore)</choice>
+  </enumChoice>
+  <!-- values 100 to 199 unused -->
+  <enumChoice choice="Custom Sound 1" value="200">
+    <choice>Custom Sound 1</choice>
+    <choice xml:lang="de">eigener Sound 1</choice>
+    <choice xml:lang="nl">Eigen geluid 1</choice>
+    <choice xml:lang="cs">Vlastní zvuk 1</choice>
+    <choice xml:lang="pl">Własny dźwięk 1</choice>
+    <choice xml:lang="hu">Egyéni hang 1</choice>
+    <choice xml:lang="fr">Son personnalisé 1</choice>
+    <choice xml:lang="es">Sonido personalizado 1</choice>
+    <choice xml:lang="it">Suono personalizzato 1</choice>
+  </enumChoice>
+  <enumChoice choice="Custom Sound 2" value="201">
+    <choice>Custom Sound 2</choice>
+    <choice xml:lang="de">eigener Sound 2</choice>
+    <choice xml:lang="nl">Eigen geluid 2</choice>
+    <choice xml:lang="cs">Vlastní zvuk 2</choice>
+    <choice xml:lang="pl">Własny dźwięk 2</choice>
+    <choice xml:lang="hu">Egyéni hang 2</choice>
+    <choice xml:lang="fr">Son personnalisé 2</choice>
+    <choice xml:lang="es">Sonido personalizado 2</choice>
+    <choice xml:lang="it">Suono personalizzato 2</choice>
+  </enumChoice>
+  <enumChoice choice="Custom Sound 3" value="202">
+    <choice>Custom Sound 3</choice>
+    <choice xml:lang="de">eigener Sound 3</choice>
+    <choice xml:lang="nl">Eigen geluid 3</choice>
+    <choice xml:lang="cs">Vlastní zvuk 3</choice>
+    <choice xml:lang="pl">Własny dźwięk 3</choice>
+    <choice xml:lang="hu">Egyéni hang 3</choice>
+    <choice xml:lang="fr">Son personnalisé 3</choice>
+    <choice xml:lang="es">Sonido personalizado 3</choice>
+    <choice xml:lang="it">Suono personalizzato 3</choice>
+  </enumChoice>
+  <enumChoice choice="Custom Sound 4" value="203">
+    <choice>Custom Sound 4</choice>
+    <choice xml:lang="de">eigener Sound 4</choice>
+    <choice xml:lang="nl">Eigen geluid 4</choice>
+    <choice xml:lang="cs">Vlastní zvuk 4</choice>
+    <choice xml:lang="pl">Własny dźwięk 4</choice>
+    <choice xml:lang="hu">Egyéni hang 4</choice>
+    <choice xml:lang="fr">Son personnalisé 4</choice>
+    <choice xml:lang="es">Sonido personalizado 4</choice>
+    <choice xml:lang="it">Suono personalizzato 4</choice>
+  </enumChoice>
+</enumVal>
+
+

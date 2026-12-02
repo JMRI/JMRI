@@ -86,6 +86,15 @@ public final class InstanceManager {
     private final HashMap<Class<?>, StateHolder> initState = new HashMap<>();
 
     /**
+     * Set by {@link #clearAll()} once another InstanceManager has replaced this
+     * one. A thread that fetched this InstanceManager just before then and asks
+     * it for an instance is asking for the current default, so
+     * {@link #getInstance(Class)} answers from the current InstanceManager
+     * instead of setting the type up again in this one.
+     */
+    private volatile boolean replaced = false;
+
+    /**
      * Store an object of a particular type for later retrieval via
      * {@link #getDefault} or {@link #getList}.
      *
@@ -379,6 +388,12 @@ public final class InstanceManager {
     public <T> T getInstance(@Nonnull Class<T> type) {
         log.trace("getOptionalDefault of type {}", type.getName());
         synchronized (type) {
+            if (replaced) {
+                InstanceManager current = getDefault();
+                if (current != this) {
+                    return current.getInstance(type);
+                }
+            }
             List<T> l = getInstances(type);
             if (l.isEmpty()) {
                 // example of tracing where something is being initialized
@@ -939,6 +954,8 @@ public final class InstanceManager {
 
         // reset the instance manager, so future calls will invoke the new one
         LazyInstanceManager.resetInstanceManager();
+        // a lookup still made on this one now goes to the new one
+        replaced = true;
 
         // continue to clean up this one
         new HashSet<>(managerLists.keySet()).forEach(this::clear);
@@ -969,8 +986,12 @@ public final class InstanceManager {
         log.trace("Clearing managers of {}", type.getName());
         List<T> toClear = new ArrayList<>(getInstances(type));
         toClear.forEach(o -> remove(o, type));
-        setInitializationState(type, InitializationState.NOTSET); // initialization will have to be redone
-        managerLists.put(type, new ArrayList<>());
+        // getInstance holds this lock while it sets a type up, so a set-up
+        // already under way finishes before this one is undone
+        synchronized (type) {
+            setInitializationState(type, InitializationState.NOTSET); // initialization will have to be redone
+            managerLists.put(type, new ArrayList<>());
+        }
     }
 
     /**
