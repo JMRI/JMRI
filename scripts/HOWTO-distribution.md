@@ -442,6 +442,8 @@ If the scheduled development builds stop appearing (no new runs on the [Schedule
 
 GitHub runs a schedule as the person who last changed it, so re-enabling it puts it under someone who can still run it.
 
+The schedule skips a `pre-release-X` branch once the `vX` tag exists, and stops retrying a commit after two failed builds. To build a commit that was given up on, use "Run workflow" on the [Installers page](https://github.com/JMRI/JMRI/actions/workflows/installers.yml).
+
 ## Build Files with Jenkins
 
 (If you can't build with Jenkins, see the "Local Build Alternative" section near the bottom)
