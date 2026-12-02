@@ -826,5 +826,7 @@
                 end bumper. It follows the panel where the track goes on.
                 Placing a train where two panels draw the same way into a
                 Block no longer says it could be in more than one place.</li>
+            <li>To prevent issues when uploading roster entries, roster
+                XML files will no longer process XInclude directives.</li>
         </ul>
 
