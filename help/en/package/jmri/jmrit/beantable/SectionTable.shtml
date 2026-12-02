@@ -137,6 +137,26 @@
         removal of direction Sensors from Signal Logic is completed a message is displayed giving
         the results of running the tool. Detailed error messages, if any, are placed in the JMRI
         error log.</li>
+
+        <li id="sectionsFromBlocks">
+          <span class="since">since 5.19.2</span><strong>Create a Section for Each
+          Block...</strong> - Makes a one-Block Section for each Block that has an occupancy Sensor
+          and is in no Section yet, as when setting up Dispatcher on a new panel, such as one drawn
+          from AnyRail. It first lists the Sections it would make, with <strong>Copy to
+          clipboard</strong> to put the list on the clipboard as text; click
+          <strong>Create</strong> to make them. Each Section is named after its Block. Its entry
+          points come from the Block's Paths. Their directions are set so that the Sections agree:
+          a train running forward through one Section runs forward through the next. Round a loop,
+          forward is clockwise; elsewhere forward is east (left to right on a panel with north at
+          the top), or south where the line runs north and south. Which entry points are at the
+          same end of a Block comes from the Layout Editor's through paths, or from the compass
+          directions of the Block's Paths. The Section's comment says where the directions must
+          be set or checked by hand: where the ends of a Block cannot be told apart, where a
+          Block has no Path to another Block, and where the line turns back on itself, as in a
+          reversing loop. Review the entry point directions of the Sections made before using
+          them in Transits. Use Store to save the Sections. This replaces the
+          CreateSectionsFromBlocks.py script.
+        </li>
       </ul>
 
       <h2>Saving Sections to Disk</h2>

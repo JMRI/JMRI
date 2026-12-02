@@ -261,6 +261,18 @@
           To read or set global (system wide) turnout <a href="#speeds">speeds</a>, choose the
           Speeds -&gt; Defaults... menu.
         </dd>
+
+        <dt id="tools">Tools menu</dt>
+
+        <dd>
+          <span class="since">since 5.19.2</span><strong>Set Unknown Turnouts Closed</strong>
+          closes each of the layout's Turnouts whose state is still Unknown, as the start-up
+          action of the same name does (see <a href=
+          "../../../apps/TabbedPreferences.shtml#unknownStates">Start Up</a>). It moves Turnouts:
+          make sure no train stands on one whose state is unknown. Run from this menu, once JMRI
+          is running, its commands are seen by LogixNG, for example by a LogixNG that simulates
+          turnout feedback.
+        </dd>
       </dl>
 
       <h2 id="Turnout_Feedback">Turnout Feedback</h2>
