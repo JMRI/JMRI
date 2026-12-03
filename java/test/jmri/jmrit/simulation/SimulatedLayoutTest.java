@@ -425,6 +425,37 @@ public class SimulatedLayoutTest {
     }
 
     @Test
+    public void testTrainsBackAwayAfterACollision() {
+        Block[] b = line();
+        VirtualTrain east = train("East", 3, 50, Detection.entireTrain());
+        VirtualTrain west = train("West", 4, 50, Detection.entireTrain());
+        layout.place(east, b[1], b[0], 100.0);
+        layout.place(west, b[2], b[3], 100.0);
+        speed(3, 100, true);
+        speed(4, 50, true);
+        layout.runFor(6.0);
+        JUnitAppender.assertWarnMessage("Simulated trains \"East\" and \"West\" have collided in \"C\".");
+        double eastAt = truthOf(east).getFrontPositionMm();
+        double westAt = truthOf(west).getFrontPositionMm();
+        layout.runFor(2.0);
+        assertTrue(truthOf(east).isCrashed(), "still driven into West: still stopped");
+        assertEquals(eastAt, truthOf(east).getFrontPositionMm(), 1e-6, "and where it stopped");
+        assertEquals(1, layout.getTruth().getCollisions().size(), "not a new collision each step");
+        speed(4, 0, true);
+        speed(3, 100, false); // East backs away
+        layout.runFor(2.0);
+        // 200 mm back at 100 mm/s: its front from 350 - 50 x 14/3 = 116.7 mm into C back into B
+        assertEquals(b[1], truthOf(east).getFrontBlock(), "East has backed away, into B");
+        assertEquals(eastAt - 200.0 + 450.0, truthOf(east).getFrontPositionMm(), 1e-6);
+        assertFalse(truthOf(east).isCrashed());
+        assertEquals(westAt, truthOf(west).getFrontPositionMm(), 1e-6, "West stays where it stopped");
+        speed(3, 100, true); // and runs back into West
+        layout.runFor(4.0);
+        JUnitAppender.assertWarnMessage("Simulated trains \"East\" and \"West\" have collided in \"C\".");
+        assertEquals(2, layout.getTruth().getCollisions().size(), "once apart, touching again is a new collision");
+    }
+
+    @Test
     public void testDuplicateAddressBothMove() {
         Block[] b = line();
         VirtualTrain one = train("One", 3, 100, Detection.entireTrain());
@@ -686,6 +717,43 @@ public class SimulatedLayoutTest {
         real.remove(t);
         JUnitUtil.waitFor(() -> !real.isMoverRunning(), "mover stopped with the last train removed");
         JUnitUtil.waitThreadTerminated(SimulatedLayout.THREAD_NAME);
+    }
+
+    @Test
+    public void testMoverCatchesUpAfterAStall() throws InterruptedException {
+        real = new SimulatedLayout();
+        SimulatedLayout real = this.real;
+        real.addSpeedSource(throttle);
+        Block[] b = line();
+        VirtualTrain t = train("T", 3, 100, Detection.entireTrain());
+        real.place(t, b[1], b[0], 10.0);
+        long sent = System.nanoTime();
+        throttle.setSpeed(new DccLocoAddress(3, false), 100, SpeedStepMode.NMRA_DCC_128, true, sent);
+        JUnitUtil.waitFor(() -> trainIn(real.getTruth(), t).getFrontPositionMm() > 10.0, "T moving");
+        // hold the mover up for 2 s, as a busy machine can; it was skipping time (and warning) after 1 s
+        synchronized (real) {
+            Thread.sleep(2000);
+        }
+        long released = System.nanoTime();
+        JUnitUtil.waitFor(() -> real.getTruth().getTimeNanos() > released, "mover caught up");
+        SimulationTruth truth = real.getTruth();
+        // 100 mm/s from when the command was sent, with no momentum: none of the stall lost
+        double expected = 10.0 + Math.max(0, truth.getTimeNanos() - sent) / 1e9 * 100.0;
+        assertEquals(expected, trainIn(truth, t).getFrontPositionMm(), 1e-3,
+                "the front is as far as 100 mm/s takes it, the stall caught up");
+        real.remove(t);
+        JUnitUtil.waitFor(() -> !real.isMoverRunning(), "mover stopped with the last train removed");
+        JUnitUtil.waitThreadTerminated(SimulatedLayout.THREAD_NAME);
+    }
+
+    @Test
+    public void testMoverCatchesUpAStartUpStallAndSkipsASleep() {
+        // a stall of 13.6 s was seen while JMRI loaded a large panel at start-up: caught up
+        assertFalse(SimulatedLayout.skipsTime(13_600_000_000L), "a start-up stall is caught up");
+        assertFalse(SimulatedLayout.skipsTime(60_000_000_000L), "a minute is caught up");
+        // a computer that has slept: skipped, so the trains don't run on for all that time at once
+        assertTrue(SimulatedLayout.skipsTime(60_000_000_001L), "more than a minute is skipped");
+        assertTrue(SimulatedLayout.skipsTime(3_600_000_000_000L), "an hour asleep is skipped");
     }
 
     @BeforeEach

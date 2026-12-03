@@ -4,6 +4,7 @@ import jmri.jmrix.can.*;
 import jmri.jmrix.can.cbus.CbusConstants;
 import jmri.jmrix.can.cbus.eventtable.CbusEventTableDataModel;
 import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
 import jmri.util.JmriJFrame;
 import jmri.util.junit.annotations.DisabledIfHeadless;
 
@@ -137,23 +138,45 @@ public class CbusConsolePaneTest extends jmri.util.swing.JmriPanelTest {
         for (int i = 0; i < 100; i++) {
             cbPanel.nextLine("frame " + i + "\n", "decoded " + i + "\n", 0);
         }
-        // the lines are shown later, on the GUI thread: wait for the last of them, then for the trim
-        JUnitUtil.waitFor(() -> cbPanel.monTextPaneCbus.getText().contains("decoded 99")
-            && cbPanel.monTextPaneCan.getText().contains("frame 99"), "every line shown");
+        // the lines are shown later, on the GUI thread: wait for the last of them, then for the trim.
+        // The panes are read on the GUI thread too, as it changes them while the test waits.
+        JUnitUtil.waitFor(() -> onGui(
+            () -> cbPanel.monTextPaneCbus.getText().contains("decoded 99")
+            && cbPanel.monTextPaneCan.getText().contains("frame 99")), "every line shown");
         // 10 lines and the one being added to; a pane may keep a line or two more before it trims
-        JUnitUtil.waitFor(() -> cbPanel.monTextPaneCbus.getLineCount() <= 13
-            && cbPanel.monTextPaneCan.getLineCount() <= 13, "panes trimmed");
+        JUnitUtil.waitFor(() -> onGui(
+            () -> cbPanel.monTextPaneCbus.getLineCount() <= 13
+            && cbPanel.monTextPaneCan.getLineCount() <= 13), "panes trimmed");
 
         // the highlights of the trimmed lines go when the next line is shown
         cbPanel.nextLine("frame\n", "decoded\n", 0);
-        JUnitUtil.waitFor(() -> highlights(cbPanel.monTextPaneCbus) <= 14
-            && highlights(cbPanel.monTextPaneCan) <= 14, "highlights of trimmed lines removed");
+        JUnitUtil.waitFor(() -> onGui(
+            () -> highlights(cbPanel.monTextPaneCbus) <= 14
+            && highlights(cbPanel.monTextPaneCan) <= 14), "highlights of trimmed lines removed");
 
         new JButtonOperator(jfo, Bundle.getMessage("ButtonClearScreen")).doClick();
-        Assertions.assertEquals( 0, highlights(cbPanel.monTextPaneCbus), "clear removes the highlights");
-        Assertions.assertEquals( 0, highlights(cbPanel.monTextPaneCan), "clear removes the highlights");
+        JUnitUtil.waitFor(() -> onGui(
+            () -> highlights(cbPanel.monTextPaneCbus) == 0
+            && highlights(cbPanel.monTextPaneCan) == 0), "clear removes the highlights");
 
         jfo.requestClose();
+    }
+
+    /**
+     * Ask on the GUI thread, which changes the panes while the test waits.
+     * If the wait for its answer is interrupted, the answer is lost: say no,
+     * so that the test looks again, rather than failing on a missing answer.
+     *
+     * @param question what to ask
+     * @return the answer; false if it was lost
+     */
+    private static boolean onGui(java.util.function.BooleanSupplier question) {
+        Boolean answer = ThreadingUtil.runOnGUIwithReturn(question::getAsBoolean);
+        if (answer == null) {
+            Thread.interrupted(); // runOnGUIwithReturn kept the interrupt, which would stop the wait
+            return false;
+        }
+        return answer;
     }
 
     private static int highlights(javax.swing.JTextArea pane) {

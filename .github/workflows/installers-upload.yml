@@ -1,0 +1,158 @@
+name: Upload Installers
+
+# Copies the installers from each successful "Build Installers" run to jmri.org, into a folder
+# named after the branch that was built: htdocs/packages-github/master, .../pre-release-5.19.3 and
+# so on. Not htdocs/packages: the Jenkins Packages job syncs that folder with --delete-after, which
+# would remove anything it didn't put there.
+#
+# Every Build Installers run is a run on master (that is how it reaches the signing secrets), so the
+# branch and commit it built come from its build-info artifact. The build-info is written in the job
+# that ran the branch's own build, so it is checked here: the branch must be master, pre-release-* or
+# release-*, the commit must be on that branch, and every installer must carry that commit. Builds of
+# a pull request (the "build installers" label) are not uploaded.
+
+on:
+  workflow_run:
+    workflows: ["Build Installers"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run-id:
+        description: 'ID of the "Build Installers" run to upload'
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  upload:
+    name: Upload to jmri.org
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # the SSH key lives in this environment
+    environment: release
+    # one upload at a time, in order; a newer build replaces an older one on the server
+    concurrency:
+      group: installers-upload
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.run-id || github.event.workflow_run.id }}
+    steps:
+    # check the run from the API rather than trusting the event, so a manual run gets the same checks
+    - name: Check the build run
+      run: |
+        if ! [[ "$RUN_ID" =~ ^[0-9]+$ ]]; then
+          echo "::error::Not a run ID: $RUN_ID"
+          exit 1
+        fi
+        gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" \
+          --jq '[.path, .conclusion, .head_branch, .head_sha, .head_repository.full_name] | @tsv' > "$RUNNER_TEMP/run.tsv"
+        IFS=$'\t' read -r path conclusion branch sha repo < "$RUNNER_TEMP/run.tsv"
+        echo "Run $RUN_ID: $path, $conclusion, $branch, $sha, $repo"
+        if [ "$path" != ".github/workflows/installers.yml" ]; then
+          echo "::error::Run $RUN_ID is not a Build Installers run"
+          exit 1
+        fi
+        if [ "$conclusion" != "success" ]; then
+          echo "::error::Run $RUN_ID did not succeed"
+          exit 1
+        fi
+        if [ "$branch" != "master" ] || [ "$repo" != "$GITHUB_REPOSITORY" ]; then
+          echo "::error::Run $RUN_ID was not on master of $GITHUB_REPOSITORY"
+          exit 1
+        fi
+
+    - uses: actions/download-artifact@v8
+      with:
+        run-id: ${{ env.RUN_ID }}
+        github-token: ${{ github.token }}
+        name: build-info
+        path: ${{ runner.temp }}/info
+
+    - name: Check the branch and commit
+      id: built
+      run: |
+        jq -r '[.branch, .commit, (.pr // "")] | @tsv' "$RUNNER_TEMP/info/build-info.json" > "$RUNNER_TEMP/info.tsv"
+        IFS=$'\t' read -r branch commit pr < "$RUNNER_TEMP/info.tsv"
+        echo "Built $branch at $commit"
+        if [ -n "$pr" ]; then
+          echo "::notice::A build of pull request #$pr: not uploaded"
+          echo "upload=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        if ! [[ "$branch" =~ ^(master|(pre-release|release)-[A-Za-z0-9._-]+)$ ]]; then
+          echo "::error::Not a branch whose builds go to jmri.org: $branch"
+          exit 1
+        fi
+        if ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+          echo "::error::Not a commit: $commit"
+          exit 1
+        fi
+        # the commit must be on the branch: the branch is the same as it, or ahead of it
+        status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$commit...$branch" --jq .status)
+        if [ "$status" != "identical" ] && [ "$status" != "ahead" ]; then
+          echo "::error::$commit is not on $branch ($status)"
+          exit 1
+        fi
+        echo "BUILD_BRANCH=$branch" >> "$GITHUB_ENV"
+        echo "BUILD_SHA=$commit" >> "$GITHUB_ENV"
+        echo "upload=true" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/download-artifact@v8
+      if: steps.built.outputs.upload == 'true'
+      with:
+        run-id: ${{ env.RUN_ID }}
+        github-token: ${{ github.token }}
+        pattern: installer*
+        merge-multiple: true
+        path: ${{ runner.temp }}/release
+
+    - name: Check the installers
+      if: steps.built.outputs.upload == 'true'
+      run: |
+        cd "$RUNNER_TEMP/release"
+        ls -l
+        shopt -s nullglob
+        files=(*)
+        dmg=(*.dmg); exe=(*.exe); tgz=(*.tgz)
+        if [ ${#dmg[@]} -ne 1 ] || [ ${#exe[@]} -ne 1 ] || [ ${#tgz[@]} -ne 1 ] || [ ${#files[@]} -ne 3 ]; then
+          echo "::error::Expected one .dmg, one .exe and one .tgz"
+          exit 1
+        fi
+        for f in "${files[@]}"; do
+          rev=$(sed -n 's/.*+R\([0-9a-f]\{7,40\}\)[.+].*/\1/p' <<< "$f")
+          if [ -z "$rev" ] || [ "${BUILD_SHA#"$rev"}" = "$BUILD_SHA" ]; then
+            echo "::error::$f was not built from $BUILD_SHA"
+            exit 1
+          fi
+        done
+        if [ "$GITHUB_REPOSITORY" = "JMRI/JMRI" ] && [[ "${dmg[0]}" == *+unsigned.dmg ]]; then
+          echo "::error::The disk image is not signed"
+          exit 1
+        fi
+
+    - name: Upload
+      if: steps.built.outputs.upload == 'true' && github.repository == 'JMRI/JMRI'
+      env:
+        JMRI_ORG_SSH_KEY: ${{ secrets.JMRI_ORG_SSH_KEY }}
+        JMRI_ORG_KNOWN_HOSTS: ${{ secrets.JMRI_ORG_KNOWN_HOSTS }}
+      run: |
+        if [ -z "$JMRI_ORG_SSH_KEY" ] || [ -z "$JMRI_ORG_KNOWN_HOSTS" ]; then
+          echo "::error::JMRI_ORG_SSH_KEY or JMRI_ORG_KNOWN_HOSTS is missing from the release environment"
+          exit 1
+        fi
+        (umask 077 && printf '%s\n' "$JMRI_ORG_SSH_KEY" > "$RUNNER_TEMP/upload_key" \
+          && printf '%s\n' "$JMRI_ORG_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts")
+        # The server's authorized_keys entry restricts this key to htdocs/packages-github with
+        # "rrsync -wo /home/jmri/htdocs/packages-github", so the relative destination is the branch's
+        # folder in there. --delete-after keeps one build per branch, as Jenkins does.
+        rsync -av --times --delete-after \
+          -e "ssh -i $RUNNER_TEMP/upload_key -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -l jmri" \
+          "$RUNNER_TEMP/release/" "jmri.emjay.info:$BUILD_BRANCH/"
+
+    - name: Clean up
+      if: always()
+      run: rm -f "$RUNNER_TEMP/upload_key" "$RUNNER_TEMP/known_hosts"

@@ -39,6 +39,7 @@ public class SimulatorAdapter extends SerialPortController implements Runnable {
     public SimulatorAdapter() {
         super(new TmccSystemConnectionMemo("T", "TMCC Simulator")); // pass customized user name
         setManufacturer(jmri.jmrix.tmcc.SerialConnectionTypeList.LIONEL);
+        addSimulatedTrainsOption();
     }
 
     /**
@@ -238,6 +239,75 @@ public class SimulatorAdapter extends SerialPortController implements Runnable {
     }
 
     /**
+     * Told of the bytes the simulated TMCC command base receives, as
+     * simulated trains need them.
+     *
+     * @since 5.19.2
+     */
+    @FunctionalInterface
+    public interface MessageListener {
+
+        /**
+         * @param message   the bytes read together, in hexadecimal, separated
+         *                  by spaces, such as "FE 01 F2"; a command can be
+         *                  split between two reads
+         * @param timeNanos when they were received, on the
+         *                  {@link System#nanoTime()} scale
+         */
+        void messageReceived(String message, long timeNanos);
+    }
+
+    private final java.util.List<MessageListener> messageListeners =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /**
+     * @param listener to be told of the bytes received
+     * @since 5.19.2
+     */
+    public void addMessageListener(MessageListener listener) {
+        messageListeners.add(listener);
+    }
+
+    /**
+     * @param listener to be told no more
+     * @since 5.19.2
+     */
+    public void removeMessageListener(MessageListener listener) {
+        messageListeners.remove(listener);
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Also ends the simulator's thread.
+     */
+    @Override
+    public void dispose() {
+        if (sourceThread != null) {
+            sourceThread.interrupt();
+        }
+        super.dispose();
+    }
+
+    /**
+     * Tell the listeners of the bytes just read, exactly as read: a read can
+     * hold part of a command, or more than one.
+     */
+    private void tellListeners(byte[] bytes, int count) {
+        if (messageListeners.isEmpty()) {
+            return;
+        }
+        long now = System.nanoTime();
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < count; i++) {
+            text.append(i == 0 ? "" : " ").append(String.format("%02X", bytes[i] & 0xFF));
+        }
+        for (MessageListener l : messageListeners) {
+            l.messageReceived(text.toString(), now);
+        }
+    }
+
+    /**
      * This is the heart of the simulation. It translates an
      * incoming SerialMessage into an outgoing SerialReply.
      *
@@ -296,9 +366,14 @@ public class SimulatorAdapter extends SerialPortController implements Runnable {
 
         nchars = inpipe.read(rcvBuffer, 0, 32);
         //log.debug("new message received");
-        SerialMessage msg = new SerialMessage(nchars);
-
-        for (int i = 0; i < nchars; i++) {
+        if (nchars <= 0) {
+            return null;
+        }
+        tellListeners(rcvBuffer, nchars);
+        // SerialMessage(int) takes a command word, not a length: a message is 3 bytes,
+        // so a read of fewer or more bytes is copied into one of that size
+        SerialMessage msg = new SerialMessage();
+        for (int i = 0; i < Math.min(nchars, msg.getNumDataElements()); i++) {
             msg.setElement(i, rcvBuffer[i] & 0xFF);
         }
         return msg;

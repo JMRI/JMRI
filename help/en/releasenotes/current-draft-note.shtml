@@ -52,7 +52,10 @@
 
         <h4>DCC++ and DCC-EX</h4>
             <ul>
-                <li></li>
+                <li>Simulated trains can run on a DCC-EX Simulator connection: they obey its throttles,
+                    and its simulated command station reports their detection on its sensors. Once
+                    simulated trains use the connection, the simulator stops sending random sensor
+                    reports. The connection's Simulated trains setting can leave it out.</li>
             </ul>
 
         <h4>DCC4pc</h4>
@@ -63,6 +66,12 @@
         <h4>Direct</h4>
             <ul>
                 <li></li>
+            </ul>
+
+        <h4>EasyDCC</h4>
+            <ul>
+                <li>Simulated trains obey an EasyDCC Simulator connection's throttles. The
+                    connection's Simulated trains setting can leave it out.</li>
             </ul>
 
         <h4>ESU</h4>
@@ -102,7 +111,23 @@
 
         <h4>LocoNet</h4>
             <ul>
-                <li></li>
+                <li>Simulated trains run on a LocoNet Simulator connection. It has a simulated
+                    command station, which keeps loco slots and answers the throttles' slot
+                    messages, so LocoNet throttles, Dispatcher and Warrants use slots in
+                    simulation; simulated trains obey the slots and report occupancy on the
+                    connection's sensors, with sensor input reports on the simulated LocoNet.
+                    The connection's Simulated trains setting can leave it out, and its
+                    Simulated command station setting goes back to the debug throttles used
+                    before.</li>
+                <li>New USB connection for the Uhlenbrock "LocoNet-USB and WLAN
+                    Interface" 63860, listed under the "Uhlenbrock" system
+                    manufacturer. See the
+                    <a href="https://www.jmri.org/help/en/html/hardware/loconet/Uhlenbrock.shtml#63860">Uhlenbrock
+                    help page</a>.</li>
+                <li>New WLAN (LocoNet-over-TCP) connection for the Uhlenbrock
+                    "LocoNet-USB and WLAN Interface" 63860, also listed under
+                    the "Uhlenbrock" system manufacturer and preset to the
+                    interface's factory address 192.168.0.111, port 1234.</li>
             </ul>
 
         <h4>Maple</h4>
@@ -122,12 +147,16 @@
 
         <h4>MQTT</h4>
             <ul>
-                <li></li>
+                <li>An MQTT connection no longer drops at startup when the
+                    broker holds retained messages for the turnouts and
+                    sensors being loaded. A lost connection now logs its
+                    cause.</li>
             </ul>
 
         <h4>MRC</h4>
             <ul>
-                <li></li>
+                <li>Simulated trains obey an MRC Simulator connection's throttles. The connection's
+                    Simulated trains setting can leave it out.</li>
             </ul>
 
         <h4>NCE</h4>
@@ -172,7 +201,9 @@
 
         <h4>SPROG</h4>
             <ul>
-                <li></li>
+                <li>Simulated trains obey a SPROG Simulator connection's throttles, as a programmer or
+                    as a command station. The connection's Simulated trains setting can leave it
+                    out.</li>
             </ul>
 
         <h4>SRCP</h4>
@@ -187,7 +218,9 @@
 
         <h4>TMCC</h4>
             <ul>
-                <li></li>
+                <li>Simulated trains obey a TMCC Simulator connection's engine throttles. The
+                    connection's Simulated trains setting can leave it out. The TMCC Simulator's
+                    thread now ends when the connection is closed.</li>
             </ul>
 
         <h4>Uhlenbrock Intellibox</h4>
@@ -245,6 +278,11 @@
                 <li></li>
             </ul>
 
+        <h4>Dietz Modellbahntechnik</h4>
+            <ul>
+                <li>added Sound module micro IS4</li>
+            </ul>
+
         <h4>Digikeijs (Digirails)</h4>
             <ul>
                 <li></li>
@@ -275,6 +313,12 @@
                 <li></li>
             </ul>
 
+        <h4>KRES GmbH</h4>
+            <ul>
+                <li>FlexDec<sup> &reg;</sup> decoder for all traction vehicles added</li>
+                <li>Function Decoder 3009 / 3010 added</li>
+            </ul>
+
         <h4>Kuehn</h4>
             <ul>
                 <li></li>
@@ -297,7 +341,8 @@
 
         <h4>MD Electronics</h4>
              <ul>
-                <li></li>
+                <li>New decoder definition for the mXion LLM light bar with
+                    integrated function decoder.</li>
              </ul>
 
         <h4>MGP</h4>
@@ -337,7 +382,7 @@
 
         <h4>Public Domain and DIY decoders</h4>
             <ul>
-                <li></li>
+                <li>Light decoders added to the ICR carriages from PB Models</li>
             </ul>
 
         <h4>QSI</h4>
@@ -428,7 +473,8 @@
     <h3>Control Panel Editor</h3>
         <a id="CPE" name="CPE"></a>
         <ul>
-            <li></li>
+            <li>Include the <strong>Edit Memory Icon...</strong> menu item for <strong>Display Memory</strong>
+            context popups.</li>
         </ul>
         <h4>Circuit Builder</h4>
             <a id="CPE-CB" name="CPE-CB"></a>
@@ -456,6 +502,15 @@
    <h3>Dispatcher</h3>
         <a id="Dispatcher" name="Dispatcher"></a>
         <ul>
+             <li>Dispatcher's Options now offer the CUSTOM layout scale,
+                 with its ratio in a box beside the scale list, for a
+                 layout whose scale isn't in the list. There is one CUSTOM
+                 scale, shared with the Timetable.</li>
+             <li>Tools &gt; Train Tracking &gt; Set-up Checks now says when
+                 Dispatcher's Layout Scale, in its Options, is not the
+                 Layout Scale in Preferences &gt; Warrants. Speed profiles
+                 give scale speeds at the Warrants scale, while Dispatcher
+                 works out scale lengths and speeds at its own.</li>
              <li>With automatic allocation and the new option
                  <a href="https://www.jmri.org/help/en/package/jmri/jmrit/dispatcher/Options.shtml#PreventDeadlock">Prevent
                  Deadlock</a>, off unless checked, Active Trains can no longer
@@ -468,6 +523,7 @@
                  their Transits are named in a warning. Unchecked, Sections
                  are allocated as before.</li>
              <li></li>
+             <li>With automatic allocation, an automatic train is no longer
                  held for good by a meet planned after it had already been given
                  the road beyond its meeting place. Two trains running the same
                  way round a circuit could be taken for trains coming towards
@@ -475,7 +531,6 @@
                  other, which needed track the waiting train already held.
                  Dispatcher now drops such a meet, as it does when a train is
                  already past the meeting place.</li>
-             <li>With automatic allocation, an automatic train is no longer
         </ul>
 
     <h3>Dispatcher System</h3>
@@ -487,13 +542,18 @@
    <h3>Internationalization</h3>
         <a id="I18N" name="I18N"></a>
         <ul>
-            <li></li>
+            <li>Many improvements to the German translation.</li>
         </ul>
 
     <h3>Layout Editor</h3>
         <a id="LE" name="LE"></a>
         <ul>
             <li></li>
+            <li>ormally, Layout Editor turnouts in INCONSISTENT state are indicated
+                by NOT drawing both legs of the turnout, instead of showing just one
+                as for CLOSED and THROWN.  There's a new option 'Show X When INCONSISTENT'
+                in the turnout's contextual menu that will make the INCONSISTENT state
+                more visible.</li>
         </ul>
 
         <h4>NX - Entry/Exit Tool</h4>
@@ -540,6 +600,7 @@
     <h3>Permissions</h3>
         <a id="Permissions" name="Permissions"></a>
         <ul>
+            <li>Fixed a bug when log in using web client with no username or password.</li>
             <li></li>
         </ul>
 
@@ -570,7 +631,8 @@
     <h3>Scripting</h3>
         <a id="Scripting" name="Scripting"></a>
         <ul>
-            <li></li>
+            <li>Pressing F8 on the small startup window 
+                now also disables scripts at startup.</li>
         </ul>
 
     <h3>Signals</h3>
@@ -626,7 +688,9 @@
                 loco couldn't be acquired (for example a LocoNet slot refused
                 or timed out) while another throttle request is answered or a
                 throttle window is opened or closed.</li>
-            <li></li>
+            <li>
+                Default throttle function labels for NEM declined to Steam, Diesel and Electric (as default throttle layouts, and init button in Media pane)
+            </li>
         </ul>
 
     <h3>Timetable</h3>
@@ -659,14 +723,54 @@
         <a id="WA" name="WA"></a>
         <ul>
             <li></li>
+            <li>Layout Editor has a turnout option to "Show X When Inconsistent".
+                This will now also show when displaying the panel via the web.</li>
         </ul>
 
    <h3>Web Server</h3>
         <a id="server" name="server"></a>
         <ul>
+            <li>JSON server: setting a layout block's occupied or extra
+                color no longer changes its track color instead. Setting an
+                OBlock out of service (64) or to track error (128) now uses
+                the same numbers the server sends, and keeps the block's
+                other status flags. The JSON schemas for blocks, layout
+                blocks and OBlocks now match what the server sends and
+                accepts.</li>
             <li>Web panels: a panel showing a sensor as text no longer
                 reloads in the browser each time the sensor changes.</li>
+            <li>JSON server: the JSON schemas for sensors, lights, memories,
+                routes, idTags and turnouts now match what the server sends
+                and accepts. Sending a turnout more than two feedback sensors
+                now gets a clear error instead of a server error.</li>
+            <li>JSON server: signal heads and signal masts now accept
+                <code>lit</code> and <code>held</code> as true/false, the
+                same way the server sends them. Over a WebSocket or JSON
+                server connection, a get for a signal head no longer changes
+                it; clients need to send a post to change one. The JSON
+                schemas for reporters, signal heads, signal masts and named
+                bean properties now match what the server sends and
+                accepts.</li>
+            <li>Web roster: uploading files from the roster page no longer
+                fails on Linux systems where /tmp is a separate filesystem,
+                such as Raspberry Pi OS trixie.</li>
             <li>Removed the unused, never-finished web preferences page (<code>/config</code>) and its templates.</li>
+            <li>JSON server: saving a roster entry's function keys no longer
+                fails with an error. Clearing a roster entry's owner, comment
+                or shunting function no longer causes errors. The JSON
+                schemas for roster messages now match what the server sends
+                and accepts.</li>
+            <li>JSON server: listing audio no longer fails with an error,
+                and lists only audio sources. Getting a source that hasn't
+                played yet no longer fails; its state is 0. A post with an
+                unknown command no longer changes the user name or comment
+                before it's rejected. Web panel audio icons set to play
+                globally can now start a source that hasn't played yet. The
+                JSON schemas for audio now match what the server sends and
+                accepts.</li>
+            <li>JSON server: the JSON schemas for hello, session login and
+                logout, and panel display options now match what the server
+                sends and accepts.</li>
             <li></li>
         </ul>
 
@@ -679,7 +783,10 @@
    <h3>WiThrottle Server</h3>
         <a id="WS" name="WS"></a>
         <ul>
-            <li></li>
+            <li>The WiThrottle server no longer stops responding to a client
+                that sends an unrecognized speed step mode or a malformed
+                number. The bad message is logged and ignored, and an
+                unrecognized speed step mode is answered with the current mode.</li>
         </ul>
 
    <h3>Virtual Sound Decoder</h3>
@@ -697,6 +804,10 @@
     <h3>Miscellaneous</h3>
         <a id="Misc" name="Misc"></a>
         <ul>
+            <li>Some Java methods that have been deprecated since
+                JMRI 5.13 series have been removed.</li>
+            <li>Building JMRI with Maven now requires Maven 3.6.3 or newer.
+                Ant builds are not affected.</li>
             <li>Tools &gt; Train Tracking &gt; Measurements lists, for each Block
                 and way through it, how many times trains have crossed it this
                 session, their average speed, how that compares with their
@@ -708,6 +819,11 @@
                 into a list of its own, so building that page twice at
                 once can no longer break the sort with "Comparison method
                 violates its general contract".</li>
+            <li>JmriFaceless now always starts the web server, with the
+                settings of the profile. Thus the JSON API is available on a
+                computer without a display. While the web server runs,
+                JmriFaceless no longer stops at once when the profile starts
+                no other server.</li>
             <li></li>
             <li>In a profile whose connections are all simulators, a loco
                 marker dragged onto a Block's track on a Layout Editor
@@ -720,5 +836,13 @@
                 dropped marker does what it did before. See the <a href=
                 "https://www.jmri.org/help/en/html/tools/simulatedtrains/index.shtml#placing">Simulated
                 Trains</a> page.</li>
+            <li>A simulated train no longer stops with "The track ends"
+                in a Block drawn on more than one panel, where a panel
+                showing part of the layout draws the Block as far as an
+                end bumper. It follows the panel where the track goes on.
+                Placing a train where two panels draw the same way into a
+                Block no longer says it could be in more than one place.</li>
+            <li>To prevent issues when uploading roster entries, roster
+                XML files will no longer process XInclude directives.</li>
         </ul>
 

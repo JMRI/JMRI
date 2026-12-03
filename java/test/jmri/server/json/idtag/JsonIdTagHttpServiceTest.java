@@ -37,6 +37,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class JsonIdTagHttpServiceTest extends JsonNamedBeanHttpServiceTestBase<IdTag, JsonIdTagHttpService> {
 
+    @Test
+    public void testClientSchema() throws JsonException {
+        IdTag idTag1 = InstanceManager.getDefault(IdTagManager.class).provideIdTag("ID1");
+        idTag1.setComment("a comment");
+        // null clears the comment
+        JsonNode data = mapper.createObjectNode().put(JSON.NAME, "ID1").putNull(JSON.COMMENT);
+        validateData(JsonIdTag.IDTAG, data, false);
+        service.doPost(JsonIdTag.IDTAG, "ID1", data, new JsonRequest(locale, JSON.V5, JSON.POST, 42));
+        assertNull(idTag1.getComment());
+    }
+
     @BeforeEach
     @Override
     public void setUp() throws Exception {
@@ -60,6 +71,10 @@ public class JsonIdTagHttpServiceTest extends JsonNamedBeanHttpServiceTestBase<I
     public void testDoGet() throws JmriException, IOException, JsonException {
         IdTagManager manager = InstanceManager.getDefault(IdTagManager.class);
         IdTag idTag1 = manager.provide("ID1");
+        // properties of each kind, to check the shape the schema describes
+        idTag1.setProperty("text", "value");
+        idTag1.setProperty("number", 42);
+        idTag1.setProperty("empty", null);
         Reporter reporter1 = InstanceManager.getDefault(ReporterManager.class).provide("IR1");
         JsonNode result;
         // test idTag with defaults

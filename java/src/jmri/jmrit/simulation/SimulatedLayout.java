@@ -51,8 +51,11 @@ import jmri.util.ThreadingUtil;
  * Speed commands come from {@link SimulatedSpeedSource}s; detection goes out
  * through {@link SimulatedDetectorOutput}s, one chosen for each sensor by the
  * connection it belongs to. Internal sensors are reported by an
- * {@link InternalSensorOutput}; a sensor no output reports is left alone and
- * listed by {@link #getSensorsNotReported()}. The default layout, and any made
+ * {@link InternalSensorOutput}, and the sensors of any other simulator
+ * connection without an output of its own by a
+ * {@link SimulatorConnectionSensorOutput}, which sets their known state; a
+ * sensor no output reports is left alone and listed by
+ * {@link #getSensorsNotReported()}. The default layout, and any made
  * with the public constructor, also takes commands from the Internal
  * connection's throttles ({@link InternalThrottleSpeedSource}), so in a
  * profile with an Internal connection placed trains obey Dispatcher, Warrants,
@@ -77,6 +80,26 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
     public static final int STEP_MS = 50;
     static final long STEP_NANOS = STEP_MS * 1_000_000L;
     static final double STEP_SECONDS = STEP_MS / 1000.0;
+    /**
+     * The longest the mover catches up on, ns. A thread can be held up by a
+     * busy machine: for a second or two on a loaded test runner (stalls of
+     * 1.6 and 2.3 s have been seen), and for longer while JMRI loads a large
+     * panel (13.6 s has been seen at start-up). Catching up moves the trains
+     * as far as they would have gone. A longer gap, as after the computer has
+     * slept, is skipped instead, with a warning, so the trains don't run on
+     * for all that time at once.
+     */
+    static final long MAX_CATCH_UP_NANOS = 60_000_000_000L;
+    /**
+     * Does the mover skip time it has fallen behind, rather than catch up?
+     *
+     * @param behindNanos how far behind it is, ns
+     * @return true if more than {@link #MAX_CATCH_UP_NANOS}
+     */
+    static boolean skipsTime(long behindNanos) {
+        return behindNanos > MAX_CATCH_UP_NANOS;
+    }
+
     /** Name of the mover's thread. */
     public static final String THREAD_NAME = "Simulated trains";
 
@@ -127,6 +150,8 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
     /** Sensors already warned about as having no output. */
     @GuardedBy("this")
     private final Set<Sensor> warnedNotReported = new HashSet<>();
+    @GuardedBy("this")
+    private boolean pointsGivenPositions = false;
     /**
      * Sensor reports, queued in order under this layout's lock and delivered
      * after it is released, so an output is never called with the lock held.
@@ -167,6 +192,8 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         this.manual = manual;
         this.manualClock = System.nanoTime();
         outputs.add(new InternalSensorOutput());
+        // last, so an output a connection adds for its own sensors comes first
+        outputs.add(new SimulatorConnectionSensorOutput());
         reporterOutputs.add(new InternalReporterOutput());
     }
 
@@ -332,6 +359,10 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
      */
     private void withFreshSnapshot(Runnable placing) {
         TrackSnapshot fresh = TrackSnapshot.take(new ArrayList<>(outputs), new ArrayList<>(reporterOutputs));
+        if (givePointsPositions(fresh)) {
+            fresh.dispose();
+            fresh = TrackSnapshot.take(new ArrayList<>(outputs), new ArrayList<>(reporterOutputs));
+        }
         TrackSnapshot old;
         synchronized (this) {
             old = models.use(fresh);
@@ -442,6 +473,39 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         });
         deliver();
         watchAddresses();
+    }
+
+    /**
+     * Real turnouts are always in one position or the other. When the first
+     * train is placed, every turnout or slip drawn on a Layout Editor panel
+     * that JMRI doesn't yet know to be closed or thrown, as none has been set
+     * since start-up, is set closed; otherwise a simulated train stops at
+     * a turnout nobody has touched.
+     *
+     * @param snapshot the layout's track, as drawn
+     * @return true if any was set
+     */
+    private boolean givePointsPositions(TrackSnapshot snapshot) {
+        synchronized (this) {
+            if (pointsGivenPositions) {
+                return false;
+            }
+            pointsGivenPositions = true;
+        }
+        List<String> set = new ArrayList<>();
+        ThreadingUtil.runOnLayout(() -> {
+            for (jmri.Turnout t : snapshot.turnouts()) {
+                if (t.getKnownState() == jmri.Turnout.UNKNOWN) {
+                    t.setCommandedState(jmri.Turnout.CLOSED);
+                    set.add(t.getDisplayName());
+                }
+            }
+        });
+        if (!set.isEmpty()) {
+            log.info("Simulated trains: {} turnouts not yet set since start-up were set closed, as real turnouts are always "
+                    + "one way or the other: {}", set.size(), String.join(", ", set));
+        }
+        return !set.isEmpty();
     }
 
     private synchronized void checkCanPlace(VirtualTrain train) {
@@ -805,7 +869,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
                         wait(wait / 1_000_000L, (int) (wait % 1_000_000L));
                         continue;
                     }
-                    if (now - next > 1_000_000_000L) {
+                    if (skipsTime(now - next)) {
                         log.warn("Simulated trains fell {} ms behind; time skipped", (now - next) / 1_000_000L);
                         lastTick = now - STEP_NANOS;
                         next = now;
@@ -977,7 +1041,17 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         t.held = reason;
     }
 
+    /** How far apart two trains that collided must move before touching again is a new collision, mm. */
+    static final double APART_MM = 20.0;
+
     private void findCollisions(List<TrainState> list, Map<TrainState, Motion> motions, long start) {
+        for (TrainState t : list) {
+            TrainState h = t.hit;
+            if (h != null && Math.abs(t.position - t.hitAt) + Math.abs(h.position - h.hitAt) > APART_MM) {
+                t.hit = null;
+                h.hit = null;
+            }
+        }
         while (true) {
             Collisions.Found first = null;
             TrainState fa = null;
@@ -1004,6 +1078,13 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
             motions.put(fb, motions.get(fb).stoppedAt(first.time));
             fa.crashed = true;
             fb.crashed = true;
+            if (fa.hit == fb && fb.hit == fa) {
+                continue; // still against the train it hit: stopped again, not a new collision
+            }
+            fa.hit = fb;
+            fb.hit = fa;
+            fa.hitAt = motions.get(fa).position(first.time);
+            fb.hitAt = motions.get(fb).position(first.time);
             long when = start + Math.round(first.time * 1e9);
             collisions.add(new SimulationTruth.Collision(fa.train, fb.train, first.block, when));
             log.warn("Simulated trains \"{}\" and \"{}\" have collided in \"{}\".", fa.train.getName(),

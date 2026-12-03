@@ -41,6 +41,10 @@ public class JsonSensorHttpServiceTest extends JsonNamedBeanHttpServiceTestBase<
     public void testDoGet() throws JmriException, JsonException {
         SensorManager manager = InstanceManager.getDefault(SensorManager.class);
         Sensor sensor1 = manager.provideSensor("IS1"); // no value
+        // properties of each kind, to check the shape the schema describes
+        sensor1.setProperty("text", "value");
+        sensor1.setProperty("number", 42);
+        sensor1.setProperty("empty", null);
         JsonNode result;
         result = service.doGet(JsonSensor.SENSOR, "IS1", NullNode.getInstance(), new JsonRequest(locale, JSON.V5, JSON.GET, 42));
         validate(result);
@@ -206,6 +210,17 @@ public class JsonSensorHttpServiceTest extends JsonNamedBeanHttpServiceTestBase<
         result = service.doGetList(JsonSensor.SENSOR, mapper.createObjectNode(), new JsonRequest(locale, JSON.V5, JSON.GET, 0));
         validate(result);
         assertEquals(2, result.size());
+    }
+
+    @Test
+    public void testClientSchema() throws JsonException {
+        Sensor sensor1 = InstanceManager.getDefault(SensorManager.class).provideSensor("IS1");
+        sensor1.setComment("a comment");
+        // null clears the comment
+        JsonNode data = mapper.createObjectNode().put(JSON.NAME, "IS1").putNull(JSON.COMMENT);
+        validateData(JsonSensor.SENSOR, data, false);
+        service.doPost(JsonSensor.SENSOR, "IS1", data, new JsonRequest(locale, JSON.V5, JSON.POST, 42));
+        assertNull(sensor1.getComment());
     }
 
     @BeforeEach

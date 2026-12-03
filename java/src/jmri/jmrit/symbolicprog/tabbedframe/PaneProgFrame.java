@@ -1146,6 +1146,14 @@ abstract public class PaneProgFrame extends JmriJFrame
         // Don't want to actually close if we return early
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
 
+        // The asynchronous save has completed; close without repeating the dirty checks.
+        if (closeAfterSave) {
+            closeAfterSave = false;
+            super.windowClosing(e);
+            finishWindowClosing(e);
+            return;
+        }
+
         // check for various types of dirty - first table data not written back
         if (log.isDebugEnabled()) {
             log.debug("Checking decoder dirty status. CV: {} variables:{}", cvModel.decoderDirty(), variableModel.decoderDirty());
@@ -1177,6 +1185,16 @@ abstract public class PaneProgFrame extends JmriJFrame
                 return; // without doing anything
             }
         }
+        super.windowClosing(e);
+        finishWindowClosing(e);
+    }
+
+    /**
+     * Finish closing after the dirty checks have passed.
+     *
+     * @param e window closing event
+     */
+    private void finishWindowClosing(java.awt.event.WindowEvent e) {
         if(maxFnNumDirty && !maxFnNumOld.equals("")){
             _rosterEntry.setMaxFnNum(maxFnNumOld);
         }
@@ -1206,7 +1224,7 @@ abstract public class PaneProgFrame extends JmriJFrame
         fileDirtyTask = null;
 
         // do the close itself
-        super.windowClosing(e);
+        dispose();
     }
 
     void readConfig(Element root, RosterEntry r) {
@@ -1607,11 +1625,19 @@ abstract public class PaneProgFrame extends JmriJFrame
 
             JButton resetNMRA = new JButton(Bundle.getMessage("ButtonFnBtnNMRA"));
             resetNMRA.addActionListener(e -> _flPane.resetFnBtnNMRA());
-            resetNMRA.setToolTipText(Bundle.getMessage("BButtonFnBtnNMRATooltip"));
+            resetNMRA.setToolTipText(Bundle.getMessage("ButtonFnBtnNMRATooltip"));
 
-            JButton resetNEM = new JButton(Bundle.getMessage("ButtonFnBtnNEM"));
-            resetNEM.addActionListener(e -> _flPane.resetFnBtnNEM());
-            resetNEM.setToolTipText(Bundle.getMessage("ButtonFnBtnNEMTooltip"));
+            JButton resetNEMSteam = new JButton(Bundle.getMessage("ButtonFnBtnNEMSteam"));
+            resetNEMSteam.addActionListener(e -> _flPane.resetFnBtnNEMSteam());
+            resetNEMSteam.setToolTipText(Bundle.getMessage("ButtonFnBtnNEMSteamTooltip"));
+
+            JButton resetNEMDiesel = new JButton(Bundle.getMessage("ButtonFnBtnNEMDiesel"));
+            resetNEMDiesel.addActionListener(e -> _flPane.resetFnBtnNEMDiesel());
+            resetNEMDiesel.setToolTipText(Bundle.getMessage("ButtonFnBtnNEMDieselTooltip"));
+
+            JButton resetNEMElectric = new JButton(Bundle.getMessage("ButtonFnBtnNEMElectric"));
+            resetNEMElectric.addActionListener(e -> _flPane.resetFnBtnNEMElectric());
+            resetNEMElectric.setToolTipText(Bundle.getMessage("ButtonFnBtnNEMElectricTooltip"));
 
             JButton resetDecDef = new JButton(Bundle.getMessage("ButtonFnBtnDec"));
             resetDecDef.addActionListener(e -> resetFnButtonFromDecoderFile() );
@@ -1623,14 +1649,23 @@ abstract public class PaneProgFrame extends JmriJFrame
 
             JPanel buttons = new JPanel();
             buttons.setLayout(new BoxLayout(buttons, BoxLayout.X_AXIS));
-            buttons.add(clear);
+            buttons.add(new JLabel(Bundle.getMessage("TxtResetTo")));
             buttons.add(resetNMRA);
-            buttons.add(resetNEM);
-            buttons.add(resetDecDef);
+            buttons.add(resetNEMSteam);
+            buttons.add(resetNEMDiesel);
+            buttons.add(resetNEMElectric);
+            buttons.add(resetDecDef);        
+            buttons.add(new JSeparator());
+            body.add(buttons);
+
+            buttons = new JPanel();
+            buttons.setLayout(new BoxLayout(buttons, BoxLayout.X_AXIS));
+            buttons.add(clear);
             buttons.add(restoreRosterEntry);
             buttons.add(new JSeparator());
             buttons.add(store);
             body.add(buttons);
+
             outer.add(scrollPane);
         });
         return outer;
@@ -2282,7 +2317,6 @@ abstract public class PaneProgFrame extends JmriJFrame
                 }
                 threadCount.decrementAndGet();
                 if (closeAfterSave) {
-                    closeAfterSave = false;
                     windowClosing(new java.awt.event.WindowEvent(PaneProgFrame.this,
                             java.awt.event.WindowEvent.WINDOW_CLOSING));
                 }
@@ -2312,13 +2346,22 @@ abstract public class PaneProgFrame extends JmriJFrame
         Roster.getDefault().writeRoster();
     }
 
+    private boolean disposed = false;
+
     /**
      * Local dispose, which also invokes parent. Note that we remove the
-     * components (removeAll) before taking those apart.
+     * components (removeAll) before taking those apart. Safe to call more
+     * than once: later calls only dispose the window itself.
      */
     @OverridingMethodsMustInvokeSuper
     @Override
     public void dispose() {
+        if (disposed) {
+            // already disposed: its panes and models have been released
+            super.dispose();
+            return;
+        }
+        disposed = true;
         log.debug("dispose local");
 
         // remove listeners (not much of a point, though)

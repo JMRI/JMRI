@@ -1,5 +1,6 @@
 package jmri.jmrit.simulation;
 
+import java.awt.geom.Point2D;
 import java.beans.PropertyChangeListener;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -30,10 +31,13 @@ import jmri.jmrit.display.layoutEditor.LayoutBlock;
 import jmri.jmrit.display.layoutEditor.LayoutEditor;
 import jmri.jmrit.display.layoutEditor.LayoutSlip;
 import jmri.jmrit.display.layoutEditor.LayoutTrack;
+import jmri.jmrit.display.layoutEditor.LayoutTraverser;
 import jmri.jmrit.display.layoutEditor.LayoutTurnout;
+import jmri.jmrit.display.layoutEditor.LayoutTurntable;
 import jmri.jmrit.display.layoutEditor.LevelXing;
 import jmri.jmrit.display.layoutEditor.PositionablePoint;
 import jmri.jmrit.display.layoutEditor.TrackSegment;
+import jmri.jmrit.display.layoutEditor.TrackSegmentView;
 import jmri.jmrit.logix.OBlock;
 import jmri.jmrit.logix.OBlockManager;
 import jmri.jmrit.logix.OPath;
@@ -66,13 +70,16 @@ final class TrackSnapshot {
         final HitPointType type2;
         @CheckForNull
         final Block block;
+        /** Its length as drawn, in the panel's units, or 0 if not known. */
+        final double drawnLength;
 
-        Segment(TrackSegment s) {
+        Segment(TrackSegment s, double drawnLength) {
             connect1 = s.getConnect1();
             type1 = s.getType1();
             connect2 = s.getConnect2();
             type2 = s.getType2();
             block = blockOf(s.getLayoutBlock());
+            this.drawnLength = drawnLength;
         }
     }
 
@@ -181,6 +188,62 @@ final class TrackSnapshot {
         @CheckForNull
         private static Turnout named(TurnoutManager tm, String name) {
             return (name == null || name.isEmpty()) ? null : tm.getTurnout(name);
+        }
+    }
+
+    /**
+     * A turntable or traverser: a deck in its own Block that lines up with one
+     * of the tracks around it. A turntable's tracks are its rays; a
+     * traverser's are its slots, in pairs across the deck, slot 2k on one side
+     * and 2k+1 on the other, the pair being lane k.
+     */
+    static final class Deck {
+
+        /** One ray of a turntable, or slot of a traverser. */
+        static final class Track {
+
+            /** Its connection index, as in the panel file. */
+            final int index;
+            @CheckForNull
+            final TrackSegment connect;
+            /** A ray's angle in degrees; 0 for a slot. */
+            final double angle;
+            /** Its turnout, thrown to line the deck up with it. */
+            @CheckForNull
+            final Turnout turnout;
+
+            Track(int index, @CheckForNull TrackSegment connect, double angle, @CheckForNull Turnout turnout) {
+                this.index = index;
+                this.connect = connect;
+                this.angle = angle;
+                this.turnout = turnout;
+            }
+        }
+
+        final boolean traverser;
+        @CheckForNull
+        final Block block;
+        final boolean turnoutControlled;
+        final Map<Integer, Track> tracks = new java.util.TreeMap<>();
+
+        Deck(LayoutTurntable t) {
+            traverser = false;
+            block = blockOf(t.getLayoutBlock());
+            turnoutControlled = t.isTurnoutControlled();
+            for (LayoutTurntable.RayTrack r : t.getRayTrackList()) {
+                tracks.put(r.getConnectionIndex(), new Track(r.getConnectionIndex(), r.getConnect(), r.getAngle(),
+                        r.getTurnout()));
+            }
+        }
+
+        Deck(LayoutTraverser t) {
+            traverser = true;
+            block = blockOf(t.getLayoutBlock());
+            turnoutControlled = t.isTurnoutControlled();
+            for (LayoutTraverser.SlotTrack r : t.getSlotList()) {
+                tracks.put(r.getConnectionIndex(), new Track(r.getConnectionIndex(), r.getConnect(), 0.0,
+                        r.getTurnout()));
+            }
         }
     }
 
@@ -313,7 +376,26 @@ final class TrackSnapshot {
     private final Map<TrackSegment, Segment> segments = new HashMap<>();
     private final Map<PositionablePoint, Point> points = new HashMap<>();
     private final Map<LayoutTrack, Node> nodes = new HashMap<>();
+    private final Map<LayoutTrack, Deck> decks = new HashMap<>();
+
+    /**
+     * @return the turnouts of the turnouts, crossovers and slips drawn, each
+     *         once
+     */
+    @Nonnull
+    List<Turnout> turnouts() {
+        java.util.Set<Turnout> found = new java.util.LinkedHashSet<>();
+        for (Node n : nodes.values()) {
+            for (Turnout t : new Turnout[]{n.turnout, n.second, n.turnoutB}) {
+                if (t != null) {
+                    found.add(t);
+                }
+            }
+        }
+        return new ArrayList<>(found);
+    }
     private final List<LayoutTrack> pieces = new ArrayList<>();
+    private final Map<LayoutTrack, LayoutEditor> panels = new HashMap<>();
     private final Map<Block, BlockData> blocks = new HashMap<>();
     private final Map<Portal, PortalData> portals = new HashMap<>();
     private final Map<Sensor, String> unreported = new HashMap<>();
@@ -372,8 +454,9 @@ final class TrackSnapshot {
             for (LayoutEditor le : editors.getAll(LayoutEditor.class)) {
                 for (LayoutTrack t : le.getLayoutTracks()) {
                     pieces.add(t);
+                    panels.put(t, le);
                     if (t instanceof TrackSegment) {
-                        segments.put((TrackSegment) t, new Segment((TrackSegment) t));
+                        segments.put((TrackSegment) t, new Segment((TrackSegment) t, drawnLength(le, (TrackSegment) t)));
                     } else if (t instanceof PositionablePoint) {
                         points.put((PositionablePoint) t, new Point((PositionablePoint) t));
                     } else if (t instanceof LayoutTurnout) {
@@ -384,6 +467,11 @@ final class TrackSnapshot {
                         watch(n.turnoutB);
                     } else if (t instanceof LevelXing) {
                         nodes.put(t, new Node((LevelXing) t));
+                    } else if (t instanceof LayoutTurntable || t instanceof LayoutTraverser) {
+                        Deck d = (t instanceof LayoutTurntable) ? new Deck((LayoutTurntable) t)
+                                : new Deck((LayoutTraverser) t);
+                        decks.put(t, d);
+                        d.tracks.values().forEach(x -> watch(x.turnout));
                     }
                 }
             }
@@ -408,6 +496,37 @@ final class TrackSnapshot {
             for (Portal p : d.portals) {
                 portals.computeIfAbsent(p, PortalData::new);
             }
+        }
+    }
+
+    /**
+     * A segment's length as drawn: the straight line between its ends, or
+     * the arc through them. Only the proportions of a Block's segments are
+     * used, to tell where along the Block a turnout is.
+     *
+     * @param le the panel the segment is drawn on
+     * @param ts the segment
+     * @return the length in the panel's units, or 0 if it can't be worked out
+     */
+    private static double drawnLength(LayoutEditor le, TrackSegment ts) {
+        try {
+            Point2D a = le.getCoords(ts.getConnect1(), ts.getType1());
+            Point2D b = le.getCoords(ts.getConnect2(), ts.getType2());
+            if (a == null || b == null) {
+                return 0.0;
+            }
+            double chord = a.distance(b);
+            Object v = le.getLayoutTrackView(ts);
+            if (v instanceof TrackSegmentView) {
+                TrackSegmentView sv = (TrackSegmentView) v;
+                double angle = Math.toRadians(sv.getAngle());
+                if ((sv.isArc() || sv.isCircle()) && angle > 0.0 && angle < 2 * Math.PI) {
+                    return chord * (angle / 2) / Math.sin(angle / 2);
+                }
+            }
+            return chord;
+        } catch (RuntimeException e) {
+            return 0.0; // a segment not connected at both ends
         }
     }
 
@@ -481,6 +600,17 @@ final class TrackSnapshot {
         return Collections.unmodifiableList(pieces);
     }
 
+    /**
+     * The panel a piece of track is drawn on.
+     *
+     * @param t the piece
+     * @return the panel, or null if the piece is not in the snapshot
+     */
+    @CheckForNull
+    LayoutEditor panel(LayoutTrack t) {
+        return panels.get(t);
+    }
+
     @CheckForNull
     Segment segment(LayoutTrack t) {
         return (t instanceof TrackSegment) ? segments.get(t) : null;
@@ -494,6 +624,16 @@ final class TrackSnapshot {
     @CheckForNull
     Node node(LayoutTrack t) {
         return nodes.get(t);
+    }
+
+    /**
+     * @param t a piece of track
+     * @return the turntable or traverser it is, or null if it is neither or
+     *         not in the snapshot
+     */
+    @CheckForNull
+    Deck deck(LayoutTrack t) {
+        return decks.get(t);
     }
 
     @CheckForNull
@@ -576,6 +716,11 @@ final class TrackSnapshot {
                 if (x == b) {
                     return true;
                 }
+            }
+        }
+        for (Deck d : decks.values()) {
+            if (d.block == b) {
+                return true;
             }
         }
         return false;

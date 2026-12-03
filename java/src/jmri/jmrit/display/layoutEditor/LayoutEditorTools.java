@@ -391,6 +391,16 @@ public final class LayoutEditorTools {
     }
 
     private void setSignalsDonePressed(ActionEvent a) {
+        // the changes made on Done are one step for undo
+        layoutEditor.beginEdit(Bundle.getMessage("SignalsAtTurnout"));
+        try {
+            setSignalsApply(a);
+        } finally {
+            layoutEditor.endEdit();
+        }
+    }
+
+    private void setSignalsApply(ActionEvent a) {
         //process turnout name
         if (!getTurnoutInformation(false)) {
             return;
@@ -2195,6 +2205,16 @@ public final class LayoutEditorTools {
     }
 
     private void setSignalsAtBlockBoundaryDonePressed(ActionEvent a) {
+        // the changes made on Done are one step for undo
+        layoutEditor.beginEdit(Bundle.getMessage("SignalsAtBoundary"));
+        try {
+            setSignalsAtBlockBoundaryApply(a);
+        } finally {
+            layoutEditor.endEdit();
+        }
+    }
+
+    private void setSignalsAtBlockBoundaryApply(ActionEvent a) {
         if (!getBlockInformation()) {
             return;
         }
@@ -2950,6 +2970,16 @@ public final class LayoutEditorTools {
     }
 
     private void setXoverSignalsDonePressed(ActionEvent a) {
+        // the changes made on Done are one step for undo
+        layoutEditor.beginEdit(Bundle.getMessage("SignalsAtXoverTurnout"));
+        try {
+            setXoverSignalsApply(a);
+        } finally {
+            layoutEditor.endEdit();
+        }
+    }
+
+    private void setXoverSignalsApply(ActionEvent a) {
         if (!getXoverSignalHeadInformation()) {
             return;
         }
@@ -4016,6 +4046,16 @@ public final class LayoutEditorTools {
     }
 
     private void setXingSignalsDonePressed(ActionEvent a) {
+        // the changes made on Done are one step for undo
+        layoutEditor.beginEdit(Bundle.getMessage("SignalsAtLevelXing"));
+        try {
+            setXingSignalsApply(a);
+        } finally {
+            layoutEditor.endEdit();
+        }
+    }
+
+    private void setXingSignalsApply(ActionEvent a) {
         if (!getLevelCrossingInformation()) {
             return;
         }
@@ -5201,6 +5241,16 @@ public final class LayoutEditorTools {
     }   //getTToTTurnoutInformation
 
     private void setTToTSignalsDonePressed(ActionEvent a) {
+        // the changes made on Done are one step for undo
+        layoutEditor.beginEdit(Bundle.getMessage("SignalsAtTToTTurnout"));
+        try {
+            setTToTSignalsApply(a);
+        } finally {
+            layoutEditor.endEdit();
+        }
+    }
+
+    private void setTToTSignalsApply(ActionEvent a) {
         if (!getTToTTurnoutInformation()) {
             return;
         }
@@ -6634,6 +6684,16 @@ public final class LayoutEditorTools {
     }   //get3WayTurnoutInformation
 
     private void set3WaySignalsDonePressed(ActionEvent a) {
+        // the changes made on Done are one step for undo
+        layoutEditor.beginEdit(Bundle.getMessage("SignalsAt3WayTurnout"));
+        try {
+            set3WaySignalsApply(a);
+        } finally {
+            layoutEditor.endEdit();
+        }
+    }
+
+    private void set3WaySignalsApply(ActionEvent a) {
         //process turnout names
         if (!get3WayTurnoutInformation()) {
             return;
@@ -7952,6 +8012,16 @@ public final class LayoutEditorTools {
     }
 
     private void setSensorsAtBlockBoundaryDonePressed(ActionEvent a) {
+        // the changes made on Done are one step for undo
+        layoutEditor.beginEdit(Bundle.getMessage("SensorsAtBoundary"));
+        try {
+            setSensorsAtBlockBoundaryApply(a);
+        } finally {
+            layoutEditor.endEdit();
+        }
+    }
+
+    private void setSensorsAtBlockBoundaryApply(ActionEvent a) {
         log.trace("setSensorsAtBlockBoundaryDonePressed");  // NOI18N
         if (!getSimpleBlockInformation()) {
             return;
@@ -8489,6 +8559,16 @@ public final class LayoutEditorTools {
     }
 
     private void setSignalMastsAtBlockBoundaryDonePressed(ActionEvent a) {
+        // the changes made on Done are one step for undo
+        layoutEditor.beginEdit(Bundle.getMessage("SignalMastsAtBoundary"));
+        try {
+            setSignalMastsAtBlockBoundaryApply(a);
+        } finally {
+            layoutEditor.endEdit();
+        }
+    }
+
+    private void setSignalMastsAtBlockBoundaryApply(ActionEvent a) {
         if (!getSimpleBlockInformation()) {
             return;
         }
@@ -9430,6 +9510,16 @@ public final class LayoutEditorTools {
     }   //turnoutSignalMastsGetSaved
 
     private void setSignalMastsDonePressed(ActionEvent a) {
+        // the changes made on Done are one step for undo
+        layoutEditor.beginEdit(Bundle.getMessage("SignalMastsAtTurnout"));
+        try {
+            setSignalMastsApply(a);
+        } finally {
+            layoutEditor.endEdit();
+        }
+    }
+
+    private void setSignalMastsApply(ActionEvent a) {
         //process turnout name
         if (!getTurnoutMastInformation()) {
             return;
@@ -9891,7 +9981,85 @@ public final class LayoutEditorTools {
             log.debug("East set is {}", isEast);
             setIconOnPanel(ts, icon, isEast, p, endPoint, isRightSide, fromPoint);
         }
+        if (obj instanceof Integer) {
+            log.debug("Setting buffer mast");
+            int VerticalOrientation = (int) obj;
+            int offsetx;
+            int offsety;
+            int rotation;
+            boolean isEast = false;
+
+            Point loc;
+            if (VerticalOrientation == LayoutTraverser.HORIZONTAL) {
+                //In a vertical Straight Line
+                if (isEast) {
+                    log.debug("In a vertical straightline facing South");
+                    loc = northToSouth(p, icon, isRightSide, fromPoint);
+                } else {
+                    log.debug("In a vertical straightline facing North");
+                    loc = southToNorth(p, icon, isRightSide, fromPoint);
+                }
+            } else {
+                //In a Horizontal Straight Line
+                if (isEast) {
+                    log.debug("In a Horizontal striaghtline facing east");
+                    loc = westToEast(p, icon, isRightSide, fromPoint);
+                } else {
+                    log.debug("In a Horizontal striaghtline facing west");
+                    loc = eastToWest(p, icon, isRightSide, fromPoint);
+                }
+            }
+            if (VerticalOrientation == LayoutTraverser.HORIZONTAL) {
+                offsetx = 0;
+                offsety = -30;
+                rotation = 0;
+            } else {
+                offsetx = -30;
+                offsety = 0;
+                rotation = 270;
+            }
+
+            int cpx = (int) loc.getX();
+            int cpy = (int) loc.getY();
+            setIconOnPanel(icon, rotation, cpx + offsetx, cpy + offsety);
+        }
     }
+
+    public void placingBlockForTraverser(PositionableIcon icon, boolean isRightSide,
+                                         double fromPoint, boolean isEast, Object obj, Point2D p) {
+
+        if (obj instanceof Integer) {
+            log.debug("Setting buffer mast");
+            int VerticalOrientation = (int) obj;
+            int rotation;
+
+            Point loc;
+            if (VerticalOrientation == LayoutTraverser.HORIZONTAL) {
+                //In a vertical Straight Line
+                if (isEast) {
+                    log.debug("In a vertical straightline facing South");
+                    loc = northToSouth(p, icon, isRightSide, fromPoint);
+                } else {
+                    log.debug("In a vertical straightline facing North");
+                    loc = southToNorth(p, icon, isRightSide, fromPoint);
+                }
+            } else {
+                //In a Horizontal Straight Line
+                if (isEast) {
+                    log.debug("In a Horizontal striaghtline facing east");
+                    loc = westToEast(p, icon, isRightSide, fromPoint);
+                } else {
+                    log.debug("In a Horizontal striaghtline facing west");
+                    loc = eastToWest(p, icon, isRightSide, fromPoint);
+                }
+            }
+            rotation = 0;
+            int cpx = (int) loc.getX();
+            int cpy = (int) loc.getY();
+            setIconOnPanel(icon, rotation, cpx, cpy);
+        }
+    }
+
 
     private void setSignalMastsCancelPressed(ActionEvent a) {
         setSignalMastsAtTurnoutOpenFlag = false;
@@ -10255,6 +10423,16 @@ public final class LayoutEditorTools {
     }
 
     private void setSlipSignalMastsDonePressed(ActionEvent a) {
+        // the changes made on Done are one step for undo
+        layoutEditor.beginEdit(Bundle.getMessage("SignalMastsAtLayoutSlip"));
+        try {
+            setSlipSignalMastsApply(a);
+        } finally {
+            layoutEditor.endEdit();
+        }
+    }
+
+    private void setSlipSignalMastsApply(ActionEvent a) {
         if (!getSlipMastInformation()) {
             return;
         }
@@ -10794,6 +10972,16 @@ public final class LayoutEditorTools {
     }
 
     private void setXingSignalMastsDonePressed(ActionEvent a) {
+        // the changes made on Done are one step for undo
+        layoutEditor.beginEdit(Bundle.getMessage("SignalMastsAtLevelXing"));
+        try {
+            setXingSignalMastsApply(a);
+        } finally {
+            layoutEditor.endEdit();
+        }
+    }
+
+    private void setXingSignalMastsApply(ActionEvent a) {
         if (!getLevelCrossingMastInformation()) {
             return;
         }
@@ -11184,6 +11372,16 @@ public final class LayoutEditorTools {
     }   //turnoutSensorsGetSaved
 
     private void setSensorsDonePressed(ActionEvent a) {
+        // the changes made on Done are one step for undo
+        layoutEditor.beginEdit(Bundle.getMessage("SensorsAtTurnout"));
+        try {
+            setSensorsApply(a);
+        } finally {
+            layoutEditor.endEdit();
+        }
+    }
+
+    private void setSensorsApply(ActionEvent a) {
         log.trace("setSensorsDonePressed (turnouts)");  // NOI18N
         if (!getTurnoutSensorInformation()) {
             return;
@@ -11707,6 +11905,16 @@ public final class LayoutEditorTools {
     }
 
     private void setXingSensorsDonePressed(ActionEvent a) {
+        // the changes made on Done are one step for undo
+        layoutEditor.beginEdit(Bundle.getMessage("SensorsAtLevelXing"));
+        try {
+            setXingSensorsApply(a);
+        } finally {
+            layoutEditor.endEdit();
+        }
+    }
+
+    private void setXingSensorsApply(ActionEvent a) {
         log.trace("setXingSensorsDonePressed");  // NOI18N
 
         if (!getLevelCrossingSensorInformation()) {
@@ -12260,6 +12468,16 @@ public final class LayoutEditorTools {
     }
 
     private void setSlipSensorsDonePressed(ActionEvent a) {
+        // the changes made on Done are one step for undo
+        layoutEditor.beginEdit(Bundle.getMessage("SensorsAtSlip"));
+        try {
+            setSlipSensorsApply(a);
+        } finally {
+            layoutEditor.endEdit();
+        }
+    }
+
+    private void setSlipSensorsApply(ActionEvent a) {
         log.trace("setSlipSensorsDonePressed");
         if (!getSlipSensorInformation()) {
             return;
@@ -12916,6 +13134,16 @@ public final class LayoutEditorTools {
     }
 
     private void setSlipSignalsDonePressed(ActionEvent a) {
+        // the changes made on Done are one step for undo
+        layoutEditor.beginEdit(Bundle.getMessage("SignalsAtSlip"));
+        try {
+            setSlipSignalsApply(a);
+        } finally {
+            layoutEditor.endEdit();
+        }
+    }
+
+    private void setSlipSignalsApply(ActionEvent a) {
         if (!getSlipTurnoutInformation()) {
             return;
         }

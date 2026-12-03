@@ -50,6 +50,10 @@ public class JsonLightHttpServiceTest extends JsonNamedBeanHttpServiceTestBase<L
             }
         };
         manager.register(light1);
+        // properties of each kind, to check the shape the schema describes
+        light1.setProperty("text", "value");
+        light1.setProperty("number", 42);
+        light1.setProperty("empty", null);
         JsonNode result = service.doGet(JsonLight.LIGHT, "IL1", NullNode.getInstance(), new JsonRequest(locale, JSON.V5, JSON.GET, 0));
         validate(result);
         assertEquals(JsonLight.LIGHT, result.path(JSON.TYPE).asText());
@@ -128,6 +132,17 @@ public class JsonLightHttpServiceTest extends JsonNamedBeanHttpServiceTestBase<L
         validate(result);
         assertEquals(2, result.size());
         this.validate(result);
+    }
+
+    @Test
+    public void testClientSchema() throws JsonException {
+        Light light1 = InstanceManager.getDefault(LightManager.class).provideLight("IL1");
+        light1.setComment("a comment");
+        // null clears the comment
+        JsonNode data = mapper.createObjectNode().put(JSON.NAME, "IL1").putNull(JSON.COMMENT);
+        validateData(JsonLight.LIGHT, data, false);
+        service.doPost(JsonLight.LIGHT, "IL1", data, new JsonRequest(locale, JSON.V5, JSON.POST, 42));
+        assertNull(light1.getComment());
     }
 
     @BeforeEach

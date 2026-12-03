@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.ServiceLoader;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
@@ -21,6 +22,7 @@ import jmri.InstanceManager;
 import jmri.InvokeOnLayoutThread;
 import jmri.NamedBean;
 import jmri.Path;
+import jmri.Reporter;
 import jmri.Sensor;
 import jmri.TrainRecord;
 import jmri.TrainRecordManager;
@@ -46,13 +48,23 @@ import jmri.jmrit.roster.RosterSpeedProfile;
  * be followed into or out of it;</li>
  * <li>a path from one Block to another with no path back;</li>
  * <li>a sensor used by two Blocks;</li>
+ * <li>a Block that takes its value from its Reporter's current report, so
+ * the value is cleared while the train is still in the Block, as soon as the
+ * Reporter stops seeing its tag;</li>
  * <li>a Block with no detector whose paths depend on a turnout with no
  * feedback, so the way a train takes through it is only what was
  * commanded;</li>
  * <li>two detected Blocks joined through Blocks with no detector by more
  * than one shortest way that no turnout chooses between, as with parallel
- * tracks sharing a detector, so which way a train went can't be told.</li>
+ * tracks sharing a detector, so which way a train went can't be told;</li>
+ * <li>a Block's detector that waits more than
+ * {@link #ACTIVE_DEBOUNCE_LIMIT_MS} before it shows the Block occupied, so
+ * every train is placed, timed and measured late there;</li>
+ * <li>a Block's detector on layout hardware with no wait before it shows
+ * the Block empty, so a dirty wheel can release a Block under a train.</li>
  * </ul>
+ * Other parts of JMRI add their own checks as {@link SetUpCheck}s, such as
+ * settings of theirs that disagree with others train tracking relies on.
  *
  * @author Keith Bruce Copyright (C) 2026
  * @since 5.19.1
@@ -61,6 +73,15 @@ public final class TrainTrackingChecks {
 
     private TrainTrackingChecks() {
     }
+
+    /**
+     * The longest going-active debounce, in milliseconds, a Block's detector
+     * may have before it is reported: at 300 mm a second, about 90 km/h in
+     * HO, a train goes 30 mm in 100 ms.
+     *
+     * @since 5.19.2
+     */
+    public static final long ACTIVE_DEBOUNCE_LIMIT_MS = 100;
 
     /**
      * The kinds of finding, in the order they are listed.
@@ -72,16 +93,52 @@ public final class TrainTrackingChecks {
         TRAIN_NO_SPEED_PROFILE,
         /** A Block on the layout with no length. */
         BLOCK_NO_LENGTH,
+        /**
+         * A Section's stop point far from the last place before it where a
+         * train is seen, from a {@link SetUpCheck}.
+         *
+         * @since 5.19.2
+         */
+        STOP_POINT_FAR_FROM_FIX,
         /** A detected Block with no paths to other Blocks. */
         BLOCK_NO_PATHS,
         /** A path from one Block to another with no path back. */
         PATH_ONE_WAY,
         /** A sensor used by more than one Block. */
         SENSOR_SHARED,
+        /**
+         * Two routes from a turnout or crossover that lead into the same
+         * Block, from a {@link SetUpCheck}: which a train took can't be
+         * told from detection.
+         *
+         * @since 5.19.2
+         */
+        ROUTES_INTO_ONE_BLOCK,
+        /**
+         * A Block that takes its value from its Reporter's current report.
+         *
+         * @since 5.19.2
+         */
+        REPORTER_CURRENT_REPORT,
         /** A Block with no detector whose paths depend on a turnout with no feedback. */
         DARK_BLOCK_TURNOUT_NO_FEEDBACK,
         /** Detected Blocks joined through dark Blocks by several ways no turnout chooses between. */
-        DARK_RUN_SEVERAL_WAYS
+        DARK_RUN_SEVERAL_WAYS,
+        /**
+         * A Block's detector that is slow to show the Block occupied.
+         *
+         * @since 5.19.2
+         */
+        DETECTOR_SLOW_TO_SHOW_OCCUPIED,
+        /**
+         * A Block's detector on layout hardware with no wait before it shows
+         * the Block empty.
+         *
+         * @since 5.19.2
+         */
+        DETECTOR_NO_EMPTY_WAIT,
+        /** Settings in different parts of JMRI that disagree, from a {@link SetUpCheck}. */
+        SETTINGS_DISAGREE
     }
 
     /**
@@ -97,8 +154,9 @@ public final class TrainTrackingChecks {
 
         /**
          * @param kind    the kind of problem
-         * @param subject what it is about: a {@link TrainRecord} or a
-         *                {@link NamedBean}
+         * @param subject what it is about: a {@link TrainRecord}, a
+         *                {@link NamedBean}, or the name of the part of JMRI
+         *                whose settings it is about
          * @param related other items it involves, for "Show me"
          * @param message what is wrong, in the user's terms
          */
@@ -119,8 +177,9 @@ public final class TrainTrackingChecks {
         }
 
         /**
-         * @return what it is about: a {@link TrainRecord} or a
-         *         {@link NamedBean}
+         * @return what it is about: a {@link TrainRecord}, a
+         *         {@link NamedBean}, or the name of the part of JMRI whose
+         *         settings it is about
          */
         @Nonnull
         public Object getSubject() {
@@ -150,15 +209,21 @@ public final class TrainTrackingChecks {
     }
 
     /**
-     * Check the layout's Blocks and the train records.
+     * Check the layout's Blocks and the train records, and run every
+     * {@link SetUpCheck}.
      *
      * @return the findings, by kind, then by name
      */
     @Nonnull
     @InvokeOnLayoutThread
     public static List<Finding> run() {
-        return run(InstanceManager.getDefault(BlockManager.class).getNamedBeanSet(),
-                InstanceManager.getDefault(TrainRecordManager.class).getRecords());
+        List<Finding> found = new ArrayList<>(run(InstanceManager.getDefault(BlockManager.class).getNamedBeanSet(),
+                InstanceManager.getDefault(TrainRecordManager.class).getRecords()));
+        for (SetUpCheck check : ServiceLoader.load(SetUpCheck.class)) {
+            found.addAll(check.check());
+        }
+        sort(found);
+        return found;
     }
 
     /**
@@ -187,6 +252,21 @@ public final class TrainTrackingChecks {
             }
         }
         bySensor.forEach((s, users) -> {
+            long debounce = s.getSensorDebounceGoingActiveTimer();
+            if (debounce > ACTIVE_DEBOUNCE_LIMIT_MS) {
+                // the sensor shows a train only once it has been there this
+                // long; a drop-out is better covered by going-inactive debounce
+                found.add(new Finding(Kind.DETECTOR_SLOW_TO_SHOW_OCCUPIED, s, new ArrayList<>(users),
+                        Bundle.getMessage("CheckDetectorSlowToShowOccupied", s.getDisplayName(), names(users),
+                                debounce)));
+            }
+            if (s.getSensorDebounceGoingInActiveTimer() <= 0 && TrainTrackingDetectors.isDetector(users.get(0))
+                    && !TrainTrackingDetectors.isSimulated()) {
+                // only layout hardware: an internal sensor is set by logic, or
+                // is a simulated train's, and drops out only when told to
+                found.add(new Finding(Kind.DETECTOR_NO_EMPTY_WAIT, s, new ArrayList<>(users),
+                        Bundle.getMessage("CheckDetectorNoEmptyWait", s.getDisplayName(), names(users))));
+            }
             if (users.size() > 1) {
                 users.sort(Comparator.comparing(Block::getDisplayName));
                 found.add(new Finding(Kind.SENSOR_SHARED, s, new ArrayList<>(users),
@@ -194,8 +274,12 @@ public final class TrainTrackingChecks {
             }
         });
         checkDarkRuns(blocks, found);
-        found.sort(Comparator.comparing(Finding::getKind).thenComparing(f -> nameOf(f.getSubject())));
+        sort(found);
         return found;
+    }
+
+    private static void sort(List<Finding> found) {
+        found.sort(Comparator.comparing(Finding::getKind).thenComparing(f -> nameOf(f.getSubject())));
     }
 
     private static void checkTrain(TrainRecord r, List<Finding> found) {
@@ -221,6 +305,13 @@ public final class TrainTrackingChecks {
 
     private static void checkBlock(Block b, List<Finding> found) {
         List<Block> neighbours = neighbours(b);
+        Reporter reporter = b.getReporter();
+        if (reporter != null && b.isReportingCurrent()) {
+            // the current report goes null when the tag leaves the reader,
+            // and the Block's value with it (Block.handleReporterChange)
+            found.add(new Finding(Kind.REPORTER_CURRENT_REPORT, b, List.of(reporter),
+                    Bundle.getMessage("CheckReporterCurrentReport", b.getDisplayName(), reporter.getDisplayName())));
+        }
         if (!neighbours.isEmpty() && !(b.getLengthMm() > 0)) {
             found.add(new Finding(Kind.BLOCK_NO_LENGTH, b, List.of(), Bundle.getMessage(
                     TrainTrackingDetectors.detector(b) == null ? "CheckDarkBlockNoLength" : "CheckBlockNoLength", b.getDisplayName())));

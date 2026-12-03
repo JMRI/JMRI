@@ -120,7 +120,7 @@ public class MarklinThrottle extends AbstractThrottle implements MarklinListener
      * @param speed Number from 0 to 1; less than zero is emergency stop
      */
     @Override
-    public synchronized void setSpeedSetting(float speed) {
+    protected synchronized void sendSpeedSetting(float speed, boolean allowDuplicates, boolean allowDuplicatesOnStop) {
         float oldSpeed = this.speedSetting;
         this.speedSetting = speed;
 
@@ -174,9 +174,11 @@ public class MarklinThrottle extends AbstractThrottle implements MarklinListener
         if (log.isDebugEnabled()) {
             log.debug("Speed Step Mode Change to Mode: {} Current mode is: {}", Mode, this.speedStepMode);
         }
-        boolean isLong = adapterMemo.get(jmri.ThrottleManager.class).canBeLongAddress(address.getNumber());
         switch (address.getProtocol()) {
             case DCC:
+            case DCC_SHORT:
+            case DCC_LONG:
+                boolean isLong = isLongDccAddress();
                 if (Mode == SpeedStepMode.NMRA_DCC_28 && isLong) {
                     tc.sendMarklinMessage(MarklinMessage.setLocoSpeedSteps(getCANAddress(), MarklinConstants.STEPLONG28), this);
                 } else if (Mode == SpeedStepMode.NMRA_DCC_28 && !isLong) {
@@ -233,7 +235,7 @@ public class MarklinThrottle extends AbstractThrottle implements MarklinListener
                     case 0x01:
                         if (!isForward) {
                             speedSetting = 0.0f;
-                            super.setSpeedSetting(speedSetting);
+                            speedSettingChanged(speedSetting);
                             isForward = true;
                             firePropertyChange(ISFORWARD, false, isForward);
                         }
@@ -241,14 +243,14 @@ public class MarklinThrottle extends AbstractThrottle implements MarklinListener
                     case 0x02:
                         if (isForward) {
                             speedSetting = 0.0f;
-                            super.setSpeedSetting(speedSetting);
+                            speedSettingChanged(speedSetting);
                             isForward = false;
                             firePropertyChange(ISFORWARD, true, isForward);
                         }
                         return;
                     case 0x03:
                         speedSetting = 0.0f;
-                        super.setSpeedSetting(speedSetting);
+                        speedSettingChanged(speedSetting);
                         isForward = !isForward;
                         firePropertyChange(ISFORWARD, !isForward, isForward);
                         return;
@@ -266,7 +268,7 @@ public class MarklinThrottle extends AbstractThrottle implements MarklinListener
             }
             float newSpeed = floatSpeed(f.speed());
             log.debug("Speed raw {} float {}", f.speed(), newSpeed);
-            super.setSpeedSetting(newSpeed);
+            speedSettingChanged(newSpeed);
         }
 
         if (frame instanceof Cs2DecoderCommands.LocoFunctionReplyFrame) {
@@ -278,10 +280,29 @@ public class MarklinThrottle extends AbstractThrottle implements MarklinListener
         }
     }
 
+    /**
+     * Is this a long DCC address? A short or long DCC address says so; a
+     * plain DCC address is long if the throttle manager says it can be.
+     *
+     * @return true for a long DCC address
+     */
+    private boolean isLongDccAddress() {
+        switch (address.getProtocol()) {
+            case DCC_LONG:
+                return true;
+            case DCC_SHORT:
+                return false;
+            default:
+                return adapterMemo.get(jmri.ThrottleManager.class).canBeLongAddress(address.getNumber());
+        }
+    }
+
     int getCANAddress() {
         AddressSpace space;
         switch (address.getProtocol()) {
-            case DCC:       space = AddressSpace.DCC_LOCO;  break;
+            case DCC:
+            case DCC_SHORT:
+            case DCC_LONG:  space = AddressSpace.DCC_LOCO;  break;
             case SELECTRIX: space = AddressSpace.SX2_LOCO;  break;
             case MFX:       space = AddressSpace.MFX_LOCO;  break;
             case MOTOROLA:  space = AddressSpace.MM_LOCO;   break;

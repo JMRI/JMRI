@@ -1,6 +1,7 @@
 package jmri.jmrit.simulation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -28,6 +29,8 @@ import jmri.jmrit.display.layoutEditor.LayoutRHXOverView;
 import jmri.jmrit.display.layoutEditor.LayoutSingleSlip;
 import jmri.jmrit.display.layoutEditor.LayoutSingleSlipView;
 import jmri.jmrit.display.layoutEditor.LayoutTrack;
+import jmri.jmrit.display.layoutEditor.LayoutTraverser;
+import jmri.jmrit.display.layoutEditor.LayoutTraverserView;
 import jmri.jmrit.display.layoutEditor.LayoutTurnout;
 import jmri.jmrit.display.layoutEditor.LayoutTurntable;
 import jmri.jmrit.display.layoutEditor.LayoutTurntableView;
@@ -60,6 +63,10 @@ public class LayoutEntryTest {
     private LayoutEditor le;
     private TrackModels models;
     private int count;
+
+    private static Sensor sensorOf(Block b) {
+        return Objects.requireNonNull(b.getSensor(), b.getDisplayName() + " has a sensor");
+    }
 
     private Block block(String name, double length) {
         LayoutBlock lb = Objects.requireNonNull(
@@ -229,6 +236,66 @@ public class LayoutEntryTest {
         assertEquals(intoC, Objects.requireNonNull(intoC.reverse(), "a way back from C").reverse());
     }
 
+    /**
+     * A line drawn in full on one panel, EB - A - B - C - EB, and in part on
+     * a second, EB - A - B - EB, as a panel showing one area of a layout
+     * draws the line beyond it.
+     *
+     * @return the Blocks A, B and C, and the second panel
+     */
+    private Object[] partlyDrawnTwice() {
+        Block[] b = {block("A", 450), block("B", 450), block("C", 450)};
+        PositionablePoint eb1 = point(PositionablePoint.PointType.END_BUMPER);
+        PositionablePoint a1 = point(PositionablePoint.PointType.ANCHOR);
+        PositionablePoint a2 = point(PositionablePoint.PointType.ANCHOR);
+        PositionablePoint eb2 = point(PositionablePoint.PointType.END_BUMPER);
+        segment(eb1, HitPointType.POS_POINT, a1, HitPointType.POS_POINT, b[0]);
+        segment(a1, HitPointType.POS_POINT, a2, HitPointType.POS_POINT, b[1]);
+        segment(a2, HitPointType.POS_POINT, eb2, HitPointType.POS_POINT, b[2]);
+        LayoutEditor full = le;
+        LayoutEditor part = ThreadingUtil.runOnGUIwithReturn(() -> new LayoutEditor("Simulation Test Area"));
+        le = part;
+        PositionablePoint eb3 = point(PositionablePoint.PointType.END_BUMPER);
+        PositionablePoint a3 = point(PositionablePoint.PointType.ANCHOR);
+        PositionablePoint eb4 = point(PositionablePoint.PointType.END_BUMPER);
+        segment(eb3, HitPointType.POS_POINT, a3, HitPointType.POS_POINT, b[0]);
+        segment(a3, HitPointType.POS_POINT, eb4, HitPointType.POS_POINT, b[1]);
+        le = full;
+        copy();
+        return new Object[]{b, part};
+    }
+
+    @Test
+    public void testBlockDrawnInPartOnAnotherPanelGoesOn() {
+        Object[] made = partlyDrawnTwice();
+        Block[] b = (Block[]) made[0];
+        LayoutEditor part = (LayoutEditor) made[1];
+        try {
+            TrackSnapshot snap = models.snapshot();
+            List<LayoutEntry> intoB = LayoutEntry.entriesInto(models, b[1], b[0]);
+            assertEquals(2, intoB.size(), "B is entered from A on both panels");
+            LayoutEntry onPart = null;
+            for (LayoutEntry e : intoB) {
+                if (snap.panel(e.piece()) == part) {
+                    onPart = e;
+                }
+            }
+            LayoutEntry stub = Objects.requireNonNull(onPart, "an entry on the second panel");
+            assertEquals(Passage.Stop.END_OF_TRACK, stub.followDrawing().stop, "the second panel's B ends");
+            Passage p = stub.follow();
+            assertEquals(Passage.Stop.NONE, p.stop, "the train goes on, by the full drawing");
+            assertEquals(b[2], next(p).getBlock());
+            assertEquals(stub, p.entry);
+            // placing a train comes into B by the full drawing, not "more than one place"
+            assertEquals(b[2], next(models.entryInto(b[1], b[0]).follow()).getBlock());
+            // a real end of the track still ends
+            assertEquals(Passage.Stop.END_OF_TRACK, models.entryInto(b[2], b[1]).follow().stop);
+            assertEquals(b[0], next(models.entryInto(b[1], b[2]).follow()).getBlock(), "C back through B to A");
+        } finally {
+            JUnitUtil.dispose(part);
+        }
+    }
+
     @Test
     public void testUnknownTurnoutBlocks() {
         Block[] b = siding(new LayoutRHTurnout[1]);
@@ -274,6 +341,26 @@ public class LayoutEntryTest {
     }
 
     @Test
+    public void testTurnoutsNobodySetAreSetClosedWhenTrainsArePlaced() {
+        Block[] b = siding(new LayoutRHTurnout[1]);
+        Turnout t = turnout("IT1");
+        assertEquals(Turnout.UNKNOWN, t.getKnownState(), "not set since start-up");
+        SimulatedLayout layout = new SimulatedLayout(true);
+        VirtualTrain train = VirtualTrain.builder("T")
+                .loco(SimulatedLoco.builder(new DccLocoAddress(3, false)).length(100).build())
+                .length(200).build();
+        layout.place(train, b[1], b[0], 250.0);
+        assertEquals(Turnout.CLOSED, t.getKnownState(), "set closed: real turnouts are one way or the other");
+        t.setCommandedState(Turnout.THROWN);
+        VirtualTrain other = VirtualTrain.builder("U")
+                .loco(SimulatedLoco.builder(new DccLocoAddress(4, false)).length(100).build())
+                .length(200).build();
+        layout.place(other, b[4], b[2], 300.0);
+        assertEquals(Turnout.THROWN, t.getKnownState(), "turnouts set are left alone");
+        layout.dispose();
+    }
+
+    @Test
     public void testTurnoutMovedUnderTrain() {
         Block[] b = siding(new LayoutRHTurnout[1]);
         turnout("IT1").setCommandedState(Turnout.THROWN);
@@ -290,6 +377,82 @@ public class LayoutEntryTest {
         JUnitAppender.assertWarnMessage("Simulated train \"T\" has stopped: The way through \"C\" changed under the train.");
         assertEquals(100.0, Objects.requireNonNull(layout.getTruth().getTrain(t), "T placed").getFrontPositionMm(),
                 1e-9, "held where it was");
+        layout.dispose();
+    }
+
+    /**
+     * EB - A - anchor - B (a segment, then turnout TO1 at its far end) - D (continuing) - EB
+     *                                                                  \ E (diverging)  - EB
+     *
+     * @return A, B, D and E
+     */
+    private Block[] throat() {
+        Block[] b = {block("A", 450), block("B", 450), block("D", 450), block("E", 450)};
+        PositionablePoint eb1 = point(PositionablePoint.PointType.END_BUMPER);
+        PositionablePoint anchor = point(PositionablePoint.PointType.ANCHOR);
+        segment(eb1, HitPointType.POS_POINT, anchor, HitPointType.POS_POINT, b[0]);
+        String it1 = turnout("IT1").getSystemName();
+        LayoutRHTurnout to = ThreadingUtil.runOnGUIwithReturn(() -> {
+            LayoutRHTurnout t = new LayoutRHTurnout("TO1", le);
+            t.setTurnout(it1);
+            t.setLayoutBlockByName(userName(b[1]));
+            le.addLayoutTrack(t, new LayoutRHTurnoutView(t, at(), 0.0, 1.0, 1.0, le));
+            return t;
+        });
+        TrackSegment sb = segment(anchor, HitPointType.POS_POINT, to, HitPointType.TURNOUT_A, b[1]);
+        connect(to, HitPointType.TURNOUT_A, sb);
+        TrackSegment sd = segment(to, HitPointType.TURNOUT_B, point(PositionablePoint.PointType.END_BUMPER),
+                HitPointType.POS_POINT, b[2]);
+        connect(to, HitPointType.TURNOUT_B, sd);
+        TrackSegment se = segment(to, HitPointType.TURNOUT_C, point(PositionablePoint.PointType.END_BUMPER),
+                HitPointType.POS_POINT, b[3]);
+        connect(to, HitPointType.TURNOUT_C, se);
+        copy();
+        return b;
+    }
+
+    @Test
+    public void testTurnoutMovedAheadOfTheTrainInItsBlock() {
+        Block[] b = throat();
+        turnout("IT1").setCommandedState(Turnout.THROWN);
+        SimulatedLayout layout = new SimulatedLayout(true);
+        InMemorySpeedSource throttle = new InMemorySpeedSource();
+        layout.addSpeedSource(throttle);
+        VirtualTrain t = VirtualTrain.builder("T")
+                .loco(SimulatedLoco.builder(new DccLocoAddress(3, false)).length(100).fullSpeed(126).build())
+                .length(200).build();
+        layout.place(t, b[1], b[0], 100.0); // its front in B, short of the turnout at B's far end
+        throttle.setSpeed(new DccLocoAddress(3, false), 100, SpeedStepMode.NMRA_DCC_128, true, layout.now());
+        layout.runFor(0.5);
+        turnout("IT1").setCommandedState(Turnout.CLOSED); // ahead of the front: not under the train
+        layout.runFor(8.0);
+        SimulationTruth.TrainTruth truth = Objects.requireNonNull(layout.getTruth().getTrain(t), "T placed");
+        assertFalse(truth.isDerailed(), "the points moved ahead of it");
+        assertEquals(b[2], truth.getFrontBlock(), "it took the way as set when it got there");
+        JUnitAppender.assertWarnMessage("Simulated train \"T\" has stopped: The track ends at the far end of \"D\".");
+        layout.dispose();
+    }
+
+    @Test
+    public void testTurnoutMovedAheadOfTheTrainAfterItPlannedAhead() {
+        Block[] b = throat();
+        turnout("IT1").setCommandedState(Turnout.CLOSED);
+        SimulatedLayout layout = new SimulatedLayout(true);
+        InMemorySpeedSource throttle = new InMemorySpeedSource();
+        layout.addSpeedSource(throttle);
+        VirtualTrain t = VirtualTrain.builder("T")
+                .loco(SimulatedLoco.builder(new DccLocoAddress(3, false)).length(100).fullSpeed(126).build())
+                .length(200).build();
+        layout.place(t, b[1], b[0], 400.0); // its front near the turnout, D planned ahead
+        throttle.setSpeed(new DccLocoAddress(3, false), 10, SpeedStepMode.NMRA_DCC_128, true, layout.now());
+        layout.runFor(0.2);
+        turnout("IT1").setCommandedState(Turnout.THROWN);
+        throttle.setSpeed(new DccLocoAddress(3, false), 100, SpeedStepMode.NMRA_DCC_128, true, layout.now());
+        layout.runFor(8.0);
+        SimulationTruth.TrainTruth truth = Objects.requireNonNull(layout.getTruth().getTrain(t), "T placed");
+        assertFalse(truth.isDerailed(), "the points moved ahead of it");
+        assertEquals(b[3], truth.getFrontBlock(), "it took the diverging way, as set when it got there");
+        JUnitAppender.assertWarnMessage("Simulated train \"T\" has stopped: The track ends at the far end of \"E\".");
         layout.dispose();
     }
 
@@ -432,24 +595,289 @@ public class LayoutEntryTest {
         assertEquals(ends[3], next(models.entryInto(z, ends[1]).follow()).getBlock(), "B to D");
     }
 
-    @Test
-    public void testTurntableNotFollowed() {
-        Block a = block("A", 300);
+    /**
+     * A turntable with its deck in Block D, controlled by ray turnouts IT10, IT11 and IT12 (each thrown to line
+     * the deck up with its ray): ray 0 at 0 degrees to Block A, ray 1 at 180 degrees to Block B, ray 2 at 90
+     * degrees to Block C, each ray ending at an end bumper.
+     *
+     * @return A, B, C and D
+     */
+    private Block[] turntable() {
+        return turntable(Turnout.THROWN);
+    }
+
+    /**
+     * The same turntable, with each ray turnout's own state setting as given.
+     *
+     * @param rayState the state set for each ray's turnout in the turntable's editor
+     * @return A, B, C and D
+     */
+    private Block[] turntable(int rayState) {
+        Block[] b = {block("A", 300), block("B", 300), block("C", 300), block("D", 300)};
+        String[] turnouts = {turnout("IT10").getSystemName(), turnout("IT11").getSystemName(),
+            turnout("IT12").getSystemName()};
         LayoutTurntable tt = ThreadingUtil.runOnGUIwithReturn(() -> {
             LayoutTurntable c = new LayoutTurntable("TT1", le);
+            c.setLayoutBlockByName(userName(b[3]));
             le.addLayoutTrack(c, new LayoutTurntableView(c, at(), le));
             c.addRay(0.0);
+            c.addRay(180.0);
+            c.addRay(90.0);
+            c.setTurnoutControlled(true);
+            for (int i = 0; i < 3; i++) {
+                c.setRayTurnout(i, turnouts[i], rayState);
+            }
             return c;
         });
-        PositionablePoint eb = point(PositionablePoint.PointType.END_BUMPER);
-        TrackSegment s = segment(eb, HitPointType.POS_POINT, tt, HitPointType.TURNTABLE_RAY_0, a);
-        assertTrue(s.getConnect2() == tt);
+        HitPointType[] rays = {HitPointType.TURNTABLE_RAY_0, HitPointType.TURNTABLE_RAY_1,
+            HitPointType.TURNTABLE_RAY_2};
+        for (int i = 0; i < 3; i++) {
+            TrackSegment s = segment(point(PositionablePoint.PointType.END_BUMPER), HitPointType.POS_POINT, tt,
+                    rays[i], b[i]);
+            int index = i;
+            ThreadingUtil.runOnGUI(() -> tt.setRayConnect(s, index));
+        }
+        for (int i = 0; i < 3; i++) {
+            turnout("IT1" + i).setCommandedState(Turnout.CLOSED);
+        }
         copy();
-        Passage p = models.entryInto(a, null).follow();
-        assertEquals(Passage.Stop.BLOCKED, p.stop);
-        Message why = Objects.requireNonNull(p.reason, "a reason it is blocked");
-        assertTrue(why.text().contains("TT1"), why.text());
-        assertNull(p.next);
+        this.turntable = tt;
+        return b;
+    }
+
+    /** The turntable the last {@link #turntable(int)} made. */
+    private LayoutTurntable turntable;
+
+    /**
+     * Line a turntable or traverser up by its turnouts: the one given thrown, the others closed.
+     *
+     * @param thrown the turnout to throw
+     * @param names  all the deck's turnouts
+     */
+    private void lineUp(String thrown, String... names) {
+        for (String n : names) {
+            if (!n.equals(thrown)) {
+                turnout(n).setCommandedState(Turnout.CLOSED);
+            }
+        }
+        turnout(thrown).setCommandedState(Turnout.THROWN);
+    }
+
+    @Test
+    public void testRayEndsAtThePitUnlessTheTurntableIsLinedUp() {
+        Block[] b = turntable();
+        Passage alongA = models.entryInto(b[0], null).follow();
+        assertEquals(b[3], next(alongA).getBlock(), "the ray leads onto the deck");
+        Passage onto = next(alongA).follow();
+        assertEquals(Passage.Stop.BLOCKED, onto.stop, "lined up with nothing");
+        Message why = Objects.requireNonNull(onto.reason, "a reason it is blocked");
+        assertEquals("\"TT1\" is not lined up with the track the train is on.", why.text());
+
+        lineUp("IT12", "IT10", "IT11", "IT12");
+        assertEquals(Passage.Stop.BLOCKED, next(alongA).follow().stop, "lined up with ray 2, not ray 0");
+
+        lineUp("IT10", "IT10", "IT11", "IT12");
+        onto = next(alongA).follow();
+        assertEquals(Passage.Stop.NONE, onto.stop);
+        assertEquals(b[1], next(onto).getBlock(), "lined up with ray 0, it runs across to ray 1 at 180 degrees");
+        assertEquals(300.0, onto.length, 1e-9, "the deck's Block length");
+        assertEquals(b[0], Objects.requireNonNull(onto.entry.reverse(), "back off the deck").getBlock());
+
+        // two rays' turnouts thrown at once: moving, or wrongly set
+        turnout("IT11").setCommandedState(Turnout.THROWN);
+        assertEquals(Passage.Stop.BLOCKED, next(alongA).follow().stop);
+    }
+
+    @Test
+    public void testTrainOnTheDeckGoesWhereTheDeckTurns() {
+        Block[] b = turntable();
+        lineUp("IT10", "IT10", "IT11", "IT12");
+        LayoutEntry onto = (LayoutEntry) next(models.entryInto(b[0], null).follow());
+        LayoutEntry aboard = onto.aboard();
+        assertEquals(b[1], next(aboard.follow()).getBlock(), "not turned: across to ray 1");
+
+        lineUp("IT12", "IT10", "IT11", "IT12");
+        Passage turned = aboard.follow();
+        assertEquals(b[2], next(turned).getBlock(), "turned to ray 2: off onto ray 2");
+        assertNull(turned.entry.reverse(), "no ray across from ray 2 faces the deck's other end");
+
+        lineUp("IT11", "IT10", "IT11", "IT12");
+        turned = aboard.follow();
+        assertEquals(b[1], next(turned).getBlock(), "turned to ray 1: off onto ray 1");
+        assertEquals(b[0], Objects.requireNonNull(turned.entry.reverse(), "ray 0 is across from ray 1").getBlock());
+    }
+
+    @Test
+    public void testTrainRidesTheTurntable() {
+        Block[] b = turntable();
+        lineUp("IT10", "IT10", "IT11", "IT12");
+        SimulatedLayout layout = new SimulatedLayout(true);
+        InMemorySpeedSource throttle = new InMemorySpeedSource();
+        layout.addSpeedSource(throttle);
+        DccLocoAddress loco = new DccLocoAddress(3, false);
+        VirtualTrain t = VirtualTrain.builder("T")
+                .loco(SimulatedLoco.builder(loco).length(100).fullSpeed(126).build())
+                .length(100).build();
+        layout.place(t, b[0], null, 250.0);
+        throttle.setSpeed(loco, 100, SpeedStepMode.NMRA_DCC_128, true, layout.now());
+        layout.runFor(2.0); // 50 mm to the deck, then 150 mm onto it: wholly on the deck
+        throttle.setSpeed(loco, 0, SpeedStepMode.NMRA_DCC_128, true, layout.now());
+        layout.runFor(0.5);
+        SimulationTruth.TrainTruth truth = Objects.requireNonNull(layout.getTruth().getTrain(t), "T placed");
+        assertEquals(List.of(b[3]), truth.getBlocks(), "wholly on the deck");
+
+        lineUp("IT12", "IT10", "IT11", "IT12"); // turn it, train and all, to ray 2
+        layout.runFor(0.5);
+        throttle.setSpeed(loco, 100, SpeedStepMode.NMRA_DCC_128, true, layout.now());
+        layout.runFor(5.0); // 150 mm to the end of the deck, 300 along ray 2
+        truth = Objects.requireNonNull(layout.getTruth().getTrain(t), "T placed");
+        assertFalse(truth.isDerailed(), "the deck turned with the train wholly on it");
+        assertEquals(b[2], truth.getFrontBlock(), "it left by the ray the deck was turned to");
+        JUnitAppender.assertWarnMessage("Simulated train \"T\" has stopped: The track ends at the far end of \"C\".");
+        layout.dispose();
+    }
+
+    /**
+     * The turntable lines up with a ray when its turnout is thrown, whatever
+     * the state set for that turnout in the turntable's editor (Closed by
+     * default), as the turntable itself and Dispatcher take it.
+     */
+    @Test
+    public void testTrainRunsOntoATurntableWhoseRayTurnoutsAreSetClosed() {
+        Block[] b = turntable(Turnout.CLOSED);
+        ThreadingUtil.runOnGUI(() -> turntable.setPosition(0)); // as clicking ray 0 on the panel does
+        assertEquals(0, (int) ThreadingUtil.runOnGUIwithReturn(() -> turntable.getPosition()),
+                "the turntable takes itself to be lined up with ray 0");
+        SimulatedLayout layout = new SimulatedLayout(true);
+        InMemorySpeedSource throttle = new InMemorySpeedSource();
+        layout.addSpeedSource(throttle);
+        DccLocoAddress loco = new DccLocoAddress(3, false);
+        VirtualTrain t = VirtualTrain.builder("T")
+                .loco(SimulatedLoco.builder(loco).length(100).fullSpeed(126).build())
+                .length(100).build();
+        layout.place(t, b[0], null, 250.0);
+        throttle.setSpeed(loco, 100, SpeedStepMode.NMRA_DCC_128, true, layout.now());
+        layout.runFor(2.0); // 50 mm to the deck, then 150 mm onto it: wholly on the deck
+        throttle.setSpeed(loco, 0, SpeedStepMode.NMRA_DCC_128, true, layout.now());
+        layout.runFor(0.5);
+        SimulationTruth.TrainTruth truth = Objects.requireNonNull(layout.getTruth().getTrain(t), "T placed");
+        assertEquals(List.of(b[3]), truth.getBlocks(), "wholly on the deck");
+        JUnitUtil.waitFor(() -> sensorOf(b[3]).getKnownState() == Sensor.ACTIVE, "the deck shows occupied");
+        JUnitUtil.waitFor(() -> sensorOf(b[0]).getKnownState() == Sensor.INACTIVE, "the ray shows clear");
+        layout.dispose();
+    }
+
+    /**
+     * A train backs off a ray with no ray straight across from it onto the
+     * deck. Backing, its rear leads: the deck behind it must be followed from
+     * its far end, where there is no track.
+     */
+    @Test
+    public void testTrainBacksOntoTheDeckFromARayWithNoRayAcross() {
+        Block[] b = turntable(); // ray 2, at 90 degrees to C, has nothing at 270
+        lineUp("IT12", "IT10", "IT11", "IT12");
+        SimulatedLayout layout = new SimulatedLayout(true);
+        InMemorySpeedSource throttle = new InMemorySpeedSource();
+        layout.addSpeedSource(throttle);
+        DccLocoAddress loco = new DccLocoAddress(3, false);
+        VirtualTrain t = VirtualTrain.builder("T")
+                .loco(SimulatedLoco.builder(loco).length(100).fullSpeed(126).build())
+                .length(100).build();
+        layout.place(t, b[2], b[3], 150.0); // facing the bumper, rear 50 mm from the pit
+        throttle.setSpeed(loco, 100, SpeedStepMode.NMRA_DCC_128, false, layout.now());
+        layout.runFor(2.0); // back 200 mm: wholly on the deck, short of its far end
+        throttle.setSpeed(loco, 0, SpeedStepMode.NMRA_DCC_128, false, layout.now());
+        layout.runFor(0.5);
+        SimulationTruth.TrainTruth truth = Objects.requireNonNull(layout.getTruth().getTrain(t), "T placed");
+        assertEquals(List.of(b[3]), truth.getBlocks(), "wholly on the deck");
+        JUnitUtil.waitFor(() -> sensorOf(b[3]).getKnownState() == Sensor.ACTIVE, "the deck shows occupied");
+        JUnitUtil.waitFor(() -> sensorOf(b[2]).getKnownState() == Sensor.INACTIVE, "the ray shows clear");
+        layout.dispose();
+    }
+
+    @Test
+    public void testTurningTheDeckUnderATrainPartlyOnItDerailsIt() {
+        Block[] b = turntable();
+        lineUp("IT10", "IT10", "IT11", "IT12");
+        SimulatedLayout layout = new SimulatedLayout(true);
+        InMemorySpeedSource throttle = new InMemorySpeedSource();
+        layout.addSpeedSource(throttle);
+        DccLocoAddress loco = new DccLocoAddress(3, false);
+        VirtualTrain t = VirtualTrain.builder("T")
+                .loco(SimulatedLoco.builder(loco).length(100).fullSpeed(126).build())
+                .length(100).build();
+        layout.place(t, b[0], null, 250.0);
+        throttle.setSpeed(loco, 100, SpeedStepMode.NMRA_DCC_128, true, layout.now());
+        layout.runFor(1.0); // front 50 mm onto the deck, rear still on ray 0
+        lineUp("IT12", "IT10", "IT11", "IT12");
+        layout.runFor(1.0);
+        SimulationTruth.TrainTruth truth = Objects.requireNonNull(layout.getTruth().getTrain(t), "T placed");
+        assertTrue(truth.isDerailed(), "the deck turned with the train half on it");
+        JUnitAppender.assertWarnMessage("Simulated train \"T\" has stopped: The way through \"D\" changed under the train.");
+        layout.dispose();
+    }
+
+    @Test
+    public void testTrainStopsAtThePitWhenTheTurntableIsNotLinedUp() {
+        Block[] b = turntable();
+        lineUp("IT12", "IT10", "IT11", "IT12");
+        SimulatedLayout layout = new SimulatedLayout(true);
+        InMemorySpeedSource throttle = new InMemorySpeedSource();
+        layout.addSpeedSource(throttle);
+        DccLocoAddress loco = new DccLocoAddress(3, false);
+        VirtualTrain t = VirtualTrain.builder("T")
+                .loco(SimulatedLoco.builder(loco).length(100).fullSpeed(126).build())
+                .length(100).build();
+        layout.place(t, b[0], null, 150.0);
+        throttle.setSpeed(loco, 100, SpeedStepMode.NMRA_DCC_128, true, layout.now());
+        layout.runFor(3.0);
+        JUnitAppender.assertWarnMessage(
+                "Simulated train \"T\" has stopped: \"TT1\" is not lined up with the track the train is on.");
+        SimulationTruth.TrainTruth truth = Objects.requireNonNull(layout.getTruth().getTrain(t), "T placed");
+        assertEquals(List.of(b[0]), truth.getBlocks(), "stopped at the edge of the pit");
+        assertEquals(300.0, truth.getFrontPositionMm(), 1e-6, "its front at the end of the ray");
+        layout.dispose();
+    }
+
+    @Test
+    public void testTraverserKeepsItsSides() {
+        // lane 0: slots 0 (Block S0) and 1 (S1) across the deck; lane 1: slots 2 (S2) and 3 (S3); deck in V
+        Block[] b = {block("S0", 300), block("S1", 300), block("S2", 300), block("S3", 300), block("V", 200)};
+        String[] turnouts = {turnout("IT20").getSystemName(), turnout("IT21").getSystemName()};
+        LayoutTraverser tv = ThreadingUtil.runOnGUIwithReturn(() -> {
+            LayoutTraverser c = new LayoutTraverser("TV1", le);
+            c.setLayoutBlockByName(userName(b[4]));
+            le.addLayoutTrack(c, new LayoutTraverserView(c, at(), le));
+            c.addSlotPair();
+            c.addSlotPair();
+            c.setTurnoutControlled(true);
+            // set Closed: a slot lines up when its turnout is thrown, whatever this setting
+            c.setSlotTurnout(0, turnouts[0], Turnout.CLOSED);
+            c.setSlotTurnout(2, turnouts[1], Turnout.CLOSED);
+            return c;
+        });
+        HitPointType[] slots = {HitPointType.TRAVERSER_SLOT_0, HitPointType.TRAVERSER_SLOT_1,
+            HitPointType.TRAVERSER_SLOT_2, HitPointType.TRAVERSER_SLOT_3};
+        for (int i = 0; i < 4; i++) {
+            TrackSegment s = segment(point(PositionablePoint.PointType.END_BUMPER), HitPointType.POS_POINT, tv,
+                    slots[i], b[i]);
+            int index = i;
+            ThreadingUtil.runOnGUI(() -> tv.setSlotConnect(s, index));
+        }
+        turnout("IT21").setCommandedState(Turnout.CLOSED);
+        turnout("IT20").setCommandedState(Turnout.THROWN);
+        copy();
+
+        LayoutEntry onto = (LayoutEntry) next(models.entryInto(b[0], null).follow());
+        Passage across = onto.follow();
+        assertEquals(b[1], next(across).getBlock(), "lane 0: from slot 0 across to slot 1");
+        assertEquals(Passage.Stop.BLOCKED, next(models.entryInto(b[2], null).follow()).follow().stop,
+                "not lined up with lane 1");
+
+        lineUp("IT21", "IT20", "IT21");
+        Passage moved = onto.aboard().follow();
+        assertEquals(b[3], next(moved).getBlock(), "moved to lane 1: off by slot 3, on the far side still");
+        assertEquals(b[2], Objects.requireNonNull(moved.entry.reverse(), "slot 2 behind it").getBlock());
     }
 
     @BeforeEach

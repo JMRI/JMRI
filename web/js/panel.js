@@ -1607,10 +1607,10 @@ function $handleClick(e) {
                 }
                 break;
             case "PlaySoundGlobally":
-                if ($widget['state'] == 16) {           // Sound is stopped
-                    jmri.setAudio($widget.systemName, "Play");
-                } else if ($widget['state'] == 17) {    // Sound is playing
+                if ($widget['state'] == 17) {           // Sound is playing
                     jmri.setAudio($widget.systemName, "Stop");
+                } else {                                // Sound is stopped or hasn't played yet
+                    jmri.setAudio($widget.systemName, "Play");
                 }
                 break;
         }
@@ -3276,6 +3276,15 @@ function $drawTurnout($widget) {
             $gCtx.putImageData($widget.unknownSnippet, $widget.xcen * 1 - halfsize, $widget.ycen * 1 - halfsize);
         }
     }
+    
+    if ($widget.showinconsistent == "yes") {
+        halfsize = $gPanel.turnoutcirclesize * SIZE // circle size is radius, so this is half the copied/restored area
+        if (! isDefined($widget.unknownSnippet)) {  // first pass through, we capture the base image
+            $widget.unknownSnippet = $gCtx.getImageData($widget.xcen * 1 - halfsize, $widget.ycen * 1 - halfsize, halfsize * 2, halfsize * 2);
+        } else {
+            $gCtx.putImageData($widget.unknownSnippet, $widget.xcen * 1 - halfsize, $widget.ycen * 1 - halfsize);
+        }
+    }
 
     //set colors and widths based on connected segments and blocks
     var $colorA = $getLegColor($gWidgets[$widget.connectaname], $widget.blockname);
@@ -3471,6 +3480,14 @@ function $drawTurnout($widget) {
         // and the text as the background color, assuming that this will have contrast
         $fillCircle($widget.xcen * 1, $widget.ycen * 1, $gPanel.turnoutcirclesize * SIZE, $colorA);
         $drawText($widget.xcen * 1, $widget.ycen * 1, "?", $eraseColor, $gPanel.turnoutcirclesize * SIZE * 2); // * 2 because circle size is radius
+    }
+    
+    if (($widget.showinconsistent == "yes") && ($widget.state == INCONSISTENT)) {
+        // draw the inconsistent indicator
+        // colors are hard to manipulate in JS, so we draw the circle as the track color
+        // and the text as the background color, assuming that this will have contrast
+        $fillCircle($widget.xcen * 1, $widget.ycen * 1, $gPanel.turnoutcirclesize * SIZE, $colorA);
+        $drawText($widget.xcen * 1, $widget.ycen * 1, "X", $eraseColor, $gPanel.turnoutcirclesize * SIZE * 2); // * 2 because circle size is radius
     }
 
 }   // function $drawTurnout($widget)

@@ -35,7 +35,11 @@ public class JsonPanelHttpService extends JsonHttpService {
     public JsonNode doSchema(@Nonnull String type, boolean server, @Nonnull JsonRequest request) 
             throws JsonException {
         if (JsonPanelServiceFactory.PANEL_DISPLAY_OPTIONS.equals(type)) {
-            return mapper.createObjectNode();
+            return doSchema(type,
+                    server,
+                    "jmri/server/json/panel/panelDisplayOptions-server.json",
+                    "jmri/server/json/panel/panelDisplayOptions-client.json",
+                    request.id);
         } else {
             throw new JsonException(HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
                 Bundle.getMessage(request.locale, JsonException.ERROR_UNKNOWN_TYPE, type), request.id);
