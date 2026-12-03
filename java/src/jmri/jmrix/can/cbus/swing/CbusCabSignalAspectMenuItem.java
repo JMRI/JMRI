@@ -14,6 +14,7 @@ import jmri.jmrix.can.cbus.CbusPreferences;
  * Changing it sends the connection's cab signals again.
  *
  * @author Keith Bruce Copyright (C) 2026
+ * @since 5.19.2
  */
 public class CbusCabSignalAspectMenuItem extends JCheckBoxMenuItem {
 

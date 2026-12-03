@@ -46,6 +46,7 @@ public class CbusCabSignalManager extends AbstractCabSignalManager {
      * Send every cab signal's aspect again, as when a setting that changes what
      * is sent has been changed. Cab signals that are not active, or are paused,
      * send nothing.
+     * @since 5.19.2
      */
     public void resendCabSignals() {
         for (CabSignal cabSignal : getCabSignalArray()) {

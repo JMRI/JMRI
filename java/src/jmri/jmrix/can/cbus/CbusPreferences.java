@@ -126,6 +126,7 @@ public class CbusPreferences extends PreferencesBean {
      *
      * @param connectionPrefix the connection's system prefix
      * @return true if switched on for the connection
+     * @since 5.19.2
      */
     public boolean getCabSignalAspectFromSpeed(String connectionPrefix) {
         return ProfileUtils.getPreferences(this.getProfile(), this.getClass(), true)
@@ -139,6 +140,7 @@ public class CbusPreferences extends PreferencesBean {
      *
      * @param connectionPrefix the connection's system prefix
      * @param newVal true to switch on for the connection
+     * @since 5.19.2
      */
     public void setCabSignalAspectFromSpeed(String connectionPrefix, boolean newVal) {
         Preferences sharedPreferences = ProfileUtils.getPreferences(this.getProfile(), this.getClass(), true);
