@@ -8,15 +8,15 @@
     <modifier>plus</modifier>
   </jmriversion>
   <timeProviders class="jmri.jmrix.internal.configurexml.InternalTimeProviderManagerXml">
-    <InternalDateTime class="jmri.time.implementation.configurexml.InternalDateTimeXml">
+    <InternalTimeProvider class="jmri.time.implementation.configurexml.InternalTimeProviderXml">
       <systemName>IUInternalTimeProvider</systemName>
       <isRunning>no</isRunning>
       <rate>3.27</rate>
       <zonedDateTime>2021-12-02T00:00Z[Etc/GMT]</zonedDateTime>
-    </InternalDateTime>
-    <InternalDateTime class="jmri.time.implementation.configurexml.SystemDateTimeXml">
+    </InternalTimeProvider>
+    <InternalTimeProvider class="jmri.time.implementation.configurexml.SystemDateTimeXml">
       <systemName>IUSystemClock</systemName>
-    </InternalDateTime>
+    </InternalTimeProvider>
   </timeProviders>
   <sensors class="jmri.jmrix.internal.configurexml.InternalSensorManagerXml">
     <defaultInitialState>unknown</defaultInitialState>

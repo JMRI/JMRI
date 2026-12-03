@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import jmri.InstanceManager;
-import jmri.time.implementation.InternalDateTime;
+import jmri.time.implementation.InternalTimeProvider;
 import jmri.util.JUnitUtil;
 
 import org.junit.jupiter.api.*;
@@ -76,7 +76,7 @@ public class CurrentTimeProviderHandlerTest {
 
     @Test
     public void testTimeProviderThatCantBeCurrentIsRefused() {
-        InternalDateTime follower = new InternalDateTime("IZTESTFOLLOWER") {
+        InternalTimeProvider follower = new InternalTimeProvider("IZTESTFOLLOWER") {
             @Override
             public boolean canBeCurrent() {
                 return false;

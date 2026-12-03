@@ -25,13 +25,13 @@
             "
         >
 
-    <xs:complexType name="TimeProvider_InternalDateTimeType">
+    <xs:complexType name="TimeProvider_InternalTimeProviderType">
       <xs:annotation>
         <xs:documentation>
-          Define the XML stucture for storing the contents of a InternalDateTime class.
+          Define the XML stucture for storing the contents of a InternalTimeProvider class.
         </xs:documentation>
         <xs:appinfo>
-            <jmri:usingclass configurexml="true">jmri.time.implementation.configurexml.InternalDateTimeXml</jmri:usingclass>
+            <jmri:usingclass configurexml="true">jmri.time.implementation.configurexml.InternalTimeProviderXml</jmri:usingclass>
         </xs:appinfo>
       </xs:annotation>
         

@@ -7,7 +7,7 @@ import javax.annotation.Nonnull;
 import jmri.*;
 import jmri.time.CurrentTimeProviderHandler;
 import jmri.time.TimeProviderManager;
-import jmri.time.implementation.InternalDateTime;
+import jmri.time.implementation.InternalTimeProvider;
 import jmri.time.implementation.SystemDateTime;
 
 /**
@@ -23,7 +23,7 @@ public class ProxyTimeProviderManager extends AbstractProxyManager<TimeProvider>
 
     @Override
     public void initialize() {
-        InternalDateTime internalTimeProvider = new InternalDateTime(makeSystemName("InternalTimeProvider")).init();
+        InternalTimeProvider internalTimeProvider = new InternalTimeProvider(makeSystemName("InternalTimeProvider")).init();
         // a new fast clock runs, as SimpleTimebase does; a panel file's isRunning is applied after this
         internalTimeProvider.start();
         register(internalTimeProvider);

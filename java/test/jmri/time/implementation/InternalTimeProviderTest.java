@@ -17,13 +17,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Tests for InternalDateTime class.
+ * Tests for InternalTimeProvider class.
  *
  * @author Bob Jacobsen (c) 2025
  **/
-public class InternalDateTimeTest {
+public class InternalTimeProviderTest {
 
-    InternalDateTime idt;
+    InternalTimeProvider idt;
     ZonedDateTime time;
 
     @Test
@@ -51,7 +51,7 @@ public class InternalDateTimeTest {
 
     @Test
     public void testFirstStartKeepsTimeSetBefore() {
-        InternalDateTime clock = new InternalDateTime("IU2").init();
+        InternalTimeProvider clock = new InternalTimeProvider("IU2").init();
         ZonedDateTime sixAm = ZonedDateTime.of(1957, 6, 14, 6, 0, 0, 0, ZoneId.systemDefault());
         clock.setDateTime(sixAm);
         clock.start();
@@ -63,7 +63,7 @@ public class InternalDateTimeTest {
     @Test
     public void testTickExactlyOneMinuteLaterFiresMinutes() {
         long[] fakeNow = {1_000_000L};
-        InternalDateTime clock = new InternalDateTime("IU2") {
+        InternalTimeProvider clock = new InternalTimeProvider("IU2") {
             @Override
             long now() {
                 return fakeNow[0];
@@ -99,7 +99,7 @@ public class InternalDateTimeTest {
     @Test
     public void testSetRateOnRateObjectDoesNotJump() {
         long[] fakeNow = {1_000_000L};
-        InternalDateTime clock = new InternalDateTime("IU2") {
+        InternalTimeProvider clock = new InternalTimeProvider("IU2") {
             @Override
             long now() {
                 return fakeNow[0];
@@ -134,7 +134,7 @@ public class InternalDateTimeTest {
         JUnitUtil.initDefaultUserMessagePreferences();
         JUnitUtil.initTimeProviderManager();
 
-        idt = new InternalDateTime("IU1");
+        idt = new InternalTimeProvider("IU1");
         idt.init();
         idt.lockFromRunning();
         time = idt.getTime();

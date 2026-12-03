@@ -21,7 +21,7 @@ public class SystemDateTimeXml extends jmri.managers.configurexml.AbstractNamedB
     public Element store(Object o) {
         SystemDateTime p = (SystemDateTime) o;
 
-        Element element = new Element("InternalDateTime");
+        Element element = new Element("InternalTimeProvider");
         element.setAttribute("class", this.getClass().getName());
         element.addContent(new Element("systemName").addContent(p.getSystemName()));
 
