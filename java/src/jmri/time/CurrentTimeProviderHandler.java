@@ -4,6 +4,8 @@ import java.beans.PropertyChangeListener;
 
 import javax.annotation.Nonnull;
 
+import jmri.InvokeOnGuiThread;
+
 /**
  * Handle the current time provider in JMRI.
  *
@@ -35,6 +37,7 @@ public interface CurrentTimeProviderHandler {
      * @throws IllegalStateException if the time provider can't be the current
      *         time provider, see {@link TimeProvider#canBeCurrent()}
      */
+    @InvokeOnGuiThread
     void setCurrentTimeProvider(@Nonnull TimeProvider timeProvider);
 
     /**
