@@ -16,6 +16,7 @@ import javax.annotation.CheckForNull;
  * of other brands, are taken to follow the standard.
  *
  * @author Keith Bruce Copyright (C) 2026
+ * @since 5.19.2
  */
 public final class DecoderMomentumUnits {
 

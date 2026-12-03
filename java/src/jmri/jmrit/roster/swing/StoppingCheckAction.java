@@ -20,6 +20,7 @@ import jmri.util.swing.JmriPanel;
  * it automatically. It only reads the roster entry.
  *
  * @author Keith Bruce Copyright (C) 2026
+ * @since 5.19.2
  */
 public class StoppingCheckAction extends JmriAbstractAction {
 

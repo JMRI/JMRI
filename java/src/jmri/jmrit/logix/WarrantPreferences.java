@@ -461,6 +461,7 @@ public class WarrantPreferences extends AbstractPreferencesManager {
      *
      * @return true to use the maker's units; false, the default, for NMRA
      *         S-9.2.2's units for every decoder
+     * @since 5.19.2
      */
     public boolean getMomentumByDecoder() {
         return _momentumByDecoder;
@@ -471,6 +472,7 @@ public class WarrantPreferences extends AbstractPreferencesManager {
      * maker's units.
      *
      * @param set true to use the maker's units, false for NMRA S-9.2.2's
+     * @since 5.19.2
      */
     public void setMomentumByDecoder(boolean set) {
         _momentumByDecoder = set;

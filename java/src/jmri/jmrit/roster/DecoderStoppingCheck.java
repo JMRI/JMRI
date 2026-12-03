@@ -29,6 +29,7 @@ import org.jdom2.JDOMException;
  * that means something else on another decoder is not misread.
  *
  * @author Keith Bruce Copyright (C) 2026
+ * @since 5.19.2
  */
 public final class DecoderStoppingCheck {
 

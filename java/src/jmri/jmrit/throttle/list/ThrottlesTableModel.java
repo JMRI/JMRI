@@ -111,6 +111,7 @@ public class ThrottlesTableModel extends AbstractTableModel implements java.bean
      * the whole table. If no controller uses it, the whole table is redrawn.
      *
      * @param throttle the throttle that changed
+     * @since 5.19.2
      */
     public void fireThrottleChanged(Throttle throttle) {
         boolean found = false;

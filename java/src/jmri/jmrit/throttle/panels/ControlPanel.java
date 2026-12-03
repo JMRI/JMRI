@@ -1298,7 +1298,11 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
      */
     private float momentumDecelSeconds = 0.0f;
 
-    /** The longest momentum offered, in seconds. */
+    /**
+     * The longest momentum offered, in seconds.
+     *
+     * @since 5.19.2
+     */
     public static final float MOMENTUM_MAX_SECONDS = 120.0f;
 
     /** How often momentum sends the next speed, in milliseconds. */
@@ -1327,6 +1331,7 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
      *
      * @param accelSeconds seconds from stop to full speed, 0 for none
      * @param decelSeconds seconds from full speed to stop, 0 for none
+     * @since 5.19.2
      */
     public void setMomentum(float accelSeconds, float decelSeconds) {
         momentumAccelSeconds = Math.max(0.0f, Math.min(MOMENTUM_MAX_SECONDS, accelSeconds));
@@ -1343,6 +1348,7 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
 
     /**
      * @return seconds from stop to full speed; 0 for no momentum
+     * @since 5.19.2
      */
     public float getMomentumAccel() {
         return momentumAccelSeconds;
@@ -1350,6 +1356,7 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
 
     /**
      * @return seconds from full speed to stop; 0 for no momentum
+     * @since 5.19.2
      */
     public float getMomentumDecel() {
         return momentumDecelSeconds;
