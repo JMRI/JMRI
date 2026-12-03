@@ -14,9 +14,9 @@
       <rate>1.0</rate>
       <zonedDateTime>2021-12-02T00:00Z[Etc/GMT]</zonedDateTime>
     </InternalTimeProvider>
-    <InternalTimeProvider class="jmri.time.implementation.configurexml.SystemDateTimeXml">
+    <ComputerTimeProvider class="jmri.time.implementation.configurexml.ComputerTimeProviderXml">
       <systemName>IUSystemClock</systemName>
-    </InternalTimeProvider>
+    </ComputerTimeProvider>
   </timeProviders>
   <sensors class="jmri.jmrix.internal.configurexml.InternalSensorManagerXml">
     <defaultInitialState>inactive</defaultInitialState>

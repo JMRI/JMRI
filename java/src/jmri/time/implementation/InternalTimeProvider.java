@@ -116,7 +116,7 @@ public class InternalTimeProvider extends AbstractTimeProvider
     }
 
     /**
-     * Creates an instance of SystemDateTime.
+     * Creates an instance of ComputerTimeProvider.
      * the caller must call {@link #init()} afterwards.
      * @param systemName the system name
      */
@@ -126,7 +126,7 @@ public class InternalTimeProvider extends AbstractTimeProvider
     }
 
     /**
-     * Creates an instance of SystemDateTime.
+     * Creates an instance of ComputerTimeProvider.
      * the caller must call {@link #init()} afterwards.
      * @param systemName  the system name
      * @param userName    the user name

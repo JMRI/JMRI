@@ -12,14 +12,14 @@ import org.junit.jupiter.api.*;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Tests for SystemDateTime class.
+ * Tests for ComputerTimeProvider class.
  */
-public class SystemDateTimeTest {
+public class ComputerTimeProviderTest {
 
     @Test
     public void testTickExactlyOneMinuteLaterFiresMinutes() {
         ZonedDateTime[] fakeNow = {ZonedDateTime.of(2026, 11, 26, 10, 15, 30, 0, ZoneOffset.UTC)};
-        SystemDateTime clock = new SystemDateTime("IU3") {
+        ComputerTimeProvider clock = new ComputerTimeProvider("IU3") {
             @Override
             ZonedDateTime now() {
                 return fakeNow[0];

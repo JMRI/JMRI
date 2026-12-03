@@ -23,9 +23,9 @@ This file is created by jmri.jmrit.logixng.actions.WebRequestTest
       <rate>1.0</rate>
       <zonedDateTime>1970-01-01T00:00Z[UTC]</zonedDateTime>
     </InternalTimeProvider>
-    <InternalTimeProvider class="jmri.time.implementation.configurexml.SystemDateTimeXml">
+    <ComputerTimeProvider class="jmri.time.implementation.configurexml.ComputerTimeProviderXml">
       <systemName>IUSystemClock</systemName>
-    </InternalTimeProvider>
+    </ComputerTimeProvider>
   </timeProviders>
   <sensors class="jmri.jmrix.internal.configurexml.InternalSensorManagerXml">
     <defaultInitialState>unknown</defaultInitialState>
