@@ -1,21 +1,32 @@
 /**
- * Interfaces that can be implemented outside the JMRI.jar file to implement new
- * behavior in JMRI.
- *
- * Implementing classes need to be included in the containing JAR's
- * META-INF.services directory per the Java Service Provider Interface (SPI)
- * standards.
- *
- * The {@link jmri.spi.JmriServiceProviderInterface} interface serves to
- * identify the semantics of being a JMRI-specific SPI.
- *
- * Within the JMRI code, it is possible to use
- * {@code @org.openide.util.lookup.ServiceProvider(service = INTERFACE)} just
- * before the class declaration to have the class automatically included in the
- * JAR's META-INF.services directory, where INTERFACE is the interface to be
- * implemented.
- *
- * @see java.util.ServiceLoader
+ * Clocks, and choosing which one JMRI follows.
+ * <p>
+ * A clock is a {@link jmri.time.TimeProvider}. Fast clocks and real-time clocks
+ * are the same kind of object. JMRI creates two: an internal fast clock and a
+ * clock that shows the computer's time.
+ * <p>
+ * Every clock has a time, a rate, and is either running or stopped. A clock that
+ * lets you change one of these implements an interface for it:
+ * <ul>
+ * <li>{@link jmri.time.TimeSetter} on the clock, for the time
+ * <li>{@link jmri.time.RateSetter} on the {@link jmri.time.Rate} object from
+ * {@link jmri.time.TimeProvider#getRate()}, for the rate
+ * <li>{@link jmri.time.RunSetter} on the clock, to start and stop it
+ * </ul>
+ * The interface says what the clock can ever do. Its {@code canSet...()} method
+ * says whether it can do it right now. Check both before making a change.
+ * <p>
+ * The {@link jmri.time.TimeProviderManager} keeps all the clocks. Its
+ * {@link jmri.time.CurrentTimeProviderHandler} picks the current one, and any
+ * clock can be picked if {@link jmri.time.TimeProvider#canBeCurrent()} says so.
+ * Listen to the handler, not the clock, to hear from whichever clock is current.
+ * <p>
+ * Code that uses {@link jmri.Timebase} doesn't need to know about any of this.
+ * {@link jmri.time.implementation.DefaultTimebase} passes its calls on to the
+ * current clock.
+ * <p>
+ * Use clocks on the GUI thread; see
+ * <a href="https://www.jmri.org/help/en/html/doc/Technical/Threads.shtml">JMRI threading</a>.
  */
 // include empty DefaultAnnotation to avoid excessive recompilation
 @edu.umd.cs.findbugs.annotations.DefaultAnnotation(value={})
