@@ -4,13 +4,18 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 import jmri.Block;
+import jmri.ConfigureManager;
 import jmri.InstanceManager;
 import jmri.Section;
 import jmri.SectionManager;
 import jmri.Transit;
+import jmri.jmrit.XmlFile;
 import jmri.jmrit.display.layoutEditor.LayoutEditor;
 import jmri.managers.configurexml.DefaultSectionManagerXml;
 import jmri.util.JUnitUtil;
@@ -18,6 +23,7 @@ import jmri.util.junit.annotations.DisabledIfHeadless;
 
 import org.jdom2.Element;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Tests for {@link SectionTrainTypes} and Dispatcher's use of it.
@@ -53,6 +59,26 @@ public class SectionTrainTypesTest {
         assertNotNull(e);
         String xml = new org.jdom2.output.XMLOutputter().outputString(e);
         assertTrue(xml.contains(SectionTrainTypes.PROPERTY), xml);
+    }
+
+    @Test
+    public void testSavedFileIsValid(@TempDir File dir) throws Exception {
+        // a Section with Blocks and a train type it is not for, stored in a panel file, must pass the schema
+        SectionTrainTypes.setNotFor(section, Set.of(ActiveTrain.LOCAL_FREIGHT, ActiveTrain.EXPRESS_FREIGHT));
+        JUnitUtil.initConfigureManager();
+        ConfigureManager cm = InstanceManager.getDefault(ConfigureManager.class);
+        cm.registerConfig(InstanceManager.getDefault(SectionManager.class), jmri.Manager.SECTIONS);
+        File file = new File(dir, "notfor.xml");
+        assertTrue(cm.storeConfig(file));
+        XmlFile xf = new XmlFile() {
+        };
+        xf.setValidate(XmlFile.Validate.CheckDtdThenSchema);
+        Element section = xf.rootFromFile(file).getChild("sections").getChild("section");
+        List<String> order = new ArrayList<>();
+        for (Element child : section.getChildren()) {
+            order.add(child.getName());
+        }
+        assertEquals("properties", order.get(order.size() - 1), "properties after the Block entries: " + order);
     }
 
     @Test
