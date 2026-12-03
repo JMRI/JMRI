@@ -65,6 +65,10 @@ public final class SectionTrainTypes {
     }
 
     /**
+     * The train types a Section is not for. Only the types in the Section's
+     * Add/Edit window count: a train with no type ({@link ActiveTrain#NONE})
+     * is never barred.
+     *
      * @param s a Section
      * @return the train types it is not for; empty if it is for all
      */
@@ -77,12 +81,24 @@ public final class SectionTrainTypes {
         }
         for (String part : value.toString().split(",")) {
             try {
-                types.add(Integer.valueOf(part.trim()));
+                int type = Integer.parseInt(part.trim());
+                if (isType(type)) {
+                    types.add(type);
+                }
             } catch (NumberFormatException e) {
                 // not a type: ignore it
             }
         }
         return types;
+    }
+
+    private static boolean isType(int type) {
+        for (int t : TYPES) {
+            if (t == type) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

@@ -136,8 +136,9 @@
           passenger-only loop. Dispatcher does not allocate the Section to an Active Train of a
           checked type. Where the Section has alternates in the train's Transit, the train is routed
           through one that is for it. Where there is none, with Auto Allocate the train waits; with
-          manual allocation the dispatcher is told why. Leave them all unchecked, the default, and
-          the Section is for every train, as before.</p>
+          manual allocation the dispatcher is told why. An Active Train whose type is &lt;none&gt;
+          is not affected: Not for applies only to trains given one of these types. Leave them all
+          unchecked, the default, and the Section is for every train, as before.</p>
         </li>
 
         <li>

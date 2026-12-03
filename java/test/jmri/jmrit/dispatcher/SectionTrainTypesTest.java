@@ -191,6 +191,20 @@ public class SectionTrainTypesTest {
     }
 
     @Test
+    public void testNoTypeIsNeverBarred() {
+        // a train with no type is not affected, even by a stored value naming type 0 (none)
+        ActiveTrain untyped = mock(ActiveTrain.class);
+        when(untyped.getTrainType()).thenReturn(ActiveTrain.NONE);
+        section.setProperty(SectionTrainTypes.PROPERTY, "0,1,2,3,4,5,6,7,99");
+        assertEquals(Set.of(1, 2, 3, 4, 5, 6, 7), SectionTrainTypes.getNotFor(section));
+        assertFalse(SectionTrainTypes.isClosedTo(section, untyped));
+        // and a real train set to <none> in the Activate New Train window is such a train
+        ActiveTrain none = new ActiveTrain(new jmri.implementation.DefaultTransit("TN"), "None", ActiveTrain.USER);
+        none.setTrainType(ActiveTrain.getNoTrainTypeText());
+        assertFalse(SectionTrainTypes.isClosedTo(section, none), "Local Freight barred, <none> not");
+    }
+
+    @Test
     public void testOpenTo() {
         Section other = InstanceManager.getDefault(SectionManager.class).createNewSection("Other");
         ActiveTrain freight = mock(ActiveTrain.class);

@@ -828,12 +828,26 @@ public class ActiveTrain implements PropertyChangeProvider {
     }
 
     /**
+     * The name shown for a train with no type, {@link #NONE}, as offered in the
+     * Activate New Train window.
+     *
+     * @return "&lt;none&gt;", localized
+     * @since 5.19.2
+     */
+    public static String getNoTrainTypeText() {
+        return "<" + Bundle.getMessage("None").toLowerCase() + ">"; // <none>
+    }
+
+    /**
      * set train type using localized string name as stored
      *
-     * @param sType  name, such as "LOCAL_PASSENGER"
+     * @param sType  name, such as "LOCAL_PASSENGER", or {@link #getNoTrainTypeText()}
+     *               for no type
      */
     public void setTrainType(String sType) {
-        if (sType.equals(Bundle.getMessage("LOCAL_FREIGHT"))) {
+        if (sType.equals(getNoTrainTypeText())) {
+            setTrainType(NONE);
+        } else if (sType.equals(Bundle.getMessage("LOCAL_FREIGHT"))) {
             setTrainType(LOCAL_FREIGHT);
         } else if (sType.equals(Bundle.getMessage("LOCAL_PASSENGER"))) {
             setTrainType(LOCAL_PASSENGER);

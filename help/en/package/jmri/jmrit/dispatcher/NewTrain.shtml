@@ -306,6 +306,11 @@
           <p>Select a <strong>Train Type</strong> from the <strong>Train Type:</strong> popup menu.
           The selected train type is displayed in the Dispatcher window to aid in allocation
           decisions.</p>
+
+          <p><span class="since">since 5.19.2</span>Dispatcher does not allocate a Section to the
+          train if the Section is marked <a href="../beantable/SectionAddEdit.shtml#notfor">Not
+          for</a> its type. A train whose type is &lt;none&gt; has no type, so Not for does not
+          apply to it.</p>
         </li>
 
         <li>
