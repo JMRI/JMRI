@@ -365,6 +365,16 @@ public class TrainRecordWatcherTest {
         return r;
     }
 
+    /** Whether a train was moving, with the stopping time unless changed. */
+    private static Boolean isMoving(TrainRecord r, long timeNanos) {
+        return TrainRecordWatcher.isMoving(r, timeNanos, TrainRecordWatcher.STOPPED_AFTER_SECONDS);
+    }
+
+    /** When a train told to stop has stopped, with the stopping time unless changed. */
+    private static double stoppedAfterSeconds(TrainRecord r) {
+        return TrainRecordWatcher.stoppedAfterSeconds(r, TrainRecordWatcher.STOPPED_AFTER_SECONDS);
+    }
+
     @Test
     public void testOnlyTheMovingTrainEntered() {
         // two trains side by side in a passing place, both next to B: one was told to move, the other stopped long ago
@@ -379,6 +389,33 @@ public class TrainRecordWatcherTest {
         assertEquals(TrainRecord.Reason.Rule.SETTLED_BY_MOVEMENT, moving.getReason(b[1]).getRule());
         assertEquals(List.of(b[2]), standing.getBlocks(), "the standing one is where it was");
         assertEquals(Confidence.CONFIRMED, standing.getConfidence(), "and not in doubt");
+    }
+
+    @Test
+    public void testStoppingTimeFromPreferences() {
+        // as above, but the standing train's 60 seconds are not enough when Preferences ask for 90
+        TrainTrackingPreferences preferences = new TrainTrackingPreferences();
+        preferences.setStoppingTime(90);
+        InstanceManager.setDefault(TrainTrackingPreferences.class, preferences);
+        Block[] b = line("A", "B", "C");
+        TrainRecord moving = train("Moving", 3, 0.4f, nanos);
+        TrainRecord standing = train("Standing", 4, 0f, nanos - 60_000_000_000L);
+        place(moving, true, b[0]);
+        place(standing, true, b[2]);
+        occupy(b[1]);
+        assertEquals(Confidence.AMBIGUOUS, moving.getConfidence(), "the other may not have stopped yet");
+        assertEquals(Confidence.AMBIGUOUS, standing.getConfidence());
+    }
+
+    @Test
+    public void testStoppingTimeGiven() {
+        TrainRecord r = train("T1", 3, 0f, 1_000_000_000L);
+        assertEquals(12.0, TrainRecordWatcher.stoppedAfterSeconds(r, 12.0), 1e-9, "no deceleration stored");
+        assertEquals(null, TrainRecordWatcher.isMoving(r, 12_000_000_000L, 12.0), "11 s: may still roll");
+        assertEquals(Boolean.FALSE, TrainRecordWatcher.isMoving(r, 14_000_000_000L, 12.0), "13 s: stopped");
+        DecoderMomentum.setForTesting(Objects.requireNonNull(r.getFirstRosterEntry()), 2.688); // CV4 = 3
+        assertEquals(2.688 + TrainRecordWatcher.STOPPED_AFTER_MOMENTUM_MARGIN_SECONDS,
+                TrainRecordWatcher.stoppedAfterSeconds(r, 12.0), 1e-9, "its own deceleration wins");
     }
 
     @Test
@@ -618,26 +655,26 @@ public class TrainRecordWatcherTest {
     public void testIsMovingAfterARelease() {
         TrainRecord r = train("T1", 3, 0f, 1_000_000_000L);
         released(r, 2_000_000_000L, true);
-        assertEquals(Boolean.FALSE, TrainRecordWatcher.isMoving(r, 40_000_000_000L), "still stopped: nothing heard");
+        assertEquals(Boolean.FALSE, isMoving(r, 40_000_000_000L), "still stopped: nothing heard");
         TrainRecord moving = train("T2", 4, 0.5f, 1_000_000_000L);
         released(moving, 2_000_000_000L, true);
-        assertEquals(Boolean.TRUE, TrainRecordWatcher.isMoving(moving, 40_000_000_000L), "still at its speed");
+        assertEquals(Boolean.TRUE, isMoving(moving, 40_000_000_000L), "still at its speed");
         TrainRecord unheard = train("T3", 5, 0f, 1_000_000_000L);
         released(unheard, 2_000_000_000L, false);
-        assertEquals(null, TrainRecordWatcher.isMoving(unheard, 40_000_000_000L), "a cab JMRI doesn't hear may have it");
+        assertEquals(null, isMoving(unheard, 40_000_000_000L), "a cab JMRI doesn't hear may have it");
     }
 
     @Test
     public void testStoppedOnceItsDecoderMomentumWouldHaveStoppedIt() {
         TrainRecord r = train("T1", 3, 0f, 1_000_000_000L);
-        assertEquals(TrainRecordWatcher.STOPPED_AFTER_SECONDS, TrainRecordWatcher.stoppedAfterSeconds(r),
+        assertEquals(TrainRecordWatcher.STOPPED_AFTER_SECONDS, stoppedAfterSeconds(r),
                 "no deceleration stored");
-        assertEquals(null, TrainRecordWatcher.isMoving(r, 6_000_000_000L), "stopped 5 s before: may still roll");
+        assertEquals(null, isMoving(r, 6_000_000_000L), "stopped 5 s before: may still roll");
         DecoderMomentum.setForTesting(Objects.requireNonNull(r.getFirstRosterEntry()), 2.688); // CV4 = 3
         assertEquals(2.688 + TrainRecordWatcher.STOPPED_AFTER_MOMENTUM_MARGIN_SECONDS,
-                TrainRecordWatcher.stoppedAfterSeconds(r), 1e-9);
-        assertEquals(null, TrainRecordWatcher.isMoving(r, 4_000_000_000L), "3 s: not yet past its momentum");
-        assertEquals(Boolean.FALSE, TrainRecordWatcher.isMoving(r, 6_000_000_000L), "5 s: its decoder has stopped it");
+                stoppedAfterSeconds(r), 1e-9);
+        assertEquals(null, isMoving(r, 4_000_000_000L), "3 s: not yet past its momentum");
+        assertEquals(Boolean.FALSE, isMoving(r, 6_000_000_000L), "5 s: its decoder has stopped it");
     }
 
     @Test
@@ -649,11 +686,11 @@ public class TrainRecordWatcherTest {
         List<jmri.BasicRosterEntry> both = List.of(Objects.requireNonNull(r.getFirstRosterEntry()), second);
         ThreadingUtil.runOnLayout(() -> r.setRosterEntries(both));
         DecoderMomentum.setForTesting(both.get(0), 2.0);
-        assertEquals(TrainRecordWatcher.STOPPED_AFTER_SECONDS, TrainRecordWatcher.stoppedAfterSeconds(r),
+        assertEquals(TrainRecordWatcher.STOPPED_AFTER_SECONDS, stoppedAfterSeconds(r),
                 "one loco's deceleration not known");
         DecoderMomentum.setForTesting(second, 9.0);
         assertEquals(9.0 + TrainRecordWatcher.STOPPED_AFTER_MOMENTUM_MARGIN_SECONDS,
-                TrainRecordWatcher.stoppedAfterSeconds(r), 1e-9);
+                stoppedAfterSeconds(r), 1e-9);
     }
 
     @Test
@@ -943,12 +980,12 @@ public class TrainRecordWatcherTest {
     @Test
     public void testIsMovingAfterAnEmergencyStop() {
         TrainRecord r = train("T1", 3, -1f, 1_000_000_000L);
-        assertEquals(null, TrainRecordWatcher.isMoving(r, 2_000_000_000L), "1 s after an emergency stop: may still roll");
-        assertEquals(Boolean.FALSE, TrainRecordWatcher.isMoving(r,
+        assertEquals(null, isMoving(r, 2_000_000_000L), "1 s after an emergency stop: may still roll");
+        assertEquals(Boolean.FALSE, isMoving(r,
                 1_000_000_000L + (long) (TrainRecordWatcher.STOPPED_AFTER_EMERGENCY_SECONDS * 1e9)),
                 "stopped once the emergency stop time has passed, whatever its decoder's deceleration");
         assertEquals(TrainRecordWatcher.STOPPED_AFTER_SECONDS,
-                TrainRecordWatcher.stoppedAfterSeconds(manager.newRecord("No locos")), 1e-9,
+                stoppedAfterSeconds(manager.newRecord("No locos")), 1e-9,
                 "a train with no roster entries: the usual time");
     }
 
@@ -1042,11 +1079,11 @@ public class TrainRecordWatcherTest {
     @Test
     public void testIsMoving() {
         TrainRecord r = train("T1", 3, 0f, 1_000_000_000L);
-        assertEquals(null, TrainRecordWatcher.isMoving(r, 10_000_000_000L), "stopped 9 s before: may still roll");
-        assertEquals(Boolean.FALSE, TrainRecordWatcher.isMoving(r, 40_000_000_000L), "stopped 39 s before");
-        assertEquals(null, TrainRecordWatcher.isMoving(r, 500_000_000L), "no command before then");
+        assertEquals(null, isMoving(r, 10_000_000_000L), "stopped 9 s before: may still roll");
+        assertEquals(Boolean.FALSE, isMoving(r, 40_000_000_000L), "stopped 39 s before");
+        assertEquals(null, isMoving(r, 500_000_000L), "no command before then");
         TrainRecord none = train("T2", 4, null, 0);
-        assertEquals(null, TrainRecordWatcher.isMoving(none, 40_000_000_000L), "no commands at all");
+        assertEquals(null, isMoving(none, 40_000_000_000L), "no commands at all");
     }
 
     @Test

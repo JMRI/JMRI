@@ -22,6 +22,7 @@ import jmri.TrainRecord.Confidence;
 import jmri.TrainRecord.SpeedCommand;
 import jmri.TrainRecordManager;
 import jmri.beans.PropertyChangeSupport;
+import jmri.implementation.TrainTrackingPreferences;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.util.ThreadingUtil;
 
@@ -33,9 +34,9 @@ import jmri.util.ThreadingUtil;
  * <p>
  * It also checks, once a second while any train record is placed, whether a
  * train is overdue: not seen to reach the next Block when even a train
- * {@value #SLOWER_THAN_PROFILE} times slower than its speed profile would
- * have had its first detected wheel there for {@value #OVERDUE_SECONDS}
- * seconds. A profile is measured on one stretch of track, and trains are
+ * slower than its speed profile by the arrival allowance in Preferences
+ * ({@value #SLOWER_THAN_PROFILE} times unless changed) would have had its
+ * first detected wheel there for {@value #OVERDUE_SECONDS} seconds. A profile is measured on one stretch of track, and trains are
  * slower on grades and curves, with a load, or cold, so a train taking only a
  * little longer than its profile says is not overdue; and the detector sees
  * wheels, not buffers, so a train stopped with its front at the end of its
@@ -70,13 +71,13 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
 
     /**
      * How many times longer than its speed profile says a train may take to
-     * reach the end of its Block before it can be overdue: trains run slower
-     * than their profiles on grades and curves, with a load, or cold, and a
-     * Block's length may be entered a little short.
+     * reach the end of its Block before it can be overdue, unless changed in
+     * Preferences: see
+     * {@link TrainTrackingPreferences#DEFAULT_ARRIVAL_ALLOWANCE}.
      *
      * @since 5.19.2
      */
-    public static final double SLOWER_THAN_PROFILE = 1.5;
+    public static final double SLOWER_THAN_PROFILE = TrainTrackingPreferences.DEFAULT_ARRIVAL_ALLOWANCE;
 
     private final TrainRecordManager manager;
     private final List<Warning> warnings = new ArrayList<>();
@@ -243,9 +244,9 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
 
     /**
      * Report each placed train, its place confirmed and not identified by a
-     * Block's value, that even {@value #SLOWER_THAN_PROFILE} times slower than
-     * its slowest estimate would have reached the next Block, and has for
-     * {@value #OVERDUE_SECONDS} seconds.
+     * Block's value, that even slower than its slowest estimate by the
+     * arrival allowance in Preferences would have reached the next Block, and
+     * has for {@value #OVERDUE_SECONDS} seconds.
      * <p>
      * What is compared with the Block's length is where its first detected
      * wheel is, which is what the next Block's detector sees, not its front:
@@ -259,6 +260,8 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
      */
     @InvokeOnLayoutThread
     void checkOverdue(long nowNanos) {
+        double slower = InstanceManager.getOptionalDefault(TrainTrackingPreferences.class)
+                .map(TrainTrackingPreferences::getArrivalAllowance).orElse(SLOWER_THAN_PROFILE);
         for (TrainRecord r : manager.getRecords()) {
             Confidence c = r.getConfidence();
             if (!r.isPlaced() || c != Confidence.CONFIRMED || r.isIdentifiedByValue()) {
@@ -269,7 +272,7 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
             List<TrainRecord.TrailEntry> trail = r.getTrail();
             double length = e == null || trail.isEmpty() ? 0
                     : TrainPositionEstimator.lengthOn(e.getBlock(), trail.get(trail.size() - 1).getFrom());
-            if (e == null || length <= 0 || e.getUnlimitedMinMm() < SLOWER_THAN_PROFILE * length) {
+            if (e == null || length <= 0 || e.getUnlimitedMinMm() < slower * length) {
                 pastEndSince.remove(r);
                 continue;
             }

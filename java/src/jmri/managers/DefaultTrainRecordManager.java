@@ -22,6 +22,7 @@ import jmri.implementation.DefaultTrainRecord;
 import jmri.implementation.TrainRecordMakeupWatcher;
 import jmri.implementation.TrainRecordSpeedWatcher;
 import jmri.implementation.TrainRecordWatcher;
+import jmri.implementation.TrainTrackingPreferences;
 
 /**
  * The default {@link TrainRecordManager}, made by the
@@ -92,6 +93,13 @@ public class DefaultTrainRecordManager extends PropertyChangeSupport implements 
             @Override
             public boolean useFollowedValues() {
                 return isFollowedValuesUsed();
+            }
+
+            @Override
+            public double stoppedAfterSeconds() {
+                return InstanceManager.getOptionalDefault(TrainTrackingPreferences.class)
+                        .map(TrainTrackingPreferences::getStoppingTime)
+                        .orElse(TrainTrackingPreferences.DEFAULT_STOPPING_TIME);
             }
         });
         watcher.start();

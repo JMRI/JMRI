@@ -39,14 +39,16 @@ import jmri.util.ThreadingUtil;
  * when any debounce let it through.</li>
  * <li>When it is next to an end of several trains, and only one of them was
  * moving, its lead loco told to move while the others' were told to stop
- * long enough before (see {@link #isMoving}), that one has entered it.
+ * long enough before (see {@link #isMoving(TrainRecord, long, double)}), that
+ * one has entered it.
  * Otherwise each becomes {@link Confidence#AMBIGUOUS} until the Block's value
  * says which train it is, or one of them in a single Block leaves it while the
  * Block it could have entered still shows occupied: that one entered it. A
  * train with no speed command known, as one driven by a throttle JMRI doesn't
  * hear, is never ruled out this way. A train is taken to have stopped once its
  * decoders' deceleration, stored in its roster entries (CV4), would have
- * stopped it, or after {@link #STOPPED_AFTER_SECONDS} if that isn't known. A
+ * stopped it, or after the stopping time in Preferences if that isn't known
+ * ({@link Placer#stoppedAfterSeconds()}). A
  * released throttle leaves the loco as it was if every command to it after
  * the release would be heard ({@link jmri.LocoSpeedSource#hearsEveryCab}).
  * Failing that, of trains that are each stopped, heading away from the
@@ -149,6 +151,16 @@ public class TrainRecordWatcher {
          */
         default boolean useFollowedValues() {
             return false;
+        }
+
+        /**
+         * @return how long after a train is told to stop it is taken to have
+         *         stopped, in seconds, when its locos' deceleration isn't
+         *         known
+         * @since 5.19.2
+         */
+        default double stoppedAfterSeconds() {
+            return STOPPED_AFTER_SECONDS;
         }
     }
 
@@ -425,11 +437,10 @@ public class TrainRecordWatcher {
 
     /**
      * How long after a train is told to stop it is taken to have stopped, in
-     * seconds, when its locos' deceleration isn't known: a decoder whose
-     * deceleration (CV4) is up to 33 stops from full speed within it, by NMRA
-     * S-9.2.2.
+     * seconds, when its locos' deceleration isn't known, unless changed in
+     * Preferences: see {@link TrainTrackingPreferences#DEFAULT_STOPPING_TIME}.
      */
-    static final double STOPPED_AFTER_SECONDS = 30;
+    static final double STOPPED_AFTER_SECONDS = TrainTrackingPreferences.DEFAULT_STOPPING_TIME;
 
     /**
      * How long after its decoders' deceleration would have stopped it from
@@ -454,7 +465,7 @@ public class TrainRecordWatcher {
      *         null if that can't be said
      */
     @CheckForNull
-    private static Candidate onlyOneMoving(@Nonnull List<Candidate> candidates, long timeNanos) {
+    private Candidate onlyOneMoving(@Nonnull List<Candidate> candidates, long timeNanos) {
         Candidate moving = null;
         for (Candidate c : candidates) {
             Boolean m = isMoving(c.record, timeNanos);
@@ -515,7 +526,7 @@ public class TrainRecordWatcher {
      * @return the one it was set aside for; or null if that can't be said
      */
     @CheckForNull
-    private static Candidate onlyOneReservedFor(@Nonnull List<Candidate> candidates, @Nonnull Block block,
+    private Candidate onlyOneReservedFor(@Nonnull List<Candidate> candidates, @Nonnull Block block,
             long timeNanos) {
         Candidate reserved = null;
         for (Candidate c : candidates) {
@@ -619,6 +630,23 @@ public class TrainRecordWatcher {
      *
      * @param r         the train
      * @param timeNanos the moment
+     * @return as {@link #isMoving(TrainRecord, long, double)}, with the
+     *         stopping time in Preferences
+     */
+    @CheckForNull
+    private Boolean isMoving(@Nonnull TrainRecord r, long timeNanos) {
+        return isMoving(r, timeNanos, placer.stoppedAfterSeconds());
+    }
+
+    /**
+     * Whether a train was moving at a moment, from the last speed command to
+     * its lead loco before it.
+     *
+     * @param r                   the train
+     * @param timeNanos           the moment
+     * @param stoppedAfterSeconds how long after being told to stop a train is
+     *                            taken to have stopped when its locos'
+     *                            deceleration isn't known
      * @return true if told to move; false if told to stop long enough before
      *         for it to have stopped; null if not known, as with no command,
      *         a released throttle that something JMRI doesn't hear could have
@@ -626,7 +654,7 @@ public class TrainRecordWatcher {
      *         command to the loco is heard leaves it as it was.
      */
     @CheckForNull
-    static Boolean isMoving(@Nonnull TrainRecord r, long timeNanos) {
+    static Boolean isMoving(@Nonnull TrainRecord r, long timeNanos, double stoppedAfterSeconds) {
         jmri.BasicRosterEntry entry = r.getFirstRosterEntry();
         jmri.LocoAddress lead = entry == null ? null : entry.getDccLocoAddress();
         if (lead == null) {
@@ -648,28 +676,28 @@ public class TrainRecordWatcher {
         if (last.getSpeedSetting() > 0) {
             return true;
         }
-        return since >= stoppedAfterSeconds(r) ? Boolean.FALSE : null;
+        return since >= stoppedAfterSeconds(r, stoppedAfterSeconds) ? Boolean.FALSE : null;
     }
 
     /**
      * How long after a train is told to stop it is taken to have stopped: its
      * slowest loco's decoder deceleration from full speed, if every loco's is
-     * stored in its roster entry, and a margin; otherwise
-     * {@link #STOPPED_AFTER_SECONDS}.
+     * stored in its roster entry, and a margin; otherwise the time given.
      *
-     * @param r the train
+     * @param r           the train
+     * @param whenUnknown the time if its locos' deceleration isn't known
      * @return seconds
      */
-    static double stoppedAfterSeconds(@Nonnull TrainRecord r) {
+    static double stoppedAfterSeconds(@Nonnull TrainRecord r, double whenUnknown) {
         List<jmri.BasicRosterEntry> entries = r.getRosterEntries();
         if (entries.isEmpty()) {
-            return STOPPED_AFTER_SECONDS;
+            return whenUnknown;
         }
         double longest = 0;
         for (jmri.BasicRosterEntry e : entries) {
             Double seconds = DecoderMomentum.stoppingSeconds(e);
             if (seconds == null) {
-                return STOPPED_AFTER_SECONDS;
+                return whenUnknown;
             }
             longest = Math.max(longest, seconds);
         }

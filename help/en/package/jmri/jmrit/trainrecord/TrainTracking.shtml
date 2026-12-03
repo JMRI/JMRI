@@ -38,6 +38,17 @@
       well, check <strong>Tools &gt; Train Tracking &gt; Place Trains from Values Blocks Pass
       Along</strong>; it is off unless checked.</p>
 
+      <p id="stoppingTime">When several trains could have entered a Block and only one of them
+      was moving, that one has entered it, provided the others had been told to stop long enough
+      before to have stopped. A train has stopped two seconds after its decoders' deceleration
+      (CV4, stored in its locos' roster entries) would have stopped it from full speed. Where a
+      loco's deceleration isn't stored, the train is taken to have stopped 30 seconds after it was
+      told to, which covers deceleration up to 33. To change this, set <strong>Preferences
+      &rArr; Train Tracking &rArr; A train told to stop has stopped after</strong>, from 2 to 300
+      seconds: longer is safer for trains with heavy momentum; shorter settles more often which
+      train moved. A train with no speed command JMRI has heard is never ruled out this
+      way.</p>
+
       <p>For each train, train tracking records how sure it is of where the train is:</p>
       <ul>
         <li><strong>Confirmed</strong>: just seen by a detector, or placed.</li>
@@ -62,7 +73,9 @@
       no more than half as slow again as its speed profile says, and for five seconds after that:
       trains run slower than their profiles on grades and curves, with a load, or cold. A train
       that is reported stalled when it is only running slowly has a speed profile that is too
-      fast for it, or a Block length that is too short.
+      fast for it, or a Block length that is too short. How much slower than its profile a train
+      may run is set in <strong>Preferences &rArr; Train Tracking &rArr; A train may take</strong>,
+      from 1 to 5 times as long, 1.5 unless changed.
       To have a window open for each such train as well, turn it on in <strong>Preferences &gt;
       Messages &gt; Train Tracking Warnings</strong>; it is off unless turned on. In the window,
       <strong>Show Me</strong> opens the Block dialog and <strong>Later</strong> closes the

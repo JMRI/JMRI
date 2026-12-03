@@ -17,6 +17,7 @@ import jmri.SensorManager;
 import jmri.TrainRecord;
 import jmri.TrainRecord.Confidence;
 import jmri.TrainRecordManager;
+import jmri.implementation.TrainTrackingPreferences;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.jmrit.roster.RosterSpeedProfile;
 import jmri.jmrit.trainrecord.TrainTrackingWarnings.Warning;
@@ -90,6 +91,26 @@ public class TrainTrackingWarningsTest {
 
         ThreadingUtil.runOnGUI(() -> r.place(List.of(b), true));
         JUnitUtil.waitFor(() -> warnings.getWarnings().isEmpty(), "found again");
+    }
+
+    @Test
+    public void testArrivalAllowanceFromPreferences() {
+        // as testOverdue, but Preferences allow twice the profile's time: 800 mm, 4 s
+        TrainTrackingPreferences preferences = new TrainTrackingPreferences();
+        preferences.setArrivalAllowance(2.0);
+        InstanceManager.setDefault(TrainTrackingPreferences.class, preferences);
+        TrainRecord r = shunterEntersB(false);
+        TrainTrackingWarnings warnings = InstanceManager.getDefault(TrainTrackingWarnings.class);
+        long entered = r.getTrail().get(r.getTrail().size() - 1).getTimeNanos();
+
+        // at 3.5 s, 700 mm: overdue from here with 1.5, not with 2
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 35 * S / 10));
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 35 * S / 10
+                + TrainTrackingWarnings.OVERDUE_SECONDS * S + S / 10));
+        assertEquals(Confidence.CONFIRMED, r.getConfidence(), "first seen overdue at 8.6 s, not 3.5 s");
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 86 * S / 10
+                + TrainTrackingWarnings.OVERDUE_SECONDS * S));
+        assertEquals(Confidence.STALLED, r.getConfidence(), "five seconds after that");
     }
 
     /**
