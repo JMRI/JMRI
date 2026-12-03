@@ -282,7 +282,7 @@ public class InternalDateTime extends AbstractTimeProvider
     }
 
     @Override
-    public boolean canSetDateTime() {
+    public boolean canSetTime() {
         return true;
     }
 

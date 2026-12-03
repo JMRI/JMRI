@@ -35,7 +35,7 @@ public abstract class AbstractTimebase extends AbstractNamedBean implements Time
     protected void setTimeIfPossible(Date d) {
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
                 .getCurrentTimeProvider();
-        if (tp instanceof TimeSetter && ((TimeSetter)tp).canSetDateTime()) {
+        if (tp instanceof TimeSetter && ((TimeSetter)tp).canSetTime()) {
             setTime(d);
         }
     }
@@ -49,7 +49,7 @@ public abstract class AbstractTimebase extends AbstractNamedBean implements Time
     protected void setTimeOnClock(Date d) {
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
                 .getCurrentTimeProvider();
-        if (!(tp instanceof TimeSetter) || !((TimeSetter)tp).canSetDateTime()) {
+        if (!(tp instanceof TimeSetter) || !((TimeSetter)tp).canSetTime()) {
             throw new IllegalStateException(Bundle.getMessage("ClockCantSetTime", tp != null ? tp.getDisplayName() : null));
         }
         ((TimeSetter)tp).setDateTime(convertToZonedDateTime(d));
