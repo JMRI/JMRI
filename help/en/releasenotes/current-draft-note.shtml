@@ -762,6 +762,9 @@
                 globally can now start a source that hasn't played yet. The
                 JSON schemas for audio now match what the server sends and
                 accepts.</li>
+            <li>JSON server: the JSON schemas for hello, session login and
+                logout, and panel display options now match what the server
+                sends and accepts.</li>
             <li></li>
         </ul>
 
