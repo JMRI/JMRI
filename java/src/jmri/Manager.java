@@ -678,6 +678,12 @@ public interface Manager<E extends NamedBean> extends SilenceablePropertyChangeP
     static final int ENTRYEXIT = PANELFILES + 10;
     static final int METERFRAMES = ENTRYEXIT + 10;
     static final int CTCDATA = METERFRAMES + 10;
+    /**
+     * Train records, stored with the panel file.
+     *
+     * @since 5.19.2
+     */
+    static final int TRAINRECORDS = CTCDATA + 10;
 
     /**
      * Determine the order that types should be written when storing panel
