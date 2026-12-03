@@ -182,6 +182,19 @@
       changes on the layout. To turn it off, use <strong>Preferences &gt; Messages &gt; Train
       Tracking Advice</strong>.</p>
 
+      <h2 id="diagnostics">Diagnostics</h2>
+
+      <p><span class="since">since 5.19.2</span><strong>Tools &gt; Train Tracking &gt;
+      Diagnostics</strong> shows a trace of every change
+      train tracking makes, with its reason, as it makes it. <strong>Record...</strong> writes every
+      Block sensor change and speed command to a file until <strong>Stop Recording</strong> is
+      pressed. <strong>Replay...</strong> plays a recording back, at the speed it was recorded,
+      onto internal sensors only, so nothing on a layout changes: use it with a copy of the panel
+      file whose Block sensors are internal, as the layout simulator does, to see again what
+      train tracking made of a session. <strong>Save Diagnostics...</strong> writes everything
+      train tracking knows (each train, its trail, speed commands and history, the warnings,
+      measurements and advice) to a text file, to attach to a question or a report.</p>
+
       <h2 id="blockTable">The Block Table</h2>
 
       <p>The Block Table has a <strong>Train</strong> column, showing the trains train tracking
