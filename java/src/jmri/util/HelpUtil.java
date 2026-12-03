@@ -34,6 +34,7 @@ public class HelpUtil {
      * System property that, when "true", stops help and web pages being
      * opened in the computer's browser. JMRI's tests set it, so that a test
      * run doesn't open pages on the developer's screen.
+     * @since 5.19.2
      */
     public static final String NO_BROWSER_PROPERTY = "jmri.util.HelpUtil.noBrowser";
 
