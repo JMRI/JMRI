@@ -125,6 +125,8 @@ This is the next release in the 5.18 cycle. It's intended to be created from the
 
 - Disable the [Jenkins Packages job](https://builds.jmri.org/jenkins/job/development/job/packages/) to prevent any hybrid development releases
 
+- Also disable the [Scheduled Installers workflow](https://github.com/JMRI/JMRI/actions/workflows/installers-schedule.yml): click the "..." button at the top right and pick "Disable workflow"
+
 - Go to the master branch on your local repository. Pull back from the main JMRI/JMRI repository to make sure you're up to date.
 ```
         git checkout master
@@ -420,6 +422,22 @@ If you're developing any additional (post-5.19.1) changes that you want in the J
 
 ================================================================================
 
+## Build Files with GitHub Actions
+
+- Go to [Build Installers](https://github.com/JMRI/JMRI/actions/workflows/installers.yml) and click "Run workflow"
+
+- Leave "Use workflow from" on master (only master can get to the signing secrets). Put `release-5.19.1` in the "What to build" box (a production release branch has two numbers, like `release-5.18`) and click "Run workflow". A `release-` branch always gets an official build. It stops within seconds if the branch name and the version in `release.properties` don't match
+
+- Wait for it to finish (about 20 minutes). The run is called "Official installers for release-5.19.1". Its "Verify signatures" step checks the macOS signing and notarization, so a green run means signing worked
+
+- The installers are under "Artifacts" at the bottom of the run page. The run also leaves a draft release `v5.19.1` on the [releases page](https://github.com/JMRI/JMRI/releases), which only people with write access can see. Building again replaces the draft
+
+(Jenkins still works too, as below, until the Jenkins installer jobs are turned off)
+
+Scheduled development builds often start hours late, and some get skipped. If you need one now, click "Run workflow" on the [Scheduled Installers page](https://github.com/JMRI/JMRI/actions/workflows/installers-schedule.yml). Otherwise, they're scheduled for 01:17, 07:17, 13:17 and 19:17 UTC.
+
+The schedule skips a `pre-release-X` branch once the `vX` tag exists, and stops retrying a commit after two failed builds. To build a commit that was given up on, use "Run workflow" on the [Installers page](https://github.com/JMRI/JMRI/actions/workflows/installers.yml).
+
 ## Build Files with Jenkins
 
 (If you can't build with Jenkins, see the "Local Build Alternative" section near the bottom)
@@ -480,6 +498,8 @@ First JMRI 5.19.1 files are available in the usual way at:
 
 https://builds.jmri.org/jenkins/job/testreleases/job/5.19.1/
 
+(or, if built with GitHub Actions, the "Artifacts" section of the run page: https://github.com/JMRI/JMRI/actions/runs/RUN_ID)
+
 The Jenkins machine is currently getting a heavy load of web-spider requests, and you may get errors accessing that page.  I'm sorry about that, but I don't know what else to do about it. Please try again in that case.
 
 Feedback appreciated! I would like to release this later today or tomorrow morning if the files are OK on macOS, Windows and Linux.
@@ -532,7 +552,9 @@ If you want to add something to release-5.19.1 and _not_ include other additions
 
 ## Create zipped .properties
 
-Once you have acceptable files available, you can proceed.
+If the files were built with GitHub Actions, the draft release already has `properties.5.19.1.zip` attached, so skip this section.
+
+Otherwise, once you have acceptable files available, you can proceed.
 
 The following will take several minutes, so be patient:
 
@@ -583,6 +605,12 @@ ${EDITOR} ../website/releaselist ../website/releasenotes/jmri5.19.1.shtml script
 
 Note: Once a GitHub Release is created it is *not* possible to change it to refer to different contents. *Once this step is done, you need to move on to the next release number.*
 
+If the files were built with GitHub Actions, you can skip the download, upload and checksum steps below:
+
+- Open the draft release `v5.19.1` on the [releases page](https://github.com/JMRI/JMRI/releases). It has the tested installers and a checksum table, plus `properties.5.19.1.zip`, and its last line names the build it came from. Check that's the build that was tested and click "Publish release"
+
+Otherwise, with Jenkins files:
+
 - Disable the Jenkins [release-build project](https://builds.jmri.org/jenkins/job/testreleases/job/5.19.1/); this is so it doesn't fail after later steps
 
 - on GitHub JMRI/JMRI go to the "[releases](https://github.com/JMRI/JMRI/releases/new)" link, then click "Draft a new release" e.g.
@@ -621,6 +649,8 @@ File | SHA256 checksum
 - Click "Publish Release"
 
 - Reenable the [Jenkins Packages job](https://builds.jmri.org/jenkins/job/development/job/packages/) to restart creation of development releases
+
+- Reenable the [Scheduled Installers workflow](https://github.com/JMRI/JMRI/actions/workflows/installers-schedule.yml) the same way it was disabled
 
 ====================================================================================
 
@@ -785,14 +815,17 @@ git push github
 
 ## Local-build Alternative
 
-If you can't use Jenkins for the actual build, you can create the files locally. This will make the Windows and Linux installs correctly, but will leave the macOS installer unsigned (only Jenkins can use the signing certificates currently).
+If you can't use Jenkins for the actual build, you can create the files locally. This will make the Windows and Linux installs correctly, but will leave the macOS installer unsigned.
+
+If you have a Developer ID Application certificate in your keychain, you can sign the macOS installer yourself with `scripts/macos-sign-dmg.sh` (run it with no arguments for usage). It takes either the unsigned disk image or the `dist/MacOSX` folder from `ant dist-macosx`. It also notarizes when `NOTARY_KEY_PATH`, `NOTARY_KEY_ID` and `NOTARY_ISSUER` are set to an App Store Connect API key. Passing `-` as the identity gives an ad-hoc signature, which is handy for testing but won't pass Gatekeeper. `scripts/macos-verify-dmg.sh` checks the result. The "Build Installers" GitHub Actions workflow uses the same scripts.
 
 If you're building locally:
 
 * You no need to have installed NSIS, as the two .exe files are pre-built.  If
-you want to have it anyway to update the .nsi files and rebuild it, start by getting it from http://nsis.sourceforge.net (we use version 3.01 with long string support; see [Issue 3913](https://github.com/JMRI/JMRI/issues/3913) for instructions on how to build that for Linux). On macOS, install (currently [version 3.03](https://formulae.brew.sh/formula/makensis) via Homebrew
- - brew install makensis --with-large-strings
- - add an entry in "local.properties" nsis.home=/usr/local/bin/
+you want to have it anyway to update the .nsi files and rebuild it, the stock NSIS 3 packages work:
+ - macOS: `brew install makensis`
+ - Debian/Ubuntu: `sudo apt-get install nsis`
+ - Windows: get it from https://nsis.sourceforge.io
 
 * Either make sure that 'makensis' is in your path, or set nsis.home in your local.properties file to the root of the nsis installation:
 

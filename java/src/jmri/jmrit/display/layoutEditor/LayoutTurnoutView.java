@@ -251,6 +251,8 @@ public class LayoutTurnoutView extends LayoutTrackView {
     public Point2D pointD = new Point2D.Double(20, 20);
 
     public boolean showUnknown = false; // if true, show "?" when state is UNKNOWN
+    
+    public boolean showInconsistent = false; // if true, show "X" when state is Inconsistent
 
     private int version = 1;
 
@@ -461,6 +463,14 @@ public class LayoutTurnoutView extends LayoutTrackView {
 
     public boolean getShowUnknown() {
         return showUnknown;
+    }
+    
+    public void setShowInconsistent(boolean show) {
+        showInconsistent = show;
+    }
+
+    public boolean getShowInconsistent() {
+        return showInconsistent;
     }
 
     /**
@@ -1704,6 +1714,14 @@ public class LayoutTurnoutView extends LayoutTrackView {
                 JCheckBoxMenuItem o = (JCheckBoxMenuItem) e1.getSource();
                 setShowUnknown(o.isSelected());
             });
+            
+            JCheckBoxMenuItem showInconsistentCheckBoxMenuItem = new JCheckBoxMenuItem(Bundle.getMessage("ShowInconsistent"));
+            showInconsistentCheckBoxMenuItem.setSelected(getShowInconsistent());
+            popup.add(showInconsistentCheckBoxMenuItem);
+            showInconsistentCheckBoxMenuItem.addActionListener( e1 -> {
+                JCheckBoxMenuItem o = (JCheckBoxMenuItem) e1.getSource();
+                setShowInconsistent(o.isSelected());
+            });
 
             JCheckBoxMenuItem cbmi = new JCheckBoxMenuItem(Bundle.getMessage("Disabled"));
             cbmi.setSelected(isDisabled());
@@ -2330,6 +2348,14 @@ public class LayoutTurnoutView extends LayoutTrackView {
             drawForShowUnknown(g2, pM, g2.getColor(), true);
             return;
         }
+        // Overwrite with "X" if INCONSISTENT and showINCONSISTENT requesting
+        if (showInconsistent && state == INCONSISTENT) {
+            // Draw the circle over the track drawing
+            g2.fill(trackControlCircleAt(getCoordsCenter()));
+
+            drawForShowInconsistent(g2, pM, g2.getColor(), true);
+            return;
+        }
     }   // draw1
 
     /**
@@ -2369,6 +2395,48 @@ public class LayoutTurnoutView extends LayoutTrackView {
         double y = center.getY() + (metrics.getAscent()*0.9)/2;    // + to move down
 
         g2.drawString("?", (float) x, (float) y);
+
+        g2.setColor(originalColor);
+        g2.setFont(originalFont);
+    }
+    
+     /**
+     * Draw a "X" for the Inconsistent state.
+     *
+     * To be invoked if getShowInconsistent() is true
+     *
+     * @param g2 the graphics context to draw in
+     * @param center where to center the "X"
+     * @param color the base color for drawing
+     * @param complement true means select black or white to complement the base color
+     */
+    private void drawForShowInconsistent(Graphics2D g2, Point2D center, Color color, boolean complement) {
+        var originalFont = g2.getFont();
+        var originalColor = g2.getColor();
+
+        // convert color to HSV to get intensity
+        int v = Math.max(Math.max(color.getBlue(), color.getGreen()), color.getRed());
+
+        Color drawColor = color;
+
+        if (complement) {
+            drawColor = Color.BLACK;
+            if ( v < 255*0.5) {
+                drawColor = Color.WHITE;
+            }
+        }
+
+        g2.setColor(drawColor);
+
+        int size = (int) layoutEditor.circleDiameter;
+
+        g2.setFont(new Font("SansSerif", Font.BOLD, size));
+
+        var metrics = g2.getFontMetrics();
+        double x = center.getX() - ((double) metrics.charWidth('X'))/2; // - to move left
+        double y = center.getY() + (metrics.getAscent()*0.9)/2;    // + to move down
+
+        g2.drawString("X", (float) x, (float) y);
 
         g2.setColor(originalColor);
         g2.setFont(originalFont);

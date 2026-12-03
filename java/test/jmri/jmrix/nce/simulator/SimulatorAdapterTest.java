@@ -39,6 +39,31 @@ public class SimulatorAdapterTest {
        Assert.assertEquals("no currentbaudrate set for simulator","", adapter.getCurrentBaudRate());
     }
 
+    @Test
+    public void testDisposeEndsTheSimulatorThread() {
+        JUnitUtil.resetProfileManager();
+        java.util.Set<Thread> before = simulatorThreads();
+        adapter.openPort("(None Selected)", "JMRI test");
+        jmri.util.ThreadingUtil.runOnLayout(adapter::configure);
+        java.util.Set<Thread> started = simulatorThreads();
+        started.removeAll(before);
+        Assert.assertEquals("the simulator's thread started", 1, started.size());
+        Thread simulator = started.iterator().next();
+        adapter.getSystemConnectionMemo().getNceTrafficController().terminateThreads();
+        adapter.dispose();
+        JUnitUtil.waitThreadTerminated(simulator);
+    }
+
+    private static java.util.Set<Thread> simulatorThreads() {
+        java.util.Set<Thread> found = new java.util.HashSet<>();
+        for (Thread t : Thread.getAllStackTraces().keySet()) {
+            if ("Nce Simulator".equals(t.getName()) && t.isAlive()) {
+                found.add(t);
+            }
+        }
+        return found;
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

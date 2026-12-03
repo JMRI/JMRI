@@ -108,6 +108,9 @@ public class RosterMenu extends JMenu {
         AbstractAction rosterImportAction = new FullBackupImportAction(Bundle.getMessage("MenuFullImport"), pWho);
         rosterImportAction.setEnabled(false);
 
+        AbstractAction serviceDueAction = new ServiceDueAction(Bundle.getMessage("MenuServiceDue"));
+        serviceDueAction.setEnabled(false);
+
         AbstractAction speedProfileAction = new SpeedProfileAction(Bundle.getMessage("MenuSpeedProfile"));
         speedProfileAction.setEnabled(false);
 
@@ -149,6 +152,7 @@ public class RosterMenu extends JMenu {
         add(rosterExportAction);
         add(rosterGroupExportAction);
         add(rosterImportAction);
+        add(serviceDueAction);
         add(speedProfileAction);
 
         // activate the correct items
@@ -173,6 +177,7 @@ public class RosterMenu extends JMenu {
                 rosterExportAction.setEnabled(true);
                 rosterGroupExportAction.setEnabled(true);
                 rosterImportAction.setEnabled(true);
+                serviceDueAction.setEnabled(true);
                 speedProfileAction.setEnabled(true);
                 break;
             case SELECTMENU:
