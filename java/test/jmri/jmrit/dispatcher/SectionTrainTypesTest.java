@@ -4,10 +4,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.awt.Window;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import javax.swing.JDialog;
 
 import jmri.Block;
 import jmri.ConfigureManager;
@@ -15,6 +19,8 @@ import jmri.InstanceManager;
 import jmri.Section;
 import jmri.SectionManager;
 import jmri.Transit;
+import jmri.TransitManager;
+import jmri.TransitSection;
 import jmri.jmrit.XmlFile;
 import jmri.jmrit.display.layoutEditor.LayoutEditor;
 import jmri.managers.configurexml.DefaultSectionManagerXml;
@@ -24,6 +30,8 @@ import jmri.util.junit.annotations.DisabledIfHeadless;
 import org.jdom2.Element;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
+import org.netbeans.jemmy.operators.JButtonOperator;
+import org.netbeans.jemmy.operators.JDialogOperator;
 
 /**
  * Tests for {@link SectionTrainTypes} and Dispatcher's use of it.
@@ -101,6 +109,97 @@ public class SectionTrainTypesTest {
         assertEquals(Section.FREE, section.getState());
         JUnitUtil.dispose(d);
         JUnitUtil.dispose(le);
+    }
+
+    /*
+     * The case from the review: a local freight's Transit runs S1, then Main or its alternate Side, then S3.
+     * Main is not for local freight. Allocating S1 must choose Side as the next Section, with Auto Allocate and
+     * without it (with only one Section left to choose, the dispatcher isn't asked).
+     */
+    private void routesAround(boolean autoAllocate) {
+        LayoutEditor le = new LayoutEditor("Section Train Types Test");
+        OptionsFile.setDefaultFileName("java/test/jmri/jmrit/dispatcher/dispatcheroptions.xml");
+        DispatcherFrame d = InstanceManager.getDefault(DispatcherFrame.class);
+        d.setAutoAllocate(autoAllocate);
+        SectionManager sm = InstanceManager.getDefault(SectionManager.class);
+        Section main = sm.createNewSection("Main");
+        Section side = sm.createNewSection("Side");
+        Section s3 = sm.createNewSection("S3");
+        main.addBlock(new Block("IB2", "Main Block"));
+        side.addBlock(new Block("IB3", "Side Block"));
+        s3.addBlock(new Block("IB4", "S3 Block"));
+        // every Block empty, so with Auto Allocate the free primary, Main, would be chosen
+        for (Section x : List.of(section, main, side, s3)) {
+            x.getBlockList().forEach(b -> b.setState(Block.UNOCCUPIED));
+        }
+        SectionTrainTypes.setNotFor(main, Set.of(ActiveTrain.LOCAL_FREIGHT));
+        Transit transit = InstanceManager.getDefault(TransitManager.class).createNewTransit("Goods");
+        transit.addTransitSection(new TransitSection(section, 1, Section.FORWARD));
+        transit.addTransitSection(new TransitSection(main, 2, Section.FORWARD));
+        transit.addTransitSection(new TransitSection(side, 2, Section.FORWARD, true));
+        transit.addTransitSection(new TransitSection(s3, 3, Section.FORWARD));
+        ActiveTrain train = mock(ActiveTrain.class);
+        when(train.getTrainName()).thenReturn("Pickup");
+        when(train.getActiveTrainName()).thenReturn("Pickup");
+        when(train.getNextTrain()).thenReturn("");
+        when(train.getTransit()).thenReturn(transit);
+        when(train.getTrainType()).thenReturn(ActiveTrain.LOCAL_FREIGHT);
+        when(train.getTrainTypeText()).thenReturn("LOCAL_FREIGHT");
+        when(train.getSignalType()).thenReturn(DispatcherFrame.SECTIONSALLOCATED);
+        when(train.getNextSectionSeqNumber()).thenReturn(1);
+        AllocationRequest ar = new AllocationRequest(section, 1, Section.FORWARD, train);
+        // if the dispatcher is asked to choose the next Section, answer OK (the first choice) so the test
+        // fails rather than waits
+        AtomicBoolean asked = new AtomicBoolean();
+        String title = Bundle.getMessage("ChoiceFrameTitle");
+        Thread answer = new Thread(() -> {
+            while (!Thread.currentThread().isInterrupted()) {
+                for (Window w : Window.getWindows()) {
+                    if (w instanceof JDialog && w.isShowing() && title.equals(((JDialog) w).getTitle())) {
+                        asked.set(true);
+                        new JButtonOperator(new JDialogOperator((JDialog) w), "OK").pushNoBlock();
+                    }
+                }
+                try {
+                    Thread.sleep(50);
+                } catch (InterruptedException e) {
+                    return;
+                }
+            }
+        }, "answer next Section choice");
+        answer.start();
+        AllocatedSection as = d.allocateSection(ar, null);
+        answer.interrupt();
+        JUnitUtil.waitFor(() -> !answer.isAlive(), "answer thread ended");
+        assertFalse(asked.get(), "the dispatcher was not asked to choose");
+        assertNotNull(as, "S1 allocated");
+        assertSame(side, as.getNextSection(), "routed through the alternate the train may use");
+        JUnitUtil.dispose(d);
+        JUnitUtil.dispose(le);
+    }
+
+    @Test
+    @DisabledIfHeadless
+    public void testAutoAllocateRoutesThroughAlternate() {
+        routesAround(true);
+    }
+
+    @Test
+    @DisabledIfHeadless
+    public void testManualAllocationRoutesThroughAlternate() {
+        routesAround(false);
+    }
+
+    @Test
+    public void testOpenTo() {
+        Section other = InstanceManager.getDefault(SectionManager.class).createNewSection("Other");
+        ActiveTrain freight = mock(ActiveTrain.class);
+        when(freight.getTrainType()).thenReturn(ActiveTrain.LOCAL_FREIGHT);
+        SectionTrainTypes.setNotFor(section, Set.of(ActiveTrain.LOCAL_FREIGHT));
+        assertEquals(List.of(other), SectionTrainTypes.openTo(List.of(section, other), freight));
+        SectionTrainTypes.setNotFor(other, Set.of(ActiveTrain.LOCAL_FREIGHT));
+        assertEquals(List.of(section, other), SectionTrainTypes.openTo(List.of(section, other), freight),
+                "none open: all returned, so the allocation is refused as for one Section");
     }
 
     @BeforeEach

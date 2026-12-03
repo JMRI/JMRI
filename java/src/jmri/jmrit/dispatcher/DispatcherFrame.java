@@ -2256,7 +2256,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             } else {
                 seqNum += 1;
             }
-            List<Section> secList = at.getTransit().getSectionListBySeq(seqNum);
+            List<Section> secList = SectionTrainTypes.openTo(at.getTransit().getSectionListBySeq(seqNum), at);
             if (secList.size() == 1) {
                 nextSection = secList.get(0);
 
@@ -2274,7 +2274,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             at.holdAllocation(true);
             nextSectionSeqNo = at.getEndBlockSectionSequenceNumber() - 1;
             at.setAllocationReversed(true);
-            List<Section> secList = at.getTransit().getSectionListBySeq(nextSectionSeqNo);
+            List<Section> secList = SectionTrainTypes.openTo(at.getTransit().getSectionListBySeq(nextSectionSeqNo), at);
             if (secList.size() == 1) {
                 nextSection = secList.get(0);
             } else if (secList.size() > 1) {

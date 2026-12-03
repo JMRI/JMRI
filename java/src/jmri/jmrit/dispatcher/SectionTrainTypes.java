@@ -1,6 +1,8 @@
 package jmri.jmrit.dispatcher;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 import javax.annotation.Nonnull;
@@ -111,5 +113,26 @@ public final class SectionTrainTypes {
      */
     public static boolean isClosedTo(@Nonnull Section s, @Nonnull ActiveTrain train) {
         return getNotFor(s).contains(train.getTrainType());
+    }
+
+    /**
+     * The choices for the next Section that a train may take: a Section and
+     * its alternates, without those not for the train's type, so Dispatcher
+     * routes the train through an alternate. If none of them is for the train,
+     * all are returned, and the allocation is refused as for a single Section.
+     *
+     * @param choices a Section and its alternates, in the Transit's order
+     * @param train   the Active Train
+     * @return the choices the train may take, in the same order
+     */
+    @Nonnull
+    public static List<Section> openTo(@Nonnull List<Section> choices, @Nonnull ActiveTrain train) {
+        List<Section> open = new ArrayList<>();
+        for (Section s : choices) {
+            if (!isClosedTo(s, train)) {
+                open.add(s);
+            }
+        }
+        return open.isEmpty() ? choices : open;
     }
 }
