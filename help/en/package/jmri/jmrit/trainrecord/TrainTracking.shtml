@@ -164,8 +164,23 @@
       <p>Only detectors are measured from. A Block whose occupancy sensor is an internal
       sensor, set by a script, Logix or LogixNG rather than by hardware on the layout, is
       followed but not measured. With simulated trains, where there is no layout hardware, the
-      window says that what it lists was measured from simulated trains. Nothing uses the
-      measurements yet.</p>
+      window says that what it lists was measured from simulated trains. Train tracking's
+      advice (below) uses the measurements.</p>
+
+      <h2 id="advice">Advice</h2>
+
+      <p><span class="since">since 5.19.2</span><strong>Tools &gt; Train Tracking &gt;
+      Advice</strong> lists advice on the layout's set-up,
+      from patterns seen at least three times as trains ran this session: a detector that stops
+      seeing trains that are there; a Block crossed much faster or slower than the trains' speed
+      profiles say (its length may be wrong); a Block occupied when no train could have entered
+      it (its sensor may be wired to another Block, or swapped with a neighbour's); trains that
+      can't be told apart entering a Block; trains often reaching a Block through two or more
+      Blocks without detection; and a train whose measured length differs from one measurement
+      to the next. <strong>Show Me</strong> opens the Block dialog; <strong>Dismiss</strong>
+      removes the advice until the pattern is seen three more times. It is only advice: nothing
+      changes on the layout. To turn it off, use <strong>Preferences &gt; Messages &gt; Train
+      Tracking Advice</strong>.</p>
 
       <h2 id="blockTable">The Block Table</h2>
 
