@@ -104,6 +104,10 @@ public class JsonNamedBeanSocketService<T extends NamedBean, H extends JsonNamed
         service.getManager().removePropertyChangeListener(managerListener);
     }
 
+    private synchronized boolean isListening() {
+        return listening;
+    }
+
     protected void addListenerToBean(String name) {
         addListenerToBean(service.getManager().getBySystemName(name));
     }
@@ -175,6 +179,10 @@ public class JsonNamedBeanSocketService<T extends NamedBean, H extends JsonNamed
         private void sendList() {
             synchronized (this) {
                 pending = false;
+            }
+            // a list queued before a send failed or the client closed is not sent
+            if (!isListening()) {
+                return;
             }
             // a bean may have been removed: forget its listener
             removeListenersFromRemovedBeans();
