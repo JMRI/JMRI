@@ -1,0 +1,405 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?>
+
+<!-- version 1.0, Ronald Kuhn, 2026/11/25 -->
+
+<variables xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
+
+<!-- CV216-CV222 motor parameters -->
+  <variable CV="216" item="Momentum off key" default="0" include="91-ET,98-VT,137-S-VTa_N,171-VT,412,628,670">
+       <defaultItem default="9" include="412"/>
+       <defaultItem default="13" include="137-S-VTa_N"/>
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>184</value>
+         </qualifier>
+   <enumVal>
+    <xi:include href="http://jmri.org/xml/decoders/kres/Choice-None-F28.xml"/>
+   </enumVal>
+<!--  <decVal max="28"/> -->
+    <label>Function key that disables acceleration/deceleration (CV3/CV4) (0 = none)</label>
+    <label xml:lang="de">Funktionstaste, die Beschleunigungs-/Bremsverzögerung (CV3/CV4) abschaltet (0 = keine)</label>
+    <label xml:lang="nl">Functietoets die acceleratie/deceleratie (CV3/CV4) uitschakelt (0 = geen)</label>
+    <label xml:lang="cs">Funkční tlačítko, které deaktivuje zrychlení/zpomalení (CV3/CV4) (0 = žádné)</label>
+    <label xml:lang="pl">Klawisz funkcyjny wyłączający przyspieszanie/zwalnianie (CV3/CV4) (0 = brak)</label>
+    <label xml:lang="hu">Funkciógomb, amely kikapcsolja a gyorsítást/lassítást (CV3/CV4) (0 = nincs)</label>
+    <label xml:lang="fr">Touche de fonction qui désactive l'accélération/décélération (CV3/CV4) (0 = aucune)</label>
+    <label xml:lang="es">Tecla de función que desactiva la aceleración/desaceleración (CV3/CV4) (0 = ninguna)</label>
+    <label xml:lang="it">Tasto funzione che disabilita l'accelerazione/decelerazione (CV3/CV4) (0 = nessuno)</label>
+  </variable>
+  <variable CV="217" item="PID D" default="25" include="91-ET,98-VT,137-S-VTa_N,171-VT,412,628,670">
+       <defaultItem default="0" include="91-ET,98-VT,412,628,670"/>
+       <defaultItem default="25" include="137-S-VTa_N"/>
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>185</value>
+         </qualifier>
+    <decVal max="255"/>
+    <label>D parameter (damping, 0 = off)</label>
+    <label xml:lang="de">D-Parameter (Dämpfung, 0 = aus)</label>
+    <label xml:lang="nl">D-parameter (demping, 0 = uit)</label>
+    <label xml:lang="cs">Parametr D (tlumení, 0 = vypnuto)</label>
+    <label xml:lang="pl">Parametr D (tłumienie, 0 = wyłączony)</label>
+    <label xml:lang="hu">D paraméter (csillapítás, 0 = ki)</label>
+    <label xml:lang="fr">Paramètre D (amortissement, 0 = désactivé)</label>
+    <label xml:lang="es">Parámetro D (amortiguación, 0 = desactivado)</label>
+    <label xml:lang="it">Parametro D (smorzamento, 0 = disattivato)</label>
+  </variable>
+  <variable CV="218" item="PID P" default="15" include="91-ET,98-VT,137-S-VTa_N,171-VT,412,628,670">
+       <defaultItem default="5" include="137-S-VTa_N"/>
+       <defaultItem default="10" include="91-ET,412"/>
+       <defaultItem default="25" include="98-VT,628,670"/>
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>184</value>
+         </qualifier>
+    <decVal max="255"/>
+    <label>P parameter (strength)</label>
+    <label xml:lang="de">P-Parameter (Stärke)</label>
+    <label xml:lang="nl">P-parameter (sterkte)</label>
+    <label xml:lang="cs">Parametr P (síla)</label>
+    <label xml:lang="pl">Parametr P (siła)</label>
+    <label xml:lang="hu">P paraméter (erősség)</label>
+    <label xml:lang="fr">Paramètre P (intensité)</label>
+    <label xml:lang="es">Parámetro P (intensidad)</label>
+    <label xml:lang="it">Parametro P (intensità)</label>
+  </variable>
+  <variable CV="219" item="PID I" default="25" include="91-ET,98-VT,137-S-VTa_N,171-VT,412,628,670">
+       <defaultItem default="35" include="98-VT,628,670"/>
+       <defaultItem default="100" include="91-ET,137-S-VTa_N,412"/>
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>184</value>
+         </qualifier>
+    <decVal max="255"/>
+    <label>I parameter (response speed)</label>
+    <label xml:lang="de">I-Parameter (Schnelligkeit)</label>
+    <label xml:lang="nl">I-parameter (responssnelheid)</label>
+    <label xml:lang="cs">Parametr I (rychlost odezvy)</label>
+    <label xml:lang="pl">Parametr I (szybkość reakcji)</label>
+    <label xml:lang="hu">I paraméter (válaszsebesség)</label>
+    <label xml:lang="fr">Paramètre I (rapidité)</label>
+    <label xml:lang="es">Parámetro I (velocidad de respuesta)</label>
+    <label xml:lang="it">Parametro I (rapidità di risposta)</label>
+  </variable>
+  <variable CV="220" item="EMF sample rate" mask="VVVVXVVV" default="5" include="91-ET,98-VT,137-S-VTa_N,171-VT,412,628,670">
+       <defaultItem default="85" include="137-S-VTa_N"/>
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>184</value>
+         </qualifier>
+    <decVal max="247"/>
+    <label>Back EMF sampling rate (ms, 0/1 = 2 ms, max. 15)</label>
+    <label xml:lang="de">EMK-Abtastrate (ms, 0/1 = 2 ms, max. 15)</label>
+    <label xml:lang="nl">Bemonsteringsfrequentie van tegen-EMK (ms, 0/1 = 2 ms, max. 15)</label>
+    <label xml:lang="cs">Vzorkovací frekvence EMK (ms, 0/1 = 2 ms, max. 15)</label>
+    <label xml:lang="pl">Częstotliwość próbkowania SEM (ms, 0/1 = 2 ms, maks. 15)</label>
+    <label xml:lang="hu">Ellenelektromotoros erő mintavételi gyakorisága (ms, 0/1 = 2 ms, max. 15)</label>
+    <label xml:lang="fr">Fréquence d'échantillonnage de la FCEM (ms, 0/1 = 2 ms, max. 15)</label>
+    <label xml:lang="es">Frecuencia de muestreo de la FEM inversa (ms, 0/1 = 2 ms, máx. 15)</label>
+    <label xml:lang="it">Frequenza di campionamento della forza controelettromotrice (ms, 0/1 = 2 ms, max. 15)</label>
+  </variable>
+  <variable CV="220" item="PI slow speed" mask="XXXXXVXX" default="1" include="91-ET,98-VT,137-S-VTa_N,171-VT,412,628,670">
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>184</value>
+         </qualifier>
+    <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+    <label>Use P/I parameters from CV236/237 at speed step 1</label>
+    <label xml:lang="de">P-/I-Parameter aus CV236/237 bei Fahrstufe 1</label>
+    <label xml:lang="nl">P/I-parameters uit CV236/237 gebruiken bij snelheidsstap 1</label>
+    <label xml:lang="cs">Použít parametry P/I z CV236/237 při rychlostním stupni 1</label>
+    <label xml:lang="pl">Użyj parametrów P/I z CV236/237 przy stopniu prędkości 1</label>
+    <label xml:lang="hu">A CV236/237 P/I paramétereinek használata az 1. sebességfokozatnál</label>
+    <label xml:lang="fr">Utiliser les paramètres P/I des CV236/237 à la vitesse 1</label>
+    <label xml:lang="es">Usar los parámetros P/I de CV236/237 en el nivel de velocidad 1</label>
+    <label xml:lang="it">Utilizzare i parametri P/I di CV236/237 alla velocità 1</label>
+  </variable>
+  <variable CV="220" item="Adaptive EMF" mask="XXXXXXVX" default="0" include="91-ET,98-VT,137-S-VTa_N,171-VT,412,628,670">
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>184</value>
+         </qualifier>
+    <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+    <label>Adapt back EMF sampling rate to speed</label>
+    <label xml:lang="de">EMK-Abtastrate geschwindigkeitsabhängig anpassen</label>
+    <label xml:lang="nl">Bemonsteringsfrequentie van tegen-EMK aanpassen aan de snelheid</label>
+    <label xml:lang="cs">Přizpůsobit vzorkovací frekvenci EMK rychlosti</label>
+    <label xml:lang="pl">Dostosuj częstotliwość próbkowania SEM do prędkości</label>
+    <label xml:lang="hu">Az ellenelektromotoros erő mintavételi gyakoriságának sebességhez igazítása</label>
+    <label xml:lang="fr">Adapter la fréquence d'échantillonnage de la FCEM à la vitesse</label>
+    <label xml:lang="es">Adaptar la frecuencia de muestreo de la FEM inversa a la velocidad</label>
+    <label xml:lang="it">Adattare la frequenza di campionamento della forza controelettromotrice alla velocità</label>
+  </variable>
+  <variable CV="221" item="Control reference" default="200" include="91-ET,98-VT,137-S-VTa_N,171-VT,412,628,670">
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>184</value>
+         </qualifier>
+    <decVal max="255"/>
+    <label>Control reference</label>
+    <label xml:lang="de">Regelungsreferenz</label>
+    <label xml:lang="nl">Regelreferentie</label>
+    <label xml:lang="cs">Regulační reference</label>
+    <label xml:lang="pl">Wartość odniesienia regulacji</label>
+    <label xml:lang="hu">Szabályozási referencia</label>
+    <label xml:lang="fr">Référence de régulation</label>
+    <label xml:lang="es">Referencia de regulación</label>
+    <label xml:lang="it">Riferimento di regolazione</label>
+  </variable>
+  <variable CV="222" item="EMF gap" default="101" include="91-ET,98-VT,137-S-VTa_N,171-VT,412,628,670">
+       <defaultItem default="110" include="137-S-VTa_N"/>
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>184</value>
+         </qualifier>
+    <decVal max="255"/>
+    <label>Back EMF blanking interval (1–255)</label>
+    <label xml:lang="de">EMK-Austastlücke (1–255)</label>
+    <label xml:lang="nl">Blokkeerinterval van tegen-EMK (1–255)</label>
+    <label xml:lang="cs">Doba potlačení EMK (1–255)</label>
+    <label xml:lang="pl">Czas wygaszania SEM (1–255)</label>
+    <label xml:lang="hu">Ellenelektromotoros erő kitakarási időköze (1–255)</label>
+    <label xml:lang="fr">Intervalle de suppression de la FCEM (1–255)</label>
+    <label xml:lang="es">Intervalo de supresión de la FEM inversa (1–255)</label>
+    <label xml:lang="it">Intervallo di oscuramento della forza controelettromotrice (1–255)</label>
+  </variable>
+  <variable CV="236" item="PID P slow" default="120" include="91-ET,98-VT,137-S-VTa_N,171-VT,412,628,670">
+       <defaultItem default="3" include="137-S-VTa_N"/>
+       <defaultItem default="15" include="91-ET,412,628"/>
+       <defaultItem default="40" include="670"/>
+       <defaultItem default="110" include="98-VT"/>
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>184</value>
+         </qualifier>
+    <decVal max="255"/>
+    <label>P parameter at low speed (when CV220 bit 2 = 1)</label>
+    <label xml:lang="de">P-Parameter bei Langsamfahrt (wenn CV220 Bit 2 = 1)</label>
+    <label xml:lang="nl">P-parameter bij lage snelheid (wanneer bit 2 van CV220 = 1)</label>
+    <label xml:lang="cs">Parametr P při nízké rychlosti (když bit 2 CV220 = 1)</label>
+    <label xml:lang="pl">Parametr P przy niskiej prędkości (gdy bit 2 CV220 = 1)</label>
+    <label xml:lang="hu">P paraméter alacsony sebességnél (ha a CV220 2. bitje = 1)</label>
+    <label xml:lang="fr">Paramètre P à basse vitesse (lorsque le bit 2 de CV220 = 1)</label>
+    <label xml:lang="es">Parámetro P a baja velocidad (cuando el bit 2 de CV220 = 1)</label>
+    <label xml:lang="it">Parametro P a bassa velocità (quando il bit 2 di CV220 = 1)</label>
+  </variable>
+  <variable CV="237" item="PID I slow" default="25" include="91-ET,98-VT,137-S-VTa_N,171-VT,412,628,670">
+       <defaultItem default="35" include="670,98-VT"/>
+       <defaultItem default="50" include="91-ET,412,628"/>
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>184</value>
+         </qualifier>
+    <decVal max="255"/>
+    <label>I parameter at low speed (when CV220 bit 2 = 1)</label>
+    <label xml:lang="de">I-Parameter bei Langsamfahrt (wenn CV220 Bit 2 = 1)</label>
+    <label xml:lang="nl">I-parameter bij lage snelheid (wanneer bit 2 van CV220 = 1)</label>
+    <label xml:lang="cs">Parametr I při nízké rychlosti (když bit 2 CV220 = 1)</label>
+    <label xml:lang="pl">Parametr I przy niskiej prędkości (gdy bit 2 CV220 = 1)</label>
+    <label xml:lang="hu">I paraméter alacsony sebességnél (ha a CV220 2. bitje = 1)</label>
+    <label xml:lang="fr">Paramètre I à basse vitesse (lorsque le bit 2 de CV220 = 1)</label>
+    <label xml:lang="es">Parámetro I a baja velocidad (cuando el bit 2 de CV220 = 1)</label>
+    <label xml:lang="it">Parametro I a bassa velocità (quando il bit 2 di CV220 = 1)</label>
+  </variable>
+
+  <variable CV="238" item="Dyn knee speed" default="0" include="137-S-VTa_N,412,670">
+   <decVal max="255"/>
+    <label>Dynamic knee speed (0 = CV6)</label>
+    <label xml:lang="de">Knickpunkt-Geschwindigkeit (0 = CV6)</label>
+    <label xml:lang="nl">Snelheid knikpunt (0 = CV6)</label>
+    <label xml:lang="cs">Rychlost bodu zlomu (0 = CV6)</label>
+    <label xml:lang="pl">Prędkość punktu załamania (0 = CV6)</label>
+    <label xml:lang="hu">Töréspont sebessége (0 = CV6)</label>
+    <label xml:lang="fr">Vitesse du point de rupture (0 = CV6)</label>
+    <label xml:lang="es">Velocidad del punto de inflexión (0 = CV6)</label>
+    <label xml:lang="it">Velocità del punto di flesso (0 = CV6)</label>
+  </variable>
+  <variable CV="256" item="Disturbance gain" default="25" include="137-S-VTa_N,670">
+   <defaultItem default="20" include="137-S-VTa_N"/>
+   <decVal max="100"/>
+    <label>Disturbance gain (%)</label>
+    <label xml:lang="de">Störgrößenverstärkung (%)</label>
+    <label xml:lang="nl">Versterking storingsgrootheid (%)</label>
+    <label xml:lang="cs">Zesílení poruchové veličiny (%)</label>
+    <label xml:lang="pl">Wzmocnienie wielkości zakłócającej (%)</label>
+    <label xml:lang="hu">Zavaró mennyiség erősítése (%)</label>
+    <label xml:lang="fr">Gain de la grandeur perturbatrice (%)</label>
+    <label xml:lang="es">Ganancia de la variable de perturbación (%)</label>
+    <label xml:lang="it">Guadagno della grandezza perturbatrice (%)</label>
+  </variable>
+  <variable CV="309" item="Control influence low" default="255" include="137-S-VTa_N,412,412_H0,412_N,670">
+   <decVal max="255"/>
+    <label>Control influence at CV2</label>
+    <label xml:lang="de">Regelungseinfluss bei CV2</label>
+    <label xml:lang="nl">Regelinvloed bij CV2</label>
+    <label xml:lang="cs">Vliv regulace při CV2</label>
+    <label xml:lang="pl">Wpływ regulacji przy CV2</label>
+    <label xml:lang="hu">Szabályozási hatás CV2-nél</label>
+    <label xml:lang="fr">Influence de la régulation à CV2</label>
+    <label xml:lang="es">Influencia de la regulación en CV2</label>
+    <label xml:lang="it">Influenza della regolazione a CV2</label>
+  </variable>
+  <variable CV="310" item="Control influence mid" default="255" include="137-S-VTa_N,412,412_H0,412_N,670">
+   <decVal max="255"/>
+    <label>Control influence at knee point</label>
+    <label xml:lang="de">Regelungseinfluss am Knickpunkt</label>
+    <label xml:lang="nl">Regelinvloed bij het knikpunt</label>
+    <label xml:lang="cs">Vliv regulace v bodě zlomu</label>
+    <label xml:lang="pl">Wpływ regulacji w punkcie załamania</label>
+    <label xml:lang="hu">Szabályozási hatás a töréspontnál</label>
+    <label xml:lang="fr">Influence de la régulation au point de rupture</label>
+    <label xml:lang="es">Influencia de la regulación en el punto de inflexión</label>
+    <label xml:lang="it">Influenza della regolazione al punto di flesso</label>
+  </variable>
+  <variable CV="311" item="Control influence high" default="255" include="137-S-VTa_N,412,412_H0,412_N,670">
+   <decVal max="255"/>
+    <label>Control influence at CV5</label>
+    <label xml:lang="de">Regelungseinfluss bei CV5</label>
+    <label xml:lang="nl">Regelinvloed bij CV5</label>
+    <label xml:lang="cs">Vliv regulace při CV5</label>
+    <label xml:lang="pl">Wpływ regulacji przy CV5</label>
+    <label xml:lang="hu">Szabályozási hatás CV5-nél</label>
+    <label xml:lang="fr">Influence de la régulation à CV5</label>
+    <label xml:lang="es">Influencia de la regulación en CV5</label>
+    <label xml:lang="it">Influenza della regolazione a CV5</label>
+  </variable>
+  <variable CV="312" item="Control influence knee" default="0" include="137-S-VTa_N,412,412_H0,412_N,670">
+   <decVal max="255"/>
+    <label>Knee point speed (0 = CV6)</label>
+    <label xml:lang="de">Knickpunkt-Geschwindigkeit (0 = CV6)</label>
+    <label xml:lang="nl">Snelheid knikpunt (0 = CV6)</label>
+    <label xml:lang="cs">Rychlost bodu zlomu (0 = CV6)</label>
+    <label xml:lang="pl">Prędkość punktu załamania (0 = CV6)</label>
+    <label xml:lang="hu">Töréspont sebessége (0 = CV6)</label>
+    <label xml:lang="fr">Vitesse du point de rupture (0 = CV6)</label>
+    <label xml:lang="es">Velocidad del punto de inflexión (0 = CV6)</label>
+    <label xml:lang="it">Velocità del punto di flesso (0 = CV6)</label>
+  </variable>
+  <variable CV="313" item="Disturbance threshold" default="10" include="137-S-VTa_N,412,412_H0,412_N,670">
+   <decVal max="255"/>
+    <label>Setpoint-to-disturbance control threshold</label>
+    <label xml:lang="de">Schwelle Führungs- → Störgrößenregelung</label>
+    <label xml:lang="nl">Drempel voor omschakeling van instelwaarde- naar storingsregeling</label>
+    <label xml:lang="cs">Práh přepnutí z regulace žádané hodnoty na regulaci poruchy</label>
+    <label xml:lang="pl">Próg przełączenia z regulacji wartości zadanej na regulację zakłóceń</label>
+    <label xml:lang="hu">Átkapcsolási küszöb az alapjel-szabályozásról a zavaráskompenzálásra</label>
+    <label xml:lang="fr">Seuil de passage de la régulation de consigne à la régulation des perturbations</label>
+    <label xml:lang="es">Umbral de transición del control de consigna al control de perturbaciones</label>
+    <label xml:lang="it">Soglia di passaggio dalla regolazione del riferimento alla regolazione dei disturbi</label>
+  </variable>
+  <variable CV="314" item="Dyn Kp low" default="100" include="137-S-VTa_N,412,412_H0,412_N,670">
+   <decVal max="100"/>
+    <label>Kp factor at CV2 (%)</label>
+    <label xml:lang="de">Kp-Faktor bei CV2 (%)</label>
+    <label xml:lang="nl">Kp-factor bij CV2 (%)</label>
+    <label xml:lang="cs">Faktor Kp při CV2 (%)</label>
+    <label xml:lang="pl">Współczynnik Kp przy CV2 (%)</label>
+    <label xml:lang="hu">Kp-tényező CV2-nél (%)</label>
+    <label xml:lang="fr">Facteur Kp à CV2 (%)</label>
+    <label xml:lang="es">Factor Kp en CV2 (%)</label>
+    <label xml:lang="it">Fattore Kp a CV2 (%)</label>
+  </variable>
+  <variable CV="315" item="Dyn Kp mid" default="25" include="137-S-VTa_N,412,412_H0,412_N,670">
+  <defaultItem default="30" include="137-S-VTa_N,412,412_H0,412_N"/>
+   <decVal max="100"/>
+    <label>Kp factor at knee point (%)</label>
+    <label xml:lang="de">Kp-Faktor am Knickpunkt (%)</label>
+    <label xml:lang="nl">Kp-factor bij het knikpunt (%)</label>
+    <label xml:lang="cs">Faktor Kp v bodě zlomu (%)</label>
+    <label xml:lang="pl">Współczynnik Kp w punkcie załamania (%)</label>
+    <label xml:lang="hu">Kp-tényező a töréspontnál (%)</label>
+    <label xml:lang="fr">Facteur Kp au point de rupture (%)</label>
+    <label xml:lang="es">Factor Kp en el punto de inflexión (%)</label>
+    <label xml:lang="it">Fattore Kp al punto di flesso (%)</label>
+  </variable>
+  <variable CV="316" item="Dyn Kp high" default="5" include="137-S-VTa_N,412,412_H0,412_N,670">
+  <defaultItem default="10" include="137-S-VTa_N,412,412_H0,412_N"/>
+   <decVal max="100"/>
+    <label>Kp factor at CV5 (%)</label>
+    <label xml:lang="de">Kp-Faktor bei CV5 (%)</label>
+    <label xml:lang="nl">Kp-factor bij CV5 (%)</label>
+    <label xml:lang="cs">Faktor Kp při CV5 (%)</label>
+    <label xml:lang="pl">Współczynnik Kp przy CV5 (%)</label>
+    <label xml:lang="hu">Kp-tényező CV5-nél (%)</label>
+    <label xml:lang="fr">Facteur Kp à CV5 (%)</label>
+    <label xml:lang="es">Factor Kp en CV5 (%)</label>
+    <label xml:lang="it">Fattore Kp a CV5 (%)</label>
+  </variable>
+  <variable CV="317" item="Dyn Ki low" default="100" include="137-S-VTa_N,412,412_H0,412_N,670">
+   <decVal max="100"/>
+    <label>Ki factor at CV2 (%)</label>
+    <label xml:lang="de">Ki-Faktor bei CV2 (%)</label>
+    <label xml:lang="nl">Ki-factor bij CV2 (%)</label>
+    <label xml:lang="cs">Faktor Ki při CV2 (%)</label>
+    <label xml:lang="pl">Współczynnik Ki przy CV2 (%)</label>
+    <label xml:lang="hu">Ki-tényező CV2-nél (%)</label>
+    <label xml:lang="fr">Facteur Ki à CV2 (%)</label>
+    <label xml:lang="es">Factor Ki en CV2 (%)</label>
+    <label xml:lang="it">Fattore Ki a CV2 (%)</label>
+  </variable>
+  <variable CV="318" item="Dyn Ki mid" default="50" include="137-S-VTa_N,412,412_H0,412_N,670">
+  <defaultItem default="30" include="137-S-VTa_N,412,412_H0,412_N"/>
+   <decVal max="100"/>
+    <label>Ki factor at knee point (%)</label>
+    <label xml:lang="de">Ki-Faktor am Knickpunkt (%)</label>
+    <label xml:lang="nl">Ki-factor bij het knikpunt (%)</label>
+    <label xml:lang="cs">Faktor Ki v bodě zlomu (%)</label>
+    <label xml:lang="pl">Współczynnik Ki w punkcie załamania (%)</label>
+    <label xml:lang="hu">Ki-tényező a töréspontnál (%)</label>
+    <label xml:lang="fr">Facteur Ki au point de rupture (%)</label>
+    <label xml:lang="es">Factor Ki en el punto de inflexión (%)</label>
+    <label xml:lang="it">Fattore Ki al punto di flesso (%)</label>
+  </variable>
+  <variable CV="319" item="Dyn Ki high" default="10" include="137-S-VTa_N,412,412_H0,412_N,670">
+  <defaultItem default="10" include="137-S-VTa_N"/>
+   <decVal max="100"/>
+    <label>Ki factor at CV5 (%)</label>
+    <label xml:lang="de">Ki-Faktor bei CV5 (%)</label>
+    <label xml:lang="nl">Ki-factor bij CV5 (%)</label>
+    <label xml:lang="cs">Faktor Ki při CV5 (%)</label>
+    <label xml:lang="pl">Współczynnik Ki przy CV5 (%)</label>
+    <label xml:lang="hu">Ki-tényező CV5-nél (%)</label>
+    <label xml:lang="fr">Facteur Ki à CV5 (%)</label>
+    <label xml:lang="es">Factor Ki en CV5 (%)</label>
+    <label xml:lang="it">Fattore Ki a CV5 (%)</label>
+  </variable>
+
+  <variable CV="321" item="Disturbance hysteresis" default="25" include="137-S-VTa_N,412,412_H0,412_N,670">
+   <decVal max="100"/>
+    <label>Disturbance control hysteresis range</label>
+    <label xml:lang="de">Hysteresebereich Störgrößenregelung</label>
+    <label xml:lang="nl">Hysteresegebied van de storingsregeling</label>
+    <label xml:lang="cs">Hysterezní pásmo regulace poruch</label>
+    <label xml:lang="pl">Zakres histerezy regulacji zakłóceń</label>
+    <label xml:lang="hu">A zavarszabályozás hiszterézistartománya</label>
+    <label xml:lang="fr">Plage d’hystérésis de la régulation des perturbations</label>
+    <label xml:lang="es">Rango de histéresis del control de perturbaciones</label>
+    <label xml:lang="it">Intervallo di isteresi della regolazione dei disturbi</label>
+  </variable>
+  <variable CV="322" item="Disturbance hyst gain" default="1" include="137-S-VTa_N,412,412_H0,412_N,670">
+  <defaultItem default="15" include="412,412_H0,412_N"/>
+   <decVal max="100"/>
+    <label>Gain within hysteresis range (%)</label>
+    <label xml:lang="de">Verstärkung im Hysteresebereich (%)</label>
+    <label xml:lang="nl">Versterking binnen het hysteresegebied (%)</label>
+    <label xml:lang="cs">Zesílení v hysterezním pásmu (%)</label>
+    <label xml:lang="pl">Wzmocnienie w zakresie histerezy (%)</label>
+    <label xml:lang="hu">Erősítés a hiszterézistartományban (%)</label>
+    <label xml:lang="fr">Gain dans la plage d’hystérésis (%)</label>
+    <label xml:lang="es">Ganancia dentro del rango de histéresis (%)</label>
+    <label xml:lang="it">Guadagno nell’intervallo di isteresi (%)</label>
+  </variable>
+
+</variables>

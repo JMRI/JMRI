@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import javax.servlet.http.HttpServletResponse;
 
@@ -189,6 +191,33 @@ public class JsonTurnoutSocketServiceTest {
         flush();
         assertEquals(1, connection.getMessages().size(), "no more lists sent once a send has failed");
         service.onClose();
+    }
+
+    @Test
+    public void testNoListQueuedBeforeCloseIsSent() throws IOException, JmriException, JsonException, InterruptedException {
+        JsonMockConnection connection = new JsonMockConnection((DataOutputStream) null);
+        JsonTurnoutSocketService service = new JsonTurnoutSocketService(connection);
+        TurnoutManager manager = InstanceManager.getDefault(TurnoutManager.class);
+        service.onList(JsonTurnout.TURNOUT, connection.getObjectMapper().createObjectNode(),
+                new JsonRequest(locale, JSON.V5, JSON.GET, 0));
+        assertEquals(1, connection.getMessages().size(), "the list is sent");
+        // hold the layout thread (Swing thread) so the change's list is queued behind it
+        CountDownLatch held = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        jmri.util.ThreadingUtil.runOnLayoutEventually(() -> {
+            held.countDown();
+            try {
+                release.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        assertTrue(held.await(10, TimeUnit.SECONDS), "the layout thread is held");
+        manager.provide("IT1");
+        service.onClose();
+        release.countDown();
+        flush();
+        assertEquals(1, connection.getMessages().size(), "no list is sent once the client has closed");
     }
 
     // run what is waiting on the layout thread (Swing thread)

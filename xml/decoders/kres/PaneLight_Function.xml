@@ -1,0 +1,309 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?>
+
+<!-- version 1.0, Ronald Kuhn, 2026/10/25 -->
+
+<pane xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
+   <name>Lighting/Outputs</name>
+   <name xml:lang="de">Licht/Ausgänge</name>
+   <name xml:lang="nl">Verlichting/Uitgangen</name>
+   <name xml:lang="cs">Osvětlení/Výstupy</name>
+   <name xml:lang="pl">Oświetlenie/Wyjścia</name>
+   <name xml:lang="hu">Világítás/Kimenetek</name>
+
+   <grid>
+    <griditem gridx="0" gridy="NEXT" anchor="LINE_START" >
+     <column>
+      <label>
+       <text>       </text>
+      </label>
+      <display item="LightingConfig Bit2" format="checkbox">
+       <label>Function assignments for F1(r)–F12(r) depend on the direction</label>
+       <label xml:lang="de">Funktionszuordnung für F1(r)–F12(r) richtungsabhängig</label>
+       <label xml:lang="nl">Functietoewijzing voor F1(r)–F12(r) is afhankelijk van de rijrichting</label>
+       <label xml:lang="cs">Přiřazení funkcí F1(r)–F12(r) závisí na směru jízdy</label>
+       <label xml:lang="pl">Przypisanie funkcji F1(r)–F12(r) zależy od kierunku jazdy</label>
+       <label xml:lang="hu">Az F1(r)–F12(r) funkciók hozzárendelése a menetiránytól függ</label>
+      </display>
+       <label>
+        <text>       </text>
+       </label>
+     </column>
+    </griditem>
+
+    <griditem gridx="0" gridy="NEXT" anchor="LINE_START">
+     <column>
+      <label>
+       <text></text>
+      </label>
+      <separator/> 
+     </column>
+    </griditem>
+
+    <griditem gridx="0" gridy="NEXT" anchor="LINE_START">
+     <column>
+      <label><text> </text></label>
+      <label>
+       <text>Dimming Outputs</text>
+       <text xml:lang="de">Dimmung Ausgänge</text>
+       <text xml:lang="nl">Uitgangen dimmen</text>
+       <text xml:lang="cs">Stmívání výstupů</text>
+       <text xml:lang="pl">Ściemnianie wyjść</text>
+       <text xml:lang="hu">Kimenetek fényerejének szabályozása</text>
+      </label>
+      <label><text> </text></label>
+      <row>
+         <display item="CV51" format="hslider" tooltip="(0 - 100)"/>
+         <display item="CV51" label=""/>
+      </row>
+      <row>
+         <display item="CV52" format="hslider" tooltip="(0 - 100)"/>
+         <display item="CV52" label=""/>
+      </row>
+      <row>
+         <display item="CV53" format="hslider" tooltip="(0 - 100)"/>
+         <display item="CV53" label=""/>
+      </row>
+      <row>
+         <display item="CV54" format="hslider" tooltip="(0 - 100)"/>
+         <display item="CV54" label=""/>
+      </row>
+      <row>
+         <display item="CV55" format="hslider" tooltip="(0 - 100)"/>
+         <display item="CV55" label=""/>
+      </row>
+      <label> <text> </text> </label> 
+      <display item="LightingConfig Bit6" format="checkbox">
+       <label>Comfort dimming (with step-by-step control) is active</label>
+       <label xml:lang="de">Komfortdimmung (mit Fahrstufenregler) ist aktiv</label>
+       <label xml:lang="nl">Comfortdimmen (met rijstappenschakelaar) is actief</label>
+       <label xml:lang="cs">Komfortní stmívání (s ovladačem jízdních stupňů) je aktivní</label>
+       <label xml:lang="pl">Komfortowe ściemnianie (za pomocą regulatora stopni jazdy) jest aktywne</label>
+       <label xml:lang="hu">A komfort fényerő-szabályozás (menetfokozat-szabályozóval) aktív</label>
+      </display>
+     </column>
+
+     <label><text>     </text></label>
+     <separator/> 
+      <label><text>     </text></label>
+
+     <column>
+      <label><text> </text></label>
+      <label>
+       <text>Automatic Driver's Cab Lighting (Output A4)</text>
+       <text xml:lang="de">Automatik Führerstand-Beleuchtung (Ausgang A4)</text>
+       <text xml:lang="nl">Automatische cabineverlichting (uitgang A4)</text>
+       <text xml:lang="cs">Automatické osvětlení stanoviště strojvedoucího (výstup A4)</text>
+       <text xml:lang="pl">Automatyczne oświetlenie kabiny maszynisty (wyjście A4)</text>
+       <text xml:lang="hu">Vezetőállás automatikus világítása (A4 kimenet)</text>
+      </label>
+      <label> <text> </text> </label>
+      <display item="LightingConfig Bit4" format="checkbox">
+       <label>Active only at driving level 0</label>
+       <label xml:lang="de">nur bei Fahrstufe 0 aktiv</label>
+       <label xml:lang="nl">Alleen actief bij rijstap 0</label>
+       <label xml:lang="cs">Aktivní pouze při jízdním stupni 0</label>
+       <label xml:lang="pl">Aktywne tylko przy stopniu jazdy 0</label>
+       <label xml:lang="hu">Csak 0. menetfokozatnál aktív</label>
+      </display>
+      <display item="LightingConfig Bit3" format="checkbox">
+       <label>only once after a change in direction</label>
+       <label xml:lang="de">nur 1x nach Richtungswechsel</label>
+       <label xml:lang="nl">Slechts één keer na een richtingsverandering</label>
+       <label xml:lang="cs">Pouze jednou po změně směru jízdy</label>
+       <label xml:lang="pl">Tylko raz po zmianie kierunku jazdy</label>
+       <label xml:lang="hu">Csak egyszer, menetirányváltás után</label>
+      </display>
+      <label><text> </text></label>
+      <label>
+       <text>Shutdown synchronized with the output:</text>
+       <text xml:lang="de">Abschaltung synchron zu Ausgang:</text>
+       <text xml:lang="nl">Uitschakelen gesynchroniseerd met de uitgang:</text>
+       <text xml:lang="cs">Vypnutí synchronizované s výstupem:</text>
+       <text xml:lang="pl">Wyłączanie zsynchronizowane z wyjściem:</text>
+       <text xml:lang="hu">Kikapcsolás a kimenettel szinkronizálva:</text>
+      </label>
+      <display item="CV152">
+       <label>in direction forward</label>
+       <label xml:lang="de">in Fahrtrichtung Vorwärts</label>
+       <label xml:lang="nl">in de voorwaartse rijrichting</label>
+       <label xml:lang="cs">ve směru jízdy vpřed</label>
+       <label xml:lang="pl">w kierunku jazdy do przodu</label>
+       <label xml:lang="hu">előremenetben</label>
+      </display>
+      <display item="CV153">
+       <label>in direction backward</label>
+       <label xml:lang="de">in Fahrtrichtung Rückwärts</label>
+       <label xml:lang="nl">in de achterwaartse rijrichting</label>
+       <label xml:lang="cs">ve směru jízdy vzad</label>
+       <label xml:lang="pl">w kierunku jazdy do tyłu</label>
+       <label xml:lang="hu">hátramenetben</label>
+      </display>
+      <label> <text> </text> </label>
+      <row>
+      <display item="CV56" format="hslider">
+       <label>Power-on delay [sec]</label>
+       <label xml:lang="de">Einschalt-Verzögerung [sec]</label>
+       <label xml:lang="nl">Inschakelvertraging [sec]</label>
+       <label xml:lang="cs">Zpoždění zapnutí [s]</label>
+       <label xml:lang="pl">Opóźnienie włączenia [s]</label>
+       <label xml:lang="hu">Bekapcsolási késleltetés [s]</label>
+      </display>
+      <display item="CV56" label=""/>
+      </row>
+     </column>
+    </griditem>
+
+    <griditem gridx="0" gridy="NEXT" anchor="LINE_START">
+     <column>
+      <label><text></text></label>
+     <separator/> 
+      </column>
+    </griditem>
+
+    <griditem gridx="0" gridy="NEXT" anchor="LINE_START">
+      <column>
+      <label><text> </text></label>
+      <label>
+       <text>Lighting effects—only work when comfort dimming is disabled!</text>
+       <text xml:lang="de">Lichteffekte - funktionieren nur, wenn Komfortdimmung inaktiv ist!</text>
+       <text xml:lang="nl">Lichteffecten — werken alleen als comfortdimmen is uitgeschakeld!</text>
+       <text xml:lang="cs">Světelné efekty — fungují pouze při vypnutém komfortním stmívání!</text>
+       <text xml:lang="pl">Efekty świetlne — działają tylko wtedy, gdy komfortowe ściemnianie jest wyłączone!</text>
+       <text xml:lang="hu">Fényeffektek — csak kikapcsolt komfort fényerő-szabályozás mellett működnek!</text>
+      </label>
+      <label><text> </text></label>
+      <display item="CV124"/>
+      <display item="CV125"/>
+      <display item="CV126"/>
+      <display item="CV127"/>
+      <display item="CV128"/>
+     </column>
+
+     <label><text>     </text></label>
+     <separator/> 
+     <label><text>     </text></label>
+
+      <column>
+      <label><text> </text></label>
+      <label>
+       <text>Outputs are turned on with a time delay (fluorescent tube array)</text>
+       <text xml:lang="de">Ausgänge werden zeitversetzt eingeschaltet (Leuchtstoffröhren-Batterie)</text>
+       <text xml:lang="nl">Uitgangen worden met een tijdsvertraging ingeschakeld (batterij fluorescentielampen)</text>
+       <text xml:lang="cs">Výstupy se zapínají s časovým zpožděním (řada zářivkových trubic)</text>
+       <text xml:lang="pl">Wyjścia włączają się z opóźnieniem czasowym (zespół świetlówek)</text>
+       <text xml:lang="hu">A kimenetek időbeli késleltetéssel kapcsolnak be (fénycsőcsoport)</text>
+      </label>
+      <label><text> </text></label>
+      <display item="CV47 Bit1"  label="A1"/>
+      <display item="CV47 Bit2"  label="A2"/>
+      <display item="CV47 Bit3"  label="A3"/>
+      <display item="CV47 Bit4"  label="A4"/>
+      <display item="CV47 Bit5"  label="A5"/>
+     </column>
+    </griditem>
+
+    <griditem gridx="0" gridy="NEXT" anchor="LINE_START">
+      <column>
+      <label><text> </text></label>
+      <label>
+       <text>Effect adjustments for: high beams, Rule 17, turn signals, and clutch</text>
+       <text xml:lang="de">Effektanpassung für: Fernlicht, Rule 17, Blinken und Kupplung</text>
+       <text xml:lang="nl">Effectinstellingen voor: grootlicht, Rule 17, richtingaanwijzers en koppeling</text>
+       <text xml:lang="cs">Nastavení efektů pro: dálková světla, Rule 17, směrová světla a spojku</text>
+       <text xml:lang="pl">Regulacja efektów dla: świateł drogowych, Rule 17, kierunkowskazów i sprzęgu</text>
+       <text xml:lang="hu">Effektek beállítása: távolsági fényszórók, Rule 17, irányjelzők és tengelykapcsoló</text>
+      </label>
+      <label><text> </text></label>
+      <row>
+         <display item="CV137" format="hslider" tooltip="(0 - 100)"/>
+         <display item="CV137" label=""/>
+      </row>
+      <row>
+         <display item="CV140" format="hslider" tooltip="(0 - 100)"/>
+         <display item="CV140" label=""/>
+      </row>
+      <row>
+         <display item="CV143" format="hslider" tooltip="(0 - 100)"/>
+         <display item="CV143" label=""/>
+      </row>
+      <row>
+         <display item="CV146" format="hslider" tooltip="(0 - 100)"/>
+         <display item="CV146" label=""/>
+      </row>
+      <row>
+         <display item="CV149" format="hslider" tooltip="(0 - 100)"/>
+         <display item="CV149" label=""/>
+      </row>
+      <row>
+       <label>
+        <text> </text>
+       </label>
+      </row>
+     </column>
+
+      <column>
+      <label> <text> </text> </label>
+      <label> <text> </text> </label>
+      <label> <text> </text> </label>
+      <row>
+         <display item="CV138" format="hslider" tooltip="(0 - 255)"/>
+         <display item="CV138" label=""/>
+      </row>
+      <row>
+         <display item="CV141" format="hslider" tooltip="(0 - 255)"/>
+         <display item="CV141" label=""/>
+      </row>
+      <row>
+         <display item="CV144" format="hslider" tooltip="(0 - 255)"/>
+         <display item="CV144" label=""/>
+      </row>
+      <row>
+         <display item="CV147" format="hslider" tooltip="(0 - 255)"/>
+         <display item="CV147" label=""/>
+      </row>
+      <row>
+         <display item="CV150" format="hslider" tooltip="(0 - 255)"/>
+         <display item="CV150" label=""/>
+      </row>
+      <row>
+       <label>
+        <text> </text>
+       </label>
+      </row>
+     </column>
+
+      <column>
+      <label> <text> </text> </label>
+      <label> <text> </text> </label>
+      <label> <text> </text> </label>
+      <row>
+       <display item="CV139" format="hslider" tooltip="(0 - 255)"/>
+       <display item="CV139" label=""/>
+      </row>
+      <row>
+       <display item="CV142" format="hslider" tooltip="(0 - 255)"/>
+       <display item="CV142" label=""/>
+      </row>
+      <row>
+       <display item="CV145" format="hslider" tooltip="(0 - 255)"/>
+       <display item="CV145" label=""/>
+      </row>
+      <row>
+       <display item="CV148" format="hslider" tooltip="(0 - 255)"/>
+       <display item="CV148" label=""/>
+      </row>
+      <row>
+       <display item="CV151" format="hslider" tooltip="(0 - 255)"/>
+       <display item="CV151" label=""/>
+      </row>
+      <row>
+       <label>
+        <text> </text>
+       </label>
+      </row>
+    </column>
+    </griditem>
+   </grid>
+
+</pane>

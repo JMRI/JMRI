@@ -1,0 +1,533 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?>
+
+<!-- version 1.0, Ronald Kuhn, 2026/11/25 -->
+
+<pane xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/programmer.xsd">
+<name>Consist</name>
+  <name xml:lang="de">Consist (Mehrfachtraktion)</name>
+  <name xml:lang="nl">Multi-tractie</name>
+  <name xml:lang="cs">Soupravy</name>
+  <name xml:lang="pl">Consist (trakcja wielokrotna)</name>
+  <name xml:lang="hu">Többes vontatás</name>
+  <name xml:lang="fr">UM (unité multiple)</name>
+  <name xml:lang="es">Consist (tracción múltiple)</name>
+  <name xml:lang="it">Consist (Multi-Trazione)</name>
+  <name xml:lang="ca">Multi-Tracció</name>
+  <name xml:lang="da">Consist (Forspand)</name>
+  
+  <column>
+    <label>
+          <text>   </text>
+        </label>
+    <row>
+     <column>
+      <display item="Consist Address" tooltip="Sets the multiple unit (consist) address">
+      <tooltip xml:lang="de">Adresse für Mehrfachtraktion (Consist)</tooltip>
+      <tooltip xml:lang="nl">Stelt het adres van de meervoudige tractie (consist) in</tooltip>
+      <tooltip xml:lang="cs">Adresa soupravy</tooltip>
+      <tooltip xml:lang="pl">Ustawia adres jednostki wielokrotnej (consist)</tooltip>
+      <tooltip xml:lang="hu">Beállítja a többes vontatás (consist) címét</tooltip>
+      <tooltip xml:lang="fr">Définit l'adresse de l'unité multiple (UM)</tooltip>
+      <tooltip xml:lang="es">Establece la dirección de la unidad múltiple (consist)</tooltip>
+      <tooltip xml:lang="it">Imposta Indirizzi per Unità Multiple</tooltip>
+      <tooltip xml:lang="ca">Estableix l'adreça de Multi-Tracció</tooltip>
+    </display>
+      <display item="Long consist address active" tooltip="Sets the multiple unit (consist) address active">
+      <tooltip xml:lang="de">Erweiterte Adresse für Mehrfachtraktion (Consist) aktiv</tooltip>
+      <tooltip xml:lang="nl">Activeert het uitgebreide adres van de meervoudige tractie (consist)</tooltip>
+      <tooltip xml:lang="cs">Aktivuje rozšířenou adresu soupravy</tooltip>
+      <tooltip xml:lang="pl">Aktywuje rozszerzony adres jednostki wielokrotnej (consist)</tooltip>
+      <tooltip xml:lang="hu">Aktiválja a többes vontatás (consist) kiterjesztett címét</tooltip>
+      <tooltip xml:lang="fr">Active l'adresse étendue de l'unité multiple (UM)</tooltip>
+      <tooltip xml:lang="es">Activa la dirección ampliada de la unidad múltiple (consist)</tooltip>
+      <tooltip xml:lang="it">Attiva l'indirizzo esteso dell'unità multipla (consist)</tooltip>
+      <tooltip xml:lang="ca">Activa l'adreça ampliada de Multi-Tracció</tooltip>
+    </display>
+      <display item="Consist Long Address High">
+    </display>
+      <display item="Consist Long Address Low">
+    </display>
+      <display item="Consist 28/128 steps" format="checkbox">
+    </display>
+      <display item="F15 consist" format="checkbox">
+    </display>
+     </column>
+     <column>
+      <label>
+       <text>   </text>
+      </label>
+     </column>
+     <column>
+      <display item="Consist Acceleration Adjustment" tooltip="Sets additional acceleration rate information">
+      <tooltip xml:lang="de">Zusätzliche Einstellung für die Beschleunigungsrate</tooltip>
+      <tooltip xml:lang="nl">Stelt aanvullende informatie over de acceleratiesnelheid in</tooltip>
+      <tooltip xml:lang="cs">Nastavení dodatečných informací míry zrychlení</tooltip>
+      <tooltip xml:lang="pl">Ustawia dodatkowe informacje dotyczące szybkości przyspieszania</tooltip>
+      <tooltip xml:lang="hu">Beállítja a gyorsulási sebesség kiegészítő információit</tooltip>
+      <tooltip xml:lang="fr">Définit des informations supplémentaires sur le taux d'accélération</tooltip>
+      <tooltip xml:lang="es">Establece información adicional sobre la tasa de aceleración</tooltip>
+      <tooltip xml:lang="it">Imposta informazioni addizionali per l'accellerazione</tooltip>
+      <tooltip xml:lang="ca">Estableix informació adicional per a la acceleració</tooltip>
+    </display>
+      <display item="Consist Acceleration Adjustment Sign" tooltip="Determines whether value is added to or subtracted from loco base acceleration rate">
+      <tooltip xml:lang="de">Wert wird zur Beschleunigungsrate addiert oder davon subtrahiert</tooltip>
+      <tooltip xml:lang="nl">Bepaalt of de waarde wordt opgeteld bij of afgetrokken van de basisacceleratiesnelheid</tooltip>
+      <tooltip xml:lang="cs">Určuje zdali bude hodnota připočtena nebo odečtena od základní míry zrychlení lokomotivy</tooltip>
+      <tooltip xml:lang="pl">Określa, czy wartość jest dodawana do podstawowego przyspieszenia lokomotywy, czy od niego odejmowana</tooltip>
+      <tooltip xml:lang="hu">Meghatározza, hogy az értéket hozzá kell-e adni a mozdony alapgyorsulási értékéhez, vagy le kell vonni belőle</tooltip>
+      <tooltip xml:lang="fr">Détermine si la valeur est ajoutée ou soustraite du taux d'accélération de base de la locomotive</tooltip>
+      <tooltip xml:lang="es">Determina si el valor se suma o se resta de la tasa de aceleración base de la locomotora</tooltip>
+      <tooltip xml:lang="it">Imposta se sommare o sottrarre valori dalla curva di accellerazione della loco</tooltip>
+      <tooltip xml:lang="ca">Estableix el valor que es posa des de la locomotora base per a acceleració</tooltip>
+    </display>
+      <display item="Consist Deceleration Adjustment" tooltip="Sets additional deceleration rate information">
+      <tooltip xml:lang="de">Zusätzliche Einstellung für die Verzögerungsrate</tooltip>
+      <tooltip xml:lang="nl">Stelt aanvullende informatie over de vertragingssnelheid in</tooltip>
+      <tooltip xml:lang="cs">Nastavení dodatečných informací míry zpomalení</tooltip>
+      <tooltip xml:lang="pl">Ustawia dodatkowe informacje dotyczące szybkości hamowania</tooltip>
+      <tooltip xml:lang="hu">Beállítja a lassulási sebesség kiegészítő információit</tooltip>
+      <tooltip xml:lang="fr">Définit des informations supplémentaires sur le taux de décélération</tooltip>
+      <tooltip xml:lang="es">Establece información adicional sobre la tasa de desaceleración</tooltip>
+      <tooltip xml:lang="it">Imposta informazioni addizionali per la decellerazione</tooltip>
+      <tooltip xml:lang="ca">Estableix informació adicional per a la desacceleració</tooltip>
+    </display>
+      <display item="Consist Deceleration Adjustment Sign" tooltip="Determines whether value is added to or subtracted from loco base deceleration rate">
+      <tooltip xml:lang="de">Wert wird zur Verzögerungsrate addiert oder davon subtrahiert</tooltip>
+      <tooltip xml:lang="nl">Bepaalt of de waarde wordt opgeteld bij of afgetrokken van de basisvertragingssnelheid</tooltip>
+      <tooltip xml:lang="cs">Určuje zdali bude hodnota připočtena nebo odečtena od základní míry zpomalení lokomotivy</tooltip>
+      <tooltip xml:lang="pl">Określa, czy wartość jest dodawana do podstawowego hamowania lokomotywy, czy od niego odejmowana</tooltip>
+      <tooltip xml:lang="hu">Meghatározza, hogy az értéket hozzá kell-e adni a mozdony alaplassulási értékéhez, vagy le kell vonni belőle</tooltip>
+      <tooltip xml:lang="fr">Détermine si la valeur est ajoutée ou soustraite du taux de décélération de base de la locomotive</tooltip>
+      <tooltip xml:lang="es">Determina si el valor se suma o se resta de la tasa de desaceleración base de la locomotora</tooltip>
+      <tooltip xml:lang="it">Imposta se sommare o sottrarre valori dalla curva di decellerazione della loco</tooltip>
+      <tooltip xml:lang="ca">Estableix el valor que es posa des de la locomotora base per a desacceleració</tooltip>
+    </display>
+      <display item="Consist Adjustments Active" tooltip="Enables the consist adjustments">
+      <tooltip xml:lang="de">Einstellungen für die Mehrfachtraktion aktivieren</tooltip>
+      <tooltip xml:lang="nl">Schakelt de instellingen van de meervoudige tractie in</tooltip>
+      <tooltip xml:lang="cs">Zpřístupní úpravy soupravy</tooltip>
+      <tooltip xml:lang="pl">Włącza ustawienia jednostki wielokrotnej</tooltip>
+      <tooltip xml:lang="hu">Engedélyezi a többes vontatás beállításait</tooltip>
+      <tooltip xml:lang="fr">Active les réglages de l'unité multiple (UM)</tooltip>
+      <tooltip xml:lang="es">Activa los ajustes de la unidad múltiple (consist)</tooltip>
+      <tooltip xml:lang="it">Abilita aggiustamenti del gruppo Consist</tooltip>
+      <tooltip xml:lang="ca">Habilita ajustaments de la Multi-Tracció</tooltip>
+    </display>
+      <display item="Consist Option 1">
+      <tooltip>Consist Option 1</tooltip>
+      <tooltip xml:lang="de">Option für Mehrfachtraktion 1</tooltip>
+      <tooltip xml:lang="nl">Optie meervoudige tractie 1</tooltip>
+      <tooltip xml:lang="cs">Soupravy Volba 1</tooltip>
+      <tooltip xml:lang="pl">Opcja jednostki wielokrotnej 1</tooltip>
+      <tooltip xml:lang="hu">Beállítás a többes vontatáshoz 1</tooltip>
+      <tooltip xml:lang="fr">Option UM 1</tooltip>
+      <tooltip xml:lang="es">Opción de unidad múltiple 1</tooltip>
+      <tooltip xml:lang="it">Opzione Consist 1</tooltip>
+      <tooltip xml:lang="ca">Opció de Multi-Tracció 1</tooltip>
+    </display>
+      <display item="Consist Option 2">
+      <tooltip>Consist Option 2</tooltip>
+      <tooltip xml:lang="de">Option für Mehrfachtraktion 2</tooltip>
+      <tooltip xml:lang="nl">Optie meervoudige tractie 2</tooltip>
+      <tooltip xml:lang="cs">Soupravy Volba 2</tooltip>
+      <tooltip xml:lang="pl">Opcja jednostki wielokrotnej 2</tooltip>
+      <tooltip xml:lang="hu">Beállítás a többes vontatáshoz 2</tooltip>
+      <tooltip xml:lang="fr">Option UM 2</tooltip>
+      <tooltip xml:lang="es">Opción de unidad múltiple 2</tooltip>
+      <tooltip xml:lang="it">Opzione Consist 2</tooltip>
+      <tooltip xml:lang="ca">Opció de Multi-Tracció 2</tooltip>
+    </display>
+      <display item="Auto Consist">
+    </display>
+     </column>
+    </row>
+    <label>
+     <text>   </text>
+    </label>
+
+    <separator/>
+
+    <row>
+     <label>
+      <text> </text>
+    </label>
+      <label>
+      <text>&lt;html&gt;&lt;h3 style="text-align:center;"&gt;Will decoder respond to function requests at consist address?&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="de">&lt;html&gt;&lt;h3 style="text-align:center;";&gt;Wird der Dekoder auf Funktionen an die Adresse der Mehrfachtraktion (Consist) reagieren?&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="nl">&lt;html&gt;&lt;h3 style="text-align:center;";&gt;Zal de decoder reageren op functiecommando's op het adres van de tractie?&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="cs">&lt;html&gt;&lt;h3 style="text-align:center;";&gt;Bude dekodér reagovat na vyžádané funkce na adrese soupravy?&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="pl">&lt;html&gt;&lt;h3 style="text-align:center;";&gt;Czy dekoder będzie reagował na polecenia funkcji pod adresem składu?&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="hu">&lt;html&gt;&lt;h3 style="text-align:center;";&gt;Reagál a dekóder a funkciókérésekre a többes vontatás címén?&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="fr">&lt;html&gt;&lt;h3 style="text-align:center;";&gt;Le décodeur répond-il aux commandes de fonction sur l'adresse d'UM ?&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="es">&lt;html&gt;&lt;h3 style="text-align:center;";&gt;¿Responderá el decodificador a las solicitudes de funciones en la dirección de la composición?&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="it">&lt;html&gt;&lt;h3 style="text-align:center;";&gt;Il decoder risponde alle Funzioni anche all'indirizzo del Consist ?&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="ca">&lt;html&gt;&lt;h3 style="text-align:center;";&gt;Les funcions del descodificador seran controlades per l'adreça de multi-tracció ?&lt;/h3&gt;&lt;/html&gt;</text>
+    </label>
+     <label>
+      <text> </text>
+    </label>
+    </row>
+     <display item="Consist Function" tooltip=" Sets functions to follow base address or consist address">
+      <tooltip xml:lang="de">Funktionen werden von der Adresse für die Mehrfachtraktione oder normal geschaltet</tooltip>
+      <tooltip xml:lang="nl">Stelt in of functies het basisadres of het adres van de tractie volgen</tooltip>
+      <tooltip xml:lang="cs">Nastavení funkcí zdali se budou řídit základní adresou nebo adresou soupravy</tooltip>
+      <tooltip xml:lang="pl">Ustawia, czy funkcje mają podążać za adresem podstawowym czy adresem składu</tooltip>
+      <tooltip xml:lang="hu">Beállítja, hogy a funkciók az alapcímet vagy a többes vontatás címét kövessék</tooltip>
+      <tooltip xml:lang="fr">Définit si les fonctions suivent l'adresse de base ou l'adresse de la composition</tooltip>
+      <tooltip xml:lang="es">Establece si las funciones siguen la dirección base o la dirección de la composición</tooltip>
+      <tooltip xml:lang="it">Imposta se comandi Funzioni seguono Indirizzo di Base o Indirizzo Consist</tooltip>
+      <tooltip xml:lang="ca">Estableix si la funció segueix l'adreça base o la de la Multi-Tracció</tooltip>
+     </display>
+     <display item="Consist Function Mode" tooltip="Lighting mode for consist">
+      <tooltip xml:lang="de">Licht für die Mehrfachtraktion</tooltip>
+      <tooltip xml:lang="nl">Verlichtingsmodus voor de tractie</tooltip>
+      <tooltip xml:lang="cs">Režim světel pro soupravu</tooltip>
+      <tooltip xml:lang="pl">Tryb oświetlenia dla składu</tooltip>
+      <tooltip xml:lang="hu">Világítási mód a többes vontatáshoz</tooltip>
+      <tooltip xml:lang="fr">Mode d'éclairage pour la composition</tooltip>
+      <tooltip xml:lang="es">Modo de iluminación para la composición</tooltip>
+      <tooltip xml:lang="it">Modalità Luci per il Consist</tooltip>
+      <tooltip xml:lang="ca">Mode de Llums per a la Multi-Tracció</tooltip>
+     </display>
+     <label>
+      <text> </text>
+     </label>
+    <row>
+      <column>
+        <display item="Consist Address Active For FL in Forward" tooltip="Determines whether the function will respond to the consist address">
+          <tooltip xml:lang="de">Die Funktion reagiert auf die Adresse der Mehrfachtraktion (Consist)</tooltip>
+          <tooltip xml:lang="nl">Bepaalt of de functie reageert op het adres van de tractie</tooltip>
+          <tooltip xml:lang="cs">Určuje zdali se funkce bude řídit adresou soupravy</tooltip>
+          <tooltip xml:lang="pl">Określa, czy funkcja będzie reagować na adres składu</tooltip>
+          <tooltip xml:lang="hu">Meghatározza, hogy a funkció reagál-e a többes vontatás címére</tooltip>
+          <tooltip xml:lang="fr">Détermine si la fonction répondra à l'adresse de la composition</tooltip>
+          <tooltip xml:lang="es">Determina si la función responderá a la dirección de la composición</tooltip>
+          <tooltip xml:lang="it">Determina se la Funzione Luci frontali in Avanti risponde all'indirizzo Multi-trazione</tooltip>
+          <tooltip xml:lang="ca">Estableix si la funció de Llum Frontal Endavant respon a l'adreça de la Multi-Tracció</tooltip>
+        </display>
+        <display item="Consist Address Active For FL in Reverse" tooltip="Determines whether the function will respond to the consist address">
+          <tooltip xml:lang="de">Die Funktion reagiert auf die Adresse der Mehrfachtraktion (Consist)</tooltip>
+          <tooltip xml:lang="nl">Bepaalt of de functie reageert op het adres van de tractie</tooltip>
+          <tooltip xml:lang="cs">Určuje zdali se funkce bude řídit adresou soupravy</tooltip>
+          <tooltip xml:lang="pl">Określa, czy funkcja będzie reagować na adres składu</tooltip>
+          <tooltip xml:lang="hu">Meghatározza, hogy a funkció reagál-e a többes vontatás címére</tooltip>
+          <tooltip xml:lang="fr">Détermine si la fonction répondra à l'adresse de la composition</tooltip>
+          <tooltip xml:lang="es">Determina si la función responderá a la dirección de la composición</tooltip>
+          <tooltip xml:lang="it">Determina se la Funzione Luci Frontali in Indietro risponde all'indirizzo Multi-trazione</tooltip>
+          <tooltip xml:lang="ca">Estableix si la Funció de Llum Frontal Enrere respon a l'adreça de la Multi-Tracció</tooltip>
+        </display>
+        <display item="Consist Address Active For F0" tooltip="Determines whether the function will respond to the consist address">
+          <tooltip xml:lang="de">Die Funktion reagiert auf die Adresse der Mehrfachtraktion (Consist)</tooltip>
+          <tooltip xml:lang="nl">Bepaalt of de functie reageert op het adres van de tractie</tooltip>
+          <tooltip xml:lang="cs">Určuje zdali se funkce bude řídit adresou soupravy</tooltip>
+          <tooltip xml:lang="pl">Określa, czy funkcja będzie reagować na adres składu</tooltip>
+          <tooltip xml:lang="hu">Meghatározza, hogy a funkció reagál-e a többes vontatás címére</tooltip>
+          <tooltip xml:lang="fr">Détermine si la fonction répondra à l'adresse de la composition</tooltip>
+          <tooltip xml:lang="es">Determina si la función responderá a la dirección de la composición</tooltip>
+          <tooltip xml:lang="it">Determina se la Funzione F0 risponde all'indirizzo Consist</tooltip>
+          <tooltip xml:lang="ca">Estableix si la Funció F0 respon a l'adreça de la Multi-Tracció</tooltip>
+        </display>
+        <display item="Consist Address Active For F1" tooltip="Determines whether the function will respond to the consist address">
+          <tooltip xml:lang="de">Die Funktion reagiert auf die Adresse der Mehrfachtraktion (Consist)</tooltip>
+          <tooltip xml:lang="nl">Bepaalt of de functie reageert op het adres van de tractie</tooltip>
+          <tooltip xml:lang="cs">Určuje zdali se funkce bude řídit adresou soupravy</tooltip>
+          <tooltip xml:lang="pl">Określa, czy funkcja będzie reagować na adres składu</tooltip>
+          <tooltip xml:lang="hu">Meghatározza, hogy a funkció reagál-e a többes vontatás címére</tooltip>
+          <tooltip xml:lang="fr">Détermine si la fonction répondra à l'adresse de la composition</tooltip>
+          <tooltip xml:lang="es">Determina si la función responderá a la dirección de la composición</tooltip>
+          <tooltip xml:lang="it">Determina se la Funzione F1 risponde all'indirizzo Consist</tooltip>
+          <tooltip xml:lang="ca">Estableix si la Funció F1 respon a l'adreça de la Multi-Tracció</tooltip>
+        </display>
+        <display item="Consist Address Active For F2" tooltip="Determines whether the function will respond to the consist address">
+          <tooltip xml:lang="de">Die Funktion reagiert auf die Adresse der Mehrfachtraktion (Consist)</tooltip>
+          <tooltip xml:lang="nl">Bepaalt of de functie reageert op het adres van de tractie</tooltip>
+          <tooltip xml:lang="cs">Určuje zdali se funkce bude řídit adresou soupravy</tooltip>
+          <tooltip xml:lang="pl">Określa, czy funkcja będzie reagować na adres składu</tooltip>
+          <tooltip xml:lang="hu">Meghatározza, hogy a funkció reagál-e a többes vontatás címére</tooltip>
+          <tooltip xml:lang="fr">Détermine si la fonction répondra à l'adresse de la composition</tooltip>
+          <tooltip xml:lang="es">Determina si la función responderá a la dirección de la composición</tooltip>
+          <tooltip xml:lang="it">Determina se la Funzione F2 risponde all'indirizzo Consist</tooltip>
+          <tooltip xml:lang="ca">Estableix si la Funció F2 respon a l'adreça de la Multi-Tracció</tooltip>
+        </display>
+        <display item="Consist Address Active For F3" tooltip="Determines whether the function will respond to the consist address">
+          <tooltip xml:lang="de">Die Funktion reagiert auf die Adresse der Mehrfachtraktion (Consist)</tooltip>
+          <tooltip xml:lang="nl">Bepaalt of de functie reageert op het adres van de tractie</tooltip>
+          <tooltip xml:lang="cs">Určuje zdali se funkce bude řídit adresou soupravy</tooltip>
+          <tooltip xml:lang="pl">Określa, czy funkcja będzie reagować na adres składu</tooltip>
+          <tooltip xml:lang="hu">Meghatározza, hogy a funkció reagál-e a többes vontatás címére</tooltip>
+          <tooltip xml:lang="fr">Détermine si la fonction répondra à l'adresse de la composition</tooltip>
+          <tooltip xml:lang="es">Determina si la función responderá a la dirección de la composición</tooltip>
+          <tooltip xml:lang="it">Determina se la Funzione F3 risponde all'indirizzo Consist</tooltip>
+          <tooltip xml:lang="ca">Estableix si la Funció F3 respon a l'adreça de la Multi-Tracció</tooltip>
+        </display>
+        <display item="Consist Address Active For F4" tooltip="Determines whether the function will respond to the consist address">
+          <tooltip xml:lang="de">Die Funktion reagiert auf die Adresse der Mehrfachtraktion (Consist)</tooltip>
+          <tooltip xml:lang="nl">Bepaalt of de functie reageert op het adres van de tractie</tooltip>
+          <tooltip xml:lang="cs">Určuje zdali se funkce bude řídit adresou soupravy</tooltip>
+          <tooltip xml:lang="pl">Określa, czy funkcja będzie reagować na adres składu</tooltip>
+          <tooltip xml:lang="hu">Meghatározza, hogy a funkció reagál-e a többes vontatás címére</tooltip>
+          <tooltip xml:lang="fr">Détermine si la fonction répondra à l'adresse de la composition</tooltip>
+          <tooltip xml:lang="es">Determina si la función responderá a la dirección de la composición</tooltip>
+          <tooltip xml:lang="it">Determina se la Funzione F4 risponde all'indirizzo Consist</tooltip>
+          <tooltip xml:lang="ca">Estableix si la Funció F4 respon a l'adreça de la Multi-Tracció</tooltip>
+        </display>
+        <display item="Consist Address Active For F5" tooltip="Determines whether the function will respond to the consist address">
+          <tooltip xml:lang="de">Die Funktion reagiert auf die Adresse der Mehrfachtraktion (Consist)</tooltip>
+          <tooltip xml:lang="nl">Bepaalt of de functie reageert op het adres van de tractie</tooltip>
+          <tooltip xml:lang="cs">Určuje zdali se funkce bude řídit adresou soupravy</tooltip>
+          <tooltip xml:lang="pl">Określa, czy funkcja będzie reagować na adres składu</tooltip>
+          <tooltip xml:lang="hu">Meghatározza, hogy a funkció reagál-e a többes vontatás címére</tooltip>
+          <tooltip xml:lang="fr">Détermine si la fonction répondra à l'adresse de la composition</tooltip>
+          <tooltip xml:lang="es">Determina si la función responderá a la dirección de la composición</tooltip>
+          <tooltip xml:lang="it">Determina se la Funzione F5 risponde all'indirizzo Consist</tooltip>
+          <tooltip xml:lang="ca">Estableix si la Funció F5 respon a l'adreça de la Multi-Tracció</tooltip>
+        </display>
+        <display item="Consist Address Active For F6" tooltip="Determines whether the function will respond to the consist address">
+          <tooltip xml:lang="de">Die Funktion reagiert auf die Adresse der Mehrfachtraktion (Consist)</tooltip>
+          <tooltip xml:lang="nl">Bepaalt of de functie reageert op het adres van de tractie</tooltip>
+          <tooltip xml:lang="cs">Určuje zdali se funkce bude řídit adresou soupravy</tooltip>
+          <tooltip xml:lang="pl">Określa, czy funkcja będzie reagować na adres składu</tooltip>
+          <tooltip xml:lang="hu">Meghatározza, hogy a funkció reagál-e a többes vontatás címére</tooltip>
+          <tooltip xml:lang="fr">Détermine si la fonction répondra à l'adresse de la composition</tooltip>
+          <tooltip xml:lang="es">Determina si la función responderá a la dirección de la composición</tooltip>
+          <tooltip xml:lang="it">Determina se la Funzione F6 risponde all'indirizzo Consist</tooltip>
+          <tooltip xml:lang="ca">Estableix si la Funció F6 respon a l'adreça de la Multi-Tracció</tooltip>
+        </display>
+        <display item="Consist Address Active For F7" tooltip="Determines whether the function will respond to the consist address">
+          <tooltip xml:lang="de">Die Funktion reagiert auf die Adresse der Mehrfachtraktion (Consist)</tooltip>
+          <tooltip xml:lang="nl">Bepaalt of de functie reageert op het adres van de tractie</tooltip>
+          <tooltip xml:lang="cs">Určuje zdali se funkce bude řídit adresou soupravy</tooltip>
+          <tooltip xml:lang="pl">Określa, czy funkcja będzie reagować na adres składu</tooltip>
+          <tooltip xml:lang="hu">Meghatározza, hogy a funkció reagál-e a többes vontatás címére</tooltip>
+          <tooltip xml:lang="fr">Détermine si la fonction répondra à l'adresse de la composition</tooltip>
+          <tooltip xml:lang="es">Determina si la función responderá a la dirección de la composición</tooltip>
+          <tooltip xml:lang="it">Determina se la Funzione F7 risponde all'indirizzo Consist</tooltip>
+          <tooltip xml:lang="ca">Estableix si la Funció F7 respon a l'adreça de la Multi-Tracció</tooltip>
+        </display>
+        <display item="Consist Address Active For F8" tooltip="Determines whether the function will respond to the consist address">
+          <tooltip xml:lang="de">Die Funktion reagiert auf die Adresse der Mehrfachtraktion (Consist)</tooltip>
+          <tooltip xml:lang="nl">Bepaalt of de functie reageert op het adres van de tractie</tooltip>
+          <tooltip xml:lang="cs">Určuje zdali se funkce bude řídit adresou soupravy</tooltip>
+          <tooltip xml:lang="pl">Określa, czy funkcja będzie reagować na adres składu</tooltip>
+          <tooltip xml:lang="hu">Meghatározza, hogy a funkció reagál-e a többes vontatás címére</tooltip>
+          <tooltip xml:lang="fr">Détermine si la fonction répondra à l'adresse de la composition</tooltip>
+          <tooltip xml:lang="es">Determina si la función responderá a la dirección de la composición</tooltip>
+          <tooltip xml:lang="it">Determina se la Funzione F8 risponde all'indirizzo Consist</tooltip>
+          <tooltip xml:lang="ca">Estableix si la Funció F8 respon a l'adreça de la Multi-Tracció</tooltip>
+        </display>
+        <display item="Consist Address Active For F9" tooltip="Determines whether the function will respond to the consist address">
+          <tooltip xml:lang="de">Die Funktion reagiert auf die Adresse der Mehrfachtraktion (Consist)</tooltip>
+          <tooltip xml:lang="nl">Bepaalt of de functie reageert op het adres van de tractie</tooltip>
+          <tooltip xml:lang="cs">Určuje zdali se funkce bude řídit adresou soupravy</tooltip>
+          <tooltip xml:lang="pl">Określa, czy funkcja będzie reagować na adres składu</tooltip>
+          <tooltip xml:lang="hu">Meghatározza, hogy a funkció reagál-e a többes vontatás címére</tooltip>
+          <tooltip xml:lang="fr">Détermine si la fonction répondra à l'adresse de la composition</tooltip>
+          <tooltip xml:lang="es">Determina si la función responderá a la dirección de la composición</tooltip>
+          <tooltip xml:lang="it">Determina se la Funzione F9 risponde all'indirizzo Consist</tooltip>
+          <tooltip xml:lang="ca">Estableix si la Funció F9 respon a l'adreça de la Multi-Tracció</tooltip>
+        </display>
+        <!-- the next two are special for certain sound decoders, generally wont appear -->
+        <display item="Consist Address Active For F9 in Forward" tooltip="Determines whether the function will respond to the consist address">
+          <tooltip xml:lang="de">Die Funktion reagiert auf die Adresse der Mehrfachtraktion (Consist)</tooltip>
+          <tooltip xml:lang="nl">Bepaalt of de functie reageert op het adres van de tractie</tooltip>
+          <tooltip xml:lang="cs">Určuje zdali se funkce bude řídit adresou soupravy</tooltip>
+          <tooltip xml:lang="pl">Określa, czy funkcja będzie reagować na adres składu</tooltip>
+          <tooltip xml:lang="hu">Meghatározza, hogy a funkció reagál-e a többes vontatás címére</tooltip>
+          <tooltip xml:lang="fr">Détermine si la fonction répondra à l'adresse de la composition</tooltip>
+          <tooltip xml:lang="es">Determina si la función responderá a la dirección de la composición</tooltip>
+          <tooltip xml:lang="it">Determina se la Funzione risponde all'indirizzo Consist</tooltip>
+          <tooltip xml:lang="ca">Estableix si la Funció F9 Endavant respon a l'adreça de la Multi-Tracció</tooltip>
+        </display>
+        <display item="Consist Address Active For F9 in Reverse" tooltip="Determines whether the function will respond to the consist address">
+          <tooltip xml:lang="de">Die Funktion reagiert auf die Adresse der Mehrfachtraktion (Consist)</tooltip>
+          <tooltip xml:lang="nl">Bepaalt of de functie reageert op het adres van de tractie</tooltip>
+          <tooltip xml:lang="cs">Určuje zdali se funkce bude řídit adresou soupravy</tooltip>
+          <tooltip xml:lang="pl">Określa, czy funkcja będzie reagować na adres składu</tooltip>
+          <tooltip xml:lang="hu">Meghatározza, hogy a funkció reagál-e a többes vontatás címére</tooltip>
+          <tooltip xml:lang="fr">Détermine si la fonction répondra à l'adresse de la composition</tooltip>
+          <tooltip xml:lang="es">Determina si la función responderá a la dirección de la composición</tooltip>
+          <tooltip xml:lang="it">Determina se la Funzione risponde all'indirizzo Consist</tooltip>
+          <tooltip xml:lang="ca">Estableix si la Funció F9 Endarrere respon a l'adreça de la Multi-Tracció</tooltip>
+        </display>
+        <display item="Consist Address Active For F10" tooltip="Determines whether the function will respond to the consist address">
+          <tooltip xml:lang="de">Die Funktion reagiert auf die Adresse der Mehrfachtraktion (Consist)</tooltip>
+          <tooltip xml:lang="nl">Bepaalt of de functie reageert op het adres van de tractie</tooltip>
+          <tooltip xml:lang="cs">Určuje zdali se funkce bude řídit adresou soupravy</tooltip>
+          <tooltip xml:lang="pl">Określa, czy funkcja będzie reagować na adres składu</tooltip>
+          <tooltip xml:lang="hu">Meghatározza, hogy a funkció reagál-e a többes vontatás címére</tooltip>
+          <tooltip xml:lang="fr">Détermine si la fonction répondra à l'adresse de la composition</tooltip>
+          <tooltip xml:lang="es">Determina si la función responderá a la dirección de la composición</tooltip>
+          <tooltip xml:lang="it">Determina se la Funzione risponde all'indirizzo Consist</tooltip>
+          <tooltip xml:lang="ca">Estableix si la Funció F10 respon a l'adreça de la Multi-Tracció</tooltip>
+        </display>
+        <!-- the next two are special for certain sound decoders, generally wont appear -->
+        <display item="Consist Address Active For F10 in Forward" tooltip="Determines whether the function will respond to the consist address">
+          <tooltip xml:lang="de">Die Funktion reagiert auf die Adresse der Mehrfachtraktion (Consist)</tooltip>
+          <tooltip xml:lang="nl">Bepaalt of de functie reageert op het adres van de tractie</tooltip>
+          <tooltip xml:lang="cs">Určuje zdali se funkce bude řídit adresou soupravy</tooltip>
+          <tooltip xml:lang="pl">Określa, czy funkcja będzie reagować na adres składu</tooltip>
+          <tooltip xml:lang="hu">Meghatározza, hogy a funkció reagál-e a többes vontatás címére</tooltip>
+          <tooltip xml:lang="fr">Détermine si la fonction répondra à l'adresse de la composition</tooltip>
+          <tooltip xml:lang="es">Determina si la función responderá a la dirección de la composición</tooltip>
+          <tooltip xml:lang="it">Determina se la Funzione risponde all'indirizzo Consist</tooltip>
+          <tooltip xml:lang="ca">Estableix si la Funció F10 Endavant respon a l'adreça de la Multi-Tracció</tooltip>
+        </display>
+        <display item="Consist Address Active For F10 in Reverse" tooltip="Determines whether the function will respond to the consist address">
+          <tooltip xml:lang="de">Die Funktion reagiert auf die Adresse der Mehrfachtraktion (Consist)</tooltip>
+          <tooltip xml:lang="nl">Bepaalt of de functie reageert op het adres van de tractie</tooltip>
+          <tooltip xml:lang="cs">Určuje zdali se funkce bude řídit adresou soupravy</tooltip>
+          <tooltip xml:lang="pl">Określa, czy funkcja będzie reagować na adres składu</tooltip>
+          <tooltip xml:lang="hu">Meghatározza, hogy a funkció reagál-e a többes vontatás címére</tooltip>
+          <tooltip xml:lang="fr">Détermine si la fonction répondra à l'adresse de la composition</tooltip>
+          <tooltip xml:lang="es">Determina si la función responderá a la dirección de la composición</tooltip>
+          <tooltip xml:lang="it">Determina se la Funzione risponde all'indirizzo Consist</tooltip>
+          <tooltip xml:lang="ca">Estableix si la Funció F9 Endarrere respon a l'adreça de la Multi-Tracció</tooltip>
+        </display>
+        <display item="Consist Address Active For F11" tooltip="Determines whether the function will respond to the consist address">
+          <tooltip xml:lang="de">Die Funktion reagiert auf die Adresse der Mehrfachtraktion (Consist)</tooltip>
+          <tooltip xml:lang="nl">Bepaalt of de functie reageert op het adres van de tractie</tooltip>
+          <tooltip xml:lang="cs">Určuje zdali se funkce bude řídit adresou soupravy</tooltip>
+          <tooltip xml:lang="pl">Określa, czy funkcja będzie reagować na adres składu</tooltip>
+          <tooltip xml:lang="hu">Meghatározza, hogy a funkció reagál-e a többes vontatás címére</tooltip>
+          <tooltip xml:lang="fr">Détermine si la fonction répondra à l'adresse de la composition</tooltip>
+          <tooltip xml:lang="es">Determina si la función responderá a la dirección de la composición</tooltip>
+          <tooltip xml:lang="it">Determina se la Funzione risponde all'indirizzo Consist</tooltip>
+          <tooltip xml:lang="ca">Estableix si la Funció F11 respon a l'adreça de la Multi-Tracció</tooltip>
+        </display>
+        <display item="Consist Address Active For F12" tooltip="Determines whether the function will respond to the consist address">
+          <tooltip xml:lang="de">Die Funktion reagiert auf die Adresse der Mehrfachtraktion (Consist)</tooltip>
+          <tooltip xml:lang="nl">Bepaalt of de functie reageert op het adres van de tractie</tooltip>
+          <tooltip xml:lang="cs">Určuje zdali se funkce bude řídit adresou soupravy</tooltip>
+          <tooltip xml:lang="pl">Określa, czy funkcja będzie reagować na adres składu</tooltip>
+          <tooltip xml:lang="hu">Meghatározza, hogy a funkció reagál-e a többes vontatás címére</tooltip>
+          <tooltip xml:lang="fr">Détermine si la fonction répondra à l'adresse de la composition</tooltip>
+          <tooltip xml:lang="es">Determina si la función responderá a la dirección de la composición</tooltip>
+          <tooltip xml:lang="it">Determina se la Funzione risponde all'indirizzo Consist</tooltip>
+          <tooltip xml:lang="ca">Estableix si la Funció F12 respon a l'adreça de la Multi-Tracció</tooltip>
+        </display>
+        <display item="Consist Address Active For F13-F27" tooltip="Determines whether the function will respond to the consist address">
+          <tooltip xml:lang="de">Die Funktion reagiert auf die Adresse der Mehrfachtraktion (Consist)</tooltip>
+          <tooltip xml:lang="nl">Bepaalt of de functie reageert op het adres van de tractie</tooltip>
+          <tooltip xml:lang="cs">Určuje zdali se funkce bude řídit adresou soupravy</tooltip>
+          <tooltip xml:lang="pl">Określa, czy funkcja będzie reagować na adres składu</tooltip>
+          <tooltip xml:lang="hu">Meghatározza, hogy a funkció reagál-e a többes vontatás címére</tooltip>
+          <tooltip xml:lang="fr">Détermine si la fonction répondra à l'adresse de la composition</tooltip>
+          <tooltip xml:lang="es">Determina si la función responderá a la dirección de la composición</tooltip>
+          <tooltip xml:lang="it">Determina se la Funzione risponde all'indirizzo Consist</tooltip>
+          <tooltip xml:lang="ca">Estableix si la Funció F13-F27 respon a l'adreça de la Multi-Tracció</tooltip>
+        </display>
+      </column>
+       <label>
+        <text> </text>
+       </label>
+       <label>
+        <text> </text>
+       </label>
+       <label>
+        <text> </text>
+       </label>
+       <label>
+        <text> </text>
+       </label>
+      <column>
+       <display item="Consist Address Active For F13" tooltip="Determines whether the function will respond to the consist address">
+          <tooltip xml:lang="de">Die Funktion reagiert auf die Adresse der Mehrfachtraktion (Consist)</tooltip>
+          <tooltip xml:lang="nl">Bepaalt of de functie reageert op het adres van de tractie</tooltip>
+          <tooltip xml:lang="cs">Určuje zdali se funkce bude řídit adresou soupravy</tooltip>
+          <tooltip xml:lang="pl">Określa, czy funkcja będzie reagować na adres składu</tooltip>
+          <tooltip xml:lang="hu">Meghatározza, hogy a funkció reagál-e a többes vontatás címére</tooltip>
+          <tooltip xml:lang="fr">Détermine si la fonction répondra à l'adresse de la composition</tooltip>
+          <tooltip xml:lang="es">Determina si la función responderá a la dirección de la composición</tooltip>
+          <tooltip xml:lang="it">Determina se la Funzione risponde all'indirizzo Consist</tooltip>
+          <tooltip xml:lang="ca">Estableix si la funció respon a l'adreça de la Multi-Tracció</tooltip>
+       </display>
+       <display item="Consist Address Active For F14" tooltip="Determines whether the function will respond to the consist address">
+          <tooltip xml:lang="de">Die Funktion reagiert auf die Adresse der Mehrfachtraktion (Consist)</tooltip>
+          <tooltip xml:lang="nl">Bepaalt of de functie reageert op het adres van de tractie</tooltip>
+          <tooltip xml:lang="cs">Určuje zdali se funkce bude řídit adresou soupravy</tooltip>
+          <tooltip xml:lang="pl">Określa, czy funkcja będzie reagować na adres składu</tooltip>
+          <tooltip xml:lang="hu">Meghatározza, hogy a funkció reagál-e a többes vontatás címére</tooltip>
+          <tooltip xml:lang="fr">Détermine si la fonction répondra à l'adresse de la composition</tooltip>
+          <tooltip xml:lang="es">Determina si la función responderá a la dirección de la composición</tooltip>
+          <tooltip xml:lang="it">Determina se la Funzione risponde all'indirizzo Consist</tooltip>
+          <tooltip xml:lang="ca">Estableix si la funció respon a l'adreça de la Multi-Tracció</tooltip>
+       </display>
+        <label>
+      <text> </text>
+    </label>
+        <label>
+      <text> </text>
+    </label>
+        <label>
+      <text> </text>
+    </label>
+        <label>
+      <text> </text>
+    </label>
+       <row>
+        <column>
+         <display item="Consist Automatic Effects - FWDD" tooltip="Sets the status of automatic effects when moving in forward direction">
+      <tooltip xml:lang="de">Legt den Status der automatischen Effekte bei Vorwärtsfahrt fest</tooltip>
+      <tooltip xml:lang="nl">Stelt de status van automatische effecten in tijdens het vooruit rijden</tooltip>
+      <tooltip xml:lang="cs">Nastavuje stav automatických efektů při jízdě vpřed</tooltip>
+      <tooltip xml:lang="pl">Ustawia stan efektów automatycznych podczas jazdy do przodu</tooltip>
+      <tooltip xml:lang="hu">Beállítja az automatikus hatások állapotát előremenetben</tooltip>
+      <tooltip xml:lang="fr">Définit l'état des effets automatiques lors d'un déplacement vers l'avant</tooltip>
+      <tooltip xml:lang="es">Establece el estado de los efectos automáticos al desplazarse hacia adelante</tooltip>
+      <tooltip xml:lang="it">Imposta lo stato degli effetti automatici durante la marcia in avanti</tooltip>
+      <tooltip xml:lang="ca">Estableix l'estat dels efectes automàtics durant la marxa cap endavant</tooltip>
+    </display>
+         <display item="Consist Automatic Effects - REVD" tooltip="Sets the status of automatic effects when moving in reverse direction">
+      <tooltip xml:lang="de">Legt den Status der automatischen Effekte bei Rückwärtsfahrt fest</tooltip>
+      <tooltip xml:lang="nl">Stelt de status van automatische effecten in tijdens het achteruit rijden</tooltip>
+      <tooltip xml:lang="cs">Nastavuje stav automatických efektů při jízdě vzad</tooltip>
+      <tooltip xml:lang="pl">Ustawia stan efektów automatycznych podczas jazdy do tyłu</tooltip>
+      <tooltip xml:lang="hu">Beállítja az automatikus hatások állapotát hátramenetben</tooltip>
+      <tooltip xml:lang="fr">Définit l'état des effets automatiques lors d'un déplacement vers l'arrière</tooltip>
+      <tooltip xml:lang="es">Establece el estado de los efectos automáticos al desplazarse hacia atrás</tooltip>
+      <tooltip xml:lang="it">Imposta lo stato degli effetti automatici durante la marcia all'indietro</tooltip>
+      <tooltip xml:lang="ca">Estableix l'estat dels efectes automàtics durant la marxa enrere</tooltip>
+    </display>
+         <display item="Consist Automatic Effects - FWDS" tooltip="Sets the status of automatic effects when stopped in forward direction">
+      <tooltip xml:lang="de">Legt den Status der automatischen Effekte im Stillstand bei Vorwärtsrichtung fest</tooltip>
+      <tooltip xml:lang="nl">Stelt de status van automatische effecten in wanneer gestopt in voorwaartse richting</tooltip>
+      <tooltip xml:lang="cs">Nastavuje stav automatických efektů při zastavení ve směru vpřed</tooltip>
+      <tooltip xml:lang="pl">Ustawia stan efektów automatycznych podczas postoju w kierunku do przodu</tooltip>
+      <tooltip xml:lang="hu">Beállítja az automatikus hatások állapotát álló helyzetben, előremeneti irányban</tooltip>
+      <tooltip xml:lang="fr">Définit l'état des effets automatiques à l'arrêt en direction avant</tooltip>
+      <tooltip xml:lang="es">Establece el estado de los efectos automáticos cuando está detenido en dirección hacia adelante</tooltip>
+      <tooltip xml:lang="it">Imposta lo stato degli effetti automatici quando è fermo in direzione avanti</tooltip>
+      <tooltip xml:lang="ca">Estableix l'estat dels efectes automàtics quan està aturat en direcció endavant</tooltip>
+    </display>
+         <display item="Consist Automatic Effects - REVS" tooltip="Sets the status of automatic effects when stopped in reverse direction">
+      <tooltip xml:lang="de">Legt den Status der automatischen Effekte im Stillstand bei Rückwärtsrichtung fest</tooltip>
+      <tooltip xml:lang="nl">Stelt de status van automatische effecten in wanneer gestopt in achterwaartse richting</tooltip>
+      <tooltip xml:lang="cs">Nastavuje stav automatických efektů při zastavení ve směru vzad</tooltip>
+      <tooltip xml:lang="pl">Ustawia stan efektów automatycznych podczas postoju w kierunku do tyłu</tooltip>
+      <tooltip xml:lang="hu">Beállítja az automatikus hatások állapotát álló helyzetben, hátrameneti irányban</tooltip>
+      <tooltip xml:lang="fr">Définit l'état des effets automatiques à l'arrêt en direction arrière</tooltip>
+      <tooltip xml:lang="es">Establece el estado de los efectos automáticos cuando está detenido en dirección hacia atrás</tooltip>
+      <tooltip xml:lang="it">Imposta lo stato degli effetti automatici quando è fermo in direzione indietro</tooltip>
+      <tooltip xml:lang="ca">Estableix l'estat dels efectes automàtics quan està aturat en direcció enrere</tooltip>
+    </display>
+         <display item="Consist Automatic Effects - ESTP" tooltip="Sets the status of automatic effects when in emergency stop">
+      <tooltip xml:lang="de">Legt den Status der automatischen Effekte bei einem Nothalt fest</tooltip>
+      <tooltip xml:lang="nl">Stelt de status van automatische effecten in bij een noodstop</tooltip>
+      <tooltip xml:lang="cs">Nastavuje stav automatických efektů při nouzovém zastavení</tooltip>
+      <tooltip xml:lang="pl">Ustawia stan efektów automatycznych podczas zatrzymania awaryjnego</tooltip>
+      <tooltip xml:lang="hu">Beállítja az automatikus hatások állapotát vészleállításkor</tooltip>
+      <tooltip xml:lang="fr">Définit l'état des effets automatiques en cas d'arrêt d'urgence</tooltip>
+      <tooltip xml:lang="es">Establece el estado de los efectos automáticos durante una parada de emergencia</tooltip>
+      <tooltip xml:lang="it">Imposta lo stato degli effetti automatici durante un arresto di emergenza</tooltip>
+      <tooltip xml:lang="ca">Estableix l'estat dels efectes automàtics durant una parada d'emergència</tooltip>
+    </display>
+        </column>
+       </row>
+        <label>
+          <text>   </text>
+        </label>
+      </column>
+    </row>
+  </column>
+</pane>

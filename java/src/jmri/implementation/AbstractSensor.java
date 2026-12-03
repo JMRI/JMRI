@@ -113,6 +113,10 @@ public abstract class AbstractSensor extends AbstractNamedBean implements Sensor
     private final java.util.concurrent.atomic.AtomicInteger debounceCount
             = new java.util.concurrent.atomic.AtomicInteger();
     private volatile boolean debouncePending = false;
+    /** When the raw change being debounced came, on the {@link System#nanoTime()} scale. */
+    private volatile long debounceFromNanos;
+    /** How long that change must last to be taken, ns. */
+    private volatile long debounceForNanos;
 
     /**
      * Before going active or inactive or checking that we can go active, we will wait for
@@ -122,12 +126,24 @@ public abstract class AbstractSensor extends AbstractNamedBean implements Sensor
      * the layout thread, and only if the raw state has not changed meanwhile.
      */
     protected void sensorDebounce() {
+        sensorDebounce(System.nanoTime());
+    }
+
+    /**
+     * Start the debounce of a raw change.
+     *
+     * @param timeNanos when the change came, on the {@link System#nanoTime()}
+     *                  scale
+     */
+    private void sensorDebounce(long timeNanos) {
         final int count = debounceCount.incrementAndGet();
         final int newState = _rawState;
         long sensorDebounceTimer = sensorDebounceGoingInActive;
         if (newState == ACTIVE) {
             sensorDebounceTimer = sensorDebounceGoingActive;
         }
+        debounceFromNanos = timeNanos;
+        debounceForNanos = sensorDebounceTimer * 1_000_000L;
         debouncePending = true;
         jmri.util.ThreadingUtil.runOnLayoutDelayed( () -> {
             if (count != debounceCount.get()) {
@@ -139,6 +155,19 @@ public abstract class AbstractSensor extends AbstractNamedBean implements Sensor
             _knownState = newState;
             firePropertyChange(PROPERTY_KNOWN_STATE, oldState, _knownState);
         }, (int) sensorDebounceTimer );
+    }
+
+    /**
+     * Take the raw state being debounced as the known state now, and stop its
+     * timer.
+     */
+    private void takeDebouncedState() {
+        debounceCount.incrementAndGet();
+        debouncePending = false;
+        restartcount = 0;
+        int oldState = _knownState;
+        _knownState = _rawState;
+        firePropertyChange(PROPERTY_KNOWN_STATE, oldState, _knownState);
     }
 
     /**
@@ -220,6 +249,11 @@ public abstract class AbstractSensor extends AbstractNamedBean implements Sensor
      * read each message from the layout, so that {@link jmri.Sensor.RawStateListener}s
      * are given that time rather than the later time the message reached
      * this Sensor.
+     * <p>
+     * A debounce is timed from when each change was received: a state that
+     * had already lasted its debounce time when the next change was received
+     * is taken, even if the layout thread (Swing thread) has not yet run its
+     * debounce timer.
      *
      * @param s         the new state
      * @param timeNanos when the change was received, on the
@@ -227,6 +261,11 @@ public abstract class AbstractSensor extends AbstractNamedBean implements Sensor
      * @since 5.17.5
      */
     public void setOwnState(int s, long timeNanos) {
+        if (_rawState != s && debouncePending && timeNanos - debounceFromNanos >= debounceForNanos) {
+            // the state being debounced had lasted its debounce time when this change came, though the
+            // layout thread (Swing thread) has not yet run its timer, as when that thread is busy: it stands
+            takeDebouncedState();
+        }
         if (_rawState != s) {
             int oldRawState = _rawState;
             if (((s == ACTIVE) && (sensorDebounceGoingActive > 0))
@@ -240,7 +279,7 @@ public abstract class AbstractSensor extends AbstractNamedBean implements Sensor
                     log.warn("Sensor \"{}\" state keeps flapping: {}", getDisplayName(), restartcount);
                 }
                 firePropertyChange(PROPERTY_RAW_STATE, oldRawState, s);
-                sensorDebounce();
+                sensorDebounce(timeNanos);
                 return;
             } else {
                 // we shall stop the debounce timer as one of the state changes

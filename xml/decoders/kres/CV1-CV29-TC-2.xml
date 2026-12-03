@@ -1,0 +1,822 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?>
+
+<!-- version 1.0, Ronald Kuhn, 2026/11/25 -->
+
+<variables xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
+<!-- short/long Address CV=1, CV=17+18 -->
+      <variable CV="1" item="Short Address" comment="Short address" default="03" include="98-VB,98-VM,98-VS">
+       <shortAddressVal/>
+        <label>Primary Address</label>
+        <label xml:lang="de">Basisadresse</label>
+        <label xml:lang="nl">Primair adres</label>
+        <label xml:lang="cs">Základní adresa</label>
+        <label xml:lang="pl">Adres podstawowy</label>
+        <label xml:lang="hu">Elsődleges cím</label>
+        <label xml:lang="it">Indirizzo Primario</label>
+        <label xml:lang="fr">Adresse décodeur</label>
+        <label xml:lang="es">Dirección primaria</label>
+        <label xml:lang="da">Primær Adresse</label>
+        <comment xml:lang="de">Kurze Adresse</comment>
+        <comment xml:lang="nl">Kort adres</comment>
+        <comment xml:lang="cs">Krátká adresa</comment>
+        <comment xml:lang="pl">Krótki adres</comment>
+        <comment xml:lang="hu">Rövid cím</comment>
+        <comment xml:lang="it">Indirizzo Corto</comment>
+        <comment xml:lang="fr">Adresse courte</comment>
+        <comment xml:lang="es">Dirección corta</comment>
+      </variable>
+      <variable CV="17" item="Long Address" include="98-VB,98-VM,98-VS">
+       <longAddressVal/>
+        <label>Extended Address</label>
+        <label xml:lang="de">Erweiterte Adresse</label>
+        <label xml:lang="nl">Lang adres</label>
+        <label xml:lang="cs">Rozšířená adresa</label>
+        <label xml:lang="pl">Adres rozszerzony</label>
+        <label xml:lang="hu">Kiterjesztett cím</label>
+        <label xml:lang="it">Indirizzo Esteso</label>
+        <label xml:lang="fr">Adresse longue</label>
+        <label xml:lang="es">Dirección larga</label>
+        <label xml:lang="da">Udvidet Adresse</label>
+      </variable>
+
+
+<!--  Analog Mode Function Status (default=0)  -->
+      <variable CV="13" item="Analog Mode Function Status - F1" mask="XXXXXXXV" include="98-VB,98-VM,98-VS">
+      <defaultItem default="1" include="98-VB,98-VM,98-VS"/>
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Analog Mode Function Status - F1</label>
+        <label xml:lang="de">Funktion ein im Analogbetrieb - F1</label>
+        <label xml:lang="nl">Functiestatus in analoge modus - F1</label>
+        <label xml:lang="cs">Stav funkce v analogovém režimu - F1</label>
+        <label xml:lang="pl">Stan funkcji w trybie analogowym - F1</label>
+        <label xml:lang="hu">Analóg üzemmód funkcióállapota – F1</label>
+        <label xml:lang="fr">État de la fonction en analogique - F1</label>
+        <label xml:lang="it">Stato Funzioni in Analogico - F1</label>
+        <label xml:lang="es">Estado de la función en modo analógico - F1</label>
+        <tooltip>Check to enable function F1 when the unit is operating in analog power mode</tooltip>
+        <tooltip xml:lang="de">Aktivieren Sie die Funktion wenn F1 im Analogbetrieb eingeschaltet sein soll.</tooltip>
+        <tooltip xml:lang="nl">Selecteer om functie F1 in te schakelen wanneer het apparaat in analoge voedingsmodus werkt</tooltip>
+        <tooltip xml:lang="cs">Zaškrtnutím aktivujete funkci F1 při provozu jednotky v analogovém režimu</tooltip>
+        <tooltip xml:lang="pl">Zaznacz, aby włączyć funkcję F1, gdy urządzenie pracuje w trybie zasilania analogowego</tooltip>
+        <tooltip xml:lang="hu">Jelölje be a F1 funkció engedélyezéséhez, amikor a készülék analóg tápellátási módban működik</tooltip>
+        <tooltip xml:lang="fr">Activer la fonction F1 en mode analogique</tooltip>
+        <tooltip xml:lang="it">Selezionare per abilitare la funzione F1 quando l'unità funziona in modalità di alimentazione analogica</tooltip>
+        <tooltip xml:lang="es">Marque para activar la función F1 cuando la unidad funciona en modo de alimentación analógica</tooltip>
+      </variable>
+      <variable CV="13" item="Analog Mode Function Status - F2" mask="XXXXXXVX" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Analog Mode Function Status - F2</label>
+        <label xml:lang="de">Funktion ein im Analogbetrieb - F2</label>
+        <label xml:lang="nl">Functiestatus in analoge modus - F2</label>
+        <label xml:lang="cs">Stav funkce v analogovém režimu - F2</label>
+        <label xml:lang="pl">Stan funkcji w trybie analogowym - F2</label>
+        <label xml:lang="hu">Analóg üzemmód funkcióállapota – F2</label>
+        <label xml:lang="fr">État de la fonction en analogique - F2</label>
+        <label xml:lang="it">Stato Funzioni in Analogico - F2</label>
+        <label xml:lang="es">Estado de la función en modo analógico - F2</label>
+        <tooltip>Check to enable function F2 when the unit is operating in analog power mode</tooltip>
+        <tooltip xml:lang="de">Aktivieren Sie die Funktion wenn F2 im Analogbetrieb eingeschaltet sein soll.</tooltip>
+        <tooltip xml:lang="nl">Selecteer om functie F2 in te schakelen wanneer het apparaat in analoge voedingsmodus werkt</tooltip>
+        <tooltip xml:lang="cs">Zaškrtnutím aktivujete funkci F2 při provozu jednotky v analogovém režimu</tooltip>
+        <tooltip xml:lang="pl">Zaznacz, aby włączyć funkcję F2, gdy urządzenie pracuje w trybie zasilania analogowego</tooltip>
+        <tooltip xml:lang="hu">Jelölje be a F2 funkció engedélyezéséhez, amikor a készülék analóg tápellátási módban működik</tooltip>
+        <tooltip xml:lang="fr">Activer la fonction F2 en mode analogique</tooltip>
+        <tooltip xml:lang="it">Selezionare per abilitare la funzione F2 quando l'unità funziona in modalità di alimentazione analogica</tooltip>
+        <tooltip xml:lang="es">Marque para activar la función F2 cuando la unidad funciona en modo de alimentación analógica</tooltip>
+      </variable>
+      <variable CV="13" item="Analog Mode Function Status - F3" mask="XXXXXVXX" include="98-VB,98-VM,98-VS">
+      <defaultItem default="1" include="98-VB,98-VM,98-VS"/>
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Analog Mode Function Status - F3</label>
+        <label xml:lang="de">Funktion ein im Analogbetrieb - F3</label>
+        <label xml:lang="nl">Functiestatus in analoge modus - F3</label>
+        <label xml:lang="cs">Stav funkce v analogovém režimu - F3</label>
+        <label xml:lang="pl">Stan funkcji w trybie analogowym - F3</label>
+        <label xml:lang="hu">Analóg üzemmód funkcióállapota – F3</label>
+        <label xml:lang="fr">État de la fonction en analogique - F3</label>
+        <label xml:lang="it">Stato Funzioni in Analogico - F3</label>
+        <label xml:lang="es">Estado de la función en modo analógico - F3</label>
+        <tooltip>Check to enable function F3 when the unit is operating in analog power mode</tooltip>
+        <tooltip xml:lang="de">Aktivieren Sie die Funktion wenn F3 im Analogbetrieb eingeschaltet sein soll.</tooltip>
+        <tooltip xml:lang="nl">Selecteer om functie F3 in te schakelen wanneer het apparaat in analoge voedingsmodus werkt</tooltip>
+        <tooltip xml:lang="cs">Zaškrtnutím aktivujete funkci F3 při provozu jednotky v analogovém režimu</tooltip>
+        <tooltip xml:lang="pl">Zaznacz, aby włączyć funkcję F3, gdy urządzenie pracuje w trybie zasilania analogowego</tooltip>
+        <tooltip xml:lang="hu">Jelölje be a F3 funkció engedélyezéséhez, amikor a készülék analóg tápellátási módban működik</tooltip>
+        <tooltip xml:lang="fr">Activer la fonction F3 en mode analogique</tooltip>
+        <tooltip xml:lang="it">Selezionare per abilitare la funzione F3 quando l'unità funziona in modalità di alimentazione analogica</tooltip>
+        <tooltip xml:lang="es">Marque para activar la función F3 cuando la unidad funciona en modo de alimentación analógica</tooltip>
+      </variable>
+      <variable CV="13" item="Analog Mode Function Status - F4" mask="XXXXVXXX" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Analog Mode Function Status - F4</label>
+        <label xml:lang="de">Funktion ein im Analogbetrieb - F4</label>
+        <label xml:lang="nl">Functiestatus in analoge modus - F4</label>
+        <label xml:lang="cs">Stav funkce v analogovém režimu - F4</label>
+        <label xml:lang="pl">Stan funkcji w trybie analogowym - F4</label>
+        <label xml:lang="hu">Analóg üzemmód funkcióállapota – F4</label>
+        <label xml:lang="fr">État de la fonction en analogique - F4</label>
+        <label xml:lang="it">Stato Funzioni in Analogico - F4</label>
+        <label xml:lang="es">Estado de la función en modo analógico - F4</label>
+        <tooltip>Check to enable function F4 when the unit is operating in analog power mode</tooltip>
+        <tooltip xml:lang="de">Aktivieren Sie die Funktion wenn F4 im Analogbetrieb eingeschaltet sein soll.</tooltip>
+        <tooltip xml:lang="nl">Selecteer om functie F4 in te schakelen wanneer het apparaat in analoge voedingsmodus werkt</tooltip>
+        <tooltip xml:lang="cs">Zaškrtnutím aktivujete funkci F4 při provozu jednotky v analogovém režimu</tooltip>
+        <tooltip xml:lang="pl">Zaznacz, aby włączyć funkcję F4, gdy urządzenie pracuje w trybie zasilania analogowego</tooltip>
+        <tooltip xml:lang="hu">Jelölje be a F4 funkció engedélyezéséhez, amikor a készülék analóg tápellátási módban működik</tooltip>
+        <tooltip xml:lang="fr">Activer la fonction F4 en mode analogique</tooltip>
+        <tooltip xml:lang="it">Selezionare per abilitare la funzione F4 quando l'unità funziona in modalità di alimentazione analogica</tooltip>
+        <tooltip xml:lang="es">Marque para activar la función F4 cuando la unidad funciona en modo de alimentación analógica</tooltip>
+      </variable>
+      <variable CV="13" item="Analog Mode Function Status - F5" mask="XXXVXXXX" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Analog Mode Function Status - F5</label>
+        <label xml:lang="de">Funktion ein im Analogbetrieb - F5</label>
+        <label xml:lang="nl">Functiestatus in analoge modus - F5</label>
+        <label xml:lang="cs">Stav funkce v analogovém režimu - F5</label>
+        <label xml:lang="pl">Stan funkcji w trybie analogowym - F5</label>
+        <label xml:lang="hu">Analóg üzemmód funkcióállapota – F5</label>
+        <label xml:lang="fr">État de la fonction en analogique - F5</label>
+        <label xml:lang="it">Stato Funzioni in Analogico - F5</label>
+        <label xml:lang="es">Estado de la función en modo analógico - F5</label>
+        <tooltip>Check to enable function F5 when the unit is operating in analog power mode</tooltip>
+        <tooltip xml:lang="de">Aktivieren Sie die Funktion wenn F5 im Analogbetrieb eingeschaltet sein soll.</tooltip>
+        <tooltip xml:lang="nl">Selecteer om functie F5 in te schakelen wanneer het apparaat in analoge voedingsmodus werkt</tooltip>
+        <tooltip xml:lang="cs">Zaškrtnutím aktivujete funkci F5 při provozu jednotky v analogovém režimu</tooltip>
+        <tooltip xml:lang="pl">Zaznacz, aby włączyć funkcję F5, gdy urządzenie pracuje w trybie zasilania analogowego</tooltip>
+        <tooltip xml:lang="hu">Jelölje be a F5 funkció engedélyezéséhez, amikor a készülék analóg tápellátási módban működik</tooltip>
+        <tooltip xml:lang="fr">Activer la fonction F5 en mode analogique</tooltip>
+        <tooltip xml:lang="it">Selezionare per abilitare la funzione F5 quando l'unità funziona in modalità di alimentazione analogica</tooltip>
+        <tooltip xml:lang="es">Marque para activar la función F5 cuando la unidad funciona en modo de alimentación analógica</tooltip>
+      </variable>
+      <variable CV="13" item="Analog Mode Function Status - F6" mask="XXVXXXXX" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Analog Mode Function Status - F6</label>
+        <label xml:lang="de">Funktion ein im Analogbetrieb - F6</label>
+        <label xml:lang="nl">Functiestatus in analoge modus - F6</label>
+        <label xml:lang="cs">Stav funkce v analogovém režimu - F6</label>
+        <label xml:lang="pl">Stan funkcji w trybie analogowym - F6</label>
+        <label xml:lang="hu">Analóg üzemmód funkcióállapota – F6</label>
+        <label xml:lang="fr">État de la fonction en analogique - F6</label>
+        <label xml:lang="it">Stato Funzioni in Analogico - F6</label>
+        <label xml:lang="es">Estado de la función en modo analógico - F6</label>
+        <tooltip>Check to enable function F6 when the unit is operating in analog power mode</tooltip>
+        <tooltip xml:lang="de">Aktivieren Sie die Funktion wenn F6 im Analogbetrieb eingeschaltet sein soll.</tooltip>
+        <tooltip xml:lang="nl">Selecteer om functie F6 in te schakelen wanneer het apparaat in analoge voedingsmodus werkt</tooltip>
+        <tooltip xml:lang="cs">Zaškrtnutím aktivujete funkci F6 při provozu jednotky v analogovém režimu</tooltip>
+        <tooltip xml:lang="pl">Zaznacz, aby włączyć funkcję F6, gdy urządzenie pracuje w trybie zasilania analogowego</tooltip>
+        <tooltip xml:lang="hu">Jelölje be a F6 funkció engedélyezéséhez, amikor a készülék analóg tápellátási módban működik</tooltip>
+        <tooltip xml:lang="fr">Activer la fonction F6 en mode analogique</tooltip>
+        <tooltip xml:lang="it">Selezionare per abilitare la funzione F6 quando l'unità funziona in modalità di alimentazione analogica</tooltip>
+        <tooltip xml:lang="es">Marque para activar la función F6 cuando la unidad funciona en modo de alimentación analógica</tooltip>
+      </variable>
+      <variable CV="13" item="Analog Mode Function Status - F7" mask="XVXXXXXX" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Analog Mode Function Status - F7</label>
+        <label xml:lang="de">Funktion ein im Analogbetrieb - F7</label>
+        <label xml:lang="nl">Functiestatus in analoge modus - F7</label>
+        <label xml:lang="cs">Stav funkce v analogovém režimu - F7</label>
+        <label xml:lang="pl">Stan funkcji w trybie analogowym - F7</label>
+        <label xml:lang="hu">Analóg üzemmód funkcióállapota – F7</label>
+        <label xml:lang="fr">État de la fonction en analogique - F7</label>
+        <label xml:lang="it">Stato Funzioni in Analogico - F7</label>
+        <label xml:lang="es">Estado de la función en modo analógico - F7</label>
+        <tooltip>Check to enable function F7 when the unit is operating in analog power mode</tooltip>
+        <tooltip xml:lang="de">Aktivieren Sie die Funktion wenn F7 im Analogbetrieb eingeschaltet sein soll.</tooltip>
+        <tooltip xml:lang="nl">Selecteer om functie F7 in te schakelen wanneer het apparaat in analoge voedingsmodus werkt</tooltip>
+        <tooltip xml:lang="cs">Zaškrtnutím aktivujete funkci F7 při provozu jednotky v analogovém režimu</tooltip>
+        <tooltip xml:lang="pl">Zaznacz, aby włączyć funkcję F7, gdy urządzenie pracuje w trybie zasilania analogowego</tooltip>
+        <tooltip xml:lang="hu">Jelölje be a F7 funkció engedélyezéséhez, amikor a készülék analóg tápellátási módban működik</tooltip>
+        <tooltip xml:lang="fr">Activer la fonction F7 en mode analogique</tooltip>
+        <tooltip xml:lang="it">Selezionare per abilitare la funzione F7 quando l'unità funziona in modalità di alimentazione analogica</tooltip>
+        <tooltip xml:lang="es">Marque para activar la función F7 cuando la unidad funciona en modo de alimentación analógica</tooltip>
+      </variable>
+      <variable CV="13" item="Analog Mode Function Status - F8" mask="VXXXXXXX" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Analog Mode Function Status - F8</label>
+        <label xml:lang="de">Funktion ein im Analogbetrieb - F8</label>
+        <label xml:lang="nl">Functiestatus in analoge modus - F8</label>
+        <label xml:lang="cs">Stav funkce v analogovém režimu - F8</label>
+        <label xml:lang="pl">Stan funkcji w trybie analogowym - F8</label>
+        <label xml:lang="hu">Analóg üzemmód funkcióállapota – F8</label>
+        <label xml:lang="fr">État de la fonction en analogique - F8</label>
+        <label xml:lang="it">Stato Funzioni in Analogico - F8</label>
+        <label xml:lang="es">Estado de la función en modo analógico - F8</label>
+        <tooltip>Check to enable function F8 when the unit is operating in analog power mode</tooltip>
+        <tooltip xml:lang="de">Aktivieren Sie die Funktion wenn F8 im Analogbetrieb eingeschaltet sein soll.</tooltip>
+        <tooltip xml:lang="nl">Selecteer om functie F8 in te schakelen wanneer het apparaat in analoge voedingsmodus werkt</tooltip>
+        <tooltip xml:lang="cs">Zaškrtnutím aktivujete funkci F8 při provozu jednotky v analogovém režimu</tooltip>
+        <tooltip xml:lang="pl">Zaznacz, aby włączyć funkcję F8, gdy urządzenie pracuje w trybie zasilania analogowego</tooltip>
+        <tooltip xml:lang="hu">Jelölje be a F8 funkció engedélyezéséhez, amikor a készülék analóg tápellátási módban működik</tooltip>
+        <tooltip xml:lang="fr">Activer la fonction F8 en mode analogique</tooltip>
+        <tooltip xml:lang="it">Selezionare per abilitare la funzione F8 quando l'unità funziona in modalità di alimentazione analogica</tooltip>
+        <tooltip xml:lang="es">Marque para activar la función F8 cuando la unidad funciona en modo de alimentación analógica</tooltip>
+      </variable>
+      <variable CV="14" item="Analog Mode Function Status - FL(f)" mask="XXXXXXXV" include="98-VB,98-VM,98-VS">
+      <defaultItem default="1" include="98-VB,98-VM,98-VS"/>
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Analog Mode Function Status - FL(f)</label>
+        <label xml:lang="de">Funktion ein im Analogbetrieb - FL(f)</label>
+        <label xml:lang="nl">Functiestatus in analoge modus - FL(f)</label>
+        <label xml:lang="cs">Stav funkce v analogovém režimu - F světla vpřed</label>
+        <label xml:lang="pl">Stan funkcji w trybie analogowym - FL(f)</label>
+        <label xml:lang="hu">Analóg üzemmód funkcióállapota – FL(f)</label>
+        <label xml:lang="fr">État de la fonction en analogique - FL(f)</label>
+        <label xml:lang="it">Stato Funzioni in Analogico - Luci (in avanti)</label>
+        <label xml:lang="es">Estado de la función en modo analógico - FL(f)</label>
+        <tooltip>Check to enable function FL(f) when the unit is operating in analog power mode</tooltip>
+        <tooltip xml:lang="de">Aktivieren Sie die Funktion wenn FL(f) im Analogbetrieb eingeschaltet sein soll.</tooltip>
+        <tooltip xml:lang="nl">Selecteer om functie FL(f) in te schakelen wanneer het apparaat in analoge voedingsmodus werkt</tooltip>
+        <tooltip xml:lang="cs">Zaškrtnutím aktivujete funkci FL(f) při provozu jednotky v analogovém režimu</tooltip>
+        <tooltip xml:lang="pl">Zaznacz, aby włączyć funkcję FL(f), gdy urządzenie pracuje w trybie zasilania analogowego</tooltip>
+        <tooltip xml:lang="hu">Jelölje be a FL(f) funkció engedélyezéséhez, amikor a készülék analóg tápellátási módban működik</tooltip>
+        <tooltip xml:lang="fr">Activer la fonction FL(f) en mode analogique</tooltip>
+        <tooltip xml:lang="it">Selezionare per abilitare la funzione FL(f) quando l'unità funziona in modalità di alimentazione analogica</tooltip>
+        <tooltip xml:lang="es">Marque para activar la función FL(f) cuando la unidad funciona en modo de alimentación analógica</tooltip>
+      </variable>
+      <variable CV="14" item="Analog Mode Function Status - FL(r)" mask="XXXXXXVX" include="98-VB,98-VM,98-VS">
+      <defaultItem default="1" include="98-VB,98-VM,98-VS"/>
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Analog Mode Function Status - FL(r)</label>
+        <label xml:lang="de">Funktion ein im Analogbetrieb - FL(r)</label>
+        <label xml:lang="nl">Functiestatus in analoge modus - FL(r)</label>
+        <label xml:lang="cs">Stav funkce v analogovém režimu - F světla vzad</label>
+        <label xml:lang="pl">Stan funkcji w trybie analogowym - FL(r)</label>
+        <label xml:lang="hu">Analóg üzemmód funkcióállapota – FL(r)</label>
+        <label xml:lang="fr">État de la fonction en analogique - FL(r)</label>
+        <label xml:lang="it">Stato Funzioni in Analogico - Luci (in retro)</label>
+        <label xml:lang="es">Estado de la función en modo analógico - FL(r)</label>
+        <tooltip>Check to enable function FL(r) when the unit is operating in analog power mode</tooltip>
+        <tooltip xml:lang="de">Aktivieren Sie die Funktion wenn FL(r) im Analogbetrieb eingeschaltet sein soll.</tooltip>
+        <tooltip xml:lang="nl">Selecteer om functie FL(r) in te schakelen wanneer het apparaat in analoge voedingsmodus werkt</tooltip>
+        <tooltip xml:lang="cs">Zaškrtnutím aktivujete funkci FL(r) při provozu jednotky v analogovém režimu</tooltip>
+        <tooltip xml:lang="pl">Zaznacz, aby włączyć funkcję FL(r), gdy urządzenie pracuje w trybie zasilania analogowego</tooltip>
+        <tooltip xml:lang="hu">Jelölje be a FL(r) funkció engedélyezéséhez, amikor a készülék analóg tápellátási módban működik</tooltip>
+        <tooltip xml:lang="fr">Activer la fonction FL(r) en mode analogique</tooltip>
+        <tooltip xml:lang="it">Selezionare per abilitare la funzione FL(r) quando l'unità funziona in modalità di alimentazione analogica</tooltip>
+        <tooltip xml:lang="es">Marque para activar la función FL(r) cuando la unidad funciona en modo de alimentación analógica</tooltip>
+      </variable>
+      <variable CV="14" item="Analog Mode Function Status - F9" mask="XXXXXVXX" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Analog Mode Function Status - F9</label>
+        <label xml:lang="de">Funktion ein im Analogbetrieb - F9</label>
+        <label xml:lang="nl">Functiestatus in analoge modus - F9</label>
+        <label xml:lang="cs">Stav funkce v analogovém režimu - F9</label>
+        <label xml:lang="pl">Stan funkcji w trybie analogowym - F9</label>
+        <label xml:lang="hu">Analóg üzemmód funkcióállapota – F9</label>
+        <label xml:lang="fr">État de la fonction en analogique - F9</label>
+        <label xml:lang="it">Stato Funzioni in Analogico - F9</label>
+        <label xml:lang="es">Estado de la función en modo analógico - F9</label>
+        <tooltip>Check to enable function F9 when the unit is operating in analog power mode</tooltip>
+        <tooltip xml:lang="de">Aktivieren Sie die Funktion wenn F9 im Analogbetrieb eingeschaltet sein soll.</tooltip>
+        <tooltip xml:lang="nl">Selecteer om functie F9 in te schakelen wanneer het apparaat in analoge voedingsmodus werkt</tooltip>
+        <tooltip xml:lang="cs">Zaškrtnutím aktivujete funkci F9 při provozu jednotky v analogovém režimu</tooltip>
+        <tooltip xml:lang="pl">Zaznacz, aby włączyć funkcję F9, gdy urządzenie pracuje w trybie zasilania analogowego</tooltip>
+        <tooltip xml:lang="hu">Jelölje be a F9 funkció engedélyezéséhez, amikor a készülék analóg tápellátási módban működik</tooltip>
+        <tooltip xml:lang="fr">Activer la fonction F9 en mode analogique</tooltip>
+        <tooltip xml:lang="it">Selezionare per abilitare la funzione F9 quando l'unità funziona in modalità di alimentazione analogica</tooltip>
+        <tooltip xml:lang="es">Marque para activar la función F9 cuando la unidad funciona en modo de alimentación analógica</tooltip>
+      </variable>
+      <variable CV="14" item="Analog Mode Function Status - F10" mask="XXXXVXXX" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Analog Mode Function Status - F10</label>
+        <label xml:lang="de">Funktion ein im Analogbetrieb - F10</label>
+        <label xml:lang="nl">Functiestatus in analoge modus - F10</label>
+        <label xml:lang="cs">Stav funkce v analogovém režimu - F10</label>
+        <label xml:lang="pl">Stan funkcji w trybie analogowym - F10</label>
+        <label xml:lang="hu">Analóg üzemmód funkcióállapota – F10</label>
+        <label xml:lang="fr">État de la fonction en analogique - F10</label>
+        <label xml:lang="it">Stato Funzioni in Analogico - F10</label>
+        <label xml:lang="es">Estado de la función en modo analógico - F10</label>
+        <tooltip>Check to enable function F10 when the unit is operating in analog power mode</tooltip>
+        <tooltip xml:lang="de">Aktivieren Sie die Funktion wenn F10 im Analogbetrieb eingeschaltet sein soll.</tooltip>
+        <tooltip xml:lang="nl">Selecteer om functie F10 in te schakelen wanneer het apparaat in analoge voedingsmodus werkt</tooltip>
+        <tooltip xml:lang="cs">Zaškrtnutím aktivujete funkci F10 při provozu jednotky v analogovém režimu</tooltip>
+        <tooltip xml:lang="pl">Zaznacz, aby włączyć funkcję F10, gdy urządzenie pracuje w trybie zasilania analogowego</tooltip>
+        <tooltip xml:lang="hu">Jelölje be a F10 funkció engedélyezéséhez, amikor a készülék analóg tápellátási módban működik</tooltip>
+        <tooltip xml:lang="fr">Activer la fonction F10 en mode analogique</tooltip>
+        <tooltip xml:lang="it">Selezionare per abilitare la funzione F10 quando l'unità funziona in modalità di alimentazione analogica</tooltip>
+        <tooltip xml:lang="es">Marque para activar la función F10 cuando la unidad funciona en modo de alimentación analógica</tooltip>
+      </variable>
+      <variable CV="14" item="Analog Mode Function Status - F11" mask="XXXVXXXX" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Analog Mode Function Status - F11</label>
+        <label xml:lang="de">Funktion ein im Analogbetrieb - F11</label>
+        <label xml:lang="nl">Functiestatus in analoge modus - F11</label>
+        <label xml:lang="cs">Stav funkce v analogovém režimu - F11</label>
+        <label xml:lang="pl">Stan funkcji w trybie analogowym - F11</label>
+        <label xml:lang="hu">Analóg üzemmód funkcióállapota – F11</label>
+        <label xml:lang="fr">État de la fonction en analogique - F11</label>
+        <label xml:lang="it">Stato Funzioni in Analogico - F11</label>
+        <label xml:lang="es">Estado de la función en modo analógico - F11</label>
+        <tooltip>Check to enable function F11 when the unit is operating in analog power mode</tooltip>
+        <tooltip xml:lang="de">Aktivieren Sie die Funktion wenn F11 im Analogbetrieb eingeschaltet sein soll.</tooltip>
+        <tooltip xml:lang="nl">Selecteer om functie F11 in te schakelen wanneer het apparaat in analoge voedingsmodus werkt</tooltip>
+        <tooltip xml:lang="cs">Zaškrtnutím aktivujete funkci F11 při provozu jednotky v analogovém režimu</tooltip>
+        <tooltip xml:lang="pl">Zaznacz, aby włączyć funkcję F11, gdy urządzenie pracuje w trybie zasilania analogowego</tooltip>
+        <tooltip xml:lang="hu">Jelölje be a F11 funkció engedélyezéséhez, amikor a készülék analóg tápellátási módban működik</tooltip>
+        <tooltip xml:lang="fr">Activer la fonction F11 en mode analogique</tooltip>
+        <tooltip xml:lang="it">Selezionare per abilitare la funzione F11 quando l'unità funziona in modalità di alimentazione analogica</tooltip>
+        <tooltip xml:lang="es">Marque para activar la función F11 cuando la unidad funciona en modo de alimentación analógica</tooltip>
+      </variable>
+      <variable CV="14" item="Analog Mode Function Status - F12" mask="XXVXXXXX" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Analog Mode Function Status - F12</label>
+        <label xml:lang="de">Funktion ein im Analogbetrieb - F12</label>
+        <label xml:lang="nl">Functiestatus in analoge modus - F12</label>
+        <label xml:lang="cs">Stav funkce v analogovém režimu - F12</label>
+        <label xml:lang="pl">Stan funkcji w trybie analogowym - F12</label>
+        <label xml:lang="hu">Analóg üzemmód funkcióállapota – F12</label>
+        <label xml:lang="fr">État de la fonction en analogique - F12</label>
+        <label xml:lang="it">Stato Funzioni in Analogico - F12</label>
+        <label xml:lang="es">Estado de la función en modo analógico - F12</label>
+        <tooltip>Check to enable function F12 when the unit is operating in analog power mode</tooltip>
+        <tooltip xml:lang="de">Aktivieren Sie die Funktion wenn F12 im Analogbetrieb eingeschaltet sein soll.</tooltip>
+        <tooltip xml:lang="nl">Selecteer om functie F12 in te schakelen wanneer het apparaat in analoge voedingsmodus werkt</tooltip>
+        <tooltip xml:lang="cs">Zaškrtnutím aktivujete funkci F12 při provozu jednotky v analogovém režimu</tooltip>
+        <tooltip xml:lang="pl">Zaznacz, aby włączyć funkcję F12, gdy urządzenie pracuje w trybie zasilania analogowego</tooltip>
+        <tooltip xml:lang="hu">Jelölje be a F12 funkció engedélyezéséhez, amikor a készülék analóg tápellátási módban működik</tooltip>
+        <tooltip xml:lang="fr">Activer la fonction F12 en mode analogique</tooltip>
+        <tooltip xml:lang="it">Selezionare per abilitare la funzione F12 quando l'unità funziona in modalità di alimentazione analogica</tooltip>
+        <tooltip xml:lang="es">Marque para activar la función F12 cuando la unidad funciona en modo de alimentación analógica</tooltip>
+      </variable>
+      <variable CV="14" item="Analog Mode Function Status - F13" mask="XVXXXXXX" include="98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Analog Mode Function Status - F13</label>
+        <label xml:lang="de">Funktion ein im Analogbetrieb - F13</label>
+        <label xml:lang="nl">Functiestatus in analoge modus - F13</label>
+        <label xml:lang="cs">Stav funkce v analogovém režimu - F13</label>
+        <label xml:lang="pl">Stan funkcji w trybie analogowym - F13</label>
+        <label xml:lang="hu">Analóg üzemmód funkcióállapota – F13</label>
+        <label xml:lang="fr">État de la fonction en analogique - F13</label>
+        <label xml:lang="it">Stato Funzioni in Analogico - F13</label>
+        <label xml:lang="es">Estado de la función en modo analógico - F13</label>
+        <tooltip>Check to enable function F13 when the unit is operating in analog power mode</tooltip>
+        <tooltip xml:lang="de">Aktivieren Sie die Funktion wenn F13 im Analogbetrieb eingeschaltet sein soll.</tooltip>
+        <tooltip xml:lang="nl">Selecteer om functie F13 in te schakelen wanneer het apparaat in analoge voedingsmodus werkt</tooltip>
+        <tooltip xml:lang="cs">Zaškrtnutím aktivujete funkci F13 při provozu jednotky v analogovém režimu</tooltip>
+        <tooltip xml:lang="pl">Zaznacz, aby włączyć funkcję F13, gdy urządzenie pracuje w trybie zasilania analogowego</tooltip>
+        <tooltip xml:lang="hu">Jelölje be a F13 funkció engedélyezéséhez, amikor a készülék analóg tápellátási módban működik</tooltip>
+        <tooltip xml:lang="fr">Activer la fonction F13 en mode analogique</tooltip>
+        <tooltip xml:lang="it">Selezionare per abilitare la funzione F13 quando l'unità funziona in modalità di alimentazione analogica</tooltip>
+        <tooltip xml:lang="es">Marque para activar la función F13 cuando la unidad funciona en modo de alimentación analógica</tooltip>
+      </variable>
+      <variable CV="14" item="Analog Mode Function Status - F14" mask="VXXXXXXX" include="98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Analog Mode Function Status - F14</label>
+        <label xml:lang="de">Funktion ein im Analogbetrieb - F14</label>
+        <label xml:lang="nl">Functiestatus in analoge modus - F14</label>
+        <label xml:lang="cs">Stav funkce v analogovém režimu - F14</label>
+        <label xml:lang="pl">Stan funkcji w trybie analogowym - F14</label>
+        <label xml:lang="hu">Analóg üzemmód funkcióállapota – F14</label>
+        <label xml:lang="fr">État de la fonction en analogique - F14</label>
+        <label xml:lang="it">Stato Funzioni in Analogico - F14</label>
+        <label xml:lang="es">Estado de la función en modo analógico - F14</label>
+        <tooltip>Check to enable function F14 when the unit is operating in analog power mode</tooltip>
+        <tooltip xml:lang="de">Aktivieren Sie die Funktion wenn F14 im Analogbetrieb eingeschaltet sein soll.</tooltip>
+        <tooltip xml:lang="nl">Selecteer om functie F14 in te schakelen wanneer het apparaat in analoge voedingsmodus werkt</tooltip>
+        <tooltip xml:lang="cs">Zaškrtnutím aktivujete funkci F14 při provozu jednotky v analogovém režimu</tooltip>
+        <tooltip xml:lang="pl">Zaznacz, aby włączyć funkcję F14, gdy urządzenie pracuje w trybie zasilania analogowego</tooltip>
+        <tooltip xml:lang="hu">Jelölje be a F14 funkció engedélyezéséhez, amikor a készülék analóg tápellátási módban működik</tooltip>
+        <tooltip xml:lang="fr">Activer la fonction F14 en mode analogique</tooltip>
+        <tooltip xml:lang="it">Selezionare per abilitare la funzione F14 quando l'unità funziona in modalità di alimentazione analogica</tooltip>
+        <tooltip xml:lang="es">Marque para activar la función F14 cuando la unidad funciona en modo de alimentación analógica</tooltip>
+      </variable>
+
+
+<!-- config Consist -->
+      <variable CV="19" item="Consist Address" mask="XVVVVVVV" default="0" include="98-VB,98-VM,98-VS">
+       <decVal max="127"/>
+        <label>Advanced Consist Address</label>
+        <label xml:lang="de">Verbundadresse</label>
+        <label xml:lang="nl">Multitractie-adres</label>
+        <label xml:lang="cs">Adresa soupravy</label>
+        <label xml:lang="pl">Zaawansowany adres trakcji wielokrotnej</label>
+        <label xml:lang="hu">Haladó vonatkapcsolási cím</label>
+        <label xml:lang="it">Indirizzo Consist Avanzato</label>
+        <label xml:lang="fr">Addresse UM</label>
+        <label xml:lang="es">Dirección de consist avanzado</label>
+         <tooltip>Stores consist address. Range 0-127 (direction set in bit 7)</tooltip>
+         <tooltip xml:lang="de">Enthält die Verbundadresse. Grenzwerte 0-127. (Fahrtrichtung wird in Bit 7 gesetzt)</tooltip>
+         <tooltip xml:lang="nl">Bevat het Multitractie-adres. Grenswaarden 0-127. (Rijrichting wordt gezet in bit 7)</tooltip>
+         <tooltip xml:lang="cs">Obsahuje adresu soupravy. Meze 0-127 (směr je uložen v bitu 7)</tooltip>
+         <tooltip xml:lang="pl">Przechowuje adres trakcji wielokrotnej. Zakres 0–127 (kierunek jest ustawiany w bicie 7)</tooltip>
+         <tooltip xml:lang="hu">A vonatkapcsolási címet tárolja. Tartomány: 0–127 (az irányt a 7. bit határozza meg)</tooltip>
+         <tooltip xml:lang="it">Indirizzo Consist. Valori 0-127 (direzione nel bit 7)</tooltip>
+         <tooltip xml:lang="fr">Contient l'adresse d'UM. Plage 0-127 (le sens est dans le bit 7)</tooltip>
+         <tooltip xml:lang="es">Dirección de consist. Valores 0-127 (dirección establecida en el bit 7)</tooltip>
+      </variable>
+      <variable CV="19" item="Consist Direction" mask="VXXXXXXX" default="0" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NormRev.xml"/>
+        <label>Locomotive Direction In Consist</label>
+        <label xml:lang="de">Verbund-Richtung</label>
+        <label xml:lang="nl">Rijrichting Multitractie</label>
+        <label xml:lang="cs">Směr lokomotivy v soupravě</label>
+        <label xml:lang="pl">Kierunek lokomotywy w trakcji wielokrotnej</label>
+        <label xml:lang="hu">A mozdony menetiránya a vonatkapcsolásban</label>
+        <label xml:lang="it">Direzione Loco nel Consist</label>
+        <label xml:lang="fr">Direction UM</label>
+        <label xml:lang="es">Sentido de la locomotora en el consist</label>
+         <tooltip>This loco runs Normal(default) or Reversed(address+128) when in the consist</tooltip>
+         <tooltip xml:lang="de">Diese Lok fährt im Verbundbetrieb vorwärts (Default) oder rückwärts (Adresse + 128).</tooltip>
+         <tooltip xml:lang="nl">Deze loc rijd in Multitractie voorwaarts (standaard) of achterwaarts (adres + 128).</tooltip>
+         <tooltip xml:lang="cs">Pokud je tato lokomotiva v soupravě tak jede normálně (výchozí hodnota) nebo opačně (adresa + 128).</tooltip>
+         <tooltip xml:lang="pl">Lokomotywa w trakcji wielokrotnej jedzie w kierunku normalnym (domyślnie) lub przeciwnym (adres + 128).</tooltip>
+         <tooltip xml:lang="hu">Vonatkapcsolásban ez a mozdony normál irányban (alapértelmezés) vagy fordított irányban (cím + 128) halad.</tooltip>
+         <tooltip xml:lang="it">Direzione loco nel Consist - Normale(default) o all'indietro (indirizzo+128)</tooltip>
+         <tooltip xml:lang="fr">Cette loco roule en sens normal (défaut) ou inversé (adresse+128) en UM</tooltip>
+         <tooltip xml:lang="es">ésta locomotora corre en el consist - Normal(predeterminado) o en reversa (dirección+128)</tooltip>
+      </variable>
+      <variable CV="63" item="Consist Long Address High" default="192" include="98-VB,98-VM,98-VS">
+       <decVal min="192" max="231"/>
+        <label>Consist, long address: CV63 (192–231)</label>
+        <label xml:lang="de">Mehrfachtraktion, lange Adresse: CV63 (192–231)</label>
+        <label xml:lang="nl">Dubbeltractie, lang adres: CV63 (192–231)</label>
+        <label xml:lang="cs">Vícenásobná trakce, dlouhá adresa: CV63 (192–231)</label>
+        <label xml:lang="pl">Trakcja wielokrotna, długi adres: CV63 (192–231)</label>
+        <label xml:lang="hu">Többvontatás, hosszú cím: CV63 (192–231)</label>
+        <label xml:lang="fr">UM, adresse longue : CV63 (192–231)</label>
+        <label xml:lang="es">Tracción múltiple, dirección larga: CV63 (192–231)</label>
+        <label xml:lang="it">Doppia trazione, indirizzo lungo: CV63 (192–231)</label>
+      </variable>
+      <variable CV="64" item="Consist Long Address Low" default="0" include="98-VB,98-VM,98-VS">
+       <decVal max="255"/>
+        <label>Consist, long address: CV64 (0–255)</label>
+        <label xml:lang="de">Mehrfachtraktion, lange Adresse: CV64 (0–255)</label>
+        <label xml:lang="nl">Dubbeltractie, lang adres: CV64 (0–255)</label>
+        <label xml:lang="cs">Vícenásobná trakce, dlouhá adresa: CV64 (0–255)</label>
+        <label xml:lang="pl">Trakcja wielokrotna, długi adres: CV64 (0–255)</label>
+        <label xml:lang="hu">Többvontatás, hosszú cím: CV64 (0–255)</label>
+        <label xml:lang="fr">UM, adresse longue : CV64 (0–255)</label>
+        <label xml:lang="es">Tracción múltiple, dirección larga: CV64 (0–255)</label>
+        <label xml:lang="it">Doppia trazione, indirizzo lungo: CV64 (0–255)</label>
+      </variable>
+      <variable CV="21" item="Consist Address Active For F1" mask="XXXXXXXV" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F1</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F1</label>
+        <label xml:lang="nl">Consistadres actief voor F1</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F1</label>
+        <label xml:lang="pl">Adres składu aktywny dla F1</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F1 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F1</label>
+        <label xml:lang="es">Dirección de consist activa para F1</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F1</label>
+      </variable>
+      <variable CV="21" item="Consist Address Active For F2" mask="XXXXXXVX" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F2</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F2</label>
+        <label xml:lang="nl">Consistadres actief voor F2</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F2</label>
+        <label xml:lang="pl">Adres składu aktywny dla F2</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F2 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F2</label>
+        <label xml:lang="es">Dirección de consist activa para F2</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F2</label>
+      </variable>
+      <variable CV="21" item="Consist Address Active For F3" mask="XXXXXVXX" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F3</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F3</label>
+        <label xml:lang="nl">Consistadres actief voor F3</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F3</label>
+        <label xml:lang="pl">Adres składu aktywny dla F3</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F3 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F3</label>
+        <label xml:lang="es">Dirección de consist activa para F3</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F3</label>
+      </variable>
+      <variable CV="21" item="Consist Address Active For F4" mask="XXXXVXXX" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F4</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F4</label>
+        <label xml:lang="nl">Consistadres actief voor F4</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F4</label>
+        <label xml:lang="pl">Adres składu aktywny dla F4</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F4 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F4</label>
+        <label xml:lang="es">Dirección de consist activa para F4</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F4</label>
+      </variable>
+      <variable CV="21" item="Consist Address Active For F5" mask="XXXVXXXX" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F5</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F5</label>
+        <label xml:lang="nl">Consistadres actief voor F5</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F5</label>
+        <label xml:lang="pl">Adres składu aktywny dla F5</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F5 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F5</label>
+        <label xml:lang="es">Dirección de consist activa para F5</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F5</label>
+      </variable>
+      <variable CV="21" item="Consist Address Active For F6" mask="XXVXXXXX" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F6</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F6</label>
+        <label xml:lang="nl">Consistadres actief voor F6</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F6</label>
+        <label xml:lang="pl">Adres składu aktywny dla F6</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F6 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F6</label>
+        <label xml:lang="es">Dirección de consist activa para F6</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F6</label>
+      </variable>
+      <variable CV="21" item="Consist Address Active For F7" mask="XVXXXXXX" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F7</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F7</label>
+        <label xml:lang="nl">Consistadres actief voor F7</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F7</label>
+        <label xml:lang="pl">Adres składu aktywny dla F7</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F7 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F7</label>
+        <label xml:lang="es">Dirección de consist activa para F7</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F7</label>
+      </variable>
+      <variable CV="21" item="Consist Address Active For F8" mask="VXXXXXXX" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F8</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F8</label>
+        <label xml:lang="nl">Consistadres actief voor F8</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F8</label>
+        <label xml:lang="pl">Adres składu aktywny dla F8</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F8 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F8</label>
+        <label xml:lang="es">Dirección de consist activa para F8</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F8</label>
+      </variable>
+      <variable CV="22" item="Consist Address Active For F9" mask="XXXXXVXX" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F9</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F9</label>
+        <label xml:lang="nl">Consistadres actief voor F9</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F9</label>
+        <label xml:lang="pl">Adres składu aktywny dla F9</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F9 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F9</label>
+        <label xml:lang="es">Dirección de consist activa para F9</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F9</label>
+      </variable>
+      <variable CV="22" item="Consist Address Active For F10" mask="XXXXVXXX" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F10</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F10</label>
+        <label xml:lang="nl">Consistadres actief voor F10</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F10</label>
+        <label xml:lang="pl">Adres składu aktywny dla F10</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F10 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F10</label>
+        <label xml:lang="es">Dirección de consist activa para F10</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F10</label>
+      </variable>
+      <variable CV="22" item="Consist Address Active For F11" mask="XXXVXXXX" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F11</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F11</label>
+        <label xml:lang="nl">Consistadres actief voor F11</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F11</label>
+        <label xml:lang="pl">Adres składu aktywny dla F11</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F11 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F11</label>
+        <label xml:lang="es">Dirección de consist activa para F11</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F11</label>
+      </variable>
+      <variable CV="22" item="Consist Address Active For F12" mask="XXVXXXXX" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F12</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F12</label>
+        <label xml:lang="nl">Consistadres actief voor F12</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F12</label>
+        <label xml:lang="pl">Adres składu aktywny dla F12</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F12 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F12</label>
+        <label xml:lang="es">Dirección de consist activa para F12</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F12</label>
+      </variable>
+      <variable CV="22" item="Consist Address Active For F13" mask="XVXXXXXX" include="98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F13</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F13</label>
+        <label xml:lang="nl">Consistadres actief voor F13</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F13</label>
+        <label xml:lang="pl">Adres składu aktywny dla F13</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F13 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F13</label>
+        <label xml:lang="es">Dirección de consist activa para F13</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F13</label>
+      </variable>
+      <variable CV="22" item="Consist Address Active For F14" mask="VXXXXXXX" include="98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F14</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F14</label>
+        <label xml:lang="nl">Consistadres actief voor F14</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F14</label>
+        <label xml:lang="pl">Adres składu aktywny dla F14</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F14 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F14</label>
+        <label xml:lang="es">Dirección de consist activa para F14</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F14</label>
+      </variable>
+      <variable CV="22" item="Consist Address Active For FL in Forward" mask="XXXXXXXV" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For FL in Forward</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv FL bei Vorwärts</label>
+        <label xml:lang="nl">Consistadres actief voor FL vooruit</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F světla vpřed</label>
+        <label xml:lang="pl">Adres składu aktywny dla FL do przodu</label>
+        <label xml:lang="hu">Többvontatási cím aktív FL számára előremenetben</label>
+        <label xml:lang="fr">Adresse d'UM active pour FL en avant</label>
+        <label xml:lang="es">Dirección de consist activa para FL hacia adelante</label>
+        <label xml:lang="it">Indirizzo Consist attivo per Luci (in avanti)</label>
+      </variable>
+      <variable CV="22" item="Consist Address Active For FL in Reverse" mask="XXXXXXVX" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For FL in Reverse</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv FL bei Rückwärts</label>
+        <label xml:lang="nl">Consistadres actief voor FL achteruit</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F světla vzad</label>
+        <label xml:lang="pl">Adres składu aktywny dla FL do tyłu</label>
+        <label xml:lang="hu">Többvontatási cím aktív FL számára hátramenetben</label>
+        <label xml:lang="fr">Adresse d'UM active pour FL en arrière</label>
+        <label xml:lang="es">Dirección de consist activa para FL hacia atrás</label>
+        <label xml:lang="it">Indirizzo Consist attivo per Luci (in retro)</label>
+      </variable>
+
+
+<!-- config CV=29 -->
+      <variable CV="29" item="Locomotive Direction" mask="XXXXXXXV" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NormRev.xml"/>
+        <label>Locomotive Direction</label>
+        <label xml:lang="de">Fahrtrichtung Standard</label>
+        <label xml:lang="nl">Rijrichting standaard</label>
+        <label xml:lang="cs">Směr lokomotivy</label>
+        <label xml:lang="hu">Mozdony menetiránya</label>
+        <label xml:lang="fr">Sens normal de marche</label>
+        <label xml:lang="it">Direzione Normale di Marcia</label>
+        <label xml:lang="es">Dirección de la locomotora</label>
+         <tooltip>Sets the relative direction of the loco when told to move forward</tooltip>
+         <tooltip xml:lang="de">Legt die relative Fahrtrichtung der Lokomotive fest wenn Fahrbefehl "Vorwärts" erteilt wird.</tooltip>
+         <tooltip xml:lang="nl">Stelt de relatieve rijrichting van de locomotief vast wanneer het "Voorwaarts" bevel wordt gegeven.</tooltip>
+         <tooltip xml:lang="cs">Nastaví relativní směr lokomotivy když je vydán příkaz pohyb vpřed.</tooltip>
+         <tooltip xml:lang="hu">A mozdony relatív menetirányát állítja be az előremeneti parancs hatására.</tooltip>
+         <tooltip xml:lang="fr">Règle le sens relatif de mouvement de la loco lorsque la marche avant est commandée</tooltip>
+         <tooltip xml:lang="it">Stabilisce la direzione di marcia relativa quando la loco è in marcia avanti</tooltip>
+         <tooltip xml:lang="es">Establece la dirección relativa cuando la locomotora va hacia delante</tooltip>
+      </variable>
+      <variable CV="29" item="Speed Step Mode" mask="XXXXXXVX" default="1" include="98-VB,98-VM,98-VS">
+       <enumVal>
+        <enumChoice choice="14 speed step format">
+         <choice xml:lang="de">14 Fahrstufen Modus</choice>
+         <choice xml:lang="nl">14 rijstappenmodus</choice>
+         <choice xml:lang="cs">Režim 14 rychlostních kroků</choice>
+         <choice xml:lang="hu">14 sebességfokozatos mód</choice>
+         <choice xml:lang="fr">Format 14 Pas de vitesse</choice>
+         <choice xml:lang="it">Formato 14 step</choice>
+         <choice xml:lang="es">Modo de 14 pasos de velocidad</choice>
+        </enumChoice>
+        <enumChoice choice="28/128 speed step format">
+         <choice>28/128 speed step format (recommended)</choice>
+         <choice xml:lang="de">28/128 Fahrstufen Modus (empfohlen)</choice>
+         <choice xml:lang="nl">28/128 rijstappenmodus mode (aanbevolen)</choice>
+         <choice xml:lang="cs">Režim 28/128 rychlostních kroků (doporučeno)</choice>
+         <choice xml:lang="hu">28/128 sebességfokozatos mód (ajánlott)</choice>
+         <choice xml:lang="fr">Format 28/128 Pas de vitesse (recommandé)</choice>
+         <choice xml:lang="it">Formato 28 o 128 step (raccomandato)</choice>
+         <choice xml:lang="es">Modo de  28/128 pasos de velocidad (recomendado)</choice>
+        </enumChoice>
+       </enumVal>
+      <label>Speed Steps</label>
+      <label xml:lang="de">Fahrstufen</label>
+      <label xml:lang="nl">Rijstappen</label>
+      <label xml:lang="cs">Rychlostních kroků</label>
+      <label xml:lang="hu">Sebességfokozatok</label>
+      <label xml:lang="fr">Pas de vitesse</label>
+      <label xml:lang="it">Step Velocità</label>
+      <label xml:lang="es">pasos de velocidad</label>
+       <tooltip>Sets the Speed Step for motor, also may affect some light settings</tooltip>
+       <tooltip xml:lang="de">Setzt den Fahrstufenmodus und hat Auswirkung auf einige Lichteffekte</tooltip>
+       <tooltip xml:lang="nl">Hiermee stelt u de rijstappenmodus in en beinvloedt mogelijk bepaalde lichteffecten.</tooltip>
+       <tooltip xml:lang="cs">Nastaví režim rychlostních kroků, může mít také vliv na některé efekty světel</tooltip>
+       <tooltip xml:lang="hu">Beállítja a motor sebességfokozatainak módját; egyes világítási beállításokra is hatással lehet.</tooltip>
+       <tooltip xml:lang="fr">Règle les Pas de vitesse pour le moteur; peut aussi influencer certains réglages de lumières</tooltip>
+       <tooltip xml:lang="it">Seleziona Step Velocità motore, potrebbe avere effetti sulle luci</tooltip>
+       <tooltip xml:lang="es">Establece los pasos de velocidad, puede afectar algunos ajustes de iluminación</tooltip>
+      </variable>
+      <variable CV="29" item="Analog (DC) Operation" mask="XXXXXVXX" default="1" include="98-VB,98-VM,98-VS">
+       <enumVal>
+        <enumChoice choice="NMRA Digital only">
+         <choice>NMRA Digital only</choice>
+         <choice xml:lang="de">Nur Digital nach NMRA</choice>
+         <choice xml:lang="nl">Alleen digitaal vlg. NMRA</choice>
+         <choice xml:lang="cs">Pouze digitál NMRA</choice>
+         <choice xml:lang="hu">Csak NMRA digitális üzem</choice>
+         <choice xml:lang="it">Solo NMRA Digitale</choice>
+         <choice xml:lang="fr">Digital NMRA seulement</choice>
+         <choice xml:lang="ca">NMRA Digital only (ca)</choice>
+         <choice xml:lang="es">NMRA digital solamente</choice>
+        </enumChoice>
+        <enumChoice choice="DC conversion enabled">
+         <choice>DC conversion enabled</choice>
+         <choice xml:lang="de">Analogbetrieb Aktiviert</choice>
+         <choice xml:lang="nl">Analogmodus ingeschakeld</choice>
+         <choice xml:lang="cs">Povolena konverze DC</choice>
+         <choice xml:lang="hu">DC-átalakítás engedélyezve</choice>
+         <choice xml:lang="it">Alim.Analogica Abilitata (DCC+Analogico)</choice>
+         <choice xml:lang="fr">Mode analogique activé</choice>
+         <choice xml:lang="ca">DC conversion enabled (ca)</choice>
+         <choice xml:lang="es">Alimentación análoga habilitada(DCC+Análogo)</choice>
+        </enumChoice>
+       </enumVal>
+        <label>Power Source Conversion</label>
+        <label xml:lang="de">Stromquelle Konversion</label>
+        <label xml:lang="nl">Stroombron-omschakeling</label>
+        <label xml:lang="cs">Konverze napájení</label>
+        <label xml:lang="hu">Tápforrás átkapcsolása</label>
+        <label xml:lang="it">Conversione Sorgente Alimentazione</label>
+        <label xml:lang="fr">Conversion source d'alimentation</label>
+        <label xml:lang="ca">Power Source Conversion(ca)</label>
+        <label xml:lang="es">Conversión de fuente de energía</label>
+         <tooltip>&lt;html&gt;NMRA Digital only: Digital Operation Only.&lt;br&gt; DC conversion enabled: both Digital + Analog, default is both&lt;br&gt;</tooltip>
+         <tooltip xml:lang="de">&lt;html&gt;Nur Digital nach NMRA: Die Lokomotive fährt nur digital.&lt;br&gt; Analogbetrieb Aktiviert: Die Lokomotive fährt sowohl digital als auch analog.&lt;br&gt;</tooltip>
+         <tooltip xml:lang="nl">&lt;html&gt;Alleen digitaal volgens NMRA: de locomotief rijdt alleen digitaal.&lt;br&gt; Analoge modus geactiveerd: de locomotief rijdt zowel digitaal als analoog.&lt;br&gt;</tooltip>
+         <tooltip xml:lang="cs">&lt;html&gt;Pouze digitál NMRA: pouze digitální provoz. &lt;br&gt; Povolena konverze DC: obojí provoz digitální + analogový, výhozí hodnota je vypnuto.&lt;br&gt;</tooltip>
+         <tooltip xml:lang="hu">&lt;html&gt;Csak NMRA digitális: kizárólag digitális üzem.&lt;br&gt; DC-átalakítás engedélyezve: digitális és analóg üzem is, alapértelmezés szerint mindkettő.&lt;br&gt;</tooltip>
+         <tooltip xml:lang="it">&lt;html&gt;'4' bit.&lt;br&gt; Permette alla loco di andare in DC, per default è On&lt;br&gt;</tooltip>
+         <tooltip xml:lang="fr">&lt;html&gt;Digital NMRA seulement: fonctionne uniquement en Digital&lt;br&gt; Mode analogique activé: fonctionne à la fois en Digital et en analogique&lt;br&gt;Les deux par défaut.&lt;br&gt;</tooltip>
+         <tooltip xml:lang="es">&lt;html&gt;Solo digital NMRA: solo funcionamiento digital.&lt;br&gt; Conversión de CC habilitada: tanto digital como analógico, el valor predeterminado es ambos&lt;br&gt;</tooltip>
+      </variable>
+      <variable CV="29" item="Address Format" mask="XXVXXXXX" include="98-VB,98-VM,98-VS">
+       <enumVal>
+        <enumChoice choice="Short (one byte) address">
+        <choice xml:lang="de">Basisadresse (1 byte)</choice>
+        <choice xml:lang="nl">Basisadres (1 byte)</choice>
+        <choice xml:lang="cs">Základní adresa (1 byte)</choice>
+        <choice xml:lang="hu">Rövid (egy bájtos) cím</choice>
+        <choice xml:lang="it">Ind.Corto (1 byte)</choice>
+        <choice xml:lang="fr">Adresse courte (1 octet)</choice>
+        <choice xml:lang="es">Dirección corta  (1 byte)</choice>
+        <choice xml:lang="da">Kort (1 byte) adresse</choice>
+      </enumChoice>
+        <enumChoice choice="Long (two byte) address">
+        <choice xml:lang="de">Erweiterte Adresse (2 byte)</choice>
+        <choice xml:lang="nl">Lang adres (2 byte)</choice>
+        <choice xml:lang="cs">Rozšířená adresa (2 byte)</choice>
+        <choice xml:lang="hu">Hosszú (két bájtos) cím</choice>
+        <choice xml:lang="it">Ind.Esteso (2 byte)</choice>
+        <choice xml:lang="fr">Adresse étendue (2 octets)</choice>
+        <choice xml:lang="es">Dirección larga (2 byte)</choice>
+        <choice xml:lang="da">Lang (2 byte) adresse</choice>
+      </enumChoice>
+       </enumVal>
+        <label>Address Format</label>
+        <label xml:lang="de">Adresse Format</label>
+        <label xml:lang="nl">Adresformaat</label>
+        <label xml:lang="cs">Typ adresy</label>
+        <label xml:lang="hu">Címformátum</label>
+        <label xml:lang="it">Formato Indirizzo</label>
+        <label xml:lang="fr">Format d'Adresse</label>
+        <label xml:lang="es">Tipo de dirección</label>
+        <label xml:lang="da">Adresse Format</label>
+      </variable>
+
+
+<!-- config Consist and other CV50 -->
+      <variable CV="50" item="Long consist address active" mask="XXXXXXXV" default="0" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Consist with long address (CV63/64)</label>
+        <label xml:lang="de">Mehrfachtraktion mit langer Adresse (CV63/64)</label>
+        <label xml:lang="nl">Dubbeltractie met lang adres (CV63/64)</label>
+        <label xml:lang="cs">Vícenásobná trakce s dlouhou adresou (CV63/64)</label>
+        <label xml:lang="pl">Trakcja wielokrotna z długim adresem (CV63/64)</label>
+        <label xml:lang="hu">Többvontatás hosszú címmel (CV63/64)</label>
+        <label xml:lang="fr">UM avec adresse longue (CV63/64)</label>
+        <label xml:lang="it">Doppia trazione con indirizzo lungo (CV63/64)</label>
+        <label xml:lang="es">Tracción múltiple con dirección larga (CV63/64)</label>
+      </variable>
+      <variable CV="50" item="Consist 28/128 steps" mask="XXXXXXVX" default="1" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>28/128 speed steps for Consist</label>
+        <label xml:lang="de">28/128 Fahrstufen für Mehrfachtraktion</label>
+        <label xml:lang="nl">28/128 rijstappen voor dubbeltractie</label>
+        <label xml:lang="cs">28/128 rychlostních stupňů pro vícenásobnou trakci</label>
+        <label xml:lang="pl">28/128 stopni prędkości dla trakcji wielokrotnej</label>
+        <label xml:lang="hu">28/128 sebességfokozat többvontatáshoz</label>
+        <label xml:lang="fr">28/128 niveaux de vitesse pour la traction multiple</label>
+        <label xml:lang="it">28/128 livelli di velocità per la doppia trazione</label>
+        <label xml:lang="es">28/128 pasos de velocidad para la tracción múltiple</label>
+      </variable>
+      <variable CV="50" item="Dimming analog" mask="XXVXXXXX" default="0" include="98-VB,98-VM,98-VS">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Enable dimmer control in analogue mode</label>
+        <label xml:lang="de">Gedimmte Beleuchtung im Analogbetrieb erlauben</label>
+        <label xml:lang="nl">Dimmerregeling inschakelen in analoge modus</label>
+        <label xml:lang="cs">Povolit ovládání stmívače v analogovém režimu</label>
+        <label xml:lang="pl">Włącz sterowanie ściemniaczem w trybie analogowym</label>
+        <label xml:lang="hu">Fényerőszabályozás engedélyezése analóg üzemmódban</label>
+        <label xml:lang="fr">Autoriser la gradation de l'éclairage en mode analogique</label>
+        <label xml:lang="it">Abilitare il controllo del dimmer in modalità analogica</label>
+        <label xml:lang="es">Activar el control del regulador en modo analógico</label>
+      </variable>
+</variables>
