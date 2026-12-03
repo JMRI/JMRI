@@ -252,6 +252,7 @@
 
         <li>
           <a id="HoldTrainsWhilePowerOff" name="HoldTrainsWhilePowerOff"></a>
+          <span class="since">since 5.19.2</span>
           <p>Check <strong>Hold Automatic Trains While Track Power Is Off</strong> to stop automatic
           trains when track power goes off, for example after a short circuit, and set them running
           again once it is back. Without it, a train keeps its speed setting while power is off and
