@@ -10,25 +10,87 @@ name: Upload Installers
 # that ran the branch's own build, so it is checked here: the branch must be master, pre-release-* or
 # release-*, the commit must be on that branch, and every installer must carry that commit. Builds of
 # a pull request (the "build installers" label) are not uploaded.
+#
+# Scheduled Installers dispatches its builds with GITHUB_TOKEN, and the first of them (run 47143951182)
+# did not start this workflow: GitHub starts no workflow from a GITHUB_TOKEN event other than a
+# dispatch. So every hour this also looks for the newest successful build of each branch that has not
+# been uploaded, and dispatches an upload of it. Running it by hand with no run ID does the same.
+
+run-name: "${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run-id == '')) && 'Find builds to upload' || format('Upload installers from run {0}', github.event_name == 'workflow_dispatch' && inputs.run-id || github.event.workflow_run.id) }}"
 
 on:
   workflow_run:
     workflows: ["Build Installers"]
     types: [completed]
+  schedule:
+    - cron: '47 * * * *'
   workflow_dispatch:
     inputs:
       run-id:
-        description: 'ID of the "Build Installers" run to upload'
-        required: true
+        description: 'ID of the "Build Installers" run to upload (blank: find the builds not yet uploaded)'
+        required: false
+        default: ''
 
 permissions:
   actions: read
   contents: read
 
 jobs:
+  find:
+    name: Find builds to upload
+    if: (github.event_name == 'schedule' && github.repository == 'JMRI/JMRI') || (github.event_name == 'workflow_dispatch' && inputs.run-id == '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      MAX_FAILURES: 2
+    steps:
+    - name: Dispatch an upload
+      run: |
+        since=$(date -u -d '2 days ago' +%Y-%m-%dT%H:%M:%SZ)
+        # newest first
+        gh run list -R "$REPO" --workflow installers.yml --branch master --status success --created ">=$since" \
+          --limit 100 --json databaseId,displayTitle --jq '.[] | [.databaseId, .displayTitle] | @tsv' > "$RUNNER_TEMP/builds.tsv"
+        gh run list -R "$REPO" --workflow installers-upload.yml --limit 200 \
+          --json displayTitle,status,conclusion --jq '.[] | [.displayTitle, .status, (.conclusion // "")] | @tsv' > "$RUNNER_TEMP/uploads.tsv"
+        seen=" "
+        while IFS=$'\t' read -r id title; do
+          # "Installers for master at <commit>" or "Official installers for release-5.20 at <commit>";
+          # not "Installers for PR #16071"
+          if ! [[ "$title" =~ ^(Official\ installers|Installers)\ for\ ([^ ]+)(\ at\ [0-9a-f]+)?$ ]]; then
+            continue
+          fi
+          branch=${BASH_REMATCH[2]}
+          # only the newest build of each branch: it replaces the older ones on the server
+          if [[ "$seen" == *" $branch "* ]]; then
+            continue
+          fi
+          seen="$seen$branch "
+          upload="Upload installers from run $id"
+          if awk -F'\t' -v t="$upload" '$1 == t && ($2 != "completed" || $3 == "success") {found=1} END {exit !found}' "$RUNNER_TEMP/uploads.tsv"; then
+            echo "$branch: run $id already uploaded or uploading"
+            continue
+          fi
+          failures=$(awk -F'\t' -v t="$upload" '$1 == t && $3 == "failure"' "$RUNNER_TEMP/uploads.tsv" | wc -l)
+          if [ "$failures" -ge "$MAX_FAILURES" ]; then
+            echo "::warning::$branch: uploading run $id failed $failures times, not retrying"
+            continue
+          fi
+          # one at a time: the upload's concurrency group keeps only one waiting run, so a second
+          # dispatch could replace the first; the rest go in the next hours
+          echo "$branch: uploading run $id"
+          gh workflow run installers-upload.yml -R "$REPO" --ref "$GITHUB_REF_NAME" -f run-id="$id"
+          exit 0
+        done < "$RUNNER_TEMP/builds.tsv"
+        echo "Nothing to upload"
+
   upload:
     name: Upload to jmri.org
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: (github.event_name == 'workflow_dispatch' && inputs.run-id != '') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # the SSH key lives in this environment
