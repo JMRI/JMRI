@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?>
+
+<!-- version 1.0, Ronald Kuhn, 2026/11/25 -->
+
+<pane exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,135-VT,137-K-VM,137-K-VTb,137-S-VTb,137-S-VTb_N,171-VT_13,928" xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
+  <name>RailCom</name>
+
+  <column>
+    <display item="Enable RailCom" format="checkbox"/>
+    <display item="RailCom Channel 1"/>
+    <display item="RailCom Channel 2"/>
+    <label>
+      <text> </text>
+    </label>
+    <display item="RailCom programming address 253"/>
+  </column>
+</pane>

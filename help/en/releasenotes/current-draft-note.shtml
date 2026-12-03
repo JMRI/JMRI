@@ -313,6 +313,12 @@
                 <li></li>
             </ul>
 
+        <h4>KRES GmbH</h4>
+            <ul>
+                <li>FlexDec<sup> &reg;</sup> decoder for all traction vehicles added</li>
+                <li>Function Decoder 3009 / 3010 added</li>
+            </ul>
+
         <h4>Kuehn</h4>
             <ul>
                 <li></li>
@@ -376,7 +382,7 @@
 
         <h4>Public Domain and DIY decoders</h4>
             <ul>
-                <li></li>
+                <li>Light decoders added to the ICR carriages from PB Models</li>
             </ul>
 
         <h4>QSI</h4>
@@ -765,6 +771,9 @@
             <li>JSON server: with client message validation turned on, valid
                 messages are no longer rejected, and <code>forceDelete</code>
                 now works for named beans such as sensors and turnouts.</li>
+            <li>JSON server: the JSON schemas for hello, session login and
+                logout, and panel display options now match what the server
+                sends and accepts.</li>
             <li></li>
         </ul>
 
