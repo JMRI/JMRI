@@ -70,7 +70,7 @@ public class CurrentTimeProviderHandlerTest {
         handler.addPropertyChangeListener(TimeProvider.PROPERTY_CHANGE_RUN, events::add);
 
         handler.setCurrentTimeProvider(computer);
-        ((StartStopTimeProvider) internal).stop();
+        ((RunSetter) internal).stop();
         assertTrue(events.isEmpty(), "the internal clock is no longer current");
     }
 

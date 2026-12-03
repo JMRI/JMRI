@@ -5,7 +5,7 @@ package jmri.time;
  *
  * @author Daniel Bergqvist (C) 2025
  */
-public interface StartStopTimeProvider {
+public interface RunSetter {
 
     /**
      * Start the the time provider.
@@ -23,6 +23,6 @@ public interface StartStopTimeProvider {
      * Can this time provider be started and stopped?
      * @return true if the clock can be started and stopped, false otherwise
      */
-    boolean canStartAndStop();
+    boolean canSetRun();
 
 }

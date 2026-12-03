@@ -14,7 +14,7 @@ import jmri.util.TimerUtil;
  * @author Daniel Bergqvist (C) 2025
  */
 public class InternalDateTime extends AbstractTimeProvider
-        implements TimeSetter, DateProvider, StartStopTimeProvider {
+        implements TimeSetter, DateProvider, RunSetter {
 
     private static final int _100_MILLISECONDS = 100;
 
@@ -247,7 +247,7 @@ public class InternalDateTime extends AbstractTimeProvider
     }
 
     @Override
-    public boolean canStartAndStop() {
+    public boolean canSetRun() {
         return true;
     }
 

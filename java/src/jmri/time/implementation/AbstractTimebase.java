@@ -76,7 +76,7 @@ public abstract class AbstractTimebase extends AbstractNamedBean implements Time
     public void setRun(boolean y) {
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
                 .getCurrentTimeProvider();
-        if (!(tp instanceof StartStopTimeProvider) || !((StartStopTimeProvider)tp).canStartAndStop()) {
+        if (!(tp instanceof RunSetter) || !((RunSetter)tp).canSetRun()) {
             // only a real change is refused, not e.g. a panel file asking a running computer clock to run
             if (tp == null || tp.isRunning() != y) {
                 throw new IllegalStateException(Bundle.getMessage("ClockCantStartStop", tp != null ? tp.getDisplayName() : null));
@@ -84,9 +84,9 @@ public abstract class AbstractTimebase extends AbstractNamedBean implements Time
             return;
         }
         if (y) {
-            ((StartStopTimeProvider)tp).start();
+            ((RunSetter)tp).start();
         } else {
-            ((StartStopTimeProvider)tp).stop();
+            ((RunSetter)tp).stop();
         }
     }
 
