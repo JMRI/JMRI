@@ -138,6 +138,15 @@ public final class TrainTrackingChecks {
          */
         ROUTES_INTO_ONE_BLOCK,
         /**
+         * A Block drawn on a panel as pieces of track not joined to each
+         * other within it, as parallel tracks sharing a Block are, from a
+         * {@link SetUpCheck}: which piece a train is on can't be told from
+         * detection.
+         *
+         * @since 5.19.2
+         */
+        BLOCK_IN_PIECES,
+        /**
          * A Block that takes its value from its Reporter's current report.
          *
          * @since 5.19.2
