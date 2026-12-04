@@ -2171,6 +2171,8 @@ public class TrackSegmentView extends LayoutTrackView {
         if (isMain == trackSegment.isMainline()) {
             if (isBlock) {
                 setColorForTrackBlock(g2, getLayoutBlock());
+            } else if (!isDashed() && isHiddenByBlockLine(g2, getBlockLineColor(getLayoutBlock()), isMain)) {
+                return;
             }
             if (isArc()) {
                 calculateTrackSegmentAngle();
