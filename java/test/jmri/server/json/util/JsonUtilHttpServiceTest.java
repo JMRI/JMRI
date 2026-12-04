@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Method;
 
 import javax.servlet.http.HttpServletResponse;
 
@@ -38,6 +39,7 @@ import jmri.web.server.WebServerPreferences;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -144,6 +146,18 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
         String type = JSON.HELLO;
         String name = JSON.HELLO;
         assertEquals(service.doGet(type, name, NullNode.getInstance(), new JsonRequest(locale, JSON.V5, JSON.GET, 42)), service.doPost(type, name, NullNode.getInstance(), new JsonRequest(locale, JSON.V5, JSON.GET, 42)));
+    }
+
+    /**
+     * Test of getVersion method, of class JsonUtilHttpService.
+     *
+     * @throws jmri.server.json.JsonException if message is not schema valid
+     */
+    @Test
+    public void testGetVersion() throws JsonException {
+        JsonNode result = service.getVersion();
+        validate(result);
+        assertEquals( JSON.V5, result.path(JSON.DATA).path(JSON.V5_PROTOCOL_VERSION).asText(), "v5 URL path");
     }
 
     /**
@@ -432,6 +446,18 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
         ArrayNode result = service.getConfigProfiles(new JsonRequest(locale, JSON.V5, JSON.GET, 42));
         validate(result);
         assertEquals( ProfileManager.getDefault().getProfiles().length, result.size(), "Result has every profile");
+        // test profile is not in the manager's list, so build its message directly
+        ProfileManager manager = ProfileManager.getDefault();
+        Profile profile = manager.getActiveProfile();
+        assertNotNull(profile);
+        Method method = assertDoesNotThrow(() -> JsonUtilHttpService.class.getDeclaredMethod("getConfigProfile",
+                Profile.class, ProfileManager.class, JsonRequest.class));
+        method.setAccessible(true);
+        JsonNode message = (JsonNode) assertDoesNotThrow(() ->
+                method.invoke(service, profile, manager, new JsonRequest(locale, JSON.V5, JSON.GET, 42)));
+        validate(message);
+        assertEquals( profile.getId(), message.path(JSON.DATA).path(JSON.NAME).asText(), "Profile id");
+        assertTrue( message.path(JSON.DATA).path(JSON.IS_ACTIVE_PROFILE).asBoolean(), "Profile is active");
     }
 
     /**

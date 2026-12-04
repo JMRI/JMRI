@@ -47,6 +47,10 @@
                 ],
                 "description": "The name of the sensor to set or null to unset a sensor"
             }
+        },
+        "forceDelete": {
+            "type": "string",
+            "description": "Token from an earlier 409 delete conflict error; send it with a delete to delete the object anyway"
         }
     },
     "additionalProperties": false,

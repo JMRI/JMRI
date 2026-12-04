@@ -52,6 +52,10 @@
                 "null"
             ],
             "description": "If present, sets the train name in the warrant using the OBlock; null clears it. Returns an error if the OBlock has no warrant or the warrant is running"
+        },
+        "forceDelete": {
+            "type": "string",
+            "description": "Token from an earlier 409 delete conflict error; send it with a delete to delete the object anyway"
         }
     },
     "additionalProperties": false,
