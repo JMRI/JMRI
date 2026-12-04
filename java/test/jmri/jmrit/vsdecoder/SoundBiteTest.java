@@ -52,10 +52,20 @@ public class SoundBiteTest {
         assertTrue(uut.isInitialized(), "initialized");
         uut.setLooped(true);
         assertNotEquals(jmri.Audio.STATE_PLAYING, uut.getSource().getState(), "is playing");
-        JUnitAppender.suppressWarnMessage("Requested operation is not valid");
-        JUnitAppender.suppressWarnMessage("Error creating JoalAudioBuffer (IAB$VSD:sysname)");
-        JUnitAppender.suppressErrorMessage("Unhandled audio format type 0");
+        allowAudioMessages();
+    }
 
+    /**
+     * Allow the messages JOAL logs when it can't play sounds here;
+     * JUnitUtil.tearDown() still fails on any other. Which of them are logged, and in what order, depends on the
+     * machine's OpenAL: on Windows with a display, "Unhandled audio format
+     * type 0" can come first; where the OpenAL libraries can't be loaded, the
+     * first test to use audio logs that instead.
+     */
+    private static void allowAudioMessages() {
+        JUnitAppender.suppressMessagesContaining("Requested operation is not valid",
+                "Error loading OpenAL libraries", "Error creating JoalAudioBuffer (IAB$VSD:sysname)",
+                "Unhandled audio format type");
     }
 
     @Test

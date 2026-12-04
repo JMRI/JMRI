@@ -77,6 +77,29 @@ public class JUnitOperationsUtil {
 
         // there can be test concurrency issues if auto save is on
         assertFalse( Setup.isAutoSaveEnabled(), "Confirm disabled");
+
+        setBuildReportLineLength(BUILD_REPORT_LINE_LENGTH);
+    }
+
+    /**
+     * The characters in a build report line that the tests' expected build
+     * reports were made with: US Letter paper, portrait, monospaced font size
+     * 10.
+     */
+    public static final int BUILD_REPORT_LINE_LENGTH = 89;
+
+    /**
+     * Set the characters in a build report line, in place of the number found
+     * from the default printer's paper. The build report wraps its lines at
+     * this length, so without it the number of lines in a build report
+     * depends on the machine: on A4 paper the lines are shorter.
+     *
+     * @param chars characters in a line
+     */
+    public static void setBuildReportLineLength(int chars) {
+        InstanceManager.getDefault(TrainManager.class).setHardcopyWriterLineLength(Setup.MONOSPACED,
+                java.awt.Font.PLAIN, Setup.getBuildReportFontSize(),
+                jmri.jmrit.operations.trains.trainbuilder.TrainCommon.getPageSize(Setup.PORTRAIT), false, chars);
     }
 
     /**

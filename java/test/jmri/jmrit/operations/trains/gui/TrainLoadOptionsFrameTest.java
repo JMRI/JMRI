@@ -40,6 +40,17 @@ public class TrainLoadOptionsFrameTest extends OperationsTestCase {
         JUnitUtil.dispose(f);
     }
 
+    /**
+     * Set the load and type choice, which the frame remembers from the last
+     * time it was used, so a test doesn't depend on the tests run before it.
+     */
+    private static void setLoadAndType(TrainLoadOptionsFrame f, boolean on) {
+        if (f.loadAndTypeCheckBox.isSelected() != on) {
+            JemmyUtil.enterClickAndLeave(f.loadAndTypeCheckBox);
+        }
+        Assert.assertEquals(on, f.loadAndTypeCheckBox.isSelected());
+    }
+
     @Test
     public void testSave() {
         Assume.assumeFalse(GraphicsEnvironment.isHeadless());
@@ -50,6 +61,9 @@ public class TrainLoadOptionsFrameTest extends OperationsTestCase {
         TrainEditFrame trainEditFrame = new TrainEditFrame(train);
         f.initComponents(trainEditFrame);
         Assert.assertTrue("Save button enabled", f.saveTrainButton.isEnabled());
+
+        // the frame remembers this choice from the last time it was used
+        setLoadAndType(f, false);
 
         // only accept "E" load
         JemmyUtil.enterClickAndLeave(f.loadNameInclude);
@@ -108,7 +122,7 @@ public class TrainLoadOptionsFrameTest extends OperationsTestCase {
         train.deleteTypeName("Baggage");
         Assert.assertEquals("Confirm baggage was removed", "Boxcar", f.comboBoxTypes.getItemAt(0));
 
-        JemmyUtil.enterClickAndLeave(f.loadAndTypeCheckBox);
+        setLoadAndType(f, true);
 
         // only accept "E" load
         JemmyUtil.enterClickAndLeave(f.loadNameInclude);

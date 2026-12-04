@@ -30,6 +30,14 @@ import jmri.web.server.WebServerPreferences;
  */
 public class HelpUtil {
 
+    /**
+     * System property that, when "true", stops help and web pages being
+     * opened in the computer's browser. JMRI's tests set it, so that a test
+     * run doesn't open pages on the developer's screen.
+     * @since 5.19.2
+     */
+    public static final String NO_BROWSER_PROPERTY = "jmri.util.HelpUtil.noBrowser";
+
     private HelpUtil() {
         // this is a class of static methods
     }
@@ -214,6 +222,9 @@ public class HelpUtil {
     }
 
     public static void openWindowsFile(File file) throws JmriException {
+        if (!browserAllowed(file.getPath())) {
+            return;
+        }
         try {
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
                 Desktop.getDesktop().open(file);
@@ -249,6 +260,9 @@ public class HelpUtil {
                             request.getResponseCode(), request.getResponseMessage()));
                 }
             }
+            if (!browserAllowed(url)) {
+                return;
+            }
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
                 // Open browser to URL with draft report
                 Desktop.getDesktop().browse(uri);
@@ -259,6 +273,15 @@ public class HelpUtil {
             throw new JmriException(
                     String.format("Failed to connect to web page. Exception thrown: %s", e.getMessage()), e);
         }
+    }
+
+    // whether a page may be opened in the computer's browser
+    private static boolean browserAllowed(String page) {
+        if (Boolean.getBoolean(NO_BROWSER_PROPERTY)) {
+            log.info("Not opening {} in a browser, as {} is set", page, NO_BROWSER_PROPERTY);
+            return false;
+        }
+        return true;
     }
 
     public static Action getHelpAction(final String name, final Icon icon, final String id) {

@@ -33,6 +33,7 @@ public class DefaultShutDownManagerTest {
     private ConcurrentMap<String, String> concurrentEarlyRuns = new ConcurrentHashMap<>();
 
     private int runs;
+    private volatile boolean earlyRunReleased;
     private DefaultShutDownManager dsdm;
 
     @Test
@@ -303,9 +304,13 @@ public class DefaultShutDownManagerTest {
     public void testEarlyTasks() {
         concurrentEarlyRuns = new ConcurrentHashMap<>(3);
         concurrentRuns = new ConcurrentHashMap<>(3);
-        // the early task takes 100 ms; allow for a slow test machine
-        dsdm.tasksTimeOutMilliSec = 2000;
-        dsdm.register(new EarlyShutDownTask("testEarlyTasks"));
+        CountDownLatch earlyMayFinish = new CountDownLatch(1);
+        // The early task runs until this test lets it finish, which takes a
+        // few milliseconds. The manager stops waiting as soon as the task is
+        // done, so 5 seconds costs nothing and leaves a wide margin on a busy
+        // test machine (a sleeping task can be held up there for seconds).
+        dsdm.tasksTimeOutMilliSec = 5000;
+        dsdm.register(new EarlyShutDownTask("testEarlyTasks", earlyMayFinish));
 
         Thread t1 = new Thread(() -> {
             dsdm.shutdown(0, false);
@@ -314,8 +319,11 @@ public class DefaultShutDownManagerTest {
         t1.start();
 
         JUnitUtil.waitFor(() -> concurrentEarlyRuns.size() == 1 , "early run triggered");
-        Assertions.assertEquals(0, concurrentRuns.size(),"early run triggered before main run");
+        Assertions.assertEquals(0, concurrentRuns.size(),
+                "the main run waits while the early run is still going");
+        earlyMayFinish.countDown();
         JUnitUtil.waitFor(() -> concurrentRuns.size() == 1 , "run triggered");
+        Assertions.assertTrue(earlyRunReleased, "the early run finished when the test let it");
         JUnitUtil.waitFor(()->{return !(t1.isAlive());}, "shutdown thread completed");
         JUnitUtil.waitFor( () -> dsdm.isShutDownComplete(),"ShutDown Completed");
     }
@@ -405,8 +413,11 @@ public class DefaultShutDownManagerTest {
 
     private class EarlyShutDownTask extends AbstractShutDownTask {
 
-        EarlyShutDownTask(String id){
+        private final CountDownLatch mayFinish;
+
+        EarlyShutDownTask(String id, CountDownLatch mayFinish){
             super("EarlyShutDownTask " + id );
+            this.mayFinish = mayFinish;
         }
 
         @Override
@@ -417,7 +428,12 @@ public class DefaultShutDownManagerTest {
         @Override
         public void runEarly() {
             concurrentEarlyRuns.putIfAbsent(this.getName(), this.getName());
-            JUnitUtil.waitFor(100);
+            try {
+                // bounded, so a failed test can't leave this thread waiting
+                earlyRunReleased = mayFinish.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
         }
 
         @Override
