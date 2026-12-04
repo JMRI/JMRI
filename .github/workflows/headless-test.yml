@@ -5,10 +5,17 @@ name: Headless CI Tests
 
 on: [ push, pull_request ]
 
-# One run per pull request: a new push to a PR cancels that PR's older run, so a superseded run
-# doesn't hold a runner. Push runs, including every master commit, are never cancelled.
+# Pull requests: one run per PR. A new push to a PR cancels that PR's older run, so a superseded
+# run doesn't hold a runner.
+# Branch pushes, master included: one run per branch, and at most one waiting. A run that has
+# started always finishes. While it runs, a newer push to the same branch waits, and a later push
+# replaces the waiting one (GitHub's default for a concurrency group without cancel-in-progress).
+# So a burst of merges runs at most twice (on its first commit and its newest), not once per
+# commit, leaving more of the runners, which all JMRI workflows share, for pull requests. The
+# cost: a commit whose waiting run was replaced has no result of its own; the next run tests it
+# together with the commits after it.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
