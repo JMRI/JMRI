@@ -7,7 +7,11 @@ import java.time.temporal.ChronoField;
 /**
  * Set the time of the time provider.
  * <p>
- * It extends {@link TimeProvider}, so code that has a TimeSetter does not cast.
+ * It extends {@link TimeProvider}, so a cast to TimeProvider is not necessary.
+ * <p>
+ * The new time can arrive later, for example when hardware replies.
+ * Until then, getTime() returns the old time. The new time comes with
+ * {@link TimeProvider#PROPERTY_CHANGE_DATETIME}.
  *
  * @author Daniel Bergqvist (C) 2025
  */
