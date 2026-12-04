@@ -816,6 +816,16 @@ public class JUnitUtil {
         InstanceManager.getDefault(jmri.time.TimeProviderManager.class).getCurrentTimeProvider();
     }
 
+    /**
+     * Make the computer clock the current time provider, which can't change
+     * its rate or stop.
+     */
+    public static void useComputerTimeProvider() {
+        jmri.time.TimeProviderManager m = InstanceManager.getDefault(jmri.time.TimeProviderManager.class);
+        m.getCurrentTimeProviderHandler().setCurrentTimeProvider(
+                m.getBySystemName(m.makeSystemName("SystemClock")));
+    }
+
     public static void disposeTimeProviderManager() {
         var list = InstanceManager.getList(jmri.time.TimeProviderManager.class);
         if (!list.isEmpty()) {

@@ -6,22 +6,22 @@ import jmri.InstanceManager;
 import jmri.configurexml.JmriConfigureXmlException;
 import jmri.time.TimeProvider;
 import jmri.time.TimeProviderManager;
-import jmri.time.implementation.SystemDateTime;
+import jmri.time.implementation.ComputerTimeProvider;
 
 import org.jdom2.Element;
 
 /**
- * Store and load an SystemDateTime.
+ * Store and load a ComputerTimeProvider.
  *
  * @author Daniel Bergqvist (C) 2025
  */
-public class SystemDateTimeXml extends jmri.managers.configurexml.AbstractNamedBeanManagerConfigXML {
+public class ComputerTimeProviderXml extends jmri.managers.configurexml.AbstractNamedBeanManagerConfigXML {
 
     @Override
     public Element store(Object o) {
-        SystemDateTime p = (SystemDateTime) o;
+        ComputerTimeProvider p = (ComputerTimeProvider) o;
 
-        Element element = new Element("InternalDateTime");
+        Element element = new Element("ComputerTimeProvider");
         element.setAttribute("class", this.getClass().getName());
         element.addContent(new Element("systemName").addContent(p.getSystemName()));
 
@@ -38,7 +38,7 @@ public class SystemDateTimeXml extends jmri.managers.configurexml.AbstractNamedB
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class).getBySystemName(sys);
 
         if (tp == null) {
-            tp = new SystemDateTime(sys);
+            tp = new ComputerTimeProvider(sys);
             InstanceManager.getDefault(TimeProviderManager.class).register(tp);
         }
 

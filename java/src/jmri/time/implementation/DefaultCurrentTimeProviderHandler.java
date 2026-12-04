@@ -2,81 +2,52 @@ package jmri.time.implementation;
 
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
+import java.util.Objects;
+
+import javax.annotation.Nonnull;
 
 import javax.swing.event.SwingPropertyChangeSupport;
 
 import jmri.time.TimeProvider;
-import jmri.time.MainTimeProviderHandler;
+import jmri.time.CurrentTimeProviderHandler;
 
 /**
- * Default main time provider handler.
+ * Default current time provider handler.
  *
  * @author Daniel Bergqvist (C) 2025
  */
-public class DefaultMainTimeProviderHandler
-        implements MainTimeProviderHandler, PropertyChangeListener {
+public class DefaultCurrentTimeProviderHandler
+        implements CurrentTimeProviderHandler, PropertyChangeListener {
 
     private final SwingPropertyChangeSupport propertyChangeSupport = new SwingPropertyChangeSupport(this);
 
-    private boolean _showPrimaryTimeProvider = true;
-    private TimeProvider _primaryTimeProvider;
-    private TimeProvider _secondaryTimeProvider;
+    private TimeProvider _currentTimeProvider;
 
 
     /** {@inheritDoc} */
     @Override
     public TimeProvider getCurrentTimeProvider() {
-        return _showPrimaryTimeProvider ? _primaryTimeProvider : _secondaryTimeProvider;
+        return _currentTimeProvider;
     }
 
     /** {@inheritDoc} */
     @Override
-    public void setUsePrimaryTimeProvider(boolean select) {
-        this._showPrimaryTimeProvider = select;
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public boolean isPrimaryTimeProviderSelected() {
-        return _showPrimaryTimeProvider;
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public void setPrimaryTimeProvider(TimeProvider clock) {
-        if (_primaryTimeProvider != null) {
-            _primaryTimeProvider.removePropertyChangeListener(this);
+    public void setCurrentTimeProvider(@Nonnull TimeProvider timeProvider) {
+        Objects.requireNonNull(timeProvider);
+        if (timeProvider == _currentTimeProvider) {
+            return;
         }
-        _primaryTimeProvider = clock;
-
-        if (_primaryTimeProvider != null) {
-            _primaryTimeProvider.addPropertyChangeListener(this);
+        if (!timeProvider.canBeCurrent()) {
+            throw new IllegalStateException(
+                    Bundle.getMessage("TimeProviderCantBeCurrent", timeProvider.getDisplayName()));
         }
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public TimeProvider getPrimaryTimeProvider() {
-        return _primaryTimeProvider;
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public void setSecondaryTimeProvider(TimeProvider clock) {
-        if (_secondaryTimeProvider != null) {
-            _secondaryTimeProvider.removePropertyChangeListener(this);
+        TimeProvider old = _currentTimeProvider;
+        if (old != null) {
+            old.removePropertyChangeListener(this);
         }
-        _secondaryTimeProvider = clock;
-
-        if (_secondaryTimeProvider != null) {
-            _secondaryTimeProvider.addPropertyChangeListener(this);
-        }
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public TimeProvider getSecondaryTimeProvider() {
-        return _secondaryTimeProvider;
+        _currentTimeProvider = timeProvider;
+        timeProvider.addPropertyChangeListener(this);
+        propertyChangeSupport.firePropertyChange(PROPERTY_CHANGE_CURRENT_TIME_PROVIDER, old, timeProvider);
     }
 
     /**

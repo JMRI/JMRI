@@ -25,9 +25,9 @@ public interface TimeSetter {
     void setDateTime(ZonedDateTime time) throws UnsupportedOperationException;
 
     /**
-     * Can the date and time be set?
-     * @return true if the date and time can be set, false otherwise
+     * Can the time be set?
+     * @return true if the time can be set, false otherwise
      */
-    boolean canSetDateTime();
+    boolean canSetTime();
 
 }

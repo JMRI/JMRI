@@ -18,9 +18,9 @@ public interface TimeProviderManager extends Manager<TimeProvider> {
     TimeProvider getCurrentTimeProvider();
 
     /**
-     * Get the main time provider handler.
-     * @return the main time provider handler.
+     * Get the current time provider handler.
+     * @return the current time provider handler.
      */
-    MainTimeProviderHandler getMainTimeProviderHandler();
+    CurrentTimeProviderHandler getCurrentTimeProviderHandler();
 
 }

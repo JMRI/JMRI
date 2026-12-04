@@ -13,8 +13,8 @@ import jmri.util.TimerUtil;
  *
  * @author Daniel Bergqvist (C) 2025
  */
-public class InternalDateTime extends AbstractTimeProvider
-        implements TimeSetter, DateProvider, StartStopTimeProvider {
+public class InternalTimeProvider extends AbstractTimeProvider
+        implements TimeSetter, DateProvider, RunSetter {
 
     private static final int _100_MILLISECONDS = 100;
 
@@ -34,7 +34,7 @@ public class InternalDateTime extends AbstractTimeProvider
                 newRate = getRate();
             }
             // fire outside the lock, as start() and stop() do
-            InternalDateTime.this.firePropertyChange(PROPERTY_CHANGE_RATE, oldRate, newRate);
+            InternalTimeProvider.this.firePropertyChange(PROPERTY_CHANGE_RATE, oldRate, newRate);
         }
 
         @Override
@@ -116,27 +116,27 @@ public class InternalDateTime extends AbstractTimeProvider
     }
 
     /**
-     * Creates an instance of SystemDateTime.
+     * Creates an instance of InternalTimeProvider.
      * the caller must call {@link #init()} afterwards.
      * @param systemName the system name
      */
-    public InternalDateTime(String systemName) {
+    public InternalTimeProvider(String systemName) {
         super(systemName);
         _timerTask = getTimerTask();
     }
 
     /**
-     * Creates an instance of SystemDateTime.
+     * Creates an instance of InternalTimeProvider.
      * the caller must call {@link #init()} afterwards.
      * @param systemName  the system name
      * @param userName    the user name
      */
-    public InternalDateTime(String systemName, String userName) {
+    public InternalTimeProvider(String systemName, String userName) {
         super(systemName, userName);
         _timerTask = getTimerTask();
     }
 
-    public InternalDateTime init() {
+    public InternalTimeProvider init() {
         return this;
     }
 
@@ -247,7 +247,7 @@ public class InternalDateTime extends AbstractTimeProvider
     }
 
     @Override
-    public boolean canStartAndStop() {
+    public boolean canSetRun() {
         return true;
     }
 
@@ -282,7 +282,7 @@ public class InternalDateTime extends AbstractTimeProvider
     }
 
     @Override
-    public boolean canSetDateTime() {
+    public boolean canSetTime() {
         return true;
     }
 

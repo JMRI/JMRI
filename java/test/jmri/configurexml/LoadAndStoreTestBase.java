@@ -16,7 +16,7 @@ import jmri.*;
 import jmri.jmrit.logix.WarrantPreferences;
 import jmri.time.TimeProvider;
 import jmri.time.TimeProviderManager;
-import jmri.time.implementation.InternalDateTime;
+import jmri.time.implementation.InternalTimeProvider;
 import jmri.util.FileUtil;
 import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
@@ -401,9 +401,9 @@ public class LoadAndStoreTestBase {
 
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
                 .getCurrentTimeProvider();
-        if (tp instanceof InternalDateTime) {
+        if (tp instanceof InternalTimeProvider) {
             // Prevent the clock from running
-            ((InternalDateTime)tp).lockFromRunning();
+            ((InternalTimeProvider)tp).lockFromRunning();
         }
 
         try {

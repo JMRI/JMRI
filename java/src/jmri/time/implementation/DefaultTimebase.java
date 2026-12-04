@@ -63,7 +63,7 @@ public class DefaultTimebase extends AbstractTimebase {
     private final PropertyChangeListener timeProviderListener = this::timeProviderChanged;
     // one object, so dispose() removes the same listener it added
     private final PropertyChangeListener clockSensorListener = this::clockSensorChanged;
-    private final MainTimeProviderHandler timeProviderHandler;
+    private final CurrentTimeProviderHandler timeProviderHandler;
     private double lastFiredRate = 1.0; // the user rate the last rate event reported
     private int oldMinutes = -1;
     private Date oldDate = null;
@@ -83,7 +83,7 @@ public class DefaultTimebase extends AbstractTimebase {
 
         init();
 
-        timeProviderHandler = InstanceManager.getDefault(TimeProviderManager.class).getMainTimeProviderHandler();
+        timeProviderHandler = InstanceManager.getDefault(TimeProviderManager.class).getCurrentTimeProviderHandler();
         timeProviderHandler.addPropertyChangeListener(timeProviderListener);
         // init() set the time before this listener was added, so fill in the memory now
         updateMemory(getTime());

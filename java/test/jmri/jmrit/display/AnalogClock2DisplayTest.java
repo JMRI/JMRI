@@ -4,8 +4,6 @@ import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 
-import jmri.InstanceManager;
-import jmri.time.TimeProviderManager;
 import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
@@ -56,7 +54,7 @@ public class AnalogClock2DisplayTest extends PositionableJComponentTest {
 
     // the computer clock can't change its rate or stop
     private void useComputerClock() {
-        InstanceManager.getDefault(TimeProviderManager.class).getMainTimeProviderHandler().setUsePrimaryTimeProvider(false);
+        JUnitUtil.useComputerTimeProvider();
     }
 
     private void clickAndCloseErrorDialog(JMenuItem item) {

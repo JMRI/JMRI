@@ -10,7 +10,7 @@ import jmri.server.json.JSON;
 import jmri.server.json.JsonException;
 import jmri.server.json.JsonHttpServiceTestBase;
 import jmri.server.json.JsonRequest;
-import jmri.time.TimeProviderManager;
+import jmri.util.JUnitUtil;
 
 import org.junit.jupiter.api.*;
 
@@ -36,7 +36,7 @@ public class JsonTimeHttpServiceTest extends JsonHttpServiceTestBase<JsonTimeHtt
     @Test
     public void doPostStopRefusedByClock() {
         // the computer clock can't stop
-        InstanceManager.getDefault(TimeProviderManager.class).getMainTimeProviderHandler().setUsePrimaryTimeProvider(false);
+        JUnitUtil.useComputerTimeProvider();
         ObjectNode data = mapper.createObjectNode().put(JSON.STATE, JSON.OFF);
         JsonException ex = assertThrows(JsonException.class,
                 () -> service.doPost(JSON.TIME, null, data, new JsonRequest(locale, JSON.V5, JSON.POST, 0)));

@@ -28,7 +28,8 @@
             "
         >
 
-  <xs:include schemaLocation="http://jmri.org/xml/schema/time-providers/internal-date-time-5.15.1.xsd"/>
+  <xs:include schemaLocation="http://jmri.org/xml/schema/time-providers/computer-time-provider-5.15.1.xsd"/>
+  <xs:include schemaLocation="http://jmri.org/xml/schema/time-providers/internal-time-provider-5.15.1.xsd"/>
 
     <xs:complexType name="TimeProvidersType">
       <xs:annotation>
@@ -44,7 +45,8 @@
         <!-- Permit any of these tags in any order in any number -->
         <xs:choice minOccurs="0" maxOccurs="unbounded">
             
-            <xs:element name="InternalDateTime"       type="TimeProvider_InternalDateTimeType" minOccurs="0" maxOccurs="unbounded" />
+            <xs:element name="InternalTimeProvider"       type="TimeProvider_InternalTimeProviderType" minOccurs="0" maxOccurs="unbounded" />
+            <xs:element name="ComputerTimeProvider"       type="TimeProvider_ComputerTimeProviderType" minOccurs="0" maxOccurs="unbounded" />
             
         </xs:choice>
             

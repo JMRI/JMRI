@@ -13,7 +13,7 @@ import jmri.util.TimerUtil;
  *
  * @author Daniel Bergqvist (C) 2025
  */
-public class SystemDateTime extends AbstractTimeProvider implements DateProvider {
+public class ComputerTimeProvider extends AbstractTimeProvider implements DateProvider {
 
     // System date and time always has the rate 1:1.
     private static final Rate RATE = new IntegerRate(1);
@@ -27,12 +27,12 @@ public class SystemDateTime extends AbstractTimeProvider implements DateProvider
 
 
     /**
-     * Creates an instance of SystemDateTime.
+     * Creates an instance of ComputerTimeProvider.
      * This constructor must only be called from ProxyTimeProviderManager and
      * the caller must call {@link #init()} afterwards.
      * @param systemName the system name
      */
-    public SystemDateTime(String systemName) {
+    public ComputerTimeProvider(String systemName) {
         super(systemName);
 
         _timerTask = new TimerTask() {
@@ -66,7 +66,7 @@ public class SystemDateTime extends AbstractTimeProvider implements DateProvider
         return ZonedDateTime.now();
     }
 
-    public SystemDateTime init() {
+    public ComputerTimeProvider init() {
         _lastDateTime = now();
         _lastSec = _lastDateTime.toEpochSecond();
         _lastMin = _lastSec / 60;
