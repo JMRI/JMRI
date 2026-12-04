@@ -570,7 +570,9 @@
   </tocitem>
   <tocitem text="Cab Signaling " target="package.jmri.jmrit.cabsignals.CabSignalPane"/>
 
-  <tocitem text="Simulated Trains " target="html.tools.simulatedtrains.index"/>
+  <tocitem text="Simulated Trains " target="html.tools.simulatedtrains.index">
+   <tocitem text="Simulated Layout Faults " target="package.jmri.jmrit.simulation.swing.SimulatedFaultsPane"/>
+  </tocitem>
 
   <tocitem text="Speedometer " target="html.tools.speedometer.index"/>
 
