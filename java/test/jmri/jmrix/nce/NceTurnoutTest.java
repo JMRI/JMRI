@@ -99,6 +99,19 @@ public class NceTurnoutTest extends AbstractTurnoutTestBase {
     }
 
     @Test
+    public void testUnlockAllReleasesTheHardwareLockout() {
+        t.setFeedbackMode(Turnout.MONITORING);
+        t.setCommandedState(Turnout.CLOSED);
+        t.setLocked("holder A", Turnout.CABLOCKOUT, true);
+        t.setLocked("holder B", Turnout.CABLOCKOUT, true);
+        Assert.assertTrue("cab lockout on", t.getLocked(Turnout.CABLOCKOUT));
+
+        t.unlockAll();
+        Assert.assertFalse("cab lockout released", t.getLocked(Turnout.CABLOCKOUT));
+        Assert.assertFalse("not locked", t.isLocked());
+    }
+
+    @Test
     public void testCabLockoutAsBeforeHolders() {
         t.setFeedbackMode(Turnout.MONITORING);
         t.setLocked(Turnout.CABLOCKOUT, true);

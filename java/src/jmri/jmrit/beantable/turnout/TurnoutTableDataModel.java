@@ -435,6 +435,8 @@ public class TurnoutTableDataModel extends BeanTableDataModel<Turnout>{
                 JmriJOptionPane.showMessageDialog(null,
                         Bundle.getMessage("TurnoutLockNoPosition", t.getDisplayName()),
                         Bundle.getMessage("WarningTitle"), JmriJOptionPane.WARNING_MESSAGE);
+            } else if (!lock && t.isLocked()) {
+                offerToReleaseOtherLocks(t);
             }
         } else if (col == MODECOL) {
             @SuppressWarnings("unchecked")
@@ -658,6 +660,28 @@ public class TurnoutTableDataModel extends BeanTableDataModel<Turnout>{
         columnModel.getColumnByModelIndex(FORGETCOL).setHeaderValue(null);
         columnModel.getColumnByModelIndex(QUERYCOL).setHeaderValue(null);
 
+    }
+
+    /**
+     * Offer to release the locks other holders have on a Turnout whose lock
+     * this table has just released, so that a lock the feature holding it
+     * hasn't released (a LogixNG that never unlocks, for example) can be
+     * cleared by hand.
+     *
+     * @param t the Turnout, still locked by other holders
+     */
+    private void offerToReleaseOtherLocks(@Nonnull Turnout t) {
+        String holders = describeLockHolders(t);
+        if (holders.isEmpty()) {
+            holders = Bundle.getMessage("LockHolderLockout");
+        }
+        int answer = JmriJOptionPane.showConfirmDialog(null,
+                Bundle.getMessage("TurnoutUnlockOthers", t.getDisplayName(), holders),
+                Bundle.getMessage("TurnoutUnlockOthersTitle"),
+                JmriJOptionPane.YES_NO_OPTION, JmriJOptionPane.WARNING_MESSAGE);
+        if (answer == JmriJOptionPane.YES_OPTION) {
+            t.unlockAll();
+        }
     }
 
     /**

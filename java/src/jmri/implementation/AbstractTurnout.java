@@ -785,6 +785,31 @@ public abstract class AbstractTurnout extends AbstractNamedBean implements
         }
     }
 
+    /** {@inheritDoc} */
+    @Override
+    public void unlockAll() {
+        boolean wasLocked = isLocked();
+        Set<Object> oldHolders;
+        synchronized (this) {
+            oldHolders = new LinkedHashSet<>(lockHolders.keySet());
+            lockHolders.clear();
+            lockoutRequests.clear();
+        }
+        applyHardwareLockouts(0);
+        if (wasLocked) {
+            StringJoiner held = new StringJoiner(", ");
+            oldHolders.forEach(h -> held.add(describeHolder(h)));
+            log.info("Turnout {} unlocked: every lock released, held by {}", getDisplayName(),
+                    oldHolders.isEmpty() ? "a cab or push button lockout" : held.toString());
+        }
+        if (!oldHolders.isEmpty()) {
+            firePropertyChange(PROPERTY_LOCK_HOLDERS, oldHolders, new LinkedHashSet<>());
+        }
+        if (wasLocked && !isLocked()) {
+            firePropertyChange(PROPERTY_LOCKED, true, false);
+        }
+    }
+
     /**
      * Add or move a holder's lock, firing only the change of holders.
      *

@@ -370,6 +370,42 @@ public abstract class AbstractTurnoutTestBase {
     }
 
     @Test
+    public void testUnlockAllReleasesEveryHolder() {
+        t.setCommandedState(Turnout.CLOSED);
+        t.lock("holder A", Turnout.CLOSED);
+        t.setLocked("holder B", Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
+        t.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
+        assertEquals( 3, t.getLockHolders().size(), "three holders");
+        java.util.List<String> names = new java.util.ArrayList<>();
+        t.addPropertyChangeListener(e -> names.add(e.getPropertyName()));
+
+        t.unlockAll();
+        assertFalse( t.isLocked(), "unlocked");
+        assertTrue( t.getLockHolders().isEmpty(), "no holders");
+        assertFalse( t.getLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT), "no lockouts");
+        assertFalse( t.isLockedBy("holder B"), "B holds nothing");
+        assertEquals( java.util.List.of(Turnout.PROPERTY_LOCK_HOLDERS, Turnout.PROPERTY_LOCKED), names,
+            "holders, then locked, once each");
+        t.setCommandedState(Turnout.THROWN);
+        assertEquals( Turnout.THROWN, t.getCommandedState(), "throw now allowed");
+
+        t.unlock("holder A");
+        t.setLocked("holder B", Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        assertFalse( t.isLocked(), "a holder releasing a lock it no longer has changes nothing");
+        assertTrue( t.lock("holder A", Turnout.THROWN), "a holder can lock again");
+        assertTrue( t.isLocked(), "locked again");
+    }
+
+    @Test
+    public void testUnlockAllOnAnUnlockedTurnoutChangesNothing() {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        t.addPropertyChangeListener(e -> names.add(e.getPropertyName()));
+        t.unlockAll();
+        assertFalse( t.isLocked(), "not locked");
+        assertTrue( names.isEmpty(), "no property change");
+    }
+
+    @Test
     public void testLockOnlyClosedOrThrown() {
         Assertions.assertThrows( IllegalArgumentException.class, () -> t.lock("holder A", Turnout.UNKNOWN));
         assertTrue( t.getLockHolders().isEmpty(), "nothing locked");

@@ -612,8 +612,13 @@
       pair, all of Logix together, all of LogixNG together, and this table. The Turnout stays
       locked while any of them holds it, and one releasing its lock leaves the others' in place,
       so a Route being unlocked no longer unlocks a Turnout a Signal Mast Logic has locked. In the
-      same way, unchecking the Locked box releases only the lock set in this table: if the box
-      stays checked, something else still holds the Turnout. The <strong>Locked By</strong>
+      same way, unchecking the Locked box releases the lock set in this table. If something else
+      still holds the Turnout, the table names what holds it and asks whether to release those
+      locks too. Answer Yes to unlock a Turnout whose lock was never released, for example by a
+      LogixNG that locks it but fails to unlock it; each lock stays released until what set it
+      locks the Turnout again (a Route released this way still shows as locked in the Route Table
+      until it is unlocked or locked again). Answer No and the box stays checked, the other
+      locks in place. The <strong>Locked By</strong>
       column, hidden until chosen from the column menu (right-click a column heading), names what
       holds each Turnout's lock. A cab or pushbutton lockout stays on while any holder that asked
       for it holds the Turnout.

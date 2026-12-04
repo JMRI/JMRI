@@ -614,6 +614,25 @@ public interface Turnout extends DigitalIO, VariableControlSpanBean {
     }
 
     /**
+     * Release every lock on the turnout: each holder's lock and the cab and
+     * push button lockouts they asked for. This is for a user overriding a
+     * lock that the feature holding it hasn't released; the holders aren't
+     * told, and a holder locking the turnout again locks it as before.
+     * <p>
+     * On change, fires Property Change {@link #PROPERTY_LOCK_HOLDERS} and
+     * {@link #PROPERTY_LOCKED}.
+     *
+     * @since 5.19.2
+     */
+    @InvokeOnLayoutThread
+    default void unlockAll() {
+        for (Object holder : getLockHolders()) {
+            unlock(holder);
+        }
+        setLocked(CABLOCKOUT + PUSHBUTTONLOCKOUT, false);
+    }
+
+    /**
      * Lock or unlock the turnout for a holder, as
      * {@link #setLocked(int, boolean)} does for the one holder its callers
      * share. Locking locks the turnout for the holder, as
