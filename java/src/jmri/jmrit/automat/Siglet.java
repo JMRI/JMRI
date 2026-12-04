@@ -2,6 +2,7 @@ package jmri.jmrit.automat;
 
 import java.beans.PropertyChangeEvent;
 import java.util.Arrays;
+import java.util.concurrent.TimeUnit;
 import jmri.NamedBean;
 import jmri.util.PropertyChangeEventQueue;
 import jmri.util.ThreadingUtil;
@@ -85,7 +86,12 @@ abstract public class Siglet {
             while (true) {
                 try {
                     PropertyChangeEvent pe = pq.take();
-                    // _any_ event drives output
+                    // _any_ event drives output; setOutput reads the inputs
+                    // as they are now, so events already waiting need no
+                    // calculation of their own: one covers them all
+                    while (pq.poll(0, TimeUnit.MILLISECONDS) != null) {
+                        log.trace("coalesced an event");
+                    }
                     log.trace("driving setOutput from {}", pe);
                     ThreadingUtil.runOnLayout(() -> {
                         setOutput();

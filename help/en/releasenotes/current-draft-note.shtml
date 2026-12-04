@@ -47,7 +47,16 @@
 
         <h4>C/MRI</h4>
             <ul>
-                <li></li>
+                <li>ESP32CPNode nodes now have 64 cards (the most a C/MRI node can have),
+                    numbered from 0 as in other C/MRI nodes: cards 0-15 are the MCP23017
+                    ports (0x20 A to 0x27 B), Output or Input; cards 16-31 are the PCA9685
+                    servo boards (0x40-0x47, two cards each); cards 32-63 are always Output
+                    and have no pins (bits 257-512 carry signal mast aspects for the node).
+                    Each card keeps its position, so a turnout or sensor keeps its
+                    number when a board is added or a port is changed to Input, and only
+                    the cards up to the last one in use are sent.
+                    Node configurations saved with fewer cards get all 64 when they are
+                    loaded.</li>
             </ul>
 
         <h4>DCC++ and DCC-EX</h4>
@@ -161,7 +170,18 @@
 
         <h4>NCE</h4>
             <ul>
-                <li></li>
+                <li>The consist list JMRI keeps for an NCE connection (used by
+                    the Consist Tool, throttles and the JSON/WebSocket server) now
+                    follows the command station: a consist cleared, changed or
+                    Replaced on a cab or in the NCE Consist Editor is updated in
+                    JMRI, consists reloaded from the consist roster file at
+                    start-up are checked against command station memory, and
+                    directions set in the NCE Consist Editor are kept.</li>
+                <li>Deleting an NCE consist (for example from the JSON/WebSocket
+                    server) now sends only the kill command, without remove
+                    commands the command station refuses. Reversed directions
+                    of consists from the consist roster file are kept at
+                    start-up.</li>
             </ul>
 
         <h4>Oak Tree</h4>
@@ -768,6 +788,21 @@
                 globally can now start a source that hasn't played yet. The
                 JSON schemas for audio now match what the server sends and
                 accepts.</li>
+            <li>JSON server: a client can now configure the connections to the
+                layout hardware, without the preferences window. The new
+                <code>connectionType</code> type lists the connection types
+                and their parameters. A put, post or delete on
+                <code>systemConnection</code> creates, changes or removes a
+                connection in the active profile. A post on the new
+                <code>restart</code> type restarts JMRI, which applies the
+                changes. These requests need the permission system and the
+                new permissions "Configure connections remotely" and
+                "Restart JMRI remotely", which only the administrator role
+                has by default. The JSON protocol
+                version is now 5.6.0.</li>
+            <li>JSON server: with client message validation turned on, valid
+                messages are no longer rejected, and <code>forceDelete</code>
+                now works for named beans such as sensors and turnouts.</li>
             <li>JSON server: the JSON schemas for hello, session login and
                 logout, and panel display options now match what the server
                 sends and accepts.</li>

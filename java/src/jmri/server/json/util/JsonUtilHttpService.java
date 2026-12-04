@@ -20,18 +20,30 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Enumeration;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TimerTask;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
 import javax.servlet.http.HttpServletResponse;
 import javax.swing.JFrame;
 
+import jmri.BooleanPermission;
 import jmri.DccLocoAddress;
 import jmri.InstanceManager;
 import jmri.Metadata;
+import jmri.Permission;
 import jmri.PermissionManager;
+import jmri.PermissionsSystemAdmin;
+import jmri.ShutDownManager;
 import jmri.server.json.JsonServerPreferences;
 import jmri.jmrit.display.Editor;
 import jmri.jmrit.display.EditorManager;
@@ -40,6 +52,7 @@ import jmri.jmrit.display.layoutEditor.LayoutEditor;
 import jmri.jmrit.display.switchboardEditor.SwitchboardEditor;
 import jmri.jmrix.ConnectionConfig;
 import jmri.jmrix.ConnectionConfigManager;
+import jmri.jmrix.ConnectionConfigurator;
 import jmri.SystemConnectionMemo;
 import jmri.jmrix.internal.InternalSystemConnectionMemo;
 import jmri.profile.Profile;
@@ -48,6 +61,8 @@ import jmri.server.json.JSON;
 import jmri.server.json.JsonException;
 import jmri.server.json.JsonHttpService;
 import jmri.server.json.JsonRequest;
+import jmri.util.ThreadingUtil;
+import jmri.util.TimerUtil;
 import jmri.util.node.NodeIdentity;
 import jmri.util.zeroconf.ZeroConfService;
 import jmri.util.zeroconf.ZeroConfServiceManager;
@@ -61,6 +76,8 @@ import org.slf4j.LoggerFactory;
 public class JsonUtilHttpService extends JsonHttpService {
 
     private static final String RESOURCE_PATH = "jmri/server/json/util/";
+    /** True while a restart that a client requested waits for its timer. */
+    private static final AtomicBoolean RESTART_SCHEDULED = new AtomicBoolean(false);
     private static final Logger log = LoggerFactory.getLogger(JsonUtilHttpService.class);
 
     public JsonUtilHttpService(ObjectMapper mapper) {
@@ -101,7 +118,15 @@ public class JsonUtilHttpService extends JsonHttpService {
                 if (name == null) {
                     return this.getSystemConnections(request);
                 }
-                return this.getSystemConnection(name, request);
+                return this.getSystemConnection(name, data, request);
+            case JSON.CONNECTION_TYPE:
+            case JSON.CONNECTION_TYPES:
+                if (name == null) {
+                    return this.getConnectionTypes(data, request);
+                }
+                return this.getConnectionType(name, data, request);
+            case JSON.RESTART:
+                return this.getRestart(request);
             case JSON.CONFIG_PROFILE:
             case JSON.CONFIG_PROFILES:
                 if (name == null) {
@@ -130,6 +155,9 @@ public class JsonUtilHttpService extends JsonHttpService {
             case JSON.SYSTEM_CONNECTION:
             case JSON.SYSTEM_CONNECTIONS:
                 return this.getSystemConnections(request);
+            case JSON.CONNECTION_TYPE:
+            case JSON.CONNECTION_TYPES:
+                return this.getConnectionTypes(data, request);
             case JSON.CONFIG_PROFILE:
             case JSON.CONFIG_PROFILES:
                 return this.getConfigProfiles(request);
@@ -149,7 +177,8 @@ public class JsonUtilHttpService extends JsonHttpService {
     // Use @CheckForNull to override non-null requirement of superclass
     public JsonNode doPost(String type, @CheckForNull String name,
             JsonNode data, JsonRequest request) throws JsonException {
-        log.debug("doPost(type='{}', name='{}', data='{}')", type, name, data);
+        // do not log the data: it can contain a session token or a password
+        log.debug("doPost(type='{}', name='{}')", type, name);
         // This will be expanded with more cases and warrants a CASE rather than an IF
         switch (type) {
             case JSON.RAILROAD:
@@ -159,12 +188,57 @@ public class JsonUtilHttpService extends JsonHttpService {
                 return this.postSessionLogin(name, data, request);
             case JSON.SESSION_LOGOUT:
                 return this.postSessionLogout(name, data, request);
+            case JSON.SYSTEM_CONNECTION:
+            case JSON.SYSTEM_CONNECTIONS:
+                if (data.has(JSON.USERNAME) || data.has(JSON.PREFIX) || data.has(JSON.VALUES)) {
+                    return this.postSystemConnection(name, data, request);
+                }
+                if (data.has(JSON.TOKEN)) {
+                    // a client that sends a token means a change: refuse a misspelled field
+                    this.checkFields(data, request);
+                }
+                break;
+            case JSON.RESTART:
+                return this.postRestart(data, request);
             default:
                 log.debug("Received unexpected POST command: '{}'", type);
                 break;
         }
         // Implicitly answer all doPost the way an equivalent doGet would be answered.
         return this.doGet(type, name, data, request);
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Creates a {@value JSON#SYSTEM_CONNECTION}.
+     */
+    @Override
+    public JsonNode doPut(String type, String name, JsonNode data, JsonRequest request) throws JsonException {
+        switch (type) {
+            case JSON.SYSTEM_CONNECTION:
+            case JSON.SYSTEM_CONNECTIONS:
+                return this.putSystemConnection(name, data, request);
+            default:
+                return super.doPut(type, name, data, request);
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Removes a {@value JSON#SYSTEM_CONNECTION}.
+     */
+    @Override
+    public void doDelete(String type, String name, JsonNode data, JsonRequest request) throws JsonException {
+        switch (type) {
+            case JSON.SYSTEM_CONNECTION:
+            case JSON.SYSTEM_CONNECTIONS:
+                this.deleteSystemConnection(name, data, request);
+                break;
+            default:
+                super.doDelete(type, name, data, request);
+        }
     }
 
     /**
@@ -443,18 +517,20 @@ public class JsonUtilHttpService extends JsonHttpService {
     public ArrayNode getSystemConnections(@Nonnull JsonRequest request) {
         ArrayNode root = mapper.createArrayNode();
         ArrayList<String> prefixes = new ArrayList<>();
-        for (ConnectionConfig config : InstanceManager.getDefault(ConnectionConfigManager.class)) {
-            if (!config.getDisabled()) {
-                ObjectNode data = mapper.createObjectNode();
-                data.put(JSON.NAME, config.getConnectionName());
-                data.put(JSON.PREFIX, config.getAdapter().getSystemConnectionMemo().getSystemPrefix());
-                data.put(JSON.MFG, config.getManufacturer());
-                data.put(JSON.DESCRIPTION,
-                        Bundle.getMessage(request.locale, "ConnectionSucceeded", config.getConnectionName(),
-                                config.name(), config.getInfo()));
-                prefixes.add(config.getAdapter().getSystemConnectionMemo().getSystemPrefix());
-                root.add(message(JSON.SYSTEM_CONNECTION, data, request.id));
+        // the GUI thread changes the connections, thus read them there
+        List<ObjectNode> configured = ThreadingUtil.runOnGUIwithReturn(() -> {
+            List<ObjectNode> list = new ArrayList<>();
+            for (ConnectionConfig config : InstanceManager.getDefault(ConnectionConfigManager.class)) {
+                if (config.getAdapter() != null && !config.getDisabled()) {
+                    list.add(getSystemConnectionData(config, request));
+                }
             }
+            return list;
+        });
+        // runOnGUIwithReturn logs an exception of the action and returns null
+        for (ObjectNode data : configured != null ? configured : new ArrayList<ObjectNode>()) {
+            prefixes.add(data.path(JSON.PREFIX).asText());
+            root.add(message(JSON.SYSTEM_CONNECTION, data, request.id));
         }
         InstanceManager.getList(SystemConnectionMemo.class).stream().map(instance -> instance)
                 .filter(memo -> (!memo.getDisabled() && !prefixes.contains(memo.getSystemPrefix())))
@@ -481,6 +557,479 @@ public class JsonUtilHttpService extends JsonHttpService {
             root.add(message(JSON.SYSTEM_CONNECTION, data, request.id));
         }
         return root;
+    }
+
+    /**
+     * Get a system connection. If the request has the token of a session with
+     * the permission to configure connections, the message of a configured
+     * connection also has its parameters with their current values, and a
+     * disabled connection is also found.
+     *
+     * @param name    system connection name to return
+     * @param data    the request data, with the optional session token
+     * @param request the JSON request
+     * @return the JSON systemConnection message
+     * @throws JsonException if the systemConnection is not found
+     */
+    private JsonNode getSystemConnection(@Nonnull String name, @Nonnull JsonNode data, @Nonnull JsonRequest request)
+            throws JsonException {
+        if (hasRemoteConfigurationPermission(data)) {
+            ConnectionConfig config = configurator().getConnection(name);
+            // with the permission, a disabled connection can be read, as it can be changed
+            if (config != null) {
+                try {
+                    return getChangedSystemConnection(config, request, false);
+                } catch (RuntimeException ex) {
+                    throw serverError(ex, request);
+                }
+            }
+        }
+        return getSystemConnection(name, request);
+    }
+
+    /**
+     * Get the data for a configured system connection.
+     *
+     * @param config  the connection
+     * @param request the JSON request
+     * @return the data
+     */
+    private ObjectNode getSystemConnectionData(@Nonnull ConnectionConfig config, @Nonnull JsonRequest request) {
+        ObjectNode data = mapper.createObjectNode();
+        data.put(JSON.NAME, config.getConnectionName());
+        data.put(JSON.PREFIX, config.getAdapter().getSystemConnectionMemo().getSystemPrefix());
+        data.put(JSON.MFG, config.getManufacturer());
+        data.put(JSON.DESCRIPTION,
+                Bundle.getMessage(request.locale, "ConnectionSucceeded", config.getConnectionName(),
+                        config.name(), config.getInfo()));
+        data.put(JSON.CONNECTION_TYPE, config.getClass().getName());
+        return data;
+    }
+
+    private static ConnectionConfigurator configurator() {
+        return InstanceManager.getDefault(ConnectionConfigurator.class);
+    }
+
+    private ArrayNode getParameters(@Nonnull List<ConnectionConfigurator.Parameter> parameters) {
+        ArrayNode array = mapper.createArrayNode();
+        for (ConnectionConfigurator.Parameter parameter : parameters) {
+            ObjectNode node = array.addObject();
+            node.put(JSON.NAME, parameter.getName());
+            node.put(JSON.LABEL, parameter.getDisplayName());
+            node.put(JSON.TYPE, parameter.getType().name().toLowerCase(Locale.ROOT));
+            ArrayNode choices = node.putArray(JSON.CHOICES);
+            parameter.getChoices().forEach(choices::add);
+            node.put(JSON.VALUE, parameter.getValue());
+            node.put(JSON.ADVANCED, parameter.isAdvanced());
+        }
+        return array;
+    }
+
+    private ObjectNode getConnectionTypeData(@Nonnull ConnectionConfigurator.ConnectionType type,
+            boolean withName) {
+        ObjectNode data = mapper.createObjectNode();
+        data.put(JSON.NAME, type.getClassName());
+        data.put(JSON.MFG, type.getManufacturer());
+        if (withName) {
+            data.put(JSON.USERNAME, configurator().getName(type));
+        }
+        return data;
+    }
+
+    /**
+     * Get the connection types that can be configured, without their
+     * parameters.
+     * <p>
+     * The name of a type is only known to an object of the type. Thus the
+     * names are only in the list for one manufacturer, as the preferences
+     * window only creates the types of the selected manufacturer. Because
+     * this list creates objects, it needs the permission to configure
+     * connections.
+     *
+     * @param data    the request data, with the optional manufacturer and the
+     *                session token
+     * @param request the JSON request
+     * @return the JSON connectionType messages
+     * @throws JsonException if a manufacturer is given and the client does not
+     *                       have the permission
+     */
+    public ArrayNode getConnectionTypes(@Nonnull JsonNode data, @Nonnull JsonRequest request) throws JsonException {
+        String manufacturer = data.path(JSON.MFG).asText(null);
+        if (manufacturer != null) {
+            checkRemoteConfigurationPermission(data, request);
+        }
+        ArrayNode array = mapper.createArrayNode();
+        configurator().getConnectionTypes().stream()
+                .filter(type -> manufacturer == null || type.getManufacturer().equals(manufacturer))
+                .forEach(type -> array.add(message(JSON.CONNECTION_TYPE,
+                        getConnectionTypeData(type, manufacturer != null), request.id)));
+        return array;
+    }
+
+    /**
+     * Get a connection type with its parameters and their default values. The
+     * parameters come from a new port adapter, thus this request needs the
+     * same permission as a change.
+     *
+     * @param name    the class name of the connection type
+     * @param data    the request data with the session token
+     * @param request the JSON request
+     * @return the JSON connectionType message
+     * @throws JsonException if the connection type is not known or the client
+     *                       does not have the permission
+     */
+    public JsonNode getConnectionType(@Nonnull String name, @Nonnull JsonNode data, @Nonnull JsonRequest request)
+            throws JsonException {
+        checkRemoteConfigurationPermission(data, request);
+        ConnectionConfigurator.ConnectionType type = configurator().getConnectionType(name,
+                data.path(JSON.MFG).asText(null));
+        if (type == null) {
+            throw new JsonException(HttpServletResponse.SC_NOT_FOUND,
+                    Bundle.getMessage(request.locale, JsonException.ERROR_NOT_FOUND, JSON.CONNECTION_TYPE, name),
+                    request.id);
+        }
+        ObjectNode result = getConnectionTypeData(type, true);
+        try {
+            result.set(JSON.PARAMETERS, getParameters(configurator().getParameters(type)));
+        } catch (ConnectionConfigurator.InvalidValueException ex) {
+            throw new JsonException(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, ex.getMessage(request.locale),
+                    request.id);
+        } catch (RuntimeException ex) {
+            throw serverError(ex, request);
+        }
+        return message(JSON.CONNECTION_TYPE, result, request.id);
+    }
+
+    /**
+     * Get if a restart of JMRI is necessary to apply connection changes.
+     *
+     * @param request the JSON request
+     * @return the JSON restart message
+     */
+    public JsonNode getRestart(@Nonnull JsonRequest request) {
+        ObjectNode data = mapper.createObjectNode();
+        data.put(JSON.RESTART_REQUIRED, configurator().isRestartRequired());
+        return message(JSON.RESTART, data, request.id);
+    }
+
+    /**
+     * Restart JMRI one second after the response, so that the client gets the
+     * response first. The {@link ShutDownManager} runs the shutdown tasks, and
+     * then stops JMRI with exit status 100. The JMRI launch scripts start
+     * JMRI again when they get this status.
+     *
+     * @param data    the request data with the session token
+     * @param request the JSON request
+     * @return the JSON restart message
+     * @throws JsonException if the client does not have the permission
+     */
+    private JsonNode postRestart(@Nonnull JsonNode data, @Nonnull JsonRequest request) throws JsonException {
+        checkPermission(PermissionsSystemAdmin.PERMISSION_REMOTE_RESTART, "ErrorRemoteRestartNotPermitted", data,
+                request);
+        log.info("Restart requested by a JSON client");
+        // two requests close together restart JMRI once
+        if (!InstanceManager.getDefault(ShutDownManager.class).isShuttingDown()
+                && RESTART_SCHEDULED.compareAndSet(false, true)) {
+            TimerUtil.schedule(new TimerTask() {
+                @Override
+                public void run() {
+                    try {
+                        InstanceManager.getDefault(ShutDownManager.class).restart();
+                    } finally {
+                        RESTART_SCHEDULED.set(false);
+                    }
+                }
+            }, 1000);
+        }
+        return getRestart(request);
+    }
+
+    /** The fields of a put or post on a system connection. */
+    private static final Set<String> SYSTEM_CONNECTION_FIELDS = Set.of(JSON.NAME, JSON.USERNAME, JSON.PREFIX,
+            JSON.MFG, JSON.CONNECTION_TYPE, JSON.VALUES, JSON.TOKEN);
+
+    /**
+     * Create a system connection and save it to the active profile.
+     *
+     * @param name    the connection name or an empty string for the default
+     *                name
+     * @param data    the request data
+     * @param request the JSON request
+     * @return the JSON systemConnection message
+     * @throws JsonException if the client does not have the permission or the
+     *                       data is not valid
+     */
+    private JsonNode putSystemConnection(@CheckForNull String name, @Nonnull JsonNode data,
+            @Nonnull JsonRequest request) throws JsonException {
+        checkRemoteConfigurationPermission(data, request);
+        checkFields(data, request);
+        String manufacturer = requiredText(data, JSON.MFG, request);
+        String className = requiredText(data, JSON.CONNECTION_TYPE, request);
+        ConnectionConfigurator.ConnectionType type = configurator().getConnectionType(className, manufacturer);
+        if (type == null) {
+            throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
+                    Bundle.getMessage(request.locale, JsonException.ERROR_NOT_FOUND, JSON.CONNECTION_TYPE, className),
+                    request.id);
+        }
+        // a JSON null name arrives as the text "null", and means no name
+        boolean noName = name == null || name.isEmpty() || data.path(JSON.NAME).isNull();
+        String userName = noName ? optionalText(data, JSON.USERNAME, request) : name;
+        try {
+            ConnectionConfig config = configurator().create(type, userName,
+                    optionalText(data, JSON.PREFIX, request), values(data, request));
+            return getChangedSystemConnection(config, request, true);
+        } catch (ConnectionConfigurator.InvalidValueException ex) {
+            throw new JsonException(HttpServletResponse.SC_BAD_REQUEST, ex.getMessage(request.locale), request.id);
+        } catch (RuntimeException ex) {
+            throw serverError(ex, request);
+        }
+    }
+
+    /**
+     * Change a system connection and save it to the active profile.
+     *
+     * @param name    the connection name
+     * @param data    the request data
+     * @param request the JSON request
+     * @return the JSON systemConnection message
+     * @throws JsonException if the client does not have the permission, the
+     *                       connection is not found or the data is not valid
+     */
+    private JsonNode postSystemConnection(@CheckForNull String name, @Nonnull JsonNode data,
+            @Nonnull JsonRequest request) throws JsonException {
+        checkRemoteConfigurationPermission(data, request);
+        checkFields(data, request);
+        ConnectionConfig config = getConnectionConfig(name, request);
+        String className = optionalText(data, JSON.CONNECTION_TYPE, request);
+        String manufacturer = optionalText(data, JSON.MFG, request);
+        // another client can remove the connection, which clears its adapter
+        String currentManufacturer = ThreadingUtil.runOnGUIwithReturn(
+                () -> config.getAdapter() != null ? config.getManufacturer() : null);
+        if (currentManufacturer == null) {
+            throw new JsonException(HttpServletResponse.SC_NOT_FOUND,
+                    Bundle.getMessage(request.locale, JsonException.ERROR_NOT_FOUND, JSON.SYSTEM_CONNECTION, name),
+                    request.id);
+        }
+        if ((className != null && !className.equals(config.getClass().getName()))
+                || (manufacturer != null && !manufacturer.equals(currentManufacturer))) {
+            throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
+                    Bundle.getMessage(request.locale, "ErrorConnectionTypeChange"), request.id);
+        }
+        try {
+            configurator().change(config, optionalText(data, JSON.USERNAME, request),
+                    optionalText(data, JSON.PREFIX, request), values(data, request));
+            return getChangedSystemConnection(config, request, true);
+        } catch (ConnectionConfigurator.InvalidValueException ex) {
+            throw new JsonException(HttpServletResponse.SC_BAD_REQUEST, ex.getMessage(request.locale), request.id);
+        } catch (RuntimeException ex) {
+            throw serverError(ex, request);
+        }
+    }
+
+    /**
+     * Remove a system connection and save the connections to the active
+     * profile. Nothing is removed if the connection does not exist.
+     *
+     * @param name    the connection name
+     * @param data    the request data
+     * @param request the JSON request
+     * @return the JSON systemConnection message with method delete, for a
+     *         socket client
+     * @throws JsonException if the client does not have the permission
+     */
+    JsonNode deleteSystemConnection(@Nonnull String name, @Nonnull JsonNode data,
+            @Nonnull JsonRequest request) throws JsonException {
+        checkRemoteConfigurationPermission(data, request);
+        ConnectionConfig config = configurator().getConnection(name);
+        ObjectNode result;
+        // another client can remove the connection, which clears its adapter
+        ObjectNode current = config == null ? null : ThreadingUtil.runOnGUIwithReturn(
+                () -> config.getAdapter() != null ? getSystemConnectionData(config, request) : null);
+        if (current != null) {
+            result = current;
+            try {
+                configurator().remove(config);
+            } catch (ConnectionConfigurator.InvalidValueException ex) {
+                // another client removed it first, which is not an error for a delete
+                log.debug("Connection {} was already removed", name);
+            } catch (RuntimeException ex) {
+                throw serverError(ex, request);
+            }
+        } else {
+            result = mapper.createObjectNode();
+            result.put(JSON.NAME, name);
+            result.putNull(JSON.PREFIX);
+            result.putNull(JSON.MFG);
+            result.putNull(JSON.DESCRIPTION);
+        }
+        result.put(JSON.RESTART_REQUIRED, configurator().isRestartRequired());
+        return message(JSON.SYSTEM_CONNECTION, result, JSON.DELETE, request.id);
+    }
+
+    private JsonNode getChangedSystemConnection(@Nonnull ConnectionConfig config, @Nonnull JsonRequest request,
+            boolean changed) throws JsonException {
+        // another client can remove the connection, which clears its adapter,
+        // thus read the data and the parameters in one call on the GUI thread
+        AtomicReference<RuntimeException> failure = new AtomicReference<>();
+        ObjectNode data = ThreadingUtil.runOnGUIwithReturn(() -> {
+            if (config.getAdapter() == null) {
+                return null;
+            }
+            try {
+                ObjectNode result = getSystemConnectionData(config, request);
+                result.set(JSON.PARAMETERS, getParameters(configurator().getParameters(config)));
+                return result;
+            } catch (RuntimeException ex) {
+                failure.set(ex);
+                return null;
+            }
+        });
+        if (failure.get() != null) {
+            throw serverError(failure.get(), request);
+        }
+        if (data == null) {
+            throw new JsonException(HttpServletResponse.SC_NOT_FOUND,
+                    Bundle.getMessage(request.locale, JsonException.ERROR_NOT_FOUND, JSON.SYSTEM_CONNECTION,
+                            config.getConnectionName()),
+                    request.id);
+        }
+        if (changed) {
+            data.put(JSON.RESTART_REQUIRED, true);
+        }
+        return message(JSON.SYSTEM_CONNECTION, data, request.id);
+    }
+
+    private JsonException serverError(@Nonnull RuntimeException ex, @Nonnull JsonRequest request) {
+        log.error("Unable to configure a connection", ex);
+        return new JsonException(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, ex, request.id);
+    }
+
+    /**
+     * @param data the request data with the session token
+     * @return true if the permission system is enabled and the session of the
+     *         token has the permission to configure connections remotely
+     */
+    private boolean hasRemoteConfigurationPermission(@Nonnull JsonNode data) {
+        PermissionManager manager = InstanceManager.getDefault(PermissionManager.class);
+        String token = data.path(JSON.TOKEN).asText("");
+        return manager.isEnabled() && manager.isRemotelyLoggedIn(token)
+                && manager.hasAtLeastRemotePermission(token, PermissionsSystemAdmin.PERMISSION_REMOTE_CONFIGURATION,
+                        BooleanPermission.BooleanValue.TRUE);
+    }
+
+    private ConnectionConfig getConnectionConfig(@CheckForNull String name, @Nonnull JsonRequest request)
+            throws JsonException {
+        ConnectionConfig config = name != null ? configurator().getConnection(name) : null;
+        if (config == null) {
+            throw new JsonException(HttpServletResponse.SC_NOT_FOUND,
+                    Bundle.getMessage(request.locale, JsonException.ERROR_NOT_FOUND, JSON.SYSTEM_CONNECTION, name),
+                    request.id);
+        }
+        return config;
+    }
+
+    /**
+     * Check that the client may configure connections.
+     *
+     * @param data    the request data with the session token
+     * @param request the JSON request
+     * @throws JsonException if the client does not have the permission
+     * @see #checkPermission(Permission, String, JsonNode, JsonRequest)
+     */
+    private void checkRemoteConfigurationPermission(@Nonnull JsonNode data, @Nonnull JsonRequest request)
+            throws JsonException {
+        checkPermission(PermissionsSystemAdmin.PERMISSION_REMOTE_CONFIGURATION, "ErrorRemoteConfigurationNotPermitted",
+                data, request);
+    }
+
+    /**
+     * Check that the client has a permission. The permission system must be
+     * enabled, the client must send the token of a session from
+     * {@value JSON#SESSION_LOGIN}, and the user of the session must have the
+     * permission.
+     *
+     * @param permission      the permission
+     * @param notPermittedKey the bundle key of the error if the user does not
+     *                        have the permission
+     * @param data            the request data with the session token
+     * @param request         the JSON request
+     * @throws JsonException if the client does not have the permission
+     */
+    private void checkPermission(@Nonnull Permission permission, @Nonnull String notPermittedKey,
+            @Nonnull JsonNode data, @Nonnull JsonRequest request) throws JsonException {
+        PermissionManager manager = InstanceManager.getDefault(PermissionManager.class);
+        if (!manager.isEnabled()) {
+            throw new JsonException(HttpServletResponse.SC_FORBIDDEN,
+                    Bundle.getMessage(request.locale, "ErrorRemoteConfigurationDisabled"), request.id);
+        }
+        String token = data.path(JSON.TOKEN).asText("");
+        if (!manager.isRemotelyLoggedIn(token)) {
+            throw new JsonException(HttpServletResponse.SC_UNAUTHORIZED,
+                    Bundle.getMessage(request.locale, "ErrorRemoteConfigurationNotLoggedIn"), request.id);
+        }
+        if (!manager.hasAtLeastRemotePermission(token, permission, BooleanPermission.BooleanValue.TRUE)) {
+            throw new JsonException(HttpServletResponse.SC_FORBIDDEN,
+                    Bundle.getMessage(request.locale, notPermittedKey), request.id);
+        }
+    }
+
+    private void checkFields(@Nonnull JsonNode data, @Nonnull JsonRequest request) throws JsonException {
+        Iterator<String> fields = data.fieldNames();
+        while (fields.hasNext()) {
+            String field = fields.next();
+            if (!SYSTEM_CONNECTION_FIELDS.contains(field)) {
+                throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
+                        Bundle.getMessage(request.locale, "ErrorUnknownField", field), request.id);
+            }
+        }
+    }
+
+    private String requiredText(@Nonnull JsonNode data, @Nonnull String field, @Nonnull JsonRequest request)
+            throws JsonException {
+        String value = optionalText(data, field, request);
+        if (value == null || value.isEmpty()) {
+            throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
+                    Bundle.getMessage(request.locale, "ErrorMissingParameter", field), request.id);
+        }
+        return value;
+    }
+
+    @CheckForNull
+    private String optionalText(@Nonnull JsonNode data, @Nonnull String field, @Nonnull JsonRequest request)
+            throws JsonException {
+        JsonNode node = data.path(field);
+        if (node.isMissingNode() || node.isNull()) {
+            return null;
+        }
+        if (!node.isTextual()) {
+            throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
+                    Bundle.getMessage(request.locale, "ErrorNotText", field), request.id);
+        }
+        return node.asText();
+    }
+
+    /**
+     * Get the values to set. Each value is a string, an integer or a boolean.
+     */
+    private Map<String, String> values(@Nonnull JsonNode data, @Nonnull JsonRequest request) throws JsonException {
+        Map<String, String> values = new HashMap<>();
+        JsonNode node = data.path(JSON.VALUES);
+        if (node.isMissingNode() || node.isNull()) {
+            return values;
+        }
+        if (!node.isObject()) {
+            throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
+                    Bundle.getMessage(request.locale, "ErrorNotObject", JSON.VALUES), request.id);
+        }
+        for (Map.Entry<String, JsonNode> field : node.properties()) {
+            JsonNode value = field.getValue();
+            if (!value.isTextual() && !value.isIntegralNumber() && !value.isBoolean()) {
+                throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
+                        Bundle.getMessage(request.locale, "ErrorNotValue", field.getKey()), request.id);
+            }
+            values.put(field.getKey(), value.asText());
+        }
+        return values;
     }
 
     /**
@@ -680,6 +1229,13 @@ public class JsonUtilHttpService extends JsonHttpService {
                             "jmri/server/json/util/systemConnection-server.json",
                             "jmri/server/json/util/systemConnection-client.json",
                             id);
+                case JSON.CONNECTION_TYPE:
+                case JSON.CONNECTION_TYPES:
+                    return doSchema(type,
+                            server,
+                            "jmri/server/json/util/connectionType-server.json",
+                            "jmri/server/json/util/connectionType-client.json",
+                            id);
                 case JsonException.ERROR:
                 case JSON.LIST:
                 case JSON.PONG:
@@ -711,6 +1267,7 @@ public class JsonUtilHttpService extends JsonHttpService {
                 case JSON.VERSION:
                 case JSON.SESSION_LOGIN:
                 case JSON.SESSION_LOGOUT:
+                case JSON.RESTART:
                     return doSchema(type,
                             server,
                             RESOURCE_PATH + type + "-server.json",

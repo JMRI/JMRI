@@ -3,6 +3,7 @@ package jmri.jmrit.display.layoutEditor;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
+import java.awt.Shape;
 import java.awt.event.ActionEvent;
 import java.awt.geom.*;
 import static java.lang.Float.POSITIVE_INFINITY;
@@ -2021,7 +2022,10 @@ public class LayoutTurnoutView extends LayoutTrackView {
 
         Color color = g2.getColor();
 
-        // if this isn't a block line all these will be the same color
+        // The color each leg is drawn in, and the color of the part of a leg
+        // the turnout is not set for. A part whose color is null is not drawn.
+        // If this isn't a block line all legs are drawn in the same color,
+        // except where the block line will hide them.
         Color colorA = color;
         Color colorB = color;
         Color colorC = color;
@@ -2036,7 +2040,16 @@ public class LayoutTurnoutView extends LayoutTrackView {
             colorC = (lb == null) ? color : lb.getBlockColor();
             lb = getLayoutBlockD();
             colorD = (lb == null) ? color : lb.getBlockColor();
+        } else if (getLayoutBlock() != null) {  // block lines are drawn over this turnout
+            colorA = isHiddenByBlockLine(g2, getBlockLineColor(getLayoutBlock()), mainlineA) ? null : color;
+            colorB = isHiddenByBlockLine(g2, getBlockLineColor(getLayoutBlockB()), mainlineB) ? null : color;
+            colorC = isHiddenByBlockLine(g2, getBlockLineColor(getLayoutBlockC()), mainlineC) ? null : color;
+            colorD = isHiddenByBlockLine(g2, getBlockLineColor(getLayoutBlockD()), mainlineD) ? null : color;
         }
+        Color unselectedColorA = getUnselectedLegColor(colorA, color, isBlock, drawUnselectedLeg);
+        Color unselectedColorB = getUnselectedLegColor(colorB, color, isBlock, drawUnselectedLeg);
+        Color unselectedColorC = getUnselectedLegColor(colorC, color, isBlock, drawUnselectedLeg);
+        Color unselectedColorD = getUnselectedLegColor(colorD, color, isBlock, drawUnselectedLeg);
 
         // middles
         Point2D pM = getCoordsCenter();
@@ -2067,102 +2080,68 @@ public class LayoutTurnoutView extends LayoutTrackView {
         if (type == TurnoutType.DOUBLE_XOVER) {
             if (state != Turnout.THROWN && state != INCONSISTENT) { // unknown or continuing path - not crossed over
                 if (isMain == mainlineA) {
-                    g2.setColor(colorA);
-                    g2.draw(new Line2D.Double(pA, pABM));
-                    if (!isBlock || drawUnselectedLeg) {
-                        g2.draw(new Line2D.Double(pAF, pM));
-                    }
+                    drawLegPart(g2, colorA, new Line2D.Double(pA, pABM));
+                    drawLegPart(g2, unselectedColorA, new Line2D.Double(pAF, pM));
                 }
                 if (isMain == mainlineB) {
-                    g2.setColor(colorB);
-                    g2.draw(new Line2D.Double(pB, pABM));
-                    if (!isBlock || drawUnselectedLeg) {
-                        g2.draw(new Line2D.Double(pBF, pM));
-                    }
+                    drawLegPart(g2, colorB, new Line2D.Double(pB, pABM));
+                    drawLegPart(g2, unselectedColorB, new Line2D.Double(pBF, pM));
                 }
                 if (isMain == mainlineC) {
-                    g2.setColor(colorC);
-                    g2.draw(new Line2D.Double(pC, pCDM));
-                    if (!isBlock || drawUnselectedLeg) {
-                        g2.draw(new Line2D.Double(pCF, pM));
-                    }
+                    drawLegPart(g2, colorC, new Line2D.Double(pC, pCDM));
+                    drawLegPart(g2, unselectedColorC, new Line2D.Double(pCF, pM));
                 }
                 if (isMain == mainlineD) {
-                    g2.setColor(colorD);
-                    g2.draw(new Line2D.Double(pD, pCDM));
-                    if (!isBlock || drawUnselectedLeg) {
-                        g2.draw(new Line2D.Double(pDF, pM));
-                    }
+                    drawLegPart(g2, colorD, new Line2D.Double(pD, pCDM));
+                    drawLegPart(g2, unselectedColorD, new Line2D.Double(pDF, pM));
                 }
             }
             if (state != Turnout.CLOSED && state != INCONSISTENT) { // unknown or diverting path - crossed over
                 if (isMain == mainlineA) {
-                    g2.setColor(colorA);
-                    g2.draw(new Line2D.Double(pA, pAM));
-                    g2.draw(new Line2D.Double(pAM, pM));
-                    if (!isBlock || drawUnselectedLeg) {
-                        g2.draw(new Line2D.Double(pAMP, pABM));
-                    }
+                    drawLegPart(g2, colorA, new Line2D.Double(pA, pAM));
+                    drawLegPart(g2, colorA, new Line2D.Double(pAM, pM));
+                    drawLegPart(g2, unselectedColorA, new Line2D.Double(pAMP, pABM));
                 }
                 if (isMain == mainlineB) {
-                    g2.setColor(colorB);
-                    g2.draw(new Line2D.Double(pB, pBM));
-                    g2.draw(new Line2D.Double(pBM, pM));
-                    if (!isBlock || drawUnselectedLeg) {
-                        g2.draw(new Line2D.Double(pBMP, pABM));
-                    }
+                    drawLegPart(g2, colorB, new Line2D.Double(pB, pBM));
+                    drawLegPart(g2, colorB, new Line2D.Double(pBM, pM));
+                    drawLegPart(g2, unselectedColorB, new Line2D.Double(pBMP, pABM));
                 }
                 if (isMain == mainlineC) {
-                    g2.setColor(colorC);
-                    g2.draw(new Line2D.Double(pC, pCM));
-                    g2.draw(new Line2D.Double(pCM, pM));
-                    if (!isBlock || drawUnselectedLeg) {
-                        g2.draw(new Line2D.Double(pCMP, pCDM));
-                    }
+                    drawLegPart(g2, colorC, new Line2D.Double(pC, pCM));
+                    drawLegPart(g2, colorC, new Line2D.Double(pCM, pM));
+                    drawLegPart(g2, unselectedColorC, new Line2D.Double(pCMP, pCDM));
                 }
                 if (isMain == mainlineD) {
-                    g2.setColor(colorD);
-                    g2.draw(new Line2D.Double(pD, pDM));
-                    g2.draw(new Line2D.Double(pDM, pM));
-                    if (!isBlock || drawUnselectedLeg) {
-                        g2.draw(new Line2D.Double(pDMP, pCDM));
-                    }
+                    drawLegPart(g2, colorD, new Line2D.Double(pD, pDM));
+                    drawLegPart(g2, colorD, new Line2D.Double(pDM, pM));
+                    drawLegPart(g2, unselectedColorD, new Line2D.Double(pDMP, pCDM));
                 }
             }
             if (state == INCONSISTENT) {
                 if (isMain == mainlineA) {
-                    g2.setColor(colorA);
-                    g2.draw(new Line2D.Double(pA, pAM));
+                    drawLegPart(g2, colorA, new Line2D.Double(pA, pAM));
                 }
                 if (isMain == mainlineB) {
-                    g2.setColor(colorB);
-                    g2.draw(new Line2D.Double(pB, pBM));
+                    drawLegPart(g2, colorB, new Line2D.Double(pB, pBM));
                 }
                 if (isMain == mainlineC) {
-                    g2.setColor(colorC);
-                    g2.draw(new Line2D.Double(pC, pCM));
+                    drawLegPart(g2, colorC, new Line2D.Double(pC, pCM));
                 }
                 if (isMain == mainlineD) {
-                    g2.setColor(colorD);
-                    g2.draw(new Line2D.Double(pD, pDM));
+                    drawLegPart(g2, colorD, new Line2D.Double(pD, pDM));
                 }
-                if (!isBlock || drawUnselectedLeg) {
-                    if (isMain == mainlineA) {
-                        g2.setColor(colorA);
-                        g2.draw(new Line2D.Double(pAF, pM));
-                    }
-                    if (isMain == mainlineC) {
-                        g2.setColor(colorC);
-                        g2.draw(new Line2D.Double(pCF, pM));
-                    }
-                    if (isMain == mainlineB) {
-                        g2.setColor(colorB);
-                        g2.draw(new Line2D.Double(pBF, pM));
-                    }
-                    if (isMain == mainlineD) {
-                        g2.setColor(colorD);
-                        g2.draw(new Line2D.Double(pDF, pM));
-                    }
+                if (isMain == mainlineA) {
+                    drawLegPart(g2, unselectedColorA, new Line2D.Double(pAF, pM));
+                }
+                if (isMain == mainlineC) {
+                    drawLegPart(g2, unselectedColorC, new Line2D.Double(pCF, pM));
+                }
+                if (isMain == mainlineB) {
+                    drawLegPart(g2, unselectedColorB, new Line2D.Double(pBF, pM));
+                }
+                if (isMain == mainlineD) {
+                    drawLegPart(g2, unselectedColorD, new Line2D.Double(pDF, pM));
                 }
             }
         } else if ((type == TurnoutType.RH_XOVER)
@@ -2173,128 +2152,92 @@ public class LayoutTurnoutView extends LayoutTrackView {
             pDF = MathUtil.midPoint(pCDM, pM);
             if (state != Turnout.THROWN && state != INCONSISTENT) { // unknown or continuing path - not crossed over
                 if (isMain == mainlineA) {
-                    g2.setColor(colorA);
-                    g2.draw(new Line2D.Double(pA, pABM));
+                    drawLegPart(g2, colorA, new Line2D.Double(pA, pABM));
                 }
                 if (isMain == mainlineB) {
-                    g2.setColor(colorB);
-                    g2.draw(new Line2D.Double(pABM, pB));
+                    drawLegPart(g2, colorB, new Line2D.Double(pABM, pB));
                 }
                 if (isMain == mainlineC) {
-                    g2.setColor(colorC);
-                    g2.draw(new Line2D.Double(pC, pCDM));
+                    drawLegPart(g2, colorC, new Line2D.Double(pC, pCDM));
                 }
                 if (isMain == mainlineD) {
-                    g2.setColor(colorD);
-                    g2.draw(new Line2D.Double(pCDM, pD));
+                    drawLegPart(g2, colorD, new Line2D.Double(pCDM, pD));
                 }
-                if (!isBlock || drawUnselectedLeg) {
-                    if (getTurnoutType() == TurnoutType.RH_XOVER) {
-                        if (isMain == mainlineA) {
-                            g2.setColor(colorA);
-                            g2.draw(new Line2D.Double(pAF, pM));
-                        }
-                        if (isMain == mainlineC) {
-                            g2.setColor(colorC);
-                            g2.draw(new Line2D.Double(pCF, pM));
-                        }
-                    } else if (getTurnoutType() == TurnoutType.LH_XOVER) {
-                        if (isMain == mainlineB) {
-                            g2.setColor(colorB);
-                            g2.draw(new Line2D.Double(pBF, pM));
-                        }
-                        if (isMain == mainlineD) {
-                            g2.setColor(colorD);
-                            g2.draw(new Line2D.Double(pDF, pM));
-                        }
+                if (getTurnoutType() == TurnoutType.RH_XOVER) {
+                    if (isMain == mainlineA) {
+                        drawLegPart(g2, unselectedColorA, new Line2D.Double(pAF, pM));
+                    }
+                    if (isMain == mainlineC) {
+                        drawLegPart(g2, unselectedColorC, new Line2D.Double(pCF, pM));
+                    }
+                } else if (getTurnoutType() == TurnoutType.LH_XOVER) {
+                    if (isMain == mainlineB) {
+                        drawLegPart(g2, unselectedColorB, new Line2D.Double(pBF, pM));
+                    }
+                    if (isMain == mainlineD) {
+                        drawLegPart(g2, unselectedColorD, new Line2D.Double(pDF, pM));
                     }
                 }
             }
             if (state != Turnout.CLOSED && state != INCONSISTENT) { // unknown or diverting path - crossed over
                 if (getTurnoutType() == TurnoutType.RH_XOVER) {
                     if (isMain == mainlineA) {
-                        g2.setColor(colorA);
-                        g2.draw(new Line2D.Double(pA, pABM));
-                        g2.draw(new Line2D.Double(pABM, pM));
-                    }
-                    if (!isBlock || drawUnselectedLeg) {
-                        if (isMain == mainlineB) {
-                            g2.setColor(colorB);
-                            g2.draw(new Line2D.Double(pBM, pB));
-                        }
-                    }
-                    if (isMain == mainlineC) {
-                        g2.setColor(colorC);
-                        g2.draw(new Line2D.Double(pC, pCDM));
-                        g2.draw(new Line2D.Double(pCDM, pM));
-                    }
-                    if (!isBlock || drawUnselectedLeg) {
-                        if (isMain == mainlineD) {
-                            g2.setColor(colorD);
-                            g2.draw(new Line2D.Double(pDM, pD));
-                        }
-                    }
-                } else if (getTurnoutType() == TurnoutType.LH_XOVER) {
-                    if (!isBlock || drawUnselectedLeg) {
-                        if (isMain == mainlineA) {
-                            g2.setColor(colorA);
-                            g2.draw(new Line2D.Double(pA, pAM));
-                        }
+                        drawLegPart(g2, colorA, new Line2D.Double(pA, pABM));
+                        drawLegPart(g2, colorA, new Line2D.Double(pABM, pM));
                     }
                     if (isMain == mainlineB) {
-                        g2.setColor(colorB);
-                        g2.draw(new Line2D.Double(pB, pABM));
-                        g2.draw(new Line2D.Double(pABM, pM));
+                        drawLegPart(g2, unselectedColorB, new Line2D.Double(pBM, pB));
                     }
-                    if (!isBlock || drawUnselectedLeg) {
-                        if (isMain == mainlineC) {
-                            g2.setColor(colorC);
-                            g2.draw(new Line2D.Double(pC, pCM));
-                        }
+                    if (isMain == mainlineC) {
+                        drawLegPart(g2, colorC, new Line2D.Double(pC, pCDM));
+                        drawLegPart(g2, colorC, new Line2D.Double(pCDM, pM));
                     }
                     if (isMain == mainlineD) {
-                        g2.setColor(colorD);
-                        g2.draw(new Line2D.Double(pD, pCDM));
-                        g2.draw(new Line2D.Double(pCDM, pM));
+                        drawLegPart(g2, unselectedColorD, new Line2D.Double(pDM, pD));
+                    }
+                } else if (getTurnoutType() == TurnoutType.LH_XOVER) {
+                    if (isMain == mainlineA) {
+                        drawLegPart(g2, unselectedColorA, new Line2D.Double(pA, pAM));
+                    }
+                    if (isMain == mainlineB) {
+                        drawLegPart(g2, colorB, new Line2D.Double(pB, pABM));
+                        drawLegPart(g2, colorB, new Line2D.Double(pABM, pM));
+                    }
+                    if (isMain == mainlineC) {
+                        drawLegPart(g2, unselectedColorC, new Line2D.Double(pC, pCM));
+                    }
+                    if (isMain == mainlineD) {
+                        drawLegPart(g2, colorD, new Line2D.Double(pD, pCDM));
+                        drawLegPart(g2, colorD, new Line2D.Double(pCDM, pM));
                     }
                 }
             }
             if (state == INCONSISTENT) {
                 if (isMain == mainlineA) {
-                    g2.setColor(colorA);
-                    g2.draw(new Line2D.Double(pA, pAM));
+                    drawLegPart(g2, colorA, new Line2D.Double(pA, pAM));
                 }
                 if (isMain == mainlineB) {
-                    g2.setColor(colorB);
-                    g2.draw(new Line2D.Double(pB, pBM));
+                    drawLegPart(g2, colorB, new Line2D.Double(pB, pBM));
                 }
                 if (isMain == mainlineC) {
-                    g2.setColor(colorC);
-                    g2.draw(new Line2D.Double(pC, pCM));
+                    drawLegPart(g2, colorC, new Line2D.Double(pC, pCM));
                 }
                 if (isMain == mainlineD) {
-                    g2.setColor(colorD);
-                    g2.draw(new Line2D.Double(pD, pDM));
+                    drawLegPart(g2, colorD, new Line2D.Double(pD, pDM));
                 }
-                if (!isBlock || drawUnselectedLeg) {
-                    if (getTurnoutType() == TurnoutType.RH_XOVER) {
-                        if (isMain == mainlineA) {
-                            g2.setColor(colorA);
-                            g2.draw(new Line2D.Double(pAF, pM));
-                        }
-                        if (isMain == mainlineC) {
-                            g2.setColor(colorC);
-                            g2.draw(new Line2D.Double(pCF, pM));
-                        }
-                    } else if (getTurnoutType() == TurnoutType.LH_XOVER) {
-                        if (isMain == mainlineB) {
-                            g2.setColor(colorB);
-                            g2.draw(new Line2D.Double(pBF, pM));
-                        }
-                        if (isMain == mainlineD) {
-                            g2.setColor(colorD);
-                            g2.draw(new Line2D.Double(pDF, pM));
-                        }
+                if (getTurnoutType() == TurnoutType.RH_XOVER) {
+                    if (isMain == mainlineA) {
+                        drawLegPart(g2, unselectedColorA, new Line2D.Double(pAF, pM));
+                    }
+                    if (isMain == mainlineC) {
+                        drawLegPart(g2, unselectedColorC, new Line2D.Double(pCF, pM));
+                    }
+                } else if (getTurnoutType() == TurnoutType.LH_XOVER) {
+                    if (isMain == mainlineB) {
+                        drawLegPart(g2, unselectedColorB, new Line2D.Double(pBF, pM));
+                    }
+                    if (isMain == mainlineD) {
+                        drawLegPart(g2, unselectedColorD, new Line2D.Double(pDF, pM));
                     }
                 }
             }
@@ -2304,35 +2247,30 @@ public class LayoutTurnoutView extends LayoutTrackView {
 
             // draw A<===>center
             if (isMain == mainlineA) {
-                g2.setColor(colorA);
-                g2.draw(new Line2D.Double(pA, pM));
+                drawLegPart(g2, colorA, new Line2D.Double(pA, pM));
             }
 
             if (state == UNKNOWN || (getContinuingSense() == state && state != INCONSISTENT)) { // unknown or continuing path
                 // draw center<===>B
                 if (isMain == mainlineB) {
-                    g2.setColor(colorB);
-                    g2.draw(new Line2D.Double(pM, pB));
+                    drawLegPart(g2, colorB, new Line2D.Double(pM, pB));
                 }
-            } else if (!isBlock || drawUnselectedLeg) {
+            } else {
                 // draw center<--=>B
                 if (isMain == mainlineB) {
-                    g2.setColor(colorB);
-                    g2.draw(new Line2D.Double(MathUtil.twoThirdsPoint(pM, pB), pB));
+                    drawLegPart(g2, unselectedColorB, new Line2D.Double(MathUtil.twoThirdsPoint(pM, pB), pB));
                 }
             }
 
             if (state == UNKNOWN || (getContinuingSense() != state && state != INCONSISTENT)) { // unknown or diverting path
                 // draw center<===>C
                 if (isMain == mainlineC) {
-                    g2.setColor(colorC);
-                    g2.draw(new Line2D.Double(pM, pC));
+                    drawLegPart(g2, colorC, new Line2D.Double(pM, pC));
                 }
-            } else if (!isBlock || drawUnselectedLeg) {
+            } else {
                 // draw center<--=>C
                 if (isMain == mainlineC) {
-                    g2.setColor(colorC);
-                    g2.draw(new Line2D.Double(MathUtil.twoThirdsPoint(pM, pC), pC));
+                    drawLegPart(g2, unselectedColorC, new Line2D.Double(MathUtil.twoThirdsPoint(pM, pC), pC));
                 }
             }
         }
@@ -2357,6 +2295,42 @@ public class LayoutTurnoutView extends LayoutTrackView {
             return;
         }
     }   // draw1
+
+    /**
+     * The color of the part of a leg the turnout is not set for. The block
+     * line is drawn over it only if unselected legs are drawn, so in a layer
+     * under the block lines it is left out only if the block line will hide
+     * it.
+     *
+     * @param legColor          the color of the leg, null if it is not drawn
+     * @param layerColor        the color of a layer under the block lines
+     * @param isBlock           true if drawing block lines
+     * @param drawUnselectedLeg true if block lines are drawn on the
+     *                          unselected leg
+     * @return the color, or null if the part is not drawn
+     */
+    @CheckForNull
+    protected static Color getUnselectedLegColor(@CheckForNull Color legColor, Color layerColor,
+            boolean isBlock, boolean drawUnselectedLeg) {
+        if (isBlock) {
+            return drawUnselectedLeg ? legColor : null;
+        }
+        return (legColor == null && drawUnselectedLeg) ? null : layerColor;
+    }
+
+    /**
+     * Draw one part of a leg.
+     *
+     * @param g2    the graphics context
+     * @param color the color, or null if the part is not drawn
+     * @param part  the part
+     */
+    protected static void drawLegPart(Graphics2D g2, @CheckForNull Color color, Shape part) {
+        if (color != null) {
+            g2.setColor(color);
+            g2.draw(part);
+        }
+    }
 
     /**
      * Draw a "?" for the UNKNOWN state.

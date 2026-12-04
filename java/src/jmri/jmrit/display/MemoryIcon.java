@@ -451,10 +451,10 @@ public class MemoryIcon extends MemoryOrGVIcon implements java.beans.PropertyCha
             NamedIcon rosterIcon = new NamedIcon(roster.getIconPath(), roster.getIconPath());
             _text = false;
             _icon = true;
-            updateIcon(rosterIcon);
-
+            // flip the new icon itself before it is shown: updateIcon() shows it
+            // later, on the GUI thread, so flipIcon() here would flip the old one
             if (flipRosterIcon) {
-                flipIcon(NamedIcon.HORIZONTALFLIP);
+                rosterIcon.flip(NamedIcon.HORIZONTALFLIP, this);
             }
             // use the roster parameter, not the re field: displayState() can clear
             // re from another thread between the assignment above and here
@@ -462,9 +462,10 @@ public class MemoryIcon extends MemoryOrGVIcon implements java.beans.PropertyCha
             Object isForward = jmri.InstanceManager.throttleManagerInstance().getThrottleInfo(roster.getDccLocoAddress(), jmri.Throttle.ISFORWARD);
             if (isForward != null) {
                 if (!(Boolean) isForward) {
-                    flipIcon(NamedIcon.HORIZONTALFLIP);
+                    rosterIcon.flip(NamedIcon.HORIZONTALFLIP, this);
                 }
             }
+            updateIcon(rosterIcon);
             return null;
         }
     }

@@ -1,5 +1,8 @@
 package jmri.server.json.schema;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import java.util.Locale;
 import java.util.Set;
 
@@ -7,6 +10,8 @@ import jmri.server.json.JSON;
 import jmri.server.json.JsonException;
 import jmri.server.json.JsonHttpService;
 import jmri.server.json.JsonRequest;
+import jmri.server.json.sensor.JsonSensor;
+import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 
 import org.junit.jupiter.api.*;
@@ -49,6 +54,26 @@ public class JsonSchemaServiceCacheTest {
                 testService(service, type);
             });
         }));
+    }
+
+    @Test
+    public void testValidateClientMessageEnvelope() throws JsonException {
+        JsonSchemaServiceCache instance = new JsonSchemaServiceCache();
+        ObjectMapper mapper = new ObjectMapper();
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 0);
+        ObjectNode get = mapper.createObjectNode().put(JSON.TYPE, JsonSensor.SENSOR);
+        get.putObject(JSON.DATA).put(JSON.NAME, "IS1");
+        instance.validateMessage(get, false, request);
+        instance.validateMessage(mapper.createObjectNode().put(JSON.TYPE, JSON.PING), false, request);
+        instance.validateMessage(mapper.createObjectNode().put(JSON.LIST, JsonSensor.SENSORS), false, request);
+        instance.validateMessage(mapper.createObjectNode().put(JSON.TYPE, JSON.LIST).put(JSON.LIST, JsonSensor.SENSORS),
+                false, request);
+        ObjectNode noType = mapper.createObjectNode();
+        noType.putObject(JSON.DATA).put(JSON.NAME, "IS1");
+        assertThrows(JsonException.class, () -> instance.validateMessage(noType, false, request));
+        JUnitAppender.assertWarnMessageStartsWith("Errors validating");
+        JUnitAppender.assertWarnMessageStartsWith("JSON Validation Error");
+        JUnitAppender.assertWarnMessageStartsWith("JSON Validation Error");
     }
 
     private void testService(JsonHttpService service, String type) {

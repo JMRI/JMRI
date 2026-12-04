@@ -186,7 +186,7 @@ public class DefaultPermissionManager implements PermissionManager {
                         }
                         Element passwordElement = userElement.getChild("Password");
                         if (passwordElement != null) {
-                            user.setPasswordMD5(passwordElement.getValue());
+                            user.setPasswordSHA256(passwordElement.getValue());
                             user.setSeed(userElement.getChild("Seed").getValue());
                         }
                     } else {

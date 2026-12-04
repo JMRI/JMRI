@@ -34,7 +34,7 @@ public final class JSON {
      * this is a semantic version string; prior to that, it is just an X.Y
      * version string.
      */
-    public static final String V5_PROTOCOL_VERSION = "5.5.0"; // NOI18N
+    public static final String V5_PROTOCOL_VERSION = "5.6.0"; // NOI18N
 
     /**
      * JMRI JSON protocol version. See {@link jmri.server.json} for the version
@@ -842,6 +842,62 @@ public final class JSON {
      * @since 2.0
      */
     public static final String SYSTEM_CONNECTIONS = "systemConnections"; // NOI18N
+
+    /* Configuration of connections */
+    /**
+     * {@value #CONNECTION_TYPE}
+     *
+     * @since 5.6.0
+     */
+    public static final String CONNECTION_TYPE = "connectionType"; // NOI18N
+    /**
+     * {@value #CONNECTION_TYPES}
+     *
+     * @since 5.6.0
+     */
+    public static final String CONNECTION_TYPES = "connectionTypes"; // NOI18N
+    /**
+     * {@value #PARAMETERS}
+     *
+     * @since 5.6.0
+     */
+    public static final String PARAMETERS = "parameters"; // NOI18N
+    /**
+     * {@value #VALUES}
+     *
+     * @since 5.6.0
+     */
+    public static final String VALUES = "values"; // NOI18N
+    /**
+     * {@value #CHOICES}
+     *
+     * @since 5.6.0
+     */
+    public static final String CHOICES = "choices"; // NOI18N
+    /**
+     * {@value #ADVANCED}
+     *
+     * @since 5.6.0
+     */
+    public static final String ADVANCED = "advanced"; // NOI18N
+    /**
+     * {@value #RESTART}
+     *
+     * @since 5.6.0
+     */
+    public static final String RESTART = "restart"; // NOI18N
+    /**
+     * {@value #RESTART_REQUIRED}
+     *
+     * @since 5.6.0
+     */
+    public static final String RESTART_REQUIRED = "restartRequired"; // NOI18N
+    /**
+     * {@value #TOKEN}, the session token from {@value #SESSION_LOGIN}
+     *
+     * @since 5.6.0
+     */
+    public static final String TOKEN = "token"; // NOI18N
 
     /* JSON Schema */
     /**

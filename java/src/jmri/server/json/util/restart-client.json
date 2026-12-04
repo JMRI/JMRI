@@ -1,0 +1,13 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "jmri-json-restart-client-message",
+    "type": "object",
+    "description": "Schema data object in message from client to JMRI for type \"restart\". A post restarts JMRI.",
+    "properties": {
+        "token": {
+            "type": "string",
+            "description": "Session token from sessionLogin; required for a post"
+        }
+    },
+    "additionalProperties": false
+}
