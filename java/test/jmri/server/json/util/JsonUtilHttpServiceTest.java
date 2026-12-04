@@ -694,6 +694,253 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
             "Response type should be sessionLogout");
     }
 
+    private static final String TCP = "jmri.jmrix.loconet.loconetovertcp.ConnectionConfig";
+    private static final String DIGITRAX = "Digitrax";
+    private static final String TOKEN = "configuration-token";
+
+    /**
+     * Use a permission manager that is enabled and gives the remote
+     * configuration permission to the session {@value #TOKEN} only.
+     */
+    private void permitRemoteConfiguration() {
+        permit(jmri.PermissionsSystemAdmin.PERMISSION_REMOTE_CONFIGURATION);
+    }
+
+    /**
+     * Use a permission manager that is enabled and gives the permissions to
+     * the session {@value #TOKEN} only.
+     *
+     * @param permissions the permissions of the session
+     */
+    private void permit(jmri.Permission... permissions) {
+        jmri.PermissionManager manager = org.mockito.Mockito.mock(jmri.PermissionManager.class);
+        org.mockito.Mockito.when(manager.isEnabled()).thenReturn(true);
+        org.mockito.Mockito.when(manager.isRemotelyLoggedIn(TOKEN)).thenReturn(true);
+        for (jmri.Permission permission : permissions) {
+            org.mockito.Mockito.when(manager.hasAtLeastRemotePermission(TOKEN, permission,
+                    jmri.BooleanPermission.BooleanValue.TRUE)).thenReturn(true);
+        }
+        InstanceManager.setDefault(jmri.PermissionManager.class, manager);
+    }
+
+    private ObjectNode connectionData() {
+        ObjectNode data = mapper.createObjectNode();
+        data.put(JSON.MFG, DIGITRAX);
+        data.put(JSON.CONNECTION_TYPE, TCP);
+        data.put(JSON.PREFIX, "L6");
+        data.put(JSON.TOKEN, TOKEN);
+        data.putObject(JSON.VALUES).put("host", "192.168.0.20").put("networkPort", 1240);
+        return data;
+    }
+
+    @Test
+    public void testGetConnectionTypes() throws JsonException {
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 42);
+        ArrayNode all = service.doGetList(JSON.CONNECTION_TYPE, NullNode.getInstance(), request);
+        validate(all);
+        JsonNode tcp = mapper.createObjectNode();
+        for (JsonNode type : all) {
+            if (type.path(JSON.DATA).path(JSON.NAME).asText().equals(TCP)) {
+                tcp = type.path(JSON.DATA);
+            }
+        }
+        assertEquals(TCP, tcp.path(JSON.NAME).asText());
+        assertEquals(DIGITRAX, tcp.path(JSON.MFG).asText());
+        assertTrue(tcp.path(JSON.USERNAME).isMissingNode(), "no name in the list of all types");
+
+        // the list for one manufacturer creates objects, thus needs the permission
+        ObjectNode byManufacturer = mapper.createObjectNode().put(JSON.MFG, DIGITRAX);
+        JsonException denied = assertThrows(JsonException.class,
+                () -> service.doGet(JSON.CONNECTION_TYPE, null, byManufacturer, request));
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, denied.getCode());
+        permitRemoteConfiguration();
+        byManufacturer.put(JSON.TOKEN, TOKEN);
+        validateData(JSON.CONNECTION_TYPE, byManufacturer, false);
+        ArrayNode digitrax = (ArrayNode) service.doGet(JSON.CONNECTION_TYPE, null, byManufacturer, request);
+        validate(digitrax);
+        assertFalse(digitrax.isEmpty());
+        digitrax.forEach(type -> {
+            assertEquals(DIGITRAX, type.path(JSON.DATA).path(JSON.MFG).asText());
+            assertTrue(type.path(JSON.DATA).path(JSON.USERNAME).isTextual());
+        });
+    }
+
+    @Test
+    public void testGetConnectionType() throws JsonException {
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 42);
+        JsonException denied = assertThrows(JsonException.class,
+                () -> service.doGet(JSON.CONNECTION_TYPE, TCP, NullNode.getInstance(), request));
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, denied.getCode());
+        permitRemoteConfiguration();
+        ObjectNode token = mapper.createObjectNode().put(JSON.TOKEN, TOKEN);
+        validateData(JSON.CONNECTION_TYPE, token.deepCopy().put(JSON.NAME, TCP), false);
+        JsonNode result = service.doGet(JSON.CONNECTION_TYPE, TCP, token, request);
+        validate(result);
+        JsonNode data = result.path(JSON.DATA);
+        assertEquals(new jmri.jmrix.loconet.loconetovertcp.ConnectionConfig().name(), data.path(JSON.USERNAME).asText());
+        assertEquals("host", data.path(JSON.PARAMETERS).path(0).path(JSON.NAME).asText());
+        assertEquals("networkPort", data.path(JSON.PARAMETERS).path(1).path(JSON.NAME).asText());
+        assertEquals("integer", data.path(JSON.PARAMETERS).path(1).path(JSON.TYPE).asText());
+        JsonException ex = assertThrows(JsonException.class,
+                () -> service.doGet(JSON.CONNECTION_TYPE, "not.a.Class", token, request));
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, ex.getCode());
+    }
+
+    @Test
+    public void testConfigurationNeedsPermission() {
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.PUT, 42);
+        ObjectNode data = connectionData();
+        // MockPermissionManager is enabled and has no sessions
+        JsonException ex = assertThrows(JsonException.class,
+                () -> service.doPut(JSON.SYSTEM_CONNECTION, "", data, request));
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, ex.getCode());
+
+        jmri.PermissionManager disabled = org.mockito.Mockito.mock(jmri.PermissionManager.class);
+        InstanceManager.setDefault(jmri.PermissionManager.class, disabled);
+        ex = assertThrows(JsonException.class, () -> service.doPut(JSON.SYSTEM_CONNECTION, "", data, request));
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, ex.getCode());
+        ex = assertThrows(JsonException.class, () -> service.doPost(JSON.RESTART, null, data, request));
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, ex.getCode());
+
+        // a session without the permission
+        jmri.PermissionManager refusing = org.mockito.Mockito.mock(jmri.PermissionManager.class);
+        org.mockito.Mockito.when(refusing.isEnabled()).thenReturn(true);
+        org.mockito.Mockito.when(refusing.isRemotelyLoggedIn(TOKEN)).thenReturn(true);
+        InstanceManager.setDefault(jmri.PermissionManager.class, refusing);
+        ex = assertThrows(JsonException.class, () -> service.doPut(JSON.SYSTEM_CONNECTION, "", data, request));
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, ex.getCode());
+
+        permitRemoteConfiguration();
+        data.put(JSON.TOKEN, "other-token");
+        ex = assertThrows(JsonException.class, () -> service.doPut(JSON.SYSTEM_CONNECTION, "", data, request));
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, ex.getCode());
+        ex = assertThrows(JsonException.class,
+                () -> service.doDelete(JSON.SYSTEM_CONNECTION, "Internal", data, request));
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, ex.getCode());
+        assertFalse(service.getRestart(request).path(JSON.DATA).path(JSON.RESTART_REQUIRED).asBoolean());
+    }
+
+    @Test
+    public void testPutPostDeleteSystemConnection() throws JsonException {
+        JUnitUtil.initConfigureManager();
+        permitRemoteConfiguration();
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.PUT, 42);
+        ObjectNode data = connectionData();
+        validateData(JSON.SYSTEM_CONNECTION, data, false);
+
+        // a JSON null name, read as the text "null", means the default name
+        ObjectNode nullName = connectionData().put(JSON.PREFIX, "L5");
+        nullName.putNull(JSON.NAME);
+        JsonNode unnamed = service.doPut(JSON.SYSTEM_CONNECTION, "null", nullName, request);
+        assertFalse("null".equals(unnamed.path(JSON.DATA).path(JSON.NAME).asText()), unnamed.toString());
+
+        JsonNode result = service.doPut(JSON.SYSTEM_CONNECTION, "Remote LocoNet", data, request);
+        validate(result);
+        assertEquals("Remote LocoNet", result.path(JSON.DATA).path(JSON.NAME).asText());
+        assertEquals("L6", result.path(JSON.DATA).path(JSON.PREFIX).asText());
+        assertEquals(TCP, result.path(JSON.DATA).path(JSON.CONNECTION_TYPE).asText());
+        assertTrue(result.path(JSON.DATA).path(JSON.RESTART_REQUIRED).asBoolean());
+        assertEquals("192.168.0.20", result.path(JSON.DATA).path(JSON.PARAMETERS).path(0).path(JSON.VALUE).asText());
+        assertTrue(service.getRestart(request).path(JSON.DATA).path(JSON.RESTART_REQUIRED).asBoolean());
+
+        result = service.doGet(JSON.SYSTEM_CONNECTION, "Remote LocoNet", mapper.createObjectNode().put(JSON.TOKEN, TOKEN), request);
+        validate(result);
+        assertEquals("1240", result.path(JSON.DATA).path(JSON.PARAMETERS).path(1).path(JSON.VALUE).asText());
+        assertTrue(result.path(JSON.DATA).path(JSON.RESTART_REQUIRED).isMissingNode());
+        // without the permission, a get does not give the parameters
+        result = service.doGet(JSON.SYSTEM_CONNECTION, "Remote LocoNet", NullNode.getInstance(), request);
+        validate(result);
+        assertTrue(result.path(JSON.DATA).path(JSON.PARAMETERS).isMissingNode());
+
+        ObjectNode change = mapper.createObjectNode();
+        change.put(JSON.TOKEN, TOKEN);
+        change.put(JSON.USERNAME, "Changed LocoNet");
+        change.putObject(JSON.VALUES).put("networkPort", "1250");
+        validateData(JSON.SYSTEM_CONNECTION, change, false);
+        result = service.doPost(JSON.SYSTEM_CONNECTION, "Remote LocoNet", change, request);
+        validate(result);
+        assertEquals("Changed LocoNet", result.path(JSON.DATA).path(JSON.NAME).asText());
+        assertEquals("1250", result.path(JSON.DATA).path(JSON.PARAMETERS).path(1).path(JSON.VALUE).asText());
+
+        // invalid requests
+        change.put(JSON.MFG, "Other");
+        assertBadRequest(() -> service.doPost(JSON.SYSTEM_CONNECTION, "Changed LocoNet", change, request));
+        change.remove(JSON.MFG);
+        change.put("unknown", 1);
+        assertBadRequest(() -> service.doPost(JSON.SYSTEM_CONNECTION, "Changed LocoNet", change, request));
+        change.remove("unknown");
+        change.put(JSON.VALUES, "networkPort");
+        assertBadRequest(() -> service.doPost(JSON.SYSTEM_CONNECTION, "Changed LocoNet", change, request));
+        change.putObject(JSON.VALUES).putObject("networkPort");
+        assertBadRequest(() -> service.doPost(JSON.SYSTEM_CONNECTION, "Changed LocoNet", change, request));
+        change.putObject(JSON.VALUES).put("networkPort", 0);
+        assertBadRequest(() -> service.doPost(JSON.SYSTEM_CONNECTION, "Changed LocoNet", change, request));
+        assertBadRequest(() -> service.doPut(JSON.SYSTEM_CONNECTION, "", connectionData(), request)); // prefix in use
+        ObjectNode noType = connectionData();
+        noType.remove(JSON.CONNECTION_TYPE);
+        assertBadRequest(() -> service.doPut(JSON.SYSTEM_CONNECTION, "", noType, request));
+        noType.put(JSON.CONNECTION_TYPE, "java.lang.String");
+        assertBadRequest(() -> service.doPut(JSON.SYSTEM_CONNECTION, "", noType, request));
+        JsonException ex = assertThrows(JsonException.class,
+                () -> service.doPost(JSON.SYSTEM_CONNECTION, "Not a connection", change, request));
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, ex.getCode());
+
+        // a post with a token and a misspelled field is refused, not read
+        ObjectNode misspelled = mapper.createObjectNode().put(JSON.TOKEN, TOKEN);
+        misspelled.putObject("value").put("networkPort", 1260);
+        assertBadRequest(() -> service.doPost(JSON.SYSTEM_CONNECTION, "Changed LocoNet", misspelled, request));
+
+        // a post without changes is a get, and needs no token
+        assertEquals(service.doGet(JSON.SYSTEM_CONNECTION, "Changed LocoNet", NullNode.getInstance(), request),
+                service.doPost(JSON.SYSTEM_CONNECTION, "Changed LocoNet", mapper.createObjectNode(), request));
+
+        result = service.deleteSystemConnection("Changed LocoNet", change, request);
+        validate(result);
+        assertEquals(JSON.DELETE, result.path(JSON.METHOD).asText());
+        assertTrue(result.path(JSON.DATA).path(JSON.RESTART_REQUIRED).asBoolean());
+        ex = assertThrows(JsonException.class,
+                () -> service.doGet(JSON.SYSTEM_CONNECTION, "Changed LocoNet", NullNode.getInstance(), request));
+        assertEquals(HttpServletResponse.SC_NOT_FOUND, ex.getCode());
+        // removing a missing connection is not an error
+        service.doDelete(JSON.SYSTEM_CONNECTION, "Changed LocoNet", change, request);
+    }
+
+    @Test
+    public void testPostRestart() throws JsonException {
+        jmri.ShutDownManager shutDownManager = org.mockito.Mockito.mock(jmri.ShutDownManager.class);
+        // like the real manager, the mock is shutting down after restart()
+        java.util.concurrent.atomic.AtomicBoolean shuttingDown = new java.util.concurrent.atomic.AtomicBoolean(false);
+        org.mockito.Mockito.doAnswer(invocation -> {
+            shuttingDown.set(true);
+            return null;
+        }).when(shutDownManager).restart();
+        org.mockito.Mockito.when(shutDownManager.isShuttingDown()).thenAnswer(invocation -> shuttingDown.get());
+        InstanceManager.setDefault(jmri.ShutDownManager.class, shutDownManager);
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.POST, 42);
+        ObjectNode data = mapper.createObjectNode().put(JSON.TOKEN, TOKEN);
+        validateData(JSON.RESTART, data, false);
+        // the permission to configure connections does not permit a restart
+        permitRemoteConfiguration();
+        JsonException denied = assertThrows(JsonException.class,
+                () -> service.doPost(JSON.RESTART, null, data, request));
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, denied.getCode());
+        permit(jmri.PermissionsSystemAdmin.PERMISSION_REMOTE_RESTART);
+        JsonNode result = service.doPost(JSON.RESTART, null, data, request);
+        // a second request, before or after the timer, does not restart JMRI again
+        service.doPost(JSON.RESTART, null, data, request);
+        // wait for the timer before any assertion, so that it never runs after the test
+        org.mockito.Mockito.verify(shutDownManager, org.mockito.Mockito.timeout(5000)).restart();
+        org.mockito.Mockito.verify(shutDownManager, org.mockito.Mockito.after(1500).times(1)).restart();
+        validate(result);
+        assertFalse(result.path(JSON.DATA).path(JSON.RESTART_REQUIRED).asBoolean());
+        InstanceManager.deregister(shutDownManager, jmri.ShutDownManager.class);
+    }
+
+    private void assertBadRequest(org.junit.jupiter.api.function.Executable executable) {
+        JsonException ex = assertThrows(JsonException.class, executable);
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, ex.getCode());
+    }
+
     /**
      * Mock PermissionManager for testing session authentication.
      */
