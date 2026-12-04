@@ -2,6 +2,7 @@ package jmri.time;
 
 import java.time.ZonedDateTime;
 import java.time.LocalTime;
+import java.time.temporal.ChronoField;
 
 /**
  * Set the time of the time provider.
@@ -21,6 +22,9 @@ public interface TimeSetter extends TimeProvider {
 
     /**
      * Set the time of the time provider.
+     * The time provider sets the fields that it can set, and ignores the
+     * other fields. For example, a clock that has only hours and minutes
+     * ignores the date. See {@link #isSettable(ChronoField)}.
      * @param time the time
      * @throws IllegalStateException if canSetTime() returns false
      */
@@ -31,5 +35,16 @@ public interface TimeSetter extends TimeProvider {
      * @return true if the time can be set, false otherwise
      */
     boolean canSetTime();
+
+    /**
+     * Can the time provider set this field?
+     * A window can use it to show only the fields that the user can set.
+     * The default is the same as {@link #isSupported(ChronoField)}.
+     * @param field the field
+     * @return true if the time provider can set the field, false otherwise
+     */
+    default boolean isSettable(ChronoField field) {
+        return isSupported(field);
+    }
 
 }

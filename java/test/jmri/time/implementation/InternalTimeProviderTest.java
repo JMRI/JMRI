@@ -34,11 +34,12 @@ public class InternalTimeProviderTest {
     }
 
     @Test
-    public void testHasAllDateAndTimeFields() {
+    public void testHasAndCanSetAllDateAndTimeFields() {
         for (ChronoField field : new ChronoField[]{ChronoField.YEAR, ChronoField.MONTH_OF_YEAR,
                 ChronoField.DAY_OF_MONTH, ChronoField.DAY_OF_WEEK, ChronoField.HOUR_OF_DAY,
                 ChronoField.MINUTE_OF_HOUR, ChronoField.SECOND_OF_MINUTE}) {
             assertTrue(idt.isSupported(field), field.toString());
+            assertTrue(idt.isSettable(field), field.toString());
         }
     }
 
