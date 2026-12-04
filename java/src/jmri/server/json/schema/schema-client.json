@@ -14,7 +14,7 @@
         },
         "client": {
             "type": "boolean",
-            "description": "True to get the schema for messages from client. False to get the schema for messages from server. If server is also present and true, JMRI sends both schemas. If server is present and false, JMRI ignores client."
+            "description": "True to get the schema for messages from client. False to get the schema for messages from server. If server and client are both true, JMRI sends both schemas."
         }
     },
     "additionalProperties": false
