@@ -774,7 +774,9 @@
             <li>JSON server: the JSON schemas for audio icons, LogixNG icons,
                 consists, power, time, schema and type now match what the
                 server sends and accepts. Asking for an audio icon over HTTP
-                no longer fails with an error.</li>
+                no longer fails with an error. Over a web socket, getting a
+                consist no longer changes it, and deleting a consist now
+                deletes it.</li>
             <li></li>
         </ul>
 
