@@ -2,15 +2,15 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "jmri-json-schema-client-message",
     "type": "object",
-    "description": "Schema data object in message from client to JMRI for type \"schema\"",
+    "description": "Data in a \"schema\" request from a client",
     "properties": {
         "name": {
             "type": "string",
-            "description": "Name of the type for which schemas are being requested"
+            "description": "Type to get schemas for, such as \"sensor\""
         },
         "server": {
             "type": "boolean",
-            "decription": "True if schema is for message from server, false is schema is for message from client, if not present both will be returned"
+            "description": "true for the schema of messages JMRI sends, false for messages clients send; if left out, both are returned"
         }
     },
     "oneOf": [

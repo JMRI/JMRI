@@ -16,6 +16,7 @@ import jmri.jmrit.display.layoutEditor.LayoutBlock;
 import jmri.jmrit.display.layoutEditor.LayoutBlockManager;
 import jmri.server.json.JSON;
 import jmri.server.json.JsonException;
+import jmri.server.json.JsonHttpService;
 import jmri.server.json.JsonMockConnection;
 import jmri.server.json.JsonRequest;
 import jmri.server.json.schema.JsonSchemaServiceCache;
@@ -158,6 +159,14 @@ public class JsonLayoutBlockSocketServiceTest {
         assertEquals(1, ex.getAdditionalData().path(JSON.CONFLICT).size());
         assertEquals("Test Listener", ex.getAdditionalData().path(JSON.CONFLICT).path(0).asText());
         ObjectNode message2 = message.put(JSON.FORCE_DELETE, ex.getAdditionalData().path(JSON.FORCE_DELETE).asText());
+        JsonNode conflictError = ex.getJsonMessage();
+        JsonNode forceDelete = JsonHttpService.message(instance.getConnection().getObjectMapper(),
+                JsonLayoutBlock.LAYOUTBLOCK, message2, JSON.DELETE, 42);
+        JsonSchemaServiceCache schemas = InstanceManager.getDefault(JsonSchemaServiceCache.class);
+        assertDoesNotThrow(() -> schemas.validateMessage(conflictError, true,
+                new JsonRequest(locale, JSON.V5, JSON.DELETE, 42)));
+        assertDoesNotThrow(() -> schemas.validateMessage(forceDelete, false,
+                new JsonRequest(locale, JSON.V5, JSON.DELETE, 42)));
 
         assertNotNull( manager.getBySystemName(lb.getSystemName()), "LayoutBlock not deleted");
         // will throw if prior catch failed

@@ -723,6 +723,65 @@ public class AutoActiveTrain implements ThrottleListener {
         return _savedForward;
     }
 
+    /**
+     * Stop the train because track power has gone off, as the Stop button in
+     * the Auto Trains window does: its speed and status are saved, its speed
+     * is set to 0 at once and its status is set to STOPPED. Called on the
+     * layout thread (Swing thread).
+     *
+     * @return true if the train was stopped; false if it had no engineer, was
+     *         not running automatically, or was already stopped or done
+     */
+    protected boolean holdForPowerOff() {
+        int status = _activeTrain.getStatus();
+        if (_autoEngineer == null || _activeTrain.getMode() != ActiveTrain.AUTOMATIC
+                || (status != ActiveTrain.RUNNING && status != ActiveTrain.WAITING
+                        && status != ActiveTrain.WORKING)) {
+            return false;
+        }
+        saveSpeedAndDirection();
+        _autoEngineer.setHalt(true);
+        setSavedStatus(status);
+        _activeTrain.setStatus(ActiveTrain.STOPPED);
+        return true;
+    }
+
+    /**
+     * Set a train stopped by {@link #holdForPowerOff()} running again, as the
+     * Resume button in the Auto Trains window does, once track power is back.
+     * It is left stopped, with a warning, if its current Block is no longer
+     * occupied (where the layout has occupancy detection) or a Block ahead of
+     * it is occupied: the operator then resumes it from the Auto Trains window.
+     * Called on the layout thread (Swing thread).
+     *
+     * @return true if the train was set running again
+     */
+    protected boolean resumeAfterPowerOff() {
+        if (_autoEngineer == null || _activeTrain.getStatus() != ActiveTrain.STOPPED) {
+            return false;
+        }
+        Block current = getCurrentBlock();
+        if (_dispatcher.getHasOccupancyDetection() && current != null
+                && current.getState() != Block.OCCUPIED) {
+            log.warn("{}: not resumed after track power came back: Block {} is no longer occupied",
+                    _activeTrain.getTrainName(), current.getDisplayName(USERSYS));
+            return false;
+        }
+        Block ahead = isBlockAhead();
+        if (ahead != null) {
+            log.warn("{}: not resumed after track power came back: Block {} ahead is occupied",
+                    _activeTrain.getTrainName(), ahead.getDisplayName(USERSYS));
+            return false;
+        }
+        _autoEngineer.setHalt(false);
+        int status = getSavedStatus();
+        _activeTrain.setStatus(status == ActiveTrain.STOPPED ? ActiveTrain.WAITING : status);
+        if (_activeTrain.getStatus() == ActiveTrain.RUNNING || _activeTrain.getStatus() == ActiveTrain.WAITING) {
+            setSpeedBySignal();
+        }
+        return true;
+    }
+
     // keeps track of number of horn execution threads that are active
     // horns being sounded; guarded by itself
     private final Object _hornLock = new Object();

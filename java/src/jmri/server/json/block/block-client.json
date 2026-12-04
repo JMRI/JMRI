@@ -76,6 +76,10 @@
         "permissive": {
             "type": "boolean",
             "description": "true if block allows a train to enter it while occupied; false otherwise"
+        },
+        "forceDelete": {
+            "type": "string",
+            "description": "Token from an earlier 409 delete conflict error; send it with a delete to delete the object anyway"
         }
     },
     "additionalProperties": false,

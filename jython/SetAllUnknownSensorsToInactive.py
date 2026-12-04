@@ -2,6 +2,8 @@
 # This is particularly useful in simulator mode, when hardware sensors aren't updated
 #
 # Part of the JMRI distribution
+#
+# Since JMRI 5.19.2 the start-up action Set Unknown Sensors Inactive does this without a script.
 
 import jmri
 

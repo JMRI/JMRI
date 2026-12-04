@@ -248,6 +248,9 @@ public class SerialTrafficController extends AbstractMRTrafficController impleme
                                 }
                             } catch (InterruptedException e) {
                                 Thread.currentThread().interrupt(); // retain if needed later
+                                if (threadStopRequest) {
+                                    return; // the connection is closing, so the rest isn't sent
+                                }
                                 log.warn("char send wait interrupted");
                             }
                         }

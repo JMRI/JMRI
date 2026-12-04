@@ -178,6 +178,41 @@ public class JsonUtilSocketServiceTest {
     }
 
     /**
+     * Test that the method of a configuration message selects the action.
+     *
+     * @throws java.io.IOException if an unexpected exception occurs.
+     * @throws jmri.JmriException if an unexpected exception occurs.
+     * @throws jmri.server.json.JsonException if an unexpected exception occurs.
+     */
+    @Test
+    public void testOnConfigurationMessage() throws IOException, JmriException, JsonException {
+        JUnitUtil.initConnectionConfigManager();
+        JsonMockConnection connection = new JsonMockConnection((DataOutputStream) null);
+        ObjectMapper mapper = connection.getObjectMapper();
+        JsonUtilSocketService instance = new JsonUtilSocketService(connection);
+        JsonUtilHttpService helper = new JsonUtilHttpService(mapper);
+        JsonRequest get = new JsonRequest(locale, JSON.V5, JSON.GET, 42);
+
+        ObjectNode internal = mapper.createObjectNode().put(JSON.NAME, "Internal");
+        instance.onMessage(JSON.SYSTEM_CONNECTION, internal, get);
+        assertEquals(helper.getSystemConnection("Internal", get), connection.getMessage());
+
+        instance.onMessage(JSON.CONNECTION_TYPE, mapper.createObjectNode(), get);
+        assertEquals(helper.getConnectionTypes(mapper.createObjectNode(), get), connection.getMessage());
+
+        instance.onMessage(JSON.RESTART, mapper.createObjectNode(), get);
+        assertEquals(helper.getRestart(get), connection.getMessage());
+
+        // MockPermissionManager has no sessions
+        JsonException ex = assertThrows(JsonException.class, () -> instance.onMessage(JSON.SYSTEM_CONNECTION,
+                internal, new JsonRequest(locale, JSON.V5, JSON.DELETE, 42)));
+        assertEquals(401, ex.getCode());
+        ex = assertThrows(JsonException.class, () -> instance.onMessage(JSON.SYSTEM_CONNECTION,
+                internal, new JsonRequest(locale, JSON.V5, JSON.PUT, 42)));
+        assertEquals(401, ex.getCode());
+    }
+
+    /**
      * Test of onList method for CONFIG_PROFILE JSON type, of class
      * JsonUtilSocketService.
      *
@@ -407,7 +442,7 @@ public class JsonUtilSocketServiceTest {
         @Override
         public boolean isLoggedIn() { return false; }
         @Override
-        public boolean isRemotelyLoggedIn(String sessionId) { return false; }
+        public boolean isRemotelyLoggedIn(String sessionId) { return sessionId.startsWith("test-"); }
         @Override
         public void addLoginListener(LoginListener listener) {}
         @Override

@@ -5,6 +5,8 @@
 #       and
 #   ALL known physical sensors from UNKNOWN to the INACTIVE state
 #       ignoring sensors that have already been set to either ACTIVE or INACTIVE
+#
+# Since JMRI 5.19.2 the start-up actions Set Unknown Turnouts Closed and Set Unknown Sensors Inactive do this without a script.
 
 
 #      (

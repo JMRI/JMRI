@@ -151,6 +151,43 @@ public abstract class AbstractMemoryManager extends AbstractManager<Memory>
         return provideMemory(name);
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Memories have a Keep Value property: see {@link MemoryValueKeeper}.
+     */
+    @Override
+    @Nonnull
+    public java.util.List<NamedBeanPropertyDescriptor<?>> getKnownBeanProperties() {
+        java.util.List<NamedBeanPropertyDescriptor<?>> l = new java.util.ArrayList<>(super.getKnownBeanProperties());
+        l.add(new BooleanPropertyDescriptor(MemoryValueKeeper.KEEP_VALUE, false) {
+            @Override
+            public String getColumnHeaderText() {
+                return Bundle.getMessage("ColumnKeepValue");
+            }
+
+            @Override
+            public boolean isEditable(NamedBean bean) {
+                return true;
+            }
+        });
+        return l;
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Once a Memory is marked Keep Value, the kept values are saved at
+     * shutdown.
+     */
+    @Override
+    public void propertyChange(java.beans.PropertyChangeEvent e) {
+        super.propertyChange(e);
+        if (MemoryValueKeeper.KEEP_VALUE.equals(e.getPropertyName()) && Boolean.TRUE.equals(e.getNewValue())) {
+            MemoryValueKeeper.saveAtShutDown();
+        }
+    }
+
     private static final Logger log = LoggerFactory.getLogger(AbstractMemoryManager.class);
 
 }

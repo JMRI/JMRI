@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?>
+
+<!-- version 1.0, Ronald Kuhn, 2026/11/25 -->
+
+<pane exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,137-S-VTb,137-S-VTb_N,928" xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
+  <name>ABC</name>
+<column>
+  <label>
+    <text> </text>
+  </label>
+
+  <row>
+    <grid gridx="0" gridy="NEXT" weightx="3" anchor="LINE_END">
+      <griditem insets="2,0,2,0">
+        <display item="Direction Dependent stops with asymmetrical DCC"/>
+      </griditem>
+      <griditem insets="2,0,2,0">
+        <display item="ABC slow speed"/>
+      </griditem>
+      <griditem insets="2,0,2,0">
+        <display item="ABC constant brake distance"/>
+      </griditem>
+      <griditem insets="2,0,2,0">
+        <display item="ABC detection"/>
+      </griditem>
+    </grid>
+  </row>
+
+      <separator/>
+
+  <row>
+    <grid gridx="0" gridy="NEXT" weightx="3" anchor="LINE_END">
+      <griditem insets="2,0,2,0">
+        <display item="Shuttle active" format="checkbox"/>
+      </griditem>
+      <griditem insets="2,0,2,0">
+        <display item="Shuttle auto continue" format="checkbox"/>
+      </griditem>
+      <griditem insets="2,0,2,0">
+        <display item="Shuttle wait reverse"/>
+      </griditem>
+      <griditem insets="2,0,2,0">
+        <display item="Shuttle wait start"/>
+      </griditem>
+      <griditem insets="2,0,2,0">
+        <display item="ABC off key"/>
+      </griditem>
+      <griditem insets="2,0,2,0">
+        <display item="ABC sensitivity"/>
+      </griditem>
+    </grid>
+  </row>
+</column>
+
+</pane>

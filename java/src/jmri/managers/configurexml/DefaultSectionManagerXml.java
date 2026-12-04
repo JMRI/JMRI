@@ -63,8 +63,10 @@ public class DefaultSectionManagerXml extends jmri.managers.configurexml.Abstrac
                         elem.setAttribute("userName", uname);
                     }
 
-                    // store common part
-                    storeCommon(x, elem);
+                    // store the common parts the schema puts first; the properties go last, after the
+                    // entry points (see below)
+                    storeUserName(x, elem);
+                    storeComment(x, elem);
 
                     String txt = "userdefined";
                     if (x.getSectionType() == Section.SIGNALMASTLOGIC) {
@@ -126,6 +128,8 @@ public class DefaultSectionManagerXml extends jmri.managers.configurexml.Abstrac
                             }
                         }
                     }
+                    // the schema has the properties after the Block entries and entry points
+                    storeProperties(x, elem);
                     sections.addContent(elem);
                 }
             }
