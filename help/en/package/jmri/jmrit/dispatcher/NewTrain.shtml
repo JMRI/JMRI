@@ -471,8 +471,15 @@
           <a href="Dispatcher.shtml#automatic">Running trains automatically</a>.</p>
         </li>
 
+        <li id="moreoptions">
+          <p><span class="since">since 5.19.2</span><strong>More Starting and Stopping Options</strong>: check it to show the four
+          options that follow, one per line, and uncheck it to hide them again. It is checked
+          when a train is loaded that uses any of them, so a setting in use is never hidden. The
+          first three need a speed profile; Functions Off at Start does not.</p>
+        </li>
+
         <li id="momentumbraking">
-          <p><span class="since">since 5.19.1</span><strong>Brake with Decoder Momentum</strong>, off
+          <p><span class="since">since 5.19.2</span><strong>Brake with Decoder Momentum</strong>, off
           unless checked: when stopping by distance, the train keeps its speed until it is its
           stopping distance from where it is to stop or slow, then is told to stop (or to go at its
           minimum reliable speed) all at once, and the decoder's own momentum slows it. Without it,
@@ -491,7 +498,7 @@
         </li>
 
         <li id="reckoninblock">
-          <p><span class="since">since 5.19.1</span><strong>Reckon Position in Block</strong>, off
+          <p><span class="since">since 5.19.2</span><strong>Reckon Position in Block</strong>, off
           unless checked: the train reckons how far its front is into its Block from its speed
           profile, from when it entered the Block. When it stops by distance, it starts from there.
           Without it, the front of the train is taken to be at the start of its Block, so a train
@@ -501,7 +508,7 @@
         </li>
 
         <li id="allowstartdelay">
-          <p><span class="since">since 5.19.1</span><strong>Allow for Start Delay</strong>, off
+          <p><span class="since">since 5.19.2</span><strong>Allow for Start Delay</strong>, off
           unless checked: many sound decoders wait before moving after they are told to, for their
           engine or blow-off sound. Without this, the train's speed is raised step by step while the
           decoder waits, and the loco then surges. With it, after a start from rest, the train holds
@@ -511,7 +518,7 @@
         </li>
 
         <li id="functionsoffatstart">
-          <p><span class="since">since 5.19.1</span><strong>Functions Off at Start</strong>, empty
+          <p><span class="since">since 5.19.2</span><strong>Functions Off at Start</strong>, empty
           unless filled in: function numbers, such as <code>9, 10</code>, that Dispatcher turns off
           when the train is set running. Sound decoders have functions that stop the loco moving
           while they are on, such as ESU's drive hold and independent brake, and a train left with

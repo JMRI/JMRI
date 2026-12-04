@@ -202,7 +202,7 @@
       <p>Results will vary especially at the higher speed steps, where you will more likely experience
       an over run.</p>
 
-      <h3 id="braking">Braking Test</h3>
+      <h3 id="braking">Braking Test<span class="since">since 5.19.2</span></h3>
 
       <p>The braking test measures how the loco slows when it is told to stop, with its decoder's
       own momentum (CV4 and the like). The loco needs a speed profile, forward and in reverse,
@@ -231,7 +231,7 @@
       <img src="images/SpeedProfileTable.png" width="619" height="445" class="floatRight" alt=
       "Speed Profiling Setup">
 
-      <h3 id="startdelay">Start Delay</h3>
+      <h3 id="startdelay">Start Delay<span class="since">since 5.19.2</span></h3>
 
       <p>Many sound decoders wait before moving after they are told to, for their engine or
       blow-off sound. Enter the time this loco takes, forward and in reverse, in seconds, and press
@@ -242,7 +242,7 @@
       uses it for trains with <a href="../../../dispatcher/NewTrain.shtml#allowstartdelay">Allow for
       Start Delay</a>. A profile without a start delay is stored as before.</p>
 
-      <h3 id="decoderstop">Decoder Stops In</h3>
+      <h3 id="decoderstop">Decoder Stops In<span class="since">since 5.19.2</span></h3>
 
       <p>Some decoders can stop in a set distance whatever their speed when told to stop: ESU's
       constant brake distance (CV27 bit 7, with the distance in CV254 forward and CV255 reverse)
