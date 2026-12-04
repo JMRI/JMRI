@@ -51,6 +51,23 @@ public class TrainRecordReasonsTest {
         }
     }
 
+    /**
+     * Every reason fits on one line, as in the Block Table's Why? column,
+     * with Block and sensor names of a usual length.
+     */
+    @Test
+    public void testEveryReasonFitsOnOneLine() {
+        Block a = block("B-Center-Left");
+        Block b = block("B-Alpha-Main");
+        Block d = block("B-Alpha-Right");
+        Sensor s = InstanceManager.getDefault(SensorManager.class).provideSensor("IS-Center-Left");
+        s.setUserName("S-Center-Left");
+        for (Rule rule : Rule.values()) {
+            String text = TrainRecordReasons.describe(new Reason(rule, a, b, s, List.of(d), Instant.now()));
+            assertTrue(text.length() <= 100, () -> rule.name() + " is " + text.length() + " characters: " + text);
+        }
+    }
+
     @Test
     public void testEnteredInWords() {
         Block a = block("LB3");
@@ -106,9 +123,11 @@ public class TrainRecordReasonsTest {
         });
         JUnitUtil.waitFor(() -> up.getConfidence() == Confidence.AMBIGUOUS, "ambiguous");
         assertEquals("Up goods (?)", TrainRecordReasons.displayName(up), "marked");
-        String why = TrainRecordReasons.why(up, a);
-        assertTrue(why.startsWith(TrainRecordReasons.describe(java.util.Objects.requireNonNull(up.getReason(a))) + " "), why);
-        assertTrue(why.endsWith(TrainRecordReasons.describe(java.util.Objects.requireNonNull(up.getConfidenceReason()))), "and why it isn't sure: " + why);
+        String placed = TrainRecordReasons.describe(java.util.Objects.requireNonNull(up.getReason(a)));
+        String unsure = TrainRecordReasons.describe(java.util.Objects.requireNonNull(up.getConfidenceReason()));
+        assertEquals(unsure, TrainRecordReasons.why(up, a), "one line: why it isn't sure");
+        assertEquals(placed + "\n" + unsure, TrainRecordReasons.whyInFull(up, a),
+                "in full: why it is there, then why it isn't sure, each on its own line");
     }
 
     @Test
