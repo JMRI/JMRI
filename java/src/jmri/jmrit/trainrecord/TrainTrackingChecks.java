@@ -143,6 +143,14 @@ public final class TrainTrackingChecks {
          * @since 5.19.2
          */
         REPORTER_CURRENT_REPORT,
+        /**
+         * A level crossing whose routes share a Block that runs on from it
+         * to other track, from a {@link SetUpCheck}: a train on the crossing
+         * can't be told from one on that track.
+         *
+         * @since 5.19.2
+         */
+        CROSSING_SHARES_BLOCK,
         /** A Block with no detector whose paths depend on a turnout with no feedback. */
         DARK_BLOCK_TURNOUT_NO_FEEDBACK,
         /** Detected Blocks joined through dark Blocks by several ways no turnout chooses between. */
