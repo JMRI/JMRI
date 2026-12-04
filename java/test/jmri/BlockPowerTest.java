@@ -6,12 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import jmri.configurexml.BlockManagerXml;
 import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
 
 import org.jdom2.Element;
 import org.junit.jupiter.api.*;
@@ -41,7 +42,7 @@ public class BlockPowerTest {
         PowerManager pm = InstanceManager.getDefault(PowerManager.class);
         Block b = blocks.provideBlock("IB1");
         BlockPower power = new BlockPower();
-        List<Object> changes = new ArrayList<>();
+        List<Object> changes = new CopyOnWriteArrayList<>();
         power.addPropertyChangeListener(BlockPower.PROPERTY_POWER, e -> changes.add(e.getNewValue()));
 
         pm.setPower(PowerManager.OFF);
@@ -82,7 +83,7 @@ public class BlockPowerTest {
         Block b = blocks.provideBlock("IB1");
         Sensor s = sensors.provideSensor("IS1");
         BlockPower power = new BlockPower();
-        List<Object> changes = new ArrayList<>();
+        List<Object> changes = new CopyOnWriteArrayList<>();
         power.addPropertyChangeListener(BlockPower.PROPERTY_POWER, e -> changes.add(e.getNewValue()));
 
         power.setPowerSensor(b, "IS1", false);
@@ -110,18 +111,16 @@ public class BlockPowerTest {
     }
 
     @Test
-    public void testABlockMadeLaterIsWatched() {
+    public void testABlockMadeLaterIsWatched() throws JmriException {
         Sensor s = sensors.provideSensor("IS2");
         BlockPower power = new BlockPower();
         Block later = blocks.provideBlock("IB9");
         later.setProperty(BlockPower.POWER_SENSOR_KEY, "IS2"); // as a panel file sets it
-        List<Object> changes = new ArrayList<>();
+        ThreadingUtil.runOnLayout(() -> { }); // BlockPower has taken in the new Block
+        List<Object> changes = new CopyOnWriteArrayList<>();
         power.addPropertyChangeListener(BlockPower.PROPERTY_POWER, e -> changes.add(e.getNewValue()));
-        JUnitUtil.waitFor(() -> {
-            changes.clear();
-            s.setCommandedState(s.getKnownState() == Sensor.ACTIVE ? Sensor.INACTIVE : Sensor.ACTIVE);
-            return changes.contains(later);
-        }, "a Block made after BlockPower is watched");
+        s.setKnownState(Sensor.ACTIVE);
+        JUnitUtil.waitFor(() -> changes.contains(later), "a Block made after BlockPower is watched");
         power.dispose();
     }
 
