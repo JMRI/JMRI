@@ -75,10 +75,18 @@
       track the deck is lined up with. The simulator works that out from which of the deck's ray or
       slot turnouts is thrown, as the turntable or traverser itself does, so the turntable or
       traverser must be turnout controlled; otherwise the train stops at the edge of the pit. The
-      deck needs a Block of its own. A train wholly on the deck goes
-      where the deck goes: off a turntable by the ray it is turned to (or, still lined up with the
-      ray it came from, by the ray straight across), and off a traverser by the slot across the deck
-      on its new lane. Moving the deck with a train only partly on it derails the train.</p>
+      deck needs a Block of its own. A train wholly on the deck goes where the deck goes. Moving the
+      deck with a train only partly on it derails the train.</p>
+
+      <p>A turntable's bridge has two ends, and both are lined up: a train runs onto the bridge from
+      the selected ray, or from the ray straight across from it. The simulator keeps track of which
+      way round the bridge is, turning it as the turntable's <a href=
+      "../../../package/jmri/jmrit/display/EditTurntable.shtml">Bridge turns</a> setting says. A
+      train on the bridge keeps facing the same end while it turns, and leaves by the ray at the end
+      it runs towards; so, as on a real turntable, it may have to change direction to leave by the
+      ray it was turned to. A traverser's deck keeps its sides: a train leaves by the slot across the
+      deck on its new lane. The simulator watches turntables only while a train is placed, so turns
+      made while none is are taken as one turn.</p>
 
       <p>Block lengths matter: a train takes as long to cross a Block as its length and speed
       say.</p>

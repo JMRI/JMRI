@@ -74,6 +74,7 @@ public class LayoutTurntable extends LayoutTrack {
 
     // persistent instance variables (saved between sessions)
     private boolean mainline = false;
+    private BridgeTurn bridgeTurn = BridgeTurn.LONG_END_TO_RAY;
 
     // temporary: this is referenced directly from LayoutTurntable, which
     // should be using _functional_ accessors here.
@@ -605,6 +606,70 @@ public class LayoutTurntable extends LayoutTrack {
         if (mainline != main) {
             mainline = main;
             models.redrawPanel();
+            models.setDirty();
+        }
+    }
+
+    /**
+     * Which end of a turntable's bridge goes to the ray it is lined up with.
+     * JMRI commands only which ray the bridge lines up with, not which end of
+     * the bridge goes to it; this says which end the real turntable brings
+     * there. The panel draws the bridge's long end pointing at the selected
+     * ray either way. Simulated trains use it to know which end of the bridge
+     * they face after it turns.
+     *
+     * @since 5.19.2
+     */
+    public enum BridgeTurn {
+        /**
+         * The end drawn long goes to the selected ray, so the bridge may turn
+         * half way round to a ray already lined up with its other end.
+         */
+        LONG_END_TO_RAY("TurntableBridgeLongEnd"),
+        /**
+         * Whichever end of the bridge is nearer the selected ray goes to it,
+         * so the bridge turns no more than a quarter of the way round.
+         */
+        SHORTER_WAY("TurntableBridgeShorterWay");
+
+        private final String key;
+
+        BridgeTurn(String key) {
+            this.key = key;
+        }
+
+        /**
+         * @return the name shown to users
+         */
+        @Override
+        public String toString() {
+            return Bundle.getMessage(key);
+        }
+    }
+
+    /**
+     * Get which end of the bridge goes to the ray the turntable is lined up
+     * with.
+     *
+     * @return how the bridge turns; {@link BridgeTurn#LONG_END_TO_RAY} unless
+     *         set
+     * @since 5.19.2
+     */
+    @Nonnull
+    public BridgeTurn getBridgeTurn() {
+        return bridgeTurn;
+    }
+
+    /**
+     * Set which end of the bridge goes to the ray the turntable is lined up
+     * with.
+     *
+     * @param turn how the bridge turns
+     * @since 5.19.2
+     */
+    public void setBridgeTurn(@Nonnull BridgeTurn turn) {
+        if (bridgeTurn != Objects.requireNonNull(turn)) {
+            bridgeTurn = turn;
             models.setDirty();
         }
     }

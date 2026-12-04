@@ -83,6 +83,26 @@
       <p>Note:  There is no support for selecting the <strong>Head</strong> or <strong>Tail</strong>
       of the turntable bridge.</p>
 
+      <h3><span class="since">since 5.19.2</span>Bridge turns</h3>
+
+      <p>JMRI tells a DCC controlled turntable which ray to line up with, not which end of the
+      bridge to bring there. <strong>Bridge turns</strong>, shown once <strong>DCC Controlled
+      Turntable</strong> is selected, says which end your turntable brings to the selected ray:</p>
+
+      <ul>
+        <li><strong>Long end to the selected ray</strong> (the default): the end drawn long on the
+        panel always goes to the selected ray, so the bridge may turn half way round to a ray
+        already lined up with its other end.</li>
+
+        <li><strong>The shorter way round</strong>: whichever end of the bridge is nearer the
+        selected ray goes to it, so the bridge never turns more than a quarter of the way round.</li>
+      </ul>
+
+      <p>The panel always draws the bridge with its long end pointing at the selected ray.
+      <a href="../../../../html/tools/simulatedtrains/index.shtml">Simulated trains</a> use this
+      setting to know which end of the bridge they face after it turns; nothing else in JMRI uses
+      it yet.</p>
+
       <h3><span class="since">since 5.15.6</span>Use Dispatcher with Signal Masts</h3>
 
       <p><img src="images/EditTurntableSignals.png" class="floatRight" alt="turntable signals dialog"></p>

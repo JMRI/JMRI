@@ -37,18 +37,26 @@ import jmri.jmrit.display.layoutEditor.TrackSegment;
  * {@link TrackSnapshot}, copied on the layout thread (Swing thread), so the
  * walking can be done on the mover's own thread.
  * <p>
- * A turntable or traverser is a deck in its own Block. A train runs onto the
- * deck only from the track it is lined up with, which the simulator works out
- * from the ray or slot turnouts' known states: exactly one of them in the
- * state that lines the deck up with its track. Otherwise the train stops at
- * the edge of the pit. JMRI knows which track a turntable is lined up with,
- * not which end of the deck faces it, so a train on a turntable deck is taken
- * to leave by the track the deck is lined up with if that is not the track it
- * came from, as Dispatcher sets turntables; lined up with the track it came
- * from, it leaves by the ray straight across, if there is one. A traverser's
- * deck keeps its sides: a train leaves by the slot across the deck from the
- * side it is on. Moving the deck with a train wholly on it carries the train;
- * moving it with a train partly on it derails the train.
+ * A turntable or traverser is a deck in its own Block. The simulator works
+ * out which track a deck is lined up with from the ray or slot turnouts'
+ * known states: exactly one of them in the state that lines the deck up with
+ * its track. A traverser's deck keeps its sides: a train runs onto it only
+ * from the slot it is lined up with, and leaves by the slot across the deck
+ * from the side it is on.
+ * <p>
+ * A turntable's bridge has two ends. JMRI knows which ray a turntable is
+ * lined up with, not which end of the bridge faces it, so the simulator
+ * keeps which way round each bridge is ({@link BridgeEnds}), turning it as
+ * the turntable's {@link LayoutTurntable#getBridgeTurn() setting} says. A
+ * train runs onto the bridge from the ray at either end of it, and keeps
+ * facing the same end while it is turned: it leaves by the ray at the end
+ * it is running towards, so after a turn it may have to change direction to
+ * leave by the ray it was turned to, as on a real turntable. Where the
+ * bridge is lined up with nothing, a train stops at the edge of the pit, or
+ * at the end of the bridge.
+ * <p>
+ * Moving a deck with a train wholly on it carries the train; moving it with a
+ * train partly on it derails the train.
  * <p>
  * An entry is one of four kinds: about to run along a track segment from one
  * of its ends; about to run through a turnout, slip or crossing from one of its
@@ -126,10 +134,11 @@ final class LayoutEntry extends TrackEntry {
      *
      * @param models the track models
      * @param deck   the turntable or traverser
-     * @param track  the connection index of the ray or slot the deck's rear
-     *               end faces, or -1 for none; for a traverser, the index of
-     *               the slot on that side of the lane, which gives the side
-     *               even where there is no slot
+     * @param track  for a turntable, the end of the bridge the train's rear
+     *               faces, 0 for end A or 1 for end B (see
+     *               {@link BridgeEnds}); for a traverser, the index of the
+     *               slot on the side of the lane its rear faces, which gives
+     *               the side even where there is no slot
      * @return the entry
      */
     static LayoutEntry aboard(TrackModels models, LayoutTrack deck, int track) {
@@ -147,14 +156,27 @@ final class LayoutEntry extends TrackEntry {
      * The same place on a deck, for a train already on it, which follows the
      * deck as it moves.
      *
+     * @param planned the way across the deck as followed from this entry,
+     *                which says which end of a turntable's bridge the
+     *                train's rear faced when it ran on
      * @return the entry, aboard
      */
     @Nonnull
-    LayoutEntry aboard() {
+    LayoutEntry aboard(@Nonnull Passage planned) {
         if (kind != Kind.DECK) {
             throw new IllegalStateException("not a deck: " + describe());
         }
-        return aboard ? this : aboard(models, piece, end);
+        if (aboard) {
+            return this;
+        }
+        if (planned.route instanceof LayoutRoute) {
+            for (Object step : ((LayoutRoute) planned.route).steps) {
+                if (step instanceof DeckStep && ((DeckStep) step).deck == piece && ((DeckStep) step).rearEnd >= 0) {
+                    return aboard(models, piece, ((DeckStep) step).rearEnd); // a turntable: by the bridge's end
+                }
+            }
+        }
+        return aboard(models, piece, end);
     }
 
     // ---------------------------------------------------------------------
@@ -681,8 +703,11 @@ final class LayoutEntry extends TrackEntry {
                 int f = endAt(snap, s, piece, null, typeOf(piece, p), 0);
                 return f == 0 ? null : segment(models, s, f);
             }
-            case DECK:
-                return offDeck(snap, end);
+            case DECK: {
+                TrackSnapshot.Deck d = snap.deck(piece);
+                boolean turntable = aboard && d != null && !d.traverser;
+                return offDeck(snap, turntable ? rayAt(snap, d, end) : end);
+            }
             default:
                 return inside(models, (LayoutTurnout) piece, Objects.requireNonNull(to), Objects.requireNonNull(from));
         }
@@ -834,6 +859,9 @@ final class LayoutEntry extends TrackEntry {
      */
     private Passage followDeck(TrackSnapshot snap, Block block) {
         TrackSnapshot.Deck d = Objects.requireNonNull(snap.deck(piece), "a deck in the snapshot");
+        if (!d.traverser) {
+            return followBridge(snap, d, block);
+        }
         int rear;
         int exit;
         if (!aboard) {
@@ -849,36 +877,69 @@ final class LayoutEntry extends TrackEntry {
             if (at < 0) {
                 rear = end;
                 exit = -1; // lined up with nothing: the train can't leave
-            } else if (d.traverser) {
+            } else {
                 int side = (end < 0) ? 0 : (end & 1);
                 rear = 2 * at + side;
                 exit = 2 * at + 1 - side;
                 if (!d.tracks.containsKey(rear)) {
                     rear = -1;
                 }
-            } else if (at == end) {
-                rear = end;
-                exit = across(d, end);
-            } else {
-                rear = across(d, at);
-                exit = at;
             }
         }
         LayoutEntry entry = aboard ? aboard(models, piece, rear) : this;
-        List<Object> steps = new ArrayList<>();
-        steps.add(new DeckStep(piece, rear, exit));
-        LayoutRoute route = new LayoutRoute(block, steps, new double[0]);
-        double length = models.length(block, 0);
-        LayoutEntry next = offDeck(snap, exit);
         LayoutEntry back;
         if (exit >= 0) {
             back = deck(models, piece, exit); // about to run on from the track at the far end
         } else if (rear >= 0 && (!aboard || linedUp(snap, d) >= 0)) {
             // no track at the far end: a train there is already on the deck, its rear facing nothing
-            back = aboard(models, piece, d.traverser ? rear ^ 1 : -1);
+            back = aboard(models, piece, rear ^ 1);
         } else {
             back = null; // lined up with nothing: there is no way back on
         }
+        return acrossDeck(snap, block, entry, new DeckStep(piece, rear, exit, -1), exit, back);
+    }
+
+    /**
+     * Across a turntable's bridge, as it is turned now: from the ray at the
+     * end the train's rear faces to the ray at the other end, if there is
+     * one.
+     */
+    private Passage followBridge(TrackSnapshot snap, TrackSnapshot.Deck d, Block block) {
+        int at = linedUp(snap, d);
+        int rearEnd;
+        if (aboard) {
+            rearEnd = end;
+        } else {
+            // running onto the bridge: only from a ray at one of its ends
+            if (at < 0 || (end != at && end != across(d, at))) {
+                List<Object> none = new ArrayList<>();
+                return blocked(block, none, models.message("DeckNotLinedUp", piece.getName()));
+            }
+            rearEnd = endFacing(d, end);
+        }
+        int rear = rayAt(snap, d, rearEnd);
+        int exit = rayAt(snap, d, 1 - rearEnd);
+        LayoutEntry back;
+        if (exit >= 0) {
+            back = deck(models, piece, exit); // about to run on from the ray at the far end
+        } else if (at >= 0) {
+            back = aboard(models, piece, 1 - rearEnd); // no ray there: a train already on the bridge, facing it
+        } else {
+            back = null; // lined up with nothing: there is no way back on
+        }
+        return acrossDeck(snap, block, this, new DeckStep(piece, rear, exit, rearEnd), exit, back);
+    }
+
+    /**
+     * The passage across a deck, once the way across is known.
+     */
+    private Passage acrossDeck(TrackSnapshot snap, Block block, LayoutEntry entry, DeckStep step, int exit,
+            @CheckForNull LayoutEntry back) {
+        List<Object> steps = new ArrayList<>();
+        steps.add(step);
+        LayoutRoute route = new LayoutRoute(block, steps, new double[0]);
+        double length = models.length(block, 0);
+        LayoutEntry next = offDeck(snap, exit);
         if (next != null && next.blockIn(snap) == block) {
             return blocked(block, steps, models.message("DeckNeedsOwnBlock", piece.getName()));
         }
@@ -887,6 +948,46 @@ final class LayoutEntry extends TrackEntry {
                     models.message("EndOfTrack", models.name(block)));
         }
         return new Passage(entry, length, route, next, back, Passage.Stop.NONE, null);
+    }
+
+    /**
+     * Which end of this turntable's bridge faces a ray it is lined up with.
+     *
+     * @param d     the turntable's deck
+     * @param track the ray's connection index
+     * @return 0 for end A, 1 for end B
+     */
+    private int endFacing(TrackSnapshot.Deck d, int track) {
+        TrackSnapshot.Deck.Track t = d.tracks.get(track);
+        return (t == null) ? 0 : models.bridgeEnds().endFacing(piece, t.angle);
+    }
+
+    /**
+     * The ray one end of this turntable's bridge faces, if the bridge is
+     * lined up.
+     *
+     * @param snap the snapshot
+     * @param d    the turntable's deck
+     * @param e    0 for end A, 1 for end B
+     * @return the ray's connection index, or -1 if the bridge is lined up
+     *         with nothing or there is no ray at that end
+     */
+    private int rayAt(TrackSnapshot snap, TrackSnapshot.Deck d, int e) {
+        int at = linedUp(snap, d);
+        TrackSnapshot.Deck.Track lined = d.tracks.get(at);
+        if (lined == null) {
+            return -1;
+        }
+        double angle = models.bridgeEnds().angleOf(piece, e);
+        if (Double.isNaN(angle)) {
+            angle = lined.angle + 180.0 * e; // not seen turning: end A at the ray it is lined up with, as drawn
+        }
+        for (TrackSnapshot.Deck.Track t : d.tracks.values()) {
+            if (BridgeEnds.apart(t.angle, angle) <= 1.0 && (t.index == at || t.index == across(d, at))) {
+                return t.index;
+            }
+        }
+        return -1;
     }
 
     private Passage boundary(Block block, List<Object> steps, LayoutEntry next, LayoutEntry back) {
@@ -1081,11 +1182,21 @@ final class LayoutEntry extends TrackEntry {
         final LayoutTrack deck;
         final int from;
         final int to;
+        /** For a turntable, the end of the bridge the rear faces (0 for end A, 1 for end B); -1 for a traverser. */
+        final int rearEnd;
 
-        DeckStep(LayoutTrack deck, int from, int to) {
+        DeckStep(LayoutTrack deck, int from, int to, int rearEnd) {
             this.deck = deck;
             this.from = from;
             this.to = to;
+            this.rearEnd = rearEnd;
+        }
+
+        /**
+         * @return the same step taken the other way
+         */
+        DeckStep reversed() {
+            return new DeckStep(deck, to, from, (rearEnd < 0) ? -1 : 1 - rearEnd);
         }
 
         @Override
@@ -1094,12 +1205,12 @@ final class LayoutEntry extends TrackEntry {
                 return false;
             }
             DeckStep d = (DeckStep) o;
-            return d.deck == deck && d.from == from && d.to == to;
+            return d.deck == deck && d.from == from && d.to == to && d.rearEnd == rearEnd;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(deck, from, to);
+            return Objects.hash(deck, from, to, rearEnd);
         }
     }
 
@@ -1199,8 +1310,7 @@ final class LayoutEntry extends TrackEntry {
                 if (s instanceof SegmentStep) {
                     r.add(new SegmentStep(((SegmentStep) s).segment, 3 - ((SegmentStep) s).end));
                 } else if (s instanceof DeckStep) {
-                    DeckStep d = (DeckStep) s;
-                    r.add(new DeckStep(d.deck, d.to, d.from));
+                    r.add(((DeckStep) s).reversed());
                 } else {
                     NodeStep n = (NodeStep) s;
                     r.add(new NodeStep(n.node, n.to, n.from));

@@ -224,12 +224,16 @@ final class TrackSnapshot {
         @CheckForNull
         final Block block;
         final boolean turnoutControlled;
+        /** How a turntable's bridge turns; null for a traverser. */
+        @CheckForNull
+        final LayoutTurntable.BridgeTurn bridgeTurn;
         final Map<Integer, Track> tracks = new java.util.TreeMap<>();
 
         Deck(LayoutTurntable t) {
             traverser = false;
             block = blockOf(t.getLayoutBlock());
             turnoutControlled = t.isTurnoutControlled();
+            bridgeTurn = t.getBridgeTurn();
             for (LayoutTurntable.RayTrack r : t.getRayTrackList()) {
                 tracks.put(r.getConnectionIndex(), new Track(r.getConnectionIndex(), r.getConnect(), r.getAngle(),
                         r.getTurnout()));
@@ -240,6 +244,7 @@ final class TrackSnapshot {
             traverser = true;
             block = blockOf(t.getLayoutBlock());
             turnoutControlled = t.isTurnoutControlled();
+            bridgeTurn = null;
             for (LayoutTraverser.SlotTrack r : t.getSlotList()) {
                 tracks.put(r.getConnectionIndex(), new Track(r.getConnectionIndex(), r.getConnect(), 0.0,
                         r.getTurnout()));
@@ -402,6 +407,13 @@ final class TrackSnapshot {
     private final Map<Sensor, String> unreported = new HashMap<>();
     private final Map<NamedBean, Integer> states = new ConcurrentHashMap<>();
     private final Map<NamedBean, PropertyChangeListener> listeners = new HashMap<>();
+    /** What to do after a bean's state is written, on the layout thread (Swing thread). */
+    private final Map<NamedBean, List<Runnable>> afterChange = new HashMap<>();
+    /** Where turntables' bridges are kept turned, or null if not kept. */
+    @CheckForNull
+    private BridgeEnds bridgeEnds;
+    /** Set when disposed: its listeners stay until the layout thread removes them, but act no more. */
+    private volatile boolean disposed = false;
 
     private TrackSnapshot() {
     }
@@ -428,7 +440,25 @@ final class TrackSnapshot {
      */
     @InvokeOnAnyThread
     static TrackSnapshot take(List<SimulatedDetectorOutput> outputs, List<SimulatedReporterOutput> reporterOutputs) {
+        return take(outputs, reporterOutputs, null);
+    }
+
+    /**
+     * Take a snapshot, with the Blocks' reporters, keeping turntables'
+     * bridges turned as their ray turnouts change. Runs on the layout thread
+     * (Swing thread), waiting for it if called from another.
+     *
+     * @param outputs         the detector outputs, to choose each sensor's
+     * @param reporterOutputs the reporter outputs, to choose each reporter's
+     * @param bridgeEnds      where the bridges are kept turned, or null for
+     *                        none
+     * @return the snapshot
+     */
+    @InvokeOnAnyThread
+    static TrackSnapshot take(List<SimulatedDetectorOutput> outputs, List<SimulatedReporterOutput> reporterOutputs,
+            @CheckForNull BridgeEnds bridgeEnds) {
         TrackSnapshot s = new TrackSnapshot();
+        s.bridgeEnds = bridgeEnds;
         // waits for the layout thread to finish, so what it wrote is seen here; a failure is thrown
         // here rather than leaving a part-copied snapshot
         try {
@@ -473,6 +503,9 @@ final class TrackSnapshot {
                                 : new Deck((LayoutTraverser) t);
                         decks.put(t, d);
                         d.tracks.values().forEach(x -> watch(x.turnout));
+                        if (!d.traverser) {
+                            keepTurned(t, d);
+                        }
                     }
                 }
             }
@@ -536,9 +569,42 @@ final class TrackSnapshot {
             return;
         }
         states.put(bean, bean.getState());
-        PropertyChangeListener l = e -> states.put(bean, bean.getState());
+        PropertyChangeListener l = e -> {
+            states.put(bean, bean.getState());
+            if (!disposed) {
+                afterChange.getOrDefault(bean, List.of()).forEach(Runnable::run);
+            }
+        };
         listeners.put(bean, l);
         bean.addPropertyChangeListener(l);
+    }
+
+    /**
+     * Keep a turntable's bridge turned to the ray it lines up with, from now
+     * and whenever one of its ray turnouts changes.
+     *
+     * @param t the turntable
+     * @param d its deck, its ray turnouts already watched
+     */
+    @InvokeOnLayoutThread
+    private void keepTurned(LayoutTrack t, Deck d) {
+        BridgeEnds ends = bridgeEnds;
+        LayoutTurntable.BridgeTurn turn = d.bridgeTurn;
+        if (ends == null || turn == null) {
+            return;
+        }
+        Runnable turned = () -> {
+            Deck.Track at = d.tracks.get(LayoutEntry.linedUp(this, d));
+            if (at != null) {
+                ends.linedUp(t, at.angle, turn); // lined up with nothing (moving): the bridge stays as it was
+            }
+        };
+        for (Deck.Track x : d.tracks.values()) {
+            if (x.turnout != null) {
+                afterChange.computeIfAbsent(x.turnout, b -> new ArrayList<>()).add(turned);
+            }
+        }
+        turned.run();
     }
 
     /**
@@ -547,9 +613,13 @@ final class TrackSnapshot {
      */
     @InvokeOnAnyThread
     void dispose() {
+        disposed = true; // a newer snapshot keeps the bridges turned from now on
         Map<NamedBean, PropertyChangeListener> copy = new HashMap<>(listeners);
         listeners.clear();
-        ThreadingUtil.runOnLayoutEventually(() -> copy.forEach(NamedBean::removePropertyChangeListener));
+        ThreadingUtil.runOnLayoutEventually(() -> {
+            copy.forEach(NamedBean::removePropertyChangeListener);
+            afterChange.clear();
+        });
     }
 
     // ---------------------------------------------------------------------
