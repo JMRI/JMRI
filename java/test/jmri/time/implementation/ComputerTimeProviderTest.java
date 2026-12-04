@@ -1,6 +1,7 @@
 package jmri.time.implementation;
 
 import java.time.*;
+import java.time.temporal.ChronoField;
 
 import jmri.time.EventRecorder;
 import jmri.time.TimeProvider;
@@ -36,6 +37,17 @@ public class ComputerTimeProviderTest {
 
         assertTrue(recorder.names.contains(TimeProvider.PROPERTY_CHANGE_SECONDS), "seconds event fired");
         assertTrue(recorder.names.contains(TimeProvider.PROPERTY_CHANGE_MINUTES), "minutes event fired");
+        clock.dispose();
+    }
+
+    @Test
+    public void testHasAllDateAndTimeFields() {
+        ComputerTimeProvider clock = new ComputerTimeProvider("IU3");
+        for (ChronoField field : new ChronoField[]{ChronoField.YEAR, ChronoField.MONTH_OF_YEAR,
+                ChronoField.DAY_OF_MONTH, ChronoField.DAY_OF_WEEK, ChronoField.HOUR_OF_DAY,
+                ChronoField.MINUTE_OF_HOUR, ChronoField.SECOND_OF_MINUTE}) {
+            assertTrue(clock.isSupported(field), field.toString());
+        }
         clock.dispose();
     }
 

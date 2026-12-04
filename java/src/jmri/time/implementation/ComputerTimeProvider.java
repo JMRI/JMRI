@@ -5,7 +5,6 @@ import java.util.TimerTask;
 
 import jmri.time.Rate;
 import jmri.time.rate.IntegerRate;
-import jmri.time.DateProvider;
 import jmri.util.TimerUtil;
 
 /**
@@ -13,7 +12,7 @@ import jmri.util.TimerUtil;
  *
  * @author Daniel Bergqvist (C) 2025
  */
-public class ComputerTimeProvider extends AbstractTimeProvider implements DateProvider {
+public class ComputerTimeProvider extends AbstractTimeProvider {
 
     // System date and time always has the rate 1:1.
     private static final Rate RATE = new IntegerRate(1);
@@ -91,30 +90,6 @@ public class ComputerTimeProvider extends AbstractTimeProvider implements DatePr
     @Override
     public boolean isRunning() {
         return true;    // System date and time is always running.
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public boolean hasWeekday() {
-        return true;
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public boolean hasDayOfMonth() {
-        return true;
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public boolean hasMonth() {
-        return true;
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public boolean hasYear() {
-        return true;
     }
 
     /** {@inheritDoc} */

@@ -14,7 +14,7 @@ import jmri.util.TimerUtil;
  * @author Daniel Bergqvist (C) 2025
  */
 public class InternalTimeProvider extends AbstractTimeProvider
-        implements TimeSetter, DateProvider, RunSetter {
+        implements TimeSetter, RunSetter {
 
     private static final int _100_MILLISECONDS = 100;
 
@@ -186,30 +186,6 @@ public class InternalTimeProvider extends AbstractTimeProvider
         synchronized(_lock) {
             return _isRunning;
         }
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public boolean hasWeekday() {
-        return true;
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public boolean hasDayOfMonth() {
-        return true;
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public boolean hasMonth() {
-        return true;
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public boolean hasYear() {
-        return true;
     }
 
     @Override

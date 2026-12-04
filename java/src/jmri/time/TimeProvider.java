@@ -1,6 +1,7 @@
 package jmri.time;
 
 import java.time.ZonedDateTime;
+import java.time.temporal.ChronoField;
 
 import jmri.InvokeOnGuiThread;
 import jmri.NamedBean;
@@ -66,6 +67,19 @@ public interface TimeProvider extends NamedBean {
      */
     @InvokeOnGuiThread
     boolean isRunning();
+
+    /**
+     * Does this time provider have this field?
+     * For example, a clock that has only hours and minutes returns false
+     * for {@link ChronoField#YEAR} and {@link ChronoField#SECOND_OF_MINUTE}.
+     * The fields to ask about are YEAR, MONTH_OF_YEAR, DAY_OF_MONTH,
+     * DAY_OF_WEEK, HOUR_OF_DAY, MINUTE_OF_HOUR and SECOND_OF_MINUTE.
+     * @param field the field
+     * @return true if the time provider has the field, false otherwise
+     */
+    default boolean isSupported(ChronoField field) {
+        return true;
+    }
 
     /**
      * Can this time provider be the current time provider right now?
