@@ -3,14 +3,17 @@ package jmri.server.json.schema;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.NullNode;
 
+import jmri.InstanceManager;
 import jmri.server.json.JSON;
 import jmri.server.json.JsonException;
 import jmri.server.json.JsonHttpServiceTestBase;
 import jmri.server.json.JsonRequest;
+import jmri.util.JUnitAppender;
 
 import org.junit.jupiter.api.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -53,6 +56,28 @@ public class JsonSchemaHttpServiceTest extends JsonHttpServiceTestBase<JsonSchem
             "Should have thrown exception");
         assertEquals( 400, ex.getCode(), "Exception code is 400");
         assertEquals( "Unknown object type json was requested.", ex.getMessage(), "Error message");
+    }
+
+    /**
+     * Test that the messages the service accepts and sends pass the schemas.
+     *
+     * @throws jmri.server.json.JsonException on unexpected exception
+     */
+    @Test
+    public void testMessagesValidate() throws JsonException {
+        validateData(JSON.SCHEMA, mapper.createObjectNode(), false);
+        JsonNode data = mapper.createObjectNode().put(JSON.NAME, JSON.TYPE).put(JSON.CLIENT, true);
+        validateData(JSON.SCHEMA, data, false);
+        JsonNode result = service.doGet(JSON.SCHEMA, JSON.TYPE, data, new JsonRequest(locale, JSON.V5, JSON.GET, 0));
+        validate(result);
+        assertFalse(result.path(JSON.DATA).path(JSON.SERVER).asBoolean(), "Schema is for client");
+        validateData(JSON.TYPE, mapper.createObjectNode(), false);
+        validate(service.doGet(JSON.TYPE, JSON.JSON, mapper.createObjectNode(),
+                new JsonRequest(locale, JSON.V5, JSON.GET, 0)));
+        assertThrows(JsonException.class, () -> InstanceManager.getDefault(JsonSchemaServiceCache.class)
+                .validateData(JSON.SCHEMA, mapper.createObjectNode().put("bogus", true), false,
+                        new JsonRequest(locale, JSON.V5, JSON.GET, 0)));
+        JUnitAppender.assertWarnMessageStartingWith("JSON Validation Error");
     }
 
     /**

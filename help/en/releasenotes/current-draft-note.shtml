@@ -771,6 +771,10 @@
             <li>JSON server: the JSON schemas for hello, session login and
                 logout, and panel display options now match what the server
                 sends and accepts.</li>
+            <li>JSON server: the JSON schemas for audio icons, LogixNG icons,
+                consists, power, time, schema and type now match what the
+                server sends and accepts. Asking for an audio icon over HTTP
+                no longer fails with an error.</li>
             <li></li>
         </ul>
 

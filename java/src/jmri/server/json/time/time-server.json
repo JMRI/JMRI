@@ -16,7 +16,6 @@
             "type": "integer",
             "description": "The state of the fast clock",
             "enum": [
-                0,
                 2,
                 4
             ]

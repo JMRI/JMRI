@@ -4,21 +4,13 @@
     "type": "object",
     "description": "Schema data object in message from client to JMRI for type \"logixngicon\"",
     "properties": {
-        "name": {
-            "type": "string",
-            "description": "Always the string 'logixngicon'"
-        },
-        "data": {
-            "type": "array",
-            "description": "Data for the logixngicon",
-            "items": {
-                "identity": "integer",
-                "description": "The identity of the 'logixngicon'"
-            }
+        "identity": {
+            "type": "integer",
+            "description": "The identity of the LogixNG icon"
         }
     },
     "additionalProperties": false,
     "required": [
-        "name"
+        "identity"
     ]
 }

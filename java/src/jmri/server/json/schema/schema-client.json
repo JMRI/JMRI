@@ -6,18 +6,16 @@
     "properties": {
         "name": {
             "type": "string",
-            "description": "Name of the type for which schemas are being requested"
+            "description": "Name of the type for which schemas are being requested; \"json\" if not present"
         },
         "server": {
             "type": "boolean",
-            "decription": "True if schema is for message from server, false is schema is for message from client, if not present both will be returned"
+            "description": "True to get the schema for messages from server. False to get the schema for messages from client. If server and client are not present, JMRI sends both schemas."
+        },
+        "client": {
+            "type": "boolean",
+            "description": "True to get the schema for messages from client. False to get the schema for messages from server. If server is also present and true, JMRI sends both schemas. If server is present and false, JMRI ignores client."
         }
     },
-    "oneOf": [
-        {
-            "required": [
-                "name"
-            ]
-        }
-    ]
+    "additionalProperties": false
 }
