@@ -44,6 +44,12 @@
         goes active when the first part of a train that detectors see enters it, and inactive when
         the last of every train has left it.</li>
 
+        <li><span class="since">since 5.19.2</span>A sensor at one point of a Block, such as a
+        stopping sensor, is set active while any part of a train is over that point, once its
+        place is given in the <a href=
+        "../../../package/jmri/jmrit/beantable/SensorAddEdit.shtml#trackposition">Sensor's Position
+        on the Track</a>.</li>
+
         <li>On some systems' simulator connections, such as CAN Simulation and the DCC-EX Simulator,
         they also obey that connection's throttles and set its sensors, reported as that system's
         command station or detectors report them. Each system's help page says whether its

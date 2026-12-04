@@ -121,6 +121,11 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
     /** For each Block, the trains whose front is in a drop-out stretch of it, and in how many. */
     @GuardedBy("this")
     private final Map<Block, Map<TrainState, Integer>> dropping = new HashMap<>();
+    /** The sensors at a point each train is over, and how many trains are over each. */
+    @GuardedBy("this")
+    private final Map<TrainState, Set<TrackSnapshot.SpotSensor>> overSpots = new HashMap<>();
+    @GuardedBy("this")
+    private final Map<Sensor, Integer> spotCount = new HashMap<>();
     @GuardedBy("this")
     private final List<SimulationTruth.DropOut> dropOutRecords = new ArrayList<>();
     /** Random drop-out stretches decided for a train's way through a Block: {from, to} from its start, or none. */
@@ -596,6 +601,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         long when = now();
         apply(events, when);
         endDropOuts(t, when);
+        endSpots(t, when);
         randomStretches.keySet().removeIf(k -> k.get(0) == t);
         if (trains.isEmpty()) {
             for (Block b : new ArrayList<>(faults.phantoms)) {
@@ -606,6 +612,8 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
             dropOutRecords.clear();
             shown.clear();
             taggedIn.clear();
+            overSpots.clear();
+            spotCount.clear();
             unwatchConnections();
             models.use(TrackSnapshot.empty()).dispose();
         } else {
@@ -924,7 +932,10 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         /** For a drop-out: the Block. */
         @CheckForNull
         final Block dropBlock;
-        /** Into the span, or into the drop-out stretch. */
+        /** For a sensor at a point: the sensor. */
+        @CheckForNull
+        final TrackSnapshot.SpotSensor spot;
+        /** Into the span, into the drop-out stretch, or over the point. */
         final boolean enter;
 
         Event(double time, TrainState train, TrainState.Membership membership, boolean enter) {
@@ -932,6 +943,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
             this.train = train;
             this.membership = membership;
             this.dropBlock = null;
+            this.spot = null;
             this.enter = enter;
         }
 
@@ -940,6 +952,16 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
             this.train = train;
             this.membership = null;
             this.dropBlock = dropBlock;
+            this.spot = null;
+            this.enter = enter;
+        }
+
+        Event(double time, TrainState train, TrackSnapshot.SpotSensor spot, boolean enter) {
+            this.time = time;
+            this.train = train;
+            this.membership = null;
+            this.dropBlock = null;
+            this.spot = spot;
             this.enter = enter;
         }
     }
@@ -983,6 +1005,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         for (TrainState t : list) {
             crossings(t, motions.get(t), events);
             dropOutCrossings(t, motions.get(t), events);
+            spotCrossings(t, motions.get(t), events);
         }
         events.sort((a, b) -> a.time != b.time ? Double.compare(a.time, b.time) : Boolean.compare(b.enter, a.enter));
         apply(events, start);
@@ -1137,6 +1160,10 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         for (Event e : events) {
             long when = start + Math.round(e.time * 1e9);
             TrainState.Membership member = e.membership;
+            if (e.spot != null) {
+                spotChanged(e.spot, e.train, e.enter, when);
+                continue;
+            }
             if (member == null) {
                 dropOutChanged(Objects.requireNonNull(e.dropBlock), e.train, e.enter, when);
                 continue;
@@ -1440,6 +1467,128 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
                     }
                 }
             }
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Sensors at a point
+
+    /**
+     * Where a sensor's point lies in a span through its Block, in the
+     * train's positions, or NaN if the span doesn't run from the end it is
+     * measured from or to.
+     */
+    private static double point(TrainState.Span s, TrackSnapshot.SpotSensor spot) {
+        if (spot.from == startSide(s)) {
+            return s.start + spot.mm;
+        }
+        if (spot.from == endSide(s)) {
+            return s.end - spot.mm;
+        }
+        return Double.NaN;
+    }
+
+    /**
+     * The times in a step when any part of a train goes over, or off, each
+     * sensor at a point in a Block it is in or runs into: over while its
+     * front is past the point and its rear short of it.
+     */
+    @GuardedBy("this")
+    private void spotCrossings(TrainState t, Motion m, List<Event> out) {
+        List<TrackSnapshot.SpotSensor> spots = models.snapshot().spotSensors();
+        Set<TrackSnapshot.SpotSensor> was = overSpots.getOrDefault(t, Set.of());
+        if (spots.isEmpty() && was.isEmpty()) {
+            return;
+        }
+        double p0 = m.position(m.startTime());
+        Set<TrackSnapshot.SpotSensor> overAtStart = new HashSet<>();
+        Map<TrackSnapshot.SpotSensor, Double> points = new java.util.LinkedHashMap<>();
+        for (TrainState.Span s : t.spans) {
+            for (TrackSnapshot.SpotSensor spot : spots) {
+                if (spot.block != s.block() || spot.mm > s.length()) {
+                    continue;
+                }
+                double x = point(s, spot);
+                if (Double.isNaN(x) || points.containsKey(spot)) {
+                    continue;
+                }
+                points.put(spot, x);
+                if (p0 > x && p0 - t.length < x) {
+                    overAtStart.add(spot);
+                }
+            }
+        }
+        // bring the record into line with where the train is now: placed, parted, or its plan changed
+        for (TrackSnapshot.SpotSensor spot : was) {
+            if (!overAtStart.contains(spot)) {
+                out.add(new Event(0.0, t, spot, false));
+            }
+        }
+        for (TrackSnapshot.SpotSensor spot : overAtStart) {
+            if (!was.contains(spot)) {
+                out.add(new Event(0.0, t, spot, true));
+            }
+        }
+        for (Map.Entry<TrackSnapshot.SpotSensor, Double> e : points.entrySet()) {
+            double x = e.getValue();
+            List<Motion.Crossing> fronts = m.crossings(0.0, x, true);
+            List<Motion.Crossing> rears = m.crossings(-t.length, x, false);
+            boolean frontPast = p0 > x;
+            boolean rearShort = p0 - t.length < x;
+            boolean over = frontPast && rearShort;
+            int a = 0;
+            int b = 0;
+            while (a < fronts.size() || b < rears.size()) {
+                double time;
+                if (b >= rears.size() || (a < fronts.size() && fronts.get(a).time <= rears.get(b).time)) {
+                    time = fronts.get(a).time;
+                    frontPast = fronts.get(a).inside;
+                    a++;
+                } else {
+                    time = rears.get(b).time;
+                    rearShort = rears.get(b).inside;
+                    b++;
+                }
+                boolean now = frontPast && rearShort;
+                if (now != over) {
+                    out.add(new Event(time, t, e.getKey(), now));
+                    over = now;
+                }
+            }
+        }
+    }
+
+    /** A train goes over a sensor's point, or off it: report the sensor when the first comes or the last goes. */
+    @GuardedBy("this")
+    private void spotChanged(TrackSnapshot.SpotSensor spot, TrainState t, boolean over, long when) {
+        Set<TrackSnapshot.SpotSensor> mine = overSpots.computeIfAbsent(t, x -> new HashSet<>());
+        if (over ? !mine.add(spot) : !mine.remove(spot)) {
+            return; // already so
+        }
+        if (mine.isEmpty()) {
+            overSpots.remove(t);
+        }
+        int before = spotCount.getOrDefault(spot.sensor, 0);
+        int after = before + (over ? 1 : -1);
+        if (after > 0) {
+            spotCount.put(spot.sensor, after);
+        } else {
+            spotCount.remove(spot.sensor);
+        }
+        if ((before == 0) != (after == 0)) {
+            SimulatedDetectorOutput o = spot.output;
+            if (o != null) {
+                int state = after > 0 ? Sensor.ACTIVE : Sensor.INACTIVE;
+                reports.add(() -> o.report(spot.sensor, state, when));
+            }
+        }
+    }
+
+    /** A train removed or replaced: it is over no sensor's point. */
+    @GuardedBy("this")
+    private void endSpots(TrainState t, long when) {
+        for (TrackSnapshot.SpotSensor spot : new ArrayList<>(overSpots.getOrDefault(t, Set.of()))) {
+            spotChanged(spot, t, false, when);
         }
     }
 
