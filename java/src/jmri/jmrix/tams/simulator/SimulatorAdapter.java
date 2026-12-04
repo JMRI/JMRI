@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.PipedInputStream;
 import java.io.PipedOutputStream;
 
+import jmri.jmrix.tams.TamsConstants;
 import jmri.jmrix.tams.TamsMessage;
 import jmri.jmrix.tams.TamsPortController;
 import jmri.jmrix.tams.TamsReply;
@@ -27,7 +28,7 @@ import org.slf4j.LoggerFactory;
 public class SimulatorAdapter extends TamsPortController implements Runnable {
 
     // private control members
-    private Thread sourceThread;
+    private volatile Thread sourceThread;
 
     // streams to share with user class
     private DataOutputStream pout = null; // this is provided to classes who want to write to us
@@ -39,6 +40,82 @@ public class SimulatorAdapter extends TamsPortController implements Runnable {
 
     public SimulatorAdapter() {
         super(new TamsSystemConnectionMemo());
+        addSimulatedTrainsOption();
+    }
+
+    /**
+     * Told of each message the simulated command station receives, as its
+     * bytes, before it is answered; used to drive simulated trains.
+     * <p>
+     * Simulated trains need these messages; the simulator does not depend on
+     * them.
+     *
+     * @since 5.19.2
+     */
+    @FunctionalInterface
+    public interface MessageListener {
+
+        /**
+         * @param message   the bytes received in hexadecimal, separated by
+         *                  spaces, such as "78 4C 20 33 2C 36 35 2C 2C 66 0D"
+         *                  for the text command "xL 3,65,,f"
+         * @param timeNanos when they were received, on the
+         *                  {@link System#nanoTime()} scale
+         */
+        void messageReceived(String message, long timeNanos);
+    }
+
+    private final java.util.List<MessageListener> messageListeners =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /**
+     * @param listener to be told of each message received
+     * @since 5.19.2
+     */
+    public void addMessageListener(MessageListener listener) {
+        messageListeners.add(listener);
+    }
+
+    /**
+     * @param listener to be told no more
+     * @since 5.19.2
+     */
+    public void removeMessageListener(MessageListener listener) {
+        messageListeners.remove(listener);
+    }
+
+    private void tellListeners(TamsMessage m) {
+        if (messageListeners.isEmpty()) {
+            return;
+        }
+        long now = System.nanoTime();
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < m.getNumDataElements(); i++) {
+            text.append(i == 0 ? "" : " ").append(String.format("%02X", m.getElement(i) & 0xFF));
+        }
+        for (MessageListener l : messageListeners) {
+            l.messageReceived(text.toString(), now);
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Also stops the simulated command station's thread.
+     */
+    @Override
+    public void dispose() {
+        Thread t = sourceThread;
+        if (t != null) {
+            t.interrupt();
+            try {
+                t.join(5000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            sourceThread = null;
+        }
+        super.dispose();
     }
 
     @Override
@@ -161,6 +238,7 @@ public class SimulatorAdapter extends TamsPortController implements Runnable {
                 log.debug("Tams Simulator Thread received message: {}", buf );
             }
             if (m != null) {
+                tellListeners(m);
                 //if(m.isReplyExpected()){
                 r = generateReply(m);
                 writeReply(r);
@@ -212,6 +290,9 @@ public class SimulatorAdapter extends TamsPortController implements Runnable {
     // generateReply is the heart of the simulation.  It translates an 
     // incoming TamsMessage into an outgoing TamsReply.
     private TamsReply generateReply(TamsMessage m) {
+        if (m.getNumDataElements() >= 2 && (m.getElement(0) & 0xFF) == TamsConstants.LEADINGX) {
+            return binaryReply(m.getElement(1) & 0xFF);
+        }
         TamsReply reply = new TamsReply();
         int i = 0;
         log.debug("Rec {}", m.toString());
@@ -288,6 +369,49 @@ public class SimulatorAdapter extends TamsPortController implements Runnable {
         }
         reply.setElement(i++, 0x0d);
         reply.setElement(i++, 0x5d);
+        return reply;
+    }
+
+    /** Whether the simulated command station's track power is on. */
+    private volatile boolean powerOn = true;
+
+    /**
+     * The reply to a P50Xb binary command (0x58, then the command byte), as
+     * the command set gives it: binary bytes only, with no text prompt, as
+     * JMRI reads a binary reply by its expected length.
+     * <ul>
+     * <li>XStatus: one byte, 0x08 while the power is on;</li>
+     * <li>XPwrOn and XPwrOff: 0x00 (OK);</li>
+     * <li>XEvtLok: 0x80, no loco events;</li>
+     * <li>XEvtTrn: 0x00, no turnout events;</li>
+     * <li>XEvtSen: 0x00, no sensor events;</li>
+     * <li>anything else: 0x00.</li>
+     * </ul>
+     *
+     * @param command the command byte
+     * @return the reply
+     */
+    private TamsReply binaryReply(int command) {
+        TamsReply reply = new TamsReply();
+        switch (command) {
+            case TamsConstants.XSTATUS:
+                reply.setElement(0, powerOn ? 0x08 : 0x00);
+                break;
+            case TamsConstants.XPWRON:
+                powerOn = true;
+                reply.setElement(0, 0x00);
+                break;
+            case TamsConstants.XPWROFF:
+                powerOn = false;
+                reply.setElement(0, 0x00);
+                break;
+            case TamsConstants.XEVTLOK:
+                reply.setElement(0, TamsConstants.EOM80);
+                break;
+            default:
+                reply.setElement(0, 0x00);
+                break;
+        }
         return reply;
     }
 
