@@ -82,6 +82,28 @@ public interface TimeProvider extends NamedBean {
     }
 
     /**
+     * Can this time provider be the generator?
+     * The generator is the time provider that leads. The consumers follow it.
+     * The default is true. A time provider that can only receive the time
+     * returns false.
+     * @return true if it can be the generator, false otherwise
+     */
+    default boolean canBeGenerator() {
+        return true;
+    }
+
+    /**
+     * Can this time provider be a consumer?
+     * A consumer follows the generator. It gets the time, the rate, and if it
+     * is running or stopped, from the generator.
+     * The default is false. A time provider that can follow returns true.
+     * @return true if it can be a consumer, false otherwise
+     */
+    default boolean canBeConsumer() {
+        return false;
+    }
+
+    /**
      * Can this time provider be the current time provider right now?
      * A time provider that can't, for example one that only follows another
      * time provider or one that hasn't received a valid time yet, is refused

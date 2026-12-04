@@ -182,6 +182,12 @@ public class InternalTimeProvider extends AbstractTimeProvider
 
     /** {@inheritDoc} */
     @Override
+    public boolean canBeConsumer() {
+        return true;
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public boolean isRunning() {
         synchronized(_lock) {
             return _isRunning;

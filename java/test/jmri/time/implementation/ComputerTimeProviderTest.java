@@ -10,6 +10,7 @@ import jmri.util.ThreadingUtil;
 
 import org.junit.jupiter.api.*;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -48,6 +49,14 @@ public class ComputerTimeProviderTest {
                 ChronoField.MINUTE_OF_HOUR, ChronoField.SECOND_OF_MINUTE}) {
             assertTrue(clock.isSupported(field), field.toString());
         }
+        clock.dispose();
+    }
+
+    @Test
+    public void testCanLeadButNotFollow() {
+        ComputerTimeProvider clock = new ComputerTimeProvider("IU3");
+        assertTrue(clock.canBeGenerator(), "can lead");
+        assertFalse(clock.canBeConsumer(), "cannot follow");
         clock.dispose();
     }
 

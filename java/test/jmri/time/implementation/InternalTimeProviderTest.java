@@ -44,6 +44,12 @@ public class InternalTimeProviderTest {
     }
 
     @Test
+    public void testCanLeadAndFollow() {
+        assertTrue(idt.canBeGenerator(), "can lead");
+        assertTrue(idt.canBeConsumer(), "can follow");
+    }
+
+    @Test
     public void testSetTimeInSameMinuteFiresDatetime() {
         idt.setDateTime(ZonedDateTime.of(2026, 1, 15, 10, 5, 0, 0, ZoneOffset.UTC));
         EventRecorder recorder = new EventRecorder();
