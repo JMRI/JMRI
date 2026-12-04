@@ -146,6 +146,10 @@ public class ProgDebugger extends PropertyChangeSupport implements AddressedProg
         _lastWriteCv = CV;
         // save for later retrieval
         mValues.put(CV, val);
+        DebugProgrammerManager o = owner;
+        if (o != null) {
+            o.written(longAddr, address, CV, val);
+        }
 
         // return a notification via the queue to ensure end
         Runnable r = new Runnable() {
@@ -359,6 +363,8 @@ public class ProgDebugger extends PropertyChangeSupport implements AddressedProg
     public Programmer.WriteConfirmMode getWriteConfirmMode(String addr) { return WriteConfirmMode.NotVerified; }
 
     boolean longAddr = true;
+    /** The manager that made this addressed programmer, told of its writes; null for a service mode one. */
+    volatile DebugProgrammerManager owner = null;
 
     @Override
     public boolean getLongAddress() {

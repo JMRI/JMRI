@@ -15,6 +15,7 @@ import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
@@ -169,6 +170,13 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
     private ConnectionConfigManager watchedConnections;
 
     private final SimulatedSpeedSource.CommandListener commandListener = address -> wake();
+    private final SimulatedSpeedSource.CvListener cvListener = this::cvWritten;
+    /**
+     * Set when a CV written on the main changed the address a loco obeys, so
+     * the speed sources are told again; done outside this layout's lock and
+     * outside the source's call, by whichever thread moves the trains next.
+     */
+    private final AtomicBoolean rewatch = new AtomicBoolean(false);
     private final PropertyChangeListener connectionListener = this::connectionsChanged;
 
     /**
@@ -181,6 +189,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         InternalThrottleSpeedSource internal = new InternalThrottleSpeedSource();
         sources.add(internal);
         internal.addCommandListener(commandListener);
+        internal.addCvListener(cvListener);
     }
 
     /**
@@ -245,6 +254,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         synchronized (watching) {
             sources.add(source);
             source.addCommandListener(commandListener);
+            source.addCvListener(cvListener);
             source.watch(respondingAddresses());
         }
     }
@@ -256,6 +266,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
     public void removeSpeedSource(@Nonnull SimulatedSpeedSource source) {
         synchronized (watching) {
             source.removeCommandListener(commandListener);
+            source.removeCvListener(cvListener);
             if (sources.remove(source)) {
                 source.watch(Set.of());
             }
@@ -267,8 +278,8 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
      */
     private synchronized Set<DccLocoAddress> respondingAddresses() {
         Set<DccLocoAddress> set = new HashSet<>();
-        for (VirtualTrain t : trains.keySet()) {
-            for (SimulatedLoco l : t.getLocos()) {
+        for (TrainState t : trains.values()) {
+            for (SimulatedLoco l : t.locos) {
                 set.add(l.getRespondingAddress());
             }
         }
@@ -377,6 +388,39 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
             }
         }
         old.dispose();
+    }
+
+    /**
+     * A CV written on the main, as a speed source saw it: the placed locos
+     * with that address take it. If a loco now obeys another address, the
+     * sources are told again before the trains next move.
+     */
+    private void cvWritten(DccLocoAddress address, int cv, int value) {
+        if (!SimulatedLoco.isModelled(cv)) {
+            return;
+        }
+        synchronized (this) {
+            Set<DccLocoAddress> before = respondingAddresses();
+            boolean taken = false;
+            for (TrainState t : trains.values()) {
+                taken |= t.cvWritten(address, cv, value);
+            }
+            if (!taken) {
+                return;
+            }
+            log.debug("CV{} = {} written to {}", cv, value, address);
+            if (!respondingAddresses().equals(before)) {
+                rewatch.set(true);
+            }
+        }
+        wake();
+    }
+
+    /** Tell the sources again which addresses are obeyed, if a CV write changed them. */
+    private void rewatchIfNeeded() {
+        if (rewatch.getAndSet(false)) {
+            watchAddresses();
+        }
     }
 
     /**
@@ -652,6 +696,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         synchronized (watching) {
             for (SimulatedSpeedSource s : sources) {
                 s.removeCommandListener(commandListener);
+                s.removeCvListener(cvListener);
             }
             sources.clear();
         }
@@ -820,7 +865,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         long earliest = Long.MAX_VALUE;
         for (TrainState t : trains.values()) {
             for (int i = 0; i < t.decoders.length; i++) {
-                SimulatedSpeedSource.Command c = commandFor(t.train.getLocos().get(i).getRespondingAddress());
+                SimulatedSpeedSource.Command c = commandFor(t.locos[i].getRespondingAddress());
                 if (c != null && !c.equals(t.latched[i])) {
                     earliest = Math.min(earliest, Math.max(c.getTimeNanos(), t.placedNanos));
                 }
@@ -849,6 +894,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
                 next = lastTick + STEP_NANOS;
             }
             while (true) {
+                rewatchIfNeeded();
                 synchronized (this) {
                     if (trains.isEmpty()) {
                         thread = null; // in the same lock as the check, so a new placement starts a new thread
@@ -905,6 +951,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         }
         long steps = Math.round(seconds / STEP_SECONDS);
         for (long i = 0; i < steps; i++) {
+            rewatchIfNeeded();
             synchronized (this) {
                 step(manualClock);
                 manualClock += STEP_NANOS;

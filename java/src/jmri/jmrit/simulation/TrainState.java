@@ -90,6 +90,11 @@ final class TrainState {
     final Set<Membership> in = new HashSet<>();
     final DecoderModel[] decoders;
     final SimulatedSpeedSource.Command[] latched;
+    /**
+     * Each loco as its decoder now is: as placed, with any CVs written on the
+     * main since. Changed only under the layout's lock.
+     */
+    final SimulatedLoco[] locos;
     final long placedNanos;
     /** The front position. */
     double position;
@@ -137,8 +142,9 @@ final class TrainState {
         int n = train.getLocos().size();
         decoders = new DecoderModel[n];
         latched = new SimulatedSpeedSource.Command[n];
+        locos = train.getLocos().toArray(new SimulatedLoco[n]);
         for (int i = 0; i < n; i++) {
-            decoders[i] = DecoderModel.of(train.getLocos().get(i), train.isAdjustmentAppliedOutsideConsist());
+            decoders[i] = DecoderModel.of(locos[i], train.isAdjustmentAppliedOutsideConsist());
         }
     }
 
@@ -167,6 +173,7 @@ final class TrainState {
         this.unpowered = from > 0;
         this.decoders = unpowered ? new DecoderModel[0] : whole.decoders;
         this.latched = unpowered ? new SimulatedSpeedSource.Command[0] : whole.latched;
+        this.locos = unpowered ? new SimulatedLoco[0] : whole.locos;
         this.position = whole.position - from;
         this.speed = whole.speed;
         this.spans.addAll(whole.spans);
@@ -210,7 +217,7 @@ final class TrainState {
     Velocity velocity(SimulatedLayout layout, long stepStart, double dt, double[] locoSpeeds) {
         List<Velocity> each = new ArrayList<>();
         for (int i = 0; i < decoders.length; i++) {
-            SimulatedLoco loco = train.getLocos().get(i);
+            SimulatedLoco loco = locos[i];
             DccLocoAddress address = loco.getRespondingAddress();
             SimulatedSpeedSource.Command c = layout.commandFor(address);
             List<DecoderModel.Ramp> ramps = new ArrayList<>();
@@ -282,12 +289,40 @@ final class TrainState {
         return new Velocity(parts);
     }
 
+    /**
+     * A CV written on the main to an address: each loco whose own address it
+     * is takes the new value, as its decoder would. A new CV3, CV4, CV23 or
+     * CV24 changes its momentum from now on, from the setting it has reached;
+     * a new CV19 changes the address it obeys, and its direction in the
+     * consist.
+     *
+     * @param address the address written to
+     * @param cv      the CV number
+     * @param value   the value
+     * @return true if a loco took it
+     */
+    boolean cvWritten(DccLocoAddress address, int cv, int value) {
+        boolean taken = false;
+        for (int i = 0; i < locos.length; i++) {
+            if (locos[i].getAddress().equals(address)) {
+                SimulatedLoco now = locos[i].withCv(cv, value);
+                if (now != locos[i]) {
+                    locos[i] = now;
+                    decoders[i] = DecoderModel.of(now, train.isAdjustmentAppliedOutsideConsist())
+                            .from(decoders[i]);
+                    taken = true;
+                }
+            }
+        }
+        return taken;
+    }
+
     boolean idle(SimulatedLayout layout) {
         if (unpowered) {
             return speed == 0.0;
         }
         for (int i = 0; i < decoders.length; i++) {
-            SimulatedSpeedSource.Command c = layout.commandFor(train.getLocos().get(i).getRespondingAddress());
+            SimulatedSpeedSource.Command c = layout.commandFor(locos[i].getRespondingAddress());
             if (decoders[i].getSetting() != 0.0 || (c != null && c.getSetting() > 0)) {
                 return false;
             }

@@ -17,6 +17,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.concurrent.GuardedBy;
 import javax.annotation.concurrent.Immutable;
 
+import jmri.AddressedProgrammerManager;
 import jmri.DccLocoAddress;
 import jmri.InstanceManager;
 import jmri.InvokeOnAnyThread;
@@ -24,6 +25,7 @@ import jmri.SpeedStepMode;
 import jmri.Throttle;
 import jmri.ThrottleManager;
 import jmri.jmrix.debugthrottle.DebugThrottleManager;
+import jmri.progdebugger.DebugProgrammerManager;
 
 /**
  * Speed commands from the Internal connection's throttles, so that
@@ -59,9 +61,9 @@ import jmri.jmrix.debugthrottle.DebugThrottleManager;
  * Consists: a loco obeys the throttle for the address it responds to, its own
  * address or, when its CV19 (given when the train is built, or read from its
  * roster entry) puts it in a consist, the consist address. A consist JMRI
- * builds while running, through the consist manager, is not followed: on the
- * Internal connection that writes CV19 through ops-mode programming, which
- * the simulator does not see. Functions are ignored.
+ * builds while running is followed too: on the Internal connection JMRI writes
+ * the locos' CV19 through operations mode programming, and those writes are
+ * told to the simulator ({@link #addCvListener}). Functions are ignored.
  *
  * @author Keith Bruce Copyright (C) 2026
  * @since 5.19.1
@@ -88,6 +90,19 @@ public class InternalThrottleSpeedSource implements SimulatedSpeedSource {
     @GuardedBy("this")
     private boolean listeningForManagers;
     private final PropertyChangeListener managerListener = this::managerStored;
+    private final List<CvListener> cvListeners = new CopyOnWriteArrayList<>();
+    /** The Internal connection's programmer managers listened to for writes on the main. */
+    @GuardedBy("this")
+    private final Set<DebugProgrammerManager> programmers = new HashSet<>();
+    @GuardedBy("this")
+    private boolean listeningForProgrammers;
+    private final PropertyChangeListener programmerListener = this::programmerStored;
+    private final DebugProgrammerManager.AddressedWriteListener writeListener = (longAddress, address, cv, value) -> {
+        DccLocoAddress a = new DccLocoAddress(address, longAddress);
+        for (CvListener l : cvListeners) {
+            l.cvWritten(a, cv, value);
+        }
+    };
 
     /**
      * {@inheritDoc}
@@ -141,6 +156,7 @@ public class InternalThrottleSpeedSource implements SimulatedSpeedSource {
         attached.values().removeIf(Map::isEmpty);
         commands.keySet().retainAll(watched);
         settings.keySet().retainAll(watched);
+        hearWrites(!watched.isEmpty());
         if (watched.isEmpty()) {
             if (listeningForManagers) {
                 InstanceManager.removePropertyChangeListener(
@@ -156,6 +172,69 @@ public class InternalThrottleSpeedSource implements SimulatedSpeedSource {
         }
         for (ThrottleManager m : new ArrayList<>(InstanceManager.getList(ThrottleManager.class))) {
             attachAll(m);
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Tells of the CVs written through the Internal connection's addressed
+     * (operations mode) programmers while a train is placed: how JMRI puts a
+     * loco in an advanced consist on that connection, writing its CV19.
+     */
+    @Override
+    @InvokeOnAnyThread
+    public void addCvListener(@Nonnull CvListener listener) {
+        cvListeners.add(listener);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @InvokeOnAnyThread
+    public void removeCvListener(@Nonnull CvListener listener) {
+        cvListeners.remove(listener);
+    }
+
+    /** Start or stop listening to the debug programmer managers for writes on the main. */
+    @GuardedBy("this")
+    private void hearWrites(boolean hear) {
+        String list = InstanceManager.getListPropertyName(AddressedProgrammerManager.class);
+        if (!hear) {
+            if (listeningForProgrammers) {
+                InstanceManager.removePropertyChangeListener(list, programmerListener);
+                listeningForProgrammers = false;
+            }
+            for (DebugProgrammerManager m : programmers) {
+                m.removeAddressedWriteListener(writeListener);
+            }
+            programmers.clear();
+            return;
+        }
+        if (!listeningForProgrammers) {
+            InstanceManager.addPropertyChangeListener(list, programmerListener);
+            listeningForProgrammers = true;
+        }
+        for (AddressedProgrammerManager m : new ArrayList<>(InstanceManager.getList(AddressedProgrammerManager.class))) {
+            hearWritesOf(m);
+        }
+    }
+
+    @GuardedBy("this")
+    private void hearWritesOf(AddressedProgrammerManager m) {
+        if (m instanceof DebugProgrammerManager && programmers.add((DebugProgrammerManager) m)) {
+            ((DebugProgrammerManager) m).addAddressedWriteListener(writeListener);
+        }
+    }
+
+    private void programmerStored(PropertyChangeEvent e) {
+        if (e.getNewValue() instanceof AddressedProgrammerManager) {
+            synchronized (this) {
+                if (listeningForProgrammers) {
+                    hearWritesOf((AddressedProgrammerManager) e.getNewValue());
+                }
+            }
         }
     }
 

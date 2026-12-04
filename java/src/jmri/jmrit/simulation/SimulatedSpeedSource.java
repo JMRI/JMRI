@@ -65,6 +65,50 @@ public interface SimulatedSpeedSource {
     }
 
     /**
+     * Ask to be told of CVs written on the main (operations mode) to a loco
+     * address, such as the CV19 JMRI writes to put a loco in an advanced
+     * consist. Only a source that sees such writes tells of them; the default
+     * does nothing.
+     *
+     * @param listener the listener
+     * @since 5.19.2
+     */
+    @InvokeOnAnyThread
+    default void addCvListener(@Nonnull CvListener listener) {
+        // this source does not see CV writes
+    }
+
+    /**
+     * Stop telling a listener of CV writes.
+     *
+     * @param listener the listener
+     * @since 5.19.2
+     */
+    @InvokeOnAnyThread
+    default void removeCvListener(@Nonnull CvListener listener) {
+        // this source does not see CV writes
+    }
+
+    /**
+     * Told of a CV written on the main to a loco address. Called on whatever
+     * thread the source receives it on, never with the source's own lock
+     * held; keep it short.
+     *
+     * @since 5.19.2
+     */
+    @FunctionalInterface
+    interface CvListener {
+
+        /**
+         * @param address the loco address the write was sent to
+         * @param cv      the CV number, 1 to 1024
+         * @param value   the value written, 0 to 255
+         */
+        @InvokeOnAnyThread
+        void cvWritten(@Nonnull DccLocoAddress address, int cv, int value);
+    }
+
+    /**
      * Told when the command for an address changes. Called on whatever thread
      * the source receives commands on; keep it short.
      */

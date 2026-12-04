@@ -489,6 +489,85 @@ public class SimulatedLayoutTest {
         JUnitAppender.assertWarnMessage("The locos of train \"Consist\" differ in speed by more than 10%; it moves at the slowest one's speed.");
     }
 
+    private void writeCv(int address, int cv, int value) {
+        throttle.writeCv(new DccLocoAddress(address, false), cv, value);
+    }
+
+    @Test
+    public void testConsistJoinedAndLeftWhileRunning() {
+        Block[] b = line();
+        VirtualTrain t = train("T", 3, 100, Detection.entireTrain());
+        layout.place(t, b[1], b[0], 300.0);
+        writeCv(3, 19, 10); // as JMRI does to put the loco in consist 10
+        speed(3, 100, true);
+        layout.runFor(1.0);
+        assertEquals(300.0, truthOf(t).getFrontPositionMm(), 1e-9, "in the consist, the loco ignores its own address");
+        speed(10, 50, true);
+        layout.runFor(1.0);
+        assertEquals(350.0, truthOf(t).getFrontPositionMm(), 1e-6, "it obeys the consist address");
+        writeCv(3, 19, 0); // out of the consist
+        speed(10, 126, true);
+        layout.runFor(1.0);
+        assertEquals(450.0, truthOf(t).getFrontPositionMm(), 1e-6,
+                "out of the consist it ignores the consist address, keeping its own address's speed");
+    }
+
+    @Test
+    public void testConsistDirectionWrittenWhileRunning() {
+        Block[] b = line();
+        VirtualTrain t = train("T", 3, 100, Detection.entireTrain());
+        layout.place(t, b[1], b[0], 300.0);
+        writeCv(3, 19, 10 | 0x80); // in consist 10, reversed
+        speed(10, 50, true);
+        layout.runFor(1.0);
+        assertEquals(250.0, truthOf(t).getFrontPositionMm(), 1e-6, "CV19 bit 7 reverses the loco");
+    }
+
+    @Test
+    public void testWriteToAnotherAddressIgnored() {
+        Block[] b = line();
+        VirtualTrain t = train("T", 3, 100, Detection.entireTrain());
+        layout.place(t, b[1], b[0], 300.0);
+        writeCv(4, 19, 10);
+        writeCv(3, 29, 10); // a CV the simulated decoder does not model
+        speed(3, 50, true);
+        layout.runFor(1.0);
+        assertEquals(350.0, truthOf(t).getFrontPositionMm(), 1e-6);
+    }
+
+    @Test
+    public void testMomentumWrittenWhileRunning() {
+        // CV3 = 10 written before the start: 8.0 s to cover 450 mm at full 126 mm/s, as with CV3 = 10 placed
+        Block[] b = line();
+        VirtualTrain t = train("T", 3, 100, Detection.entireTrain());
+        layout.place(t, b[1], b[0], 0.0);
+        writeCv(3, 3, 10);
+        t0 = layout.now();
+        speed(3, 126, true);
+        layout.runFor(9.0);
+        assertEquals(8.0, when(b[2], Sensor.ACTIVE, 0), TIME_MARGIN);
+    }
+
+    @Test
+    public void testSourcesToldTheConsistAddressWritten() {
+        Block[] b = line();
+        List<java.util.Set<DccLocoAddress>> told = new ArrayList<>();
+        SimulatedSpeedSource watching = new InMemorySpeedSource() {
+            @Override
+            public void watch(java.util.Set<DccLocoAddress> addresses) {
+                told.add(addresses);
+            }
+        };
+        layout.addSpeedSource(watching);
+        layout.place(train("T", 3, 100, Detection.entireTrain()), b[1], b[0], 200.0);
+        writeCv(3, 23, 5); // no change of address: not told again
+        layout.runFor(0.1);
+        writeCv(3, 19, 10);
+        layout.runFor(0.1);
+        assertEquals(List.of(java.util.Set.of(), java.util.Set.of(new DccLocoAddress(3, false)),
+                java.util.Set.of(new DccLocoAddress(10, false))), told);
+    }
+
     @Test
     public void testConsistMomentumAdjustment() {
         // CV3 = 5 plus CV23 = 5 in a consist: 10, so 8.0 s to cover 450 mm at full 126 mm/s
