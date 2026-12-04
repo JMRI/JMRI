@@ -199,9 +199,18 @@ public final class OlcbTurnout extends jmri.implementation.AbstractTurnout {
     /**
      * {@inheritDoc}
      * Sends an OpenLCB command
+     * <p>
+     * The OpenLCB library's values are set only on the layout thread (Swing
+     * thread), which handles every message for them; a set made on another
+     * thread could be lost, or overtaken by the echo of an earlier one. So a
+     * set from another thread is made on the layout thread, and waits for it.
      */
     @Override
     protected void forwardCommandChangeToLayout(int s) {
+        if (!jmri.util.ThreadingUtil.isLayoutThread()) {
+            jmri.util.ThreadingUtil.runOnLayout(() -> forwardCommandChangeToLayout(s));
+            return;
+        }
         if (s == Turnout.THROWN) {
             turnoutListener.setFromOwnerWithForceNotify(true ^ getInverted());
             if (_activeFeedbackType == MONITORING) {
