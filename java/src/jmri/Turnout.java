@@ -210,6 +210,18 @@ public interface Turnout extends DigitalIO, VariableControlSpanBean {
     String PROPERTY_LOCK_HOLDERS = "lockHolders";
 
     /**
+     * The holder of a lock set by hand in the Turnout Table, and of a lock
+     * loaded from a panel file. See {@link #setLocked(Object, int, boolean)}.
+     * @since 5.19.2
+     */
+    Object TABLE_LOCK_HOLDER = new Object() {
+        @Override
+        public String toString() {
+            return Bundle.getMessage("LockHolderTurnoutTable");
+        }
+    };
+
+    /**
      * String constant for Property Change to set Decoder Name.
      */
     String PROPERTY_DECODER_NAME = "decoderNameChange";
@@ -539,7 +551,9 @@ public interface Turnout extends DigitalIO, VariableControlSpanBean {
      * else the position it is known to be in, against commands sent through
      * JMRI, on every system, as {@link #lock(Object, int)} does. All callers
      * of this method share one holder, so unlocking with it releases what any
-     * of them locked; locks of other holders are not released.
+     * of them locked; locks of other holders are not released. A feature that
+     * locks turnouts uses {@link #setLocked(Object, int, boolean)} with a
+     * holder of its own instead.
      *
      * @param turnoutLockout the type of lock
      * @param locked         true if turnout is locked using specified lock
@@ -600,6 +614,52 @@ public interface Turnout extends DigitalIO, VariableControlSpanBean {
     }
 
     /**
+     * Release every lock on the turnout: each holder's lock and the cab and
+     * push button lockouts they asked for. This is for a user overriding a
+     * lock that the feature holding it hasn't released; the holders aren't
+     * told, and a holder locking the turnout again locks it as before.
+     * <p>
+     * On change, fires Property Change {@link #PROPERTY_LOCK_HOLDERS} and
+     * {@link #PROPERTY_LOCKED}.
+     *
+     * @since 5.19.2
+     */
+    @InvokeOnLayoutThread
+    default void unlockAll() {
+        for (Object holder : getLockHolders()) {
+            unlock(holder);
+        }
+        setLocked(CABLOCKOUT + PUSHBUTTONLOCKOUT, false);
+    }
+
+    /**
+     * Lock or unlock the turnout for a holder, as
+     * {@link #setLocked(int, boolean)} does for the one holder its callers
+     * share. Locking locks the turnout for the holder, as
+     * {@link #lock(Object, int)} does, in the position it is commanded to, or
+     * else the position it is known to be in, and asks for the cab and push
+     * button lockouts named, where the hardware supports them. A lockout
+     * stays on while any holder asks for it. Unlocking releases this holder's
+     * lock and its lockouts only, so a feature unlocking a turnout no longer
+     * unlocks what another feature locked.
+     * <p>
+     * On change, fires Property Change {@link #PROPERTY_LOCKED}, and
+     * {@link #PROPERTY_LOCK_HOLDERS} on a change of holders.
+     *
+     * @param holder         the holder, for example a Route or a Signal Mast
+     *                       Logic; see {@link #lock(Object, int)}
+     * @param turnoutLockout the hardware lockouts to ask for:
+     *                       {@link #CABLOCKOUT}, {@link #PUSHBUTTONLOCKOUT},
+     *                       both, or neither
+     * @param locked         true to lock, false to unlock
+     * @since 5.19.2
+     */
+    @InvokeOnLayoutThread
+    default void setLocked(@Nonnull Object holder, int turnoutLockout, boolean locked) {
+        setLocked(turnoutLockout, locked);
+    }
+
+    /**
      * Get the holders of the turnout's lock, in the order they locked it.
      *
      * @return the holders; empty if the turnout isn't locked
@@ -608,6 +668,19 @@ public interface Turnout extends DigitalIO, VariableControlSpanBean {
     @Nonnull
     default Set<Object> getLockHolders() {
         return Set.of();
+    }
+
+    /**
+     * Determine whether a holder holds the turnout's lock: a lock of
+     * {@link #lock(Object, int)}, or a cab or push button lockout it asked
+     * for with {@link #setLocked(Object, int, boolean)} that is on.
+     *
+     * @param holder the holder
+     * @return true if the holder holds it
+     * @since 5.19.2
+     */
+    default boolean isLockedBy(@Nonnull Object holder) {
+        return getLockHolders().contains(holder);
     }
 
     /**
