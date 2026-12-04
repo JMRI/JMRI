@@ -5,10 +5,12 @@ import java.time.LocalTime;
 
 /**
  * Set the time of the time provider.
+ * <p>
+ * It extends {@link TimeProvider}, so code that has a TimeSetter does not cast.
  *
  * @author Daniel Bergqvist (C) 2025
  */
-public interface TimeSetter {
+public interface TimeSetter extends TimeProvider {
 
     /**
      * Set the time of the time provider.

@@ -2,10 +2,12 @@ package jmri.time;
 
 /**
  * Start/stop the time provider.
+ * <p>
+ * It extends {@link TimeProvider}, so code that has a RunSetter does not cast.
  *
  * @author Daniel Bergqvist (C) 2025
  */
-public interface RunSetter {
+public interface RunSetter extends TimeProvider {
 
     /**
      * Start the the time provider.
