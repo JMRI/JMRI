@@ -10,16 +10,16 @@ package jmri.time;
 public interface RunSetter extends TimeProvider {
 
     /**
-     * Start the the time provider.
-     * @throws UnsupportedOperationException if the clock couldn't be started
+     * Start the time provider.
+     * @throws IllegalStateException if canSetRun() returns false
      */
-    void start() throws UnsupportedOperationException;
+    void start() throws IllegalStateException;
 
     /**
-     * Stop the the time provider.
-     * @throws UnsupportedOperationException if the clock couldn't be stopped
+     * Stop the time provider.
+     * @throws IllegalStateException if canSetRun() returns false
      */
-    void stop() throws UnsupportedOperationException;
+    void stop() throws IllegalStateException;
 
     /**
      * Can this time provider be started and stopped?

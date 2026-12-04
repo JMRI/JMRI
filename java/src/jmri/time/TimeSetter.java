@@ -15,16 +15,16 @@ public interface TimeSetter extends TimeProvider {
     /**
      * Set the time of the time provider.
      * @param time the time
-     * @throws UnsupportedOperationException if the time couldn't be set
+     * @throws IllegalStateException if canSetTime() returns false
      */
-    void setTime(LocalTime time) throws UnsupportedOperationException;
+    void setTime(LocalTime time) throws IllegalStateException;
 
     /**
      * Set the time of the time provider.
      * @param time the time
-     * @throws UnsupportedOperationException if the date and time couldn't be set
+     * @throws IllegalStateException if canSetTime() returns false
      */
-    void setDateTime(ZonedDateTime time) throws UnsupportedOperationException;
+    void setDateTime(ZonedDateTime time) throws IllegalStateException;
 
     /**
      * Can the time be set?

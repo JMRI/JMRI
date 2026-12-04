@@ -22,23 +22,23 @@ public class ChangeableOnceDecimalRate extends OnceDecimalRate
 
     /** {@inheritDoc} */
     @Override
-    public void setRate(double rate) throws UnsupportedOperationException {
+    public void setRate(double rate) throws IllegalStateException {
         // a rate on its own has no event to fire
         setRateInternal(rate);
     }
 
     /** {@inheritDoc} */
     @Override
-    public void setRateInternal(double rate) throws UnsupportedOperationException {
+    public void setRateInternal(double rate) throws IllegalStateException {
         this._rateTimesTen = (int) Math.round(rate * 10);
     }
 
     /**
      * Set the rate of the clock.
      * @param rateTimesTen the rate times ten. If this number is 23, the rate is 2.3
-     * @throws UnsupportedOperationException if the rate couldn't be set
+     * @throws IllegalStateException if canSetRate() returns false
      */
-    public void setRate(int rateTimesTen) throws UnsupportedOperationException {
+    public void setRate(int rateTimesTen) throws IllegalStateException {
         this._rateTimesTen = rateTimesTen;
     }
 

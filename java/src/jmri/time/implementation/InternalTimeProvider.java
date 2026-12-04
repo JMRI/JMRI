@@ -213,7 +213,7 @@ public class InternalTimeProvider extends AbstractTimeProvider
     }
 
     @Override
-    public void start() throws UnsupportedOperationException {
+    public void start() throws IllegalStateException {
         boolean oldRunning;
         synchronized(_lock) {
             oldRunning = _isRunning;
@@ -234,7 +234,7 @@ public class InternalTimeProvider extends AbstractTimeProvider
     }
 
     @Override
-    public void stop() throws UnsupportedOperationException {
+    public void stop() throws IllegalStateException {
         boolean oldRunning;
         synchronized(_lock) {
             oldRunning = _isRunning;
@@ -252,7 +252,7 @@ public class InternalTimeProvider extends AbstractTimeProvider
     }
 
     @Override
-    public void setTime(LocalTime time) throws UnsupportedOperationException {
+    public void setTime(LocalTime time) throws IllegalStateException {
         ZonedDateTime oldTime;
         synchronized(_lock) {
             oldTime = this._time;
@@ -264,7 +264,7 @@ public class InternalTimeProvider extends AbstractTimeProvider
     }
 
     @Override
-    public void setDateTime(ZonedDateTime time) throws UnsupportedOperationException {
+    public void setDateTime(ZonedDateTime time) throws IllegalStateException {
         ZonedDateTime oldTime;
         synchronized(_lock) {
             oldTime = this._time;
