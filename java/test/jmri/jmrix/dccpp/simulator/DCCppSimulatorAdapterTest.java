@@ -86,6 +86,20 @@ public class DCCppSimulatorAdapterTest {
         Assertions.assertFalse(r2.getAutomationDescString().isEmpty(), "description should not be empty");
     }
 
+    @Test
+    public void testHeartbeatRestartsAndStopsOnDispose() {
+        a.keepAliveTimer();
+        Assertions.assertTrue(a.isKeepAliveRunning());
+        // the simulator's thread started again: a new heartbeat, not the cancelled one scheduled again
+        a.keepAliveTimer();
+        Assertions.assertTrue(a.isKeepAliveRunning());
+        a.dispose();
+        Assertions.assertFalse(a.isKeepAliveRunning());
+        // the thread reaching its heartbeat after the connection was closed, as a test's tear down can make it
+        a.keepAliveTimer();
+        Assertions.assertFalse(a.isKeepAliveRunning(), "no heartbeat once disposed");
+    }
+
     // setup and teardown
     @BeforeEach
     public void setUp() {
