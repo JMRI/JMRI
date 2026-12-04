@@ -4,10 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -329,7 +331,7 @@ public class LayoutEditorBlockRepaintTest {
         String what = "panel '" + le.getLayoutName() + "' turnout '" + t.getDisplayName() + "' zoom " + zoom;
         assertNothingChangedOutside(area, before, whole, what + ": the move");
         assertNothingChangedOutside(area, before, part, what + ": redrawing the area");
-        assertSameInside(area, whole, part, what);
+        assertSameInside(le, area, before, whole, part, what);
         return !samePicture(before, whole);
     }
 
@@ -406,7 +408,7 @@ public class LayoutEditorBlockRepaintTest {
         String what = "panel '" + le.getLayoutName() + "' block '" + lb.getDisplayName() + "' zoom " + zoom;
         assertNothingChangedOutside(area, before, whole, what + ": the change");
         assertNothingChangedOutside(area, before, part, what + ": redrawing the area");
-        assertSameInside(area, whole, part, what);
+        assertSameInside(le, area, before, whole, part, what);
         boolean changed = !samePicture(before, whole);
 
         ThreadingUtil.runOnGUI(() -> {
@@ -507,27 +509,64 @@ public class LayoutEditorBlockRepaintTest {
     /**
      * Inside the area, redrawing only the area gives the same picture as
      * redrawing the whole panel, to within {@link #CURVE_LEVELS} in each
-     * colour.
+     * colour. When they differ, the message also says where the first pixel
+     * is in the area, whether a second whole redraw gives the same picture as
+     * the first (if not, the panel changed by itself between the redraws),
+     * and whether a second redraw of the area still differs from it.
      */
-    private static void assertSameInside(Rectangle area, BufferedImage whole, BufferedImage part, String what) {
+    private static void assertSameInside(LayoutEditor le, Rectangle area, BufferedImage before,
+            BufferedImage whole, BufferedImage part, String what) {
         if (area == null) {
             return;
         }
+        Point first = firstDifferenceInside(area, whole, part);
+        if (first == null) {
+            return;
+        }
+        int differing = differencesInside(area, whole, part);
+        BufferedImage wholeAgain = draw(le, null, null);
+        BufferedImage partAgain = draw(le, area, before);
+        int wholeRedrawsDiffer = 0;
+        for (int y = 0; y < whole.getHeight(); y++) {
+            for (int x = 0; x < whole.getWidth(); x++) {
+                if (whole.getRGB(x, y) != wholeAgain.getRGB(x, y)) {
+                    wholeRedrawsDiffer++;
+                }
+            }
+        }
+        int stillDiffering = differencesInside(area, wholeAgain, partAgain);
+        fail(what + ": pixels in the area that differ from a whole redraw: " + differing + ", the first at ("
+                + first.x + ", " + first.y + ") " + Integer.toHexString(whole.getRGB(first.x, first.y) & 0xffffff)
+                + " not " + Integer.toHexString(part.getRGB(first.x, first.y) & 0xffffff)
+                + "; area " + area.x + "," + area.y + " " + area.width + "x" + area.height
+                + ", the pixel " + (first.x - area.x) + " in from its left, " + (area.x + area.width - 1 - first.x)
+                + " from its right, " + (first.y - area.y) + " from its top, "
+                + (area.y + area.height - 1 - first.y) + " from its bottom"
+                + "; a second whole redraw differs from the first at " + wholeRedrawsDiffer + " pixels"
+                + "; drawn again, " + stillDiffering + " pixels in the area differ");
+    }
+
+    private static Point firstDifferenceInside(Rectangle area, BufferedImage a, BufferedImage b) {
+        for (int y = Math.max(0, area.y); y < Math.min(a.getHeight(), area.y + area.height); y++) {
+            for (int x = Math.max(0, area.x); x < Math.min(a.getWidth(), area.x + area.width); x++) {
+                if (channelDifference(a.getRGB(x, y), b.getRGB(x, y)) > CURVE_LEVELS) {
+                    return new Point(x, y);
+                }
+            }
+        }
+        return null;
+    }
+
+    private static int differencesInside(Rectangle area, BufferedImage a, BufferedImage b) {
         int differing = 0;
-        String first = null;
-        for (int y = Math.max(0, area.y); y < Math.min(whole.getHeight(), area.y + area.height); y++) {
-            for (int x = Math.max(0, area.x); x < Math.min(whole.getWidth(), area.x + area.width); x++) {
-                int a = whole.getRGB(x, y);
-                int b = part.getRGB(x, y);
-                if (channelDifference(a, b) > CURVE_LEVELS) {
-                    if (first == null) {
-                        first = "(" + x + ", " + y + ") " + Integer.toHexString(a & 0xffffff) + " not " + Integer.toHexString(b & 0xffffff);
-                    }
+        for (int y = Math.max(0, area.y); y < Math.min(a.getHeight(), area.y + area.height); y++) {
+            for (int x = Math.max(0, area.x); x < Math.min(a.getWidth(), area.x + area.width); x++) {
+                if (channelDifference(a.getRGB(x, y), b.getRGB(x, y)) > CURVE_LEVELS) {
                     differing++;
                 }
             }
         }
-        assertEquals(0, differing, what + ": pixels in the area that differ from a whole redraw, the first at " + first);
+        return differing;
     }
 
     /**
