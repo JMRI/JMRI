@@ -299,6 +299,8 @@ public class SectionTableAction extends AbstractTableAction<Section> {
     NamedBeanComboBox<Sensor> forwardStopSensorBox;
     NamedBeanComboBox<Sensor> reverseStopSensorBox;
     JTextField forwardStopPointField;
+    // train types the Section is not for, by type
+    final java.util.Map<Integer, javax.swing.JCheckBox> notForTypeBoxes = new java.util.LinkedHashMap<>();
     JTextField reverseStopPointField;
     JComboBox<SectionStopPoint.Units> stopPointUnitsBox;
     private SectionStopPoint.Units stopPointUnits = SectionStopPoint.Units.MM;
@@ -551,6 +553,18 @@ public class SectionTableAction extends AbstractTableAction<Section> {
             reverseStopPointField.setToolTipText(rbx.getString("ReverseStopPointHint"));
             p42.add(stopPointUnitsBox);
             addFrame.getContentPane().add(p42);
+            // set up for train types the Section is not for
+            JPanel p43 = new JPanel();
+            p43.setLayout(new FlowLayout());
+            p43.add(new JLabel(rbx.getString("NotForTrainTypes")));
+            for (int type : jmri.jmrit.dispatcher.SectionTrainTypes.getTypes()) {
+                javax.swing.JCheckBox box = new javax.swing.JCheckBox(
+                        jmri.jmrit.dispatcher.SectionTrainTypes.getName(type));
+                box.setToolTipText(rbx.getString("NotForTrainTypesHint"));
+                notForTypeBoxes.put(type, box);
+                p43.add(box);
+            }
+            addFrame.getContentPane().add(p43);
             addFrame.getContentPane().add(new JSeparator());
             // set up bottom row of buttons
             JButton cancel = new JButton(Bundle.getMessage("ButtonCancel"));
@@ -640,6 +654,8 @@ public class SectionTableAction extends AbstractTableAction<Section> {
         reverseStopSensorBox.setSelectedItem(curSection.getReverseStoppingSensor());
         showStopPoints(SectionStopPoint.getUnits(curSection), curSection.getStopPointMm(Section.FORWARD),
                 curSection.getStopPointMm(Section.REVERSE));
+        java.util.Set<Integer> notFor = jmri.jmrit.dispatcher.SectionTrainTypes.getNotFor(curSection);
+        notForTypeBoxes.forEach((type, box) -> box.setSelected(notFor.contains(type)));
         List<EntryPoint> list = curSection.getForwardEntryPointList();
         if (list.size() > 0) {
             for (int j = 0; j < list.size(); j++) {
@@ -662,6 +678,7 @@ public class SectionTableAction extends AbstractTableAction<Section> {
         forwardStopSensorBox.setSelectedItem(null);
         reverseStopSensorBox.setSelectedItem(null);
         showStopPoints(SectionStopPoint.defaultUnits(), 0.0f, 0.0f);
+        notForTypeBoxes.values().forEach(box -> box.setSelected(false));
         generationStateLabel.setText("");
     }
 
@@ -886,6 +903,13 @@ public class SectionTableAction extends AbstractTableAction<Section> {
         curSection.setStopPointMm(Section.FORWARD, fStopPointMm);
         curSection.setStopPointMm(Section.REVERSE, rStopPointMm);
         SectionStopPoint.setUnits(curSection, stopPointUnits);
+        java.util.Set<Integer> notFor = new java.util.LinkedHashSet<>();
+        notForTypeBoxes.forEach((type, box) -> {
+            if (box.isSelected()) {
+                notFor.add(type);
+            }
+        });
+        jmri.jmrit.dispatcher.SectionTrainTypes.setNotFor(curSection, notFor);
         for (int j = 0; j < entryPointList.size(); j++) {
             EntryPoint ep = entryPointList.get(j);
             if (ep.isForwardType()) {
