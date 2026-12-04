@@ -24,6 +24,7 @@ public class InMemorySpeedSource implements SimulatedSpeedSource {
 
     private final Map<DccLocoAddress, Command> commands = new ConcurrentHashMap<>();
     private final List<CommandListener> listeners = new CopyOnWriteArrayList<>();
+    private final List<CvListener> cvListeners = new CopyOnWriteArrayList<>();
 
     /**
      * {@inheritDoc}
@@ -102,5 +103,36 @@ public class InMemorySpeedSource implements SimulatedSpeedSource {
     @InvokeOnAnyThread
     public void removeCommandListener(@Nonnull CommandListener listener) {
         listeners.remove(listener);
+    }
+
+    /**
+     * Write a CV on the main to an address, as a command station would.
+     * @param address the loco address
+     * @param cv      the CV number
+     * @param value   the value
+     */
+    @InvokeOnAnyThread
+    public void writeCv(@Nonnull DccLocoAddress address, int cv, int value) {
+        for (CvListener l : cvListeners) {
+            l.cvWritten(address, cv, value);
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @InvokeOnAnyThread
+    public void addCvListener(@Nonnull CvListener listener) {
+        cvListeners.add(listener);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @InvokeOnAnyThread
+    public void removeCvListener(@Nonnull CvListener listener) {
+        cvListeners.remove(listener);
     }
 }
