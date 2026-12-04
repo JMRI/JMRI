@@ -19,15 +19,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class TimeInterfacesFitTest {
 
-    private static final ChronoField[] DATE_FIELDS = {ChronoField.YEAR, ChronoField.MONTH_OF_YEAR,
-            ChronoField.DAY_OF_MONTH, ChronoField.DAY_OF_WEEK, ChronoField.SECOND_OF_MINUTE};
+    private static final ChronoField[] FIELDS_MRC_DOES_NOT_HAVE = {ChronoField.YEAR,
+            ChronoField.MONTH_OF_YEAR, ChronoField.DAY_OF_MONTH, ChronoField.DAY_OF_WEEK,
+            ChronoField.SECOND_OF_MINUTE};
+
+    private static final ChronoField[] ALL_FIELDS = {ChronoField.YEAR, ChronoField.MONTH_OF_YEAR,
+            ChronoField.DAY_OF_MONTH, ChronoField.DAY_OF_WEEK, ChronoField.HOUR_OF_DAY,
+            ChronoField.MINUTE_OF_HOUR, ChronoField.SECOND_OF_MINUTE};
 
     @Test
     public void testHoursAndMinutesClockTellsWhatItHas() {
         TimeSetter clock = new MrcLikeTimeProvider("IUMRC");
         assertTrue(clock.isSupported(ChronoField.HOUR_OF_DAY), "hours");
         assertTrue(clock.isSupported(ChronoField.MINUTE_OF_HOUR), "minutes");
-        for (ChronoField field : DATE_FIELDS) {
+        for (ChronoField field : FIELDS_MRC_DOES_NOT_HAVE) {
             assertFalse(clock.isSupported(field), field.toString());
             assertFalse(clock.isSettable(field), field.toString());
         }
@@ -61,7 +66,7 @@ public class TimeInterfacesFitTest {
     @Test
     public void testFullDateClockHasAllFields() {
         TimeSetter clock = new LccLikeTimeProvider("IULCC");
-        for (ChronoField field : DATE_FIELDS) {
+        for (ChronoField field : ALL_FIELDS) {
             assertTrue(clock.isSupported(field), field.toString());
             assertTrue(clock.isSettable(field), field.toString());
         }
@@ -84,6 +89,16 @@ public class TimeInterfacesFitTest {
         lcc.receive();
         assertEquals(newTime, clock.getTime(), "changed after the reply");
         assertTrue(recorder.names.contains(TimeProvider.PROPERTY_CHANGE_DATETIME), "event after the reply");
+    }
+
+    @Test
+    public void testFullDateClockKeepsTheDateOfAnEarlierSet() {
+        LccLikeTimeProvider lcc = new LccLikeTimeProvider("IULCC");
+        TimeSetter clock = lcc;
+        clock.setDateTime(ZonedDateTime.of(2026, 12, 4, 10, 0, 0, 0, ZoneOffset.UTC));
+        clock.setTime(LocalTime.of(11, 0));
+        lcc.receive();
+        assertEquals(ZonedDateTime.of(2026, 12, 4, 11, 0, 0, 0, ZoneOffset.UTC), clock.getTime());
     }
 
     @Test

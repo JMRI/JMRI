@@ -43,6 +43,7 @@ public interface TimeSetter extends TimeProvider {
     /**
      * Can the time provider set this field?
      * A window can use it to show only the fields that the user can set.
+     * It does not check {@link #canSetTime()}.
      * The default is the same as {@link #isSupported(ChronoField)}.
      * @param field the field
      * @return true if the time provider can set the field, false otherwise

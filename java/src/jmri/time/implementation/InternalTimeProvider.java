@@ -9,7 +9,7 @@ import jmri.time.rate.ChangeableDoubleRate;
 import jmri.util.TimerUtil;
 
 /**
- * The system date and time.
+ * The internal fast clock.
  *
  * @author Daniel Bergqvist (C) 2025
  */

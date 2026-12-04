@@ -88,7 +88,8 @@ public class LccLikeTimeProvider extends AbstractTimeProvider implements TimeSet
     /** {@inheritDoc} */
     @Override
     public void setTime(LocalTime time) {
-        _sentTime = _time.with(time);
+        // build on a time that waits for the reply, so its date is kept
+        _sentTime = (_sentTime != null ? _sentTime : _time).with(time);
     }
 
     /** {@inheritDoc} */
