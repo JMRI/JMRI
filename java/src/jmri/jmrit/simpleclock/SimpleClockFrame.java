@@ -579,7 +579,13 @@ public class SimpleClockFrame extends JmriJFrame implements PropertyChangeListen
         long cNumMSec = cal.getTime().getTime();
         long nNumMSec = ((cNumMSec / mSecPerHour) * mSecPerHour) - (cHours * mSecPerHour)
                 + (hours * mSecPerHour) + (minutes * mSecPerMinute);
-        clock.userSetTime(new Date(nNumMSec));
+        try {
+            clock.userSetTime(new Date(nNumMSec));
+        } catch (IllegalStateException refused) {
+            JmriJOptionPane.showMessageDialog(this, refused.getMessage(),
+                    Bundle.getMessage("ErrorTitle"), JmriJOptionPane.ERROR_MESSAGE);
+            return;
+        }
         showTime = true;
         updateTime();
     }
@@ -687,7 +693,7 @@ public class SimpleClockFrame extends JmriJFrame implements PropertyChangeListen
      * @param e unused
      */
     public void startButtonActionPerformed(ActionEvent e) {
-        clock.setRun(true);
+        setClockRun(true);
     }
 
     /**
@@ -695,7 +701,17 @@ public class SimpleClockFrame extends JmriJFrame implements PropertyChangeListen
      * @param e unused
      */
     public void stopButtonActionPerformed(ActionEvent e) {
-        clock.setRun(false);
+        setClockRun(false);
+    }
+
+    // the current clock may not be able to start or stop, so tell the user why
+    private void setClockRun(boolean run) {
+        try {
+            clock.setRun(run);
+        } catch (IllegalStateException ex) {
+            JmriJOptionPane.showMessageDialog(this, ex.getMessage(),
+                    Bundle.getMessage("ErrorTitle"), JmriJOptionPane.ERROR_MESSAGE);
+        }
     }
 
     /**

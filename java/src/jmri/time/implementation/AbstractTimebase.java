@@ -1,0 +1,114 @@
+package jmri.time.implementation;
+
+import java.time.*;
+
+import java.util.Date;
+
+import jmri.*;
+import jmri.implementation.AbstractNamedBean;
+import jmri.time.*;
+
+/**
+ * Abstract implementation of Timebase.
+ *
+ * This class contains all the code that relates to TimeProvider.
+ *
+ * @author Bob Jacobsen Copyright (C) 2004, 2007
+ * @author Dave Duchamp Copyright (C) 2007. additions/revisions for handling one hardware clock
+ * @author Daniel Bergqvist Copyright (C) 2025
+ */
+public abstract class AbstractTimebase extends AbstractNamedBean implements Timebase {
+
+    public AbstractTimebase(String sysName) {
+        super(sysName);
+    }
+
+    private ZonedDateTime convertToZonedDateTime(Date dateToConvert) {
+        return Instant.ofEpochMilli(dateToConvert.getTime())
+                .atZone(ZoneId.systemDefault());
+    }
+
+    private Date convertToDate(ZonedDateTime dateToConvert) {
+        return java.util.Date.from(dateToConvert.toInstant());
+    }
+
+    protected void setTimeIfPossible(Date d) {
+        TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
+                .getCurrentTimeProvider();
+        if (tp instanceof TimeSetter && ((TimeSetter)tp).canSetTime()) {
+            setTime(d);
+        }
+    }
+
+    @Override
+    public void setTime(Date d) {
+        setTimeOnClock(d);
+    }
+
+    // sets the current clock's time, or throws if it can't set its time now
+    protected void setTimeOnClock(Date d) {
+        TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
+                .getCurrentTimeProvider();
+        if (!(tp instanceof TimeSetter) || !((TimeSetter)tp).canSetTime()) {
+            throw new IllegalStateException(Bundle.getMessage("ClockCantSetTime", tp != null ? tp.getDisplayName() : null));
+        }
+        ((TimeSetter)tp).setDateTime(convertToZonedDateTime(d));
+    }
+
+    @Override
+    public void setTime(Instant i) {
+        setTime(Date.from(i));
+    }
+
+    @Override
+    public void userSetTime(Date d) {
+        setTime(d);
+    }
+
+    @Override
+    public Date getTime() {
+        TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
+                .getCurrentTimeProvider();
+        return convertToDate(tp.getTime());
+    }
+
+    @Override
+    public void setRun(boolean y) {
+        TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
+                .getCurrentTimeProvider();
+        if (!(tp instanceof RunSetter) || !((RunSetter)tp).canSetRun()) {
+            // only a real change is refused, not e.g. a panel file asking a running computer clock to run
+            if (tp == null || tp.isRunning() != y) {
+                throw new IllegalStateException(Bundle.getMessage("ClockCantStartStop", tp != null ? tp.getDisplayName() : null));
+            }
+            return;
+        }
+        if (y) {
+            ((RunSetter)tp).start();
+        } else {
+            ((RunSetter)tp).stop();
+        }
+    }
+
+    @Override
+    public boolean getRun() {
+        return InstanceManager.getDefault(TimeProviderManager.class)
+                .getCurrentTimeProvider().isRunning();
+    }
+
+    @Override
+    public double getRate() {
+        return InstanceManager.getDefault(TimeProviderManager.class)
+                .getCurrentTimeProvider().getRate().getRate();
+    }
+
+    @Override
+    public double userGetRate() {
+        return InstanceManager.getDefault(TimeProviderManager.class)
+                .getCurrentTimeProvider().getRate().getRate();
+    }
+
+
+//    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AbstractTimebase.class);
+
+}

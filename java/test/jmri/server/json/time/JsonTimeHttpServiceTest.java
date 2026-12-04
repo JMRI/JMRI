@@ -2,6 +2,7 @@ package jmri.server.json.time;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.NullNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import jmri.InstanceManager;
 import jmri.Timebase;
@@ -9,10 +10,12 @@ import jmri.server.json.JSON;
 import jmri.server.json.JsonException;
 import jmri.server.json.JsonHttpServiceTestBase;
 import jmri.server.json.JsonRequest;
+import jmri.util.JUnitUtil;
 
 import org.junit.jupiter.api.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class JsonTimeHttpServiceTest extends JsonHttpServiceTestBase<JsonTimeHttpService> {
@@ -28,6 +31,16 @@ public class JsonTimeHttpServiceTest extends JsonHttpServiceTestBase<JsonTimeHtt
         assertTrue( array.get(0).path(JSON.DATA).path(JSON.TIME).isTextual(), "time property");
         assertEquals( manager.getRate(), array.get(0).path(JSON.DATA).path(JSON.RATE).asDouble(), 0.0, "rate property");
         assertEquals( JSON.ON, array.get(0).path(JSON.DATA).path(JSON.STATE).asInt(), "running state");
+    }
+
+    @Test
+    public void doPostStopRefusedByClock() {
+        // the computer clock can't stop
+        JUnitUtil.useComputerTimeProvider();
+        ObjectNode data = mapper.createObjectNode().put(JSON.STATE, JSON.OFF);
+        JsonException ex = assertThrows(JsonException.class,
+                () -> service.doPost(JSON.TIME, null, data, new JsonRequest(locale, JSON.V5, JSON.POST, 0)));
+        assertEquals(409, ex.getCode(), "conflict");
     }
 
     @BeforeEach

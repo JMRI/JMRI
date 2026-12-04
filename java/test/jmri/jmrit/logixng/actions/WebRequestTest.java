@@ -578,6 +578,7 @@ public class WebRequestTest extends AbstractDigitalActionTestBase {
         JUnitUtil.resetInstanceManager();
         JUnitUtil.resetProfileManager();
         JUnitUtil.initConfigureManager();
+        JUnitUtil.initTimeProviderManager();
         JUnitUtil.initInternalSensorManager();
         JUnitUtil.initInternalLightManager();
         JUnitUtil.initLogixNGManager();
@@ -586,6 +587,11 @@ public class WebRequestTest extends AbstractDigitalActionTestBase {
         // Force the use of UTC time zone
         originalTimeZone = TimeZone.getDefault();
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
+
+        // stop the clock at a fixed time, before the LogixNGs that watch sensors exist, so the stored file doesn't vary
+        Timebase clock = InstanceManager.getDefault(jmri.Timebase.class);
+        clock.setRun(false);
+        clock.setTime(new java.util.Date(0));
 
         // Exclude dynamic content in the tables and panels file
         var loadAndStorePreferences = InstanceManager.getDefault(LoadAndStorePreferences.class);

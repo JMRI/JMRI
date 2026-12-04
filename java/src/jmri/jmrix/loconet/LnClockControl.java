@@ -325,14 +325,18 @@ public class LnClockControl extends DefaultClockControl implements SlotListener 
         long nNumMSec = ((cNumMSec / MSECPERHOUR) * MSECPERHOUR) - (cHours * MSECPERHOUR)
                 + (curHours * MSECPERHOUR) + (curMinutes * MSECPERMINUTE);
         // set the internal timebase based on the LocoNet clock
-        if (readInProgress && !inSyncWithInternalFastClock) {
-            // Work out how far through the current fast minute we are
-            // and add that on to the time.
-            nNumMSec += (long) (((CORRECTION - curFractionalMinutes) / CORRECTION * MSECPERMINUTE));
-            clock.setTime(new Date(nNumMSec));
-        } else if (setInternal) {
-            // unsolicited time change from the LocoNet
-            clock.setTime(new Date(nNumMSec));
+        try {
+            if (readInProgress && !inSyncWithInternalFastClock) {
+                // Work out how far through the current fast minute we are
+                // and add that on to the time.
+                nNumMSec += (long) (((CORRECTION - curFractionalMinutes) / CORRECTION * MSECPERMINUTE));
+                clock.setTime(new Date(nNumMSec));
+            } else if (setInternal) {
+                // unsolicited time change from the LocoNet
+                clock.setTime(new Date(nNumMSec));
+            }
+        } catch (IllegalStateException e) {
+            jmri.util.LoggingUtil.warnOnce(log, "Unable to set the fast clock {} from LocoNet: {}", clock.getClass().getName(), e.getMessage());
         }
         // Once we have done everything else set the flag to say we are in sync
         inSyncWithInternalFastClock = true;
