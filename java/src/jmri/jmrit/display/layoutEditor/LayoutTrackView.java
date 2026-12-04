@@ -216,6 +216,64 @@ abstract public class LayoutTrackView implements InlineLogixNG {
     }
 
     /**
+     * Whether the block line will hide a piece of this track drawn now, in a
+     * layer under it (ballast, ties or rails), with the stroke set in g2.
+     * <p>
+     * The block line, drawn last in a Layout Block's color, hides what is
+     * under it when it is solid, opaque and at least as wide as the stroke.
+     * What it hides is not drawn, so each pixel of the track shows one color.
+     * Painting it and then painting over it leaves some of its pixels showing
+     * beside the block line: a line one pixel wide is rasterised differently
+     * from a wider line on the same path, and an anti-aliased edge keeps part
+     * of the color under it.
+     * <p>
+     * Hidden track has no block line drawn over it, so is never hidden by one.
+     * The block line's width and dashes are those
+     * {@link LayoutEditorComponent} draws it with.
+     *
+     * @param g2             the graphics context, with the stroke of the
+     *                       layer being drawn
+     * @param blockLineColor the color the block line over this piece is
+     *                       drawn in, or null if none is drawn over it or its
+     *                       color is not known
+     * @param isMain         true if the piece is mainline
+     * @return true if the piece should not be drawn in this layer
+     */
+    protected final boolean isHiddenByBlockLine(@Nonnull Graphics2D g2,
+            @CheckForNull Color blockLineColor, boolean isMain) {
+        if (blockLineColor == null || blockLineColor.getAlpha() < 255 || isHidden()) {
+            return false;
+        }
+        LayoutTrackDrawingOptions ltdo = layoutEditor.getLayoutTrackDrawingOptions();
+        int dashPercentageX10 = isMain ? ltdo.getMainBlockLineDashPercentageX10()
+                : ltdo.getSideBlockLineDashPercentageX10();
+        int blockLineWidth = isMain ? ltdo.getMainBlockLineWidth() : ltdo.getSideBlockLineWidth();
+        Stroke stroke = g2.getStroke();
+        if (dashPercentageX10 > 0 || !(stroke instanceof BasicStroke)) {
+            return false;
+        }
+        // The block line has round ends and joins, so it covers a stroke no
+        // wider on the same path whose ends are round or butt and whose joins
+        // are round or bevelled.
+        BasicStroke basicStroke = (BasicStroke) stroke;
+        return basicStroke.getLineWidth() <= blockLineWidth
+                && basicStroke.getEndCap() != BasicStroke.CAP_SQUARE
+                && basicStroke.getLineJoin() != BasicStroke.JOIN_MITER;
+    }
+
+    /**
+     * The color the block line of a Layout Block is drawn in, or null if no
+     * block line is drawn for it.
+     *
+     * @param layoutBlock the Layout Block, or null
+     * @return the color of its block line, or null
+     */
+    @CheckForNull
+    protected static Color getBlockLineColor(@CheckForNull LayoutBlock layoutBlock) {
+        return (layoutBlock == null) ? null : layoutBlock.getBlockColor();
+    }
+
+    /**
      * draw one line (Ballast, ties, center or 3rd rail, block lines)
      *
      * @param g2      the graphics context
