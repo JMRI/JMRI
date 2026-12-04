@@ -721,6 +721,8 @@
 
  <indexitem text="Simple Turnout Control " target="package.jmri.jmrit.simpleturnoutctrl.SimpleTurnoutCtrl"/>
 
+ <indexitem text="Simulated Layout Faults " target="package.jmri.jmrit.simulation.swing.SimulatedFaultsPane"/>
+
  <indexitem text="Simulated Trains " target="html.tools.simulatedtrains.index"/>
 
  <indexitem text="SoundPro " target="html.apps.SoundPro.SoundPro"/>
