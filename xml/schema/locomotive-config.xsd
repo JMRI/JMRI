@@ -282,6 +282,70 @@
             </xs:sequence>
           </xs:complexType>
       </xs:element>
+        <xs:element name="braking" minOccurs="0" maxOccurs="1" >
+          <xs:annotation>
+            <xs:documentation>
+              Deceleration measured by the speed profile tool's braking test, in mm/s/s; 0 if not measured.
+            </xs:documentation>
+          </xs:annotation>
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="forward" type='xs:decimal'/>
+              <xs:element name="reverse" type='xs:decimal'/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="brakingBySpeed" minOccurs="0" maxOccurs="1" >
+          <xs:annotation>
+            <xs:documentation>
+              Deceleration measured by the braking test at each speed it ran at, mm/s/s by speed in mm/s.
+            </xs:documentation>
+          </xs:annotation>
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="forward" type="BrakingPointsType"/>
+              <xs:element name="reverse" type="BrakingPointsType"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="startDelay" minOccurs="0" maxOccurs="1" >
+          <xs:annotation>
+            <xs:documentation>
+              Time the loco takes to start moving after it is told to move from rest, in ms; 0 if not set.
+            </xs:documentation>
+          </xs:annotation>
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="forward" type='xs:decimal'/>
+              <xs:element name="reverse" type='xs:decimal'/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="decoderStopDistance" minOccurs="0" maxOccurs="1" >
+          <xs:annotation>
+            <xs:documentation>
+              Distance the decoder stops the loco in when told speed step 0, with its constant braking
+              distance on, in mm; 0 if not set.
+            </xs:documentation>
+          </xs:annotation>
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="forward" type='xs:decimal'/>
+              <xs:element name="reverse" type='xs:decimal'/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="BrakingPointsType">
+    <xs:sequence>
+      <xs:element name="point" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="speed" type="xs:decimal" use="required"/>
+          <xs:attribute name="deceleration" type="xs:decimal" use="required"/>
+        </xs:complexType>
+      </xs:element>
     </xs:sequence>
   </xs:complexType>
 

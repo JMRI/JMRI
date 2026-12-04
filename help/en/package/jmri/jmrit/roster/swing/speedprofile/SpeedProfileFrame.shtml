@@ -202,8 +202,56 @@
       <p>Results will vary especially at the higher speed steps, where you will more likely experience
       an over run.</p>
 
+      <h3 id="braking">Braking Test</h3>
+
+      <p>The braking test measures how the loco slows when it is told to stop, with its decoder's
+      own momentum (CV4 and the like). The loco needs a speed profile, forward and in reverse,
+      which gives the speed it is going when it is told to stop.</p>
+
+      <p>Place the loco in the starting Block, as for profiling, and enter the speeds to test at
+      in <strong>Speeds (%)</strong>, as percentages of full throttle separated by commas, such as
+      <code>40, 70</code>. Then press <strong>Start</strong> in the Braking Test box. For each speed
+      the loco runs forward and then in reverse. As it enters the timed Block it is told to stop,
+      and the time until it reaches the far end of the Block is measured. It is then moved on
+      slowly into the Block beyond, ready to run back. The Blocks either side of the timed Block
+      must be long enough for the loco to stop in; if it runs right through one, the test
+      stops.</p>
+
+      <p>A run in which the loco stops before the far end of the timed Block tells nothing of how
+      fast it slows, and is not used: test at higher speeds, or use a shorter Block. Each run
+      should start far enough back for the loco to reach a steady speed before the timed
+      Block.</p>
+
+      <p>At the end the tool shows, for each direction, how fast the loco slows (in mm per second
+      per second) and the delay before it starts to slow, and asks whether to keep these in the
+      loco's speed profile. With two or more speeds the delay is measured too, and is kept as the
+      profile's overrun time; with one speed the overrun time already in the profile is used. A
+      profile without a braking test is stored as before.</p>
+
       <img src="images/SpeedProfileTable.png" width="619" height="445" class="floatRight" alt=
       "Speed Profiling Setup">
+
+      <h3 id="startdelay">Start Delay</h3>
+
+      <p>Many sound decoders wait before moving after they are told to, for their engine or
+      blow-off sound. Enter the time this loco takes, forward and in reverse, in seconds, and press
+      <strong>Keep</strong> to keep it in its speed profile. Time it with a stopwatch from rest:
+      from the throttle being turned up to the loco moving. <strong>From Decoder</strong> fills it
+      in where the decoder's settings in the roster entry give it: ESU LokPilot 5 (CV252) and Zimo
+      (CV273). ESU sound decoders keep their delays in the sound project, so time those. Dispatcher
+      uses it for trains with <a href="../../../dispatcher/NewTrain.shtml#allowstartdelay">Allow for
+      Start Delay</a>. A profile without a start delay is stored as before.</p>
+
+      <h3 id="decoderstop">Decoder Stops In</h3>
+
+      <p>Some decoders can stop in a set distance whatever their speed when told to stop: ESU's
+      constant brake distance (CV27 bit 7, with the distance in CV254 forward and CV255 reverse)
+      and Zimo's distance controlled stopping (CV140 2 or 3, with the distance in CV141). The
+      decoder's units must be found by trial on the track, so measure the distance the loco
+      stops in, forward and in reverse, enter it in mm and press <strong>Keep</strong>.
+      Dispatcher uses it for trains with <a href="../../../dispatcher/NewTrain.shtml#momentumbraking">Brake
+      with Decoder Momentum</a>. Leave it empty for other decoders. A profile without it is
+      stored as before.</p>
 
       <h3>Viewing</h3>
 
