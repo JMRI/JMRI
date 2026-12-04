@@ -140,6 +140,32 @@ public class BlockEditActionTest {
     }
 
     @Test
+    public void testPowerAndErrorSensorsShownAndSaved() {
+        Block blk = InstanceManager.getDefault(BlockManager.class).provideBlock("IB7");
+        jmri.Sensor s = InstanceManager.getDefault(jmri.SensorManager.class).provideSensor("IS7");
+        jmri.BlockPower power = InstanceManager.getDefault(jmri.BlockPower.class);
+        BlockEditAction t = new BlockEditAction();
+        t.setBean(blk);
+        BeanItemPanel tab = t.track();
+        tab.resetField();
+        Assertions.assertNull(power.getPowerSensor(blk), "none to start with");
+
+        t.powerSensorComboBox.setSelectedItem(s);
+        t.powerSensorInverted.setSelected(true);
+        jmri.Sensor err = InstanceManager.getDefault(jmri.SensorManager.class).provideSensor("IS8");
+        t.errorSensorComboBox.setSelectedItem(err);
+        tab.saveItem();
+        Assertions.assertSame(s, power.getPowerSensor(blk));
+        Assertions.assertTrue(power.isPowerSensorInverted(blk));
+        Assertions.assertSame(err, InstanceManager.getDefault(jmri.BlockTrackError.class).getErrorSensor(blk));
+
+        t.powerSensorComboBox.setSelectedItem(null);
+        tab.saveItem();
+        Assertions.assertNull(power.getPowerSensor(blk), "cleared");
+        Assertions.assertFalse(power.isPowerSensorInverted(blk));
+    }
+
+    @Test
     public void testBlockWithNoNeighbours() {
         Block alone = InstanceManager.getDefault(BlockManager.class).provideBlock("IB9");
         BlockEditAction t = new BlockEditAction();
