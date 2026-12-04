@@ -94,6 +94,15 @@ public abstract class AppsBase {
 
         installManagers();
 
+        for (String arg : args) {
+            if ("/config".equals(arg.toLowerCase())) {
+                // Show the configuration menu before we start.
+                // This is useful if we are running the JmriFaceless app.
+                new Config().run();
+                return;     // Always exit when we are done using the config menu.
+            }
+        }
+
         setAndLoadPreferenceFile();
 
         FileUtil.logFilePaths();
