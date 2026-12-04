@@ -181,6 +181,28 @@ public class JmriJFrameTest extends JmriJFrameTestBase {
             ThreadingUtil.runOnGUIwithReturn(() -> new ArrayList<>(saved)), "saved when closed");
     }
 
+    /**
+     * Same-titled windows opened and closed out of order each keep a ref of
+     * their own, so they don't share a saved size and position.
+     */
+    @Test
+    @DisabledIfHeadless
+    public void testWindowRefsStayUnique() {
+        JmriJFrame a = new JmriJFrame("Same title", false, false);
+        JmriJFrame b = new JmriJFrame("Same title", false, false);
+        Assertions.assertEquals("Same title", a.getWindowFrameRef());
+        Assertions.assertEquals("Same title:1", b.getWindowFrameRef());
+        JUnitUtil.dispose(a);
+        JmriJFrame c = new JmriJFrame("Same title", false, false);
+        Assertions.assertEquals("Same title", c.getWindowFrameRef());
+        JmriJFrame d = new JmriJFrame("Same title", false, false);
+        Assertions.assertNotEquals(b.getWindowFrameRef(), d.getWindowFrameRef(), "d and b");
+        Assertions.assertNotEquals(c.getWindowFrameRef(), d.getWindowFrameRef(), "d and c");
+        JUnitUtil.dispose(b);
+        JUnitUtil.dispose(c);
+        JUnitUtil.dispose(d);
+    }
+
     @AfterEach
     @Override
     public void tearDown() {

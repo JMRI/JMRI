@@ -24,6 +24,29 @@ public class DefaultSystemConnectionMemoTest {
     }
 
     @Test
+    public void testStoreAndDeregisterTellListeners() {
+        java.util.List<String> heard = new java.util.ArrayList<>();
+        _memo.addPropertyChangeListener(e -> {
+            if (SystemConnectionMemo.STORE.equals(e.getPropertyName())
+                    || SystemConnectionMemo.DEREGISTER.equals(e.getPropertyName())) {
+                heard.add(e.getPropertyName());
+            }
+        });
+        jmri.SensorManager sensors = new jmri.jmrix.internal.InternalSensorManager(
+                new jmri.jmrix.internal.InternalSystemConnectionMemo("J", "Juliet"));
+        _memo.store(sensors, jmri.SensorManager.class);
+        Assert.assertEquals("stored", java.util.List.of(SystemConnectionMemo.STORE), heard);
+        // the same object under another type is not new to the connection
+        _memo.store(sensors, jmri.Manager.class);
+        Assert.assertEquals(1, heard.size());
+        _memo.deregister(sensors, jmri.Manager.class);
+        Assert.assertEquals("still stored as a SensorManager", 1, heard.size());
+        _memo.deregister(sensors, jmri.SensorManager.class);
+        Assert.assertEquals(java.util.List.of(SystemConnectionMemo.STORE, SystemConnectionMemo.DEREGISTER), heard);
+        sensors.dispose();
+    }
+
+    @Test
     public void testGetConsistManagerNull() {
         Assert.assertNull("null consist manager", _memo.get(jmri.ConsistManager.class));
     }

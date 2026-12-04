@@ -55,10 +55,24 @@ abstract public class AbstractTimeServer {
 
     public void dispose() {
         if (this.timeListener != null) {
-            this.timebase.removeMinuteChangeListener(timeListener);
+            stopListening();
             this.timeListener = null;
         }
         this.timebase = null;
+    }
+
+    // The listener is told of the time, the clock starting or stopping, and
+    // a change of rate; addMinuteChangeListener alone hears only the time.
+    private void startListening() {
+        timebase.addMinuteChangeListener(timeListener);
+        timebase.addPropertyChangeListener(Timebase.PROPERTY_CHANGE_RUN, timeListener);
+        timebase.addPropertyChangeListener(Timebase.PROPERTY_CHANGE_RATE, timeListener);
+    }
+
+    private void stopListening() {
+        timebase.removeMinuteChangeListener(timeListener);
+        timebase.removePropertyChangeListener(Timebase.PROPERTY_CHANGE_RUN, timeListener);
+        timebase.removePropertyChangeListener(Timebase.PROPERTY_CHANGE_RATE, timeListener);
     }
 
     public void listenToTimebase(boolean listen) {
@@ -77,14 +91,14 @@ abstract public class AbstractTimeServer {
                     }
                 } catch (IOException ex) {
                     log.warn("Unable to send message to client: {}", ex.getMessage());
-                    timebase.removeMinuteChangeListener(timeListener);
+                    stopListening();
                 }
             };
         }
         if (listen) {
-            timebase.addMinuteChangeListener(timeListener);
+            startListening();
         } else {
-            timebase.removeMinuteChangeListener(timeListener);
+            stopListening();
         }
     }
 }
