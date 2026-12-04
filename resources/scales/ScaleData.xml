@@ -2,7 +2,7 @@
 <scale-data xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/scale.xsd">
   <scales>
     <scale>
-      <scale_name>CUSTOM</scale_name>
+      <scale_name>TEST</scale_name>
       <user_name>CUSTOM</user_name>
       <scale_ratio>1.0</scale_ratio>
     </scale>
