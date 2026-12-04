@@ -164,8 +164,36 @@
       <p>Only detectors are measured from. A Block whose occupancy sensor is an internal
       sensor, set by a script, Logix or LogixNG rather than by hardware on the layout, is
       followed but not measured. With simulated trains, where there is no layout hardware, the
-      window says that what it lists was measured from simulated trains. Nothing uses the
-      measurements yet.</p>
+      window says that what it lists was measured from simulated trains. Train tracking's
+      advice (below) uses the measurements.</p>
+
+      <h2 id="advice">Advice</h2>
+
+      <p><span class="since">since 5.19.2</span><strong>Tools &gt; Train Tracking &gt;
+      Advice</strong> lists advice on the layout's set-up,
+      from patterns seen at least three times as trains ran this session: a detector that stops
+      seeing trains that are there; a Block crossed much faster or slower than the trains' speed
+      profiles say (its length may be wrong); a Block occupied when no train could have entered
+      it (its sensor may be wired to another Block, or swapped with a neighbour's); trains that
+      can't be told apart entering a Block; trains often reaching a Block through two or more
+      Blocks without detection; and a train whose measured length differs from one measurement
+      to the next. <strong>Show Me</strong> opens the Block dialog; <strong>Dismiss</strong>
+      removes the advice until the pattern is seen three more times. It is only advice: nothing
+      changes on the layout. To turn it off, use <strong>Preferences &gt; Messages &gt; Train
+      Tracking Advice</strong>.</p>
+
+      <h2 id="diagnostics">Diagnostics</h2>
+
+      <p><span class="since">since 5.19.2</span><strong>Tools &gt; Train Tracking &gt;
+      Diagnostics</strong> shows a trace of every change
+      train tracking makes, with its reason, as it makes it. <strong>Record...</strong> writes every
+      Block sensor change and speed command to a file until <strong>Stop Recording</strong> is
+      pressed. <strong>Replay...</strong> plays a recording back, at the speed it was recorded,
+      onto internal sensors only, so nothing on a layout changes: use it with a copy of the panel
+      file whose Block sensors are internal, as the layout simulator does, to see again what
+      train tracking made of a session. <strong>Save Diagnostics...</strong> writes everything
+      train tracking knows (each train, its trail, speed commands and history, the warnings,
+      measurements and advice) to a text file, to attach to a question or a report.</p>
 
       <h2 id="blockTable">The Block Table</h2>
 
