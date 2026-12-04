@@ -11,6 +11,7 @@ import javax.annotation.Nonnull;
 import javax.swing.*;
 
 import jmri.*;
+import jmri.jmrit.SetUnknownTurnoutsClosedAction;
 import jmri.jmrit.beantable.turnout.TurnoutTableDataModel;
 import jmri.jmrit.turnoutoperations.TurnoutOperationFrame;
 import jmri.swing.ManagerComboBox;
@@ -440,6 +441,10 @@ public class TurnoutTableAction extends AbstractTableAction<Turnout> {
             speedMenu.add(item);
             item.addActionListener(e -> setDefaultSpeeds(finalF));
             menuBar.add(speedMenu, pos + offset + 1); // add this menu to the right of the previous
+
+            JMenu toolsMenu = new JMenu(Bundle.getMessage("MenuTools"));
+            toolsMenu.add(new SetUnknownTurnoutsClosedAction());
+            menuBar.add(toolsMenu, pos + offset + 2);
         }
     }
 

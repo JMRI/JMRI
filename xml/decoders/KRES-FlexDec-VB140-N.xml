@@ -1,0 +1,1167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?>
+<!-- Copyright (C) JMRI 2001, 2005, 2007, 2-009, 2010 All rights reserved -->
+<!--                                                                        -->
+<!-- JMRI is free software; you can redistribute it and/or modify it under  -->
+<!-- the terms of version 2 of the GNU General Public License as published  -->
+<!-- by the Free Software Foundation. See the "COPYING" file for a copy     -->
+<!-- of this license.                                                       -->
+<!--                                                                        -->
+<!-- JMRI is distributed in the hope that it will be useful, but WITHOUT    -->
+<!-- ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or  -->
+<!-- FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License  -->
+<!-- for more details.                                                      -->
+<decoder-config xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
+
+  <version author="Ronald Kuhn" version="1.0" lastUpdated="2026/11/25"/>
+  <!-- This decoder configuration file is based on various existing DecoderPro configuration files. -->
+  <!-- The manufacturer-specific settings were taken from the various manuals for FlexDec® decoders -->
+  <!-- The file was created with the aid of AI, particularly in the design of the tables and the translations. -->
+
+  <decoder>
+    <family name="FlexDec®" mfg="KRES GmbH">
+
+      <model model="FlexDec® VB 140 N" lowVersionID="5" highVersionID="5" numOuts="3" numFns="13" productID="140-VB_N" comment="Beiwagen VB 140, BR 190 for N">
+        <output name="1" label="Front Light">
+          <label xml:lang="de">Lvor</label>
+          <label xml:lang="nl">Voorlichten</label>
+          <label xml:lang="cs">Přední světla</label>
+          <label xml:lang="pl">Światła przednie</label>
+          <label xml:lang="hu">Első világítás</label>
+          <label xml:lang="fr">Feux avant</label>
+          <label xml:lang="es">Luces delanteras</label>
+          <label xml:lang="it">Luci anteriori</label>
+        </output>
+        <output name="2" label="Rear Light">
+          <label xml:lang="de">Lrück</label>
+          <label xml:lang="nl">Achterlichten</label>
+          <label xml:lang="cs">Zadní světla</label>
+          <label xml:lang="pl">Światła tylne</label>
+          <label xml:lang="hu">Hátsó világítás</label>
+          <label xml:lang="fr">Feux arrière</label>
+          <label xml:lang="es">Luces traseras</label>
+          <label xml:lang="it">Luci posteriori</label>
+        </output>
+        <output name="3" label="FO 1">
+          <label xml:lang="de">FA1</label>
+          <label xml:lang="cs">FV 1</label>
+          <label xml:lang="hu">FA1</label>
+        </output>
+      </model>
+
+    </family>
+
+    <programming direct="yes" paged="yes" register="yes" ops="yes"/>
+
+<variables>
+<!-- short/long Address CV=1, CV=17+18 -->
+      <variable CV="1" item="Short Address" comment="Short address" default="03">
+       <shortAddressVal/>
+        <label>Primary Address</label>
+        <label xml:lang="de">Basisadresse</label>
+        <label xml:lang="nl">Primair adres</label>
+        <label xml:lang="cs">Základní adresa</label>
+        <label xml:lang="pl">Adres podstawowy</label>
+        <label xml:lang="hu">Elsődleges cím</label>
+        <label xml:lang="it">Indirizzo Primario</label>
+        <label xml:lang="fr">Adresse décodeur</label>
+        <label xml:lang="es">Dirección primaria</label>
+        <label xml:lang="da">Primær Adresse</label>
+        <comment xml:lang="de">Kurze Adresse</comment>
+        <comment xml:lang="nl">Kort adres</comment>
+        <comment xml:lang="cs">Krátká adresa</comment>
+        <comment xml:lang="pl">Krótki adres</comment>
+        <comment xml:lang="hu">Rövid cím</comment>
+        <comment xml:lang="it">Indirizzo Corto</comment>
+        <comment xml:lang="fr">Adresse courte</comment>
+        <comment xml:lang="es">Dirección corta</comment>
+      </variable>
+
+      <xi:include href="http://jmri.org/xml/decoders/nmra/mfgVersionId.xml"/>
+
+      <variable CV="17" item="Long Address">
+       <longAddressVal/>
+        <label>Extended Address</label>
+        <label xml:lang="de">Erweiterte Adresse</label>
+        <label xml:lang="nl">Lang adres</label>
+        <label xml:lang="cs">Rozšířená adresa</label>
+        <label xml:lang="pl">Adres rozszerzony</label>
+        <label xml:lang="hu">Kiterjesztett cím</label>
+        <label xml:lang="it">Indirizzo Esteso</label>
+        <label xml:lang="fr">Adresse longue</label>
+        <label xml:lang="es">Dirección larga</label>
+        <label xml:lang="da">Udvidet Adresse</label>
+      </variable>
+
+
+<!-- config Consist -->
+      <variable CV="19" item="Consist Address" mask="XVVVVVVV" default="0">
+       <decVal max="127"/>
+        <label>Advanced Consist Address</label>
+        <label xml:lang="de">Verbundadresse</label>
+        <label xml:lang="nl">Multitractie-adres</label>
+        <label xml:lang="cs">Adresa soupravy</label>
+        <label xml:lang="pl">Zaawansowany adres trakcji wielokrotnej</label>
+        <label xml:lang="hu">Haladó vonatkapcsolási cím</label>
+        <label xml:lang="it">Indirizzo Consist Avanzato</label>
+        <label xml:lang="fr">Addresse UM</label>
+        <label xml:lang="es">Dirección de consist avanzado</label>
+         <tooltip>Stores consist address. Range 0-127 (direction set in bit 7)</tooltip>
+         <tooltip xml:lang="de">Enthält die Verbundadresse. Grenzwerte 0-127. (Fahrtrichtung wird in Bit 7 gesetzt)</tooltip>
+         <tooltip xml:lang="nl">Bevat het Multitractie-adres. Grenswaarden 0-127. (Rijrichting wordt gezet in bit 7)</tooltip>
+         <tooltip xml:lang="cs">Obsahuje adresu soupravy. Meze 0-127 (směr je uložen v bitu 7)</tooltip>
+         <tooltip xml:lang="pl">Przechowuje adres trakcji wielokrotnej. Zakres 0–127 (kierunek jest ustawiany w bicie 7)</tooltip>
+         <tooltip xml:lang="hu">A vonatkapcsolási címet tárolja. Tartomány: 0–127 (az irányt a 7. bit határozza meg)</tooltip>
+         <tooltip xml:lang="it">Indirizzo Consist. Valori 0-127 (direzione nel bit 7)</tooltip>
+         <tooltip xml:lang="fr">Contient l'adresse d'UM. Plage 0-127 (le sens est dans le bit 7)</tooltip>
+         <tooltip xml:lang="es">Dirección de consist. Valores 0-127 (dirección establecida en el bit 7)</tooltip>
+      </variable>
+      <variable CV="19" item="Consist Direction" mask="VXXXXXXX" default="0">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NormRev.xml"/>
+        <label>Locomotive Direction In Consist</label>
+        <label xml:lang="de">Verbund-Richtung</label>
+        <label xml:lang="nl">Rijrichting Multitractie</label>
+        <label xml:lang="cs">Směr lokomotivy v soupravě</label>
+        <label xml:lang="pl">Kierunek lokomotywy w trakcji wielokrotnej</label>
+        <label xml:lang="hu">A mozdony menetiránya a vonatkapcsolásban</label>
+        <label xml:lang="it">Direzione Loco nel Consist</label>
+        <label xml:lang="fr">Direction UM</label>
+        <label xml:lang="es">Sentido de la locomotora en el consist</label>
+         <tooltip>This loco runs Normal(default) or Reversed(address+128) when in the consist</tooltip>
+         <tooltip xml:lang="de">Diese Lok fährt im Verbundbetrieb vorwärts (Default) oder rückwärts (Adresse + 128).</tooltip>
+         <tooltip xml:lang="nl">Deze loc rijd in Multitractie voorwaarts (standaard) of achterwaarts (adres + 128).</tooltip>
+         <tooltip xml:lang="cs">Pokud je tato lokomotiva v soupravě tak jede normálně (výchozí hodnota) nebo opačně (adresa + 128).</tooltip>
+         <tooltip xml:lang="pl">Lokomotywa w trakcji wielokrotnej jedzie w kierunku normalnym (domyślnie) lub przeciwnym (adres + 128).</tooltip>
+         <tooltip xml:lang="hu">Vonatkapcsolásban ez a mozdony normál irányban (alapértelmezés) vagy fordított irányban (cím + 128) halad.</tooltip>
+         <tooltip xml:lang="it">Direzione loco nel Consist - Normale(default) o all'indietro (indirizzo+128)</tooltip>
+         <tooltip xml:lang="fr">Cette loco roule en sens normal (défaut) ou inversé (adresse+128) en UM</tooltip>
+         <tooltip xml:lang="es">ésta locomotora corre en el consist - Normal(predeterminado) o en reversa (dirección+128)</tooltip>
+      </variable>
+      <variable CV="63" item="Consist Long Address High" default="192">
+       <decVal min="192" max="231"/>
+        <label>Consist, long address: CV63 (192–231)</label>
+        <label xml:lang="de">Mehrfachtraktion, lange Adresse: CV63 (192–231)</label>
+        <label xml:lang="nl">Dubbeltractie, lang adres: CV63 (192–231)</label>
+        <label xml:lang="cs">Vícenásobná trakce, dlouhá adresa: CV63 (192–231)</label>
+        <label xml:lang="pl">Trakcja wielokrotna, długi adres: CV63 (192–231)</label>
+        <label xml:lang="hu">Többvontatás, hosszú cím: CV63 (192–231)</label>
+        <label xml:lang="fr">UM, adresse longue : CV63 (192–231)</label>
+        <label xml:lang="es">Tracción múltiple, dirección larga: CV63 (192–231)</label>
+        <label xml:lang="it">Doppia trazione, indirizzo lungo: CV63 (192–231)</label>
+      </variable>
+      <variable CV="64" item="Consist Long Address Low" default="0">
+       <decVal max="255"/>
+        <label>Consist, long address: CV64 (0–255)</label>
+        <label xml:lang="de">Mehrfachtraktion, lange Adresse: CV64 (0–255)</label>
+        <label xml:lang="nl">Dubbeltractie, lang adres: CV64 (0–255)</label>
+        <label xml:lang="cs">Vícenásobná trakce, dlouhá adresa: CV64 (0–255)</label>
+        <label xml:lang="pl">Trakcja wielokrotna, długi adres: CV64 (0–255)</label>
+        <label xml:lang="hu">Többvontatás, hosszú cím: CV64 (0–255)</label>
+        <label xml:lang="fr">UM, adresse longue : CV64 (0–255)</label>
+        <label xml:lang="es">Tracción múltiple, dirección larga: CV64 (0–255)</label>
+        <label xml:lang="it">Doppia trazione, indirizzo lungo: CV64 (0–255)</label>
+      </variable>
+      <variable CV="21" item="Consist Address Active For F1" mask="XXXXXXXV">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F1</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F1</label>
+        <label xml:lang="nl">Consistadres actief voor F1</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F1</label>
+        <label xml:lang="pl">Adres składu aktywny dla F1</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F1 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F1</label>
+        <label xml:lang="es">Dirección de consist activa para F1</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F1</label>
+      </variable>
+      <variable CV="21" item="Consist Address Active For F2" mask="XXXXXXVX">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F2</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F2</label>
+        <label xml:lang="nl">Consistadres actief voor F2</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F2</label>
+        <label xml:lang="pl">Adres składu aktywny dla F2</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F2 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F2</label>
+        <label xml:lang="es">Dirección de consist activa para F2</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F2</label>
+      </variable>
+      <variable CV="21" item="Consist Address Active For F3" mask="XXXXXVXX">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F3</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F3</label>
+        <label xml:lang="nl">Consistadres actief voor F3</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F3</label>
+        <label xml:lang="pl">Adres składu aktywny dla F3</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F3 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F3</label>
+        <label xml:lang="es">Dirección de consist activa para F3</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F3</label>
+      </variable>
+      <variable CV="21" item="Consist Address Active For F4" mask="XXXXVXXX">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F4</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F4</label>
+        <label xml:lang="nl">Consistadres actief voor F4</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F4</label>
+        <label xml:lang="pl">Adres składu aktywny dla F4</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F4 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F4</label>
+        <label xml:lang="es">Dirección de consist activa para F4</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F4</label>
+      </variable>
+      <variable CV="21" item="Consist Address Active For F5" mask="XXXVXXXX">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F5</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F5</label>
+        <label xml:lang="nl">Consistadres actief voor F5</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F5</label>
+        <label xml:lang="pl">Adres składu aktywny dla F5</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F5 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F5</label>
+        <label xml:lang="es">Dirección de consist activa para F5</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F5</label>
+      </variable>
+      <variable CV="21" item="Consist Address Active For F6" mask="XXVXXXXX">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F6</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F6</label>
+        <label xml:lang="nl">Consistadres actief voor F6</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F6</label>
+        <label xml:lang="pl">Adres składu aktywny dla F6</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F6 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F6</label>
+        <label xml:lang="es">Dirección de consist activa para F6</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F6</label>
+      </variable>
+      <variable CV="21" item="Consist Address Active For F7" mask="XVXXXXXX">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F7</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F7</label>
+        <label xml:lang="nl">Consistadres actief voor F7</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F7</label>
+        <label xml:lang="pl">Adres składu aktywny dla F7</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F7 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F7</label>
+        <label xml:lang="es">Dirección de consist activa para F7</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F7</label>
+      </variable>
+      <variable CV="21" item="Consist Address Active For F8" mask="VXXXXXXX">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F8</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F8</label>
+        <label xml:lang="nl">Consistadres actief voor F8</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F8</label>
+        <label xml:lang="pl">Adres składu aktywny dla F8</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F8 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F8</label>
+        <label xml:lang="es">Dirección de consist activa para F8</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F8</label>
+      </variable>
+      <variable CV="22" item="Consist Address Active For F9" mask="XXXXXVXX">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F9</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F9</label>
+        <label xml:lang="nl">Consistadres actief voor F9</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F9</label>
+        <label xml:lang="pl">Adres składu aktywny dla F9</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F9 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F9</label>
+        <label xml:lang="es">Dirección de consist activa para F9</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F9</label>
+      </variable>
+      <variable CV="22" item="Consist Address Active For F10" mask="XXXXVXXX">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F10</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F10</label>
+        <label xml:lang="nl">Consistadres actief voor F10</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F10</label>
+        <label xml:lang="pl">Adres składu aktywny dla F10</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F10 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F10</label>
+        <label xml:lang="es">Dirección de consist activa para F10</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F10</label>
+      </variable>
+      <variable CV="22" item="Consist Address Active For F11" mask="XXXVXXXX">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F11</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F11</label>
+        <label xml:lang="nl">Consistadres actief voor F11</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F11</label>
+        <label xml:lang="pl">Adres składu aktywny dla F11</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F11 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F11</label>
+        <label xml:lang="es">Dirección de consist activa para F11</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F11</label>
+      </variable>
+      <variable CV="22" item="Consist Address Active For F12" mask="XXVXXXXX">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For F12</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv F12</label>
+        <label xml:lang="nl">Consistadres actief voor F12</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F12</label>
+        <label xml:lang="pl">Adres składu aktywny dla F12</label>
+        <label xml:lang="hu">Többvontatási cím aktív az F12 számára</label>
+        <label xml:lang="fr">Adresse d'UM active pour F12</label>
+        <label xml:lang="es">Dirección de consist activa para F12</label>
+        <label xml:lang="it">Indirizzo Consist attivo per F12</label>
+      </variable>
+      <variable CV="22" item="Consist Address Active For FL in Forward" mask="XXXXXXXV">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For FL in Forward</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv FL bei Vorwärts</label>
+        <label xml:lang="nl">Consistadres actief voor FL vooruit</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F světla vpřed</label>
+        <label xml:lang="pl">Adres składu aktywny dla FL do przodu</label>
+        <label xml:lang="hu">Többvontatási cím aktív FL számára előremenetben</label>
+        <label xml:lang="fr">Adresse d'UM active pour FL en avant</label>
+        <label xml:lang="es">Dirección de consist activa para FL hacia adelante</label>
+        <label xml:lang="it">Indirizzo Consist attivo per Luci (in avanti)</label>
+      </variable>
+      <variable CV="22" item="Consist Address Active For FL in Reverse" mask="XXXXXXVX">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-LocoAddrConsistAddr.xml"/>
+        <label>Consist Address Active For FL in Reverse</label>
+        <label xml:lang="de">im Verbundbetrieb aktiv FL bei Rückwärts</label>
+        <label xml:lang="nl">Consistadres actief voor FL achteruit</label>
+        <label xml:lang="cs">Adresa soupravy aktivní pro F světla vzad</label>
+        <label xml:lang="pl">Adres składu aktywny dla FL do tyłu</label>
+        <label xml:lang="hu">Többvontatási cím aktív FL számára hátramenetben</label>
+        <label xml:lang="fr">Adresse d'UM active pour FL en arrière</label>
+        <label xml:lang="es">Dirección de consist activa para FL hacia atrás</label>
+        <label xml:lang="it">Indirizzo Consist attivo per Luci (in retro)</label>
+      </variable>
+
+
+<!-- config CV=29 -->
+      <variable CV="29" item="Locomotive Direction" mask="XXXXXXXV">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NormRev.xml"/>
+        <label>Locomotive Direction</label>
+        <label xml:lang="de">Fahrtrichtung Standard</label>
+        <label xml:lang="nl">Rijrichting standaard</label>
+        <label xml:lang="cs">Směr lokomotivy</label>
+        <label xml:lang="hu">Mozdony menetiránya</label>
+        <label xml:lang="fr">Sens normal de marche</label>
+        <label xml:lang="it">Direzione Normale di Marcia</label>
+        <label xml:lang="es">Dirección de la locomotora</label>
+         <tooltip>Sets the relative direction of the loco when told to move forward</tooltip>
+         <tooltip xml:lang="de">Legt die relative Fahrtrichtung der Lokomotive fest wenn Fahrbefehl "Vorwärts" erteilt wird.</tooltip>
+         <tooltip xml:lang="nl">Stelt de relatieve rijrichting van de locomotief vast wanneer het "Voorwaarts" bevel wordt gegeven.</tooltip>
+         <tooltip xml:lang="cs">Nastaví relativní směr lokomotivy když je vydán příkaz pohyb vpřed.</tooltip>
+         <tooltip xml:lang="hu">A mozdony relatív menetirányát állítja be az előremeneti parancs hatására.</tooltip>
+         <tooltip xml:lang="fr">Règle le sens relatif de mouvement de la loco lorsque la marche avant est commandée</tooltip>
+         <tooltip xml:lang="it">Stabilisce la direzione di marcia relativa quando la loco è in marcia avanti</tooltip>
+         <tooltip xml:lang="es">Establece la dirección relativa cuando la locomotora va hacia delante</tooltip>
+      </variable>
+      <variable CV="29" item="Speed Step Mode" mask="XXXXXXVX" default="1">
+       <enumVal>
+        <enumChoice choice="14 speed step format">
+         <choice xml:lang="de">14 Fahrstufen Modus</choice>
+         <choice xml:lang="nl">14 rijstappenmodus</choice>
+         <choice xml:lang="cs">Režim 14 rychlostních kroků</choice>
+         <choice xml:lang="hu">14 sebességfokozatos mód</choice>
+         <choice xml:lang="fr">Format 14 Pas de vitesse</choice>
+         <choice xml:lang="it">Formato 14 step</choice>
+         <choice xml:lang="es">Modo de 14 pasos de velocidad</choice>
+        </enumChoice>
+        <enumChoice choice="28/128 speed step format">
+         <choice>28/128 speed step format (recommended)</choice>
+         <choice xml:lang="de">28/128 Fahrstufen Modus (empfohlen)</choice>
+         <choice xml:lang="nl">28/128 rijstappenmodus mode (aanbevolen)</choice>
+         <choice xml:lang="cs">Režim 28/128 rychlostních kroků (doporučeno)</choice>
+         <choice xml:lang="hu">28/128 sebességfokozatos mód (ajánlott)</choice>
+         <choice xml:lang="fr">Format 28/128 Pas de vitesse (recommandé)</choice>
+         <choice xml:lang="it">Formato 28 o 128 step (raccomandato)</choice>
+         <choice xml:lang="es">Modo de  28/128 pasos de velocidad (recomendado)</choice>
+        </enumChoice>
+       </enumVal>
+      <label>Speed Steps</label>
+      <label xml:lang="de">Fahrstufen</label>
+      <label xml:lang="nl">Rijstappen</label>
+      <label xml:lang="cs">Rychlostních kroků</label>
+      <label xml:lang="hu">Sebességfokozatok</label>
+      <label xml:lang="fr">Pas de vitesse</label>
+      <label xml:lang="it">Step Velocità</label>
+      <label xml:lang="es">pasos de velocidad</label>
+       <tooltip>Sets the Speed Step for motor, also may affect some light settings</tooltip>
+       <tooltip xml:lang="de">Setzt den Fahrstufenmodus und hat Auswirkung auf einige Lichteffekte</tooltip>
+       <tooltip xml:lang="nl">Hiermee stelt u de rijstappenmodus in en beinvloedt mogelijk bepaalde lichteffecten.</tooltip>
+       <tooltip xml:lang="cs">Nastaví režim rychlostních kroků, může mít také vliv na některé efekty světel</tooltip>
+       <tooltip xml:lang="hu">Beállítja a motor sebességfokozatainak módját; egyes világítási beállításokra is hatással lehet.</tooltip>
+       <tooltip xml:lang="fr">Règle les Pas de vitesse pour le moteur; peut aussi influencer certains réglages de lumières</tooltip>
+       <tooltip xml:lang="it">Seleziona Step Velocità motore, potrebbe avere effetti sulle luci</tooltip>
+       <tooltip xml:lang="es">Establece los pasos de velocidad, puede afectar algunos ajustes de iluminación</tooltip>
+      </variable>
+      <variable CV="29" item="Analog (DC) Operation" mask="XXXXXVXX" default="1">
+       <enumVal>
+        <enumChoice choice="NMRA Digital only">
+         <choice>NMRA Digital only</choice>
+         <choice xml:lang="de">Nur Digital nach NMRA</choice>
+         <choice xml:lang="nl">Alleen digitaal vlg. NMRA</choice>
+         <choice xml:lang="cs">Pouze digitál NMRA</choice>
+         <choice xml:lang="hu">Csak NMRA digitális üzem</choice>
+         <choice xml:lang="it">Solo NMRA Digitale</choice>
+         <choice xml:lang="fr">Digital NMRA seulement</choice>
+         <choice xml:lang="ca">NMRA Digital only (ca)</choice>
+         <choice xml:lang="es">NMRA digital solamente</choice>
+        </enumChoice>
+        <enumChoice choice="DC conversion enabled">
+         <choice>DC conversion enabled</choice>
+         <choice xml:lang="de">Analogbetrieb Aktiviert</choice>
+         <choice xml:lang="nl">Analogmodus ingeschakeld</choice>
+         <choice xml:lang="cs">Povolena konverze DC</choice>
+         <choice xml:lang="hu">DC-átalakítás engedélyezve</choice>
+         <choice xml:lang="it">Alim.Analogica Abilitata (DCC+Analogico)</choice>
+         <choice xml:lang="fr">Mode analogique activé</choice>
+         <choice xml:lang="ca">DC conversion enabled (ca)</choice>
+         <choice xml:lang="es">Alimentación análoga habilitada(DCC+Análogo)</choice>
+        </enumChoice>
+       </enumVal>
+        <label>Power Source Conversion</label>
+        <label xml:lang="de">Stromquelle Konversion</label>
+        <label xml:lang="nl">Stroombron-omschakeling</label>
+        <label xml:lang="cs">Konverze napájení</label>
+        <label xml:lang="hu">Tápforrás átkapcsolása</label>
+        <label xml:lang="it">Conversione Sorgente Alimentazione</label>
+        <label xml:lang="fr">Conversion source d'alimentation</label>
+        <label xml:lang="ca">Power Source Conversion(ca)</label>
+        <label xml:lang="es">Conversión de fuente de energía</label>
+         <tooltip>&lt;html&gt;NMRA Digital only: Digital Operation Only.&lt;br&gt; DC conversion enabled: both Digital + Analog, default is both&lt;br&gt;</tooltip>
+         <tooltip xml:lang="de">&lt;html&gt;Nur Digital nach NMRA: Die Lokomotive fährt nur digital.&lt;br&gt; Analogbetrieb Aktiviert: Die Lokomotive fährt sowohl digital als auch analog.&lt;br&gt;</tooltip>
+         <tooltip xml:lang="nl">&lt;html&gt;Alleen digitaal volgens NMRA: de locomotief rijdt alleen digitaal.&lt;br&gt; Analoge modus geactiveerd: de locomotief rijdt zowel digitaal als analoog.&lt;br&gt;</tooltip>
+         <tooltip xml:lang="cs">&lt;html&gt;Pouze digitál NMRA: pouze digitální provoz. &lt;br&gt; Povolena konverze DC: obojí provoz digitální + analogový, výhozí hodnota je vypnuto.&lt;br&gt;</tooltip>
+         <tooltip xml:lang="hu">&lt;html&gt;Csak NMRA digitális: kizárólag digitális üzem.&lt;br&gt; DC-átalakítás engedélyezve: digitális és analóg üzem is, alapértelmezés szerint mindkettő.&lt;br&gt;</tooltip>
+         <tooltip xml:lang="it">&lt;html&gt;'4' bit.&lt;br&gt; Permette alla loco di andare in DC, per default è On&lt;br&gt;</tooltip>
+         <tooltip xml:lang="fr">&lt;html&gt;Digital NMRA seulement: fonctionne uniquement en Digital&lt;br&gt; Mode analogique activé: fonctionne à la fois en Digital et en analogique&lt;br&gt;Les deux par défaut.&lt;br&gt;</tooltip>
+         <tooltip xml:lang="es">&lt;html&gt;Solo digital NMRA: solo funcionamiento digital.&lt;br&gt; Conversión de CC habilitada: tanto digital como analógico, el valor predeterminado es ambos&lt;br&gt;</tooltip>
+      </variable>
+      <variable CV="29" item="Address Format" mask="XXVXXXXX">
+       <enumVal>
+        <enumChoice choice="Short (one byte) address">
+        <choice xml:lang="de">Basisadresse (1 byte)</choice>
+        <choice xml:lang="nl">Basisadres (1 byte)</choice>
+        <choice xml:lang="cs">Základní adresa (1 byte)</choice>
+        <choice xml:lang="hu">Rövid (egy bájtos) cím</choice>
+        <choice xml:lang="it">Ind.Corto (1 byte)</choice>
+        <choice xml:lang="fr">Adresse courte (1 octet)</choice>
+        <choice xml:lang="es">Dirección corta  (1 byte)</choice>
+        <choice xml:lang="da">Kort (1 byte) adresse</choice>
+      </enumChoice>
+        <enumChoice choice="Long (two byte) address">
+        <choice xml:lang="de">Erweiterte Adresse (2 byte)</choice>
+        <choice xml:lang="nl">Lang adres (2 byte)</choice>
+        <choice xml:lang="cs">Rozšířená adresa (2 byte)</choice>
+        <choice xml:lang="hu">Hosszú (két bájtos) cím</choice>
+        <choice xml:lang="it">Ind.Esteso (2 byte)</choice>
+        <choice xml:lang="fr">Adresse étendue (2 octets)</choice>
+        <choice xml:lang="es">Dirección larga (2 byte)</choice>
+        <choice xml:lang="da">Lang (2 byte) adresse</choice>
+      </enumChoice>
+       </enumVal>
+        <label>Address Format</label>
+        <label xml:lang="de">Adresse Format</label>
+        <label xml:lang="nl">Adresformaat</label>
+        <label xml:lang="cs">Typ adresy</label>
+        <label xml:lang="hu">Címformátum</label>
+        <label xml:lang="it">Formato Indirizzo</label>
+        <label xml:lang="fr">Format d'Adresse</label>
+        <label xml:lang="es">Tipo de dirección</label>
+        <label xml:lang="da">Adresse Format</label>
+      </variable>
+
+
+<!-- Function mapping F0-F12 forward -->
+      <variable CV="33" mask="XXXXXXXV" item="FL(f) controls output 1" default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="33" mask="XXXXXXVX" item="FL(f) controls output 2" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="33" mask="XXXXXVXX" item="FL(f) controls output 3" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="33" mask="XXVXXXXX" item="FL(f) controls output 6" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="34" mask="XXXXXXXV" item="FL(r) controls output 1" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="34" mask="XXXXXXVX" item="FL(r) controls output 2" default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="34" mask="XXXXXVXX" item="FL(r) controls output 3" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="34" mask="XXVXXXXX" item="FL(r) controls output 6" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="35" mask="XXXXXXXV" item="F1 controls output 1" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="35" mask="XXXXXXVX" item="F1 controls output 2" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="35" mask="XXXXXVXX" item="F1 controls output 3" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="35" mask="XXVXXXXX" item="F1 controls output 6" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="36" mask="XXXXXXXV" item="F2 controls output 1" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="36" mask="XXXXXXVX" item="F2 controls output 2" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="36" mask="XXXXXVXX" item="F2 controls output 3" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="36" mask="XXVXXXXX" item="F2 controls output 6" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="37" mask="XXXXXXXV" item="F3 controls output 1" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="37" mask="XXXXXXVX" item="F3 controls output 2" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="37" mask="XXXXXVXX" item="F3 controls output 3" default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="37" mask="XXVXXXXX" item="F3 controls output 6" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="38" mask="XXXXXXXV" item="F4 controls output 1" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="38" mask="XXXXXXVX" item="F4 controls output 2" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="38" mask="XXXXXVXX" item="F4 controls output 3" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="38" mask="XXVXXXXX" item="F4 controls output 6" default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="39" mask="XXXXXXXV" item="F5 controls output 1" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="39" mask="XXXXXXVX" item="F5 controls output 2" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="39" mask="XXXXXVXX" item="F5 controls output 3" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="39" mask="XXVXXXXX" item="F5 controls output 6" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="40" mask="XXXXXXXV" item="F6 controls output 1" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="40" mask="XXXXXXVX" item="F6 controls output 2" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="40" mask="XXXXXVXX" item="F6 controls output 3" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="40" mask="XXVXXXXX" item="F6 controls output 6" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="41" mask="XXXXXXXV" item="F7 controls output 1" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="41" mask="XXXXXXVX" item="F7 controls output 2" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="41" mask="XXXXXVXX" item="F7 controls output 3" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="41" mask="XXVXXXXX" item="F7 controls output 6" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="42" mask="XXXXXXXV" item="F8 controls output 1" default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="42" mask="XXXXXXVX" item="F8 controls output 2" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="42" mask="XXXXXVXX" item="F8 controls output 3" default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="42" mask="XXVXXXXX" item="F8 controls output 6" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="43" mask="XXXXXXXV" item="F9 controls output 1" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="43" mask="XXXXXXVX" item="F9 controls output 2" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="43" mask="XXXXXVXX" item="F9 controls output 3" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="43" mask="XXVXXXXX" item="F9 controls output 6" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="44" mask="XXXXXXXV" item="F10 controls output 1" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="44" mask="XXXXXXVX" item="F10 controls output 2" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="44" mask="XXXXXVXX" item="F10 controls output 3" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="44" mask="XXVXXXXX" item="F10 controls output 6" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="45" mask="XXXXXXXV" item="F11 controls output 1" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="45" mask="XXXXXXVX" item="F11 controls output 2" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="45" mask="XXXXXVXX" item="F11 controls output 3" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="45" mask="XXVXXXXX" item="F11 controls output 6" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="46" mask="XXXXXXXV" item="F12 controls output 1" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="46" mask="XXXXXXVX" item="F12 controls output 2" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="46" mask="XXXXXVXX" item="F12 controls output 3" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="46" mask="XXVXXXXX" item="F12 controls output 6" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+
+<!-- Function mapping F0-F12 backward -->
+      <variable CV="112" mask="XXXXXXXV" item="F1 controls output 1r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="112" mask="XXXXXXVX" item="F1 controls output 2r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="112" mask="XXXXXVXX" item="F1 controls output 3r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="112" mask="XXVXXXXX" item="F1 controls output 6r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="113" mask="XXXXXXXV" item="F2 controls output 1r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="113" mask="XXXXXXVX" item="F2 controls output 2r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="113" mask="XXXXXVXX" item="F2 controls output 3r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="113" mask="XXVXXXXX" item="F2 controls output 6r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="114" mask="XXXXXXXV" item="F3 controls output 1r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="114" mask="XXXXXXVX" item="F3 controls output 2r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="114" mask="XXXXXVXX" item="F3 controls output 3r" default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="114" mask="XXVXXXXX" item="F3 controls output 6r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="115" mask="XXXXXXXV" item="F4 controls output 1r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="115" mask="XXXXXXVX" item="F4 controls output 2r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="115" mask="XXXXXVXX" item="F4 controls output 3r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="115" mask="XXVXXXXX" item="F4 controls output 6r" default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="116" mask="XXXXXXXV" item="F5 controls output 1r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="116" mask="XXXXXXVX" item="F5 controls output 2r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="116" mask="XXXXXVXX" item="F5 controls output 3r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="116" mask="XXVXXXXX" item="F5 controls output 6r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="117" mask="XXXXXXXV" item="F6 controls output 1r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="117" mask="XXXXXXVX" item="F6 controls output 2r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="117" mask="XXXXXVXX" item="F6 controls output 3r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="117" mask="XXVXXXXX" item="F6 controls output 6r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="118" mask="XXXXXXXV" item="F7 controls output 1r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="118" mask="XXXXXXVX" item="F7 controls output 2r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="118" mask="XXXXXVXX" item="F7 controls output 3r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="118" mask="XXVXXXXX" item="F7 controls output 6r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="119" mask="XXXXXXXV" item="F8 controls output 1r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="119" mask="XXXXXXVX" item="F8 controls output 2r" default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="119" mask="XXXXXVXX" item="F8 controls output 3r" default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="119" mask="XXVXXXXX" item="F8 controls output 6r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="120" mask="XXXXXXXV" item="F9 controls output 1r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="120" mask="XXXXXXVX" item="F9 controls output 2r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="120" mask="XXXXXVXX" item="F9 controls output 3r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="120" mask="XXVXXXXX" item="F9 controls output 6r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="121" mask="XXXXXXXV" item="F10 controls output 1r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="121" mask="XXXXXXVX" item="F10 controls output 2r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="121" mask="XXXXXVXX" item="F10 controls output 3r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="121" mask="XXVXXXXX" item="F10 controls output 6r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="122" mask="XXXXXXXV" item="F11 controls output 1r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="122" mask="XXXXXXVX" item="F11 controls output 2r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="122" mask="XXXXXVXX" item="F11 controls output 3r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="122" mask="XXVXXXXX" item="F11 controls output 6r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="123" mask="XXXXXXXV" item="F12 controls output 1r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="123" mask="XXXXXXVX" item="F12 controls output 2r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="123" mask="XXXXXVXX" item="F12 controls output 3r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+      <variable CV="123" mask="XXVXXXXX" item="F12 controls output 6r" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+      </variable>
+
+
+<!--  Fluorescent group output CV47  -->
+      <variable CV="47" item="Fluorescent group output 1" mask="XXXXXXXV" default="0" minOut="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Fluorescent lighting group: output 1</label>
+        <label xml:lang="de">Leuchtstoffröhren-Batterie: Ausgang 1</label>
+        <label xml:lang="nl">Fluorescentverlichtingsgroep: uitgang 1</label>
+        <label xml:lang="cs">Skupina zářivkového osvětlení: výstup 1</label>
+        <label xml:lang="pl">Grupa oświetlenia fluorescencyjnego: wyjście 1</label>
+        <label xml:lang="hu">Fénycső-világítási csoport: kimenet 1</label>
+        <label xml:lang="fr">Groupe d'éclairage fluorescent : sortie 1</label>
+        <label xml:lang="it">Gruppo di illuminazione fluorescente: uscita 1</label>
+        <label xml:lang="es">Grupo de iluminación fluorescente: salida 1</label>
+      </variable>
+      <variable CV="47" item="Fluorescent group output 2" mask="XXXXXXVX" default="0" minOut="2">
+      <defaultItem default="1" include="18-VMc,18-VMd,18-VMe1,18-VMe2"/>
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Fluorescent lighting group: output 2</label>
+        <label xml:lang="de">Leuchtstoffröhren-Batterie: Ausgang 2</label>
+        <label xml:lang="nl">Fluorescentverlichtingsgroep: uitgang 2</label>
+        <label xml:lang="cs">Skupina zářivkového osvětlení: výstup 2</label>
+        <label xml:lang="pl">Grupa oświetlenia fluorescencyjnego: wyjście 2</label>
+        <label xml:lang="hu">Fénycső-világítási csoport: kimenet 2</label>
+        <label xml:lang="fr">Groupe d'éclairage fluorescent : sortie 2</label>
+        <label xml:lang="it">Gruppo di illuminazione fluorescente: uscita 2</label>
+        <label xml:lang="es">Grupo de iluminación fluorescente: salida 2</label>
+      </variable>
+      <variable CV="47" item="Fluorescent group output 3" mask="XXXXXVXX" default="0" minOut="3">
+      <defaultItem default="1" include="18-VMc,18-VMd,18-VMe1,18-VMe2"/>
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Fluorescent lighting group: output 3</label>
+        <label xml:lang="de">Leuchtstoffröhren-Batterie: Ausgang 3</label>
+        <label xml:lang="nl">Fluorescentverlichtingsgroep: uitgang 3</label>
+        <label xml:lang="cs">Skupina zářivkového osvětlení: výstup 3</label>
+        <label xml:lang="pl">Grupa oświetlenia fluorescencyjnego: wyjście 3</label>
+        <label xml:lang="hu">Fénycső-világítási csoport: kimenet 3</label>
+        <label xml:lang="fr">Groupe d'éclairage fluorescent : sortie 3</label>
+        <label xml:lang="it">Gruppo di illuminazione fluorescente: uscita 3</label>
+        <label xml:lang="es">Grupo de iluminación fluorescente: salida 3</label>
+      </variable>
+
+
+<!--  Analog Mode Function Status (default=0)  -->
+      <variable CV="48" mask="XXXXXXXV" item="Analog Mode Function Status - F1" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Analog Mode Function Status, forward - F1</label>
+        <label xml:lang="de">Funktion ein im Analogbetrieb, vorwärts - F1</label>
+        <label xml:lang="nl">Functiestatus in analoge modus, vooruit - F1</label>
+        <label xml:lang="cs">Stav funkce v analogovém režimu, vpřed - F1</label>
+        <label xml:lang="pl">Stan funkcji w trybie analogowym, jazda do przodu - F1</label>
+        <label xml:lang="hu">Analóg üzemmód funkcióállapota, előre - F1</label>
+        <label xml:lang="fr">État de la fonction en mode analogique, marche avant - F1</label>
+        <label xml:lang="es">Estado de la función en modo analógico, marcha adelante - F1</label>
+        <label xml:lang="it">Stato della funzione in modalità analogica, marcia avanti - F1</label>
+        <tooltip>Check to enable function F1 when the unit is operating in analog power mode</tooltip>
+        <tooltip xml:lang="de">Aktivieren Sie die Funktion wenn F1 im Analogbetrieb eingeschaltet sein soll.</tooltip>
+        <tooltip xml:lang="nl">Selecteer om functie F1 in te schakelen wanneer het apparaat in analoge voedingsmodus werkt</tooltip>
+        <tooltip xml:lang="cs">Zaškrtnutím aktivujete funkci F1 při provozu jednotky v analogovém režimu</tooltip>
+        <tooltip xml:lang="pl">Zaznacz, aby włączyć funkcję F1, gdy urządzenie pracuje w trybie zasilania analogowego</tooltip>
+        <tooltip xml:lang="hu">Jelölje be a F1 funkció engedélyezéséhez, amikor a készülék analóg tápellátási módban működik</tooltip>
+        <tooltip xml:lang="fr">Activer la fonction F1 en mode analogique</tooltip>
+        <tooltip xml:lang="it">Selezionare per abilitare la funzione F1 quando l'unità funziona in modalità di alimentazione analogica</tooltip>
+        <tooltip xml:lang="es">Marque para activar la función F1 cuando la unidad funciona en modo de alimentación analógica</tooltip>
+      </variable>
+      <variable CV="48" mask="XXXXXXVX" item="Analog Mode Function Status - F2" default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Analog Mode Function Status, forward - F2</label>
+        <label xml:lang="de">Funktion ein im Analogbetrieb, vorwärts - F2</label>
+        <label xml:lang="nl">Functiestatus in analoge modus, vooruit - F2</label>
+        <label xml:lang="cs">Stav funkce v analogovém režimu, vpřed - F2</label>
+        <label xml:lang="pl">Stan funkcji w trybie analogowym, jazda do przodu - F2</label>
+        <label xml:lang="hu">Analóg üzemmód funkcióállapota, előre - F2</label>
+        <label xml:lang="fr">État de la fonction en mode analogique, marche avant - F2</label>
+        <label xml:lang="es">Estado de la función en modo analógico, marcha adelante - F2</label>
+        <label xml:lang="it">Stato della funzione in modalità analogica, marcia avanti - F2</label>
+      </variable>
+      <variable CV="48" mask="XXXXXVXX" item="Analog Mode Function Status - F3" default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Analog Mode Function Status, forward - F3</label>
+        <label xml:lang="de">Funktion ein im Analogbetrieb, vorwärts - F3</label>
+        <label xml:lang="nl">Functiestatus in analoge modus, vooruit - F3</label>
+        <label xml:lang="cs">Stav funkce v analogovém režimu, vpřed - F3</label>
+        <label xml:lang="pl">Stan funkcji w trybie analogowym, jazda do przodu - F3</label>
+        <label xml:lang="hu">Analóg üzemmód funkcióállapota, előre - F3</label>
+        <label xml:lang="fr">État de la fonction en mode analogique, marche avant - F3</label>
+        <label xml:lang="es">Estado de la función en modo analógico, marcha adelante - F3</label>
+        <label xml:lang="it">Stato della funzione in modalità analogica, marcia avanti - F3</label>
+      </variable>
+      <variable CV="49" mask="XXXXXXXV" item="Analog Mode Function Status - F4" default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Analog Mode Function Status, reverse - F1</label>
+        <label xml:lang="de">Funktion ein im Analogbetrieb, rückwärts - F1</label>
+        <label xml:lang="nl">Functiestatus in analoge modus, achteruit - F1</label>
+        <label xml:lang="cs">Stav funkce v analogovém režimu, vzad - F1</label>
+        <label xml:lang="pl">Stan funkcji w trybie analogowym, jazda do tyłu - F1</label>
+        <label xml:lang="hu">Analóg üzemmód funkcióállapota, hátramenet - F1</label>
+        <label xml:lang="fr">État de la fonction en mode analogique, marche arrière - F1</label>
+        <label xml:lang="es">Estado de la función en modo analógico, marcha atrás - F1</label>
+        <label xml:lang="it">Stato della funzione in modalità analogica, marcia indietro - F1</label>
+      </variable>
+      <variable CV="49" mask="XXXXXXVX" item="Analog Mode Function Status - F5" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Analog Mode Function Status, reverse - F2</label>
+        <label xml:lang="de">Funktion ein im Analogbetrieb, rückwärts - F2</label>
+        <label xml:lang="nl">Functiestatus in analoge modus, achteruit - F2</label>
+        <label xml:lang="cs">Stav funkce v analogovém režimu, vzad - F2</label>
+        <label xml:lang="pl">Stan funkcji w trybie analogowym, jazda do tyłu - F2</label>
+        <label xml:lang="hu">Analóg üzemmód funkcióállapota, hátramenet - F2</label>
+        <label xml:lang="fr">État de la fonction en mode analogique, marche arrière - F2</label>
+        <label xml:lang="es">Estado de la función en modo analógico, marcha atrás - F2</label>
+        <label xml:lang="it">Stato della funzione in modalità analogica, marcia indietro - F2</label>
+      </variable>
+      <variable CV="49" mask="XXXXXVXX" item="Analog Mode Function Status - F6" default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Analog Mode Function Status, reverse - F3</label>
+        <label xml:lang="de">Funktion ein im Analogbetrieb, rückwärts - F3</label>
+        <label xml:lang="nl">Functiestatus in analoge modus, achteruit - F3</label>
+        <label xml:lang="cs">Stav funkce v analogovém režimu, vzad - F3</label>
+        <label xml:lang="pl">Stan funkcji w trybie analogowym, jazda do tyłu - F3</label>
+        <label xml:lang="hu">Analóg üzemmód funkcióállapota, hátramenet - F3</label>
+        <label xml:lang="fr">État de la fonction en mode analogique, marche arrière - F3</label>
+        <label xml:lang="es">Estado de la función en modo analógico, marcha atrás - F3</label>
+        <label xml:lang="it">Stato della funzione in modalità analogica, marcia indietro - F3</label>
+      </variable>
+
+
+<!-- config Consist and other CV50 -->
+      <variable CV="50" item="Long consist address active" mask="XXXXXXXV" default="0">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Consist with long address (CV63/64)</label>
+        <label xml:lang="de">Mehrfachtraktion mit langer Adresse (CV63/64)</label>
+        <label xml:lang="nl">Dubbeltractie met lang adres (CV63/64)</label>
+        <label xml:lang="cs">Vícenásobná trakce s dlouhou adresou (CV63/64)</label>
+        <label xml:lang="pl">Trakcja wielokrotna z długim adresem (CV63/64)</label>
+        <label xml:lang="hu">Többvontatás hosszú címmel (CV63/64)</label>
+        <label xml:lang="fr">UM avec adresse longue (CV63/64)</label>
+        <label xml:lang="it">Doppia trazione con indirizzo lungo (CV63/64)</label>
+        <label xml:lang="es">Tracción múltiple con dirección larga (CV63/64)</label>
+      </variable>
+      <variable CV="50" item="Consist 28/128 steps" mask="XXXXXXVX" default="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>28/128 speed steps for Consist</label>
+        <label xml:lang="de">28/128 Fahrstufen für Mehrfachtraktion</label>
+        <label xml:lang="nl">28/128 rijstappen voor dubbeltractie</label>
+        <label xml:lang="cs">28/128 rychlostních stupňů pro vícenásobnou trakci</label>
+        <label xml:lang="pl">28/128 stopni prędkości dla trakcji wielokrotnej</label>
+        <label xml:lang="hu">28/128 sebességfokozat többvontatáshoz</label>
+        <label xml:lang="fr">28/128 niveaux de vitesse pour la traction multiple</label>
+        <label xml:lang="it">28/128 livelli di velocità per la doppia trazione</label>
+        <label xml:lang="es">28/128 pasos de velocidad para la tracción múltiple</label>
+      </variable>
+      <variable CV="50" item="Load control" mask="XXXXXVXX" default="1">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Extended function matrix for direction-dependent F1–F12</label>
+        <label xml:lang="de">Erweiterte Funktionsmatrix für richtungsabhängige F1–F12</label>
+        <label xml:lang="nl">Uitgebreide functiematrix voor richtingsafhankelijke F1–F12</label>
+        <label xml:lang="cs">Rozšířená funkční matice pro funkce F1–F12 závislé na směru jízdy</label>
+        <label xml:lang="pl">Rozszerzona macierz funkcji F1–F12 zależnych od kierunku jazdy</label>
+        <label xml:lang="hu">Bővített funkciómátrix az irányfüggő F1–F12 funkciókhoz</label>
+        <label xml:lang="fr">Matrice de fonctions étendue pour F1–F12 dépendantes du sens de marche</label>
+        <label xml:lang="es">Matriz de funciones ampliada para F1–F12 dependientes del sentido de marcha</label>
+        <label xml:lang="it">Matrice delle funzioni estesa per F1–F12 dipendenti dal senso di marcia</label>
+      </variable>
+      <variable CV="50" item="Dimming analog" mask="XXVXXXXX" default="0">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Enable dimmer control in analogue mode</label>
+        <label xml:lang="de">Gedimmte Beleuchtung im Analogbetrieb erlauben</label>
+        <label xml:lang="nl">Dimmerregeling inschakelen in analoge modus</label>
+        <label xml:lang="cs">Povolit ovládání stmívače v analogovém režimu</label>
+        <label xml:lang="pl">Włącz sterowanie ściemniaczem w trybie analogowym</label>
+        <label xml:lang="hu">Fényerőszabályozás engedélyezése analóg üzemmódban</label>
+        <label xml:lang="fr">Autoriser la gradation de l'éclairage en mode analogique</label>
+        <label xml:lang="it">Abilitare il controllo del dimmer in modalità analogica</label>
+        <label xml:lang="es">Activar el control del regulador en modo analógico</label>
+      </variable>
+      <variable CV="50" item="Comfort dimming car 0" mask="XVXXXXXX" default="0">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Komfortdimmung entsperren</label>
+      </variable>
+
+
+<!-- Dimming -->
+      <variable CV="51" item="PWM output 1" default="100">
+        <decVal max="100"/>
+        <label>Dimming</label>
+        <label xml:lang="de">Dimmung</label>
+        <label xml:lang="nl">Dimming</label>
+        <label xml:lang="cs">Stmívání</label>
+        <label xml:lang="pl">Ściemnianie</label>
+        <label xml:lang="hu">Fényerőszabályozás</label>
+        <label xml:lang="fr">Variation d'intensité</label>
+        <label xml:lang="it">Regolazione dell'intensità</label>
+        <label xml:lang="es">Regulación de intensidad</label>
+      </variable>
+      <variable CV="124" item="Effect output 1" default="0">
+        <enumVal>
+         <xi:include href="http://jmri.org/xml/decoders/kres/Choice-LightingEffects.xml"/>
+        </enumVal>
+        <label>Lighting effect</label>
+        <label xml:lang="de">Lichteffekt</label>
+        <label xml:lang="nl">Lichteffect</label>
+        <label xml:lang="cs">Světelný efekt</label>
+        <label xml:lang="pl">Efekt oświetlenia</label>
+        <label xml:lang="hu">Fényhatás</label>
+        <label xml:lang="fr">Effet lumineux</label>
+        <label xml:lang="it">Effetto luminoso</label>
+        <label xml:lang="es">Efecto de iluminación</label>
+      </variable>
+      <variable CV="137" item="Effect dim level output 1" default="20">
+        <decVal max="100"/>
+        <label>Brightness</label>
+        <label xml:lang="de">Helligkeit</label>
+        <label xml:lang="nl">Helderheid</label>
+        <label xml:lang="cs">Jas</label>
+        <label xml:lang="pl">Jasność</label>
+        <label xml:lang="hu">Fényerő</label>
+        <label xml:lang="fr">Luminosité</label>
+        <label xml:lang="it">Luminosità</label>
+        <label xml:lang="es">Brillo</label>
+      </variable>
+      <variable CV="138" item="Effect on time output 1" default="25">
+        <decVal max="255"/>
+        <label>Flash on time</label>
+        <label xml:lang="de">Blinken: Einschaltzeit</label>
+        <label xml:lang="nl">Inschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba zapnutí blikání</label>
+        <label xml:lang="pl">Czas włączenia migania</label>
+        <label xml:lang="hu">Bekapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'allumage</label>
+        <label xml:lang="it">Tempo di accensione del lampeggio</label>
+        <label xml:lang="es">Tiempo de encendido del destello</label>
+      </variable>
+      <variable CV="139" item="Effect off time output 1" default="175">
+        <decVal max="255"/>
+        <label>Flash off time</label>
+        <label xml:lang="de">Blinken: Ausschaltzeit</label>
+        <label xml:lang="nl">Uitschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba vypnutí blikání</label>
+        <label xml:lang="pl">Czas wyłączenia migania</label>
+        <label xml:lang="hu">Kikapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'extinction</label>
+        <label xml:lang="it">Tempo di spegnimento del lampeggio</label>
+        <label xml:lang="es">Tiempo de apagado del destello</label>
+      </variable>
+      <variable CV="52" item="PWM output 2" default="100">
+        <decVal max="100"/>
+        <label>Dimming</label>
+        <label xml:lang="de">Dimmung</label>
+        <label xml:lang="nl">Dimming</label>
+        <label xml:lang="cs">Stmívání</label>
+        <label xml:lang="pl">Ściemnianie</label>
+        <label xml:lang="hu">Fényerőszabályozás</label>
+        <label xml:lang="fr">Variation d'intensité</label>
+        <label xml:lang="it">Regolazione dell'intensità</label>
+        <label xml:lang="es">Regulación de intensidad</label>
+      </variable>
+      <variable CV="125" item="Effect output 2" default="0">
+        <enumVal>
+         <xi:include href="http://jmri.org/xml/decoders/kres/Choice-LightingEffects.xml"/>
+        </enumVal>
+        <label>Lighting effect</label>
+        <label xml:lang="de">Lichteffekt</label>
+        <label xml:lang="nl">Lichteffect</label>
+        <label xml:lang="cs">Světelný efekt</label>
+        <label xml:lang="pl">Efekt oświetlenia</label>
+        <label xml:lang="hu">Fényhatás</label>
+        <label xml:lang="fr">Effet lumineux</label>
+        <label xml:lang="it">Effetto luminoso</label>
+        <label xml:lang="es">Efecto de iluminación</label>
+      </variable>
+      <variable CV="140" item="Effect dim level output 2" default="20">
+        <decVal max="100"/>
+        <label>Brightness</label>
+        <label xml:lang="de">Helligkeit</label>
+        <label xml:lang="nl">Helderheid</label>
+        <label xml:lang="cs">Jas</label>
+        <label xml:lang="pl">Jasność</label>
+        <label xml:lang="hu">Fényerő</label>
+        <label xml:lang="fr">Luminosité</label>
+        <label xml:lang="it">Luminosità</label>
+        <label xml:lang="es">Brillo</label>
+      </variable>
+      <variable CV="141" item="Effect on time output 2" default="25">
+        <decVal max="255"/>
+        <label>Flash on time</label>
+        <label xml:lang="de">Blinken: Einschaltzeit</label>
+        <label xml:lang="nl">Inschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba zapnutí blikání</label>
+        <label xml:lang="pl">Czas włączenia migania</label>
+        <label xml:lang="hu">Bekapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'allumage</label>
+        <label xml:lang="it">Tempo di accensione del lampeggio</label>
+        <label xml:lang="es">Tiempo de encendido del destello</label>
+      </variable>
+      <variable CV="142" item="Effect off time output 2" default="175">
+        <decVal max="255"/>
+        <label>Flash off time</label>
+        <label xml:lang="de">Blinken: Ausschaltzeit</label>
+        <label xml:lang="nl">Uitschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba vypnutí blikání</label>
+        <label xml:lang="pl">Czas wyłączenia migania</label>
+        <label xml:lang="hu">Kikapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'extinction</label>
+        <label xml:lang="it">Tempo di spegnimento del lampeggio</label>
+        <label xml:lang="es">Tiempo de apagado del destello</label>
+      </variable>
+      <variable CV="53" item="PWM output 3" default="100">
+        <decVal max="100"/>
+        <label>Dimming</label>
+        <label xml:lang="de">Dimmung</label>
+        <label xml:lang="nl">Dimming</label>
+        <label xml:lang="cs">Stmívání</label>
+        <label xml:lang="pl">Ściemnianie</label>
+        <label xml:lang="hu">Fényerőszabályozás</label>
+        <label xml:lang="fr">Variation d'intensité</label>
+        <label xml:lang="it">Regolazione dell'intensità</label>
+        <label xml:lang="es">Regulación de intensidad</label>
+      </variable>
+      <variable CV="126" item="Effect output 3" default="0">
+        <enumVal>
+         <xi:include href="http://jmri.org/xml/decoders/kres/Choice-LightingEffects.xml"/>
+        </enumVal>
+        <label>Lighting effect</label>
+        <label xml:lang="de">Lichteffekt</label>
+        <label xml:lang="nl">Lichteffect</label>
+        <label xml:lang="cs">Světelný efekt</label>
+        <label xml:lang="pl">Efekt oświetlenia</label>
+        <label xml:lang="hu">Fényhatás</label>
+        <label xml:lang="fr">Effet lumineux</label>
+        <label xml:lang="it">Effetto luminoso</label>
+        <label xml:lang="es">Efecto de iluminación</label>
+      </variable>
+      <variable CV="143" item="Effect dim level output 3" default="20">
+        <decVal max="100"/>
+        <label>Brightness</label>
+        <label xml:lang="de">Helligkeit</label>
+        <label xml:lang="nl">Helderheid</label>
+        <label xml:lang="cs">Jas</label>
+        <label xml:lang="pl">Jasność</label>
+        <label xml:lang="hu">Fényerő</label>
+        <label xml:lang="fr">Luminosité</label>
+        <label xml:lang="it">Luminosità</label>
+        <label xml:lang="es">Brillo</label>
+      </variable>
+      <variable CV="144" item="Effect on time output 3" default="25">
+        <decVal max="255"/>
+        <label>Flash on time</label>
+        <label xml:lang="de">Blinken: Einschaltzeit</label>
+        <label xml:lang="nl">Inschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba zapnutí blikání</label>
+        <label xml:lang="pl">Czas włączenia migania</label>
+        <label xml:lang="hu">Bekapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'allumage</label>
+        <label xml:lang="it">Tempo di accensione del lampeggio</label>
+        <label xml:lang="es">Tiempo de encendido del destello</label>
+      </variable>
+      <variable CV="145" item="Effect off time output 3" default="175">
+        <decVal max="255"/>
+        <label>Flash off time</label>
+        <label xml:lang="de">Blinken: Ausschaltzeit</label>
+        <label xml:lang="nl">Uitschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba vypnutí blikání</label>
+        <label xml:lang="pl">Czas wyłączenia migania</label>
+        <label xml:lang="hu">Kikapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'extinction</label>
+        <label xml:lang="it">Tempo di spegnimento del lampeggio</label>
+        <label xml:lang="es">Tiempo de apagado del destello</label>
+      </variable>
+
+
+</variables>
+
+      <xi:include href="http://jmri.org/xml/decoders/kres/factReset.xml"/>
+
+  </decoder>
+      <xi:include href="http://jmri.org/xml/decoders/kres/PaneFunction.xml"/>
+      <xi:include href="http://jmri.org/xml/decoders/kres/PaneConsist.xml"/>
+      <xi:include href="http://jmri.org/xml/decoders/kres/PaneFunctionOutput.xml"/>
+      <xi:include href="http://jmri.org/xml/decoders/kres/PaneLightEffects.xml"/>
+</decoder-config>

@@ -20,6 +20,8 @@ import org.junit.jupiter.api.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -315,6 +317,64 @@ public class InstanceManagerTest {
         // one; the items this one holds must still be disposed
         InstanceManager.getDefault().clearAll();
         JUnitAppender.assertWarnMessage(OkToDispose.MESSAGE + 1);
+    }
+
+    @Test
+    public void testLookupOnReplacedInstanceManagerUsesCurrentOne() {
+        // a thread can fetch the default InstanceManager just before clearAll
+        // replaces it, and then ask it for an instance
+        InstanceManager replaced = InstanceManager.getDefault();
+        replaced.clearAll();
+        OkAutoCreate made = replaced.getInstance(OkAutoCreate.class);
+        assertSame(InstanceManager.getDefault(OkAutoCreate.class), made,
+            "the instance is the current InstanceManager's default");
+    }
+
+    /**
+     * Looks up another type, when disposed, through the InstanceManager it was
+     * given, as a thread that fetched the InstanceManager before clearAll
+     * replaced it does.
+     */
+    public static class LooksUpWhenDisposed implements Disposable {
+
+        private final InstanceManager instanceManager;
+        private final Class<?> other;
+
+        LooksUpWhenDisposed(InstanceManager instanceManager, Class<?> other) {
+            this.instanceManager = instanceManager;
+            this.other = other;
+        }
+
+        @Override
+        public void dispose() {
+            instanceManager.getInstance(other);
+        }
+    }
+
+    public static class LooksUpFirst extends LooksUpWhenDisposed {
+        LooksUpFirst(InstanceManager instanceManager) {
+            super(instanceManager, LooksUpSecond.class);
+        }
+    }
+
+    public static class LooksUpSecond extends LooksUpWhenDisposed {
+        LooksUpSecond(InstanceManager instanceManager) {
+            super(instanceManager, LooksUpFirst.class);
+        }
+    }
+
+    @Test
+    public void testLookupDuringClearAllDoesNotSetUpClearedType() {
+        // each looks up the other when disposed, so whichever clearAll clears
+        // first, the second looks up a type clearAll has already cleared
+        InstanceManager old = InstanceManager.getDefault();
+        InstanceManager.store(new LooksUpFirst(old), LooksUpFirst.class);
+        InstanceManager.store(new LooksUpSecond(old), LooksUpSecond.class);
+
+        old.clearAll();
+
+        assertNull(JUnitAppender.checkForMessageStartingWith("list of class jmri.InstanceManagerTest$LooksUp"),
+            "clearAll found a type it had cleared set up again");
     }
 
     @Test

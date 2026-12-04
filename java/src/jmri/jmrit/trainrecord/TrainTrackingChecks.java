@@ -56,7 +56,12 @@ import jmri.jmrit.roster.RosterSpeedProfile;
  * commanded;</li>
  * <li>two detected Blocks joined through Blocks with no detector by more
  * than one shortest way that no turnout chooses between, as with parallel
- * tracks sharing a detector, so which way a train went can't be told.</li>
+ * tracks sharing a detector, so which way a train went can't be told;</li>
+ * <li>a Block's detector that waits more than
+ * {@link #ACTIVE_DEBOUNCE_LIMIT_MS} before it shows the Block occupied, so
+ * every train is placed, timed and measured late there;</li>
+ * <li>a Block's detector on layout hardware with no wait before it shows
+ * the Block empty, so a dirty wheel can release a Block under a train.</li>
  * </ul>
  * Other parts of JMRI add their own checks as {@link SetUpCheck}s, such as
  * settings of theirs that disagree with others train tracking relies on.
@@ -70,6 +75,15 @@ public final class TrainTrackingChecks {
     }
 
     /**
+     * The longest going-active debounce, in milliseconds, a Block's detector
+     * may have before it is reported: at 300 mm a second, about 90 km/h in
+     * HO, a train goes 30 mm in 100 ms.
+     *
+     * @since 5.19.2
+     */
+    public static final long ACTIVE_DEBOUNCE_LIMIT_MS = 100;
+
+    /**
      * The kinds of finding, in the order they are listed.
      */
     public enum Kind {
@@ -79,6 +93,13 @@ public final class TrainTrackingChecks {
         TRAIN_NO_SPEED_PROFILE,
         /** A Block on the layout with no length. */
         BLOCK_NO_LENGTH,
+        /**
+         * A Section's stop point far from the last place before it where a
+         * train is seen, from a {@link SetUpCheck}.
+         *
+         * @since 5.19.2
+         */
+        STOP_POINT_FAR_FROM_FIX,
         /** A detected Block with no paths to other Blocks. */
         BLOCK_NO_PATHS,
         /** A path from one Block to another with no path back. */
@@ -103,6 +124,19 @@ public final class TrainTrackingChecks {
         DARK_BLOCK_TURNOUT_NO_FEEDBACK,
         /** Detected Blocks joined through dark Blocks by several ways no turnout chooses between. */
         DARK_RUN_SEVERAL_WAYS,
+        /**
+         * A Block's detector that is slow to show the Block occupied.
+         *
+         * @since 5.19.2
+         */
+        DETECTOR_SLOW_TO_SHOW_OCCUPIED,
+        /**
+         * A Block's detector on layout hardware with no wait before it shows
+         * the Block empty.
+         *
+         * @since 5.19.2
+         */
+        DETECTOR_NO_EMPTY_WAIT,
         /** Settings in different parts of JMRI that disagree, from a {@link SetUpCheck}. */
         SETTINGS_DISAGREE
     }
@@ -218,6 +252,21 @@ public final class TrainTrackingChecks {
             }
         }
         bySensor.forEach((s, users) -> {
+            long debounce = s.getSensorDebounceGoingActiveTimer();
+            if (debounce > ACTIVE_DEBOUNCE_LIMIT_MS) {
+                // the sensor shows a train only once it has been there this
+                // long; a drop-out is better covered by going-inactive debounce
+                found.add(new Finding(Kind.DETECTOR_SLOW_TO_SHOW_OCCUPIED, s, new ArrayList<>(users),
+                        Bundle.getMessage("CheckDetectorSlowToShowOccupied", s.getDisplayName(), names(users),
+                                debounce)));
+            }
+            if (s.getSensorDebounceGoingInActiveTimer() <= 0 && TrainTrackingDetectors.isDetector(users.get(0))
+                    && !TrainTrackingDetectors.isSimulated()) {
+                // only layout hardware: an internal sensor is set by logic, or
+                // is a simulated train's, and drops out only when told to
+                found.add(new Finding(Kind.DETECTOR_NO_EMPTY_WAIT, s, new ArrayList<>(users),
+                        Bundle.getMessage("CheckDetectorNoEmptyWait", s.getDisplayName(), names(users))));
+            }
             if (users.size() > 1) {
                 users.sort(Comparator.comparing(Block::getDisplayName));
                 found.add(new Finding(Kind.SENSOR_SHARED, s, new ArrayList<>(users),

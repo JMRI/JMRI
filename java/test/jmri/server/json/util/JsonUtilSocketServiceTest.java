@@ -407,7 +407,7 @@ public class JsonUtilSocketServiceTest {
         @Override
         public boolean isLoggedIn() { return false; }
         @Override
-        public boolean isRemotelyLoggedIn(String sessionId) { return false; }
+        public boolean isRemotelyLoggedIn(String sessionId) { return sessionId.startsWith("test-"); }
         @Override
         public void addLoginListener(LoginListener listener) {}
         @Override

@@ -27,6 +27,8 @@ import jmri.server.json.JsonException;
 import jmri.server.json.JsonHttpServiceTestBase;
 import jmri.server.json.JsonMockConnection;
 import jmri.server.json.JsonRequest;
+import jmri.server.json.schema.JsonSchemaServiceCache;
+import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
 import jmri.util.node.NodeIdentity;
@@ -566,6 +568,33 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
         JsonNode dataNode = result.path(JSON.DATA);
         assertNotNull(dataNode, "Data node should not be null");
         assertEquals("test-token-12345", dataNode.path("authenticationToken").asText(), "Should return the token");
+        validateData(JSON.SESSION_LOGOUT, data, false);
+        validate(result);
+    }
+
+    /**
+     * Test that typical client messages pass the client schemas.
+     */
+    @Test
+    public void testClientMessagesValidate() {
+        ObjectNode hello = mapper.createObjectNode();
+        hello.put(JSON.VERSION, JSON.V5);
+        hello.put(JSON.LOCALE, "en-US");
+        validateData(JSON.HELLO, hello, false);
+        validateData(JSON.HELLO, mapper.createObjectNode(), false);
+        ObjectNode login = mapper.createObjectNode();
+        login.put("username", "testuser");
+        login.put("password", "");
+        validateData(JSON.SESSION_LOGIN, login, false);
+        ObjectNode logout = mapper.createObjectNode();
+        logout.put("token", "test-token-12345");
+        validateData(JSON.SESSION_LOGOUT, logout, false);
+        ObjectNode oldLogout = mapper.createObjectNode();
+        oldLogout.put("authenticationToken", "test-token-12345");
+        assertThrows(JsonException.class, () -> InstanceManager.getDefault(JsonSchemaServiceCache.class)
+                .validateData(JSON.SESSION_LOGOUT, oldLogout, false, new JsonRequest(locale, JSON.V5, JSON.POST, 0)));
+        JUnitAppender.assertWarnMessageStartingWith("JSON Validation Error");
+        JUnitAppender.assertWarnMessageStartingWith("JSON Validation Error");
     }
 
     /**
@@ -578,12 +607,22 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
         ObjectNode data = mapper.createObjectNode();
         data.put("token", "");
 
-        // Logout should still succeed even with empty token
-        JsonNode result = service.doPost(JSON.SESSION_LOGOUT, null, data,
-            new JsonRequest(locale, JSON.V5, JSON.POST, 42));
+        JsonException ex = assertThrows(JsonException.class, () -> service.doPost(JSON.SESSION_LOGOUT, null, data,
+            new JsonRequest(locale, JSON.V5, JSON.POST, 42)));
+        assertEquals(400, ex.getCode(), "Missing token is a bad request");
+    }
 
-        assertNotNull(result, "Result should not be null");
-        assertEquals(JSON.SESSION_LOGOUT, result.path(JSON.TYPE).asText(), "Type should be sessionLogout");
+    /**
+     * Test of postSessionLogout method with a token that isn't logged in.
+     */
+    @Test
+    public void testPostSessionLogoutUnknownToken() {
+        ObjectNode data = mapper.createObjectNode();
+        data.put("token", "bogus-token");
+
+        JsonException ex = assertThrows(JsonException.class, () -> service.doPost(JSON.SESSION_LOGOUT, null, data,
+            new JsonRequest(locale, JSON.V5, JSON.POST, 42)));
+        assertEquals(404, ex.getCode(), "Unknown token is not found");
     }
 
     /**
@@ -686,7 +725,7 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
         @Override
         public boolean isLoggedIn() { return false; }
         @Override
-        public boolean isRemotelyLoggedIn(String sessionId) { return false; }
+        public boolean isRemotelyLoggedIn(String sessionId) { return sessionId.startsWith("test-"); }
         @Override
         public void addLoginListener(LoginListener listener) {}
         @Override

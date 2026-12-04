@@ -71,6 +71,15 @@
         names the Block it leads to.</li>
       </ul>
 
+      <p>On a Layout Editor panel, a train runs onto a turntable or traverser deck only from the
+      track the deck is lined up with. The simulator works that out from which of the deck's ray or
+      slot turnouts is thrown, as the turntable or traverser itself does, so the turntable or
+      traverser must be turnout controlled; otherwise the train stops at the edge of the pit. The
+      deck needs a Block of its own. A train wholly on the deck goes
+      where the deck goes: off a turntable by the ray it is turned to (or, still lined up with the
+      ray it came from, by the ray straight across), and off a traverser by the slot across the deck
+      on its new lane. Moving the deck with a train only partly on it derails the train.</p>
+
       <p>Block lengths matter: a train takes as long to cross a Block as its length and speed
       say.</p>
 
