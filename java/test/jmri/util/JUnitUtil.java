@@ -1211,6 +1211,35 @@ public class JUnitUtil {
     }
 
     /**
+     * Name what a shutdown task left registered holds, when it is a lambda or
+     * an inner class, so the message says which object registered it (such as
+     * the traffic controller of a connection a test left open), not only the
+     * lambda's class.
+     *
+     * @param task the task left registered
+     * @return the classes of the objects it holds, or an empty string
+     */
+    private static String capturedBy(Object task) {
+        StringBuilder held = new StringBuilder();
+        for (java.lang.reflect.Field f : task.getClass().getDeclaredFields()) {
+            if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) {
+                continue;
+            }
+            try {
+                f.setAccessible(true);
+                Object value = f.get(task);
+                if (value != null) {
+                    held.append(held.length() == 0 ? ", holding " : ", ").append(value.getClass().getName());
+                }
+            } catch (IllegalAccessException | RuntimeException e) {
+                held.append(held.length() == 0 ? ", holding " : ", ")
+                    .append(f.getType().getName()).append(" (unreadable)");
+            }
+        }
+        return held.toString();
+    }
+
+    /**
      * Fails test if the {@link jmri.ShutDownManager} was not left empty.
      * Normally run as part of the default end-of-test code.
      * Considered a failure so that the individual test can be identified.
@@ -1228,7 +1257,7 @@ public class JUnitUtil {
         while (!callables.isEmpty()) {
             Callable<Boolean> callable = callables.get(0);
             fail("Test " + getTestClassName() + " left registered shutdown callable of type "
-                + callable.getClass());
+                + callable.getClass() + capturedBy(callable));
             sm.deregister(callable);
             callables = sm.getCallables(); // avoid ConcurrentModificationException
         }
@@ -1236,7 +1265,7 @@ public class JUnitUtil {
         while (!runnables.isEmpty()) {
             Runnable runnable = runnables.get(0);
             fail("Test " + getTestClassName() + " left registered shutdown runnable of type "
-                + runnable.getClass());
+                + runnable.getClass() + capturedBy(runnable));
             sm.deregister(runnable);
             runnables = sm.getRunnables(); // avoid ConcurrentModificationException
         }
