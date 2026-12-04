@@ -7,6 +7,8 @@
 # Author: Dave Sand, copyright 2025
 # Part of the JMRI distribution
 #
+#
+# Since JMRI 5.19.2 the Memory Table's Keep Value column does this without a script.
 
 import jmri
 import java

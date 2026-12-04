@@ -278,6 +278,11 @@
                 <li></li>
             </ul>
 
+        <h4>Dietz Modellbahntechnik</h4>
+            <ul>
+                <li>added Sound module micro IS4</li>
+            </ul>
+
         <h4>Digikeijs (Digirails)</h4>
             <ul>
                 <li></li>
@@ -306,6 +311,12 @@
         <h4>Hornby</h4>
             <ul>
                 <li></li>
+            </ul>
+
+        <h4>KRES GmbH</h4>
+            <ul>
+                <li>FlexDec<sup> &reg;</sup> decoder for all traction vehicles added</li>
+                <li>Function Decoder 3009 / 3010 added</li>
             </ul>
 
         <h4>Kuehn</h4>
@@ -371,7 +382,7 @@
 
         <h4>Public Domain and DIY decoders</h4>
             <ul>
-                <li></li>
+                <li>Light decoders added to the ICR carriages from PB Models</li>
             </ul>
 
         <h4>QSI</h4>
@@ -531,13 +542,18 @@
    <h3>Internationalization</h3>
         <a id="I18N" name="I18N"></a>
         <ul>
-            <li></li>
+            <li>Many improvements to the German translation.</li>
         </ul>
 
     <h3>Layout Editor</h3>
         <a id="LE" name="LE"></a>
         <ul>
             <li></li>
+            <li>ormally, Layout Editor turnouts in INCONSISTENT state are indicated
+                by NOT drawing both legs of the turnout, instead of showing just one
+                as for CLOSED and THROWN.  There's a new option 'Show X When INCONSISTENT'
+                in the turnout's contextual menu that will make the INCONSISTENT state
+                more visible.</li>
         </ul>
 
         <h4>NX - Entry/Exit Tool</h4>
@@ -584,6 +600,7 @@
     <h3>Permissions</h3>
         <a id="Permissions" name="Permissions"></a>
         <ul>
+            <li>Fixed a bug when log in using web client with no username or password.</li>
             <li></li>
         </ul>
 
@@ -614,7 +631,8 @@
     <h3>Scripting</h3>
         <a id="Scripting" name="Scripting"></a>
         <ul>
-            <li></li>
+            <li>Pressing F8 on the small startup window 
+                now also disables scripts at startup.</li>
         </ul>
 
     <h3>Signals</h3>
@@ -705,6 +723,8 @@
         <a id="WA" name="WA"></a>
         <ul>
             <li></li>
+            <li>Layout Editor has a turnout option to "Show X When Inconsistent".
+                This will now also show when displaying the panel via the web.</li>
         </ul>
 
    <h3>Web Server</h3>
@@ -760,6 +780,12 @@
                 "Restart JMRI remotely", which only the administrator role
                 has by default. The JSON protocol
                 version is now 5.6.0.</li>
+            <li>JSON server: with client message validation turned on, valid
+                messages are no longer rejected, and <code>forceDelete</code>
+                now works for named beans such as sensors and turnouts.</li>
+            <li>JSON server: the JSON schemas for hello, session login and
+                logout, and panel display options now match what the server
+                sends and accepts.</li>
             <li></li>
         </ul>
 
@@ -808,6 +834,11 @@
                 into a list of its own, so building that page twice at
                 once can no longer break the sort with "Comparison method
                 violates its general contract".</li>
+            <li>JmriFaceless now always starts the web server, with the
+                settings of the profile. Thus the JSON API is available on a
+                computer without a display. While the web server runs,
+                JmriFaceless no longer stops at once when the profile starts
+                no other server.</li>
             <li></li>
             <li>In a profile whose connections are all simulators, a loco
                 marker dragged onto a Block's track on a Layout Editor
@@ -826,5 +857,7 @@
                 end bumper. It follows the panel where the track goes on.
                 Placing a train where two panels draw the same way into a
                 Block no longer says it could be in more than one place.</li>
+            <li>To prevent issues when uploading roster entries, roster
+                XML files will no longer process XInclude directives.</li>
         </ul>
 

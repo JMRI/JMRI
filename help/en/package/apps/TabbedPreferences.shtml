@@ -264,7 +264,33 @@
 
           <dd>Have the program automatically execute various menu selections at startup. For
           example, you can have the Turnout Table automatically open, or automatically open a
-          window for programming on the main.</dd>
+          window for programming on the main.
+
+          <p id="unknownStates"><span class="since">since 5.19.2</span>Two actions set the
+          layout's own items that are still UNKNOWN, as at start-up before the hardware has
+          reported, or with a simulator connection that never reports. Internal items, and those
+          already in a known state, are left as they are. Put them after "Load table content and
+          panels...".</p>
+          <ul>
+            <li><strong>Set Unknown Sensors Inactive</strong> sets each such Sensor INACTIVE,
+            except a Sensor that gives a Turnout its feedback, which is left to report where the
+            Turnout is. It replaces the SetAllUnknownSensorsToInactive.py script.</li>
+
+            <li><strong>Set Unknown Turnouts Closed</strong> sets each such Turnout CLOSED, one
+            every 125 milliseconds so the command station is not flooded. Before closing a Turnout
+            with two feedback Sensors, it sets the Thrown Sensor INACTIVE if that is still UNKNOWN;
+            the Turnout shows CLOSED once the layout reports its Closed Sensor ACTIVE. A Turnout
+            with one feedback Sensor shows CLOSED once the layout reports that Sensor INACTIVE.
+            This moves Turnouts: make sure no train stands on one whose state is unknown. With the
+            Sensors action, it
+            replaces the InitUnknownTurnoutsSensorsExceptInternal.py and
+            SetUnknownTurnoutsClosed.py scripts.</li>
+          </ul>
+          <p>LogixNG is started after the start-up actions, so a LogixNG that reacts to Turnout
+          commands, such as one using "Simulate turnout feedback", does not see the commands
+          these actions give. With such a LogixNG, close the Turnouts once JMRI is running, with
+          <a href="../jmri/jmrit/beantable/TurnoutTable.shtml#tools">Tools &gt; Set Unknown
+          Turnouts Closed</a> in the Turnout Table, or from the LogixNG itself.</p></dd>
 
           <dt>Run script...</dt>
 
@@ -557,6 +583,12 @@
             <p>You can also enter a default value for the "Owner" field in DecoderPro roster
             entries here. This fills in the value for new entries, which can save you a little bit
             of typing. It has no effect on existing entries, even if changed.</p>
+
+            <p><span class="since">since 5.19.2</span><strong>Record how long each loco runs</strong>
+            adds up how long each roster loco runs, under any throttle JMRI sees, so that
+            <strong>Roster &gt; Locos Due for Service</strong> can say when one is due for service.
+            Off unless checked. See <a href="../jmri/jmrit/roster/swing/ServiceDue.shtml">Locos Due
+            for Service</a>.</p>
           </dd>
         </dl>
       </div>

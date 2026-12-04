@@ -24,7 +24,7 @@ public class DefaultUser implements User {
     private final boolean _systemUser;
     private final int _priority;
     private String _seed;
-    private String _passwordMD5;
+    private String _passwordSHA256;
     private String _name = "";
     private String _comment = "";
 
@@ -41,7 +41,7 @@ public class DefaultUser implements User {
         _systemUser = u._systemUser;
         _priority = u._priority;
         _seed = u._seed;
-        _passwordMD5 = u._passwordMD5;
+        _passwordSHA256 = u._passwordSHA256;
         _name = u._name;
         _comment = u._comment;
         _roles.addAll(u._roles);
@@ -55,9 +55,9 @@ public class DefaultUser implements User {
         if (password != null) {
             this._seed = getRandomString(10);
             try {
-                this._passwordMD5 = getPasswordSHA256(password);
+                this._passwordSHA256 = getPasswordSHA256(password);
             } catch (NoSuchAlgorithmException e) {
-                log.error("MD5 algoritm doesn't exists", e);
+                log.error("SHA-256 algoritm doesn't exists", e);
             }
         } else {
             this._seed = null;
@@ -72,7 +72,7 @@ public class DefaultUser implements User {
         this._systemUserName = null;
         this._systemUser = false;
         this._priority = 0;
-        this._passwordMD5 = passwordMD5;
+        this._passwordSHA256 = passwordMD5;
         this._seed = seed;
     }
 
@@ -109,11 +109,11 @@ public class DefaultUser implements User {
     }
 
     String getPassword() {
-        return this._passwordMD5;
+        return this._passwordSHA256;
     }
 
     void setPasswordMD5(String passwordMD5) {
-        this._passwordMD5 = passwordMD5;
+        this._passwordSHA256 = passwordMD5;
     }
 
     String getSeed() {
@@ -200,9 +200,9 @@ public class DefaultUser implements User {
         }
 
         try {
-            this._passwordMD5 = getPasswordSHA256(newPassword);
+            this._passwordSHA256 = getPasswordSHA256(newPassword);
         } catch (NoSuchAlgorithmException e) {
-            String msg = "MD5 algoritm doesn't exists";
+            String msg = "SHA-256 algoritm doesn't exists";
             log.error(msg);
             throw new JmriUncheckedException(msg);
         }
@@ -243,10 +243,10 @@ public class DefaultUser implements User {
                 }
             } else {
                 try {
-                    this._passwordMD5 = getPasswordSHA256(newPassword);
+                    this._passwordSHA256 = getPasswordSHA256(newPassword);
                     return true;
                 } catch (NoSuchAlgorithmException e) {
-                    String msg = "MD5 algoritm doesn't exists";
+                    String msg = "SHA-256 algoritm doesn't exists";
                     log.error(msg);
                     throw new JmriUncheckedException(msg);
                 }
@@ -269,9 +269,9 @@ public class DefaultUser implements User {
 
     public boolean checkPassword(String password) {
         try {
-            return _passwordMD5.equals(getPasswordSHA256(password));
+            return _passwordSHA256.equals(getPasswordSHA256(password));
         } catch (NoSuchAlgorithmException e) {
-            String msg = "MD5 algoritm doesn't exists";
+            String msg = "SHA-256 algoritm doesn't exists";
             log.error(msg);
             throw new JmriUncheckedException(msg);
         }

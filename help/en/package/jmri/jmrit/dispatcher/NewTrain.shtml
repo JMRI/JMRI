@@ -240,6 +240,13 @@
               </ul>
               <p>See <strong><a href="#trainlength">Train Length</a></strong> for more AutoTrain
               stopping information.</p>
+              <p><a id="detectionMarkers"></a><strong>Markers...</strong> Where Train Detection can't
+              say which parts of the train detection sees, as for a lit coach in the middle of a
+              train, list them here for train tracking: each is the whole train, at the front, at
+              the rear, or at an offset from the front, with its length in millimetres where known.
+              The button shows how many there are. Dispatcher itself still follows Train Detection;
+              only train tracking uses the markers. Leave the list empty to follow Train Detection.
+              <span class="since">since 5.19.2</span></p>
             </dd>
           </dl>
         </li>
@@ -306,6 +313,11 @@
           <p>Select a <strong>Train Type</strong> from the <strong>Train Type:</strong> popup menu.
           The selected train type is displayed in the Dispatcher window to aid in allocation
           decisions.</p>
+
+          <p><span class="since">since 5.19.2</span>Dispatcher does not allocate a Section to the
+          train if the Section is marked <a href="../beantable/SectionAddEdit.shtml#notfor">Not
+          for</a> its type. A train whose type is &lt;none&gt; has no type, so Not for does not
+          apply to it.</p>
         </li>
 
         <li>
@@ -465,7 +477,7 @@
           profile stops at the destination Section's <strong>Stop Point</strong>, if it has one (see
           <a href="../beantable/SectionAddEdit.shtml">Adding/Editing Sections</a>), and it does so
           wherever else it stops in a Section that has one.</p>
-          <p><span class="since">since 5.17.5</span>If the stop sensor fails, the train is stopped
+          <p><span class="since">since 5.19.1</span>If the stop sensor fails, the train is stopped
           when, by reckoning from its speed profile, it reaches the end of the section, or as soon as
           it enters a free block beyond it. See
           <a href="Dispatcher.shtml#automatic">Running trains automatically</a>.</p>
@@ -527,9 +539,12 @@
           are used if the section does not have a stopping sensor and <strong>Stop by Speed Profile</strong>
           is not enabled.</p>
 
-          <p>If the <strong>Entire Train</strong> detection option is selected and the train will fit
-          in the section, the train will stop when the previous section becomes UNOCCUPIED, otherwise
-          the train will stop on entry to the section.  Note: This uses <em>debounce timings</em>,
+          <p>If the <strong>Entire Train</strong> or <strong>Head and Tail</strong> detection option
+          is selected and the train will fit in the section, the train will stop when the Block
+          behind the track it needs becomes UNOCCUPIED: the last Block of the previous section, or,
+          if it doesn't need the whole section, the Block in this section just before the part it
+          needs. Otherwise the train will stop on entry to the section.  Note: This uses
+          <em>debounce timings</em>,
           which -if large- can result in the train over running the block if it only just fits.</p>
 
           <p>See also <strong><a href="#trainDetectionOptions">Train Detection</a></strong></p>

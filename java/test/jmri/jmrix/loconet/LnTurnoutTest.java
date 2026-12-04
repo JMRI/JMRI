@@ -336,8 +336,9 @@ public class LnTurnoutTest extends jmri.implementation.AbstractTurnoutTestBase {
         t.setProperty(LnTurnoutManager.SENDONANDOFFKEY, true);
         t.setCommandedState(THROWN);
 
-        // Make sure that timed message has fired by waiting
-        JUnitUtil.waitFor( LnTurnout.METERINTERVAL + 25 );
+        // the OFF message is sent by a timer after LnTurnout.METERINTERVAL: wait for it, not for a fixed time,
+        // as a busy machine can run the timer late
+        JUnitUtil.waitFor(() -> lnis.outbound.size() >= 2, "the OFF message sent after the meter interval");
 
         // check for messages
         assertEquals( 2, lnis.outbound.size(), "just two messages");
@@ -353,8 +354,9 @@ public class LnTurnoutTest extends jmri.implementation.AbstractTurnoutTestBase {
         t.setProperty(LnTurnoutManager.SENDONANDOFFKEY, true);
         t.setCommandedState(THROWN);
 
-        // Make sure that timed message has fired by waiting
-        JUnitUtil.waitFor( LnTurnout.METERINTERVAL + 25 );
+        // the OFF message is sent by a timer after LnTurnout.METERINTERVAL: wait for it, not for a fixed time,
+        // as a busy machine can run the timer late
+        JUnitUtil.waitFor(() -> lnis.outbound.size() >= 2, "the OFF message sent after the meter interval");
 
         // check for messages
         assertEquals( 2, lnis.outbound.size(), "just two messages");

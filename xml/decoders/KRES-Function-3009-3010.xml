@@ -1,0 +1,1103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?>
+<!-- Copyright (C) JMRI 2004, 2005, 2007 All rights reserved -->
+<!--                                                                        -->
+<!-- JMRI is free software; you can redistribute it and/or modify it under  -->
+<!-- the terms of version 2 of the GNU General Public License as published  -->
+<!-- by the Free Software Foundation. See the "COPYING" file for a copy     -->
+<!-- of this license.                                                       -->
+<!--                                                                        -->
+<!-- JMRI is distributed in the hope that it will be useful, but WITHOUT    -->
+<!-- ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or  -->
+<!-- FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License  -->
+<!-- for more details.                                                      -->
+<decoder-config xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder.xsd">
+  <version author="Ronald Kuhn" version="1.1" lastUpdated="20260928"/>
+  <version author="ttjoerg@gmx.de" version="1" lastUpdated="20210414"/>
+   <decoder>
+    <family name="Function Decoder" mfg="KRES GmbH">
+      <model model="3009" numOuts="8" numFns="26" maxMotorCurrent="0.1 Amp per group" maxTotalCurrent="0.5 Amp">
+        <versionCV lowVersionID="3"/>
+         <output name="1" label="White"/>
+         <output name="2" label="Yellow"/>
+         <output name="3" label="Green"/>
+         <output name="4" label="Brown"/>
+         <output name="5" label="Violet"/>
+         <output name="6" label="Dimm"/>
+         <output name="7" label="FullBeam"/>
+         <output name="8" label="Crossing"/>
+      </model>
+      <model model="3010" numOuts="8" numFns="26" maxMotorCurrent="0.1 Amp per group" maxTotalCurrent="0.5 Amp">
+        <versionCV lowVersionID="3"/>
+         <output name="1" label="White"/>
+         <output name="2" label="Yellow"/>
+         <output name="3" label="Green"/>
+         <output name="4" label="Brown"/>
+         <output name="5" label="Violet"/>
+         <output name="6" label="Dimm"/>
+         <output name="7" label="FullBeam"/>
+         <output name="8" label="Crossing"/>
+      </model>
+    </family>
+     <programming ops="yes" register="yes" paged="yes" direct="yes"/>
+      <variables>
+
+<!-- short/long Address CV1, CV17+18 -->
+      <xi:include href="http://jmri.org/xml/decoders/nmra/shortAndLongAddress.xml"/>
+
+<!-- Decoder Version and Manufactory CV7, CV8 -->
+      <xi:include href="http://jmri.org/xml/decoders/nmra/mfgVersionId.xml"/>
+
+<!-- Consist Address CV19 -->
+      <xi:include href="http://jmri.org/xml/decoders/nmra/consistAddrDirection.xml"/>
+
+<!-- Config CV29 -->
+      <xi:include href="http://jmri.org/xml/decoders/nmra/cv29direction.xml"/>
+      <xi:include href="http://jmri.org/xml/decoders/nmra/cv29analog.xml"/>
+
+<!-- CV33-CV46 Function mapping (see also: CV50 for for/backward mode) -->
+       <variable item="FL(f) controls output 1" CV="33" mask="XXXXXXXV" default="1" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="FL(f) controls output 2" CV="33" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="FL(f) controls output 3" CV="33" mask="XXXXXVXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="FL(f) controls output 4" CV="33" mask="XXXXVXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="FL(f) controls output 5" CV="33" mask="XXXVXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="FL(f) controls output 6" CV="33" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="FL(f) controls output 7" CV="33" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="FL(f) controls output 8" CV="33" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="FL(r) controls output 1" CV="34" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="FL(r) controls output 2" CV="34" mask="XXXXXXVX" default="1" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="FL(r) controls output 3" CV="34" mask="XXXXXVXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="FL(r) controls output 4" CV="34" mask="XXXXVXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="FL(r) controls output 5" CV="34" mask="XXXVXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="FL(r) controls output 6" CV="34" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="FL(r) controls output 7" CV="34" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="FL(r) controls output 8" CV="34" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F1 controls output 1" CV="35" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F1 controls output 2" CV="35" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F1 controls output 3" CV="35" mask="XXXXXVXX" default="1" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F1 controls output 4" CV="35" mask="XXXXVXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F1 controls output 5" CV="35" mask="XXXVXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F1 controls output 6" CV="35" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F1 controls output 7" CV="35" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F1 controls output 8" CV="35" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F2 controls output 1" CV="36" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F2 controls output 2" CV="36" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F2 controls output 3" CV="36" mask="XXXXXVXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F2 controls output 4" CV="36" mask="XXXXVXXX" default="1" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F2 controls output 5" CV="36" mask="XXXVXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F2 controls output 6" CV="36" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F2 controls output 7" CV="36" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F2 controls output 8" CV="36" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F3 controls output 1" CV="37" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F3 controls output 2" CV="37" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F3 controls output 3" CV="37" mask="XXXXXVXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F3 controls output 4" CV="37" mask="XXXXVXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F3 controls output 5" CV="37" mask="XXXVXXXX" default="1" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F3 controls output 6" CV="37" mask="XXVXXXXX">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F3 controls output 7" CV="37" mask="XVXXXXXX">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F3 controls output 8" CV="37" mask="VXXXXXXX">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F4 controls output 1" CV="38" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F4 controls output 2" CV="38" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F4 controls output 3" CV="38" mask="XXXXXVXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F4 controls output 4" CV="38" mask="XXXXVXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F4 controls output 5" CV="38" mask="XXXVXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F4 controls output 6" CV="38" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F4 controls output 7" CV="38" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F4 controls output 8" CV="38" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F5 controls output 1" CV="39" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F5 controls output 2" CV="39" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F5 controls output 3" CV="39" mask="XXXXXVXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F5 controls output 4" CV="39" mask="XXXXVXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F5 controls output 5" CV="39" mask="XXXVXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F5 controls output 6" CV="39" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F5 controls output 7" CV="39" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F5 controls output 8" CV="39" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F6 controls output 1" CV="40" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F6 controls output 2" CV="40" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F6 controls output 3" CV="40" mask="XXXXXVXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F6 controls output 4" CV="40" mask="XXXXVXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F6 controls output 5" CV="40" mask="XXXVXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F6 controls output 6" CV="40" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F6 controls output 7" CV="40" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F6 controls output 8" CV="40" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F7 controls output 1" CV="41" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F7 controls output 2" CV="41" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F7 controls output 3" CV="41" mask="XXXXXVXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F7 controls output 4" CV="41" mask="XXXXVXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F7 controls output 5" CV="41" mask="XXXVXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F7 controls output 6" CV="41" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F7 controls output 7" CV="41" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F7 controls output 8" CV="41" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F8 controls output 1" CV="42" mask="XXXXXXXV"  default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F8 controls output 2" CV="42" mask="XXXXXXVX"  default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F8 controls output 3" CV="42" mask="XXXXXVXX"  default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F8 controls output 4" CV="42" mask="XXXXVXXX"  default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F8 controls output 5" CV="42" mask="XXXVXXXX"  default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F8 controls output 6" CV="42" mask="XXVXXXXX">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F8 controls output 7" CV="42" mask="XVXXXXXX">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F8 controls output 8" CV="42" mask="VXXXXXXX">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F9 controls output 1" CV="43" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F9 controls output 2" CV="43" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F9 controls output 3" CV="43" mask="XXXXXVXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F9 controls output 4" CV="43" mask="XXXXVXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F9 controls output 5" CV="43" mask="XXXVXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F9 controls output 6" CV="43" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F9 controls output 7" CV="43" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F9 controls output 8" CV="43" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F10 controls output 1" CV="44" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F10 controls output 2" CV="44" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F10 controls output 3" CV="44" mask="XXXXXVXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F10 controls output 4" CV="44" mask="XXXXVXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F10 controls output 5" CV="44" mask="XXXVXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F10 controls output 6" CV="44" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F10 controls output 7" CV="44" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F10 controls output 8" CV="44" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F11 controls output 1" CV="45" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F11 controls output 2" CV="45" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F11 controls output 3" CV="45" mask="XXXXXVXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F11 controls output 4" CV="45" mask="XXXXVXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F11 controls output 5" CV="45" mask="XXXVXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F11 controls output 6" CV="45" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F11 controls output 7" CV="45" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F11 controls output 8" CV="45" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F12 controls output 1" CV="46" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F12 controls output 2" CV="46" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F12 controls output 3" CV="46" mask="XXXXXVXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F12 controls output 4" CV="46" mask="XXXXVXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F12 controls output 5" CV="46" mask="XXXVXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F12 controls output 6" CV="46" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F12 controls output 7" CV="46" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F12 controls output 8" CV="46" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+<!-- ################################################################ -->
+<!-- CV112-CV123 Function mapping backward;  to activate with:  CV50 bit2=1 -->
+       <variable item="F1(r) controls output 1" CV="112" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F1(r) controls output 2" CV="112" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F1(r) controls output 3" CV="112" mask="XXXXXVXX" default="1" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F1(r) controls output 4" CV="112" mask="XXXXVXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F1(r) controls output 5" CV="112" mask="XXXVXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F1(r) controls output 6" CV="112" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F1(r) controls output 7" CV="112" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F1(r) controls output 8" CV="112" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F2(r) controls output 1" CV="113" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F2(r) controls output 2" CV="113" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F2(r) controls output 3" CV="113" mask="XXXXXVXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F2(r) controls output 4" CV="113" mask="XXXXVXXX" default="1" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F2(r) controls output 5" CV="113" mask="XXXVXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F2(r) controls output 6" CV="113" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F2(r) controls output 7" CV="113" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F2(r) controls output 8" CV="113" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F3(r) controls output 1" CV="114" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F3(r) controls output 2" CV="114" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F3(r) controls output 3" CV="114" mask="XXXXXVXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F3(r) controls output 4" CV="114" mask="XXXXVXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F3(r) controls output 5" CV="114" mask="XXXVXXXX" default="1" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F3(r) controls output 6" CV="114" mask="XXVXXXXX">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F3(r) controls output 7" CV="114" mask="XVXXXXXX">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F3(r) controls output 8" CV="114" mask="VXXXXXXX">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F4(r) controls output 1" CV="115" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F4(r) controls output 2" CV="115" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F4(r) controls output 3" CV="115" mask="XXXXXVXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F4(r) controls output 4" CV="115" mask="XXXXVXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F4(r) controls output 5" CV="115" mask="XXXVXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F4(r) controls output 6" CV="115" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F4(r) controls output 7" CV="115" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F4(r) controls output 8" CV="115" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F5(r) controls output 1" CV="116" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F5(r) controls output 2" CV="116" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F5(r) controls output 3" CV="116" mask="XXXXXVXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F5(r) controls output 4" CV="116" mask="XXXXVXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F5(r) controls output 5" CV="116" mask="XXXVXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F5(r) controls output 6" CV="116" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F5(r) controls output 7" CV="116" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F5(r) controls output 8" CV="116" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F6(r) controls output 1" CV="117" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F6(r) controls output 2" CV="117" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F6(r) controls output 3" CV="117" mask="XXXXXVXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F6(r) controls output 4" CV="117" mask="XXXXVXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F6(r) controls output 5" CV="117" mask="XXXVXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F6(r) controls output 6" CV="117" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F6(r) controls output 7" CV="117" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F6(r) controls output 8" CV="117" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F7(r) controls output 1" CV="118" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F7(r) controls output 2" CV="118" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F7(r) controls output 3" CV="118" mask="XXXXXVXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F7(r) controls output 4" CV="118" mask="XXXXVXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F7(r) controls output 5" CV="118" mask="XXXVXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F7(r) controls output 6" CV="118" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F7(r) controls output 7" CV="118" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F7(r) controls output 8" CV="118" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F8(r) controls output 1" CV="119" mask="XXXXXXXV"  default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F8(r) controls output 2" CV="119" mask="XXXXXXVX"  default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F8(r) controls output 3" CV="119" mask="XXXXXVXX"  default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F8(r) controls output 4" CV="119" mask="XXXXVXXX"  default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F8(r) controls output 5" CV="119" mask="XXXVXXXX"  default="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F8(r) controls output 6" CV="119" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F8(r) controls output 7" CV="119" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F8(r) controls output 8" CV="119" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F9(r) controls output 1" CV="120" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F9(r) controls output 2" CV="120" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F9(r) controls output 3" CV="120" mask="XXXXXVXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F9(r) controls output 4" CV="120" mask="XXXXVXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F9(r) controls output 5" CV="120" mask="XXXVXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F9(r) controls output 6" CV="120" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F9(r) controls output 7" CV="120" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F9(r) controls output 8" CV="120" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F10(r) controls output 1" CV="121" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F10(r) controls output 2" CV="121" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F10(r) controls output 3" CV="121" mask="XXXXXVXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F10(r) controls output 4" CV="121" mask="XXXXVXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F10(r) controls output 5" CV="121" mask="XXXVXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F10(r) controls output 6" CV="121" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F10(r) controls output 7" CV="121" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F10(r) controls output 8" CV="121" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F11(r) controls output 1" CV="122" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F11(r) controls output 2" CV="122" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F11(r) controls output 3" CV="122" mask="XXXXXVXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F11(r) controls output 4" CV="122" mask="XXXXVXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F11(r) controls output 5" CV="122" mask="XXXVXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F11(r) controls output 6" CV="122" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F11(r) controls output 7" CV="122" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F11(r) controls output 8" CV="122" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+       <variable item="F12(r) controls output 1" CV="123" mask="XXXXXXXV" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F12(r) controls output 2" CV="123" mask="XXXXXXVX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F12(r) controls output 3" CV="123" mask="XXXXXVXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F12(r) controls output 4" CV="123" mask="XXXXVXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F12(r) controls output 5" CV="123" mask="XXXVXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F12(r) controls output 6" CV="123" mask="XXVXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F12(r) controls output 7" CV="123" mask="XVXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+       <variable item="F12(r) controls output 8" CV="123" mask="VXXXXXXX" >
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+       </variable>
+
+<!-- ################################################################ -->
+<!-- CV50 – Lighting configuration -->
+   <variable item="LightingConfig Bit0" CV="50" mask="XXXXXXXV">
+    <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+     <tooltip>Consist: long address (CV63+CV64) active</tooltip>
+     <tooltip xml:lang="de">Mehrfachtraktion: lange Adresse (CV63+CV64) aktiv</tooltip>
+     <tooltip xml:lang="nl">Treinschakeling: lang adres (CV63+CV64) actief</tooltip>
+     <tooltip xml:lang="cs">Vícenásobná trakce: dlouhá adresa (CV63+CV64) aktivní</tooltip>
+     <tooltip xml:lang="pl">Trakcja wielokrotna: długi adres (CV63+CV64) aktywny</tooltip>
+     <tooltip xml:lang="hu">Többes vontatás: hosszú cím (CV63+CV64) aktív</tooltip>
+   </variable>
+   <variable item="LightingConfig Bit1" CV="50" mask="XXXXXXVX" default="1">
+    <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+     <tooltip>Consist: 28/128 speed steps active</tooltip>
+     <tooltip xml:lang="de">Mehrfachtraktion: 28/128 Fahrstufen aktiv</tooltip>
+     <tooltip xml:lang="nl">Treinschakeling: 28/128 rijstappen actief</tooltip>
+     <tooltip xml:lang="cs">Vícenásobná trakce: 28/128 jízdních stupňů aktivních</tooltip>
+     <tooltip xml:lang="pl">Trakcja wielokrotna: 28/128 stopni prędkości aktywnych</tooltip>
+     <tooltip xml:lang="hu">Többes vontatás: 28/128 sebességfokozat aktív</tooltip>
+   </variable>
+   <variable item="LightingConfig Bit2" CV="50" mask="XXXXXVXX">
+    <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+     <tooltip>Direction-dependent configuration for F1(r)–F12(r) active - see: Function mapping</tooltip>
+     <tooltip xml:lang="de">richtungsabhängige Konfig. für F1(r)–F12(r) aktiv - siehe: Funktionszuordnung</tooltip>
+     <tooltip xml:lang="nl">Richtingsafhankelijke configuratie voor F1(r)–F12(r) actief - zie: Functietoewijzing</tooltip>
+     <tooltip xml:lang="cs">Směrově závislá konfigurace pro F1(r)–F12(r) aktivní - viz: Mapování funkcí</tooltip>
+     <tooltip xml:lang="pl">Konfiguracja zależna od kierunku dla F1(r)–F12(r) aktywna - patrz: Przypisanie funkcji</tooltip>
+     <tooltip xml:lang="hu">Irányfüggő konfiguráció az F1(r)–F12(r) funkciókhoz aktív - lásd: Funkció-hozzárendelés</tooltip>
+   </variable>
+   <variable item="LightingConfig Bit3" CV="50" mask="XXXXVXXX">
+    <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+     <tooltip>Cab light: once after direction change - until the next stop with another direction change; Bit4 must be set</tooltip>
+     <tooltip xml:lang="de">Führerstandbel: 1x nach Richtungswechsel - bis zum nächsten Halt mit erneutem Richtungswechsel ; Bit4 muss gesetzt sein</tooltip>
+     <tooltip xml:lang="nl">Cabineverlichting: 1x na richtingswisseling - tot de volgende stop met opnieuw een richtingswisseling; Bit4 moet ingesteld zijn</tooltip>
+     <tooltip xml:lang="cs">Osvětlení stanoviště: 1x po změně směru - až do dalšího zastavení s opětovnou změnou směru; Bit4 musí být nastaven</tooltip>
+     <tooltip xml:lang="pl">Oświetlenie kabiny: 1x po zmianie kierunku - do następnego zatrzymania z ponowną zmianą kierunku; Bit4 musi być ustawiony</tooltip>
+     <tooltip xml:lang="hu">Vezetőállás-világítás: 1x irányváltás után - a következő megállásig újabb irányváltással; a Bit4-nek beállítva kell lennie</tooltip>
+   </variable>
+   <variable item="LightingConfig Bit4" CV="50" mask="XXXVXXXX">
+    <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+     <tooltip>Cab light: active only at speed step 0</tooltip>
+     <tooltip xml:lang="de">Führerstandbel: nur bei Fahrstufe 0 aktiv</tooltip>
+     <tooltip xml:lang="nl">Cabineverlichting: alleen actief bij rijstap 0</tooltip>
+     <tooltip xml:lang="cs">Osvětlení stanoviště: aktivní pouze při jízdním stupni 0</tooltip>
+     <tooltip xml:lang="pl">Oświetlenie kabiny: aktywne tylko przy stopniu prędkości 0</tooltip>
+     <tooltip xml:lang="hu">Vezetőállás-világítás: csak 0. sebességfokozatnál aktív</tooltip>
+   </variable>
+   <variable item="LightingConfig Bit5" CV="50" mask="XXVXXXXX">
+    <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+     <tooltip>Dimmed lighting in analog operation</tooltip>
+     <tooltip xml:lang="de">Gedimmte Beleuchtung im Analogbetrieb</tooltip>
+     <tooltip xml:lang="nl">Gedimde verlichting in analoogbedrijf</tooltip>
+     <tooltip xml:lang="cs">Stmívání osvětlení v analogovém provozu</tooltip>
+     <tooltip xml:lang="pl">Przyciemnione oświetlenie w trybie analogowym</tooltip>
+     <tooltip xml:lang="hu">Tompított világítás analóg üzemmódban</tooltip>
+   </variable>
+   <variable item="LightingConfig Bit6" CV="50" mask="XVXXXXXX">
+    <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+     <tooltip>Unlock comfort dimming</tooltip>
+     <tooltip xml:lang="de">Komfortdimmung entsperren</tooltip>
+     <tooltip xml:lang="nl">Comfortdimming ontgrendelen</tooltip>
+     <tooltip xml:lang="cs">Odemknout komfortní stmívání</tooltip>
+     <tooltip xml:lang="pl">Odblokowanie komfortowego ściemniania</tooltip>
+     <tooltip xml:lang="hu">Komfortfényerő-szabályozás feloldása</tooltip>
+   </variable>
+
+<!-- CV51-CV54  output reduction   0=dim / 100=bright -->
+       <variable item="CV51" CV="51" default="100" >
+        <decVal min="0" max="100"/>
+         <label>Dim A1</label>
+       </variable>
+       <variable item="CV52" CV="52" default="100" >
+        <decVal min="0" max="100"/>
+         <label>Dim A2</label>
+       </variable>
+       <variable item="CV53" CV="53" default="100" >
+        <decVal min="0" max="100"/>
+         <label>Dim A3</label>
+       </variable>
+       <variable item="CV54" CV="54" default="100" >
+        <decVal min="0" max="100"/>
+         <label>Dim A4</label>
+       </variable>
+       <variable item="CV55" CV="54" default="100" >
+        <decVal min="0" max="100"/>
+         <label>Dim A5</label>
+       </variable>
+
+<!-- CV56 time  offset for switch cab lighting (A4) -->
+   <variable item="CV56" CV="56" default="0" >
+    <decVal min="0" max="255"/>
+     <label>Time delay [sec] for power-on at speed level 0</label>
+     <label xml:lang="de">Zeitverzögerung [s] für das Einschalten bei Fahrstufe 0</label>
+     <label xml:lang="nl">Tijdvertraging [sec] voor inschakelen bij rijstap 0</label>
+     <label xml:lang="cs">Časové zpoždění [s] pro zapnutí při jízdním stupni 0</label>
+     <label xml:lang="pl">Opóźnienie czasowe [s] włączenia przy stopniu prędkości 0</label>
+     <label xml:lang="hu">Időkésleltetés [s] bekapcsoláshoz 0. sebességfokozatnál</label>
+   </variable>
+
+<!-- CV21+CV22  consist mode: active Functions F1-F8 + FL, F9-F12 -->
+  <xi:include href="http://jmri.org/xml/decoders/nmra/cv21.22_F12.xml"/>
+
+<!-- CV47 Ausgänge die per „Zufall“ zueinander zeitversetzt eingeschaltet werden ("Leuchtstoffröhren-Batterie")-->
+    <variable item="CV47 Bit1" CV="47" mask="XXXXXXXV" default="0">
+     <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+     <tooltip>A1 switch on with time delay</tooltip>
+     <tooltip xml:lang="de">A1 zeitversetzt einschalten</tooltip>
+     <tooltip xml:lang="nl">A1 met tijdvertraging inschakelen</tooltip>
+     <tooltip xml:lang="cs">A1 zapnout s časovým zpožděním</tooltip>
+     <tooltip xml:lang="pl">Włączyć A1 z opóźnieniem czasowym</tooltip>
+     <tooltip xml:lang="hu">A1 bekapcsolása időzített késleltetéssel</tooltip>
+    </variable>
+    <variable item="CV47 Bit2" CV="47" mask="XXXXXXVX" default="0">
+     <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+     <tooltip>A2 switch on with time delay</tooltip>
+     <tooltip xml:lang="de">A2 zeitversetzt einschalten</tooltip>
+     <tooltip xml:lang="nl">A2 met tijdvertraging inschakelen</tooltip>
+     <tooltip xml:lang="cs">A2 zapnout s časovým zpožděním</tooltip>
+     <tooltip xml:lang="pl">Włączyć A2 z opóźnieniem czasowym</tooltip>
+     <tooltip xml:lang="hu">A2 bekapcsolása időzített késleltetéssel</tooltip>
+    </variable>
+    <variable item="CV47 Bit3" CV="47" mask="XXXXXVXX" default="0">
+     <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+     <tooltip>A3 switch on with time delay</tooltip>
+     <tooltip xml:lang="de">A3 zeitversetzt einschalten</tooltip>
+     <tooltip xml:lang="nl">A3 met tijdvertraging inschakelen</tooltip>
+     <tooltip xml:lang="cs">A3 zapnout s časovým zpožděním</tooltip>
+     <tooltip xml:lang="pl">Włączyć A3 z opóźnieniem czasowym</tooltip>
+     <tooltip xml:lang="hu">A3 bekapcsolása időzített késleltetéssel</tooltip>
+    </variable>
+    <variable item="CV47 Bit4" CV="47" mask="XXXXVXXX" default="0">
+     <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+     <tooltip>A4 switch on with time delay</tooltip>
+     <tooltip xml:lang="de">A4 zeitversetzt einschalten</tooltip>
+     <tooltip xml:lang="nl">A4 met tijdvertraging inschakelen</tooltip>
+     <tooltip xml:lang="cs">A4 zapnout s časovým zpožděním</tooltip>
+     <tooltip xml:lang="pl">Włączyć A4 z opóźnieniem czasowym</tooltip>
+     <tooltip xml:lang="hu">A4 bekapcsolása időzített késleltetéssel</tooltip>
+    </variable>
+    <variable item="CV47 Bit5" CV="47" mask="XXXVXXXX" default="0">
+     <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+     <tooltip>A5 switch on with time delay</tooltip>
+     <tooltip xml:lang="de">A5 zeitversetzt einschalten</tooltip>
+     <tooltip xml:lang="nl">A5 met tijdvertraging inschakelen</tooltip>
+     <tooltip xml:lang="cs">A5 zapnout s časovým zpožděním</tooltip>
+     <tooltip xml:lang="pl">Włączyć A5 z opóźnieniem czasowym</tooltip>
+     <tooltip xml:lang="hu">A5 bekapcsolása időzített késleltetéssel</tooltip>
+    </variable>
+
+<!-- CV48 aktive Beleuchtung „Vorwärts“ im Analogbetrieb -->
+    <variable item="Analog Mode Function Status - F1(f)" CV="48" mask="XXXXXXXV" default="1">
+     <xi:include href="http://jmri.org/xml/decoders/parts/enum-disabledEnabled.xml"/>
+     <tooltip>A1 forward active</tooltip>
+     <tooltip xml:lang="de">A1 vorwärts akiv</tooltip>
+     <tooltip xml:lang="nl">A1 vooruit actief</tooltip>
+     <tooltip xml:lang="cs">A1 vpřed aktivní</tooltip>
+     <tooltip xml:lang="pl">A1 do przodu aktywne</tooltip>
+     <tooltip xml:lang="hu">A1 előremenetben aktív</tooltip>
+    </variable>
+    <variable item="Analog Mode Function Status - F2(f)" CV="48" mask="XXXXXXVX" default="0">
+     <xi:include href="http://jmri.org/xml/decoders/parts/enum-disabledEnabled.xml"/>
+     <tooltip>A2 forward active</tooltip>
+     <tooltip xml:lang="de">A2 vorwärts aktiv</tooltip>
+     <tooltip xml:lang="nl">A2 vooruit actief</tooltip>
+     <tooltip xml:lang="cs">A2 vpřed aktivní</tooltip>
+     <tooltip xml:lang="pl">A2 do przodu aktywne</tooltip>
+     <tooltip xml:lang="hu">A2 előremenetben aktív</tooltip>
+    </variable>
+    <variable item="Analog Mode Function Status - F3(f)" CV="48" mask="XXXXXVXX" default="1">
+     <xi:include href="http://jmri.org/xml/decoders/parts/enum-disabledEnabled.xml"/>
+     <tooltip>A3 forward active</tooltip>
+     <tooltip xml:lang="de">A3 vorwärts aktiv</tooltip>
+     <tooltip xml:lang="nl">A3 vooruit actief</tooltip>
+     <tooltip xml:lang="cs">A3 vpřed aktivní</tooltip>
+     <tooltip xml:lang="pl">A3 do przodu aktywne</tooltip>
+     <tooltip xml:lang="hu">A3 előremenetben aktív</tooltip>
+    </variable>
+    <variable item="Analog Mode Function Status - F4(f)" CV="48" mask="XXXXVXXX" default="1">
+     <xi:include href="http://jmri.org/xml/decoders/parts/enum-disabledEnabled.xml"/>
+     <tooltip>A4 forward active</tooltip>
+     <tooltip xml:lang="de">A4 vorwärts aktiv</tooltip>
+     <tooltip xml:lang="nl">A4 vooruit actief</tooltip>
+     <tooltip xml:lang="cs">A4 vpřed aktivní</tooltip>
+     <tooltip xml:lang="pl">A4 do przodu aktywne</tooltip>
+     <tooltip xml:lang="hu">A4 előremenetben aktív</tooltip>
+    </variable>
+    <variable item="Analog Mode Function Status - F5(f)" CV="48" mask="XXXVXXXX" default="0">
+     <xi:include href="http://jmri.org/xml/decoders/parts/enum-disabledEnabled.xml"/>
+     <tooltip>A5 forward active</tooltip>
+     <tooltip xml:lang="de">A5 vorwärts aktiv</tooltip>
+     <tooltip xml:lang="nl">A5 vooruit actief</tooltip>
+     <tooltip xml:lang="cs">A5 vpřed aktivní</tooltip>
+     <tooltip xml:lang="pl">A5 do przodu aktywne</tooltip>
+     <tooltip xml:lang="hu">A5 előremenetben aktív</tooltip>
+    </variable>
+
+<!-- CV49 aktive Beleuchtung „Rückwärts“ im Analogbetrieb -->
+    <variable item="Analog Mode Function Status - F1(r)" CV="49" mask="XXXXXXXV" default="1">
+     <xi:include href="http://jmri.org/xml/decoders/parts/enum-disabledEnabled.xml"/>
+     <tooltip>A1 reverse active</tooltip>
+     <tooltip xml:lang="de">A1 rückwärts akiv</tooltip>
+     <tooltip xml:lang="nl">A1 achteruit actief</tooltip>
+     <tooltip xml:lang="cs">A1 vzad aktivní</tooltip>
+     <tooltip xml:lang="pl">A1 do tyłu aktywne</tooltip>
+     <tooltip xml:lang="hu">A1 hátramenetben aktív</tooltip>
+    </variable>
+    <variable item="Analog Mode Function Status - F2(r)" CV="49" mask="XXXXXXVX" default="0">
+     <xi:include href="http://jmri.org/xml/decoders/parts/enum-disabledEnabled.xml"/>
+     <tooltip>A2 reverse active</tooltip>
+     <tooltip xml:lang="de">A2 rückwärts aktiv</tooltip>
+     <tooltip xml:lang="nl">A2 achteruit actief</tooltip>
+     <tooltip xml:lang="cs">A2 vzad aktivní</tooltip>
+     <tooltip xml:lang="pl">A2 do tyłu aktywne</tooltip>
+     <tooltip xml:lang="hu">A2 hátramenetben aktív</tooltip>
+    </variable>
+    <variable item="Analog Mode Function Status - F3(r)" CV="49" mask="XXXXXVXX" default="1">
+     <xi:include href="http://jmri.org/xml/decoders/parts/enum-disabledEnabled.xml"/>
+     <tooltip>A3 reverse active</tooltip>
+     <tooltip xml:lang="de">A3 rückwärts aktiv</tooltip>
+     <tooltip xml:lang="nl">A3 achteruit actief</tooltip>
+     <tooltip xml:lang="cs">A3 vzad aktivní</tooltip>
+     <tooltip xml:lang="pl">A3 do tyłu aktywne</tooltip>
+     <tooltip xml:lang="hu">A3 hátramenetben aktív</tooltip>
+    </variable>
+    <variable item="Analog Mode Function Status - F4(r)" CV="49" mask="XXXXVXXX" default="1">
+     <xi:include href="http://jmri.org/xml/decoders/parts/enum-disabledEnabled.xml"/>
+     <tooltip>A4 reverse active</tooltip>
+     <tooltip xml:lang="de">A4 rückwärts aktiv</tooltip>
+     <tooltip xml:lang="nl">A4 achteruit actief</tooltip>
+     <tooltip xml:lang="cs">A4 vzad aktivní</tooltip>
+     <tooltip xml:lang="pl">A4 do tyłu aktywne</tooltip>
+     <tooltip xml:lang="hu">A4 hátramenetben aktív</tooltip>
+    </variable>
+    <variable item="Analog Mode Function Status - F5(r)" CV="49" mask="XXXVXXXX" default="0">
+     <xi:include href="http://jmri.org/xml/decoders/parts/enum-disabledEnabled.xml"/>
+     <tooltip>A5 reverse active</tooltip>
+     <tooltip xml:lang="de">A5 rückwärts aktiv</tooltip>
+     <tooltip xml:lang="nl">A5 achteruit actief</tooltip>
+     <tooltip xml:lang="cs">A5 vzad aktivní</tooltip>
+     <tooltip xml:lang="pl">A5 do tyłu aktywne</tooltip>
+     <tooltip xml:lang="hu">A5 hátramenetben aktív</tooltip>
+    </variable>
+
+ <!-- CV124-CV128  Output Effects -->
+       <variable item="CV124" CV="124" default="0">
+        <enumVal>
+         <xi:include href="http://jmri.org/xml/decoders/kres/Choice-LightingEffects.xml"/>
+        </enumVal>
+        <label>A1</label>
+       </variable>
+       <variable item="CV125" CV="125" default="0">
+        <enumVal>
+         <xi:include href="http://jmri.org/xml/decoders/kres/Choice-LightingEffects.xml"/>
+        </enumVal>
+        <label>A2</label>
+       </variable>
+       <variable item="CV126" CV="126" default="0">
+        <enumVal>
+         <xi:include href="http://jmri.org/xml/decoders/kres/Choice-LightingEffects.xml"/>
+        </enumVal>
+        <label>A3</label>
+       </variable>
+       <variable item="CV127" CV="127" default="0">
+        <enumVal>
+         <xi:include href="http://jmri.org/xml/decoders/kres/Choice-LightingEffects.xml"/>
+        </enumVal>
+        <label>A4</label>
+       </variable>
+       <variable item="CV128" CV="128" default="0">
+        <enumVal>
+         <xi:include href="http://jmri.org/xml/decoders/kres/Choice-LightingEffects.xml"/>
+        </enumVal>
+        <label>A5</label>
+       </variable>
+
+       <variable item="CV137" CV="137" default="20" >
+        <decVal min="0" max="100"/>
+        <label>PWM A1</label>
+       </variable>
+       <variable item="CV140" CV="140" default="20" >
+        <decVal min="0" max="100"/>
+        <label>PWM A2</label>
+       </variable>
+       <variable item="CV143" CV="143" default="20" >
+        <decVal min="0" max="100"/>
+        <label>PWM A3</label>
+       </variable>
+       <variable item="CV146" CV="146" default="20" >
+        <decVal min="0" max="100"/>
+        <label>PWM A4</label>
+       </variable>
+       <variable item="CV149" CV="149" default="20" >
+        <decVal min="0" max="100"/>
+        <label>PWM A5</label>
+       </variable>
+
+       <variable item="CV138" CV="138" default="25" >
+        <decVal min="0" max="255"/>
+        <label xml:lang="de">Einzeit A1</label>
+       </variable>
+       <variable item="CV141" CV="141" default="25" >
+        <decVal min="0" max="255"/>
+        <label xml:lang="de">Einzeit A2</label>
+       </variable>
+       <variable item="CV144" CV="144" default="25" >
+        <decVal min="0" max="255"/>
+        <label xml:lang="de">Einzeit A3</label>
+       </variable>
+       <variable item="CV147" CV="147" default="25" >
+        <decVal min="0" max="255"/>
+        <label xml:lang="de">Einzeit A4</label>
+       </variable>
+       <variable item="CV150" CV="150" default="25" >
+        <decVal min="0" max="255"/>
+        <label xml:lang="de">Einzeit A5</label>
+       </variable>
+
+       <variable item="CV139" CV="139" default="175" >
+        <decVal min="0" max="255"/>
+        <label xml:lang="de">Auszeit A1</label>
+       </variable>
+       <variable item="CV142" CV="142" default="175" >
+        <decVal min="0" max="255"/>
+        <label xml:lang="de">Auszeit A2</label>
+       </variable>
+       <variable item="CV145" CV="145" default="175" >
+        <decVal min="0" max="255"/>
+        <label xml:lang="de">Auszeit A3</label>
+       </variable>
+       <variable item="CV148" CV="148" default="175" >
+        <decVal min="0" max="255"/>
+        <label xml:lang="de">Auszeit A4</label>
+       </variable>
+       <variable item="CV151" CV="151" default="175" >
+        <decVal min="0" max="255"/>
+        <label xml:lang="de">Auszeit A5</label>
+       </variable>
+
+<!-- CV152-153 automatische Abschaltung A4 - Synchron zum Lichtwechsel mit A?" -->
+       <variable item="CV152" CV="152" default="1">
+         <enumVal>
+          <enumChoice choice="0">
+           <choice>No Output</choice>
+           <choice xml:lang="de">kein Ausgang</choice>
+          </enumChoice>
+          <enumChoice choice="1">
+           <choice>A1 = L(f)</choice>
+           <choice xml:lang="de">A1 = Lv</choice>
+          </enumChoice>
+          <enumChoice choice="2">
+           <choice>A2 = L(r)</choice>
+           <choice xml:lang="de">A2 = Lr</choice>
+          </enumChoice>
+          <enumChoice choice="4">
+           <choice>A3</choice>
+          </enumChoice>
+          <enumChoice choice="5">
+           <choice>A5</choice>
+          </enumChoice>
+         </enumVal>
+        <label xml:lang="de">Abschaltung A4 vorwärts - synchron zu Ausgang</label>
+       </variable>
+       <variable item="CV153" CV="153" default="2">
+        <enumVal>
+          <enumChoice choice="0">
+           <choice>No Output</choice>
+           <choice xml:lang="de">kein Ausgang</choice>
+          </enumChoice>
+          <enumChoice choice="1">
+           <choice>A1 = L(f)</choice>
+           <choice xml:lang="de">A1 = Lv</choice>
+          </enumChoice>
+          <enumChoice choice="2">
+           <choice>A2 = L(r)</choice>
+           <choice xml:lang="de">A2 = Lr</choice>
+          </enumChoice>
+          <enumChoice choice="4">
+           <choice>A3</choice>
+          </enumChoice>
+          <enumChoice choice="5">
+           <choice>A5</choice>
+          </enumChoice>
+        </enumVal>
+        <label xml:lang="de">Abschaltung A4 rückwärts - synchron zu Ausgang</label>
+       </variable>
+
+    </variables>
+  </decoder>
+
+      <xi:include href="http://jmri.org/xml/decoders/kres/PaneBasic_Function.xml"/>
+      <xi:include href="http://jmri.org/xml/decoders/kres/PaneLight_Function.xml"/>
+
+</decoder-config>

@@ -32,7 +32,7 @@ check() {
 }
 
 codesign --verify --strict "$DMG" || { echo "NOT SIGNED: $DMG" 1>&2; exit 1; }
-dmg_info=$(codesign -dv "$DMG" 2>&1)
+dmg_info=$(codesign -dvv "$DMG" 2>&1)
 adhoc=false
 if [[ "$dmg_info" == *"Signature=adhoc"* ]]; then
     adhoc=true

@@ -338,6 +338,10 @@ public class AutoAllocate implements Runnable {
                                             sS.getState(), sS.getOccupancy());
                                     if (!checkUnallocatedCleanly(activeTrain, sS)) {
                                         areForwardsFree = false;
+                                    } else if (SectionTrainTypes.isClosedTo(sS, activeTrain)) {
+                                        log.debug("{}: Forward section [{}] is not for train type {}", trainName,
+                                                sS.getDisplayName(USERSYS), activeTrain.getTrainTypeText());
+                                        areForwardsFree = false;
                                     } else if (sS.getState() != Section.FREE) {
                                         log.debug("{}: Forward section [{}] unavailable", trainName,
                                                 sS.getDisplayName(USERSYS));
@@ -1176,6 +1180,7 @@ public class AutoAllocate implements Runnable {
      */
     private boolean isFree(Section s, AllocationRequest ar) {
         return s.getState() == Section.FREE && s.getOccupancy() != Section.OCCUPIED
+                && !SectionTrainTypes.isClosedTo(s, ar.getActiveTrain())
                 && _dispatcher.checkBlocksNotInAllocatedSection(s, ar) == null;
     }
 

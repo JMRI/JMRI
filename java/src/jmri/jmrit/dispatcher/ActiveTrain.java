@@ -388,6 +388,7 @@ public class ActiveTrain implements PropertyChangeProvider {
             if (mStatus != status) {
                 int old = mStatus;
                 mStatus = status;
+                reserveInTrainRecord();
                 firePropertyChange(PROPERTY_STATUS, old, mStatus);
                 if (mStatus == DONE) {
                     mDispatcher.terminateActiveTrain(this,terminateWhenFinished,true);
@@ -460,6 +461,31 @@ public class ActiveTrain implements PropertyChangeProvider {
         return trainDetection;
     }
 
+    private List<TrainRecord.DetectionMarker> detectionMarkers = List.of();
+
+    /**
+     * Set the train's own list of detection markers, given to its train
+     * record as a custom list, for train tracking. Dispatcher's own handling
+     * still follows Train Detection.
+     *
+     * @param markers the markers, front first; empty for none, when the
+     *                record's detection follows Train Detection
+     * @since 5.19.2
+     */
+    public void setDetectionMarkers(@Nonnull List<TrainRecord.DetectionMarker> markers) {
+        detectionMarkers = List.copyOf(markers);
+        copyToTrainRecord();
+    }
+
+    /**
+     * @return the train's own detection markers, front first; empty for none
+     * @since 5.19.2
+     */
+    @Nonnull
+    public List<TrainRecord.DetectionMarker> getDetectionMarkers() {
+        return detectionMarkers;
+    }
+
     private long maxTrainLengthMM = 0;
     private boolean noLengthWarningGiven = false;
     private TrainRecord trainRecord = null;
@@ -486,18 +512,50 @@ public class ActiveTrain implements PropertyChangeProvider {
     void setTrainRecord(@Nonnull TrainRecord record) {
         trainRecord = record;
         copyToTrainRecord();
+        reserveInTrainRecord();
     }
 
     /**
-     * Record this train's Train Detection, unless the record has a custom
-     * list of detection markers, which Train Detection can't express, and
-     * its Max Train Length as the entered length.
+     * Tell this train's record the Blocks of the Sections allocated to it,
+     * and whether the train is kept to them: it is while Dispatcher runs it
+     * automatically, and not once it is done or terminated, or driven by a
+     * person.
+     */
+    private void reserveInTrainRecord() {
+        TrainRecord record = trainRecord;
+        if (record == null) {
+            return;
+        }
+        java.util.Set<Block> blocks = new java.util.HashSet<>();
+        if (mMode != TERMINATED && mStatus != DONE) {
+            for (AllocatedSection as : mAllocatedSections) {
+                blocks.addAll(as.getSection().getBlockList());
+            }
+        }
+        boolean kept = mMode == AUTOMATIC && mStatus != DONE;
+        if (jmri.util.ThreadingUtil.isLayoutThread()) {
+            record.setReservedBlocks(blocks, kept);
+        } else {
+            jmri.util.ThreadingUtil.runOnLayoutEventually(() -> record.setReservedBlocks(blocks, kept));
+        }
+    }
+
+    /**
+     * Record this train's own detection markers, if it has any, or else its
+     * Train Detection, unless the record has a custom list of detection
+     * markers from elsewhere, which Train Detection can't express; and its
+     * Max Train Length as the entered length.
      */
     private void copyToTrainRecord() {
         if (trainRecord == null || trainRecord.isDisposed()) {
             return;
         }
-        if (trainRecord.getDetection() != TrainRecord.Detection.CUSTOM) {
+        if (!detectionMarkers.isEmpty()) {
+            if (!detectionMarkers.equals(trainRecord.getMarkers())
+                    || trainRecord.getDetection() != TrainRecord.Detection.CUSTOM) {
+                trainRecord.setCustomMarkers(detectionMarkers);
+            }
+        } else if (trainRecord.getDetection() != TrainRecord.Detection.CUSTOM) {
             trainRecord.setDetection(toRecordDetection(trainDetection));
         }
         trainRecord.setLength(TrainRecord.LengthSource.ENTERED,
@@ -828,12 +886,26 @@ public class ActiveTrain implements PropertyChangeProvider {
     }
 
     /**
+     * The name shown for a train with no type, {@link #NONE}, as offered in the
+     * Activate New Train window.
+     *
+     * @return "&lt;none&gt;", localized
+     * @since 5.19.2
+     */
+    public static String getNoTrainTypeText() {
+        return "<" + Bundle.getMessage("None").toLowerCase() + ">"; // <none>
+    }
+
+    /**
      * set train type using localized string name as stored
      *
-     * @param sType  name, such as "LOCAL_PASSENGER"
+     * @param sType  name, such as "LOCAL_PASSENGER", or {@link #getNoTrainTypeText()}
+     *               for no type
      */
     public void setTrainType(String sType) {
-        if (sType.equals(Bundle.getMessage("LOCAL_FREIGHT"))) {
+        if (sType.equals(getNoTrainTypeText())) {
+            setTrainType(NONE);
+        } else if (sType.equals(Bundle.getMessage("LOCAL_FREIGHT"))) {
             setTrainType(LOCAL_FREIGHT);
         } else if (sType.equals(Bundle.getMessage("LOCAL_PASSENGER"))) {
             setTrainType(LOCAL_PASSENGER);
@@ -892,6 +964,7 @@ public class ActiveTrain implements PropertyChangeProvider {
                 || (mode == DISPATCHED || mode == TERMINATED)) {
             int old = mMode;
             mMode = mode;
+            reserveInTrainRecord();
             firePropertyChange(PROPERTY_MODE, old, mMode);
         } else {
             log.error("Attempt to set ActiveTrain mode to illegal value - {}", mode);
@@ -1018,6 +1091,7 @@ public class ActiveTrain implements PropertyChangeProvider {
             if (mDispatcher.getExtraColorForAllocated()) {
                 as.getSection().setAlternateColorFromActiveBlock(true);
             }
+            reserveInTrainRecord();
             // notify anyone interested
             firePropertyChange(PROPERTY_SECTION_ALLOCATED,as , null);
             refreshPanel();
@@ -1092,6 +1166,7 @@ public class ActiveTrain implements PropertyChangeProvider {
                 releaseBlockDisplay(b);
             }
         }
+        reserveInTrainRecord();
         // notify anyone interested
         firePropertyChange(PROPERTY_SECTION_DEALLOCATED,as , null);
         refreshPanel();

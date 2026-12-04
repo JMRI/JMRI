@@ -194,6 +194,14 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
                         String s = (options.getAttribute("fullramptime")).getValue();
                         dispatcher.setFullRampTime(Integer.parseInt(s));
                     }
+                    if (options.getAttribute("holdtrainswhilepoweroff") != null) {
+                        dispatcher.setHoldTrainsWhilePowerOff(
+                                options.getAttribute("holdtrainswhilepoweroff").getValue().equals("yes"));
+                    }
+                    if (options.getAttribute("powerresumedelay") != null) {
+                        dispatcher.setPowerResumeDelay(
+                                Integer.parseInt(options.getAttribute("powerresumedelay").getValue()));
+                    }
                     if (options.getAttribute("hasoccupancydetection") != null) {
                         dispatcher.setHasOccupancyDetection(true);
                         if (options.getAttribute("hasoccupancydetection").getValue().equals("no")) {
@@ -331,6 +339,10 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
         options.setAttribute("usestricttraintracking", "" + (dispatcher.getUseStrictTrainTracking() ? "yes" : "no"));
         options.setAttribute("minthrottleinterval", "" + (dispatcher.getMinThrottleInterval()));
         options.setAttribute("fullramptime", "" + (dispatcher.getFullRampTime()));
+        if (dispatcher.getHoldTrainsWhilePowerOff()) {
+            options.setAttribute("holdtrainswhilepoweroff", "yes");
+            options.setAttribute("powerresumedelay", "" + dispatcher.getPowerResumeDelay());
+        }
         options.setAttribute("hasoccupancydetection", "" + (dispatcher.getHasOccupancyDetection() ? "yes" : "no"));
         options.setAttribute("sslcheckdirectionsensors", "" + (dispatcher.getSetSSLDirectionalSensors() ? "yes" : "no"));
         options.setAttribute("shortactivetrainnames", "" + (dispatcher.getShortActiveTrainNames() ? "yes" : "no"));
