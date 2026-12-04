@@ -77,6 +77,9 @@ public class WarrantPreferencesPanel extends JPanel implements PreferencesPanel,
         rightPanel.setLayout(new BoxLayout(rightPanel, BoxLayout.PAGE_AXIS));
         leftPanel.add(layoutScalePanel());
         leftPanel.add(searchDepthPanel(true));
+        leftPanel.add(keepOffDispatcherTrackPanel());
+        leftPanel.add(keepOffTrackAheadOfTrainsPanel());
+        leftPanel.add(keepOffEntryExitRoutesPanel());
         _timeIncre = new JSpinner(new SpinnerNumberModel(750, 200, 10000, 1));
         leftPanel.add(timeIncrementPanel(true, _timeIncre));
         _rampIncre = new JTextField(6);
@@ -231,6 +234,39 @@ public class WarrantPreferencesPanel extends JPanel implements PreferencesPanel,
             }
             return super.toString();
         }
+    }
+
+    private final javax.swing.JCheckBox _keepOffDispatcherTrackBox =
+            new javax.swing.JCheckBox(Bundle.getMessage("KeepOffDispatcherTrack"));
+
+    private final javax.swing.JCheckBox _keepOffTrackAheadOfTrainsBox =
+            new javax.swing.JCheckBox(Bundle.getMessage("KeepOffTrackAheadOfTrains"));
+
+    private final javax.swing.JCheckBox _keepOffEntryExitRoutesBox =
+            new javax.swing.JCheckBox(Bundle.getMessage("KeepOffEntryExitRoutes"));
+
+    private JPanel keepOffEntryExitRoutesPanel() {
+        _keepOffEntryExitRoutesBox.setSelected(WarrantPreferences.getDefault().getKeepOffEntryExitRoutes());
+        _keepOffEntryExitRoutesBox.setToolTipText(Bundle.getMessage("ToolTipKeepOffEntryExitRoutes"));
+        JPanel p = new JPanel();
+        p.add(_keepOffEntryExitRoutesBox);
+        return p;
+    }
+
+    private JPanel keepOffTrackAheadOfTrainsPanel() {
+        _keepOffTrackAheadOfTrainsBox.setSelected(WarrantPreferences.getDefault().getKeepOffTrackAheadOfTrains());
+        _keepOffTrackAheadOfTrainsBox.setToolTipText(Bundle.getMessage("ToolTipKeepOffTrackAheadOfTrains"));
+        JPanel p = new JPanel();
+        p.add(_keepOffTrackAheadOfTrainsBox);
+        return p;
+    }
+
+    private JPanel keepOffDispatcherTrackPanel() {
+        _keepOffDispatcherTrackBox.setSelected(WarrantPreferences.getDefault().getKeepOffDispatcherTrack());
+        _keepOffDispatcherTrackBox.setToolTipText(Bundle.getMessage("ToolTipKeepOffDispatcherTrack"));
+        JPanel p = new JPanel();
+        p.add(_keepOffDispatcherTrackBox);
+        return p;
     }
 
     private JPanel searchDepthPanel(boolean vertical) {
@@ -538,6 +574,21 @@ public class WarrantPreferencesPanel extends JPanel implements PreferencesPanel,
         int depth = (Integer) _searchDepth.getValue();
         if (preferences.getSearchDepth() != depth) {
             preferences.setSearchDepth(depth);
+            _isDirty = true;
+        }
+
+        if (preferences.getKeepOffEntryExitRoutes() != _keepOffEntryExitRoutesBox.isSelected()) {
+            preferences.setKeepOffEntryExitRoutes(_keepOffEntryExitRoutesBox.isSelected());
+            _isDirty = true;
+        }
+
+        if (preferences.getKeepOffTrackAheadOfTrains() != _keepOffTrackAheadOfTrainsBox.isSelected()) {
+            preferences.setKeepOffTrackAheadOfTrains(_keepOffTrackAheadOfTrainsBox.isSelected());
+            _isDirty = true;
+        }
+
+        if (preferences.getKeepOffDispatcherTrack() != _keepOffDispatcherTrackBox.isSelected()) {
+            preferences.setKeepOffDispatcherTrack(_keepOffDispatcherTrackBox.isSelected());
             _isDirty = true;
         }
 

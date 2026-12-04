@@ -96,6 +96,32 @@ public class EntryExitPairs extends VetoableChangeSupport implements Manager<Des
     boolean absSignalMode = false;
     boolean quietFail = false;      // Suppress the dialog when a route allocation fails.
     boolean enableDoubleClick = false;  // Hold back NX button clicks while a route is set.  This keeps double-click chaining.
+    boolean keepOffHeldTrack = false;   // Refuse a route through track Dispatcher, a Warrant or a moving train holds.
+
+    private final jmri.BlockHolders.Source holdingsSource = new RouteHoldings();
+
+    /**
+     * Says which Blocks the active Entry/Exit routes hold, for Dispatcher and
+     * Warrants: a source for {@link jmri.BlockHolders}. A named class, not an
+     * anonymous one, so the anonymous class numbering ArchitectureTest names
+     * is unchanged.
+     */
+    private class RouteHoldings implements jmri.BlockHolders.Source {
+        @Override
+        public List<jmri.BlockHolders.Holding> getHoldings(jmri.Block track) {
+            List<jmri.BlockHolders.Holding> list = new ArrayList<>();
+            for (DestinationPoints dp : getNamedBeanSet()) {
+                for (jmri.Block b : dp.getHeldBlocks()) {
+                    if (jmri.BlockHolders.isSameTrack(track, b)) {
+                        list.add(new jmri.BlockHolders.Holding(dp, jmri.BlockHolders.Kind.ENTRY_EXIT,
+                                Bundle.getMessage("HeldByRoute", dp.getDisplayName())));
+                        break;
+                    }
+                }
+            }
+            return list;
+        }
+    }
 
     public static final int PROMPTUSER = 0x00;
     public static final int AUTOCLEAR = 0x01;
@@ -137,6 +163,7 @@ public class EntryExitPairs extends VetoableChangeSupport implements Manager<Des
         memo = InstanceManager.getDefault(InternalSystemConnectionMemo.class);
         InstanceManager.getOptionalDefault(ConfigureManager.class).ifPresent(cm -> cm.registerUser(this));
         InstanceManager.getDefault(LayoutBlockManager.class).addPropertyChangeListener(propertyBlockManagerListener);
+        InstanceManager.getDefault(jmri.BlockHolders.class).addSource(holdingsSource);
 
         glassPane.setOpaque(false);
         glassPane.setLayout(null);
@@ -178,6 +205,61 @@ public class EntryExitPairs extends VetoableChangeSupport implements Manager<Des
 
     public boolean isDoubleClickEnabled() {
         return enableDoubleClick;
+    }
+
+    /**
+     * Set whether a route is refused while Dispatcher, a Warrant or a moving
+     * train holds track it would use.
+     *
+     * @param keepOff true to refuse such routes; false, the default, to set
+     *                routes without looking at other systems, as before
+     * @since 5.19.2
+     */
+    public void setKeepOffHeldTrack(boolean keepOff) {
+        keepOffHeldTrack = keepOff;
+        if (keepOff) {
+            InstanceManager.getDefault(jmri.implementation.TrainHoldsBlockAhead.class).start();
+        }
+    }
+
+    /**
+     * Whether a route is refused while Dispatcher, a Warrant or a moving train
+     * holds track it would use.
+     *
+     * @return true if such routes are refused; false, the default, if routes
+     *         are set without looking at other systems
+     * @since 5.19.2
+     */
+    public boolean isKeepOffHeldTrack() {
+        return keepOffHeldTrack;
+    }
+
+    /**
+     * What holds track a route would use, when routes keep off held track.
+     *
+     * @param blocks the route's Blocks
+     * @return the first holding by Dispatcher, a Warrant or a moving train,
+     *         or null if there is none or routes don't keep off held track
+     */
+    @javax.annotation.CheckForNull
+    jmri.BlockHolders.Holding heldElsewhere(@Nonnull List<LayoutBlock> blocks) {
+        if (!keepOffHeldTrack) {
+            return null;
+        }
+        jmri.BlockHolders holders = InstanceManager.getDefault(jmri.BlockHolders.class);
+        for (LayoutBlock lb : blocks) {
+            jmri.Block b = lb.getBlock();
+            if (b == null) {
+                continue;
+            }
+            jmri.BlockHolders.Holding h = holders.getHolding(b, x -> x.getKind() == jmri.BlockHolders.Kind.DISPATCHER
+                    || x.getKind() == jmri.BlockHolders.Kind.WARRANT
+                    || x.getKind() == jmri.BlockHolders.Kind.MOVING_TRAIN);
+            if (h != null) {
+                return h;
+            }
+        }
+        return null;
     }
 
     /**

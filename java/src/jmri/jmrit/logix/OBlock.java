@@ -463,6 +463,10 @@ public class OBlock extends jmri.Block implements java.beans.PropertyChangeListe
                 return null;
             }
         }
+        jmri.BlockHolders.Holding other = otherHolding(this, warrant);
+        if (other != null) {
+            return Bundle.getMessage("TrackHeldElsewhere", getDisplayName(), other.getDescription());
+        }
         /*
         int state = getState();
         if ((state & OUT_OF_SERVICE) != 0) {
@@ -476,6 +480,48 @@ public class OBlock extends jmri.Block implements java.beans.PropertyChangeListe
         }
         super.setState(getState() | ALLOCATED);
         return null;
+    }
+
+    /**
+     * What holds the track of a block that a warrant wants, of the kinds the
+     * Warrant preferences say to keep off: Dispatcher's Sections with "Keep off
+     * track held by Dispatcher", and moving trains other than the warrant's
+     * own with "Keep off track ahead of moving trains".
+     *
+     * @param block   the block
+     * @param warrant the warrant that wants it
+     * @return the holding, or null if there is none to keep off
+     */
+    @CheckForNull
+    static jmri.BlockHolders.Holding otherHolding(@Nonnull OBlock block, @Nonnull Warrant warrant) {
+        WarrantPreferences prefs = WarrantPreferences.getDefault();
+        if (!prefs.getKeepOffDispatcherTrack() && !prefs.getKeepOffTrackAheadOfTrains()
+                && !prefs.getKeepOffEntryExitRoutes()) {
+            return null;
+        }
+        return InstanceManager.getDefault(jmri.BlockHolders.class).getHolding(block, h -> {
+            switch (h.getKind()) {
+                case DISPATCHER:
+                    return prefs.getKeepOffDispatcherTrack();
+                case ENTRY_EXIT:
+                    return prefs.getKeepOffEntryExitRoutes();
+                case MOVING_TRAIN:
+                    return prefs.getKeepOffTrackAheadOfTrains()
+                            && !(h.getHolder() instanceof jmri.TrainRecord
+                                    && isWarrantsTrain((jmri.TrainRecord) h.getHolder(), warrant));
+                default:
+                    return false;
+            }
+        });
+    }
+
+    private static boolean isWarrantsTrain(jmri.TrainRecord r, Warrant warrant) {
+        if (r.getName().equals(warrant.getTrainName())) {
+            return true;
+        }
+        jmri.BasicRosterEntry first = r.getFirstRosterEntry();
+        String rosterId = warrant.getSpeedUtil().getRosterId();
+        return first != null && rosterId != null && rosterId.equals(first.getId());
     }
 
     // Highlights track icons to show that block is allocated.
@@ -570,6 +616,9 @@ public class OBlock extends jmri.Block implements java.beans.PropertyChangeListe
             }
         }
         super.setState(getState() & ~(ALLOCATED | RUNNING));  // unset allocated and running bits
+        if (InstanceManager.containsDefault(jmri.BlockHolders.class)) {
+            InstanceManager.getDefault(jmri.BlockHolders.class).released(List.of(this));
+        }
         return true;
     }
 

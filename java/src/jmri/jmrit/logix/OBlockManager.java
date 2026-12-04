@@ -25,6 +25,51 @@ public class OBlockManager extends AbstractManager<OBlock>
 
     public OBlockManager() {
         super(new jmri.jmrix.CaptiveSystemConnectionMemo("O", "OBlocks")); // NOI18N
+        jmri.InstanceManager.getDefault(jmri.BlockHolders.class).addSource(holdingsSource);
+    }
+
+    /**
+     * Says which warrant holds the track of a Block: each OBlock on the same
+     * track that is allocated to a warrant. When another system lets go of
+     * track, a warrant waiting at an OBlock on it looks again.
+     */
+    private final jmri.BlockHolders.Source holdingsSource = new jmri.BlockHolders.Source() {
+        @Override
+        public java.util.List<jmri.BlockHolders.Holding> getHoldings(jmri.Block track) {
+            java.util.List<jmri.BlockHolders.Holding> list = new java.util.ArrayList<>();
+            for (OBlock ob : getNamedBeanSet()) {
+                Warrant w = ob.getWarrant();
+                if (w != null && jmri.BlockHolders.isSameTrack(track, ob)) {
+                    list.add(new jmri.BlockHolders.Holding(w, jmri.BlockHolders.Kind.WARRANT,
+                            Bundle.getMessage("HeldByWarrant", w.getDisplayName(), w.getTrainName())));
+                }
+            }
+            return list;
+        }
+
+        @Override
+        public void released(jmri.Block track) {
+            if (track instanceof OBlock) {
+                return; // a warrant's own release: warrants watch their blocks
+            }
+            WarrantManager wm = jmri.InstanceManager.getNullableDefault(WarrantManager.class);
+            if (wm == null) {
+                return;
+            }
+            for (OBlock ob : getNamedBeanSet()) {
+                if (jmri.BlockHolders.isSameTrack(track, ob)) {
+                    for (Warrant w : wm.getNamedBeanSet()) {
+                        w.trackReleasedElsewhere(ob);
+                    }
+                }
+            }
+        }
+    };
+
+    @Override
+    public void dispose() {
+        jmri.InstanceManager.getDefault(jmri.BlockHolders.class).removeSource(holdingsSource);
+        super.dispose();
     }
 
     @Override

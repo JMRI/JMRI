@@ -56,6 +56,9 @@ public class WarrantPreferences extends AbstractPreferencesManager {
     public static final String APPEARANCE_PREFS = "appearancePrefs"; // NOI18N
     public static final String APPEARANCES = "appearances"; // NOI18N
     public static final String SHUT_DOWN = "shutdown"; // NOI18N
+    public static final String KEEP_OFF_DISPATCHER_TRACK = "KeepOffDispatcherTrack"; // NOI18N
+    public static final String KEEP_OFF_TRACK_AHEAD_OF_TRAINS = "KeepOffTrackAheadOfTrains"; // NOI18N
+    public static final String KEEP_OFF_ENTRY_EXIT_ROUTES = "KeepOffEntryExitRoutes"; // NOI18N
     public static final String NO_MERGE = "NO_MERGE";
     public static final String PROMPT   = "PROMPT";
     public static final String MERGE_ALL = "MERGE_ALL";
@@ -76,6 +79,9 @@ public class WarrantPreferences extends AbstractPreferencesManager {
 
     public enum Shutdown {NO_MERGE, PROMPT, MERGE_ALL}
     private Shutdown _shutdown = Shutdown.PROMPT;     // choice for handling session RosterSpeedProfiles
+    private boolean _keepOffDispatcherTrack = false;  // refuse blocks whose track another system holds
+    private boolean _keepOffTrackAheadOfTrains = false; // refuse blocks a moving train is about to enter
+    private boolean _keepOffEntryExitRoutes = false; // refuse blocks an Entry/Exit route holds
 
     private boolean _trace = false;         // trace warrant activity to log.info on the console
     private float _slowSpeedAssistance = 0.02f;
@@ -144,6 +150,12 @@ public class WarrantPreferences extends AbstractPreferencesManager {
                 log.error("Unable to read route search depth. Setting to default value (20).", ex);
             }
         }
+        Element keepOff = layoutParm.getChild(KEEP_OFF_DISPATCHER_TRACK);
+        _keepOffDispatcherTrack = keepOff != null && "true".equals(keepOff.getText());
+        Element keepOffNx = layoutParm.getChild(KEEP_OFF_ENTRY_EXIT_ROUTES);
+        _keepOffEntryExitRoutes = keepOffNx != null && "true".equals(keepOffNx.getText());
+        Element keepOffAhead = layoutParm.getChild(KEEP_OFF_TRACK_AHEAD_OF_TRAINS);
+        setKeepOffTrackAheadOfTrains(keepOffAhead != null && "true".equals(keepOffAhead.getText()));
         Element shutdown = layoutParm.getChild(SHUT_DOWN);
         if (shutdown != null) {
             String choice = shutdown.getText();
@@ -328,6 +340,21 @@ public class WarrantPreferences extends AbstractPreferencesManager {
         try {
             prefs.setAttribute(LAYOUT_SCALE, Float.toString(getLayoutScale()));
             prefs.setAttribute(SEARCH_DEPTH, Integer.toString(getSearchDepth()));
+            if (_keepOffDispatcherTrack) {
+                Element keepOff = new Element(KEEP_OFF_DISPATCHER_TRACK);
+                keepOff.setText("true");
+                prefs.addContent(keepOff);
+            }
+            if (_keepOffEntryExitRoutes) {
+                Element keepOffNx = new Element(KEEP_OFF_ENTRY_EXIT_ROUTES);
+                keepOffNx.setText("true");
+                prefs.addContent(keepOffNx);
+            }
+            if (_keepOffTrackAheadOfTrains) {
+                Element keepOffAhead = new Element(KEEP_OFF_TRACK_AHEAD_OF_TRAINS);
+                keepOffAhead.setText("true");
+                prefs.addContent(keepOffAhead);
+            }
             Element shutdownPref = new Element(SHUT_DOWN);
             shutdownPref.setText(_shutdown.toString());
             prefs.addContent(shutdownPref);
@@ -589,6 +616,75 @@ public class WarrantPreferences extends AbstractPreferencesManager {
 
     public void setShutdown(Shutdown set) {
         _shutdown = set;
+    }
+
+    /**
+     * Whether a warrant is refused a block whose track something else holds,
+     * such as a Section that Dispatcher has allocated to a train.
+     *
+     * @return true to refuse such blocks; false, the default, to allocate
+     *         blocks without looking at other systems, as before
+     * @since 5.19.2
+     */
+    public boolean getKeepOffDispatcherTrack() {
+        return _keepOffDispatcherTrack;
+    }
+
+    /**
+     * Set whether a warrant is refused a block whose track something else
+     * holds.
+     *
+     * @param set true to refuse such blocks
+     * @since 5.19.2
+     */
+    public void setKeepOffDispatcherTrack(boolean set) {
+        _keepOffDispatcherTrack = set;
+    }
+
+    /**
+     * Whether a warrant is refused a block whose track an Entry/Exit route
+     * holds.
+     *
+     * @return true to refuse such blocks; false, the default, as before
+     * @since 5.19.2
+     */
+    public boolean getKeepOffEntryExitRoutes() {
+        return _keepOffEntryExitRoutes;
+    }
+
+    /**
+     * Set whether a warrant is refused a block an Entry/Exit route holds.
+     *
+     * @param set true to refuse such blocks
+     * @since 5.19.2
+     */
+    public void setKeepOffEntryExitRoutes(boolean set) {
+        _keepOffEntryExitRoutes = set;
+    }
+
+    /**
+     * Whether a warrant is refused a block that a moving train other than its
+     * own, such as one driven by hand, is about to enter.
+     *
+     * @return true to refuse such blocks; false, the default, as before
+     * @since 5.19.2
+     */
+    public boolean getKeepOffTrackAheadOfTrains() {
+        return _keepOffTrackAheadOfTrains;
+    }
+
+    /**
+     * Set whether a warrant is refused a block that a moving train is about
+     * to enter.
+     *
+     * @param set true to refuse such blocks
+     * @since 5.19.2
+     */
+    public void setKeepOffTrackAheadOfTrains(boolean set) {
+        _keepOffTrackAheadOfTrains = set;
+        if (set) {
+            jmri.InstanceManager.getDefault(jmri.implementation.TrainHoldsBlockAhead.class).start();
+        }
     }
     public Shutdown getShutdown() {
         return _shutdown;

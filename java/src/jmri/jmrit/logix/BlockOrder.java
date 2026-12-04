@@ -174,6 +174,11 @@ public class BlockOrder {
                    Bundle.getMessage("AllocatedToWarrant",
                    w.getDisplayName(), block.getDisplayName(), w.getTrainName()));
         }
+        jmri.BlockHolders.Holding other = OBlock.otherHolding(block, warrant);
+        if (other != null) {
+            return new TrainOrder(Warrant.Stop, Cause.OCCUPY, bo.getIndex(), bo.getIndex(),
+                    Bundle.getMessage("TrackHeldElsewhere", block.getDisplayName(), other.getDescription()));
+        }
         if (block.isOccupied()) {
             String rogue = (String)block.getValue();
             if (rogue == null) {
