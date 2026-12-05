@@ -67,12 +67,12 @@ public class DefaultUser implements User {
         }
     }
 
-    public DefaultUser(String username, String passwordMD5, String seed) {
+    public DefaultUser(String username, String passwordSHA256, String seed) {
         this._username = username;
         this._systemUserName = null;
         this._systemUser = false;
         this._priority = 0;
-        this._passwordSHA256 = passwordMD5;
+        this._passwordSHA256 = passwordSHA256;
         this._seed = seed;
     }
 
@@ -112,8 +112,8 @@ public class DefaultUser implements User {
         return this._passwordSHA256;
     }
 
-    void setPasswordMD5(String passwordMD5) {
-        this._passwordSHA256 = passwordMD5;
+    void setPasswordSHA256(String passwordSHA256) {
+        this._passwordSHA256 = passwordSHA256;
     }
 
     String getSeed() {

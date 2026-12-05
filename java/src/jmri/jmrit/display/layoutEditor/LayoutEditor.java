@@ -31,6 +31,7 @@ import jmri.jmrit.catalog.NamedIcon;
 import jmri.jmrit.dispatcher.DispatcherAction;
 import jmri.jmrit.dispatcher.DispatcherFrame;
 import jmri.jmrit.display.*;
+import jmri.jmrit.display.TrackMarkerDropHandler;
 import jmri.jmrit.display.layoutEditor.LayoutEditorDialogs.*;
 import jmri.jmrit.display.layoutEditor.LayoutEditorToolBarPanel.LocationFormat;
 import jmri.jmrit.display.panelEditor.PanelEditor;
@@ -405,6 +406,9 @@ public final class LayoutEditor extends PanelEditor implements MouseWheelListene
 
         setupToolBar();
         setupMenuBar();
+
+        // show train tracking's warnings while panels are open
+        jmri.jmrit.trainrecord.swing.WarningDialog.start();
 
         super.setDefaultToolTip(new ToolTip(null, 0, 0, new Font("SansSerif", Font.PLAIN, 12),
                 Color.black, new Color(215, 225, 255), Color.black, null));
@@ -3912,7 +3916,8 @@ public final class LayoutEditor extends PanelEditor implements MouseWheelListene
         }
         for (TrackMarkerDropHandler handler : java.util.ServiceLoader.load(TrackMarkerDropHandler.class)) {
             if (handler.isActive()) {
-                handler.markerDropped(marker, block, this, () -> markerTrainIsIn(marker, block));
+                handler.markerDropped(marker, block, this, TrackMarkerDropHandler.Usual.TRAIN_TRACKING,
+                        () -> markerTrainIsIn(marker, block));
                 return;
             }
         }

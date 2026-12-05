@@ -2,15 +2,15 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "jmri-json-client-message",
     "type": "object",
-    "description": "Message from client to JMRI",
+    "description": "Message from a client to JMRI",
     "properties": {
         "type": {
             "type": "string",
-            "description": "Data type if data is present, message type otherwise"
+            "description": "Type of the data, such as \"sensor\", or of the message itself, such as \"ping\" or \"hello\""
         },
         "data": {
             "type": "object",
-            "description": "Data carried in message, see individual types for valid schemas"
+            "description": "Data for the message; its schema depends on \"type\""
         },
         "method": {
             "type": "string",
@@ -21,33 +21,26 @@
                 "delete",
                 "list"
             ],
-            "description": "HTTP Method equivalent to be performed on data; defaults to \"get\" if not specified"
+            "description": "What to do with the data: \"get\", \"put\" (create or update), \"post\" (change an existing object), \"delete\" or \"list\"; defaults to \"get\""
         },
         "list": {
             "type": "string",
-            "description": "Request for a list of the given type; only valid with \"type\" value of \"list\""
+            "description": "Type to list, such as \"sensors\"; send it without \"type\", or with a \"type\" of \"list\""
         },
         "id": {
             "type": "integer",
-            "description": "A message id assigned by the client that will be attached to any messsages sent in direct response to this message; ignored if not a positive integer"
+            "description": "Number picked by the client; JMRI includes it in any message sent in direct reply; ignored unless a positive integer"
         }
     },
-    "oneOf": [
-        {
-            "required": [
-                "type",
-                "data"
-            ]
-        },
-        {
-            "required": [
-                "type",
-                "list"
-            ]
-        },
+    "anyOf": [
         {
             "required": [
                 "type"
+            ]
+        },
+        {
+            "required": [
+                "list"
             ]
         }
     ]

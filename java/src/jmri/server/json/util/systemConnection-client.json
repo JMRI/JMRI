@@ -2,7 +2,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "jmri-json-systemConnection-client-message",
     "type": "object",
-    "description": "Schema data object in message from client to JMRI for type \"systemConnection\"",
+    "description": "Schema data object in message from client to JMRI for type \"systemConnection\". A put creates a connection, a post changes it and a delete removes it.",
     "properties": {
         "name": {
             "type": [
@@ -10,10 +10,39 @@
                 "null"
             ],
             "description": "Name of the system connection"
+        },
+        "userName": {
+            "type": "string",
+            "description": "New name of the connection, for a post; the name of the connection for a put without name"
+        },
+        "prefix": {
+            "type": "string",
+            "pattern": "^[A-Za-z][0-9]{0,7}$",
+            "description": "System prefix of the connection"
+        },
+        "mfg": {
+            "type": "string",
+            "description": "Manufacturer; required for a put"
+        },
+        "connectionType": {
+            "type": "string",
+            "description": "Class name of the connection type; required for a put"
+        },
+        "values": {
+            "type": "object",
+            "additionalProperties": {
+                "type": [
+                    "string",
+                    "integer",
+                    "boolean"
+                ]
+            },
+            "description": "Values to set, by parameter name"
+        },
+        "token": {
+            "type": "string",
+            "description": "Session token from sessionLogin; required for a put, post or delete; with it, a get of one connection also gives its parameters"
         }
     },
-    "additionalProperties": false,
-    "required": [
-        "name"
-    ]
+    "additionalProperties": false
 }

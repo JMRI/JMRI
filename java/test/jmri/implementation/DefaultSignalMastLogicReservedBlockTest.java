@@ -206,6 +206,23 @@ public class DefaultSignalMastLogicReservedBlockTest {
                 "listener removed on dispose");
     }
 
+    @Test
+    @DisabledIfHeadless
+    public void testNoListenersWithoutAnAssociatedSection() {
+        setUpLogic();
+        sml.setAssociatedSection(null, dest);
+        Section held = addTrain("Other", routeLb.getBlock());
+        assertEquals(0, held.getPropertyChangeListeners(Section.PROPERTY_ALLOCATED_TO).length,
+                "a pair without an associated Section doesn't listen to Sections");
+        Section associated = InstanceManager.getDefault(SectionManager.class).createNewSection("Associated again");
+        sml.setAssociatedSection(associated, dest);
+        JUnitAppender.assertWarnMessageStartsWith("This Logic");
+        assertEquals(1, held.getPropertyChangeListeners(Section.PROPERTY_ALLOCATED_TO).length,
+                "listens once it has one");
+        JUnitUtil.waitFor(200); // let any check started finish
+        tearDownLogic();
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

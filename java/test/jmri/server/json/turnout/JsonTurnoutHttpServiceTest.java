@@ -215,6 +215,10 @@ public class JsonTurnoutHttpServiceTest extends JsonNamedBeanHttpServiceTestBase
         assertEquals(1, ex.getAdditionalData().path(JSON.CONFLICT).size());
         assertEquals("Test Listener", ex.getAdditionalData().path(JSON.CONFLICT).path(0).asText());
         ObjectNode message2 = message.put(JSON.FORCE_DELETE, ex.getAdditionalData().path(JSON.FORCE_DELETE).asText());
+        validate(ex.getJsonMessage());
+        ObjectNode forceDelete = service.getObjectMapper().createObjectNode().put(JSON.NAME, "IT1")
+                .put(JSON.FORCE_DELETE, ex.getAdditionalData().path(JSON.FORCE_DELETE).asText());
+        validate(service.getType(), service.message(service.getType(), forceDelete, JSON.DELETE, 0), false);
         assertNotNull(manager.getBySystemName("IT1"));
         // will throw if prior catch failed
         service.doDelete(service.getType(), "IT1", message2, new JsonRequest(locale, JSON.V5, JSON.GET, 0));

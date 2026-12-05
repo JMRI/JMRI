@@ -263,37 +263,14 @@ public class DefaultShutDownManager extends Bean implements ShutDownManager {
     @SuppressFBWarnings(value = "DM_EXIT", justification = "OK to directly exit standalone main")
     private void doShutdown(int status, boolean exit) {
         log.debug("shutdown called with {} {}", status, exit);
-        if (!shuttingDown) {
+        // one shut down at a time: a second request while one is running is
+        // ignored, as before, but two requests at once can't both start
+        if (claimShuttingDown()) {
+            firePropertyChange(PROP_SHUTTING_DOWN, false, true);
             long start = System.currentTimeMillis();
             log.debug("Shutting down with {} callable and {} runnable tasks",
                 callables.size(), runnables.size());
-            setShuttingDown(true);
-            // First check if shut down is allowed
-            for (Callable<Boolean> task : callables) {
-                try {
-                    if (Boolean.FALSE.equals(task.call())) {
-                        setShuttingDown(false);
-                        return;
-                    }
-                } catch (Exception ex) {
-                    log.error("Unable to stop", ex);
-                    setShuttingDown(false);
-                    return;
-                }
-            }
-
-            boolean abort = jmri.util.ThreadingUtil.runOnGUIwithReturn(() -> {
-                return jmri.configurexml.StoreAndCompare.checkPermissionToStoreIfNeeded();
-            });
-            if (abort) {
-                log.info("User aborted the shutdown request due to not having permission to store changes");
-                setShuttingDown(false);
-                return;
-            }
-
-            // When a store is requested, the Cancel option will cancel the shutdown.
-            if (jmri.configurexml.StoreAndCompare.requestStoreIfNeeded()) {
-                log.debug("User cancelled the store request which also cancels the shutdown");
+            if (!mayShutDown()) {
                 setShuttingDown(false);
                 return;
             }
@@ -321,21 +298,69 @@ public class DefaultShutDownManager extends Bean implements ShutDownManager {
         }
     }
 
+    /**
+     * Ask the shut down checks, then the user about storing changes, whether
+     * shut down may go ahead.
+     *
+     * @return true to shut down; false if a check or the user said no, or a
+     *         check failed
+     */
+    private boolean mayShutDown() {
+        try {
+            for (Callable<Boolean> task : callables) {
+                try {
+                    if (Boolean.FALSE.equals(task.call())) {
+                        return false;
+                    }
+                } catch (Exception ex) {
+                    log.error("Unable to stop", ex);
+                    return false;
+                }
+            }
+
+            Boolean abort = jmri.util.ThreadingUtil.runOnGUIwithReturn(() -> {
+                return jmri.configurexml.StoreAndCompare.checkPermissionToStoreIfNeeded();
+            });
+            if (!Boolean.FALSE.equals(abort)) { // no answer is not permission
+                log.info("User aborted the shutdown request due to not having permission to store changes");
+                return false;
+            }
+
+            // When a store is requested, the Cancel option will cancel the shutdown.
+            if (jmri.configurexml.StoreAndCompare.requestStoreIfNeeded()) {
+                log.debug("User cancelled the store request which also cancels the shutdown");
+                return false;
+            }
+            return true;
+        } catch (RuntimeException ex) {
+            // without this, shuttingDown stayed set and Quit did nothing more
+            log.error("Shut down stopped by an unexpected error; JMRI keeps running", ex);
+            return false;
+        }
+    }
+
     private void closeFrames( long startTime ) {
         // close any open windows by triggering a closing event
         // this gives open windows a final chance to perform any cleanup
         if (!GraphicsEnvironment.isHeadless()) {
-            Arrays.asList(Frame.getFrames()).stream().forEach(frame -> {
+            // on the GUI thread, which window closing handlers expect; this
+            // waits for them, so they finish before the shut down tasks run
+            ThreadingUtil.runOnGUI(() -> Arrays.asList(Frame.getFrames()).stream().forEach(frame -> {
                 // do not run on thread, or in parallel, as System.exit()
                 // will get called before windows can close
                 if (frame.isDisplayable()) { // dispose() has not been called
                     log.debug("Closing frame \"{}\", title: \"{}\"", frame.getName(), frame.getTitle());
                     long timer = System.currentTimeMillis();
-                    frame.dispatchEvent(new WindowEvent(frame, WindowEvent.WINDOW_CLOSING));
+                    try {
+                        frame.dispatchEvent(new WindowEvent(frame, WindowEvent.WINDOW_CLOSING));
+                    } catch (RuntimeException ex) {
+                        // one window failing to close doesn't stop the others, or the shut down
+                        log.error("Frame \"{}\" failed while closing", frame.getTitle(), ex);
+                    }
                     log.debug("Frame \"{}\" took {} milliseconds to close",
                         frame.getName(), System.currentTimeMillis() - timer);
                 }
-            });
+            }));
         }
         log.debug("windows completed closing {} milliseconds after starting shutdown",
             System.currentTimeMillis() - startTime );
@@ -418,6 +443,19 @@ public class DefaultShutDownManager extends Bean implements ShutDownManager {
     // package private so tests can reset
     static synchronized void setStaticShuttingDown(boolean state){
         shuttingDown = state;
+    }
+
+    /**
+     * Mark shut down as started, unless it already is.
+     *
+     * @return true if this call started it
+     */
+    private static synchronized boolean claimShuttingDown() {
+        if (shuttingDown) {
+            return false;
+        }
+        shuttingDown = true;
+        return true;
     }
 
     private static class EarlyTask implements Runnable {
