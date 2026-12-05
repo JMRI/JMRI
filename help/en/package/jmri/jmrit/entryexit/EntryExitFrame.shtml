@@ -163,14 +163,14 @@
       This option will only work if the Block prior to the NX route is allocated to a Dispatcher
       Active Train and that Block is also the end block.</p>
 
-      <p id="keepOffHeldTrack"><strong>Keep off track held by Dispatcher, Warrants and moving
+      <p id="keepOffHeldTrack"><span class="since">since 5.19.2</span><strong>Keep off track held by Dispatcher, Warrants and moving
       trains</strong> &mdash; With it checked, a route is not set while Dispatcher (an allocated
       Section), a Warrant, or a moving train about to enter a Block holds track the route would
       use; the route is refused with a message naming what holds it. A Block and an OBlock are the
       same track when they share an occupancy sensor or, where one of them has no sensor, a user
       name. Unchecked, the default, routes are set as before.</p>
 
-      <p>A route that is set with full interlocking holds the Blocks it uses until the train has
+      <p><span class="since">since 5.19.2</span>A route that is set with full interlocking holds the Blocks it uses until the train has
       passed them or the route is cancelled. Dispatcher (<strong>Keep Off Entry/Exit
       Routes</strong>) and Warrants (<strong>Keep off Entry/Exit routes</strong>) can each be set
       to keep off them.</p>

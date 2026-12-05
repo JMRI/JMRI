@@ -269,7 +269,7 @@
         <li>The value of the <strong>Throttle Setting/Speed Factor</strong> is used by Warrants
         when no Speed Profile is available.</li>
 
-        <li id="keepOffDispatcherTrack"><strong>Keep off track held by Dispatcher</strong> - with
+        <li id="keepOffDispatcherTrack"><span class="since">since 5.19.2</span><strong>Keep off track held by Dispatcher</strong> - with
         it checked, a warrant is not given a block while Dispatcher holds the same track, that is
         while a Section that Dispatcher has allocated to a train contains a Block with the same
         occupancy sensor as the OBlock or, where one of them has no sensor, the same user name. A running warrant stops before such
@@ -278,7 +278,7 @@
         Warrants</strong>, so the two never take the same track. Unchecked, the default, warrants
         don't look at Dispatcher's Sections.</li>
 
-        <li id="keepOffTrackAheadOfTrains"><strong>Keep off track ahead of moving trains</strong> -
+        <li id="keepOffTrackAheadOfTrains"><span class="since">since 5.19.2</span><strong>Keep off track ahead of moving trains</strong> -
         with it checked, a warrant stops before a block that another moving train, such as one
         driven by hand, is about to enter, and goes on when that train stops or moves on. The train
         is known from its train record, as for Dispatcher's option <strong>Keep Off Track Ahead of
@@ -286,7 +286,7 @@
         warrant's own train. Unchecked, the default, warrants don't look at other trains'
         movements.</li>
 
-        <li id="keepOffEntryExitRoutes"><strong>Keep off Entry/Exit routes</strong> - with it
+        <li id="keepOffEntryExitRoutes"><span class="since">since 5.19.2</span><strong>Keep off Entry/Exit routes</strong> - with it
         checked, a warrant stops before a block whose track an Entry/Exit route holds, and goes on
         as the route clears. Unchecked, the default, warrants don't look at Entry/Exit routes.</li>
 

@@ -133,7 +133,7 @@
 
         <li>
           <a id="KeepOffWarrantTrack" name="KeepOffWarrantTrack"></a>
-          <p>Check <strong>Keep Off Track Held by Warrants</strong> on a layout where Warrants and
+          <p><span class="since">since 5.19.2</span>Check <strong>Keep Off Track Held by Warrants</strong> on a layout where Warrants and
           Dispatcher both run trains. A Section is then not allocated while a Warrant holds the track
           of one of its Blocks, that is while an OBlock with the same occupancy sensor as the Block
           or, where one of them has no sensor, the same user name, is allocated to a Warrant. With Auto Allocate the request waits
@@ -145,7 +145,7 @@
 
         <li>
           <a id="KeepOffTrackAheadOfTrains" name="KeepOffTrackAheadOfTrains"></a>
-          <p>Check <strong>Keep Off Track Ahead of Moving Trains</strong> on a layout where trains
+          <p><span class="since">since 5.19.2</span>Check <strong>Keep Off Track Ahead of Moving Trains</strong> on a layout where trains
           driven by hand share track with Dispatcher's. A Section is then not allocated while a
           moving train that Dispatcher isn't running is about to enter one of its Blocks. A train is
           known from its train record: it must be placed, with its front known, and its locos'
@@ -157,7 +157,7 @@
 
         <li>
           <a id="KeepOffEntryExitRoutes" name="KeepOffEntryExitRoutes"></a>
-          <p>Check <strong>Keep Off Entry/Exit Routes</strong> to stop Dispatcher allocating a
+          <p><span class="since">since 5.19.2</span>Check <strong>Keep Off Entry/Exit Routes</strong> to stop Dispatcher allocating a
           Section while an Entry/Exit route set with full interlocking holds the track of one of
           its Blocks, as for a train driven by hand along a route set from a panel. With Auto
           Allocate the request is tried again as the route clears. Unchecked, the default,
