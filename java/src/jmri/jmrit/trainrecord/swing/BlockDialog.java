@@ -260,6 +260,10 @@ public class BlockDialog extends JmriJFrame {
             holds.add(new JLabel(Bundle.getMessage("BlockDialogNoTrain")));
             whyText.append(Bundle.getMessage(manager.getUnexplained().contains(block) ? "BlockDialogUnexplained"
                     : "BlockDialogNoTrainWhy"));
+            List<TrainRecord> leftHere = TrainCorrections.leftBy(block);
+            if (!leftHere.isEmpty()) {
+                whyText.append(' ').append(Bundle.getMessage("BlockDialogLeftHere", leftHere.get(0).getName()));
+            }
         }
         boolean untrusted = manager.isUntrusted(block);
         trustAgain.setVisible(untrusted);

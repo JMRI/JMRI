@@ -224,6 +224,19 @@
           one. See <a href="BlockTable.shtml">the Block Table help</a>.</p>
         </dd>
 
+        <dt id="exit"><span class="since">since 5.19.2</span>Trains Can Leave onto Undetected
+        Track</dt>
+        <dd>
+          <p>Whether trains can leave this Block onto track that isn't a Block, such as a fiddle
+          yard with no detection. Train tracking then takes a train that runs out of the Block
+          there as having left detected track, not as stalled or lost. <strong>As the panel
+          shows</strong>, the default, goes by the Layout Editor panels (shown in brackets): track
+          drawn on from this Block with no Block of its own. Choose <strong>Yes</strong> for a
+          layout with no Layout Editor panel or a panel that leaves the track out, or
+          <strong>No</strong> where no train can leave though the panel shows such track. See
+          <a href="../trainrecord/TrainTracking.shtml#leaving">Leaving detected track</a>.</p>
+        </dd>
+
         <dt><span class="since">since 5.19.1</span>Braking Section</dt>
         <dd>
           <p>Select a neighboring Block if the track itself brings trains to a stop in this Block

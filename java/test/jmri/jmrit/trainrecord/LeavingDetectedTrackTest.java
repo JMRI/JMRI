@@ -149,6 +149,47 @@ public class LeavingDetectedTrackTest {
         assertEquals(Confidence.ESTIMATED, r.getConfidence());
     }
 
+    /**
+     * The train last seen leaving a Block onto undetected track is offered
+     * first when something comes back there, until it is placed again.
+     */
+    @Test
+    public void testTrainThatLeftIsOfferedFirst() {
+        TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
+        Block x = new Block("IB9", "X");
+        Block y = new Block("IB8", "Y");
+        x.addPath(new Path(y, 0, 0));
+        y.addPath(new Path(x, 0, 0));
+        TrainRecord gone = manager.newRecord("Z gone");
+        TrainRecord near = manager.newRecord("A near");
+        ThreadingUtil.runOnLayout(() -> {
+            gone.place(List.of(x), false);
+            near.place(List.of(y), false);
+            manager.reportLeftDetectedTrack(gone, x);
+        });
+        assertFalse(gone.isPlaced(), "left detected track");
+        assertEquals(List.of(gone), TrainCorrections.leftBy(x));
+        assertEquals(List.of(gone, near), TrainCorrections.suggestions(x), "the train that left here first");
+        assertTrue(TrainCorrections.leftBy(y).isEmpty(), "not by another Block");
+
+        ThreadingUtil.runOnLayout(() -> TrainCorrections.trainIsHere(gone, x));
+        assertTrue(TrainCorrections.leftBy(x).isEmpty(), "back: placed again");
+    }
+
+    /** A train in two Blocks hasn't left detected track by leaving one of them. */
+    @Test
+    public void testOnlyFromItsOnlyBlock() {
+        TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
+        Block x = new Block("IB9", "X");
+        Block y = new Block("IB8", "Y");
+        TrainRecord r = manager.newRecord("Long");
+        ThreadingUtil.runOnLayout(() -> {
+            r.place(List.of(x, y), false);
+            manager.reportLeftDetectedTrack(r, y);
+        });
+        assertEquals(List.of(x, y), r.getBlocks(), "still placed in both");
+    }
+
     private Block a;
     private Block b;
 

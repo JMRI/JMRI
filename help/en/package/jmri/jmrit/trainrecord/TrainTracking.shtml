@@ -197,6 +197,26 @@
       Where none is known, a generous default for the layout's scale is used (4 m at full size,
       about 46 mm in HO), so a missing value holds a little more track, never less.</p>
 
+      <h2 id="leaving"><span class="since">since 5.19.2</span>Leaving detected track</h2>
+
+      <p>Where a Block's track goes on into track that isn't a Block, such as a fiddle yard or a
+      siding with no detection, a train can leave detected track. Train tracking finds these
+      places itself, from Layout Editor panels: wherever a Block's track runs on into drawn
+      track that has no Block. End bumpers, edge connectors and track ends joined to nothing are
+      not such places. Where the way there leaves a turnout in the Block by one of its routes, the
+      turnout must be set that way. To correct what the panels show, or for a layout with no
+      Layout Editor panel, set <strong>Trains Can Leave onto Undetected Track</strong> in the
+      Block's <a href="../beantable/BlockEdit.shtml#exit">Edit Block</a> window.</p>
+
+      <p>A train whose front has surely gone past the end of its Block towards such a place is
+      leaving, not stalled or lost, so there is no warning. Once that Block, the only one it is
+      in, shows empty, the train has left detected track there and is no longer placed;
+      <strong>Why?</strong> and its history say where it went. A Block that goes empty before
+      the train can have reached its end is still taken as a drop-out under the train. When the
+      Block next shows occupied with no train to explain it, the Block dialog names the train
+      last seen leaving there and offers it first under <strong>Train here</strong>; it is not
+      taken to be back until it is confirmed.</p>
+
       <!--#include virtual="/help/en/parts/Footer.shtml" -->
     </div><!-- closes #mainContent-->
   </div><!-- closes #mBody-->
