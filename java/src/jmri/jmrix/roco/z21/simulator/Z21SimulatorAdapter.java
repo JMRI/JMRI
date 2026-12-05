@@ -36,6 +36,66 @@ public class Z21SimulatorAdapter extends Z21Adapter implements Runnable {
         // start a UDP server that we can connect to.  The server will
         // produce the appropriate responses.
         xnetadapter = new Z21XNetSimulatorAdapter();
+        addSimulatedTrainsOption();
+    }
+
+    /**
+     * Told of each XpressNet message the simulated Z21 receives, as its bytes,
+     * before it is answered; used to drive simulated trains.
+     * <p>
+     * Simulated trains need these messages; the simulator does not depend on
+     * them.
+     *
+     * @since 5.19.2
+     */
+    @FunctionalInterface
+    public interface MessageListener {
+
+        /**
+         * @param message   the XpressNet message's bytes in hexadecimal,
+         *                  separated by spaces, such as "E4 13 00 03 C0 34"
+         * @param timeNanos when it was received, on the
+         *                  {@link System#nanoTime()} scale
+         */
+        void messageReceived(String message, long timeNanos);
+    }
+
+    private final java.util.List<MessageListener> messageListeners =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /**
+     * @param listener to be told of each XpressNet message received
+     * @since 5.19.2
+     */
+    public void addMessageListener(MessageListener listener) {
+        messageListeners.add(listener);
+    }
+
+    /**
+     * @param listener to be told no more
+     * @since 5.19.2
+     */
+    public void removeMessageListener(MessageListener listener) {
+        messageListeners.remove(listener);
+    }
+
+    /**
+     * Tell the message listeners of an XpressNet message received.
+     *
+     * @param m the message
+     */
+    private void tellListeners(XNetMessage m) {
+        if (messageListeners.isEmpty()) {
+            return;
+        }
+        long now = System.nanoTime();
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < m.getNumDataElements(); i++) {
+            text.append(i == 0 ? "" : " ").append(String.format("%02X", m.getElement(i) & 0xFF));
+        }
+        for (MessageListener l : messageListeners) {
+            l.messageReceived(text.toString(), now);
+        }
     }
 
     /**
@@ -216,6 +276,7 @@ public class Z21SimulatorAdapter extends Z21Adapter implements Runnable {
                 // XpressNet tunnel message.
                 XNetMessage xnm = getXNetMessage(m);
                 log.debug("Received XNet Message: {}", m);
+                tellListeners(xnm);
                 XNetReply xnr = xnetadapter.generateReply(xnm);
                 reply = getZ21ReplyFromXNet(xnr);
                 break;
