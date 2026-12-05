@@ -811,7 +811,8 @@
                 server sends and accepts. Asking for an audio icon over HTTP
                 no longer fails with an error. Over a web socket, getting a
                 consist no longer changes it, and deleting a consist now
-                deletes it.</li>
+                deletes it. Consist messages for a long address now work over
+                a web socket.</li>
             <li></li>
         </ul>
 
