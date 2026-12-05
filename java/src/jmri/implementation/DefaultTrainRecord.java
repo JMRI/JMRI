@@ -877,14 +877,25 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
 
     /**
      * The train has left its only Block onto track that isn't a Block: it is
-     * no longer placed. Called by its manager.
+     * no longer placed. A train not placed is only noted as having left
+     * there. Called by its manager.
      *
-     * @param block the Block it left; nothing happens unless it is the only
-     *              Block the train is in
+     * @param block the Block it left; nothing happens if the train is placed
+     *              anywhere but in that Block alone
      */
     @InvokeOnLayoutThread
     public void leftDetectedTrack(@Nonnull Block block) {
-        if (disposed || blocks.size() != 1 || blocks.get(0) != block) {
+        if (disposed) {
+            return;
+        }
+        if (blocks.isEmpty()) {
+            if (getLeftDetectedTrackAt() != block) {
+                addToHistory(new Reason(Reason.Rule.LEFT_ONTO_UNDETECTED, block, null, block.getSensor(),
+                        List.of(), Instant.now()));
+            }
+            return;
+        }
+        if (blocks.size() != 1 || blocks.get(0) != block) {
             return;
         }
         List<Block> old = getBlocks();

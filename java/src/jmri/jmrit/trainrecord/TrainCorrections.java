@@ -77,11 +77,7 @@ public final class TrainCorrections {
     public static List<TrainRecord> leftBy(@Nonnull Block block) {
         List<TrainRecord> found = new ArrayList<>();
         for (TrainRecord r : manager().getRecords()) {
-            if (r.isDisposed() || r.isPlaced() || r.getHistory().isEmpty()) {
-                continue;
-            }
-            Reason last = r.getHistory().get(0);
-            if (last.getRule() == Reason.Rule.LEFT_ONTO_UNDETECTED && last.getBlock() == block) {
+            if (!r.isDisposed() && r.getLeftDetectedTrackAt() == block) {
                 found.add(r);
             }
         }

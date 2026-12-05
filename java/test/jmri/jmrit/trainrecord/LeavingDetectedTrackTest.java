@@ -176,6 +176,33 @@ public class LeavingDetectedTrackTest {
         assertTrue(TrainCorrections.leftBy(x).isEmpty(), "back: placed again");
     }
 
+    /**
+     * Where a train left is known while it is not placed, and can be noted
+     * for a train not placed, as when kept from one session to the next.
+     */
+    @Test
+    public void testWhereItLeftWhileNotPlaced() {
+        TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
+        Block x = new Block("IB9", "X");
+        Block y = new Block("IB8", "Y");
+        TrainRecord r = manager.newRecord("Gone");
+        assertNull(r.getLeftDetectedTrackAt(), "a new record has left nowhere");
+
+        ThreadingUtil.runOnLayout(() -> manager.reportLeftDetectedTrack(r, x));
+        assertFalse(r.isPlaced());
+        assertSame(x, r.getLeftDetectedTrackAt(), "noted, not placed");
+        assertEquals(List.of(r), TrainCorrections.leftBy(x));
+        int entries = r.getHistory().size();
+        ThreadingUtil.runOnLayout(() -> manager.reportLeftDetectedTrack(r, x));
+        assertEquals(entries, r.getHistory().size(), "noted once");
+
+        ThreadingUtil.runOnLayout(() -> r.place(List.of(y), false));
+        assertNull(r.getLeftDetectedTrackAt(), "placed again");
+        ThreadingUtil.runOnLayout(() -> manager.reportLeftDetectedTrack(r, x));
+        assertEquals(List.of(y), r.getBlocks(), "placed elsewhere: not taken off");
+        assertNull(r.getLeftDetectedTrackAt());
+    }
+
     /** A train in two Blocks hasn't left detected track by leaving one of them. */
     @Test
     public void testOnlyFromItsOnlyBlock() {

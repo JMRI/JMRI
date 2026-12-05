@@ -707,6 +707,26 @@ public interface TrainRecord extends PropertyChangeProvider {
     int HISTORY_LENGTH = 20;
 
     /**
+     * Where the train was last seen leaving detected track: the Block it left
+     * onto track that isn't a Block, while it has not been placed since.
+     *
+     * @return the Block, or null if the train is placed or the last thing in
+     *         its history is not leaving that way
+     * @since 5.19.2
+     */
+    @CheckForNull
+    default Block getLeftDetectedTrackAt() {
+        if (isPlaced()) {
+            return null;
+        }
+        List<Reason> history = getHistory();
+        if (history.isEmpty() || history.get(0).getRule() != Reason.Rule.LEFT_ONTO_UNDETECTED) {
+            return null;
+        }
+        return history.get(0).getBlock();
+    }
+
+    /**
      * Why the train is in a Block.
      *
      * @param block one of {@link #getBlocks()}
