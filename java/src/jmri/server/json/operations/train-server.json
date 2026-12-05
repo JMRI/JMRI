@@ -24,7 +24,6 @@
             "type": "string",
             "description": "Freeform description of train"
         },
-
         "comment": {
             "type": "string",
             "description": "Freeform comment concerning train"
@@ -53,6 +52,10 @@
             "type": "string",
             "description": "Caboose's road and number"
         },
+        "leadEngine": {
+            "type": "string",
+            "description": "Lead engine's road and number"
+        },
         "route": {
             "type": "string",
             "description": "Name of the route assigned to the train"
@@ -65,8 +68,7 @@
             "type": "array",
             "description": "Sorted list of locations in the route assigned to the train",
             "items": {
-                "type": "object",
-                "description": "JSON object for each location on the route"
+                "$ref": "#/$defs/routeLocation"
             }
         },
         "engines": {
@@ -74,7 +76,7 @@
             "description": "Sorted list of engines in train",
             "items": {
                 "type": "object",
-                "description": "JSON object for each engine"
+                "description": "JSON object for each engine; matches the data in the \"engine\" schema"
             }
         },
         "cars": {
@@ -82,7 +84,7 @@
             "description": "Sorted list of cars in train",
             "items": {
                 "type": "object",
-                "description": "JSON object for each car"
+                "description": "JSON object for each car; matches the data in the \"car\" schema"
             }
         },
         "trainDepartsName": {
@@ -106,5 +108,71 @@
     "required": [
         "name",
         "userName"
-    ]
+    ],
+    "$defs": {
+        "routeLocation": {
+            "type": "object",
+            "description": "JSON object for each location on the route",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "description": "Operations id for route location"
+                },
+                "userName": {
+                    "type": "string",
+                    "description": "Operations name for route location"
+                },
+                "trainDirection": {
+                    "type": "string",
+                    "description": "Direction of the train at this location"
+                },
+                "comment": {
+                    "type": "string",
+                    "description": "Freeform comment concerning route location"
+                },
+                "sequenceId": {
+                    "type": "integer",
+                    "description": "Position of this location in the route"
+                },
+                "expectedArrivalTime": {
+                    "type": "string",
+                    "description": "Formatted expected arrival time"
+                },
+                "expectedDepartureTime": {
+                    "type": "string",
+                    "description": "Formatted expected departure time"
+                },
+                "location": {
+                    "type": "object",
+                    "description": "The location for this route location",
+                    "properties": {
+                        "userName": {
+                            "type": "string",
+                            "description": "Operations name for location"
+                        },
+                        "name": {
+                            "type": "string",
+                            "description": "Operations id for location"
+                        }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                        "userName",
+                        "name"
+                    ]
+                }
+            },
+            "additionalProperties": false,
+            "required": [
+                "name",
+                "userName",
+                "trainDirection",
+                "comment",
+                "sequenceId",
+                "expectedArrivalTime",
+                "expectedDepartureTime",
+                "location"
+            ]
+        }
+    }
 }

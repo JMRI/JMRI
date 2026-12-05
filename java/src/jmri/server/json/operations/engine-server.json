@@ -72,7 +72,8 @@
                 "object",
                 "null"
             ],
-            "description": "the current destination of the engine"
+            "description": "the current destination of the engine",
+            "$ref": "#/$defs/rsLocation"
         },
         "length": {
             "type": "integer",
@@ -83,7 +84,8 @@
                 "object",
                 "null"
             ],
-            "description": "The current location of the engine"
+            "description": "The current location of the engine",
+            "$ref": "#/$defs/rsLocation"
         },
         "model": {
             "type": "string",
@@ -166,5 +168,55 @@
         "type",
         "weight",
         "weightTons"
-    ]
+    ],
+    "$defs": {
+        "rsLocation": {
+            "description": "A location as it is shown in rolling stock",
+            "properties": {
+                "userName": {
+                    "type": "string",
+                    "description": "Operations name for location"
+                },
+                "name": {
+                    "type": "string",
+                    "description": "Operations id for location"
+                },
+                "route": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Id of the route location, or null if not in a train route"
+                },
+                "track": {
+                    "$ref": "#/$defs/rsTrack"
+                }
+            },
+            "additionalProperties": false,
+            "required": [
+                "userName",
+                "name",
+                "route"
+            ]
+        },
+        "rsTrack": {
+            "type": "object",
+            "description": "A track as it is shown in rolling stock",
+            "properties": {
+                "userName": {
+                    "type": "string",
+                    "description": "Operations name for track"
+                },
+                "name": {
+                    "type": "string",
+                    "description": "Operations id for track"
+                }
+            },
+            "additionalProperties": false,
+            "required": [
+                "userName",
+                "name"
+            ]
+        }
+    }
 }

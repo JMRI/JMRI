@@ -115,7 +115,8 @@
                 "object",
                 "null"
             ],
-            "description": "The current location of the car"
+            "description": "The current location of the car",
+            "$ref": "#/$defs/rsLocation"
         },
         "utility": {
             "type": "boolean",
@@ -151,28 +152,32 @@
                 "object",
                 "null"
             ],
-            "description": "the current destination of the car"
+            "description": "the current destination of the car",
+            "$ref": "#/$defs/rsLocation"
         },
         "final dest": {
             "type": [
                 "object",
                 "null"
             ],
-            "description": "the final destination of the car"
+            "description": "the final destination of the car",
+            "$ref": "#/$defs/rsLocation"
         },
         "rwe": {
             "type": [
                 "object",
                 "null"
             ],
-            "description": "The location to return the car to when empty or null"
+            "description": "The location to return the car to when empty or null",
+            "$ref": "#/$defs/rsLocation"
         },
         "returnWhenLoaded": {
             "type": [
                 "object",
                 "null"
             ],
-            "description": "The location to return the car to when loaded or null"
+            "description": "The location to return the car to when loaded or null",
+            "$ref": "#/$defs/rsLocation"
         },
         "division": {
             "type": "string",
@@ -245,5 +250,55 @@
         "outOfService",
         "rwe",
         "isLocal"
-    ]
+    ],
+    "$defs": {
+        "rsLocation": {
+            "description": "A location as it is shown in rolling stock",
+            "properties": {
+                "userName": {
+                    "type": "string",
+                    "description": "Operations name for location"
+                },
+                "name": {
+                    "type": "string",
+                    "description": "Operations id for location"
+                },
+                "route": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Id of the route location, or null if not in a train route"
+                },
+                "track": {
+                    "$ref": "#/$defs/rsTrack"
+                }
+            },
+            "additionalProperties": false,
+            "required": [
+                "userName",
+                "name",
+                "route"
+            ]
+        },
+        "rsTrack": {
+            "type": "object",
+            "description": "A track as it is shown in rolling stock",
+            "properties": {
+                "userName": {
+                    "type": "string",
+                    "description": "Operations name for track"
+                },
+                "name": {
+                    "type": "string",
+                    "description": "Operations id for track"
+                }
+            },
+            "additionalProperties": false,
+            "required": [
+                "userName",
+                "name"
+            ]
+        }
+    }
 }
