@@ -875,6 +875,29 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
                 new Reason(rule, block, null, block.getSensor(), List.of(), Instant.now()));
     }
 
+    /**
+     * The train has left its only Block onto track that isn't a Block: it is
+     * no longer placed. Called by its manager.
+     *
+     * @param block the Block it left; nothing happens unless it is the only
+     *              Block the train is in
+     */
+    @InvokeOnLayoutThread
+    public void leftDetectedTrack(@Nonnull Block block) {
+        if (disposed || blocks.size() != 1 || blocks.get(0) != block) {
+            return;
+        }
+        List<Block> old = getBlocks();
+        blocks.clear();
+        blockReasons.clear();
+        setDirection(false, null);
+        setConfidence(null, null);
+        firePropertyChange(PROPERTY_BLOCKS, old, getBlocks());
+        addToHistory(new Reason(Reason.Rule.LEFT_ONTO_UNDETECTED, block, null, block.getSensor(), List.of(),
+                Instant.now()));
+        registry.placementChanged(this);
+    }
+
     private static final Set<Reason.Rule> PLACING_OR_MOVING = EnumSet.of(Reason.Rule.PLACED,
             Reason.Rule.PLACED_BY_VALUE, Reason.Rule.PLACED_BY_DISPATCHER, Reason.Rule.PLACED_BY_OPERATOR,
             Reason.Rule.UNPLACED,

@@ -903,6 +903,16 @@ public interface TrainRecord extends PropertyChangeProvider {
              * @since 5.19.2
              */
             LEFT_STUCK_BEHIND,
+            /**
+             * Left its only Block onto track that isn't a Block, where the
+             * Block has an exit (see BlockExits in
+             * jmri.jmrit.trainrecord): its leading end had
+             * surely passed the end of the Block towards the exit, and the
+             * Block then went empty. It is no longer placed.
+             *
+             * @since 5.19.2
+             */
+            LEFT_ONTO_UNDETECTED,
             /** A Block it is in went unoccupied, but it can't have left it. */
             KEPT_AFTER_DROPOUT,
             /** None of its Blocks with a detector shows it. */

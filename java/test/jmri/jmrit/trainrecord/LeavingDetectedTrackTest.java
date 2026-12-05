@@ -1,0 +1,226 @@
+package jmri.jmrit.trainrecord;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.List;
+
+import jmri.Block;
+import jmri.InstanceManager;
+import jmri.Path;
+import jmri.Sensor;
+import jmri.SensorManager;
+import jmri.TrainRecord;
+import jmri.TrainRecord.Confidence;
+import jmri.TrainRecordManager;
+import jmri.Turnout;
+import jmri.jmrit.roster.RosterEntry;
+import jmri.jmrit.roster.RosterSpeedProfile;
+import jmri.jmrit.trainrecord.TrainTrackingWarnings.Warning;
+import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * Trains leaving detected track where a Block has an exit onto track that
+ * isn't a Block ({@link BlockExits}).
+ *
+ * @author Keith Bruce Copyright (C) 2026
+ */
+public class LeavingDetectedTrackTest {
+
+    private static final long S = 1_000_000_000L;
+
+    @Test
+    public void testNoExitWithoutPanelOrSetting() {
+        Block x = new Block("IB9", "X");
+        assertTrue(BlockExits.found(x).isEmpty(), "no Layout Editor panel, no exits found");
+        assertFalse(BlockExits.hasExit(x));
+        assertFalse(BlockExits.canLeave(x));
+        assertNull(BlockExits.getSetting(x), "going by the panels");
+    }
+
+    @Test
+    public void testSettingCorrectsThePanels() {
+        Block x = new Block("IB9", "X");
+        BlockExits.setSetting(x, Boolean.TRUE);
+        assertTrue(BlockExits.hasExit(x), "set: an exit no panel shows");
+        assertTrue(BlockExits.canLeave(x));
+        BlockExits.setSetting(x, Boolean.FALSE);
+        assertFalse(BlockExits.hasExit(x), "set: no exit");
+        assertFalse(BlockExits.canLeave(x));
+        BlockExits.setSetting(x, null);
+        assertNull(x.getProperty(BlockExits.PROPERTY_KEY), "back to the panels: nothing stored");
+    }
+
+    @Test
+    public void testExitThroughATurnoutIsSetOnlyWhenTheTurnoutIs() {
+        Block x = new Block("IB9", "X");
+        Turnout t = mock(Turnout.class);
+        BlockExits.Exit e = new BlockExits.Exit(x, t, Turnout.THROWN, "panel");
+        when(t.getKnownState()).thenReturn(Turnout.THROWN);
+        assertTrue(e.isSet(), "set towards the exit");
+        when(t.getKnownState()).thenReturn(Turnout.CLOSED);
+        assertFalse(e.isSet(), "set away from it");
+        when(t.getKnownState()).thenReturn(Turnout.UNKNOWN);
+        when(t.getCommandedState()).thenReturn(Turnout.THROWN);
+        assertTrue(e.isSet(), "no feedback: as last told");
+        when(t.getCommandedState()).thenReturn(Turnout.CLOSED);
+        assertFalse(e.isSet());
+        assertTrue(new BlockExits.Exit(x, null, 0, "panel").isSet(), "no turnout on the way");
+    }
+
+    /**
+     * A train run off the end of B, which has an exit, is not stalled; once
+     * B has gone empty it has left detected track and is no longer placed.
+     */
+    @Test
+    public void testLeavesOntoUndetectedTrack() {
+        TrainRecord r = shunterEntersB();
+        BlockExits.setSetting(b, Boolean.TRUE);
+        TrainTrackingWarnings warnings = InstanceManager.getDefault(TrainTrackingWarnings.class);
+        SensorManager sm = InstanceManager.getDefault(SensorManager.class);
+        long entered = r.getTrail().get(r.getTrail().size() - 1).getTimeNanos();
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS1").setCommandedState(Sensor.INACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().equals(List.of(b)), "the rear left A");
+
+        // past the end of B's 400 mm, as far as for a stall warning in TrainTrackingWarningsTest.testOverdue
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 8 * S));
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 8 * S
+                + TrainTrackingWarnings.OVERDUE_SECONDS * S));
+        assertEquals(Confidence.CONFIRMED, r.getConfidence(), "leaving, not stalled");
+        assertEquals(List.of(b), r.getBlocks(), "still in B while B shows it");
+
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.INACTIVE));
+        JUnitUtil.waitFor(() -> r.getConfidence() == Confidence.ESTIMATED, "B went empty");
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 14 * S));
+        assertFalse(r.isPlaced(), "left detected track");
+        assertEquals(TrainRecord.Reason.Rule.LEFT_ONTO_UNDETECTED, r.getHistory().get(0).getRule());
+        assertSame(b, r.getHistory().get(0).getBlock(), "where it left");
+        assertTrue(warnings.getWarnings().isEmpty(), "no warning");
+    }
+
+    /** With no exit, the same run gives the stall warning, as before. */
+    @Test
+    public void testStalledWhereThereIsNoExit() {
+        TrainRecord r = shunterEntersB();
+        BlockExits.setSetting(b, Boolean.FALSE);
+        TrainTrackingWarnings warnings = InstanceManager.getDefault(TrainTrackingWarnings.class);
+        long entered = r.getTrail().get(r.getTrail().size() - 1).getTimeNanos();
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 8 * S));
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 8 * S
+                + TrainTrackingWarnings.OVERDUE_SECONDS * S));
+        assertEquals(Confidence.STALLED, r.getConfidence());
+        JUnitUtil.waitFor(() -> warnings.getWarnings().size() == 1, "a warning");
+        assertEquals(Warning.Kind.STALLED, warnings.getWarnings().get(0).getKind());
+    }
+
+    /**
+     * B going empty before the train can have reached its end is a drop-out
+     * under the train, not a departure: it is kept in B.
+     */
+    @Test
+    public void testDropOutBeforeTheEndIsNotLeaving() {
+        TrainRecord r = shunterEntersB();
+        BlockExits.setSetting(b, Boolean.TRUE);
+        TrainTrackingWarnings warnings = InstanceManager.getDefault(TrainTrackingWarnings.class);
+        SensorManager sm = InstanceManager.getDefault(SensorManager.class);
+        long entered = r.getTrail().get(r.getTrail().size() - 1).getTimeNanos();
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS1").setCommandedState(Sensor.INACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().equals(List.of(b)), "the rear left A");
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.INACTIVE));
+        JUnitUtil.waitFor(() -> r.getConfidence() == Confidence.ESTIMATED, "B went empty");
+
+        // 1 s in: 200 mm into B's 400 mm at the profile's speed, so it can't surely have reached the end
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 1 * S));
+        assertTrue(r.isPlaced(), "kept in B");
+        assertEquals(List.of(b), r.getBlocks());
+        assertEquals(Confidence.ESTIMATED, r.getConfidence());
+    }
+
+    private Block a;
+    private Block b;
+
+    /**
+     * Blocks A (1000 mm) and B (400 mm), joined; a train whose lead loco has
+     * a speed profile, placed in A and told to move at 200 mm/s, seen to
+     * enter B. As in {@link TrainTrackingWarningsTest}.
+     *
+     * @return the train
+     */
+    private TrainRecord shunterEntersB() {
+        SensorManager sm = InstanceManager.getDefault(SensorManager.class);
+        a = new Block("IB1", "A");
+        b = new Block("IB2", "B");
+        a.setLength(1000);
+        b.setLength(400);
+        a.setSensor("IS1");
+        b.setSensor("IS2");
+        sm.provideSensor("IS1");
+        sm.provideSensor("IS2");
+        a.addPath(new Path(b, 0, 0));
+        b.addPath(new Path(a, 0, 0));
+        InstanceManager.getDefault(jmri.BlockManager.class).register(a);
+        InstanceManager.getDefault(jmri.BlockManager.class).register(b);
+
+        RosterEntry entry = new RosterEntry();
+        entry.setId("Class 08");
+        entry.setDccAddress("7");
+        RosterSpeedProfile profile = new RosterSpeedProfile(entry);
+        profile.setSpeed(1000, 400, 400);
+        profile.setSpeed(500, 200, 200);
+        entry.setSpeedProfile(profile);
+
+        TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
+        InstanceManager.getDefault(TrainTrackingWarnings.class);
+        TrainRecord r = ThreadingUtil.runOnGUIwithReturn(() -> {
+            sm.provideSensor("IS1").setCommandedState(Sensor.ACTIVE);
+            TrainRecord t = manager.newRecord("Shunter");
+            t.setRosterEntries(List.of(entry));
+            t.place(List.of(a), true);
+            return t;
+        });
+        JUnitUtil.waitFor(r::isPlaced, "placed in A");
+        long start = System.nanoTime();
+        jmri.LocoSpeedSource source = new jmri.LocoSpeedSource() {
+            @Override
+            public void addLocoSpeedListener(jmri.LocoSpeedSource.Listener listener) {
+                listener.speedCommanded(new jmri.DccLocoAddress(7, false), 0.5f, true, start);
+            }
+
+            @Override
+            public void removeLocoSpeedListener(jmri.LocoSpeedSource.Listener listener) {
+            }
+        };
+        ThreadingUtil.runOnLayout(() -> InstanceManager.store(source, jmri.LocoSpeedSource.class));
+        JUnitUtil.waitFor(() -> r.getCommands().size() == 1, "the command reached the record");
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.ACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().size() == 2, "the front entered B");
+        return r;
+    }
+
+    @BeforeEach
+    public void setUp(@TempDir File tempDir) throws IOException {
+        JUnitUtil.setUp();
+        JUnitUtil.resetProfileManager(new jmri.profile.NullProfile(tempDir));
+        JUnitUtil.initRosterConfigManager();
+        JUnitUtil.initInternalSensorManager();
+    }
+
+    @AfterEach
+    public void tearDown() {
+        JUnitUtil.deregisterBlockManagerShutdownTask();
+        JUnitUtil.tearDown();
+    }
+}

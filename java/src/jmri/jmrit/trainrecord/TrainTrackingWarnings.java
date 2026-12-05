@@ -40,7 +40,12 @@ import jmri.util.ThreadingUtil;
  * slower on grades and curves, with a load, or cold, so a train taking only a
  * little longer than its profile says is not overdue; and the detector sees
  * wheels, not buffers, so a train stopped with its front at the end of its
- * Block is not overdue either. Such a train is reported to the
+ * Block is not overdue either. A train past the end of its Block towards an
+ * exit onto track that isn't a Block ({@link BlockExits}) is leaving, not
+ * overdue; once that Block, the only one it is in, has gone empty, it is
+ * reported to the {@link TrainRecordManager} as having left detected track,
+ * whether its place was confirmed or kept after the Block went empty.
+ * Otherwise such a train is reported to the
  * {@link TrainRecordManager} as stalled, if a command to move is in force,
  * or lost. Only a train whose place is
  * {@link Confidence#CONFIRMED confirmed} is checked: one kept in a Block
@@ -264,7 +269,8 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
                 .map(TrainTrackingPreferences::getArrivalAllowance).orElse(SLOWER_THAN_PROFILE);
         for (TrainRecord r : manager.getRecords()) {
             Confidence c = r.getConfidence();
-            if (!r.isPlaced() || c != Confidence.CONFIRMED || r.isIdentifiedByValue()) {
+            if (!r.isPlaced() || (c != Confidence.CONFIRMED && c != Confidence.ESTIMATED)
+                    || r.isIdentifiedByValue()) {
                 pastEndSince.remove(r);
                 continue;
             }
@@ -274,6 +280,21 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
                     : TrainPositionEstimator.lengthOn(e.getBlock(), trail.get(trail.size() - 1).getFrom());
             if (e == null || length <= 0 || e.getUnlimitedMinMm() < slower * length) {
                 pastEndSince.remove(r);
+                continue;
+            }
+            if (BlockExits.canLeave(e.getBlock())) {
+                // past the end of its Block towards an exit onto track that isn't a Block: leaving, not stalled;
+                // once that Block, the only one it is in, has gone empty, it has left detected track
+                pastEndSince.remove(r);
+                List<Block> blocks = r.getBlocks();
+                if (blocks.size() == 1 && blocks.get(0) == e.getBlock()
+                        && e.getBlock().getState() == Block.UNOCCUPIED) {
+                    manager.reportLeftDetectedTrack(r, e.getBlock());
+                }
+                continue;
+            }
+            if (c != Confidence.CONFIRMED) {
+                pastEndSince.remove(r); // a train not seen where it was is not reported overdue
                 continue;
             }
             Long since = pastEndSince.get(r);
