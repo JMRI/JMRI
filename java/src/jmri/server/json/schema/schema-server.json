@@ -10,7 +10,7 @@
         },
         "server": {
             "type": "boolean",
-            "description": "True if schema is for message from server, false is schema is for message from client"
+            "description": "True if schema is for message from server, false if schema is for message from client"
         },
         "schema": {
             "$ref": "https://json-schema.org/draft/2020-12/schema#",
