@@ -199,13 +199,7 @@ public class DefaultUser implements User {
             }
         }
 
-        try {
-            this._passwordSHA256 = getPasswordSHA256(newPassword);
-        } catch (NoSuchAlgorithmException e) {
-            String msg = "SHA-256 algoritm doesn't exists";
-            log.error(msg);
-            throw new JmriUncheckedException(msg);
-        }
+        replacePassword(newPassword);
     }
 
     /**

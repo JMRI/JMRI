@@ -117,7 +117,7 @@ public class DefaultPermissionManagerRemoteChangePasswordTest {
 
         assertTrue(canLogin(manager, OLD_PASSWORD));
         assertFalse(canLogin(manager, NEW_PASSWORD));
-        jmri.util.JUnitAppender.assertWarnMessage("User " + USER + " has not permission to change its own password");
+        jmri.util.JUnitAppender.assertWarnMessage("User " + USER + " does not have the permission to change its own password");
     }
 
     @Test
@@ -148,6 +148,71 @@ public class DefaultPermissionManagerRemoteChangePasswordTest {
         assertTrue(manager.remoteChangePassword(sessionId, "", OLD_PASSWORD));
 
         assertTrue(canLogin(manager, ""));
+    }
+
+    @Test
+    public void testChangeEndsTheOtherSessionsOfTheUser() throws Exception {
+        String sessionId = loginStandardUser();
+        String otherSessionOfUser = login(USER, OLD_PASSWORD);
+        manager.addUser("other", "other-password");
+        String sessionOfOtherUser = login("other", "other-password");
+
+        assertTrue(manager.remoteChangePassword(sessionId, NEW_PASSWORD, OLD_PASSWORD));
+
+        assertTrue(manager.isRemotelyLoggedIn(sessionId), "The session of the call stays logged in");
+        assertFalse(manager.isRemotelyLoggedIn(otherSessionOfUser), "The other session of the user ends");
+        assertTrue(manager.isRemotelyLoggedIn(sessionOfOtherUser), "The session of another user stays");
+    }
+
+    @Test
+    public void testRefusedChangeKeepsTheOtherSessions() throws Exception {
+        String sessionId = loginStandardUser();
+        String otherSessionOfUser = login(USER, OLD_PASSWORD);
+
+        assertFalse(manager.remoteChangePassword(sessionId, NEW_PASSWORD, "wrong-password"));
+
+        assertTrue(manager.isRemotelyLoggedIn(otherSessionOfUser));
+        jmri.util.JUnitAppender.assertWarnMessage("The old password of user " + USER + " is wrong");
+    }
+
+    @Test
+    public void testSessionOfRemovedUser() throws Exception {
+        String sessionId = loginStandardUser();
+        manager.removeUser(USER);
+
+        assertFalse(manager.remoteChangePassword(sessionId, NEW_PASSWORD, OLD_PASSWORD));
+    }
+
+    @Test
+    public void testSessionOfReplacedUser() throws Exception {
+        String sessionId = loginStandardUser();
+        manager.removeUser(USER);
+        DefaultUser replacement = (DefaultUser) manager.addUser(USER, OLD_PASSWORD);
+        replacement.setRoles(Set.of(DefaultRole.ROLE_STANDARD_USER));
+
+        assertFalse(manager.remoteChangePassword(sessionId, NEW_PASSWORD, OLD_PASSWORD));
+
+        assertTrue(canLogin(manager, OLD_PASSWORD));
+    }
+
+    @Test
+    public void testSaveFailureKeepsTheOldPassword(@TempDir File preferences) throws Exception {
+        String sessionId = loginStandardUser();
+        String otherSessionOfUser = login(USER, OLD_PASSWORD);
+        // a folder in place of the settings file makes the save fail
+        File settings = new File(preferences, ".permissions.xml");
+        assertTrue(settings.mkdir());
+        System.setProperty("jmri.prefsdir", preferences.getAbsolutePath());
+
+        java.io.UncheckedIOException ex = assertThrows(java.io.UncheckedIOException.class,
+                () -> manager.remoteChangePassword(sessionId, NEW_PASSWORD, OLD_PASSWORD));
+
+        assertInstanceOf(java.io.IOException.class, ex.getCause());
+        assertFalse(ex.getMessage().contains(NEW_PASSWORD), "The message has no password");
+        assertTrue(canLogin(manager, OLD_PASSWORD), "The old password is restored");
+        assertFalse(canLogin(manager, NEW_PASSWORD));
+        assertTrue(manager.isRemotelyLoggedIn(otherSessionOfUser), "No session ends if the save fails");
+        jmri.util.JUnitAppender.assertErrorMessageStartsWith("FileNotFound error writing file: ");
     }
 
     @BeforeEach
