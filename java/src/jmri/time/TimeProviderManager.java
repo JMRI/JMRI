@@ -1,5 +1,7 @@
 package jmri.time;
 
+import javax.annotation.Nonnull;
+
 import jmri.Manager;
 
 /**
@@ -13,8 +15,10 @@ public interface TimeProviderManager extends Manager<TimeProvider> {
 
     /**
      * Get the current time provider.
-     * @return the time provider
+     * @return the time provider, never null after the time provider manager
+     *         is initialized
      */
+    @Nonnull
     TimeProvider getCurrentTimeProvider();
 
     /**

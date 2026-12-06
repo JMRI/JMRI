@@ -1,10 +1,12 @@
 package jmri.time;
 
 import java.beans.PropertyChangeEvent;
+import java.beans.PropertyVetoException;
 import java.util.ArrayList;
 import java.util.List;
 
 import jmri.InstanceManager;
+import jmri.Manager;
 import jmri.time.implementation.InternalTimeProvider;
 import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
@@ -93,6 +95,33 @@ public class CurrentTimeProviderHandlerTest {
         } finally {
             follower.dispose();
         }
+    }
+
+    @Test
+    public void testInternalClockCannotBeDeleted() {
+        TimeProvider internal = handler.getCurrentTimeProvider();
+        PropertyVetoException ex = assertThrows(PropertyVetoException.class,
+                () -> manager.deleteBean(internal, Manager.PROPERTY_CAN_DELETE));
+        assertEquals(Manager.PROPERTY_DO_NOT_DELETE, ex.getPropertyChangeEvent().getPropertyName());
+        assertSame(internal, manager.getBySystemName(internal.getSystemName()), "still registered");
+    }
+
+    @Test
+    public void testDeletedCurrentChangesToInternal() throws PropertyVetoException {
+        TimeProvider internal = handler.getCurrentTimeProvider();
+        TimeProvider computer = computerClock();
+        handler.setCurrentTimeProvider(computer);
+
+        // "CanDelete" always throws, to give the table its warnings
+        PropertyVetoException ex = assertThrows(PropertyVetoException.class,
+                () -> manager.deleteBean(computer, Manager.PROPERTY_CAN_DELETE));
+        assertEquals(Manager.PROPERTY_CAN_DELETE, ex.getPropertyChangeEvent().getPropertyName(), "a warning, not a refusal");
+        assertTrue(ex.getMessage().contains("current time provider"), ex.getMessage());
+
+        manager.deleteBean(computer, Manager.PROPERTY_DO_DELETE);
+        assertSame(internal, handler.getCurrentTimeProvider());
+        assertNull(manager.getBySystemName(computer.getSystemName()), "deleted");
+        JUnitAppender.assertWarnMessageStartingWith(computer.getDisplayName() + " can no longer be the current time provider");
     }
 
     // a clock that a test can make unable to be current, as a hardware clock that loses its time
