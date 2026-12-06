@@ -23,7 +23,7 @@ public class ProxyTimeProviderManager extends AbstractProxyManager<TimeProvider>
 
     @Override
     public void initialize() {
-        InternalTimeProvider internalTimeProvider = new InternalTimeProvider(makeSystemName("InternalTimeProvider")).init();
+        InternalTimeProvider internalTimeProvider = new InternalTimeProvider(makeSystemName(InternalTimeProvider.DEFAULT_NAME)).init();
         // a new fast clock runs, as SimpleTimebase does; a panel file's isRunning is applied after this
         internalTimeProvider.start();
         register(internalTimeProvider);

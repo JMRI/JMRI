@@ -46,6 +46,12 @@ public interface TimeProvider extends NamedBean {
     String PROPERTY_CHANGE_DATETIME = "datetime";
 
     /**
+     * Property Change sent when the value of {@link #canBeCurrent()} changes.
+     * The values are booleans.
+     */
+    String PROPERTY_CHANGE_CAN_BE_CURRENT = "canBeCurrent";
+
+    /**
      * Get the time object of this time provider. If the time provider implements the
      * {@code DateSupport} interface, this method will also return some kind
      * of date.
@@ -105,9 +111,17 @@ public interface TimeProvider extends NamedBean {
 
     /**
      * Can this time provider be the current time provider right now?
-     * A time provider that can't, for example one that only follows another
-     * time provider or one that hasn't received a valid time yet, is refused
-     * by {@link CurrentTimeProviderHandler#setCurrentTimeProvider(TimeProvider)}.
+     * A time provider that can't, for example a hardware clock that has no
+     * valid time, is refused by
+     * {@link CurrentTimeProviderHandler#setCurrentTimeProvider(TimeProvider)}.
+     * <p>
+     * The value can change. Then the time provider fires
+     * {@link #PROPERTY_CHANGE_CAN_BE_CURRENT}. If the current time provider can
+     * no longer be current, the handler changes to the internal clock.
+     * <p>
+     * This is not the same as {@link #canBeGenerator()}. The current time
+     * provider is the clock that JMRI shows. The generator leads the other
+     * clocks.
      * @return true if it can be the current time provider, false otherwise
      */
     @InvokeOnGuiThread

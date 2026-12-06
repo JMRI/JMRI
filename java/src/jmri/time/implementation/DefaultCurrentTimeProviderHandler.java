@@ -8,8 +8,11 @@ import javax.annotation.Nonnull;
 
 import javax.swing.event.SwingPropertyChangeSupport;
 
+import jmri.InstanceManager;
 import jmri.time.TimeProvider;
+import jmri.time.TimeProviderManager;
 import jmri.time.CurrentTimeProviderHandler;
+import jmri.util.ThreadingUtil;
 
 /**
  * Default current time provider handler.
@@ -103,7 +106,40 @@ public class DefaultCurrentTimeProviderHandler
         // Only fire events from the current time provider
         if (evt.getSource() == this.getCurrentTimeProvider()) {
             propertyChangeSupport.firePropertyChange(evt);
+            if (TimeProvider.PROPERTY_CHANGE_CAN_BE_CURRENT.equals(evt.getPropertyName())) {
+                // a hardware clock can send the event from another thread
+                ThreadingUtil.runOnGUIEventually(this::changeToInternalIfCurrentIsLost);
+            }
         }
     }
+
+    // The current time provider can no longer be current. Change to the internal
+    // clock. Do not change back when the old one can be current again: the user
+    // did not ask for that, and a slow hardware clock would jump two times.
+    private void changeToInternalIfCurrentIsLost() {
+        TimeProvider lost = _currentTimeProvider;
+        if (lost == null || lost.canBeCurrent()) {
+            return;
+        }
+        TimeProvider internal = getInternalTimeProvider();
+        if (internal == null || internal == lost) {
+            log.error("{} can no longer be the current time provider, and there is no internal clock to change to",
+                    lost.getDisplayName());
+            return;
+        }
+        log.warn("{} can no longer be the current time provider. The current time provider is now {}.",
+                lost.getDisplayName(), internal.getDisplayName());
+        setCurrentTimeProvider(internal);
+        propertyChangeSupport.firePropertyChange(PROPERTY_CHANGE_CURRENT_TIME_PROVIDER_LOST, lost, internal);
+    }
+
+    private TimeProvider getInternalTimeProvider() {
+        TimeProviderManager manager = InstanceManager.getNullableDefault(TimeProviderManager.class);
+        return manager != null
+                ? manager.getBySystemName(manager.makeSystemName(InternalTimeProvider.DEFAULT_NAME))
+                : null;
+    }
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(DefaultCurrentTimeProviderHandler.class);
 
 }

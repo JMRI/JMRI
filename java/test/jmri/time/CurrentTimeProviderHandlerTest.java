@@ -6,7 +6,9 @@ import java.util.List;
 
 import jmri.InstanceManager;
 import jmri.time.implementation.InternalTimeProvider;
+import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
 
 import org.junit.jupiter.api.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -90,6 +92,70 @@ public class CurrentTimeProviderHandlerTest {
             assertSame(before, handler.getCurrentTimeProvider(), "unchanged when refused");
         } finally {
             follower.dispose();
+        }
+    }
+
+    // a clock that a test can make unable to be current, as a hardware clock that loses its time
+    private static class LosingClock extends InternalTimeProvider {
+        private boolean _canBeCurrent = true;
+
+        LosingClock(String systemName) {
+            super(systemName);
+        }
+
+        @Override
+        public boolean canBeCurrent() {
+            return _canBeCurrent;
+        }
+
+        void setCanBeCurrent(boolean canBeCurrent) {
+            boolean old = _canBeCurrent;
+            _canBeCurrent = canBeCurrent;
+            firePropertyChange(PROPERTY_CHANGE_CAN_BE_CURRENT, old, canBeCurrent);
+        }
+    }
+
+    @Test
+    public void testLostCurrentChangesToInternalAndNotBack() {
+        TimeProvider internal = handler.getCurrentTimeProvider();
+        LosingClock lcc = new LosingClock("IZTESTLOSING");
+        lcc.init();
+        List<PropertyChangeEvent> lostEvents = new ArrayList<>();
+        handler.addPropertyChangeListener(
+                CurrentTimeProviderHandler.PROPERTY_CHANGE_CURRENT_TIME_PROVIDER_LOST, lostEvents::add);
+        try {
+            handler.setCurrentTimeProvider(lcc);
+
+            lcc.setCanBeCurrent(false);
+            JUnitUtil.waitFor(() -> handler.getCurrentTimeProvider() == internal, "changed to the internal clock");
+            assertEquals(1, lostEvents.size(), "one lost event");
+            assertSame(lcc, lostEvents.get(0).getOldValue());
+            assertSame(internal, lostEvents.get(0).getNewValue());
+            JUnitAppender.assertWarnMessageStartingWith(lcc.getDisplayName() + " can no longer be the current time provider");
+
+            lcc.setCanBeCurrent(true);
+            ThreadingUtil.runOnGUI(() -> {}); // let the queued handler check run
+            assertSame(internal, handler.getCurrentTimeProvider(), "does not change back");
+        } finally {
+            lcc.dispose();
+        }
+    }
+
+    @Test
+    public void testLostClockThatIsNotCurrentIsIgnored() {
+        TimeProvider internal = handler.getCurrentTimeProvider();
+        LosingClock lcc = new LosingClock("IZTESTLOSING");
+        lcc.init();
+        List<PropertyChangeEvent> lostEvents = new ArrayList<>();
+        handler.addPropertyChangeListener(
+                CurrentTimeProviderHandler.PROPERTY_CHANGE_CURRENT_TIME_PROVIDER_LOST, lostEvents::add);
+        try {
+            lcc.setCanBeCurrent(false);
+            ThreadingUtil.runOnGUI(() -> {}); // let the queued handler check run
+            assertSame(internal, handler.getCurrentTimeProvider());
+            assertTrue(lostEvents.isEmpty(), "no lost event");
+        } finally {
+            lcc.dispose();
         }
     }
 

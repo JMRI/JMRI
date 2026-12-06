@@ -16,6 +16,9 @@ import jmri.util.TimerUtil;
 public class InternalTimeProvider extends AbstractTimeProvider
         implements TimeSetter, RunSetter {
 
+    /** The name, without the system prefix, of the internal clock that JMRI creates. */
+    public static final String DEFAULT_NAME = "InternalTimeProvider";
+
     private static final int _100_MILLISECONDS = 100;
 
     // We cannot have _time synchronized with _lock since that could lead to deadlock.
