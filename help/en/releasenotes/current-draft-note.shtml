@@ -608,7 +608,8 @@
     <h3>OperationsPro</h3>
         <a id="Operations" name="Operations"></a>
         <ul>
-            <li></li>
+            <li>Operations: Fixed an error, from 5.17.5, when an RFID reader saw
+                an ID tag assigned to a car or locomotive.</li>
         </ul>
 
    <h3>Panel Editor</h3>
