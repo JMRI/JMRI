@@ -13,8 +13,13 @@ import jmri.jmrit.permission.DefaultPermissionManager;
  * then JMRI starts as usual. If both arguments are present, the setting does
  * not change.
  * <p>
- * Anybody who can start JMRI with arguments can also edit the settings file.
- * These arguments give no new access.
+ * Only {@link apps.JmriFaceless} accepts these arguments. Every other
+ * application ignores them, logs a warning and does not change the setting.
+ * <p>
+ * The arguments cannot change a settings file that JMRI cannot write. An
+ * administrator can set the permission system, then make the file read-only
+ * for the user that runs JMRI. See
+ * {@link DefaultPermissionManager#setEnabledAndStore(boolean)}.
  *
  * @author Alix ANNERAUD Copyright 2026
  */
@@ -34,7 +39,8 @@ final class PermissionArguments {
      * <p>
      * The caller must call this method before the profile starts a server, so
      * the web server and the JSON server use the new setting from the first
-     * request.
+     * request. Only {@link apps.JmriFaceless} calls this method. Other
+     * applications call {@link #warnIgnored(String[])}.
      *
      * @param arguments the arguments of the application, can be null
      */
@@ -98,7 +104,8 @@ final class PermissionArguments {
 
     /**
      * Log a warning for each permission argument. Call this method from an
-     * application that does not accept the arguments.
+     * application that does not accept the arguments. Every application
+     * except {@link apps.JmriFaceless} does not accept them.
      *
      * @param arguments the arguments of the application
      */
