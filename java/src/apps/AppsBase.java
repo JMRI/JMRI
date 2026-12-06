@@ -75,7 +75,11 @@ public abstract class AppsBase {
      *
      * @param applicationName user-visible name of application
      * @param configFileDef   default config filename
-     * @param args            arguments passed to application at launch
+     * @param args            arguments passed to application at launch. The
+     *                        arguments <code>/enable_permissions</code> and
+     *                        <code>/disable_permissions</code> turn the
+     *                        permission system on or off. Every application
+     *                        that extends this class accepts them.
      */
     @SuppressFBWarnings(value = "SC_START_IN_CTOR",
             justification = "The thread is only called to help improve user experiance when opening the preferences, it is not critical for it to be run at this stage")
@@ -89,6 +93,9 @@ public abstract class AppsBase {
         Log4JUtil.initLogging();
 
         configureProfile();
+
+        // The setting must be in effect before the profile starts a server
+        PermissionArguments.apply(args);
 
         installConfigurationManager();
 

@@ -1,13 +1,18 @@
 package apps;
 
 import java.net.ServerSocket;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import jmri.InstanceManager;
+import jmri.PermissionManager;
 import jmri.util.JUnitUtil;
 import jmri.web.server.WebServer;
 import jmri.web.server.WebServerPreferences;
 
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  *
@@ -92,6 +97,53 @@ public class JmriFacelessTest {
         } finally {
             server.stop();
             JUnitUtil.waitFor(server::isStopped, "web server stopped");
+        }
+    }
+
+    /**
+     * The argument /enable_permissions turns the permission system on and stores the setting before the
+     * application loads the configuration file of the profile. A startup action of the profile can start a server,
+     * so the setting must be in effect then.
+     */
+    @Test
+    public void testPermissionArgumentIsAppliedBeforeConfigurationLoad(@TempDir Path preferencesDirectory)
+            throws Exception {
+        String savedPreferencesDirectory = System.getProperty("jmri.prefsdir");
+        System.setProperty("jmri.prefsdir", preferencesDirectory.toString());
+        AtomicBoolean enabledAtConfigurationLoad = new AtomicBoolean(false);
+        try {
+            new JmriFaceless(new String[]{"/enable_permissions"}) {
+                @Override
+                protected void configureProfile() {
+                    JUnitUtil.resetInstanceManager();
+                }
+
+                @Override
+                protected void installConfigurationManager() {
+                    JUnitUtil.initConfigureManager();
+                    JUnitUtil.initDefaultUserMessagePreferences();
+                }
+
+                @Override
+                protected void installManagers() {
+                    // Nothing to install for this test
+                }
+
+                @Override
+                protected void setAndLoadPreferenceFile() {
+                    enabledAtConfigurationLoad.set(InstanceManager.getDefault(PermissionManager.class).isEnabled());
+                }
+            };
+            Assertions.assertTrue(enabledAtConfigurationLoad.get(),
+                    "The permission system is on when the application loads the configuration file");
+            Assertions.assertTrue(Files.readString(preferencesDirectory.resolve(".permissions.xml"))
+                    .contains("<Enabled>yes</Enabled>"), "The setting is stored");
+        } finally {
+            if (savedPreferencesDirectory != null) {
+                System.setProperty("jmri.prefsdir", savedPreferencesDirectory);
+            } else {
+                System.clearProperty("jmri.prefsdir");
+            }
         }
     }
 
