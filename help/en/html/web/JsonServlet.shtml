@@ -437,7 +437,7 @@ code {
 					windows. Use <code>sessionChangePassword</code> to change it.</li>
 				<li>The passwords go over the connection in clear text, as the password of
 					<code>sessionLogin</code> does. Use these requests only on a network that you
-					trust. The permission manager and the JSON service do not log a password. The
+					trust. The permission manager and the JSON request service do not log a password. The
 					debug logging of the JSON server can show the whole request, with the passwords.
 					Do not turn it on while a client sends a password.</li>
 			</ul>
