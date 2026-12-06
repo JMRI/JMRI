@@ -120,7 +120,8 @@ public class DefaultCurrentTimeProviderHandler
         // Only fire events from the current time provider
         if (evt.getSource() == this.getCurrentTimeProvider()) {
             propertyChangeSupport.firePropertyChange(evt);
-            if (TimeProvider.PROPERTY_CHANGE_CAN_BE_CURRENT.equals(evt.getPropertyName())) {
+            if (TimeProvider.PROPERTY_CHANGE_CAN_BE_CURRENT.equals(evt.getPropertyName())
+                    && Boolean.FALSE.equals(evt.getNewValue())) {
                 // a hardware clock can send the event from another thread
                 ThreadingUtil.runOnGUIEventually(this::changeToInternalIfCurrentIsLost);
             }
