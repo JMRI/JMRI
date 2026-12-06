@@ -34,3 +34,7 @@ jobs:
       run: |
         # run tests using maven with graphics suppressed; the runner has no sound hardware, so use the null audio system
         mvn test "-Djmri.skipTestsRequiringSeparateRunning=true"  "-Djava.awt.headless=true" "-Djmri.jmrit.audio.DefaultAudioManager.implementation=jmri.jmrit.audio.NullAudioFactory" "-Dsurefire.printSummary=false"
+    - name: Show how to rerun intermittent failures
+      if: ${{ failure() && github.event_name == 'pull_request' }}
+      shell: bash
+      run: cat .github/scripts/rerun-failed-hint.md >> "$GITHUB_STEP_SUMMARY"
