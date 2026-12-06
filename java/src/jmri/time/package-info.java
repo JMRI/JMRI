@@ -20,7 +20,7 @@
  * {@link jmri.time.CurrentTimeProviderHandler} picks the current one, and any
  * clock can be picked if {@link jmri.time.TimeProvider#canBeCurrent()} says so.
  * Listen to the handler, not the clock, to hear from whichever clock is current.
- * The current clock is the clock that JMRI shows. It is not always the
+ * The current clock is the clock that JMRI shows. It does not need to be the
  * generator, the clock that the other clocks follow; see
  * {@link jmri.time.TimeProvider#canBeGenerator()}.
  * <p>
