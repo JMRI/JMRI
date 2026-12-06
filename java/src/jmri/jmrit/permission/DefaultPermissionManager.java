@@ -134,8 +134,33 @@ public class DefaultPermissionManager implements PermissionManager {
         return null;
     }
 
+    /**
+     * Get the settings file of the permission system.
+     *
+     * @return the file in the preferences directory of the profile
+     */
+    private static File getSettingsFile() {
+        return new File(FileUtil.getPreferencesPath() + ".permissions.xml");
+    }
+
+    /**
+     * Test if JMRI cannot write the settings file. JMRI cannot write the file
+     * if the file exists and is not writable. JMRI also cannot write the file
+     * if the file does not exist and its directory is not writable.
+     *
+     * @return true if the settings file is write protected
+     */
+    private static boolean isSettingsFileWriteProtected() {
+        java.nio.file.Path path = getSettingsFile().toPath();
+        if (java.nio.file.Files.exists(path)) {
+            return !java.nio.file.Files.isWritable(path);
+        }
+        java.nio.file.Path directory = path.toAbsolutePath().getParent();
+        return directory == null || !java.nio.file.Files.isWritable(directory);
+    }
+
     private void loadPermissionSettings() {
-        File file = new File(FileUtil.getPreferencesPath() + ".permissions.xml");
+        File file = getSettingsFile();
 
         log.info("Permission file: {}", file.getAbsolutePath());
 
@@ -239,7 +264,7 @@ public class DefaultPermissionManager implements PermissionManager {
 
     @Override
     public synchronized void storePermissionSettings() {
-        File file = new File(FileUtil.getPreferencesPath() + ".permissions.xml");
+        File file = getSettingsFile();
 
         try {
             // Document doc = newDocument(root, dtdLocation+"layout-config-"+dtdVersion+".dtd");
@@ -514,8 +539,8 @@ public class DefaultPermissionManager implements PermissionManager {
      * This method does not check the permission of the current user. The method
      * {@link #setEnabled(boolean)} cannot turn the permission system off before
      * a user logs in. A startup argument has no user. Use this method only for
-     * a startup argument. Anybody who can start JMRI with arguments can also
-     * edit the settings file, so this method gives no new access.
+     * a startup argument. This method does not change a settings file that JMRI
+     * cannot write, so it gives no access that the file system does not give.
      * <p>
      * If the permission system already has the requested setting, this method
      * does not write the settings file.
@@ -524,10 +549,17 @@ public class DefaultPermissionManager implements PermissionManager {
      * an error and does nothing. The error tells the actual state of the
      * permission system. A write would replace the file, with all its users and
      * roles, by the default settings.
+     * <p>
+     * If JMRI cannot write the settings file, this method logs a warning and
+     * does nothing, also when the permission system already has the requested
+     * setting. The file is write protected if it exists and is not writable, or
+     * if it does not exist and its directory is not writable. The warning tells
+     * the actual state of the permission system.
      *
      * @param enabled true to turn the permission system on, false to turn it off
      * @return true if the permission system has the requested setting, false
-     *         if the settings file could not be read and nothing changed
+     *         if the settings file could not be read or is write protected, and
+     *         nothing changed
      */
     public synchronized boolean setEnabledAndStore(boolean enabled) {
         if (_settingsLoadFailed) {
@@ -535,6 +567,12 @@ public class DefaultPermissionManager implements PermissionManager {
                     + " JMRI did not change the setting and did not write the file."
                     + " Repair or remove the file, then start JMRI again.",
                     _permissionsEnabled ? "on" : "off");
+            return false;
+        }
+        if (isSettingsFileWriteProtected()) {
+            log.warn("The permission system is {}. JMRI did not change the setting,"
+                    + " because the settings file {} is write protected.",
+                    _permissionsEnabled ? "on" : "off", getSettingsFile().getAbsolutePath());
             return false;
         }
         if (_permissionsEnabled != enabled) {
