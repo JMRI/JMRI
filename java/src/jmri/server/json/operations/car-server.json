@@ -253,7 +253,7 @@
     ],
     "$defs": {
         "rsLocation": {
-            "description": "A location as it is shown in rolling stock",
+            "description": "Short form of a location, used in car and engine messages",
             "properties": {
                 "userName": {
                     "type": "string",
@@ -268,7 +268,7 @@
                         "string",
                         "null"
                     ],
-                    "description": "Id of the route location, or null if not in a train route"
+                    "description": "Operations id of the matching route location in the train's route, or null if there is none"
                 },
                 "track": {
                     "$ref": "#/$defs/rsTrack"
@@ -283,7 +283,7 @@
         },
         "rsTrack": {
             "type": "object",
-            "description": "A track as it is shown in rolling stock",
+            "description": "Short form of a track, used in car and engine messages",
             "properties": {
                 "userName": {
                     "type": "string",

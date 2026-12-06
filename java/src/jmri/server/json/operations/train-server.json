@@ -54,7 +54,7 @@
         },
         "leadEngine": {
             "type": "string",
-            "description": "Lead engine's road and number"
+            "description": "Road and number of the lead engine, if the train has one"
         },
         "route": {
             "type": "string",
@@ -112,31 +112,31 @@
     "$defs": {
         "routeLocation": {
             "type": "object",
-            "description": "JSON object for each location on the route",
+            "description": "JSON object for each location in the train's route",
             "properties": {
                 "name": {
                     "type": "string",
-                    "description": "Operations id for route location"
+                    "description": "Operations id for this route location"
                 },
                 "userName": {
                     "type": "string",
-                    "description": "Operations name for route location"
+                    "description": "Name of the location"
                 },
                 "trainDirection": {
                     "type": "string",
-                    "description": "Direction of the train at this location"
+                    "description": "Direction the train travels at this location, for example \"North\""
                 },
                 "comment": {
                     "type": "string",
-                    "description": "Freeform comment concerning route location"
+                    "description": "Freeform comment concerning this route location"
                 },
                 "sequenceId": {
                     "type": "integer",
-                    "description": "Position of this location in the route"
+                    "description": "Position of this location in the route, starting at 1"
                 },
                 "expectedArrivalTime": {
                     "type": "string",
-                    "description": "Formatted expected arrival time"
+                    "description": "Formatted expected arrival time, or \"-1\" if the train has already served this location"
                 },
                 "expectedDepartureTime": {
                     "type": "string",
@@ -144,7 +144,7 @@
                 },
                 "location": {
                     "type": "object",
-                    "description": "The location for this route location",
+                    "description": "The location",
                     "properties": {
                         "userName": {
                             "type": "string",
