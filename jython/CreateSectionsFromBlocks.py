@@ -7,6 +7,8 @@
 #
 # NOTE: to enable jython logging, see https://www.jmri.org/help/en/html/apps/Debug.shtml
 # Add the Logger Category name "jmri.jmrit.jython.exec" at DEBUG Level.
+#
+# Since JMRI 5.19.2 the Section Table's Tools > Create a Section for Each Block does this without a script.
 
 import jmri
 import java

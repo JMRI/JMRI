@@ -54,6 +54,11 @@ public final class WebServer implements LifeCycle, LifeCycle.Listener {
     private ZeroConfService zeroConfService = null;
     private WebServerPreferences preferences = null;
     private Runnable shutDownTask = null;
+    /**
+     * True from a call to {@link #start()} until the server stops or fails to
+     * start. Guarded by this.
+     */
+    private boolean startRequested = false;
     private final HashMap<String, Registration> registeredUrls = new HashMap<>();
     private static final Logger log = LoggerFactory.getLogger(WebServer.class);
 
@@ -84,17 +89,26 @@ public final class WebServer implements LifeCycle, LifeCycle.Listener {
      *         instance created with the default constructor.
      */
     @Nonnull
-    public static WebServer getDefault() {
+    public static synchronized WebServer getDefault() {
         return InstanceManager.getOptionalDefault(WebServer.class)
                 .orElseGet(() -> InstanceManager.setDefault(WebServer.class, new WebServer()));
     }
 
     /**
-     * Start the web server.
+     * Start the web server. This method does nothing if the server runs, or
+     * if an earlier call started it and it has not yet stopped or failed. Thus
+     * two threads can call it, for example a startup action and an
+     * application, and the server starts once.
+     * <p>
+     * A WebServer object starts only once: a call after the server stopped
+     * or failed throws an IllegalArgumentException, because the paths are
+     * already registered.
      */
     @Override
-    public void start() {
-        if (!server.isRunning()) {
+    public synchronized void start() {
+        if (!startRequested && !server.isRunning()) {
+            startRequested = true;
+            boolean threadStarted = false;
             try (ServerConnector connector = new ServerConnector(server)) {
                 connector.setIdleTimeout(30000); // 5 minutes
                 connector.setPort(preferences.getPort());
@@ -117,6 +131,11 @@ public final class WebServer implements LifeCycle, LifeCycle.Listener {
                 Thread serverThread = new ServerThread(server);
                 serverThread.setName("WebServer"); // NOI18N
                 serverThread.start();
+                threadStarted = true;
+            } finally {
+                if (!threadStarted) {
+                    startRequested = false;
+                }
             }
         }
     }
@@ -351,6 +370,9 @@ public final class WebServer implements LifeCycle, LifeCycle.Listener {
 
     @Override
     public void lifeCycleFailure(LifeCycle lc, Throwable thrwbl) {
+        synchronized (this) {
+            startRequested = false;
+        }
         if (zeroConfService != null) {
             zeroConfService.stop();
         }
@@ -367,6 +389,9 @@ public final class WebServer implements LifeCycle, LifeCycle.Listener {
 
     @Override
     public void lifeCycleStopped(LifeCycle lc) {
+        synchronized (this) {
+            startRequested = false;
+        }
         if (zeroConfService != null) {
             zeroConfService.stop();
         }
@@ -429,6 +454,13 @@ public final class WebServer implements LifeCycle, LifeCycle.Listener {
                 server.join();
             } catch (Exception ex) {
                 log.error("Exception starting Web Server", ex);
+                // stop the threads of the failed server, so that they do not
+                // keep a headless JMRI running without a web server
+                try {
+                    server.stop();
+                } catch (Exception stopException) {
+                    log.warn("Unable to stop the failed Web Server", stopException);
+                }
             }
         }
     }

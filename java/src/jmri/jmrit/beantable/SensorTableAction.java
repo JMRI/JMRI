@@ -430,6 +430,15 @@ public class SensorTableAction extends AbstractTableAction<Sensor> {
                 }
             }
             menuBar.add(optionsMenu, pos + offset);
+            JMenu toolsMenu = new JMenu(Bundle.getMessage("MenuTools"));
+            item = new JMenuItem(Bundle.getMessage("MenuItemSensorActivity"));
+            toolsMenu.add(item);
+            item.addActionListener((ActionEvent e) -> {
+                jmri.jmrit.beantable.sensor.SensorActivityFrame frame = new jmri.jmrit.beantable.sensor.SensorActivityFrame();
+                frame.initComponents();
+                frame.setVisible(true);
+            });
+            menuBar.add(toolsMenu, pos + offset + 1);
         }
     }
 

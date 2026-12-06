@@ -1,0 +1,296 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?><!-- Copyright (C) JMRI 2001, 2005, 2007, 2009, 2010 All rights reserved -->
+
+<!-- version 1.0, Ronald Kuhn, 2026/11/25 -->
+
+<enumChoiceGroup xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
+   <enumChoice choice="0">
+     <choice>No Effect</choice>
+     <choice xml:lang="de">Kein Effekt</choice>
+     <choice xml:lang="nl">Geen effect</choice>
+     <choice xml:lang="cs">Bez účinku</choice>
+     <choice xml:lang="pl">Brak efektu</choice>
+     <choice xml:lang="hu">Nincs hatás</choice>
+     <choice xml:lang="fr">Aucun effet</choice>
+     <choice xml:lang="es">Sin efecto</choice>
+     <choice xml:lang="it">Nessun effetto</choice>
+   </enumChoice>
+   <enumChoice choice="1">
+     <choice>Fluorescent tube with starter</choice>
+     <choice xml:lang="de">Leuchtstoffröhre mit Starter</choice>
+     <choice xml:lang="nl">Fluorescentiebuis met starter</choice>
+     <choice xml:lang="cs">Zářivka se startérem</choice>
+     <choice xml:lang="pl">Świetlówka ze starterem</choice>
+     <choice xml:lang="hu">Fénycső indítóval</choice>
+     <choice xml:lang="fr">Tube fluorescent avec starter</choice>
+     <choice xml:lang="es">Tubo fluorescente con cebador</choice>
+     <choice xml:lang="it">Tubo fluorescente con starter</choice>
+   </enumChoice>
+   <enumChoice choice="2">
+     <choice>Flickering fluorescent tube</choice>
+     <choice xml:lang="de">Flackernde Leuchtstoffröhre</choice>
+     <choice xml:lang="nl">Flikkerende fluorescentiebuis</choice>
+     <choice xml:lang="cs">Blikající zářivka</choice>
+     <choice xml:lang="pl">Migocząca świetlówka</choice>
+     <choice xml:lang="hu">Villódzó fénycső</choice>
+     <choice xml:lang="fr">Tube fluorescent vacillant</choice>
+     <choice xml:lang="es">Tubo fluorescente parpadeante</choice>
+     <choice xml:lang="it">Tubo fluorescente tremolante</choice>
+   </enumChoice>
+   <enumChoice choice="3" exclude="140-VB_N,670_H0_O,670_H0_U">
+     <choice>Random toilet light</choice>
+     <choice xml:lang="de">zufälliges Toilettenlicht</choice>
+     <choice xml:lang="nl">Willekeurige toiletverlichting</choice>
+     <choice xml:lang="cs">Náhodné osvětlení toalety</choice>
+     <choice xml:lang="pl">Losowe oświetlenie toalety</choice>
+     <choice xml:lang="hu">Véletlenszerű WC-világítás</choice>
+     <choice xml:lang="fr">Éclairage aléatoire des toilettes</choice>
+     <choice xml:lang="es">Iluminación aleatoria del aseo</choice>
+     <choice xml:lang="it">Illuminazione casuale del bagno</choice>
+   </enumChoice>
+   <enumChoice choice="4" exclude="140-VB_N">
+     <choice>High beam forward</choice>
+     <choice xml:lang="de">Fernlicht vorwärts</choice>
+     <choice xml:lang="nl">Grootlicht vooruit</choice>
+     <choice xml:lang="cs">Dálková světla vpřed</choice>
+     <choice xml:lang="pl">Światła drogowe do przodu</choice>
+     <choice xml:lang="hu">Távolsági fényszóró előre</choice>
+     <choice xml:lang="fr">Feux de route avant</choice>
+     <choice xml:lang="es">Luz de carretera delantera</choice>
+     <choice xml:lang="it">Abbaglianti anteriori</choice>
+   </enumChoice>
+   <enumChoice choice="5" exclude="140-VB_N">
+     <choice>Forward dimming</choice>
+     <choice xml:lang="de">Abblenden vorwärts</choice>
+     <choice xml:lang="nl">Dimmen vooruit</choice>
+     <choice xml:lang="cs">Přepnutí na potkávací světla vpřed</choice>
+     <choice xml:lang="pl">Przełączenie na światła mijania do przodu</choice>
+     <choice xml:lang="hu">Tompítás előre</choice>
+     <choice xml:lang="fr">Passage en feux de croisement avant</choice>
+     <choice xml:lang="es">Conmutación a luz de cruce delantera</choice>
+     <choice xml:lang="it">Commutazione agli anabbaglianti anteriori</choice>
+   </enumChoice>
+   <enumChoice choice="6" exclude="140-VB_N">
+     <choice>Fluorescent tube with electronic ballast</choice>
+     <choice xml:lang="de">Leuchtstoffröhre mit EVG</choice>
+     <choice xml:lang="nl">Fluorescentiebuis met elektronisch voorschakelapparaat</choice>
+     <choice xml:lang="cs">Zářivka s elektronickým předřadníkem</choice>
+     <choice xml:lang="pl">Świetlówka z elektronicznym statecznikiem</choice>
+     <choice xml:lang="hu">Fénycső elektronikus előtéttel</choice>
+     <choice xml:lang="fr">Tube fluorescent avec ballast électronique</choice>
+     <choice xml:lang="es">Tubo fluorescente con balasto electrónico</choice>
+     <choice xml:lang="it">Tubo fluorescente con reattore elettronico</choice>
+   </enumChoice>
+   <enumChoice choice="7" value="7">
+     <choice>Exhibition mode (activation via dimmer)</choice>
+     <choice xml:lang="de">Ausstellungsmodus</choice>
+     <choice xml:lang="nl">Tentoonstellingsmodus (activering via dimmer)</choice>
+     <choice xml:lang="cs">Výstavní režim (aktivace pomocí stmívače)</choice>
+     <choice xml:lang="pl">Tryb wystawowy (aktywacja za pomocą ściemniacza)</choice>
+     <choice xml:lang="hu">Kiállítási mód (aktiválás fényerő-szabályozóval)</choice>
+     <choice xml:lang="fr">Mode exposition (activation via variateur)</choice>
+     <choice xml:lang="es">Modo exposición (activación mediante regulador)</choice>
+     <choice xml:lang="it">Modalità esposizione (attivazione tramite dimmer)</choice>
+   </enumChoice>
+   <enumChoice choice="8" value="8">
+     <choice>Flashing in 20ms steps config. On / off time</choice>
+     <choice xml:lang="de">Blinken</choice>
+     <choice xml:lang="nl">Knipperen met instelbare aan-/uit-tijd in stappen van 20 ms</choice>
+     <choice xml:lang="cs">Blikání s nastavitelnou dobou zapnutí / vypnutí v krocích po 20 ms</choice>
+     <choice xml:lang="pl">Miganie z konfigurowalnym czasem włączenia / wyłączenia w krokach co 20 ms</choice>
+     <choice xml:lang="hu">Villogás 20 ms-os lépésekben konfigurálható be-/kikapcsolási idővel</choice>
+     <choice xml:lang="fr">Clignotement avec temps d'allumage / d'extinction réglables par pas de 20 ms</choice>
+     <choice xml:lang="es">Parpadeo con tiempo de encendido / apagado configurable en pasos de 20 ms</choice>
+     <choice xml:lang="it">Lampeggio con tempo di accensione / spegnimento configurabile a passi di 20 ms</choice>
+   </enumChoice>
+   <enumChoice choice="9" exclude="140-VB_N,670_H0_O,670_H0_U">
+     <choice>reserved</choice>
+     <choice xml:lang="de">Reserviert</choice>
+     <choice xml:lang="nl">Gereserveerd</choice>
+     <choice xml:lang="cs">Rezervováno</choice>
+     <choice xml:lang="pl">Zarezerwowane</choice>
+     <choice xml:lang="hu">Fenntartva</choice>
+     <choice xml:lang="fr">Réservé</choice>
+     <choice xml:lang="es">Reservado</choice>
+     <choice xml:lang="it">Riservato</choice>
+   </enumChoice>
+   <enumChoice choice="10" value="10" exclude="140-VB_N">
+     <choice>High beam backward</choice>
+     <choice xml:lang="de">Fernlicht rückwärts</choice>
+     <choice xml:lang="nl">Grootlicht achteruit</choice>
+     <choice xml:lang="cs">Dálková světla vzad</choice>
+     <choice xml:lang="pl">Światła drogowe do tyłu</choice>
+     <choice xml:lang="hu">Távolsági fényszóró hátra</choice>
+     <choice xml:lang="fr">Feux de route arrière</choice>
+     <choice xml:lang="es">Luz de carretera trasera</choice>
+     <choice xml:lang="it">Abbaglianti posteriori</choice>
+   </enumChoice>
+   <enumChoice choice="11" value="11" exclude="140-VB_N">
+     <choice>Reverse low beam</choice>
+     <choice xml:lang="de">Abblenden rückwärts</choice>
+     <choice xml:lang="nl">Dimlicht achteruit</choice>
+     <choice xml:lang="cs">Potkávací světla vzad</choice>
+     <choice xml:lang="pl">Światła mijania do tyłu</choice>
+     <choice xml:lang="hu">Tompított fényszóró hátra</choice>
+     <choice xml:lang="fr">Feux de croisement arrière</choice>
+     <choice xml:lang="es">Luz de cruce trasera</choice>
+     <choice xml:lang="it">Anabbaglianti posteriori</choice>
+   </enumChoice>
+   <enumChoice choice="12" value="12" exclude="140-VB_N">
+     <choice>Switching off whilst shunting</choice>
+     <choice xml:lang="de">Abschalten bei Rangierfahrt</choice>
+     <choice xml:lang="nl">Uitschakelen tijdens het rangeren</choice>
+     <choice xml:lang="cs">Vypnutí při posunu</choice>
+     <choice xml:lang="pl">Wyłączenie podczas manewrowania</choice>
+     <choice xml:lang="hu">Kikapcsolás tolatás közben</choice>
+     <choice xml:lang="fr">Extinction lors des manœuvres</choice>
+     <choice xml:lang="es">Apagado durante las maniobras</choice>
+     <choice xml:lang="it">Spegnimento durante le manovre</choice>
+   </enumChoice>
+   <enumChoice choice="13" include="18-VTa,18-VTb,18-VMc,18-VMd,18-VMe1,18-VMe2,137-K-VM,137-K-VTa,137-K-VTb,137-S-VTa,137-S-VTa_N,137-S-VTb,137-S-VTb_N">
+     <choice>Random second toilet light</choice>
+     <choice xml:lang="de">zufälliges 2. Toilettenlicht</choice>
+     <choice xml:lang="nl">Willekeurige 2e toiletverlichting</choice>
+     <choice xml:lang="cs">Náhodné osvětlení 2. toalety</choice>
+     <choice xml:lang="pl">Losowe oświetlenie 2. toalety</choice>
+     <choice xml:lang="hu">Véletlenszerű 2. WC-világítás</choice>
+     <choice xml:lang="fr">Deuxième éclairage de toilettes aléatoire</choice>
+     <choice xml:lang="es">Segunda luz aleatoria del aseo</choice>
+     <choice xml:lang="it">Seconda luce casuale del bagno</choice>
+   </enumChoice>
+   <enumChoice choice="14" include="18-VTa,18-VTb,18-VMc,18-VMd,18-VMe1,18-VMe2,137-K-VM,137-K-VTa,137-K-VTb,137-S-VTa,137-S-VTa_N,137-S-VTb,137-S-VTb_N">
+     <choice>Random light 1</choice>
+     <choice xml:lang="de">zufälliges Licht 1</choice>
+     <choice xml:lang="nl">Willekeurig licht 1</choice>
+     <choice xml:lang="cs">Náhodné světlo 1</choice>
+     <choice xml:lang="pl">Losowe światło 1</choice>
+     <choice xml:lang="hu">Véletlenszerű fény 1</choice>
+     <choice xml:lang="fr">Éclairage aléatoire 1</choice>
+     <choice xml:lang="es">Luz aleatoria 1</choice>
+     <choice xml:lang="it">Luce casuale 1</choice>
+   </enumChoice>
+   <enumChoice choice="15" include="18-VTa,18-VTb,18-VMc,18-VMd,18-VMe1,18-VMe2,137-K-VM,137-K-VTa,137-K-VTb,137-S-VTa,137-S-VTa_N,137-S-VTb,137-S-VTb_N">
+     <choice>Random light 2</choice>
+     <choice xml:lang="de">zufälliges Licht 2</choice>
+     <choice xml:lang="nl">Willekeurig licht 2</choice>
+     <choice xml:lang="cs">Náhodné světlo 2</choice>
+     <choice xml:lang="pl">Losowe światło 2</choice>
+     <choice xml:lang="hu">Véletlenszerű fény 2</choice>
+     <choice xml:lang="fr">Éclairage aléatoire 2</choice>
+     <choice xml:lang="es">Luz aleatoria 2</choice>
+     <choice xml:lang="it">Luce casuale 2</choice>
+   </enumChoice>
+   <enumChoice choice="16" include="18-VTa,18-VTb,18-VMc,18-VMd,18-VMe1,18-VMe2,137-K-VM,137-K-VTa,137-K-VTb,137-S-VTa,137-S-VTa_N,137-S-VTb,137-S-VTb_N">
+     <choice>Random change: light -> off</choice>
+     <choice xml:lang="de">zufälliger Wechsel: Licht -> Aus</choice>
+     <choice xml:lang="nl">Willekeurige verandering: licht -> uit</choice>
+     <choice xml:lang="cs">Náhodná změna: světlo -> vypnuto</choice>
+     <choice xml:lang="pl">Losowa zmiana: światło -> wyłączone</choice>
+     <choice xml:lang="hu">Véletlenszerű váltás: fény -> ki</choice>
+     <choice xml:lang="fr">Changement aléatoire : éclairage -> éteint</choice>
+     <choice xml:lang="es">Cambio aleatorio: luz -> apagada</choice>
+     <choice xml:lang="it">Cambio casuale: luce -> spenta</choice>
+   </enumChoice>
+   <enumChoice choice="17" include="18-VTa,18-VTb,18-VMc,18-VMd,18-VMe1,18-VMe2,137-K-VM,137-K-VTa,137-K-VTb,137-S-VTa,137-S-VTa_N,137-S-VTb,137-S-VTb_N">
+     <choice>Random change: light -> night light</choice>
+     <choice xml:lang="de">zufälliger Wechsel: Licht -> Nachtlicht</choice>
+     <choice xml:lang="nl">Willekeurige verandering: licht -> nachtlicht</choice>
+     <choice xml:lang="cs">Náhodná změna: světlo -> noční světlo</choice>
+     <choice xml:lang="pl">Losowa zmiana: światło -> światło nocne</choice>
+     <choice xml:lang="hu">Véletlenszerű váltás: fény -> éjszakai fény</choice>
+     <choice xml:lang="fr">Changement aléatoire : éclairage -> veilleuse</choice>
+     <choice xml:lang="es">Cambio aleatorio: luz -> luz nocturna</choice>
+     <choice xml:lang="it">Cambio casuale: luce -> luce notturna</choice>
+   </enumChoice>
+   <enumChoice choice="18" include="18-VTa,18-VTb,18-VMc,18-VMd,18-VMe1,18-VMe2,137-K-VM,137-K-VTa,137-K-VTb,137-S-VTa,137-S-VTa_N,137-S-VTb,137-S-VTb_N">
+     <choice>Random change: light -> reading light</choice>
+     <choice xml:lang="de">zufälliger Wechsel: Licht -> Leseleuchte</choice>
+     <choice xml:lang="nl">Willekeurige verandering: licht -> leeslamp</choice>
+     <choice xml:lang="cs">Náhodná změna: světlo -> lampička na čtení</choice>
+     <choice xml:lang="pl">Losowa zmiana: światło -> lampka do czytania</choice>
+     <choice xml:lang="hu">Véletlenszerű váltás: fény -> olvasólámpa</choice>
+     <choice xml:lang="fr">Changement aléatoire : éclairage -> lampe de lecture</choice>
+     <choice xml:lang="es">Cambio aleatorio: luz -> lámpara de lectura</choice>
+     <choice xml:lang="it">Cambio casuale: luce -> lampada da lettura</choice>
+   </enumChoice>
+
+   <enumChoice choice="19" value="19" include="91-ET">
+     <choice>Random Spark Pantograph</choice>
+     <choice xml:lang="de">Zufälliger Lichtfunke Pantograph</choice>
+     <choice xml:lang="nl">Willekeurige lichtvonk Pantograph</choice>
+     <choice xml:lang="cs">Náhodná světelná jiskra Pantograph</choice>
+     <choice xml:lang="pl">Przypadkowa iskra światła Pantograph</choice>
+     <choice xml:lang="hu">Véletlenszerű fénycsillanás Pantograph</choice>
+     <choice xml:lang="fr">Étincelle de lumière aléatoire Pantograph</choice>
+     <choice xml:lang="es">Chispa de luz fortuita: Pantógrafo</choice>
+     <choice xml:lang="it">Scintilla di luce casuale Pantograph</choice>
+   </enumChoice>
+
+   <enumChoice choice="22" value="22" include="137-S-VTa_N,137-S-VTb_N,412,670,670_H0_O,670_H0_U">
+     <choice>Incandescent/halogen lamp effect</choice>
+     <choice xml:lang="de">Glühlampen-/ Halogenlampeneffekt</choice>
+     <choice xml:lang="nl">Gloei-/halogeeneffect</choice>
+     <choice xml:lang="cs">Efekt žárovky/halogenové žárovky</choice>
+     <choice xml:lang="pl">Efekt żarówki halogenowej</choice>
+     <choice xml:lang="hu">Izzó-/halogénlámpa-effektus</choice>
+     <choice xml:lang="fr">Effet de lampe à incandescence/halogène</choice>
+     <choice xml:lang="es">Efecto de lámpara incandescente/halógena</choice>
+     <choice xml:lang="it">Effetto lampada a incandescenza/alogena</choice>
+   </enumChoice>
+   <enumChoice choice="23" value="23" include="137-S-VTa_N,137-S-VTb_N,412,670,670_H0_O,670_H0_U">
+     <choice>Incandescent/halogen lamp effect with switch-off during shunting</choice>
+     <choice xml:lang="de">Glüh-/ Halogenlampeneffekt mit Abschalten bei Rangierfahrt</choice>
+     <choice xml:lang="nl">Gloei-/halogeeneffect met uitschakeling tijdens rangeerbedrijf</choice>
+     <choice xml:lang="cs">Efekt žárovky/halogenové žárovky s vypnutím při posunu</choice>
+     <choice xml:lang="pl">Efekt żarówki halogenowej z wyłączaniem podczas manewrów</choice>
+     <choice xml:lang="hu">Izzó-/halogénlámpa-effektus tolatáskor történő kikapcsolással</choice>
+     <choice xml:lang="fr">Effet de lampe à incandescence/halogène avec extinction lors des manœuvres</choice>
+     <choice xml:lang="es">Efecto de lámpara incandescente/halógena con apagado durante las maniobras</choice>
+     <choice xml:lang="it">Effetto lampada a incandescenza/alogena con spegnimento durante le manovre</choice>
+   </enumChoice>
+   <enumChoice choice="24" value="24" include="137-S-VTa_N,137-S-VTb_N,412,670,670_H0_O,670_H0_U">
+     <choice>Incandescent/halogen lamp effect with forward high beam</choice>
+     <choice xml:lang="de">Glüh-/ Halogenlampeneffekt mit Fernlicht vorwärts</choice>
+     <choice xml:lang="nl">Gloei-/halogeeneffect met grootlicht vooruit</choice>
+     <choice xml:lang="cs">Efekt žárovky/halogenové žárovky s dálkovým světlem vpřed</choice>
+     <choice xml:lang="pl">Efekt żarówki halogenowej ze światłami drogowymi do przodu</choice>
+     <choice xml:lang="hu">Izzó-/halogénlámpa-effektus előre irányuló távolsági fénnyel</choice>
+     <choice xml:lang="fr">Effet de lampe à incandescence/halogène avec feux de route vers l'avant</choice>
+     <choice xml:lang="es">Efecto de lámpara incandescente/halógena con luz larga hacia delante</choice>
+     <choice xml:lang="it">Effetto lampada a incandescenza/alogena con abbaglianti in avanti</choice>
+   </enumChoice>
+   <enumChoice choice="25" value="25" include="137-S-VTa_N,137-S-VTb_N,412,670,670_H0_O,670_H0_U">
+     <choice>Incandescent/halogen lamp effect with dipped beam forward</choice>
+     <choice xml:lang="de">Glüh-/ Halogenlampeneffekt mit Abblenden vorwärts</choice>
+     <choice xml:lang="nl">Gloei-/halogeeneffect met dimlicht vooruit</choice>
+     <choice xml:lang="cs">Efekt žárovky/halogenové žárovky s potkávacím světlem vpřed</choice>
+     <choice xml:lang="pl">Efekt żarówki halogenowej ze światłami mijania do przodu</choice>
+     <choice xml:lang="hu">Izzó-/halogénlámpa-effektus előre irányuló tompított fénnyel</choice>
+     <choice xml:lang="fr">Effet de lampe à incandescence/halogène avec feux de croisement vers l'avant</choice>
+     <choice xml:lang="es">Efecto de lámpara incandescente/halógena con luz de cruce hacia delante</choice>
+     <choice xml:lang="it">Effetto lampada a incandescenza/alogena con anabbaglianti in avanti</choice>
+   </enumChoice>
+   <enumChoice choice="26" value="26" include="137-S-VTa_N,137-S-VTb_N,412,670,670_H0_O,670_H0_U">
+     <choice>Incandescent/halogen lamp effect with rearward high beam</choice>
+     <choice xml:lang="de">Glüh-/ Halogenlampeneffekt mit Fernlicht rückwärts</choice>
+     <choice xml:lang="nl">Gloei-/halogeeneffect met grootlicht achteruit</choice>
+     <choice xml:lang="cs">Efekt žárovky/halogenové žárovky s dálkovým světlem vzad</choice>
+     <choice xml:lang="pl">Efekt żarówki halogenowej ze światłami drogowymi do tyłu</choice>
+     <choice xml:lang="hu">Izzó-/halogénlámpa-effektus hátrafelé irányuló távolsági fénnyel</choice>
+     <choice xml:lang="fr">Effet de lampe à incandescence/halogène avec feux de route vers l'arrière</choice>
+     <choice xml:lang="es">Efecto de lámpara incandescente/halógena con luz larga hacia atrás</choice>
+     <choice xml:lang="it">Effetto lampada a incandescenza/alogena con abbaglianti all'indietro</choice>
+   </enumChoice>
+   <enumChoice choice="27" value="27" include="137-S-VTa_N,137-S-VTb_N,412,670,670_H0_O,670_H0_U">
+     <choice>Incandescent/halogen lamp effect with dipped beam rearward</choice>
+     <choice xml:lang="de">Glüh-/ Halogenlampeneffekt mit Abblenden rückwärts</choice>
+     <choice xml:lang="nl">Gloei-/halogeeneffect met dimlicht achteruit</choice>
+     <choice xml:lang="cs">Efekt žárovky/halogenové žárovky s potkávacím světlem vzad</choice>
+     <choice xml:lang="pl">Efekt żarówki halogenowej ze światłami mijania do tyłu</choice>
+     <choice xml:lang="hu">Izzó-/halogénlámpa-effektus hátrafelé irányuló tompított fénnyel</choice>
+     <choice xml:lang="fr">Effet de lampe à incandescence/halogène avec feux de croisement vers l'arrière</choice>
+     <choice xml:lang="es">Efecto de lámpara incandescente/halógena con luz de cruce hacia atrás</choice>
+     <choice xml:lang="it">Effetto lampada a incandescenza/alogena con anabbaglianti all'indietro</choice>
+   </enumChoice>
+</enumChoiceGroup>

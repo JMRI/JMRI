@@ -37,6 +37,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class JsonIdTagHttpServiceTest extends JsonNamedBeanHttpServiceTestBase<IdTag, JsonIdTagHttpService> {
 
+    @Test
+    public void testClientSchema() throws JsonException {
+        IdTag idTag1 = InstanceManager.getDefault(IdTagManager.class).provideIdTag("ID1");
+        idTag1.setComment("a comment");
+        // null clears the comment
+        JsonNode data = mapper.createObjectNode().put(JSON.NAME, "ID1").putNull(JSON.COMMENT);
+        validateData(JsonIdTag.IDTAG, data, false);
+        service.doPost(JsonIdTag.IDTAG, "ID1", data, new JsonRequest(locale, JSON.V5, JSON.POST, 42));
+        assertNull(idTag1.getComment());
+    }
+
     @BeforeEach
     @Override
     public void setUp() throws Exception {
@@ -180,6 +191,10 @@ public class JsonIdTagHttpServiceTest extends JsonNamedBeanHttpServiceTestBase<I
         assertEquals(1, ex.getAdditionalData().path(JSON.CONFLICT).size());
         assertEquals("Test Listener", ex.getAdditionalData().path(JSON.CONFLICT).path(0).asText());
         message = message.put(JSON.FORCE_DELETE, ex.getAdditionalData().path(JSON.FORCE_DELETE).asText());
+        validate(ex.getJsonMessage());
+        ObjectNode forceDelete = service.getObjectMapper().createObjectNode().put(JSON.NAME, "ID1")
+                .put(JSON.FORCE_DELETE, ex.getAdditionalData().path(JSON.FORCE_DELETE).asText());
+        validate(service.getType(), service.message(service.getType(), forceDelete, JSON.DELETE, 0), false);
 
         assertNotNull(manager.getBySystemName("ID1"));
         // will throw if prior catch failed

@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?>
+
+<!-- version 1.0, Ronald Kuhn, 2026/11/25 -->
+
+<variables xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
+
+<!-- default -->
+      <variable CV="29" item="Enable RailCom" mask="XXXXVXXX" default="1" exclude="135-VT,171-VT,171-VT_13,928">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Enable RailCom</label>
+        <label xml:lang="de">RailCom</label>
+        <label xml:lang="nl">RailCom inschakelen</label>
+        <label xml:lang="cs">Zpřístupnit RailCom</label>
+        <label xml:lang="pl">Włącz RailCom</label>
+        <label xml:lang="hu">RailCom engedélyezése</label>
+        <label xml:lang="fr">Activer RailCom</label>
+        <label xml:lang="it">Abilitazione RailCom</label>
+        <label xml:lang="es">Activar RailCom</label>
+      </variable>
+      <variable CV="28" item="RailCom Channel 1" mask="XXXXXXXV" default="1" exclude="135-VT,171-VT,171-VT_13">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>RailCom channel 1 (Broadcast)</label>
+        <label xml:lang="de">RailCom Kanal 1 (Broadcast)</label>
+        <label xml:lang="nl">RailCom kanaal 1 (broadcast)</label>
+        <label xml:lang="cs">RailCom kanál 1 (adresa)</label>
+        <label xml:lang="pl">Kanał RailCom 1 (rozgłaszanie)</label>
+        <label xml:lang="hu">RailCom 1. csatorna (sugárzás)</label>
+        <label xml:lang="fr">RailCom canal 1 (broadcast)</label>
+        <label xml:lang="it">RailCom canale 1 (Broadcast)</label>
+        <label xml:lang="es">Canal RailCom 1 (difusión)</label>
+      </variable>
+      <variable CV="28" item="RailCom Channel 2" mask="XXXXXXVX" default="1" exclude="135-VT,171-VT,171-VT_13">
+       <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>RailCom channel 2 (Data)</label>
+        <label xml:lang="de">RailCom Kanal 2 (Daten)</label>
+        <label xml:lang="nl">RailCom kanaal 2 (gegevens)</label>
+        <label xml:lang="cs">RailCom kanál 2 (data)</label>
+        <label xml:lang="pl">Kanał RailCom 2 (dane)</label>
+        <label xml:lang="hu">RailCom 2. csatorna (adat)</label>
+        <label xml:lang="fr">RailCom canal 2 (données)</label>
+        <label xml:lang="it">RailCom canale 2 (Dati)</label>
+        <label xml:lang="es">Canal RailCom 2 (datos)</label>
+      </variable>
+      <variable CV="28" item="RailCom programming address 253" mask="XXXVXXXX" default="0" exclude="135-VT,171-VT,171-VT_13">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Enable programme address 253 (recommendation: off)</label>
+        <label xml:lang="de">Programmieradresse 253 freigeben (Empfehlung: aus)</label>
+        <label xml:lang="nl">Programmeeradres 253 inschakelen (advies: uit)</label>
+        <label xml:lang="cs">Povolit programovací adresu 253 (doporučení: vypnuto)</label>
+        <label xml:lang="pl">Włącz adres programowania 253 (zalecenie: wyłączone)</label>
+        <label xml:lang="hu">253-as programozási cím engedélyezése (ajánlott: kikapcsolva)</label>
+        <label xml:lang="fr">Activer l'adresse de programmation 253 (recommandation : désactivée)</label>
+        <label xml:lang="it">Abilitare l'indirizzo di programmazione 253 (consiglio: disattivato)</label>
+        <label xml:lang="es">Activar la dirección de programación 253 (recomendación: desactivada)</label>
+      </variable>
+
+<!-- for LVT with v1.84 -->
+      <variable CV="29" item="Enable RailCom" mask="XXXXVXXX" default="1" include="171-VT">
+       <qualifier>
+        <variableref>Decoder Version</variableref>
+         <relation>ge</relation>
+          <value>184</value>
+       </qualifier>
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+         <label>Enable RailCom</label>
+         <label xml:lang="de">RailCom</label>
+         <label xml:lang="nl">RailCom inschakelen</label>
+         <label xml:lang="cs">Zpřístupnit RailCom</label>
+         <label xml:lang="pl">Włącz RailCom</label>
+         <label xml:lang="hu">RailCom engedélyezése</label>
+         <label xml:lang="fr">Activer RailCom</label>
+         <label xml:lang="it">Abilitazione RailCom</label>
+         <label xml:lang="es">Activar RailCom</label>
+      </variable>
+      <variable CV="28" item="RailCom Channel 1" mask="XXXXXXXV" default="1" include="171-VT">
+       <qualifier>
+        <variableref>Decoder Version</variableref>
+         <relation>ge</relation>
+          <value>184</value>
+       </qualifier>
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>RailCom channel 1 (Broadcast)</label>
+        <label xml:lang="de">RailCom Kanal 1 (Broadcast)</label>
+        <label xml:lang="nl">RailCom kanaal 1 (broadcast)</label>
+        <label xml:lang="cs">RailCom kanál 1 (adresa)</label>
+        <label xml:lang="pl">Kanał RailCom 1 (rozgłaszanie)</label>
+        <label xml:lang="hu">RailCom 1. csatorna (sugárzás)</label>
+        <label xml:lang="fr">RailCom canal 1 (broadcast)</label>
+        <label xml:lang="it">RailCom canale 1 (Broadcast)</label>
+        <label xml:lang="es">Canal RailCom 1 (difusión)</label>
+      </variable>
+      <variable CV="28" item="RailCom Channel 2" mask="XXXXXXVX" default="1" include="171-VT">
+       <qualifier>
+        <variableref>Decoder Version</variableref>
+         <relation>ge</relation>
+          <value>184</value>
+       </qualifier>
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>RailCom channel 2 (Data)</label>
+        <label xml:lang="de">RailCom Kanal 2 (Daten)</label>
+        <label xml:lang="nl">RailCom kanaal 2 (gegevens)</label>
+        <label xml:lang="cs">RailCom kanál 2 (data)</label>
+        <label xml:lang="pl">Kanał RailCom 2 (dane)</label>
+        <label xml:lang="hu">RailCom 2. csatorna (adat)</label>
+        <label xml:lang="fr">RailCom canal 2 (données)</label>
+        <label xml:lang="it">RailCom canale 2 (Dati)</label>
+        <label xml:lang="es">Canal RailCom 2 (datos)</label>
+      </variable>
+      <variable CV="28" item="RailCom programming address 253" mask="XXXVXXXX" default="0" include="171-VT">
+       <qualifier>
+        <variableref>Decoder Version</variableref>
+         <relation>ge</relation>
+          <value>184</value>
+       </qualifier>
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Enable programme address 253 (recommendation: off)</label>
+        <label xml:lang="de">Programmieradresse 253 freigeben (Empfehlung: aus)</label>
+        <label xml:lang="nl">Programmeeradres 253 inschakelen (advies: uit)</label>
+        <label xml:lang="cs">Povolit programovací adresu 253 (doporučení: vypnuto)</label>
+        <label xml:lang="pl">Włącz adres programowania 253 (zalecenie: wyłączone)</label>
+        <label xml:lang="hu">253-as programozási cím engedélyezése (ajánlott: kikapcsolva)</label>
+        <label xml:lang="fr">Activer l'adresse de programmation 253 (recommandation : désactivée)</label>
+        <label xml:lang="it">Abilitare l'indirizzo di programmazione 253 (consiglio: disattivato)</label>
+        <label xml:lang="es">Activar la dirección de programación 253 (recomendación: desactivada)</label>
+      </variable>
+</variables>

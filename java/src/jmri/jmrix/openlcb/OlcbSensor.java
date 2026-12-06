@@ -186,10 +186,18 @@ public final class OlcbSensor extends AbstractSensor {
      * User request to set the state, which means that we broadcast that to all
      * listeners by putting it out on CBUS. In turn, the code in this class
      * should use setOwnState to handle internal sets and bean notifies.
-     *
+     * <p>
+     * The OpenLCB library's values are set only on the layout thread (Swing
+     * thread), which handles every message for them; a set made on another
+     * thread could be lost, or overtaken by the echo of an earlier one. So a
+     * set from another thread is made on the layout thread, and waits for it.
      */
     @Override
     public void setKnownState(int s) {
+        if (!jmri.util.ThreadingUtil.isLayoutThread()) {
+            jmri.util.ThreadingUtil.runOnLayout(() -> setKnownState(s));
+            return;
+        }
         if (s == Sensor.ACTIVE) {
             sensorListener.setFromOwnerWithForceNotify(true);
             if (addrInactive == null) {

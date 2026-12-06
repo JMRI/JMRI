@@ -1,0 +1,1029 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?>
+
+<!-- version 1.0, Ronald Kuhn, 2026/11/25 -->
+
+<pane xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
+    <name>Function Output</name>
+    <name xml:lang="de">Effekte für Funktions-Ausgänge</name>
+    <name xml:lang="nl">Functie-uitgang</name>
+    <name xml:lang="cs">Funkční výstup</name>
+    <name xml:lang="pl">Wyjście funkcji</name>
+    <name xml:lang="hu">Funkciókimenet</name>
+    <name xml:lang="fr">Sortie de fonction</name>
+    <name xml:lang="es">Salida de función</name>
+    <name xml:lang="it">Funzione Uscita</name>
+
+  <column>
+
+   <row>
+    <column>
+         <grid gridy="NEXT" weightx="1" ipadx="1">
+<!-- Headline -->
+          <griditem gridx="0" gridy="0" gridwidth="1" anchor="CENTER">
+            <label>
+             <text>&lt;html&gt;&lt;h2&gt;&lt;u&gt;Use this sheet to adjust various effects&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="de">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Hier werden verschiedene Effekte eingestellt&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="nl">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Gebruik dit blad om verschillende effecten aan te passen&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="cs">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Tento list použijte k úpravě různých efektů&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="pl">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Użyj tego arkusza, aby dostosować różne efekty&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="hu">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Ezen a lapon különböző effektusok állíthatók be&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="fr">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Utilisez cette feuille pour régler divers effets&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="es">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Utilice esta hoja para ajustar diversos efectos&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="it">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Utilizza questa scheda per regolare i vari effetti&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+             <text xml:lang="ca">&lt;html&gt;&lt;h2&gt;&lt;u&gt;Utilitzeu aquesta fulla per ajustar diversos efectes&lt;/u&gt;&lt;/h2&gt;&lt;/html&gt;</text>
+            </label>
+            <label>
+            <text> </text>
+          </label>
+          </griditem>
+         </grid>
+
+        <group exclude="140-VB_N">
+         <grid gridy="NEXT" weightx="1" ipadx="1">
+<!-- Instructions -->
+          <griditem gridx="0" gridy="0" gridwidth="1" anchor="CENTER">
+           <label><text>&lt;html&gt;The CV33–CV49, CV51–CV55 and CV112–CV248 are used by both power carriages and trailer or supplementary carriages.&lt;br&gt;
+             It is therefore necessary to use CV15 to specify which vehicle is to be programmed.&lt;br&gt;
+             &lt;br&gt;
+             CV15 = 0 -> Select motor carriage&lt;br&gt;
+             CV15 = 1 -> Select trailer carriage&lt;br&gt;
+             CV15 = 2 -> Select supplementary carriage&lt;br&gt;
+             &lt;br&gt;
+             To programme a multi-unit train, the following steps are required:&lt;br&gt;
+             &lt;br&gt;
+             1. Use the automatic detection function to locate the first decoder. This will usually be the motor car.&lt;br&gt;
+             2. Read out this decoder and save the data.&lt;br&gt;
+             3. Now set CV15 to the value of the next vehicle (value 1 = trailer, value 2 = additional carriage)&lt;br&gt;
+             4. Use automatic detection again to locate the decoder of the other vehicle, then read and save its data accordingly.&lt;br&gt;
+             5. Once all programming is complete, reprogram CV15 to the value 0 (selection: motor coach).&lt;br&gt;
+             &lt;br&gt;
+             A separate roster file must be created for each vehicle in a multi-unit train.&lt;/html&gt;</text>
+           <text xml:lang="de">&lt;html&gt;Die CV33-CV49, CV51-CV55, CV112-CV248 werden sowohl vom Trieb- also auch den Bei- bzw. Ergänzungswagen verwendet.&lt;br&gt;
+             Deshalb ist es notwendig mit der CV15 festzulegen, welches Fahrzeug programmiert werden soll.&lt;br&gt;
+             &lt;br&gt;
+             CV15 = 0 -> Auswahl Triebwagen&lt;br&gt;
+             CV15 = 1 -> Auswahl Beiwagen&lt;br&gt;
+             CV15 = 2 -> Auswahl Ergänzungswagen&lt;br&gt;
+             &lt;br&gt;
+             Um einen mehrteiligen Zug zu programmieren sind folgende Schritte notwendig:&lt;br&gt;
+             &lt;br&gt;
+             1. Ersten Decoder über die automatische Erkennung finden lassen. In der Regel wird dies der Triebwagen sein.&lt;br&gt;
+             2. Diesen Decoder auslesen und speichern.&lt;br&gt;
+             3. Hier nun CV15 auf den Wert des nächsten Fahrzeuges programmieren (Wert 1 = Beiwagen, Wert 2 = Ergänzungswagen)&lt;br&gt;
+             4. Erneut über die automatische Erkennung den Decoder des anderen Fahrzeuges finden lassen und entsprechend auslesen und speichern.&lt;br&gt;
+             5. Nach Abschluss aller Programmierungen CV15 wieder auf den Wert 0 (Auswahl Triebwagen) programmieren.&lt;br&gt;
+             &lt;br&gt;
+             Für jedes Fahrzeug eines mehrteiligen Zuges ist eine separate Roster-Datei anzulegen.&lt;/html&gt;</text>
+           <text xml:lang="nl">&lt;html&gt;De CV33-CV49, CV51-CV55 en CV112-CV248 worden gebruikt door zowel motorrijtuigen als aanhangrijtuigen of aanvullende rijtuigen.&lt;br&gt;
+             Daarom is het noodzakelijk om met CV15 aan te geven welk voertuig geprogrammeerd moet worden.&lt;br&gt;
+             &lt;br&gt;
+             CV15 = 0 -> Motorrijtuig selecteren&lt;br&gt;
+             CV15 = 1 -> Aanhangrijtuig selecteren&lt;br&gt;
+             CV15 = 2 -> Aanvullend rijtuig selecteren&lt;br&gt;
+             &lt;br&gt;
+             Voor het programmeren van een meerdelige trein zijn de volgende stappen nodig:&lt;br&gt;
+             &lt;br&gt;
+             1. Gebruik de automatische detectiefunctie om de eerste decoder te vinden. Dit is meestal het motorrijtuig.&lt;br&gt;
+             2. Lees deze decoder uit en sla de gegevens op.&lt;br&gt;
+             3. Stel CV15 vervolgens in op de waarde van het volgende voertuig (waarde 1 = aanhangrijtuig, waarde 2 = aanvullend rijtuig)&lt;br&gt;
+             4. Gebruik opnieuw de automatische detectie om de decoder van het andere voertuig te vinden en lees en sla de gegevens daarvan op.&lt;br&gt;
+             5. Programmeer CV15 na voltooiing van alle programmeringen weer naar de waarde 0 (selectie: motorrijtuig).&lt;br&gt;
+             &lt;br&gt;
+             Voor elk voertuig van een meerdelige trein moet een afzonderlijk rosterbestand worden aangemaakt.&lt;/html&gt;</text>
+           <text xml:lang="cs">&lt;html&gt;CV33-CV49, CV51-CV55 a CV112-CV248 jsou používány jak motorovými vozy, tak přívěsnými nebo doplňkovými vozy.&lt;br&gt;
+             Proto je nutné pomocí CV15 určit, které vozidlo má být naprogramováno.&lt;br&gt;
+             &lt;br&gt;
+             CV15 = 0 -> Vybrat motorový vůz&lt;br&gt;
+             CV15 = 1 -> Vybrat přívěsný vůz&lt;br&gt;
+             CV15 = 2 -> Vybrat doplňkový vůz&lt;br&gt;
+             &lt;br&gt;
+             Pro naprogramování vícedílného vlaku jsou nutné následující kroky:&lt;br&gt;
+             &lt;br&gt;
+             1. Pomocí automatické detekce vyhledejte první dekodér. Obvykle se bude jednat o dekodér motorového vozu.&lt;br&gt;
+             2. Načtěte tento dekodér a data uložte.&lt;br&gt;
+             3. Nyní nastavte CV15 na hodnotu následujícího vozidla (hodnota 1 = přívěsný vůz, hodnota 2 = doplňkový vůz)&lt;br&gt;
+             4. Znovu použijte automatickou detekci k nalezení dekodéru druhého vozidla a poté jeho data načtěte a uložte.&lt;br&gt;
+             5. Po dokončení veškerého programování znovu naprogramujte CV15 na hodnotu 0 (výběr: motorový vůz).&lt;br&gt;
+             &lt;br&gt;
+             Pro každé vozidlo vícedílného vlaku musí být vytvořen samostatný soubor rosteru.&lt;/html&gt;</text>
+           <text xml:lang="pl">&lt;html&gt;CV33-CV49, CV51-CV55 oraz CV112-CV248 są używane zarówno przez wagony silnikowe, jak i wagony doczepne lub dodatkowe.&lt;br&gt;
+             Dlatego konieczne jest użycie CV15 do określenia, który pojazd ma zostać zaprogramowany.&lt;br&gt;
+             &lt;br&gt;
+             CV15 = 0 -> Wybierz wagon silnikowy&lt;br&gt;
+             CV15 = 1 -> Wybierz wagon doczepny&lt;br&gt;
+             CV15 = 2 -> Wybierz wagon dodatkowy&lt;br&gt;
+             &lt;br&gt;
+             Aby zaprogramować pociąg wieloczłonowy, należy wykonać następujące kroki:&lt;br&gt;
+             &lt;br&gt;
+             1. Użyj funkcji automatycznego wykrywania, aby znaleźć pierwszy dekoder. Zwykle będzie to dekoder wagonu silnikowego.&lt;br&gt;
+             2. Odczytaj ten dekoder i zapisz dane.&lt;br&gt;
+             3. Następnie ustaw CV15 na wartość kolejnego pojazdu (wartość 1 = wagon doczepny, wartość 2 = wagon dodatkowy)&lt;br&gt;
+             4. Ponownie użyj automatycznego wykrywania, aby znaleźć dekoder drugiego pojazdu, a następnie odczytaj i zapisz jego dane.&lt;br&gt;
+             5. Po zakończeniu całego programowania ponownie zaprogramuj CV15 na wartość 0 (wybór: wagon silnikowy).&lt;br&gt;
+             &lt;br&gt;
+             Dla każdego pojazdu pociągu wieloczłonowego należy utworzyć osobny plik rosteru.&lt;/html&gt;</text>
+           <text xml:lang="hu">&lt;html&gt;A CV33–CV49, CV51–CV55 és CV112–CV248 értékeket a motorkocsik, valamint a pótkocsik és kiegészítő kocsik egyaránt használják.&lt;br&gt;
+              Ezért a CV15 segítségével meg kell adni, melyik járművet kívánja programozni.&lt;br&gt;
+              &lt;br&gt;
+              CV15 = 0 -> Motorkocsi kiválasztása&lt;br&gt;
+              CV15 = 1 -> Pótkocsi kiválasztása&lt;br&gt;
+              CV15 = 2 -> Kiegészítő kocsi kiválasztása&lt;br&gt;
+              &lt;br&gt;
+              Egy több kocsiból álló szerelvény programozásához a következő lépéseket kell végrehajtani:&lt;br&gt;
+              &lt;br&gt;
+              1. Az automatikus felismerés funkcióval keresse meg az első dekódert. Ez általában a motorkocsi dekódere lesz.&lt;br&gt;
+              2. Olvassa ki ezt a dekódert, majd mentse el az adatokat.&lt;br&gt;
+              3. Állítsa a CV15 értékét a következő járműnek megfelelő értékre (1 = pótkocsi, 2 = kiegészítő kocsi).&lt;br&gt;
+              4. Ismét használja az automatikus felismerést a másik jármű dekóderének megkereséséhez, majd olvassa ki és mentse el annak adatait.&lt;br&gt;
+              5. Az összes programozás befejezése után állítsa vissza a CV15 értékét 0-ra (motorkocsi kiválasztása).&lt;br&gt;
+              &lt;br&gt;
+              A több kocsiból álló szerelvény minden járművéhez külön rosterfájlt kell létrehozni.&lt;/html&gt;</text>
+           <text xml:lang="fr">&lt;html&gt;Les CV33-CV49, CV51-CV55 et CV112-CV248 sont utilisés aussi bien par les motrices que par les remorques ou les voitures supplémentaires.&lt;br&gt;
+             Il est donc nécessaire de définir, à l'aide du paramètre CV15, quel véhicule doit être programmé.&lt;br&gt;
+             &lt;br&gt;
+             CV15 = 0 -> Sélection d’une motrice&lt;br&gt;
+             CV15 = 1 -> Sélection d’une remorque&lt;br&gt;
+             CV15 = 2 -> Sélection d’une remorque supplémentaire&lt;br&gt;
+             &lt;br&gt;
+             Pour programmer un train à plusieurs voitures, les étapes suivantes sont nécessaires :&lt;br&gt;
+             &lt;br&gt;
+             1. Rechercher le premier décodeur via la détection automatique. En règle générale, il s’agira de la motrice.&lt;br&gt;
+             2. Lire ce décodeur et l’enregistrer.&lt;br&gt;
+             3. Programmez ensuite le CV15 sur la valeur du véhicule suivant (valeur 1 = voiture remorquée, valeur 2 = voiture supplémentaire)&lt;br&gt;
+             4. Utilisez à nouveau la détection automatique pour localiser le décodeur de l’autre véhicule, puis lisez-le et enregistrez-le.&lt;br&gt;
+             5. Une fois toutes les programmations terminées, reprogrammez CV15 sur la valeur 0 (sélection d’une motrice).&lt;br&gt;
+             &lt;br&gt;
+             Un fichier de liste distinct doit être créé pour chaque véhicule d’un train à plusieurs éléments.&lt;/html&gt;</text>
+           <text xml:lang="es">&lt;html&gt;Los CV33-CV49, CV51-CV55 y CV112-CV248 son utilizados tanto por los coches motores como por los coches remolque o suplementarios.&lt;br&gt;
+             Por lo tanto, es necesario utilizar el CV15 para especificar qué vehículo se debe programar.&lt;br&gt;
+             &lt;br&gt;
+             CV15 = 0 -> Seleccionar coche motor&lt;br&gt;
+             CV15 = 1 -> Seleccionar coche remolque&lt;br&gt;
+             CV15 = 2 -> Seleccionar coche suplementario&lt;br&gt;
+             &lt;br&gt;
+             Para programar un tren de varias unidades, se requieren los siguientes pasos:&lt;br&gt;
+             &lt;br&gt;
+             1. Utilice la función de detección automática para localizar el primer decodificador. Normalmente será el coche motor.&lt;br&gt;
+             2. Lea este decodificador y guarde los datos.&lt;br&gt;
+             3. Ahora ajuste el CV15 al valor del siguiente vehículo (valor 1 = coche remolque, valor 2 = coche adicional)&lt;br&gt;
+             4. Utilice de nuevo la detección automática para localizar el decodificador del otro vehículo y, a continuación, lea y guarde sus datos.&lt;br&gt;
+             5. Una vez completada toda la programación, vuelva a programar el CV15 con el valor 0 (selección: coche motor).&lt;br&gt;
+             &lt;br&gt;
+             Debe crearse un archivo de inventario independiente para cada vehículo de un tren de varias unidades.&lt;/html&gt;</text>
+           <text xml:lang="it">&lt;html&gt;I CV33-CV49, CV51-CV55 e CV112-CV248 sono utilizzati sia dalle motrici sia dalle carrozze rimorchiate o supplementari.&lt;br&gt;
+             È pertanto necessario utilizzare il CV15 per specificare quale veicolo deve essere programmato.&lt;br&gt;
+             &lt;br&gt;
+             CV15 = 0 -> Seleziona motrice&lt;br&gt;
+             CV15 = 1 -> Seleziona carrozza rimorchiata&lt;br&gt;
+             CV15 = 2 -> Seleziona carrozza supplementare&lt;br&gt;
+             &lt;br&gt;
+             Per programmare un treno composto da più unità, sono necessari i seguenti passaggi:&lt;br&gt;
+             &lt;br&gt;
+             1. Utilizzare la funzione di rilevamento automatico per individuare il primo decoder. Di norma sarà quello della motrice.&lt;br&gt;
+             2. Leggere questo decoder e salvare i dati.&lt;br&gt;
+             3. Impostare quindi il CV15 sul valore del veicolo successivo (valore 1 = carrozza rimorchiata, valore 2 = carrozza aggiuntiva)&lt;br&gt;
+             4. Utilizzare nuovamente il rilevamento automatico per individuare il decoder dell'altro veicolo, quindi leggerlo e salvare i relativi dati.&lt;br&gt;
+             5. Al termine di tutta la programmazione, riprogrammare il CV15 al valore 0 (selezione: motrice).&lt;br&gt;
+             &lt;br&gt;
+             Per ogni veicolo di un treno composto da più unità deve essere creato un file roster separato.&lt;/html&gt;</text>
+            </label>
+          </griditem>
+
+<!-- placeholder -->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="CENTER">
+           <label>
+             <text> </text>
+           </label>
+          </griditem>
+
+<!-- Vehicle selection with placeholder-->
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="CENTER">
+            <display item="Vehicle selection">
+            </display>
+          </griditem>
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="CENTER">
+           <label>
+             <text> </text>
+           </label>
+          </griditem>
+          <griditem gridx="0" gridy="NEXT" gridwidth="1" anchor="CENTER">
+           <label>
+             <text> </text>
+           </label>
+          </griditem>
+
+         </grid>
+        </group>
+    </column>
+   </row>
+
+   <separator/>
+
+   <row>
+
+<!-- left column -->
+    <group exclude="137-K-VM,137-K-VTb">
+    <column>
+      <label>
+       <text> </text>
+      </label>
+       <row>
+        <grid gridx="0" weightx="8" anchor="CENTER">
+         <griditem gridx="0" gridy="0">
+          <label>
+           <text>&lt;html&gt;&lt;h3&gt;Various settings&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="de">&lt;html&gt;&lt;h3&gt;Verschiedene Einstellungen&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="nl">&lt;html&gt;&lt;h3&gt;Diverse instellingen&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="cs">&lt;html&gt;&lt;h3&gt;Různá nastavení&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="pl">&lt;html&gt;&lt;h3&gt;Różne ustawienia&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="hu">&lt;html&gt;&lt;h3&gt;Különféle beállítások&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="fr">&lt;html&gt;&lt;h3&gt;Différents réglages&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="es">&lt;html&gt;&lt;h3&gt;Varios ajustes&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="it">&lt;html&gt;&lt;h3&gt;Varie impostazioni&lt;/h3&gt;&lt;/html&gt;</text>
+          </label>
+          <label>
+           <text> </text>
+          </label>
+         </griditem>
+        </grid>
+       </row>
+      <label>
+       <text> </text>
+      </label>
+       <row>
+        <grid gridx="0" gridy="NEXT" weightx="8" anchor="LINE_END">
+            <griditem insets="2,0,2,0">
+             <display item="Dimmer function key"/>
+            </griditem>
+            <griditem>
+             <display item="Passenger simulation key"/>
+            </griditem>
+            <griditem>
+             <display item="Comfort dimming car 0" format="checkbox"/>
+            </griditem>
+            <griditem>
+             <display item="Comfort dimming car 1" format="checkbox"/>
+            </griditem>
+            <griditem>
+             <display item="Comfort dimming car 2" format="checkbox"/>
+            </griditem>
+            <griditem>
+             <display item="Toilet retrigger"/>
+            </griditem>
+            <griditem>
+             <display item="Toilet retrigger" format="hslider" label=""/>
+            </griditem>
+            <griditem>
+             <display item="Vorraum delay"/>
+            </griditem>
+            <griditem>
+             <display item="Vorraum delay" format="hslider" label=""/>
+            </griditem>
+            <griditem>
+             <display item="Vorraum config bit 0" format="checkbox"/>
+            </griditem>
+            <griditem>
+             <display item="Vorraum config bit 0 b" format="checkbox"/>
+            </griditem>
+            <griditem>
+             <display item="Vorraum config bit 1" format="checkbox"/>
+            </griditem>
+            <griditem>
+             <display item="Vorraum config bit 1 b" format="checkbox"/>
+            </griditem>
+            <griditem>
+             <display item="Vorraum config bit 2" format="checkbox"/>
+            </griditem>
+            <griditem>
+             <display item="Vorraum config bit 3" format="checkbox"/>
+            </griditem>
+            <griditem>
+             <display item="Vorraum config bit 4" format="checkbox"/>
+            </griditem>
+            <griditem>
+             <display item="Vorraum at standstill" format="checkbox"/>
+            </griditem>
+            <griditem>
+             <display item="Vorraum once" format="checkbox"/>
+            </griditem>
+            <griditem>
+             <display item="Load control" format="checkbox"/>
+            </griditem>
+            <griditem>
+             <display item="Dimming analog" format="checkbox"/>
+            </griditem>
+            <griditem>
+             <display item="F15 analog" format="checkbox"/>
+            </griditem>
+            <griditem>
+             <display item="Sound start delay"/>
+            </griditem>
+            <griditem>
+             <display item="Sound start delay" format="hslider" label=""/>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+        </grid>
+    </row>
+    </column>
+
+<!-- placeholder -->
+    <column>
+      <label>
+       <text>      </text>
+      </label>
+    </column>
+    </group>
+
+<!-- middle column -->
+    <column>
+      <label>
+       <text> </text>
+      </label>
+       <row>
+        <grid gridx="0" weightx="8" anchor="CENTER">
+         <griditem gridx="0" gridy="0">
+          <label>
+           <text>&lt;html&gt;&lt;h3&gt;Fluorescent Tube&lt;br&gt;Battery&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="de">&lt;html&gt;&lt;h3&gt;Leuchtstoffröhren-&lt;br&gt;Batterie&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="nl">&lt;html&gt;&lt;h3&gt;Batterij van fluorescentiebuizen&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="cs">&lt;html&gt;&lt;h3&gt;Baterie zářivkových&lt;br&gt;trubic&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="pl">&lt;html&gt;&lt;h3&gt;Bateria świetlówek&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="hu">&lt;html&gt;&lt;h3&gt;Fénycsőakkumulátor&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="fr">&lt;html&gt;&lt;h3&gt;Batterie de tubes&lt;br&gt;fluorescents&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="es">&lt;html&gt;&lt;h3&gt;Batería de tubos&lt;br&gt;fluorescentes&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="it">&lt;html&gt;&lt;h3&gt;Batteria di tubi&lt;br&gt;fluorescenti&lt;/h3&gt;&lt;/html&gt;</text>
+          </label>
+          <label>
+           <text> </text>
+          </label>
+         </griditem>
+        </grid>
+       </row>
+      <label>
+       <text> </text>
+      </label>
+       <row>
+        <grid gridx="0" gridy="NEXT" weightx="8" anchor="CENTER">
+
+            <griditem gridx="0" gridy="0">
+             <label>
+              <text>Output</text>
+              <text xml:lang="de">Ausgang</text>
+              <text xml:lang="fr">Sortie</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="0">
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+
+            <griditem gridx="0" gridy="1">
+             <label>
+              <text>FO1</text>
+              <text xml:lang="de">FA1</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="1">
+             <display item="Fluorescent group output 1" format="checkbox" label=""/>
+            </griditem>
+
+            <griditem gridx="0" gridy="2">
+             <label>
+              <text>FO2</text>
+              <text xml:lang="de">FA2</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="2">
+             <display item="Fluorescent group output 2" format="checkbox" label=""/>
+            </griditem>
+
+            <griditem gridx="0" gridy="3">
+             <label>
+              <text>FO3</text>
+              <text xml:lang="de">FA3</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="3">
+             <display item="Fluorescent group output 3" format="checkbox" label=""/>
+            </griditem>
+
+<!-- FO4 - FO13 -->
+          <group exclude="140-VB_N">
+            <griditem gridx="0" gridy="4">
+             <label>
+              <text>FO4</text>
+              <text xml:lang="de">FA4</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="4">
+             <display item="Fluorescent group output 4" format="checkbox" label=""/>
+            </griditem>
+
+<!-- FO5 - FO11 -->
+          <group exclude="140-VB,140-VM">
+            <griditem gridx="0" gridy="5">
+             <label>
+              <text>FO5</text>
+              <text xml:lang="de">FA5</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="5">
+             <display item="Fluorescent group output 5" format="checkbox" label=""/>
+            </griditem>
+
+            <griditem gridx="0" gridy="6">
+             <label>
+              <text>FO6</text>
+              <text xml:lang="de">FA6</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="6">
+             <display item="Fluorescent group output 6" format="checkbox" label=""/>
+            </griditem>
+
+           <group exclude="18-VMd">
+            <griditem gridx="0" gridy="7">
+             <label>
+              <text>FO7</text>
+              <text xml:lang="de">FA7</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="7">
+             <display item="Fluorescent group output 7" format="checkbox" label=""/>
+            </griditem>
+
+            <griditem gridx="0" gridy="8">
+             <label>
+              <text>FO8</text>
+              <text xml:lang="de">FA8</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="8">
+             <display item="Fluorescent group output 8" format="checkbox" label=""/>
+            </griditem>
+
+           <group exclude="98-VB,98-VM">
+            <griditem gridx="0" gridy="9">
+             <label>
+              <text>FO9</text>
+              <text xml:lang="de">FA9</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="9">
+             <display item="Fluorescent group output 9" format="checkbox" label=""/>
+            </griditem>
+
+           <group exclude="91-ET">
+            <griditem gridx="0" gridy="10">
+             <label>
+              <text>FO10</text>
+              <text xml:lang="de">FA10</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="10">
+             <display item="Fluorescent group output 10" format="checkbox" label=""/>
+            </griditem>
+
+           <group exclude="18-VMe1,18-VMe2,137-K-VTa,98-VS">
+            <griditem gridx="0" gridy="11">
+             <label>
+              <text>FO11</text>
+              <text xml:lang="de">FA11</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="11">
+             <display item="Fluorescent group output 11" format="checkbox" label=""/>
+            </griditem>
+           </group>
+           </group>
+          </group>
+         </group>
+        </group>
+
+<!-- FO12 - FO13 -->
+           <group include="18-VTa,18-VTb,98-VT,135-VT_N,137-K-VTb,137-S-VTb,137-S-VTb_N,171-VB,171-VM,171-VS,171-VT,412,412_H0,412_N,628,670,928">
+            <griditem gridx="0" gridy="12">
+             <label>
+              <text>FO12</text>
+              <text xml:lang="de">FA12</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="12">
+             <display item="Fluorescent group output 12" format="checkbox" label=""/>
+            </griditem>
+
+<!-- FO13 -->
+           <group exclude="98-VT,135-VT_N,137-S-VTb_N,928">
+            <griditem gridx="0" gridy="13">
+             <label>
+              <text>FO13</text>
+              <text xml:lang="de">FA13</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="13">
+             <display item="Fluorescent group output 13" format="checkbox" label=""/>
+            </griditem>
+           </group>
+         </group>
+        </group>
+
+<!-- placeholder -->
+          <group include="18-VTa,18-VTb,137-K-VTa,137-S-VTa,137-S-VTa_N,137-S-VTb,137-S-VTb_N,98-VT">
+
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+
+          </group>
+
+<!-- placeholder -->
+          <group include="140-VB,140-VM">
+
+            <griditem>
+             <label><text> </text></label>
+            </griditem>
+            <griditem>
+             <label><text> </text></label>
+            </griditem>
+            <griditem>
+             <label><text> </text></label>
+            </griditem>
+            <griditem>
+             <label><text> </text></label>
+            </griditem>
+          </group>
+
+<!-- placeholder -->
+          <group include="171-VB,171-VM,171-VS,171-VT">
+           <qualifier>
+            <variableref>Decoder Version</variableref>
+            <relation>ge</relation>
+            <value>184</value>
+           </qualifier>
+
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+
+          </group>
+
+        </grid>
+       </row>
+    </column>
+
+<!-- right column -->
+    <group exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,140-VB_N,171-VB_5,171-VT_13,928">
+<!-- placeholder -->
+    <column>
+      <label>
+       <text>       </text>
+      </label>
+    </column>
+
+    <column>
+      <label>
+       <text> </text>
+      </label>
+       <row>
+        <grid gridx="0" weightx="8" anchor="CENTER">
+         <griditem gridx="0" gridy="0">
+          <label>
+           <text>&lt;html&gt;&lt;h3&gt;Reversing,&lt;br&gt;dimmer&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="de">&lt;html&gt;&lt;h3&gt;Rückwärtsfahrt,&lt;br&gt;Dimmer&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="nl">&lt;html&gt;&lt;h3&gt;Achteruit rijden,&lt;br&gt;dimmer&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="cs">&lt;html&gt;&lt;h3&gt;Jízda vzad,&lt;br&gt;stmívač&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="pl">&lt;html&gt;&lt;h3&gt;Jazda do tyłu,&lt;br&gt;ściemniacz&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="hu">&lt;html&gt;&lt;h3&gt;Hátramenet,&lt;br&gt;fényerő-szabályozó&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="fr">&lt;html&gt;&lt;h3&gt;Marche arrière,&lt;br&gt;variateur de lumière&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="es">&lt;html&gt;&lt;h3&gt;Marcha atrás,&lt;br&gt;regulador de intensidad&lt;/h3&gt;&lt;/html&gt;</text>
+           <text xml:lang="it">&lt;html&gt;&lt;h3&gt;Marcia indietro,&lt;br&gt;dimmer&lt;/h3&gt;&lt;/html&gt;</text>
+          </label>
+          <label>
+           <text> </text>
+          </label>
+         </griditem>
+        </grid>
+       </row>
+      <label>
+       <text> </text>
+      </label>
+       <row>
+        <grid gridx="0" gridy="NEXT" weightx="8" anchor="CENTER">
+
+            <griditem gridx="0" gridy="0">
+             <label>
+              <text>Output</text>
+              <text xml:lang="de">Ausgang</text>
+              <text xml:lang="fr">Sortie</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="0">
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+
+            <griditem gridx="0" gridy="1">
+             <label>
+              <text>FO1</text>
+              <text xml:lang="de">FA1</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="1">
+             <display item="rev dimmer output 1" format="checkbox" label=""/>
+            </griditem>
+
+            <griditem gridx="0" gridy="2">
+             <label>
+              <text>FO2</text>
+              <text xml:lang="de">FA2</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="2">
+             <display item="rev dimmer output 2" format="checkbox" label=""/>
+            </griditem>
+
+            <griditem gridx="0" gridy="3">
+             <label>
+              <text>FO3</text>
+              <text xml:lang="de">FA3</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="3">
+             <display item="rev dimmer output 3" format="checkbox" label=""/>
+            </griditem>
+
+            <griditem gridx="0" gridy="4">
+             <label>
+              <text>FO4</text>
+              <text xml:lang="de">FA4</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="4">
+             <display item="rev dimmer output 4" format="checkbox" label=""/>
+            </griditem>
+
+<!-- FO5 - FO11 -->
+         <group exclude="140-VB,140-VM">
+            <griditem gridx="0" gridy="5">
+             <label>
+              <text>FO5</text>
+              <text xml:lang="de">FA5</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="5">
+             <display item="rev dimmer output 5" format="checkbox" label=""/>
+            </griditem>
+
+            <griditem gridx="0" gridy="6">
+             <label>
+              <text>FO6</text>
+              <text xml:lang="de">FA6</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="6">
+             <display item="rev dimmer output 6" format="checkbox" label=""/>
+            </griditem>
+
+          <group exclude="18-VMd">
+            <griditem gridx="0" gridy="7">
+             <label>
+              <text>FO7</text>
+              <text xml:lang="de">FA7</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="7">
+             <display item="rev dimmer output 7" format="checkbox" label=""/>
+            </griditem>
+
+            <griditem gridx="0" gridy="8">
+             <label>
+              <text>FO8</text>
+              <text xml:lang="de">FA8</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="8">
+             <display item="rev dimmer output 8" format="checkbox" label=""/>
+            </griditem>
+
+           <group exclude="98-VB,98-VM">
+            <griditem gridx="0" gridy="9">
+             <label>
+              <text>FO9</text>
+              <text xml:lang="de">FA9</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="9">
+             <display item="rev dimmer output 9" format="checkbox" label=""/>
+            </griditem>
+
+           <group exclude="91-ET">
+            <griditem gridx="0" gridy="10">
+             <label>
+              <text>FO10</text>
+              <text xml:lang="de">FA10</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="10">
+             <display item="rev dimmer output 10" format="checkbox" label=""/>
+            </griditem>
+
+           <group exclude="137-K-VTa,98-VS">
+            <griditem gridx="0" gridy="11">
+             <label>
+              <text>FO11</text>
+              <text xml:lang="de">FA11</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="11">
+             <display item="rev dimmer output 11" format="checkbox" label=""/>
+            </griditem>
+           </group>
+          </group>
+         </group>
+        </group>
+       </group>
+
+<!-- FO12 - FO13 -->
+           <group include="98-VT,135-VT_N,137-S-VTb,137-S-VTb_N,171-VB,171-VM,171-VS,171-VT,412,412_H0,412_N,628,670,928">
+            <griditem gridx="0" gridy="12">
+             <label>
+              <text>FO12</text>
+              <text xml:lang="de">FA12</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="12">
+             <display item="rev dimmer output 12" format="checkbox" label=""/>
+            </griditem>
+
+<!-- FO13 -->
+           <group exclude="98-VT,135-VT_N,137-S-VTb_N,928">
+            <griditem gridx="0" gridy="13">
+             <label>
+              <text>FO13</text>
+              <text xml:lang="de">FA13</text>
+             </label>
+            </griditem>
+            <griditem gridx="1" gridy="13">
+             <display item="rev dimmer output 13" format="checkbox" label=""/>
+            </griditem>
+           </group>
+          </group>
+
+<!-- placeholder -->
+          <group include="98-VT,137-K-VTa,137-S-VTa,137-S-VTa_N,137-S-VTb,137-S-VTb_N">
+
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+
+          </group>
+
+<!-- placeholder -->
+          <group include="140-VB,140-VM">
+
+            <griditem>
+             <label><text> </text></label>
+            </griditem>
+            <griditem>
+             <label><text> </text></label>
+            </griditem>
+            <griditem>
+             <label><text> </text></label>
+            </griditem>
+            <griditem>
+             <label><text> </text></label>
+            </griditem>
+          </group>
+
+<!-- placeholder -->
+          <group include="171-VB,171-VM,171-VS,171-VT">
+           <qualifier>
+            <variableref>Decoder Version</variableref>
+            <relation>ge</relation>
+            <value>184</value>
+           </qualifier>
+
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+            <griditem>
+             <label>
+              <text> </text>
+             </label>
+            </griditem>
+
+          </group>
+
+        </grid>
+       </row>
+    </column>
+    </group>
+   </row>
+
+<!-- Blank line -->
+   <row>
+    <label><text> </text></label>
+   </row>
+
+  </column>
+</pane>

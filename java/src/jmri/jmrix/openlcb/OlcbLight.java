@@ -124,9 +124,18 @@ public final class OlcbLight extends AbstractLight {
      * change to newState.
      * @param oldState old state
      * @param newState new state
+     * <p>
+     * The OpenLCB library's values are set only on the layout thread (Swing
+     * thread), which handles every message for them; a set made on another
+     * thread could be lost, or overtaken by the echo of an earlier one. So a
+     * set from another thread is made on the layout thread, and waits for it.
      */
     @Override
     protected void doNewState(int oldState, int newState) {
+        if (!jmri.util.ThreadingUtil.isLayoutThread()) {
+            jmri.util.ThreadingUtil.runOnLayout(() -> doNewState(oldState, newState));
+            return;
+        }
         switch (newState) {
             case Light.ON:
                 lightListener.setFromOwnerWithForceNotify(true);

@@ -1,5 +1,7 @@
 # Listen to all sensors, printing a line when they change state.
 #
+# Since JMRI 5.19.2 the Sensor Table's Tools > Sensor Activity window does this without a script.
+#
 # Optionally, this can also speak the information through
 # your computer's speakers if you have the "speak" command 
 # installed.

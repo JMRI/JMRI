@@ -98,6 +98,35 @@ public class DeviceServerTest {
         }
     }
 
+    /**
+     * A device closed before its thread starts (the server stopping as it
+     * connects) ends after one failed read, not after 25 failures over five
+     * seconds.
+     *
+     * @throws java.io.IOException if the sockets can't be opened
+     */
+    @Test
+    @Timeout(value = 60, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    public void testClosedBeforeRunEndsAtOnce() throws java.io.IOException {
+        FacelessServer f = new FacelessServer(){
+           @Override
+           public void listen(){
+           }
+        };
+        InetAddress loopback = InetAddress.getLoopbackAddress();
+        try (ServerSocket listener = new ServerSocket(0, 1, loopback);
+                Socket device = new Socket()) {
+            device.connect(new InetSocketAddress(loopback, listener.getLocalPort()));
+            try (Socket socket = listener.accept()) {
+                DeviceServer server = new DeviceServer(socket, f);
+                server.closeSocket();
+
+                server.run();
+                JUnitAppender.assertWarnMessageStartsWith("readLine from device");
+            }
+        }
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

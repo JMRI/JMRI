@@ -1,6 +1,7 @@
 package jmri.jmrit.display.layoutEditor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -11,8 +12,14 @@ import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 import javax.swing.JComponent;
 import javax.swing.RepaintManager;
@@ -35,8 +42,9 @@ import org.junit.jupiter.api.*;
 
 /**
  * Check that redrawing only the part of a Layout Editor panel drawn in a
- * layout block's colours, after that block changes, gives exactly the picture
- * that redrawing the whole panel gives.
+ * layout block's colours, after that block changes, or only the part showing
+ * a track, after its turnout moves, gives exactly the picture that redrawing
+ * the whole panel gives.
  *
  * @author Keith Bruce Copyright (C) 2026
  */
@@ -142,6 +150,235 @@ public class LayoutEditorBlockRepaintTest {
             ThreadingUtil.runOnGUI(() -> RepaintManager.setCurrentManager(original));
         }
         new EditorFrameOperator(le.getName()).closeFrameWithConfirmations();
+    }
+
+    /**
+     * For every turnout used by a turnout, crossover, slip or turntable on
+     * every panel of the same file, in operating mode and at two zooms: draw
+     * the panel, move the turnout, redraw only the areas of the tracks whose
+     * turnouts changed over the old picture, and compare with the whole panel
+     * redrawn. Turnout control circles are shown, filled, as large as the
+     * panels allow, so that a circle reaches furthest outside its track.
+     *
+     * @throws JmriException if the layout file can't be loaded
+     */
+    @Test
+    @DisabledIfHeadless
+    public void testRedrawingATracksAreaMatchesRedrawingTheWholePanel() throws JmriException {
+        assertTrue(cm.load(new File("java/test/jmri/jmrit/display/layoutEditor/load/GeoPanelsAnon.xml")));
+        stopWhatChangesByItself();
+        Set<LayoutEditor> panels = InstanceManager.getDefault(EditorManager.class).getAll(LayoutEditor.class);
+        for (LayoutEditor le : panels) {
+            setTurntableBridges(le);
+        }
+        int checks = 0;
+        int changedPicture = 0;
+        for (LayoutEditor le : panels) {
+            ThreadingUtil.runOnGUI(() -> {
+                le.setAllEditable(false);
+                le.setTurnoutCircles(true);
+                le.setTurnoutFillControlCircles(true);
+                le.setTurnoutCircleSize(10);
+            });
+            for (Turnout t : turnoutsOn(le)) {
+                // most of the file's turnouts move only when a sensor says so
+                ThreadingUtil.runOnGUI(() -> t.setFeedbackMode(Turnout.DIRECT));
+                for (double zoom : new double[]{0.6, 1.3}) {
+                    if (checkTurnout(le, t, zoom)) {
+                        changedPicture++;
+                    }
+                    checks++;
+                }
+            }
+        }
+        assertTrue(checks > 40, "checks made: " + checks);
+        assertTrue(changedPicture > checks / 2, "checks where the turnout's move showed: " + changedPicture + " of " + checks);
+
+        for (LayoutEditor le : panels) {
+            new EditorFrameOperator(le.getName()).closeFrameWithConfirmations();
+        }
+    }
+
+    /**
+     * In operating mode a turnout that moves asks Swing to redraw only the
+     * area of its track on the panel; in edit mode, the whole panel.
+     *
+     * @throws JmriException if the layout file can't be loaded
+     */
+    @Test
+    @DisabledIfHeadless
+    public void testATurnoutMoveRedrawsOnlyItsTracksArea() throws JmriException {
+        assertTrue(cm.load(new File("java/test/jmri/jmrit/display/layoutEditor/load/GeoPanelsAnon.xml")));
+        stopWhatChangesByItself();
+        LayoutEditor le = InstanceManager.getDefault(EditorManager.class).getAll(LayoutEditor.class).first();
+        LayoutTurnout lt = le.getLayoutTurnoutAndSlipViews().stream()
+                .map(LayoutTurnoutView::getLayoutTurnout)
+                .filter(t -> (t.getTurnout() != null) && (t.getSecondTurnout() == null) && !(t instanceof LayoutSlip))
+                .findFirst().orElseThrow();
+        Turnout t = lt.getTurnout();
+        JComponent targetPanel = le.getTargetPanel();
+        assertNotNull(targetPanel);
+
+        RecordingRepaintManager recorder = new RecordingRepaintManager(targetPanel);
+        RepaintManager original = RepaintManager.currentManager(targetPanel);
+        try {
+            ThreadingUtil.runOnGUI(() -> {
+                le.setAllEditable(false);
+                RepaintManager.setCurrentManager(recorder);
+            });
+            Rectangle expected = ThreadingUtil.runOnGUIwithReturn(() -> le.getLayoutTrackRepaintArea(lt));
+            assertNotNull(expected);
+
+            ThreadingUtil.runOnGUI(() -> recorder.record(() -> t.setCommandedState(Turnout.THROWN)));
+            assertFalse(recorder.regions().isEmpty(), "operating mode: the move is redrawn");
+            assertEquals(Set.of(expected), Set.copyOf(recorder.regions()), "operating mode: only the track's area");
+            assertTrue(expected.width < targetPanel.getWidth() || expected.height < targetPanel.getHeight(),
+                    "the track's area is less than the whole panel");
+
+            ThreadingUtil.runOnGUI(() -> le.setAllEditable(true));
+            ThreadingUtil.runOnGUI(() -> recorder.record(() -> t.setCommandedState(Turnout.CLOSED)));
+            assertEquals(Set.of(new Rectangle(0, 0, targetPanel.getWidth(), targetPanel.getHeight())),
+                    Set.copyOf(recorder.regions()), "edit mode: the whole panel");
+        } finally {
+            ThreadingUtil.runOnGUI(() -> RepaintManager.setCurrentManager(original));
+        }
+        new EditorFrameOperator(le.getName()).closeFrameWithConfirmations();
+    }
+
+    /**
+     * In operating mode, a traverser whose slot turnout moves asks Swing to
+     * redraw only the traverser's area.
+     */
+    @Test
+    @DisabledIfHeadless
+    public void testATraverserTurnoutMoveRedrawsOnlyItsArea() {
+        LayoutEditor le = ThreadingUtil.runOnGUIwithReturn(() -> new LayoutEditor("Traverser Repaint Test"));
+        try {
+            ThreadingUtil.runOnGUI(() -> {
+                le.setSize(800, 600);
+                le.addTraverser(new java.awt.geom.Point2D.Double(400, 300));
+                le.setAllEditable(false);
+            });
+            LayoutTraverser traverser = (LayoutTraverser) le.getLayoutTracksOfClass(LayoutTraverser.class).findFirst().orElseThrow();
+            Turnout t = InstanceManager.getDefault(TurnoutManager.class).provideTurnout("IT1");
+            traverser.getSlotList().get(0).setTurnout("IT1", Turnout.THROWN);
+            JComponent targetPanel = le.getTargetPanel();
+            assertNotNull(targetPanel);
+
+            RecordingRepaintManager recorder = new RecordingRepaintManager(targetPanel);
+            RepaintManager original = RepaintManager.currentManager(targetPanel);
+            try {
+                ThreadingUtil.runOnGUI(() -> RepaintManager.setCurrentManager(recorder));
+                Rectangle expected = ThreadingUtil.runOnGUIwithReturn(() -> le.getLayoutTrackRepaintArea(traverser));
+                assertNotNull(expected);
+
+                ThreadingUtil.runOnGUI(() -> recorder.record(() -> t.setCommandedState(Turnout.THROWN)));
+                assertFalse(recorder.regions().isEmpty(), "the move is redrawn");
+                assertEquals(Set.of(expected), Set.copyOf(recorder.regions()), "only the traverser's area");
+            } finally {
+                ThreadingUtil.runOnGUI(() -> RepaintManager.setCurrentManager(original));
+            }
+        } finally {
+            le.setDirty(false);
+            JUnitUtil.dispose(le);
+        }
+    }
+
+    /**
+     * Check moving one turnout at one zoom: to thrown if it isn't, otherwise
+     * to closed.
+     *
+     * @return true if moving the turnout changed the picture
+     */
+    private boolean checkTurnout(LayoutEditor le, Turnout t, double zoom) {
+        ThreadingUtil.runOnGUI(() -> le.setZoom(zoom));
+        JUnitUtil.waitFor(() -> ThreadingUtil.runOnGUIwithReturn(() -> isZoomedTo(le, zoom)), "zoomed to " + zoom);
+
+        BufferedImage before = draw(le, null, null);
+        Map<Turnout, Integer> states = turnoutStates();
+        int to = (t.getKnownState() == Turnout.THROWN) ? Turnout.CLOSED : Turnout.THROWN;
+        ThreadingUtil.runOnGUI(() -> t.setCommandedState(to));
+        JUnitUtil.waitFor(() -> t.getKnownState() == to, "turnout " + t.getDisplayName() + " moved");
+
+        // every track whose turnout moved, this one or one moved with it
+        Map<Turnout, Integer> now = turnoutStates();
+        Set<Turnout> moved = new HashSet<>();
+        states.forEach((turnout, state) -> {
+            if (!state.equals(now.get(turnout))) {
+                moved.add(turnout);
+            }
+        });
+        Rectangle area = ThreadingUtil.runOnGUIwithReturn(() -> {
+            Rectangle a = null;
+            for (Map.Entry<LayoutTrack, Set<Turnout>> e : tracksWithTurnouts(le).entrySet()) {
+                if (!Collections.disjoint(e.getValue(), moved)) {
+                    Rectangle r = le.getLayoutTrackRepaintArea(e.getKey());
+                    assertNotNull(r, "area of " + e.getKey().getName());
+                    if (a == null) {
+                        a = r;
+                    } else {
+                        a.add(r);
+                    }
+                }
+            }
+            return a;
+        });
+        BufferedImage whole = draw(le, null, null);
+        BufferedImage part = (area == null) ? before : draw(le, area, before);
+
+        String what = "panel '" + le.getLayoutName() + "' turnout '" + t.getDisplayName() + "' zoom " + zoom;
+        assertNothingChangedOutside(area, before, whole, what + ": the move");
+        assertNothingChangedOutside(area, before, part, what + ": redrawing the area");
+        assertSameInside(area, whole, part, what);
+        return !samePicture(before, whole);
+    }
+
+    private static Map<Turnout, Integer> turnoutStates() {
+        Map<Turnout, Integer> states = new HashMap<>();
+        for (Turnout t : InstanceManager.getDefault(TurnoutManager.class).getNamedBeanSet()) {
+            states.put(t, t.getKnownState());
+        }
+        return states;
+    }
+
+    /**
+     * The tracks on a panel that a turnout moves, with their turnouts: turnouts,
+     * crossovers and slips, and turntables.
+     */
+    private static Map<LayoutTrack, Set<Turnout>> tracksWithTurnouts(LayoutEditor le) {
+        Map<LayoutTrack, Set<Turnout>> tracks = new LinkedHashMap<>();
+        for (LayoutTurnoutView view : le.getLayoutTurnoutAndSlipViews()) {
+            LayoutTurnout lt = view.getLayoutTurnout();
+            Set<Turnout> turnouts = new HashSet<>();
+            turnouts.add(lt.getTurnout());
+            turnouts.add(lt.getSecondTurnout());
+            if (lt instanceof LayoutSlip) {
+                turnouts.add(((LayoutSlip) lt).getTurnoutB());
+            }
+            turnouts.remove(null);
+            if (!turnouts.isEmpty()) {
+                tracks.put(lt, turnouts);
+            }
+        }
+        for (LayoutTurntableView view : le.getLayoutTurntableViews()) {
+            LayoutTurntable tt = view.getTurntable();
+            Set<Turnout> turnouts = new HashSet<>();
+            for (LayoutTurntable.RayTrack ray : tt.getRayTrackList()) {
+                turnouts.add(ray.getTurnout());
+            }
+            turnouts.remove(null);
+            if (!turnouts.isEmpty()) {
+                tracks.put(tt, turnouts);
+            }
+        }
+        return tracks;
+    }
+
+    /** The turnouts that move tracks on a panel, in a fixed order. */
+    private static List<Turnout> turnoutsOn(LayoutEditor le) {
+        Set<Turnout> turnouts = new TreeSet<>();
+        ThreadingUtil.runOnGUI(() -> tracksWithTurnouts(le).values().forEach(turnouts::addAll));
+        return new ArrayList<>(turnouts);
     }
 
     /**

@@ -1,0 +1,602 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?>
+
+<!-- version 1.0, Ronald Kuhn, 2026/11/25 -->
+
+<pane exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,137-S-VTb,137-S-VTb_N,928" xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
+  <name>Parking</name>
+  <name xml:lang="de">Abstellen</name>
+  <name xml:lang="nl">Parkeren</name>
+  <name xml:lang="cs">Odstavení</name>
+  <name xml:lang="pl">Postój</name>
+  <name xml:lang="hu">Parkolás</name>
+  <name xml:lang="fr">Stationnement</name>
+  <name xml:lang="es">Estacionamiento</name>
+  <name xml:lang="it">Sosta</name>
+
+ <group exclude="98-VB,98-VM,98-VS">
+
+  <column>
+    <label>
+      <text> </text>
+    </label>
+    <label>
+      <text> </text>
+    </label>
+    <label>
+      <text>&lt;html&gt;&lt;h3&gt;Configure output behavior when&lt;br&gt;the locomotive is parked.&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="de">&lt;html&gt;&lt;h3&gt;Einstellungen für das Verhalten&lt;br&gt;der Ausgänge beim Abstellen.&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="nl">&lt;html&gt;&lt;h3&gt;Configureer het gedrag van de uitgangen&lt;br&gt;wanneer de locomotief geparkeerd staat.&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="cs">&lt;html&gt;&lt;h3&gt;Nastavte chování výstupů&lt;br&gt;při odstavení lokomotivy.&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="pl">&lt;html&gt;&lt;h3&gt;Skonfiguruj zachowanie wyjść, gdy&lt;br&gt;lokomotywa jest odstawiona.&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="hu">&lt;html&gt;&lt;h3&gt;A mozdony leállított állapotában érvényes&lt;br&gt;kimeneti viselkedés beállítása.&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="fr">&lt;html&gt;&lt;h3&gt;Configurer le comportement des sorties&lt;br&gt;lorsque la locomotive est stationnée.&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="es">&lt;html&gt;&lt;h3&gt;Configure el comportamiento de las salidas&lt;br&gt;cuando la locomotora está estacionada.&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="it">&lt;html&gt;&lt;h3&gt;Configura il comportamento delle uscite&lt;br&gt;quando la locomotiva è in sosta.&lt;/h3&gt;&lt;/html&gt;</text>
+    </label>
+
+    <separator/>
+
+    <grid>
+
+      <!-- Header -->
+      <griditem gridx="0" gridy="0">
+        <label>
+          <text>Output</text>
+          <text xml:lang="de">Ausgang</text>
+          <text xml:lang="nl">Uitgang</text>
+          <text xml:lang="cs">Výstup</text>
+          <text xml:lang="pl">Wyjście</text>
+          <text xml:lang="hu">Kimenet</text>
+          <text xml:lang="fr">Sortie</text>
+          <text xml:lang="es">Salida</text>
+          <text xml:lang="it">Uscita</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="0">
+        <label>
+          <text>    </text>
+        </label>
+      </griditem>
+      <griditem gridx="2" gridy="0">
+        <label>
+          <text>&lt;html&gt;Simulate switch-off</text>
+          <text xml:lang="de">&lt;html&gt;Abschalten simulieren</text>
+          <text xml:lang="nl">&lt;html&gt;Uitschakelen simuleren</text>
+          <text xml:lang="cs">&lt;html&gt;Simulovat vypnutí</text>
+          <text xml:lang="pl">&lt;html&gt;Symuluj wyłączenie</text>
+          <text xml:lang="hu">&lt;html&gt;Kikapcsolás szimulálása</text>
+          <text xml:lang="fr">&lt;html&gt;Simuler l'extinction</text>
+          <text xml:lang="es">&lt;html&gt;Simular apagado</text>
+          <text xml:lang="it">&lt;html&gt;Simula lo spegnimento</text>
+        </label>
+      </griditem>
+      <griditem gridx="3" gridy="0">
+        <label>
+          <text>    </text>
+        </label>
+      </griditem>
+      <griditem gridx="4" gridy="0">
+        <label>
+          <text>Switch off</text>
+          <text xml:lang="de">Abschalten</text>
+          <text xml:lang="nl">Uitschakelen</text>
+          <text xml:lang="cs">Vypnout</text>
+          <text xml:lang="pl">Wyłącz</text>
+          <text xml:lang="hu">Kikapcsolás</text>
+          <text xml:lang="fr">Éteindre</text>
+          <text xml:lang="es">Apagar</text>
+          <text xml:lang="it">Spegni</text>
+        </label>
+      </griditem>
+
+
+      <!-- Output 1 -->
+      <griditem gridx="0" gridy="1">
+        <label>
+          <text>FO1</text>
+          <text xml:lang="de">FA1</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="1">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="2" gridy="1">
+        <display item="park dim output 1" format="checkbox" label=""/>
+      </griditem>
+      <griditem gridx="3" gridy="1">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="4" gridy="1">
+        <display item="park off output 1" format="checkbox" label=""/>
+      </griditem>
+
+
+      <!-- Output 2 -->
+      <griditem gridx="0" gridy="2">
+        <label>
+          <text>FO2</text>
+          <text xml:lang="de">FA2</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="2">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="2" gridy="2">
+        <display item="park dim output 2" format="checkbox" label=""/>
+      </griditem>
+      <griditem gridx="3" gridy="2">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="4" gridy="2">
+        <display item="park off output 2" format="checkbox" label=""/>
+      </griditem>
+
+
+      <!-- Output 3 -->
+      <griditem gridx="0" gridy="3">
+        <label>
+          <text>FO3</text>
+          <text xml:lang="de">FA3</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="3">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="2" gridy="3">
+        <display item="park dim output 3" format="checkbox" label=""/>
+      </griditem>
+      <griditem gridx="3" gridy="3">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="4" gridy="3">
+        <display item="park off output 3" format="checkbox" label=""/>
+      </griditem>
+
+
+      <!-- Output 4 -->
+      <griditem gridx="0" gridy="4">
+        <label>
+          <text>FO4</text>
+          <text xml:lang="de">FA4</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="4">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="2" gridy="4">
+        <display item="park dim output 4" format="checkbox" label=""/>
+      </griditem>
+      <griditem gridx="3" gridy="4">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="4" gridy="4">
+        <display item="park off output 4" format="checkbox" label=""/>
+      </griditem>
+
+      <!-- Output 5 - 11 -->
+    <group exclude="140-VB,140-VM">
+      <griditem gridx="0" gridy="5">
+        <label>
+          <text>FO5</text>
+          <text xml:lang="de">FA5</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="5">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="2" gridy="5">
+        <display item="park dim output 5" format="checkbox" label=""/>
+      </griditem>
+      <griditem gridx="3" gridy="5">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="4" gridy="5">
+        <display item="park off output 5" format="checkbox" label=""/>
+      </griditem>
+
+
+      <!-- Output 6 -->
+      <griditem gridx="0" gridy="6">
+        <label>
+          <text>FO6</text>
+          <text xml:lang="de">FA6</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="6">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="2" gridy="6">
+        <display item="park dim output 6" format="checkbox" label=""/>
+      </griditem>
+      <griditem gridx="3" gridy="6">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="4" gridy="6">
+        <display item="park off output 6" format="checkbox" label=""/>
+      </griditem>
+
+
+    <group exclude="18-VMd">
+      <!-- Output 7 -->
+      <griditem gridx="0" gridy="7">
+        <label>
+          <text>FO7</text>
+          <text xml:lang="de">FA7</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="7">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="2" gridy="7">
+        <display item="park dim output 7" format="checkbox" label=""/>
+      </griditem>
+      <griditem gridx="3" gridy="7">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="4" gridy="7">
+        <display item="park off output 7" format="checkbox" label=""/>
+      </griditem>
+
+
+      <!-- Output 8 -->
+      <griditem gridx="0" gridy="8">
+        <label>
+          <text>FO8</text>
+          <text xml:lang="de">FA8</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="8">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="2" gridy="8">
+        <display item="park dim output 8" format="checkbox" label=""/>
+      </griditem>
+      <griditem gridx="3" gridy="8">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="4" gridy="8">
+        <display item="park off output 8" format="checkbox" label=""/>
+      </griditem>
+
+
+      <!-- Output 9 -->
+      <griditem gridx="0" gridy="9">
+        <label>
+          <text>FO9</text>
+          <text xml:lang="de">FA9</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="9">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="2" gridy="9">
+        <display item="park dim output 9" format="checkbox" label=""/>
+      </griditem>
+      <griditem gridx="3" gridy="9">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="4" gridy="9">
+        <display item="park off output 9" format="checkbox" label=""/>
+      </griditem>
+
+
+    <group exclude="91-ET">
+      <!-- Output 10 -->
+      <griditem gridx="0" gridy="10">
+        <label>
+          <text>FO10</text>
+          <text xml:lang="de">FA10</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="10">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="2" gridy="10">
+        <display item="park dim output 10" format="checkbox" label=""/>
+      </griditem>
+      <griditem gridx="3" gridy="10">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="4" gridy="10">
+        <display item="park off output 10" format="checkbox" label=""/>
+      </griditem>
+
+
+      <!-- Output 11 -->
+     <group exclude="137-K-VTa">
+      <griditem gridx="0" gridy="11">
+        <label>
+          <text>FO11</text>
+          <text xml:lang="de">FA11</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="11">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="2" gridy="11">
+        <display item="park dim output 11" format="checkbox" label=""/>
+      </griditem>
+      <griditem gridx="3" gridy="11">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="4" gridy="11">
+        <display item="park off output 11" format="checkbox" label=""/>
+      </griditem>
+     </group>
+    </group>
+
+
+      <!-- Output 12 - 13 -->
+     <group include="98-VT,135-VT_N,137-S-VTb,137-S-VTb_N,171-VB,171-VM,171-VS,171-VT,412,412_H0,412_N,628,670,928">
+      <griditem gridx="0" gridy="12">
+        <label>
+          <text>FO12</text>
+          <text xml:lang="de">FA12</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="12">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="2" gridy="12">
+        <display item="park dim output 12" format="checkbox" label=""/>
+      </griditem>
+      <griditem gridx="3" gridy="12">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="4" gridy="12">
+        <display item="park off output 12" format="checkbox" label=""/>
+      </griditem>
+
+
+      <!-- Output 13 -->
+     <group exclude="98-VT,135-VT_N,928">
+      <griditem gridx="0" gridy="13">
+        <label>
+          <text>FO13</text>
+          <text xml:lang="de">FA13</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="13">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="2" gridy="13">
+        <display item="park dim output 13" format="checkbox" label=""/>
+      </griditem>
+      <griditem gridx="3" gridy="13">
+        <label><text> </text></label>
+      </griditem>
+      <griditem gridx="4" gridy="13">
+        <display item="park off output 13" format="checkbox" label=""/>
+      </griditem>
+     </group>
+    </group>
+   </group>
+  </group>
+
+    </grid>
+
+  </column>
+
+ </group>
+
+ <group exclude="171-VB_5,171-VT_13">
+
+  <column>
+    <label>
+      <text> </text>
+    </label>
+    <label>
+      <text> </text>
+    </label>
+    <label>
+      <text>&lt;html&gt;&lt;h3&gt;Outputs that simulate the turning off&lt;br&gt;of multiple lamps when “Dimmer” is active&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="de">&lt;html&gt;&lt;h3&gt;Ausgänge die bei aktivem „Dimmer“ das&lt;br&gt;Abschalten mehrerer Lampen simulieren&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="nl">&lt;html&gt;&lt;h3&gt;Uitgangen die het uitschakelen van meerdere lampen&lt;br&gt;simuleren wanneer de «dimmer» actief is&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="cs">&lt;html&gt;&lt;h3&gt;Výstupy simulující vypnutí více světel,&lt;br&gt;když je aktivní „stmívač“&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="pl">&lt;html&gt;&lt;h3&gt;Wyjścia symulujące wyłączenie wielu lamp,&lt;br&gt;gdy aktywny jest „ściemniacz”&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="hu">&lt;html&gt;&lt;h3&gt;A „Dimmer” funkció aktív állapotában több lámpa&lt;br&gt;kikapcsolását szimuláló kimenetek&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="fr">&lt;html&gt;&lt;h3&gt;Sorties qui simulent l'extinction de plusieurs lampes&lt;br&gt;lorsque le « variateur » est actif&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="es">&lt;html&gt;&lt;h3&gt;Salidas que simulan el apagado de varias lámparas&lt;br&gt;cuando el «atenuador» está activo&lt;/h3&gt;&lt;/html&gt;</text>
+      <text xml:lang="it">&lt;html&gt;&lt;h3&gt;Uscite che simulano lo spegnimento di più&lt;br&gt;lampade quando il «Dimmer» è attivo&lt;/h3&gt;&lt;/html&gt;</text>
+    </label>
+
+    <separator/>
+
+    <grid>
+
+      <!-- Header -->
+      <griditem gridx="0" gridy="0">
+        <label>
+          <text>Output</text>
+          <text xml:lang="de">Ausgang</text>
+          <text xml:lang="nl">Uitgang</text>
+          <text xml:lang="cs">Výstup</text>
+          <text xml:lang="pl">Wyjście</text>
+          <text xml:lang="hu">Kimenet</text>
+          <text xml:lang="fr">Sortie</text>
+          <text xml:lang="es">Salida</text>
+          <text xml:lang="it">Uscita</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="0">
+        <label>
+          <text>    </text>
+        </label>
+      </griditem>
+
+
+      <!-- Output 1 -->
+      <griditem gridx="0" gridy="1">
+        <label>
+          <text>FO1</text>
+          <text xml:lang="de">FA1</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="1">
+        <display item="fwd dimmer output 1" format="checkbox" label=""/>
+      </griditem>
+
+
+      <!-- Output 2 -->
+      <griditem gridx="0" gridy="2">
+        <label>
+          <text>FO2</text>
+          <text xml:lang="de">FA2</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="2">
+        <display item="fwd dimmer output 2" format="checkbox" label=""/>
+      </griditem>
+
+
+      <!-- Output 3 -->
+      <griditem gridx="0" gridy="3">
+        <label>
+          <text>FO3</text>
+          <text xml:lang="de">FA3</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="3">
+        <display item="fwd dimmer output 3" format="checkbox" label=""/>
+      </griditem>
+
+
+      <!-- Output 4 -->
+      <griditem gridx="0" gridy="4">
+        <label>
+          <text>FO4</text>
+          <text xml:lang="de">FA4</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="4">
+        <display item="fwd dimmer output 4" format="checkbox" label=""/>
+      </griditem>
+
+
+      <!-- Output 5 - 11 -->
+    <group exclude="140-VB,140-VM">
+      <griditem gridx="0" gridy="5">
+        <label>
+          <text>FO5</text>
+          <text xml:lang="de">FA5</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="5">
+        <display item="fwd dimmer output 5" format="checkbox" label=""/>
+      </griditem>
+
+
+      <!-- Output 6 -->
+      <griditem gridx="0" gridy="6">
+        <label>
+          <text>FO6</text>
+          <text xml:lang="de">FA6</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="6">
+        <display item="fwd dimmer output 6" format="checkbox" label=""/>
+      </griditem>
+
+     <group exclude="18-VMd">
+      <!-- Output 7 -->
+      <griditem gridx="0" gridy="7">
+        <label>
+          <text>FO7</text>
+          <text xml:lang="de">FA7</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="7">
+        <display item="fwd dimmer output 7" format="checkbox" label=""/>
+      </griditem>
+
+
+      <!-- Output 8 -->
+      <griditem gridx="0" gridy="8">
+        <label>
+          <text>FO8</text>
+          <text xml:lang="de">FA8</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="8">
+        <display item="fwd dimmer output 8" format="checkbox" label=""/>
+      </griditem>
+
+
+     <group exclude="98-VB,98-VM">
+      <!-- Output 9 -->
+      <griditem gridx="0" gridy="9">
+        <label>
+          <text>FO9</text>
+          <text xml:lang="de">FA9</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="9">
+        <display item="fwd dimmer output 9" format="checkbox" label=""/>
+      </griditem>
+
+
+    <group exclude="91-ET">
+      <!-- Output 10 -->
+      <griditem gridx="0" gridy="10">
+        <label>
+          <text>FO10</text>
+          <text xml:lang="de">FA10</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="10">
+        <display item="fwd dimmer output 10" format="checkbox" label=""/>
+      </griditem>
+
+
+      <!-- Output 11 -->
+     <group exclude="137-K-VTa,98-VS">
+      <griditem gridx="0" gridy="11">
+        <label>
+          <text>FO11</text>
+          <text xml:lang="de">FA11</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="11">
+        <display item="fwd dimmer output 11" format="checkbox" label=""/>
+      </griditem>
+     </group>
+    </group>
+
+      <!-- Output 12 -->
+     <group include="98-VT,135-VT_N,137-S-VTb,137-S-VTb_N,171-VB,171-VM,171-VS,171-VT,412,412_H0,412_N,628,670,928">
+      <griditem gridx="0" gridy="12">
+        <label>
+          <text>FO12</text>
+          <text xml:lang="de">FA12</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="12">
+        <display item="fwd dimmer output 12" format="checkbox" label=""/>
+      </griditem>
+
+
+      <!-- Output 13 -->
+     <group exclude="98-VT,135-VT_N,928">
+      <griditem gridx="0" gridy="13">
+        <label>
+          <text>FO13</text>
+          <text xml:lang="de">FA13</text>
+        </label>
+      </griditem>
+      <griditem gridx="1" gridy="13">
+        <display item="fwd dimmer output 13" format="checkbox" label=""/>
+      </griditem>
+     </group>
+    </group>
+   </group>
+  </group>
+ </group>
+
+    </grid>
+
+  </column>
+
+ </group>
+
+</pane>

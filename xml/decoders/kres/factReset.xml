@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?>
+
+<!-- version 1.0, Ronald Kuhn, 2026/11/25 -->
+
+<resets xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
+  <factReset CV="8" default="8" >
+    <label>HARD RESET all CVs reset to default for the motor carriage or the trailer carriage (CV15=0/1)</label>
+    <label xml:lang="de">HARD RESET: Alle CV-Werte für den Triebwagen oder den Beiwagen werden auf die Standardwerte zurückgesetzt (CV15=0/1).</label>
+    <label xml:lang="nl">VOLLEDIGE RESET: alle CV-waarden worden teruggezet naar de standaardwaarden voor het motorrijtuig of de aanhangwagen (CV15=0/1)</label>
+    <label xml:lang="cs">ÚPLNÝ RESET: všechny hodnoty CV se resetují na výchozí hodnoty pro motorový vůz nebo přípojný vůz (CV15=0/1)</label>
+    <label xml:lang="pl">PEŁNY RESET: wszystkie wartości CV zostają przywrócone do wartości domyślnych dla wagonu silnikowego lub wagonu doczepnego (CV15=0/1)</label>
+    <label xml:lang="hu">TELJES VISSZAÁLLÍTÁS: az összes CV-érték visszaáll a motor- vagy a pótkocsi alapértelmezett értékeire (CV15=0/1)</label>
+    <label xml:lang="fr">RÉINITIALISATION COMPLÈTE : toutes les valeurs CV sont réinitialisées aux valeurs par défaut pour le chariot du moteur ou le chariot de la remorque (CV15=0/1)</label>
+    <label xml:lang="es">RESTABLECIMIENTO COMPLETO: todos los valores CV se restablecen a los valores predeterminados para el coche motor o el coche remolque (CV15=0/1)</label>
+    <label xml:lang="it">RESET COMPLETO: tutti i valori CV vengono ripristinati ai valori predefiniti per la carrozza motrice o la carrozza rimorchiata (CV15=0/1)</label>
+  </factReset>
+  <factReset CV="8" default="9" >
+    <label>HARD RESET all CVs reset to default for the control car (CV15=1)</label>
+    <label xml:lang="de">HARD RESET: Alle CVs des Steuerwagens werden auf die Standardwerte zurückgesetzt (CV15=1)</label>
+    <label xml:lang="nl">VOLLEDIGE RESET: alle CV-waarden van het stuurstandrijtuig worden teruggezet naar de standaardwaarden (CV15=1)</label>
+    <label xml:lang="cs">ÚPLNÝ RESET: všechny hodnoty CV řídicího vozu se resetují na výchozí hodnoty (CV15=1)</label>
+    <label xml:lang="pl">PEŁNY RESET: wszystkie wartości CV wagonu sterowniczego zostają przywrócone do wartości domyślnych (CV15=1)</label>
+    <label xml:lang="hu">TELJES VISSZAÁLLÍTÁS: a vezérlőkocsi összes CV-értéke visszaáll az alapértelmezett értékekre (CV15=1)</label>
+    <label xml:lang="fr">RÉINITIALISATION COMPLÈTE : tous les paramètres CV de la voiture de commande sont réinitialisés à leurs valeurs par défaut (CV15=1)</label>
+    <label xml:lang="es">RESTABLECIMIENTO COMPLETO: todos los valores CV del coche de control se restablecen a los valores predeterminados (CV15=1)</label>
+    <label xml:lang="it">RESET COMPLETO: tutti i valori CV della carrozza pilota vengono ripristinati ai valori predefiniti (CV15=1)</label>
+  </factReset>
+  <factReset CV="8" default="10" >
+    <label>HARD RESET all CVs reset to default for the supplementary carriage (CV15=2)</label>
+    <label xml:lang="de">HARD RESET: Alle CVs für den Mittelwagen werden auf die Standardwerte zurückgesetzt (CV15=2)</label>
+    <label xml:lang="nl">VOLLEDIGE RESET: alle CV-waarden van het tussenrijtuig worden teruggezet naar de standaardwaarden (CV15=2)</label>
+    <label xml:lang="cs">ÚPLNÝ RESET: všechny hodnoty CV doplňkového vozu se resetují na výchozí hodnoty (CV15=2)</label>
+    <label xml:lang="pl">PEŁNY RESET: wszystkie wartości CV wagonu uzupełniającego zostają przywrócone do wartości domyślnych (CV15=2)</label>
+    <label xml:lang="hu">TELJES VISSZAÁLLÍTÁS: a köztes kocsi összes CV-értéke visszaáll az alapértelmezett értékekre (CV15=2)</label>
+    <label xml:lang="fr">RÉINITIALISATION COMPLÈTE : tous les CV du chariot supplémentaire sont réinitialisés à leurs valeurs par défaut (CV15=2)</label>
+    <label xml:lang="es">RESTABLECIMIENTO COMPLETO: todos los valores CV del coche suplementario se restablecen a los valores predeterminados (CV15=2)</label>
+    <label xml:lang="it">RESET COMPLETO: tutti i valori CV della carrozza intermedia vengono ripristinati ai valori predefiniti (CV15=2)</label>
+  </factReset>
+</resets>

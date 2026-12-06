@@ -1,0 +1,69 @@
+name: Scheduled Installers
+
+on:
+  schedule:
+    - cron: '17 1,7,13,19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    name: Start installer builds
+    # forks can still run it by hand for testing
+    if: github.repository == 'JMRI/JMRI' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      DAILY_CAP: 20
+      MAX_FAILURES: 2
+    steps:
+    - name: Dispatch builds for changed branches
+      run: |
+        since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+        used=$(gh run list -R "$REPO" --workflow installers.yml --created ">=$since" --limit 100 \
+          --json conclusion --jq '[.[] | select(.conclusion != "cancelled")] | length')
+        budget=$((DAILY_CAP - used))
+        echo "$used installer builds in the last 24 hours, room for $budget more"
+        # titles of runs that succeeded or are still going, so a commit isn't built twice
+        titles=$(gh run list -R "$REPO" --workflow installers.yml --limit 200 \
+          --json displayTitle,status,conclusion \
+          --jq '.[] | select(.status != "completed" or .conclusion == "success") | .displayTitle')
+        # titles of failed runs, so a commit that keeps failing stops being retried
+        failed=$(gh run list -R "$REPO" --workflow installers.yml --limit 200 \
+          --json displayTitle,conclusion \
+          --jq '.[] | select(.conclusion == "failure") | .displayTitle')
+        # master first, then pre-release branches
+        url="https://github.com/$REPO"
+        tags=$(git ls-remote --tags "$url" 'v*' | awk '{print $2}')
+        { git ls-remote --heads "$url" master; git ls-remote --heads "$url" 'pre-release-*'; } \
+          | while read -r sha ref; do
+          branch=${ref#refs/heads/}
+          # pre-release-X is done once vX is tagged, and old ones can't build anyway
+          if [[ "$branch" == pre-release-* ]] && grep -qxF "refs/tags/v${branch#pre-release-}" <<< "$tags"; then
+            echo "$branch: v${branch#pre-release-} is already released, skipping"
+            continue
+          fi
+          if grep -qF "Installers for $branch at $sha" <<< "$titles"; then
+            echo "$branch: $sha already built"
+            continue
+          fi
+          failures=$(grep -cF "Installers for $branch at $sha" <<< "$failed" || true)
+          if [ "$failures" -ge "$MAX_FAILURES" ]; then
+            echo "$branch: $sha failed $failures times, not retrying"
+            continue
+          fi
+          if [ "$budget" -le 0 ]; then
+            echo "::warning::Daily cap of $DAILY_CAP installer builds reached, skipping $branch"
+            continue
+          fi
+          echo "$branch: building $sha"
+          gh workflow run installers.yml -R "$REPO" --ref "$GITHUB_REF_NAME" -f ref="$branch" -f commit="$sha"
+          budget=$((budget - 1))
+        done

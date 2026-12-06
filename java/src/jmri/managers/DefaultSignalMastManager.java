@@ -209,6 +209,22 @@ public class DefaultSignalMastManager extends AbstractManager<SignalMast>
         firePropertyChange(PROPERTY_REPEATER_LENGTH, null, null);
     }
 
+    /**
+     * Remove a mast, and the Signal Mast Repeaters that use it, which would
+     * otherwise go on driving it and be stored with its name.
+     *
+     * @param s the mast
+     */
+    @Override
+    public void deregister(@Nonnull SignalMast s) {
+        for (SignalMastRepeater rp : getRepeaterList()) {
+            if (rp.getMasterMast() == s || rp.getSlaveMast() == s) {
+                removeRepeater(rp);
+            }
+        }
+        super.deregister(s);
+    }
+
     public void removeRepeater(SignalMastRepeater rp) {
         rp.dispose();
         repeaterList.remove(rp);

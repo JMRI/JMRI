@@ -88,8 +88,9 @@ public final class TrainRecordReasons {
     }
 
     /**
-     * Why a train is in a Block, in words: the reason it was put there, and
-     * then, if JMRI is less than sure of it, why.
+     * Why a train is in a Block, in words, as one sentence: if JMRI is less
+     * than sure of where the train is, why not; otherwise the reason it was
+     * put there.
      *
      * @param record a train record
      * @param block  one of its Blocks
@@ -101,11 +102,40 @@ public final class TrainRecordReasons {
         if (in == null) {
             return "";
         }
-        StringBuilder sb = new StringBuilder(describe(in));
-        Reason c = record.getConfidenceReason();
-        if (c != null && c != in && record.getConfidence() != Confidence.CONFIRMED) {
-            sb.append(' ').append(describe(c));
+        Reason c = unsureBecause(record, in);
+        return describe(c != null ? c : in);
+    }
+
+    /**
+     * Why a train is in a Block, in words: the reason it was put there, and
+     * then, on a line of its own, if JMRI is less than sure of where the train
+     * is, why not.
+     *
+     * @param record a train record
+     * @param block  one of its Blocks
+     * @return the explanation, or an empty string if the train isn't there
+     * @since 5.19.2
+     */
+    @Nonnull
+    public static String whyInFull(@Nonnull TrainRecord record, @Nonnull Block block) {
+        Reason in = record.getReason(block);
+        if (in == null) {
+            return "";
         }
-        return sb.toString();
+        Reason c = unsureBecause(record, in);
+        return c != null ? describe(in) + "\n" + describe(c) : describe(in);
+    }
+
+    /**
+     * @param record a train record
+     * @param in     the reason it was put in a Block
+     * @return the reason JMRI is less than sure of where the train is, if it
+     *         is and that is not the reason it was put in the Block; otherwise
+     *         null
+     */
+    @CheckForNull
+    private static Reason unsureBecause(@Nonnull TrainRecord record, @Nonnull Reason in) {
+        Reason c = record.getConfidenceReason();
+        return c != null && c != in && record.getConfidence() != Confidence.CONFIRMED ? c : null;
     }
 }

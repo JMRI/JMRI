@@ -127,7 +127,8 @@ public class DeviceServer implements Runnable, ThrottleControllerListener, Contr
     ThrottleController throttleController;
     ThrottleController secondThrottleController;
     HashMap<Character, MultiThrottle> multiThrottles;
-    private boolean keepReading;
+    // false once the device quits or its socket is closed, which can happen before run() starts
+    private volatile boolean keepReading = true;
     private boolean isUsingHeartbeat = false;
     private boolean heartbeat = true;
     private int pulseInterval = 16; // seconds til disconnect
@@ -188,7 +189,6 @@ public class DeviceServer implements Runnable, ThrottleControllerListener, Contr
         }
         String inPackage = null;
 
-        keepReading = true; // Gets set to false when device sends 'Q'uit
         int consecutiveErrors = 0;
 
         do {

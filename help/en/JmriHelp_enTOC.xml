@@ -146,6 +146,8 @@
 
    <tocitem text="Roster Groups " target="manual.DecoderPro3.dp3_settings_rosterGroups"/>
 
+   <tocitem text="Locos Due for Service " target="package.jmri.jmrit.roster.swing.ServiceDue"/>
+
    <tocitem text="Multi-Decoder Control " target="package.jmri.jmrit.dualdecoder.DualDecoderSelectFrame"/>
 
    <tocitem text="Error Messages " target="manual.DecoderPro3.Error"/>

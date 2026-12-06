@@ -73,6 +73,21 @@ public class SignalMastIconTest extends PositionableIconTest {
         JUnitUtil.dispose(jf);
     }
 
+    @Test
+    @DisabledIfHeadless
+    public void testAspectChangeRepaintsBoundedArea() {
+        to.setBounds(12, 17, 20, 30);
+        EditorScaffold scaffold = (EditorScaffold) editor;
+        scaffold.lastRepaintRect = null;
+
+        s.setAspect("Approach");
+
+        Assertions.assertNotNull(scaffold.lastRepaintRect,
+                "aspect change posts a bounded repaint instead of repainting the panel");
+        Assertions.assertTrue(scaffold.lastRepaintRect.contains(new java.awt.Rectangle(12, 17, 20, 30)),
+                "dirty area covers the icon bounds");
+    }
+
     @BeforeEach
     @Override
     public void setUp() {

@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?>
+
+<!-- version 1.0, Ronald Kuhn, 2026/11/25 -->
+
+<variables xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
+
+<!-- CV173-CV174 Shuttle -->
+  <variable CV="173" item="Shuttle active" mask="XXXXXXXV" default="0" include="91-ET,98-VT,137-S-VTa_N,171-VT,412,628,670">
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>184</value>
+         </qualifier>
+    <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+    <label>Shuttle operation between two ABC stopping sections</label>
+    <label xml:lang="de">Pendelzugbetrieb zwischen zwei ABC-Halteabschnitten</label>
+    <label xml:lang="nl">Pendeldienst tussen twee ABC-stopsecties</label>
+    <label xml:lang="cs">Kyvadlový provoz mezi dvěma zastavovacími úseky ABC</label>
+    <label xml:lang="pl">Praca wahadłowa między dwoma odcinkami zatrzymania ABC</label>
+    <label xml:lang="hu">Pendelüzem két ABC-megállási szakasz között</label>
+    <label xml:lang="fr">Fonctionnement en navette entre deux sections d'arrêt ABC</label>
+    <label xml:lang="es">Funcionamiento de lanzadera entre dos secciones de parada ABC</label>
+    <label xml:lang="it">Funzionamento navetta tra due sezioni di arresto ABC</label>
+  </variable>
+  <variable CV="173" item="Shuttle auto continue" mask="XXXXXXVX" default="0" include="91-ET,98-VT,137-S-VTa_N,171-VT,412,628,670">
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>184</value>
+         </qualifier>
+    <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+    <label>Continue automatically after the waiting time, even when "Stop" is displayed</label>
+    <label xml:lang="de">Nach Wartezeit auch bei „Halt“ weiterfahren</label>
+    <label xml:lang="nl">Automatisch doorgaan na de wachttijd, ook wanneer «Stop» wordt weergegeven</label>
+    <label xml:lang="cs">Po uplynutí čekací doby pokračovat v jízdě i při zobrazení „Stůj“</label>
+    <label xml:lang="pl">Kontynuuj automatycznie po czasie oczekiwania, nawet gdy wyświetlany jest sygnał „Stój”</label>
+    <label xml:lang="hu">Automatikus továbbhaladás a várakozási idő után akkor is, ha a „Halt” jelenik meg</label>
+    <label xml:lang="fr">Repartir automatiquement après le temps d'attente, même lorsque « Arrêt » est affiché</label>
+    <label xml:lang="es">Continuar automáticamente después del tiempo de espera, incluso cuando se muestra «Parar»</label>
+    <label xml:lang="it">Ripartire automaticamente dopo il tempo di attesa, anche quando viene visualizzato «Stop»</label>
+  </variable>
+  <variable CV="173" item="ABC off key" mask="XVVVVVXX" default="0" include="91-ET,98-VT,137-S-VTa_N,171-VT,412,628,670">
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>184</value>
+         </qualifier>
+   <enumVal>
+    <xi:include href="http://jmri.org/xml/decoders/kres/Choice-None-F28.xml"/>
+   </enumVal>
+<!--  <decVal max="28"/> -->
+    <label>Function key that disables the ABC braking section (0 = none)</label>
+    <label xml:lang="de">Funktionstaste, die die ABC-Bremsstrecke abschaltet (0 = keine)</label>
+    <label xml:lang="nl">Functietoets die de ABC-remsectie uitschakelt (0 = geen)</label>
+    <label xml:lang="cs">Funkční tlačítko, které deaktivuje brzdný úsek ABC (0 = žádné)</label>
+    <label xml:lang="pl">Klawisz funkcyjny wyłączający odcinek hamowania ABC (0 = brak)</label>
+    <label xml:lang="hu">Az ABC fékezési szakaszt kikapcsoló funkciógomb (0 = nincs)</label>
+    <label xml:lang="fr">Touche de fonction qui désactive la section de freinage ABC (0 = aucune)</label>
+    <label xml:lang="es">Tecla de función que desactiva la sección de frenado ABC (0 = ninguna)</label>
+    <label xml:lang="it">Tasto funzione che disabilita la sezione di frenata ABC (0 = nessuno)</label>
+  </variable>
+  <variable CV="174" item="ABC sensitivity" default="20" include="91-ET,98-VT,137-S-VTa_N,171-VT,412,628,670">
+       <defaultItem default="0" include="171-VT"/>
+       <defaultItem default="20" include="91-ET"/>
+       <defaultItem default="50" include="98-VT,412,628,670"/>
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>184</value>
+         </qualifier>
+    <decVal max="255"/>
+    <label>ABC sensitivity</label>
+    <label xml:lang="de">Empfindlichkeit der ABC-Erkennung</label>
+    <label xml:lang="nl">Gevoeligheid van de ABC-detectie</label>
+    <label xml:lang="cs">Citlivost detekce ABC</label>
+    <label xml:lang="pl">Czułość wykrywania ABC</label>
+    <label xml:lang="hu">ABC-érzékenység</label>
+    <label xml:lang="fr">Sensibilité de la détection ABC</label>
+    <label xml:lang="es">Sensibilidad de la detección ABC</label>
+    <label xml:lang="it">Sensibilità del rilevamento ABC</label>
+  </variable>
+
+<!-- CV214-CV215 Shuttle -->
+  <variable CV="214" item="Shuttle wait reverse" default="2" include="91-ET,98-VT,137-S-VTa_N,171-VT,412,628,670">
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>184</value>
+         </qualifier>
+    <decVal max="255"/>
+    <label>Waiting time before reversing direction (s)</label>
+    <label xml:lang="de">Wartezeit bis Fahrtrichtungswechsel (s)</label>
+    <label xml:lang="nl">Wachttijd voordat de rijrichting wordt omgekeerd (s)</label>
+    <label xml:lang="cs">Čekací doba před změnou směru jízdy (s)</label>
+    <label xml:lang="pl">Czas oczekiwania przed zmianą kierunku jazdy (s)</label>
+    <label xml:lang="hu">Várakozási idő az irányváltás előtt (s)</label>
+    <label xml:lang="fr">Temps d'attente avant inversion du sens de marche (s)</label>
+    <label xml:lang="es">Tiempo de espera antes de invertir el sentido de marcha (s)</label>
+    <label xml:lang="it">Tempo di attesa prima dell'inversione del senso di marcia (s)</label>
+  </variable>
+
+  <variable CV="215" item="Shuttle wait start" default="2" include="91-ET,98-VT,137-S-VTa_N,171-VT,412,628,670">
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>184</value>
+         </qualifier>
+    <decVal max="255"/>
+    <label>Waiting time before starting after reversing direction (s)</label>
+    <label xml:lang="de">Wartezeit bis Fahrtantritt nach Richtungswechsel (s)</label>
+    <label xml:lang="nl">Wachttijd voordat wordt gestart na het omkeren van de rijrichting (s)</label>
+    <label xml:lang="cs">Čekací doba před rozjezdem po změně směru jízdy (s)</label>
+    <label xml:lang="pl">Czas oczekiwania przed ruszeniem po zmianie kierunku jazdy (s)</label>
+    <label xml:lang="hu">Várakozási idő az irányváltás utáni indulás előtt (s)</label>
+    <label xml:lang="fr">Temps d'attente avant le démarrage après inversion du sens de marche (s)</label>
+    <label xml:lang="es">Tiempo de espera antes de iniciar la marcha después de invertir el sentido de marcha (s)</label>
+    <label xml:lang="it">Tempo di attesa prima della partenza dopo l'inversione del senso di marcia (s)</label>
+  </variable>
+
+
+</variables>

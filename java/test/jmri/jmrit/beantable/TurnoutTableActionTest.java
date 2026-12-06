@@ -151,6 +151,24 @@ public class TurnoutTableActionTest extends AbstractTableActionBase<Turnout> {
         main.waitClosed();
     }
 
+    @DisabledIfSystemProperty(named = "java.awt.headless", matches = "true")
+    @Test
+    public void testToolsMenuSetUnknownTurnoutsClosed() {
+        ThreadingUtil.runOnGUI(() -> a.actionPerformed(null));
+        JFrameOperator main = new JFrameOperator(Bundle.getMessage("TitleTurnoutTable"));
+        JMenuOperator tools = new JMenuOperator(new JMenuBarOperator(main), Bundle.getMessage("MenuTools"));
+        boolean found = false;
+        for (java.awt.Component c : tools.getMenuComponents()) {
+            if (c instanceof javax.swing.JMenuItem
+                    && ((javax.swing.JMenuItem) c).getAction() instanceof jmri.jmrit.SetUnknownTurnoutsClosedAction) {
+                found = true;
+            }
+        }
+        Assert.assertTrue("Tools menu has Set Unknown Turnouts Closed", found);
+        JUnitUtil.dispose(main.getWindow());
+        main.waitClosed();
+    }
+
     @Override
     public String getAddFrameName() {
         return Bundle.getMessage("TitleAddTurnout");

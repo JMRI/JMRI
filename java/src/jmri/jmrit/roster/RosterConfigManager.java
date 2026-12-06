@@ -10,6 +10,7 @@ import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
+import jmri.InstanceManager;
 import jmri.implementation.FileLocationsPreferences;
 import jmri.profile.Profile;
 import jmri.profile.ProfileManager;
@@ -40,6 +41,8 @@ public class RosterConfigManager extends AbstractPreferencesManager {
 
     public static final String DIRECTORY = "directory";
     public static final String DEFAULT_OWNER = "defaultOwner";
+    public static final String RECORD_RUNNING_TIME = "recordRunningTime"; // NOI18N
+    private final HashMap<Profile, Boolean> recordRunningTime = new HashMap<>();
     private static final Logger log = LoggerFactory.getLogger(RosterConfigManager.class);
 
     public RosterConfigManager() {
@@ -73,6 +76,7 @@ public class RosterConfigManager extends AbstractPreferencesManager {
                         ex);
             }
             getRoster(profile).setRosterLocation(this.getDirectory());
+            this.setRecordRunningTime(profile, preferences.getBoolean(RECORD_RUNNING_TIME, false));
             this.setInitialized(profile, true);
         }
     }
@@ -82,6 +86,11 @@ public class RosterConfigManager extends AbstractPreferencesManager {
         Preferences preferences = ProfileUtils.getPreferences(profile, this.getClass(), true);
         preferences.put(DIRECTORY, FileUtil.getPortableFilename(this.getDirectory()));
         preferences.put(DEFAULT_OWNER, this.getDefaultOwner(profile));
+        if (this.isRecordRunningTime(profile)) {
+            preferences.putBoolean(RECORD_RUNNING_TIME, true);
+        } else {
+            preferences.remove(RECORD_RUNNING_TIME);
+        }
         try {
             preferences.sync();
         } catch (BackingStoreException ex) {
@@ -95,6 +104,33 @@ public class RosterConfigManager extends AbstractPreferencesManager {
         Set<Class<? extends PreferencesManager>> requires = super.getRequires();
         requires.add(FileLocationsPreferences.class);
         return requires;
+    }
+
+    /**
+     * Whether JMRI records how long each loco in the roster runs, and says
+     * when one is due for service.
+     *
+     * @param profile the profile
+     * @return true to record; false, the default, not to
+     */
+    public boolean isRecordRunningTime(@CheckForNull Profile profile) {
+        return recordRunningTime.getOrDefault(profile, false);
+    }
+
+    /**
+     * Set whether JMRI records how long each loco runs. Takes effect at once.
+     *
+     * @param profile the profile
+     * @param record  true to record
+     */
+    public void setRecordRunningTime(@CheckForNull Profile profile, boolean record) {
+        Boolean old = recordRunningTime.put(profile, record);
+        if (record) {
+            InstanceManager.getDefault(RosterRunningTime.class).start();
+        } else if (InstanceManager.containsDefault(RosterRunningTime.class)) {
+            InstanceManager.getDefault(RosterRunningTime.class).stop();
+        }
+        firePropertyChange(RECORD_RUNNING_TIME, (Object) old, (Object) record);
     }
 
     /**

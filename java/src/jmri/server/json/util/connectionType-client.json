@@ -1,0 +1,21 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "jmri-json-connectionType-client-message",
+    "type": "object",
+    "description": "Schema data object in message from client to JMRI for type \"connectionType\"",
+    "properties": {
+        "name": {
+            "type": "string",
+            "description": "Class name of the connection type"
+        },
+        "mfg": {
+            "type": "string",
+            "description": "Manufacturer, to list only its connection types, with their names"
+        },
+        "token": {
+            "type": "string",
+            "description": "Session token from sessionLogin; required for a get of one connection type and for the list of one manufacturer"
+        }
+    },
+    "additionalProperties": false
+}

@@ -49,7 +49,26 @@ public class ConsistFile extends XmlFile implements PropertyChangeListener {
     public ConsistFile() {
         super();
         consistMan = InstanceManager.getDefault(jmri.ConsistManager.class);
-        Roster.getDefault().addPropertyChangeListener(this);
+        watchRoster(this);
+    }
+
+    // The Roster being watched for a change of directory, and the one
+    // ConsistFile that watches it. Every ConsistFile writes the same consist
+    // list, so one listener is enough; one per instance kept every instance
+    // alive and wrote the file once per instance.
+    private static Roster watchedRoster = null;
+    private static ConsistFile rosterWatcher = null;
+
+    private static synchronized void watchRoster(ConsistFile file) {
+        Roster roster = Roster.getDefault();
+        if (roster != watchedRoster) {
+            if (watchedRoster != null) {
+                watchedRoster.removePropertyChangeListener(rosterWatcher);
+            }
+            watchedRoster = roster;
+            rosterWatcher = file;
+            roster.addPropertyChangeListener(file);
+        }
     }
 
     /**
@@ -380,7 +399,8 @@ public class ConsistFile extends XmlFile implements PropertyChangeListener {
         if (evt.getSource() instanceof Roster &&
             evt.getPropertyName().equals(RosterConfigManager.DIRECTORY)) {
             try {
-                this.writeFile(consistMan.getConsistList());
+                // the current consist manager, as this file may be older than it
+                this.writeFile(InstanceManager.getDefault(ConsistManager.class).getConsistList());
             } catch (IOException ioe) {
                 log.error("Unable to write consist information to new consist folder");
             }

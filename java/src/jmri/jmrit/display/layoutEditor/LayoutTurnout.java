@@ -1854,7 +1854,7 @@ abstract public class LayoutTurnout extends LayoutTrack {
                                 }
                             }
                         }
-                        models.redrawPanel();
+                        models.redrawLayoutTrack(this);
                     },
                     namedTurnout.getName(),
                     "Layout Editor Turnout"
@@ -1862,6 +1862,21 @@ abstract public class LayoutTurnout extends LayoutTrack {
         }
         if (secondNamedTurnout != null) {
             secondNamedTurnout.getBean().addPropertyChangeListener(mTurnoutListener, secondNamedTurnout.getName(), "Layout Editor Turnout");
+        }
+    }
+
+    /**
+     * Follow, or stop following, the turnout's state, as undo or redo puts
+     * this object back on its panel or takes it off.
+     *
+     * @param onPanel true when put back on the panel
+     */
+    void setOnPanel(boolean onPanel) {
+        active = onPanel;
+        if (onPanel) {
+            activateTurnout();
+        } else {
+            deactivateTurnout();
         }
     }
 

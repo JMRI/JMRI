@@ -34,6 +34,28 @@ public class SimpleTimebaseTest {
         p.dispose();
     }
 
+    @Test
+    public void testNoEventsWithoutAChange() {
+        SimpleTimebase p = new SimpleTimebase(memo);
+        java.util.List<String> events = new java.util.ArrayList<>();
+        p.addPropertyChangeListener(e -> events.add(e.getPropertyName()));
+
+        boolean running = p.getRun();
+        p.setRun(running);
+        Assertions.assertFalse(events.contains("run"), "run set as it was: no run event");
+        p.setRun(!running);
+        Assertions.assertTrue(events.contains("run"), "run changed: a run event");
+
+        Date start = new Date(1_000_000L);
+        p.setStartSetTime(true, start);
+        events.clear();
+        p.setStartSetTime(true, new Date(1_000_000L));
+        Assertions.assertFalse(events.contains("config"), "the same start time: no config event");
+        p.setStartSetTime(true, new Date(2_000_000L));
+        Assertions.assertTrue(events.contains("config"), "a new start time: a config event");
+        p.dispose();
+    }
+
     private Sensor clockRunningSensor() {
         return InstanceManager.sensorManagerInstance().provideSensor(memo.getSystemPrefix() + "SCLOCKRUNNING");
     }

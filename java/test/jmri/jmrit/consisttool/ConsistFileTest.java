@@ -72,6 +72,27 @@ public class ConsistFileTest {
         assertTrue(new File(fileName).exists(), "file created");
     }
 
+    @Test
+    public void testOneRosterListenerForManyFiles() {
+        int before = Roster.getDefault().getPropertyChangeListeners().length;
+        new ConsistFile();
+        new ConsistFile();
+        new ConsistFile();
+        assertTrue(Roster.getDefault().getPropertyChangeListeners().length <= before + 1,
+            "consist files don't each stay on the Roster");
+    }
+
+    @Test
+    public void testRosterDirectoryChangeStillWritesConsists(@TempDir File folder) {
+        new ConsistFile();
+        new ConsistFile();
+        ConsistManager cm = InstanceManager.getDefault(ConsistManager.class);
+        cm.getConsist(new DccLocoAddress(5, false)).add(new DccLocoAddress(10, false), true);
+        Roster.getDefault().setRosterLocation(folder.getPath());
+        assertTrue(new File(ConsistFile.defaultConsistFilename()).exists(),
+            "consists written to the new roster folder");
+    }
+
     @BeforeEach
     public void setUp(@TempDir File folder) throws IOException {
         JUnitUtil.setUp();

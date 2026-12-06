@@ -28,6 +28,15 @@
       <p>The Java class type ( commonly a java.lang.String ) for a Memory Variable value
       can be viewed by hovering over the Memory value cell.</p>
 
+      <h2 id="keepValue">Keeping a Value from One Session to the Next<span class="since">since 5.19.2</span></h2>
+
+      <p>Check a Memory's <strong>Keep Value</strong> column, shown by checking
+      <strong>Show System-specific columns</strong> below the table, to keep its value from one session to the next without
+      storing the panel file. The values of the Memories checked are saved, in the file
+      KeptMemoryValues.csv in the user files folder, when JMRI shuts down, and put back when the
+      Memories are next loaded from the panel file. Only text values are kept. The Keep Value
+      setting is saved with the Memory. This replaces the MemoryValuesPersistence.py script.</p>
+
       <h2 id="addMemory">Adding a new Memory</h2>
 
       <p>To create a new Memory Variable, click on the "<a href="MemoryAddEdit.shtml">Add...</a>"

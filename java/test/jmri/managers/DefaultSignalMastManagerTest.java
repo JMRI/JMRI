@@ -1,5 +1,6 @@
 package jmri.managers;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -73,6 +74,22 @@ public class DefaultSignalMastManagerTest extends AbstractProvidingManagerTestBa
         assertTrue( ex.getMessage().contains("MastA"), "MastA not in exception text");
         assertTrue( ex.getMessage().contains("MastB"), "MastB not in exception text");
 
+    }
+
+    @Test
+    public void testDeletingAMastRemovesItsRepeaters() throws JmriException {
+        DefaultSignalMastManager mgr = (DefaultSignalMastManager) l;
+        SignalMast m1 = mgr.provideCustomSignalMast("IM341", MastA.class);
+        SignalMast m2 = mgr.provideCustomSignalMast("IM342", MastA.class);
+        SignalMast m3 = mgr.provideCustomSignalMast("IM343", MastA.class);
+        mgr.provideRepeater(m1, m2);
+        mgr.provideRepeater(m3, m2);
+        SignalMastRepeater kept = mgr.provideRepeater(m3, m1);
+        assertEquals(3, mgr.getRepeaterList().size());
+
+        mgr.deregister(m2);   // as Delete in the Signal Mast table does
+        assertEquals(1, mgr.getRepeaterList().size(), "repeaters to or from the mast removed");
+        assertSame(kept, mgr.getRepeaterList().get(0), "others kept");
     }
 
     @Test

@@ -694,7 +694,7 @@ public class LayoutTraverser extends LayoutTrack {
                     // Update the visual intent before firing the turnout.
                     lastKnownIndex = index;
                     rt.setPosition();
-                    models.redrawPanel();
+                    models.redrawLayoutTrack(this);
                     models.setDirty();
                     found = true;
                     break;
@@ -1050,7 +1050,7 @@ public class LayoutTraverser extends LayoutTrack {
                     }
 
                     // 🎨 Unified redraw: handles THROWN, CLOSED, and cascading changes across all tracks
-                    models.redrawPanel();
+                    models.redrawLayoutTrack(LayoutTraverser.this);
                     models.setDirty();
                 };
             }

@@ -8,6 +8,8 @@
 # by signal logic.
 #
 # Part of the JMRI distribution
+#
+# Since JMRI 5.19.2 the start-up action Set Unknown Turnouts Closed does this without a script.
 
 # This script kicks off an independent series of actions that will take some time to 
 # complete once the script itself completes.  If you are running this script as a 

@@ -714,33 +714,28 @@ public class LayoutSlipView extends LayoutTurnoutView {
 
         Color color = g2.getColor();
 
-        // if this isn't a block line all these will be the same color
-        Color colorA = color, colorB = color, colorC = color, colorD = color;
+        // The color each leg is drawn in, and the color of the part of a leg
+        // the slip is not set for. A part whose color is null is not drawn.
+        // If this isn't a block line all legs are drawn in the same color,
+        // except where the block line will hide them.
+        Color colorA, colorB, colorC, colorD;
+        Color[] blockLineColors = getBlockLineColors(slipState);
 
         if (isBlock) {
-            LayoutBlock layoutBlockA = getLayoutBlock();
-            colorA = (layoutBlockA != null) ? layoutBlockA.getBlockTrackColor() : color;
-            LayoutBlock layoutBlockB = getLayoutBlockB();
-            colorB = (layoutBlockB != null) ? layoutBlockB.getBlockTrackColor() : color;
-            LayoutBlock layoutBlockC = getLayoutBlockC();
-            colorC = (layoutBlockC != null) ? layoutBlockC.getBlockTrackColor() : color;
-            LayoutBlock layoutBlockD = getLayoutBlockD();
-            colorD = (layoutBlockD != null) ? layoutBlockD.getBlockTrackColor() : color;
-
-            if (slipState == STATE_AC) {
-                colorA = (layoutBlockA != null) ? layoutBlockA.getBlockColor() : color;
-                colorC = (layoutBlockC != null) ? layoutBlockC.getBlockColor() : color;
-            } else if (slipState == STATE_BD) {
-                colorB = (layoutBlockB != null) ? layoutBlockB.getBlockColor() : color;
-                colorD = (layoutBlockD != null) ? layoutBlockD.getBlockColor() : color;
-            } else if (slipState == STATE_AD) {
-                colorA = (layoutBlockA != null) ? layoutBlockA.getBlockColor() : color;
-                colorD = (layoutBlockD != null) ? layoutBlockD.getBlockColor() : color;
-            } else if (slipState == STATE_BC) {
-                colorB = (layoutBlockB != null) ? layoutBlockB.getBlockColor() : color;
-                colorC = (layoutBlockC != null) ? layoutBlockC.getBlockColor() : color;
-            }
+            colorA = (blockLineColors[0] != null) ? blockLineColors[0] : color;
+            colorB = (blockLineColors[1] != null) ? blockLineColors[1] : color;
+            colorC = (blockLineColors[2] != null) ? blockLineColors[2] : color;
+            colorD = (blockLineColors[3] != null) ? blockLineColors[3] : color;
+        } else {
+            colorA = isHiddenByBlockLine(g2, blockLineColors[0], mainlineA) ? null : color;
+            colorB = isHiddenByBlockLine(g2, blockLineColors[1], mainlineB) ? null : color;
+            colorC = isHiddenByBlockLine(g2, blockLineColors[2], mainlineC) ? null : color;
+            colorD = isHiddenByBlockLine(g2, blockLineColors[3], mainlineD) ? null : color;
         }
+        Color unselectedColorA = getUnselectedLegColor(colorA, color, isBlock, drawUnselectedLeg);
+        Color unselectedColorB = getUnselectedLegColor(colorB, color, isBlock, drawUnselectedLeg);
+        Color unselectedColorC = getUnselectedLegColor(colorC, color, isBlock, drawUnselectedLeg);
+        Color unselectedColorD = getUnselectedLegColor(colorD, color, isBlock, drawUnselectedLeg);
         Point2D oneForthPointAC = MathUtil.oneFourthPoint(pA, pC);
         Point2D oneThirdPointAC = MathUtil.oneThirdPoint(pA, pC);
         Point2D midPointAC = MathUtil.midPoint(pA, pC);
@@ -759,112 +754,122 @@ public class LayoutSlipView extends LayoutTurnoutView {
         if (slipState == STATE_AD) {
             // draw A<===>D
             if (drawMain == mainlineA) {
-                g2.setColor(colorA);
-                g2.draw(new Line2D.Double(pA, oneThirdPointAC));
-                g2.draw(new Line2D.Double(oneThirdPointAC, midPointAD));
+                drawLegPart(g2, colorA, new Line2D.Double(pA, oneThirdPointAC));
+                drawLegPart(g2, colorA, new Line2D.Double(oneThirdPointAC, midPointAD));
             }
             if (drawMain == mainlineD) {
-                g2.setColor(colorD);
-                g2.draw(new Line2D.Double(midPointAD, twoThirdsPointBD));
-                g2.draw(new Line2D.Double(twoThirdsPointBD, pD));
+                drawLegPart(g2, colorD, new Line2D.Double(midPointAD, twoThirdsPointBD));
+                drawLegPart(g2, colorD, new Line2D.Double(twoThirdsPointBD, pD));
             }
         } else if (slipState == STATE_AC) {
             // draw A<===>C
             if (drawMain == mainlineA) {
-                g2.setColor(colorA);
-                g2.draw(new Line2D.Double(pA, oneThirdPointAC));
-                g2.draw(new Line2D.Double(oneThirdPointAC, midPointAC));
+                drawLegPart(g2, colorA, new Line2D.Double(pA, oneThirdPointAC));
+                drawLegPart(g2, colorA, new Line2D.Double(oneThirdPointAC, midPointAC));
             }
             if (drawMain == mainlineC) {
-                g2.setColor(colorC);
-                g2.draw(new Line2D.Double(midPointAC, twoThirdsPointAC));
-                g2.draw(new Line2D.Double(twoThirdsPointAC, pC));
+                drawLegPart(g2, colorC, new Line2D.Double(midPointAC, twoThirdsPointAC));
+                drawLegPart(g2, colorC, new Line2D.Double(twoThirdsPointAC, pC));
             }
         } else if (slipState == STATE_BD) {
             // draw B<===>D
             if (drawMain == mainlineB) {
-                g2.setColor(colorB);
-                g2.draw(new Line2D.Double(pB, oneThirdPointBD));
-                g2.draw(new Line2D.Double(oneThirdPointBD, midPointBD));
+                drawLegPart(g2, colorB, new Line2D.Double(pB, oneThirdPointBD));
+                drawLegPart(g2, colorB, new Line2D.Double(oneThirdPointBD, midPointBD));
             }
             if (drawMain == mainlineD) {
-                g2.setColor(colorD);
-                g2.draw(new Line2D.Double(midPointBD, twoThirdsPointBD));
-                g2.draw(new Line2D.Double(twoThirdsPointBD, pD));
+                drawLegPart(g2, colorD, new Line2D.Double(midPointBD, twoThirdsPointBD));
+                drawLegPart(g2, colorD, new Line2D.Double(twoThirdsPointBD, pD));
             }
         } else if (slipState == STATE_BC) {
             if (getTurnoutType() == TurnoutType.DOUBLE_SLIP) {
                 // draw B<===>C
                 if (drawMain == mainlineB) {
-                    g2.setColor(colorB);
-                    g2.draw(new Line2D.Double(pB, oneThirdPointBD));
-                    g2.draw(new Line2D.Double(oneThirdPointBD, midPointBC));
+                    drawLegPart(g2, colorB, new Line2D.Double(pB, oneThirdPointBD));
+                    drawLegPart(g2, colorB, new Line2D.Double(oneThirdPointBD, midPointBC));
                 }
                 if (drawMain == mainlineC) {
-                    g2.setColor(colorC);
-                    g2.draw(new Line2D.Double(midPointBC, twoThirdsPointAC));
-                    g2.draw(new Line2D.Double(twoThirdsPointAC, pC));
+                    drawLegPart(g2, colorC, new Line2D.Double(midPointBC, twoThirdsPointAC));
+                    drawLegPart(g2, colorC, new Line2D.Double(twoThirdsPointAC, pC));
                 }
             }   // DOUBLE_SLIP
         }
 
-        if (!isBlock || drawUnselectedLeg) {
-            if (slipState == STATE_AC) {
-                if (drawMain == mainlineB) {
-                    g2.setColor(colorB);
-                    g2.draw(new Line2D.Double(pB, oneForthPointBD));
-                }
-                if (drawMain == mainlineD) {
-                    g2.setColor(colorD);
-                    g2.draw(new Line2D.Double(threeFourthsPointBD, pD));
-                }
-            } else if (slipState == STATE_BD) {
-                if (drawMain == mainlineA) {
-                    g2.setColor(colorA);
-                    g2.draw(new Line2D.Double(pA, oneForthPointAC));
-                }
-                if (drawMain == mainlineC) {
-                    g2.setColor(colorC);
-                    g2.draw(new Line2D.Double(threeFourthsPointAC, pC));
-                }
-            } else if (slipState == STATE_AD) {
-                if (drawMain == mainlineB) {
-                    g2.setColor(colorB);
-                    g2.draw(new Line2D.Double(pB, oneForthPointBD));
-                }
-                if (drawMain == mainlineC) {
-                    g2.setColor(colorC);
-                    g2.draw(new Line2D.Double(threeFourthsPointAC, pC));
-                }
-            } else if (slipState == STATE_BC) {
-                if (drawMain == mainlineA) {
-                    g2.setColor(colorA);
-                    g2.draw(new Line2D.Double(pA, oneForthPointAC));
-                }
-                if (drawMain == mainlineD) {
-                    g2.setColor(colorD);
-                    g2.draw(new Line2D.Double(threeFourthsPointBD, pD));
-                }
-            } else {
-                if (drawMain == mainlineA) {
-                    g2.setColor(colorA);
-                    g2.draw(new Line2D.Double(pA, oneForthPointAC));
-                }
-                if (drawMain == mainlineB) {
-                    g2.setColor(colorB);
-                    g2.draw(new Line2D.Double(pB, oneForthPointBD));
-                }
-                if (drawMain == mainlineC) {
-                    g2.setColor(colorC);
-                    g2.draw(new Line2D.Double(threeFourthsPointAC, pC));
-                }
-                if (drawMain == mainlineD) {
-                    g2.setColor(colorD);
-                    g2.draw(new Line2D.Double(threeFourthsPointBD, pD));
-                }
+        if (slipState == STATE_AC) {
+            if (drawMain == mainlineB) {
+                drawLegPart(g2, unselectedColorB, new Line2D.Double(pB, oneForthPointBD));
+            }
+            if (drawMain == mainlineD) {
+                drawLegPart(g2, unselectedColorD, new Line2D.Double(threeFourthsPointBD, pD));
+            }
+        } else if (slipState == STATE_BD) {
+            if (drawMain == mainlineA) {
+                drawLegPart(g2, unselectedColorA, new Line2D.Double(pA, oneForthPointAC));
+            }
+            if (drawMain == mainlineC) {
+                drawLegPart(g2, unselectedColorC, new Line2D.Double(threeFourthsPointAC, pC));
+            }
+        } else if (slipState == STATE_AD) {
+            if (drawMain == mainlineB) {
+                drawLegPart(g2, unselectedColorB, new Line2D.Double(pB, oneForthPointBD));
+            }
+            if (drawMain == mainlineC) {
+                drawLegPart(g2, unselectedColorC, new Line2D.Double(threeFourthsPointAC, pC));
+            }
+        } else if (slipState == STATE_BC) {
+            if (drawMain == mainlineA) {
+                drawLegPart(g2, unselectedColorA, new Line2D.Double(pA, oneForthPointAC));
+            }
+            if (drawMain == mainlineD) {
+                drawLegPart(g2, unselectedColorD, new Line2D.Double(threeFourthsPointBD, pD));
+            }
+        } else {
+            if (drawMain == mainlineA) {
+                drawLegPart(g2, unselectedColorA, new Line2D.Double(pA, oneForthPointAC));
+            }
+            if (drawMain == mainlineB) {
+                drawLegPart(g2, unselectedColorB, new Line2D.Double(pB, oneForthPointBD));
+            }
+            if (drawMain == mainlineC) {
+                drawLegPart(g2, unselectedColorC, new Line2D.Double(threeFourthsPointAC, pC));
+            }
+            if (drawMain == mainlineD) {
+                drawLegPart(g2, unselectedColorD, new Line2D.Double(threeFourthsPointBD, pD));
             }
         }
     }   // draw1
+
+    /**
+     * The colors the block lines of legs A, B, C and D are drawn in: the
+     * Layout Block's color on the route the slip is set for, its track color
+     * on the other legs, and null for a leg with no Layout Block.
+     *
+     * @param slipState the state of the slip
+     * @return the four colors, in leg order
+     */
+    private Color[] getBlockLineColors(int slipState) {
+        LayoutBlock layoutBlockA = getLayoutBlock();
+        LayoutBlock layoutBlockB = getLayoutBlockB();
+        LayoutBlock layoutBlockC = getLayoutBlockC();
+        LayoutBlock layoutBlockD = getLayoutBlockD();
+        boolean routeA = slipState == STATE_AC || slipState == STATE_AD;
+        boolean routeB = slipState == STATE_BD || slipState == STATE_BC;
+        boolean routeC = slipState == STATE_AC || slipState == STATE_BC;
+        boolean routeD = slipState == STATE_BD || slipState == STATE_AD;
+        return new Color[]{
+            getLegLineColor(layoutBlockA, routeA),
+            getLegLineColor(layoutBlockB, routeB),
+            getLegLineColor(layoutBlockC, routeC),
+            getLegLineColor(layoutBlockD, routeD)};
+    }
+
+    @CheckForNull
+    private static Color getLegLineColor(@CheckForNull LayoutBlock layoutBlock, boolean onRoute) {
+        if (layoutBlock == null) {
+            return null;
+        }
+        return onRoute ? layoutBlock.getBlockColor() : layoutBlock.getBlockTrackColor();
+    }
 
     /**
      * {@inheritDoc}

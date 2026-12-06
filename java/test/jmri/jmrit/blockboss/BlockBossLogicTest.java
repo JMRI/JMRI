@@ -43,6 +43,25 @@ public class BlockBossLogicTest {
         JUnitUtil.waitFor(()-> SignalHead.GREEN == h1.getAppearance(), "Stuck at "+h1.getAppearance()+" so green sets green");  // wait and test
     }
 
+    // held follows the head's held property whatever the language
+    @Test
+    public void testHeldInAnotherLanguage() {
+        java.util.Locale was = java.util.Locale.getDefault();
+        try {
+            java.util.Locale.setDefault(java.util.Locale.GERMANY);
+            setupSimpleBlock();
+            startLogic();
+            JUnitUtil.setBeanStateAndWait(h2, SignalHead.YELLOW);
+            JUnitUtil.waitFor(()-> SignalHead.GREEN == h1.getAppearance(), "Stuck at "+h1.getAppearance()+" so yellow sets green");
+            jmri.util.ThreadingUtil.runOnLayout(() -> h1.setHeld(true));
+            JUnitUtil.waitFor(()-> SignalHead.RED == h1.getAppearance(), "Stuck at "+h1.getAppearance()+" so held sets red");
+            jmri.util.ThreadingUtil.runOnLayout(() -> h1.setHeld(false));
+            JUnitUtil.waitFor(()-> SignalHead.GREEN == h1.getAppearance(), "Stuck at "+h1.getAppearance()+" so released sets green");
+        } finally {
+            java.util.Locale.setDefault(was);
+        }
+    }
+
     // test that initial conditions are set right
     @Test
     public void testSimpleBlockInitial() {

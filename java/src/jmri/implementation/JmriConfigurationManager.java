@@ -509,10 +509,19 @@ public class JmriConfigurationManager implements ConfigureManager {
                 } else {
                     log.error("Additional exception initializing {}: {}", provider.getClass().getName(), ex.getMessage());
                 }
+            } catch (RuntimeException ex) {
+                // report it like any other initialization problem, so the
+                // remaining providers are still initialized and the user is
+                // shown the errors dialog, not a failed start
+                log.error("Unexpected exception initializing {}", provider.getClass().getName(), ex);
+                this.initializationExceptions.putIfAbsent(provider,
+                        new InitializationException(ex.toString(),
+                                provider.getClass().getSimpleName() + ": " + ex.getLocalizedMessage(), ex));
+            } finally {
+                initializing.remove(provider);
             }
             this.initialized.add(provider);
             log.debug("Initialized provider {}", provider.getClass());
-            initializing.remove(provider);
         }
     }
 

@@ -610,6 +610,8 @@
  <indexitem text="Roco - Hardware, Connection, Tools " target="html.hardware.roco.z21.index"/>
 
  <indexitem text="Roster (Decoder List) " target="manual.DecoderPro.Main_Roster">
+  <indexitem text="Locos Due for Service (running time) " target="package.jmri.jmrit.roster.swing.ServiceDue"/>
+
   <indexitem text="Roster Group Table " target="package.jmri.jmrit.roster.swing.RosterGroupTable"/>
 
   <indexitem text="Roster Groups " target="manual.DecoderPro.Main_RosterGroup"/>

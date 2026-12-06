@@ -669,9 +669,11 @@ public class LayoutTraverserView extends LayoutTrackView {
                 //LayoutTrackDrawingOptions ltdo = layoutEditor.getLayoutTrackDrawingOptions();
                 //float width = isMain ? ltdo.getMainBlockLineWidth() : ltdo.getSideBlockLineWidth();
                 //g2.setStroke(new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND));
-                Point2D edgePoint = getSlotEdgePointOrdered(i);
-                Point2D anchorPoint = getSlotCoordsOrdered(i);
-                g2.draw(new Line2D.Double(edgePoint, anchorPoint));
+                if (isBlock || ts == null || !isHiddenByBlockLine(g2, getBlockLineColor(ts.getLayoutBlock()), isMain)) {
+                    Point2D edgePoint = getSlotEdgePointOrdered(i);
+                    Point2D anchorPoint = getSlotCoordsOrdered(i);
+                    g2.draw(new Line2D.Double(edgePoint, anchorPoint));
+                }
 
                 // Restore color if changed
                 if (slotColor != null) {
@@ -717,17 +719,19 @@ public class LayoutTraverserView extends LayoutTrackView {
             //float width = traverser.isMainline() ? ltdo.getMainBlockLineWidth() : ltdo.getSideBlockLineWidth();
             //g2.setStroke(new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND));
 
-            Point2D center = getCoordsCenter();
-            Rectangle2D pit = getBounds();
-            double offset = getSlotOffsetValue(orderedIndex);
-            double gap = traverser.getDeckWidth() * 0.1;
+            if (isBlock || !isHiddenByBlockLine(g2, getBlockLineColor(getLayoutBlock()), isMain)) {
+                Point2D center = getCoordsCenter();
+                Rectangle2D pit = getBounds();
+                double offset = getSlotOffsetValue(orderedIndex);
+                double gap = traverser.getDeckWidth() * 0.1;
 
-            if (getOrientation() == LayoutTraverser.HORIZONTAL) {
-                double y = center.getY() + offset;
-                g2.draw(new Line2D.Double(pit.getMinX() + gap, y, pit.getMaxX() - gap, y));
-            } else { // VERTICAL
-                double x = center.getX() + offset;
-                g2.draw(new Line2D.Double(x, pit.getMinY() + gap, x, pit.getMaxY() - gap));
+                if (getOrientation() == LayoutTraverser.HORIZONTAL) {
+                    double y = center.getY() + offset;
+                    g2.draw(new Line2D.Double(pit.getMinX() + gap, y, pit.getMaxX() - gap, y));
+                } else { // VERTICAL
+                    double x = center.getX() + offset;
+                    g2.draw(new Line2D.Double(x, pit.getMinY() + gap, x, pit.getMaxY() - gap));
+                }
             }
         }
         if (!layoutEditor.isEditable()) {

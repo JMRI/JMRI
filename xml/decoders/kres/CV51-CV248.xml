@@ -1,0 +1,1890 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?>
+
+<!-- version 1.0, Ronald Kuhn, 2026/11/25 -->
+
+<variables xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
+
+<!-- CV51-CV55 -->
+      <variable CV="51" item="Fluorescent group output 1" mask="XXXXXXXV" default="0" minOut="1">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Fluorescent lighting group: output 1</label>
+        <label xml:lang="de">Leuchtstoffröhren-Batterie: Ausgang 1</label>
+        <label xml:lang="nl">Fluorescentverlichtingsgroep: uitgang 1</label>
+        <label xml:lang="cs">Skupina zářivkového osvětlení: výstup 1</label>
+        <label xml:lang="pl">Grupa oświetlenia fluorescencyjnego: wyjście 1</label>
+        <label xml:lang="hu">Fénycső-világítási csoport: kimenet 1</label>
+        <label xml:lang="fr">Groupe d'éclairage fluorescent : sortie 1</label>
+        <label xml:lang="it">Gruppo di illuminazione fluorescente: uscita 1</label>
+        <label xml:lang="es">Grupo de iluminación fluorescente: salida 1</label>
+      </variable>
+      <variable CV="51" item="Fluorescent group output 2" mask="XXXXXXVX" default="0" minOut="2">
+      <defaultItem default="1" include="18-VMc,18-VMd,18-VMe1,18-VMe2"/>
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Fluorescent lighting group: output 2</label>
+        <label xml:lang="de">Leuchtstoffröhren-Batterie: Ausgang 2</label>
+        <label xml:lang="nl">Fluorescentverlichtingsgroep: uitgang 2</label>
+        <label xml:lang="cs">Skupina zářivkového osvětlení: výstup 2</label>
+        <label xml:lang="pl">Grupa oświetlenia fluorescencyjnego: wyjście 2</label>
+        <label xml:lang="hu">Fénycső-világítási csoport: kimenet 2</label>
+        <label xml:lang="fr">Groupe d'éclairage fluorescent : sortie 2</label>
+        <label xml:lang="it">Gruppo di illuminazione fluorescente: uscita 2</label>
+        <label xml:lang="es">Grupo de iluminación fluorescente: salida 2</label>
+      </variable>
+      <variable CV="51" item="Fluorescent group output 3" mask="XXXXXVXX" default="0" minOut="3">
+      <defaultItem default="1" include="18-VMc,18-VMd,18-VMe1,18-VMe2"/>
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Fluorescent lighting group: output 3</label>
+        <label xml:lang="de">Leuchtstoffröhren-Batterie: Ausgang 3</label>
+        <label xml:lang="nl">Fluorescentverlichtingsgroep: uitgang 3</label>
+        <label xml:lang="cs">Skupina zářivkového osvětlení: výstup 3</label>
+        <label xml:lang="pl">Grupa oświetlenia fluorescencyjnego: wyjście 3</label>
+        <label xml:lang="hu">Fénycső-világítási csoport: kimenet 3</label>
+        <label xml:lang="fr">Groupe d'éclairage fluorescent : sortie 3</label>
+        <label xml:lang="it">Gruppo di illuminazione fluorescente: uscita 3</label>
+        <label xml:lang="es">Grupo de iluminación fluorescente: salida 3</label>
+      </variable>
+      <variable CV="51" item="Fluorescent group output 4" mask="XXXXVXXX" default="0" minOut="4">
+      <defaultItem default="1" include="18-VMc,18-VMd,18-VMe1,18-VMe2"/>
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Fluorescent lighting group: output 4</label>
+        <label xml:lang="de">Leuchtstoffröhren-Batterie: Ausgang 4</label>
+        <label xml:lang="nl">Fluorescentverlichtingsgroep: uitgang 4</label>
+        <label xml:lang="cs">Skupina zářivkového osvětlení: výstup 4</label>
+        <label xml:lang="pl">Grupa oświetlenia fluorescencyjnego: wyjście 4</label>
+        <label xml:lang="hu">Fénycső-világítási csoport: kimenet 4</label>
+        <label xml:lang="fr">Groupe d'éclairage fluorescent : sortie 4</label>
+        <label xml:lang="it">Gruppo di illuminazione fluorescente: uscita 4</label>
+        <label xml:lang="es">Grupo de iluminación fluorescente: salida 4</label>
+      </variable>
+      <variable CV="51" item="Fluorescent group output 5" mask="XXXVXXXX" default="0" minOut="5" exclude="140-VB,140-VM">
+      <defaultItem default="1" include="18-VMc,18-VMd,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-S-VTa_N"/>
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Fluorescent lighting group: output 5</label>
+        <label xml:lang="de">Leuchtstoffröhren-Batterie: Ausgang 5</label>
+        <label xml:lang="nl">Fluorescentverlichtingsgroep: uitgang 5</label>
+        <label xml:lang="cs">Skupina zářivkového osvětlení: výstup 5</label>
+        <label xml:lang="pl">Grupa oświetlenia fluorescencyjnego: wyjście 5</label>
+        <label xml:lang="hu">Fénycső-világítási csoport: kimenet 5</label>
+        <label xml:lang="fr">Groupe d'éclairage fluorescent : sortie 5</label>
+        <label xml:lang="it">Gruppo di illuminazione fluorescente: uscita 5</label>
+        <label xml:lang="es">Grupo de iluminación fluorescente: salida 5</label>
+      </variable>
+      <variable CV="51" item="Fluorescent group output 6" mask="XXVXXXXX" default="0" minOut="6" exclude="140-VB,140-VM">
+       <defaultItem default="1" include="18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-S-VTa_N"/>
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Fluorescent lighting group: output 6</label>
+        <label xml:lang="de">Leuchtstoffröhren-Batterie: Ausgang 6</label>
+        <label xml:lang="nl">Fluorescentverlichtingsgroep: uitgang 6</label>
+        <label xml:lang="cs">Skupina zářivkového osvětlení: výstup 6</label>
+        <label xml:lang="pl">Grupa oświetlenia fluorescencyjnego: wyjście 6</label>
+        <label xml:lang="hu">Fénycső-világítási csoport: kimenet 6</label>
+        <label xml:lang="fr">Groupe d'éclairage fluorescent : sortie 6</label>
+        <label xml:lang="it">Gruppo di illuminazione fluorescente: uscita 6</label>
+        <label xml:lang="es">Grupo de iluminación fluorescente: salida 6</label>
+      </variable>
+      <variable CV="51" item="Fluorescent group output 7" mask="XVXXXXXX" default="0" minOut="7" exclude="140-VB,140-VM">
+       <defaultItem default="1" include="18-VTa,18-VTb,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-S-VTa_N"/>
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Fluorescent lighting group: output 7</label>
+        <label xml:lang="de">Leuchtstoffröhren-Batterie: Ausgang 7</label>
+        <label xml:lang="nl">Fluorescentverlichtingsgroep: uitgang 7</label>
+        <label xml:lang="cs">Skupina zářivkového osvětlení: výstup 7</label>
+        <label xml:lang="pl">Grupa oświetlenia fluorescencyjnego: wyjście 7</label>
+        <label xml:lang="hu">Fénycső-világítási csoport: kimenet 7</label>
+        <label xml:lang="fr">Groupe d'éclairage fluorescent : sortie 7</label>
+        <label xml:lang="it">Gruppo di illuminazione fluorescente: uscita 7</label>
+        <label xml:lang="es">Grupo de iluminación fluorescente: salida 7</label>
+      </variable>
+      <variable CV="51" item="Fluorescent group output 8" mask="VXXXXXXX" default="0" minOut="8" exclude="140-VB,140-VM">
+       <defaultItem default="1" include="18-VTa,18-VTb,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-S-VTa_N"/>
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Fluorescent lighting group: output 8</label>
+        <label xml:lang="de">Leuchtstoffröhren-Batterie: Ausgang 8</label>
+        <label xml:lang="nl">Fluorescentverlichtingsgroep: uitgang 8</label>
+        <label xml:lang="cs">Skupina zářivkového osvětlení: výstup 8</label>
+        <label xml:lang="pl">Grupa oświetlenia fluorescencyjnego: wyjście 8</label>
+        <label xml:lang="hu">Fénycső-világítási csoport: kimenet 8</label>
+        <label xml:lang="fr">Groupe d'éclairage fluorescent : sortie 8</label>
+        <label xml:lang="it">Gruppo di illuminazione fluorescente: uscita 8</label>
+        <label xml:lang="es">Grupo de iluminación fluorescente: salida 8</label>
+      </variable>
+
+      <variable CV="52" item="Fluorescent group output 9" mask="XXXXXXXV" default="0" minOut="9" exclude="140-VB,140-VM">
+       <defaultItem default="1" include="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,91-ET,137-S-VTa_N,412,412_H0,412_N"/>
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Fluorescent lighting group: output 9</label>
+        <label xml:lang="de">Leuchtstoffröhren-Batterie: Ausgang 9</label>
+        <label xml:lang="nl">Fluorescentverlichtingsgroep: uitgang 9</label>
+        <label xml:lang="cs">Skupina zářivkového osvětlení: výstup 9</label>
+        <label xml:lang="pl">Grupa oświetlenia fluorescencyjnego: wyjście 9</label>
+        <label xml:lang="hu">Fénycső-világítási csoport: kimenet 9</label>
+        <label xml:lang="fr">Groupe d'éclairage fluorescent : sortie 9</label>
+        <label xml:lang="it">Gruppo di illuminazione fluorescente: uscita 9</label>
+        <label xml:lang="es">Grupo de iluminación fluorescente: salida 9</label>
+      </variable>
+      <variable CV="52" item="Fluorescent group output 10" mask="XXXXXXVX" default="0" minOut="10" exclude="140-VB,140-VM">
+       <defaultItem default="1" include="18-VTa,18-VTb,18-VMc,91-ET,137-S-VTa_N,412,412_H0,412_N"/>
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Fluorescent lighting group: output 10</label>
+        <label xml:lang="de">Leuchtstoffröhren-Batterie: Ausgang 10</label>
+        <label xml:lang="nl">Fluorescentverlichtingsgroep: uitgang 10</label>
+        <label xml:lang="cs">Skupina zářivkového osvětlení: výstup 10</label>
+        <label xml:lang="pl">Grupa oświetlenia fluorescencyjnego: wyjście 10</label>
+        <label xml:lang="hu">Fénycső-világítási csoport: kimenet 10</label>
+        <label xml:lang="fr">Groupe d'éclairage fluorescent : sortie 10</label>
+        <label xml:lang="it">Gruppo di illuminazione fluorescente: uscita 10</label>
+        <label xml:lang="es">Grupo de iluminación fluorescente: salida 10</label>
+      </variable>
+      <variable CV="52" item="Fluorescent group output 11" mask="XXXXXVXX" default="0" minOut="11" exclude="140-VB,140-VM">
+       <defaultItem default="1" include="18-VMc,91-ET,137-S-VTa_N,412,412_H0,412_N"/>
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Fluorescent lighting group: output 11</label>
+        <label xml:lang="de">Leuchtstoffröhren-Batterie: Ausgang 11</label>
+        <label xml:lang="nl">Fluorescentverlichtingsgroep: uitgang 11</label>
+        <label xml:lang="cs">Skupina zářivkového osvětlení: výstup 11</label>
+        <label xml:lang="pl">Grupa oświetlenia fluorescencyjnego: wyjście 11</label>
+        <label xml:lang="hu">Fénycső-világítási csoport: kimenet 11</label>
+        <label xml:lang="fr">Groupe d'éclairage fluorescent : sortie 11</label>
+        <label xml:lang="it">Gruppo di illuminazione fluorescente: uscita 11</label>
+        <label xml:lang="es">Grupo de iluminación fluorescente: salida 11</label>
+      </variable>
+      <variable CV="52" item="Fluorescent group output 12" mask="XXXXVXXX" default="0" minOut="12" exclude="137-S-VTa,137-S-VTa_N,140-VB,140-VM">
+       <defaultItem default="1" include="91-ET,412,412_H0,412_N"/>
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Fluorescent lighting group: output 12</label>
+        <label xml:lang="de">Leuchtstoffröhren-Batterie: Ausgang 12</label>
+        <label xml:lang="nl">Fluorescentverlichtingsgroep: uitgang 12</label>
+        <label xml:lang="cs">Skupina zářivkového osvětlení: výstup 12</label>
+        <label xml:lang="pl">Grupa oświetlenia fluorescencyjnego: wyjście 12</label>
+        <label xml:lang="hu">Fénycső-világítási csoport: kimenet 12</label>
+        <label xml:lang="fr">Groupe d'éclairage fluorescent : sortie 12</label>
+        <label xml:lang="it">Gruppo di illuminazione fluorescente: uscita 12</label>
+        <label xml:lang="es">Grupo de iluminación fluorescente: salida 12</label>
+      </variable>
+      <variable CV="52" item="Fluorescent group output 13" mask="XXXVXXXX" default="0" minOut="13" exclude="137-S-VTa,137-S-VTa_N,140-VB,140-VM">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Fluorescent lighting group: output 13</label>
+        <label xml:lang="de">Leuchtstoffröhren-Batterie: Ausgang 13</label>
+        <label xml:lang="nl">Fluorescentverlichtingsgroep: uitgang 13</label>
+        <label xml:lang="cs">Skupina zářivkového osvětlení: výstup 13</label>
+        <label xml:lang="pl">Grupa oświetlenia fluorescencyjnego: wyjście 13</label>
+        <label xml:lang="hu">Fénycső-világítási csoport: kimenet 13</label>
+        <label xml:lang="fr">Groupe d'éclairage fluorescent : sortie 13</label>
+        <label xml:lang="it">Gruppo di illuminazione fluorescente: uscita 13</label>
+        <label xml:lang="es">Grupo de iluminación fluorescente: salida 13</label>
+      </variable>
+
+      <variable CV="53" item="Vorraum delay" default="0" exclude="18-VMc,18-VMd,18-VMe1,18-VMe2,91-ET,98-VB,98-VM,137-K-VM,137-K-VTb,140-VB,140-VM,670,928">
+       <defaultItem default="1" include="137-S-VTa_N"/>
+       <defaultItem default="2" include="135-VT,137-S-VTa,137-S-VTa_N,137-S-VTb"/>
+        <decVal max="255"/>
+        <label>Cab light restart delay after stopping (s)</label>
+        <label xml:lang="de">Zeitverzögerung für das Wiedereinschalten der Führerstandsbeleuchtung bei Halt (s)</label>
+        <label xml:lang="nl">Vertraging voor het opnieuw inschakelen van de cabineverlichting na het stoppen (s)</label>
+        <label xml:lang="cs">Zpoždění opětovného rozsvícení osvětlení stanoviště po zastavení (s)</label>
+        <label xml:lang="pl">Opóźnienie ponownego włączenia oświetlenia kabiny po zatrzymaniu (s)</label>
+        <label xml:lang="hu">Késleltetés a vezetőállás-világítás megállás utáni újbóli bekapcsolásához (s)</label>
+        <label xml:lang="fr">Délai de rallumage de l'éclairage de cabine après l'arrêt (s)</label>
+        <label xml:lang="es">Retardo para volver a encender la iluminación de cabina después de detenerse (s)</label>
+        <label xml:lang="it">Ritardo per riaccendere l'illuminazione della cabina dopo l'arresto (s)</label>
+      </variable>
+
+      <variable CV="54" item="Comfort dimming car 0" mask="XXXXXXXV" default="0" exclude="98-VB,98-VS,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,171-VB,171-VM,171-VS,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Enable comfort dimming: motor car VT (bit 0)</label>
+        <label xml:lang="de">Komfortdimmung freigeben: Triebwagen VT (Bit 0)</label>
+        <label xml:lang="nl">Comfortdimming inschakelen: motorrijtuig VT (bit 0)</label>
+        <label xml:lang="cs">Povolit komfortní stmívání: motorový vůz VT (bit 0)</label>
+        <label xml:lang="pl">Włącz ściemnianie komfortowe: wagon silnikowy VT (bit 0)</label>
+        <label xml:lang="hu">Komfortfényerő-szabályozás engedélyezése: VT motorkocsi (0. bit)</label>
+        <label xml:lang="fr">Activer la variation confort : motrice VT (bit 0)</label>
+        <label xml:lang="it">Abilita la regolazione comfort: motrice VT (bit 0)</label>
+        <label xml:lang="es">Activar la regulación de confort: automotor VT (bit 0)</label>
+      </variable>
+      <variable CV="54" item="Comfort dimming car 1" mask="XXXXXXVX" default="0" exclude="91-ET,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,171-VB,171-VM,171-VS,412,412_H0,412_N,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Enable comfort dimming: trailer car VB (bit 1)</label>
+        <label xml:lang="de">Komfortdimmung freigeben: Beiwagen VB (Bit 1)</label>
+        <label xml:lang="nl">Comfortdimming inschakelen: aanhangrijtuig VB (bit 1)</label>
+        <label xml:lang="cs">Povolit komfortní stmívání: přípojný vůz VB (bit 1)</label>
+        <label xml:lang="pl">Włącz ściemnianie komfortowe: wagon doczepny VB (bit 1)</label>
+        <label xml:lang="hu">Komfortfényerő-szabályozás engedélyezése: VB pótkocsi (1. bit)</label>
+        <label xml:lang="fr">Activer la variation confort : voiture pilote VB (bit 1)</label>
+        <label xml:lang="it">Abilita la regolazione comfort: rimorchio VB (bit 1)</label>
+        <label xml:lang="es">Activar la regulación de confort: remolque VB (bit 1)</label>
+      </variable>
+      <variable CV="54" item="Comfort dimming car 2" mask="XXXXXVXX" default="0" exclude="91-ET,98-VB,98-VM,98-VS,98-VT,137-K-VM,137-K-VTb,137-S-VTa,137-S-VTb,137-S-VTa_N,137-S-VTb_N,140-VB,140-VM,171-VB,171-VM,171-VS,412,412_H0,412_N,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Enable comfort dimming: intermediate car (bit 2)</label>
+        <label xml:lang="de">Komfortdimmung freigeben: Mittelwagen (Bit 2)</label>
+        <label xml:lang="nl">Comfortdimming inschakelen: tussenrijtuig (bit 2)</label>
+        <label xml:lang="cs">Povolit komfortní stmívání: vložený vůz (bit 2)</label>
+        <label xml:lang="pl">Włącz ściemnianie komfortowe: wagon środkowy (bit 2)</label>
+        <label xml:lang="hu">Komfortfényerő-szabályozás engedélyezése: köztes kocsi (2. bit)</label>
+        <label xml:lang="fr">Activer la variation confort : voiture intermédiaire (bit 2)</label>
+        <label xml:lang="it">Abilita la regolazione comfort: carrozza intermedia (bit 2)</label>
+        <label xml:lang="es">Activar la regulación de confort: coche intermedio (bit 2)</label>
+      </variable>
+
+      <variable CV="55" item="Toilet retrigger" default="0" exclude="137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,670,928">
+       <defaultItem default="1" include="98-VB,98-VM,98-VS"/>
+        <decVal max="20"/>
+        <label>Toilet light: forced retrigger (×30 s, 0 = off, max. 20)</label>
+        <label xml:lang="de">Toilettenlicht: erzwungenes Wiedereinschalten (×30 s, 0 = aus, max. 20)</label>
+        <label xml:lang="nl">Toiletverlichting: geforceerd opnieuw activeren (×30 s, 0 = uit, max. 20)</label>
+        <label xml:lang="cs">Osvětlení toalety: vynucené opětovné spuštění (×30 s, 0 = vypnuto, max. 20)</label>
+        <label xml:lang="pl">Oświetlenie toalety: wymuszone ponowne uruchomienie (×30 s, 0 = wyłączone, maks. 20)</label>
+        <label xml:lang="hu">WC-világítás: kényszerített újraindítás (×30 s, 0 = ki, max. 20)</label>
+        <label xml:lang="fr">Éclairage des toilettes: réactivation forcée (×30 s, 0 = désactivé, max. 20)</label>
+        <label xml:lang="it">Luce della toilette: riattivazione forzata (×30 s, 0 = spento, max. 20)</label>
+        <label xml:lang="es">Luz del aseo: reactivación forzada (×30 s, 0 = apagado, máx. 20)</label>
+      </variable>
+
+
+<!-- CV=159-CV235 -->
+      <variable CV="159" item="Effect output 1" default="0" minOut="1">
+       <defaultItem default="4" include="171-VB,171-VM,171-VS,171-VT,98-VB,98-VM,98-VT"/>
+       <defaultItem default="5" include="91-ET,135-VT_N,137-K-VTa,137-S-VTa,135-VT,412,412_H0,412_N,628"/>
+       <defaultItem default="10" include="98-VS"/>
+       <defaultItem default="11" include="137-K-VTb,137-S-VTb,928"/>
+       <defaultItem default="12" include="140-VB,140-VM"/>
+       <defaultItem default="22" include="670"/>
+       <defaultItem default="25" include="137-S-VTa_N"/>
+       <defaultItem default="27" include="137-S-VTb_N"/>
+        <enumVal>
+         <xi:include href="http://jmri.org/xml/decoders/kres/Choice-LightingEffects.xml"/>
+        </enumVal>
+        <label>Lighting effect</label>
+        <label xml:lang="de">Lichteffekt</label>
+        <label xml:lang="nl">Lichteffect</label>
+        <label xml:lang="cs">Světelný efekt</label>
+        <label xml:lang="pl">Efekt oświetlenia</label>
+        <label xml:lang="hu">Fényhatás</label>
+        <label xml:lang="fr">Effet lumineux</label>
+        <label xml:lang="it">Effetto luminoso</label>
+        <label xml:lang="es">Efecto de iluminación</label>
+      </variable>
+      <variable CV="175" item="Effect dim level output 1" default="20" minOut="1" exclude="137-K-VM,137-K-VTb,140-VB,140-VM">
+        <decVal max="100"/>
+        <label>Brightness</label>
+        <label xml:lang="de">Helligkeit</label>
+        <label xml:lang="nl">Helderheid</label>
+        <label xml:lang="cs">Jas</label>
+        <label xml:lang="pl">Jasność</label>
+        <label xml:lang="hu">Fényerő</label>
+        <label xml:lang="fr">Luminosité</label>
+        <label xml:lang="it">Luminosità</label>
+        <label xml:lang="es">Brillo</label>
+      </variable>
+      <variable CV="176" item="Effect on time output 1" default="25" minOut="1" exclude="137-K-VM,137-K-VTb,140-VB,140-VM,98-VB,98-VM">
+       <defaultItem default="0" include="91-ET,137-S-VTa_N,412,412_H0,412_N,670"/>
+        <decVal max="255"/>
+        <label>Flash on time</label>
+        <label xml:lang="de">Blinken: Einschaltzeit</label>
+        <label xml:lang="nl">Inschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba zapnutí blikání</label>
+        <label xml:lang="pl">Czas włączenia migania</label>
+        <label xml:lang="hu">Bekapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'allumage</label>
+        <label xml:lang="it">Tempo di accensione del lampeggio</label>
+        <label xml:lang="es">Tiempo de encendido del destello</label>
+      </variable>
+      <variable CV="177" item="Effect off time output 1" default="175" minOut="1" exclude="137-K-VM,137-K-VTb,140-VB,140-VM,98-VB,98-VM">
+       <defaultItem default="1" include="91-ET,137-S-VTa_N,412,412_H0,412_N,670"/>
+        <decVal max="255"/>
+        <label>Flash off time</label>
+        <label xml:lang="de">Blinken: Ausschaltzeit</label>
+        <label xml:lang="nl">Uitschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba vypnutí blikání</label>
+        <label xml:lang="pl">Czas wyłączenia migania</label>
+        <label xml:lang="hu">Kikapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'extinction</label>
+        <label xml:lang="it">Tempo di spegnimento del lampeggio</label>
+        <label xml:lang="es">Tiempo de apagado del destello</label>
+      </variable>
+      <variable CV="223" item="PWM output 1" default="100" minOut="1">
+       <defaultItem default="20" include="18-VTa,18-VTb"/>
+       <defaultItem default="50" include="670"/>
+       <defaultItem default="60" include="18-VMc,18-VMd,18-VMe1,18-VMe2,137-K-VM"/>
+        <decVal max="100"/>
+        <label>Dimming</label>
+        <label xml:lang="de">Dimmung</label>
+        <label xml:lang="nl">Dimming</label>
+        <label xml:lang="cs">Stmívání</label>
+        <label xml:lang="pl">Ściemnianie</label>
+        <label xml:lang="hu">Fényerőszabályozás</label>
+        <label xml:lang="fr">Variation d'intensité</label>
+        <label xml:lang="it">Regolazione dell'intensità</label>
+        <label xml:lang="es">Regulación de intensidad</label>
+      </variable>
+
+      <variable CV="160" item="Effect output 2" default="0" minOut="2">
+       <defaultItem default="1" include="18-VMc,18-VMe1,18-VMe2"/>
+       <defaultItem default="4" include="18-VTa"/>
+       <defaultItem default="5" include="137-K-VTa,137-S-VTa"/>
+       <defaultItem default="10" include="18-VTb"/>
+       <defaultItem default="11" include="137-K-VTb,137-S-VTb"/>
+       <defaultItem default="12" include="140-VB,140-VM,98-VB,98-VM"/>
+       <defaultItem default="17" include="18-VMd"/>
+       <defaultItem default="23" include="670"/>
+       <defaultItem default="25" include="137-S-VTa_N"/>
+       <defaultItem default="27" include="137-S-VTb_N"/>
+        <enumVal>
+         <xi:include href="http://jmri.org/xml/decoders/kres/Choice-LightingEffects.xml"/>
+        </enumVal>
+        <label>Lighting effect</label>
+        <label xml:lang="de">Lichteffekt</label>
+        <label xml:lang="nl">Lichteffect</label>
+        <label xml:lang="cs">Světelný efekt</label>
+        <label xml:lang="pl">Efekt oświetlenia</label>
+        <label xml:lang="hu">Fényhatás</label>
+        <label xml:lang="fr">Effet lumineux</label>
+        <label xml:lang="it">Effetto luminoso</label>
+        <label xml:lang="es">Efecto de iluminación</label>
+      </variable>
+      <variable CV="178" item="Effect dim level output 2" default="20" minOut="2" exclude="137-K-VM,137-K-VTb,140-VB,140-VM">
+        <decVal max="100"/>
+        <label>Brightness</label>
+        <label xml:lang="de">Helligkeit</label>
+        <label xml:lang="nl">Helderheid</label>
+        <label xml:lang="cs">Jas</label>
+        <label xml:lang="pl">Jasność</label>
+        <label xml:lang="hu">Fényerő</label>
+        <label xml:lang="fr">Luminosité</label>
+        <label xml:lang="it">Luminosità</label>
+        <label xml:lang="es">Brillo</label>
+      </variable>
+      <variable CV="179" item="Effect on time output 2" default="25" minOut="2" exclude="137-K-VM,137-K-VTb,140-VB,140-VM,98-VB,98-VM">
+       <defaultItem default="0" include="91-ET,412,412_H0,412_N,670"/>
+        <decVal max="255"/>
+        <label>Flash on time</label>
+        <label xml:lang="de">Blinken: Einschaltzeit</label>
+        <label xml:lang="nl">Inschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba zapnutí blikání</label>
+        <label xml:lang="pl">Czas włączenia migania</label>
+        <label xml:lang="hu">Bekapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'allumage</label>
+        <label xml:lang="it">Tempo di accensione del lampeggio</label>
+        <label xml:lang="es">Tiempo de encendido del destello</label>
+      </variable>
+      <variable CV="180" item="Effect off time output 2" default="175" minOut="2" exclude="137-K-VM,137-K-VTb,140-VB,140-VM,98-VB,98-VM">
+       <defaultItem default="1" include="91-ET,412,412_H0,412_N,670"/>
+        <decVal max="255"/>
+        <label>Flash off time</label>
+        <label xml:lang="de">Blinken: Ausschaltzeit</label>
+        <label xml:lang="nl">Uitschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba vypnutí blikání</label>
+        <label xml:lang="pl">Czas wyłączenia migania</label>
+        <label xml:lang="hu">Kikapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'extinction</label>
+        <label xml:lang="it">Tempo di spegnimento del lampeggio</label>
+        <label xml:lang="es">Tiempo de apagado del destello</label>
+      </variable>
+      <variable CV="224" item="PWM output 2" default="100" minOut="2">
+       <defaultItem default="85" include="18-VMc"/>
+        <decVal max="100"/>
+        <label>Dimming</label>
+        <label xml:lang="de">Dimmung</label>
+        <label xml:lang="nl">Dimming</label>
+        <label xml:lang="cs">Stmívání</label>
+        <label xml:lang="pl">Ściemnianie</label>
+        <label xml:lang="hu">Fényerőszabályozás</label>
+        <label xml:lang="fr">Variation d'intensité</label>
+        <label xml:lang="it">Regolazione dell'intensità</label>
+        <label xml:lang="es">Regulación de intensidad</label>
+      </variable>
+
+      <variable CV="161" item="Effect output 3" default="0" minOut="3">
+       <defaultItem default="1" include="18-VMc,18-VMe1,18-VMe2"/>
+       <defaultItem default="10" include="98-VB,98-VM"/>
+       <defaultItem default="12" include="91-ET,98-VS,98-VT,135-VT,135-VT_N,171-VB,171-VM,171-VS,171-VT,412,412_H0,412_N,628,928"/>
+       <defaultItem default="17" include="18-VMd"/>
+       <defaultItem default="22" include="137-S-VTa_N,137-S-VTb_N"/>
+       <defaultItem default="23" include="670"/>
+        <enumVal>
+         <xi:include href="http://jmri.org/xml/decoders/kres/Choice-LightingEffects.xml"/>
+        </enumVal>
+        <label>Lighting effect</label>
+        <label xml:lang="de">Lichteffekt</label>
+        <label xml:lang="nl">Lichteffect</label>
+        <label xml:lang="cs">Světelný efekt</label>
+        <label xml:lang="pl">Efekt oświetlenia</label>
+        <label xml:lang="hu">Fényhatás</label>
+        <label xml:lang="fr">Effet lumineux</label>
+        <label xml:lang="it">Effetto luminoso</label>
+        <label xml:lang="es">Efecto de iluminación</label>
+      </variable>
+      <variable CV="181" item="Effect dim level output 3" default="20" minOut="3" exclude="137-K-VM,137-K-VTb,140-VB,140-VM">
+        <decVal max="100"/>
+        <label>Brightness</label>
+        <label xml:lang="de">Helligkeit</label>
+        <label xml:lang="nl">Helderheid</label>
+        <label xml:lang="cs">Jas</label>
+        <label xml:lang="pl">Jasność</label>
+        <label xml:lang="hu">Fényerő</label>
+        <label xml:lang="fr">Luminosité</label>
+        <label xml:lang="it">Luminosità</label>
+        <label xml:lang="es">Brillo</label>
+      </variable>
+      <variable CV="182" item="Effect on time output 3" default="25" minOut="3" exclude="137-K-VM,137-K-VTb,140-VB,140-VM,98-VB,98-VM">
+       <defaultItem default="0" include="91-ET,412,412_H0,412_N,670"/>
+        <decVal max="255"/>
+        <label>Flash on time</label>
+        <label xml:lang="de">Blinken: Einschaltzeit</label>
+        <label xml:lang="nl">Inschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba zapnutí blikání</label>
+        <label xml:lang="pl">Czas włączenia migania</label>
+        <label xml:lang="hu">Bekapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'allumage</label>
+        <label xml:lang="it">Tempo di accensione del lampeggio</label>
+        <label xml:lang="es">Tiempo de encendido del destello</label>
+      </variable>
+      <variable CV="183" item="Effect off time output 3" default="175" minOut="3" exclude="137-K-VM,137-K-VTb,140-VB,140-VM,98-VB,98-VM">
+       <defaultItem default="1" include="91-ET,412,412_H0,412_N,670"/>
+        <decVal max="255"/>
+        <label>Flash off time</label>
+        <label xml:lang="de">Blinken: Ausschaltzeit</label>
+        <label xml:lang="nl">Uitschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba vypnutí blikání</label>
+        <label xml:lang="pl">Czas wyłączenia migania</label>
+        <label xml:lang="hu">Kikapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'extinction</label>
+        <label xml:lang="it">Tempo di spegnimento del lampeggio</label>
+        <label xml:lang="es">Tiempo de apagado del destello</label>
+      </variable>
+      <variable CV="225" item="PWM output 3" default="100" minOut="3">
+       <defaultItem default="20" include="18-VTa,18-VTb"/>
+       <defaultItem default="85" include="18-VMc"/>
+        <decVal max="100"/>
+        <label>Dimming</label>
+        <label xml:lang="de">Dimmung</label>
+        <label xml:lang="nl">Dimming</label>
+        <label xml:lang="cs">Stmívání</label>
+        <label xml:lang="pl">Ściemnianie</label>
+        <label xml:lang="hu">Fényerőszabályozás</label>
+        <label xml:lang="fr">Variation d'intensité</label>
+        <label xml:lang="it">Regolazione dell'intensità</label>
+        <label xml:lang="es">Regulación de intensidad</label>
+      </variable>
+
+      <variable CV="162" item="Effect output 4" default="0" minOut="4">
+       <defaultItem default="1" include="18-VMc,18-VMe1,18-VMe2"/>
+       <defaultItem default="10" include="171-VB,171-VM,171-VS,171-VT,98-VT"/>
+       <defaultItem default="11" include="91-ET,135-VT,135-VT_N,412,412_H0,412_N"/>
+       <defaultItem default="12" include="18-VTa,18-VTb,98-VB,98-VM,98-VS,137-K-VTa,137-K-VTb,137-S-VTa,137-S-VTb,628,928"/>
+       <defaultItem default="17" include="18-VMd"/>
+       <defaultItem default="22" include="670"/>
+       <defaultItem default="23" include="137-S-VTa_N,137-S-VTb_N"/>
+        <enumVal>
+         <xi:include href="http://jmri.org/xml/decoders/kres/Choice-LightingEffects.xml"/>
+        </enumVal>
+        <label>Lighting effect</label>
+        <label xml:lang="de">Lichteffekt</label>
+        <label xml:lang="nl">Lichteffect</label>
+        <label xml:lang="cs">Světelný efekt</label>
+        <label xml:lang="pl">Efekt oświetlenia</label>
+        <label xml:lang="hu">Fényhatás</label>
+        <label xml:lang="fr">Effet lumineux</label>
+        <label xml:lang="it">Effetto luminoso</label>
+        <label xml:lang="es">Efecto de iluminación</label>
+      </variable>
+      <variable CV="184" item="Effect dim level output 4" default="20" minOut="4" exclude="137-K-VM,137-K-VTb,140-VB,140-VM">
+        <decVal max="100"/>
+        <label>Brightness</label>
+        <label xml:lang="de">Helligkeit</label>
+        <label xml:lang="nl">Helderheid</label>
+        <label xml:lang="cs">Jas</label>
+        <label xml:lang="pl">Jasność</label>
+        <label xml:lang="hu">Fényerő</label>
+        <label xml:lang="fr">Luminosité</label>
+        <label xml:lang="it">Luminosità</label>
+        <label xml:lang="es">Brillo</label>
+      </variable>
+      <variable CV="185" item="Effect on time output 4" default="25" minOut="4" exclude="137-K-VM,137-K-VTb,140-VB,140-VM,98-VB,98-VM">
+       <defaultItem default="0" include="91-ET,412,412_H0,412_N,670"/>
+        <decVal max="255"/>
+        <label>Flash on time</label>
+        <label xml:lang="de">Blinken: Einschaltzeit</label>
+        <label xml:lang="nl">Inschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba zapnutí blikání</label>
+        <label xml:lang="pl">Czas włączenia migania</label>
+        <label xml:lang="hu">Bekapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'allumage</label>
+        <label xml:lang="it">Tempo di accensione del lampeggio</label>
+        <label xml:lang="es">Tiempo de encendido del destello</label>
+      </variable>
+      <variable CV="186" item="Effect off time output 4" default="175" minOut="4" exclude="137-K-VM,137-K-VTb,140-VB,140-VM,98-VB,98-VM">
+       <defaultItem default="1" include="91-ET,412,412_H0,412_N,670"/>
+        <decVal max="255"/>
+        <label>Flash off time</label>
+        <label xml:lang="de">Blinken: Ausschaltzeit</label>
+        <label xml:lang="nl">Uitschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba vypnutí blikání</label>
+        <label xml:lang="pl">Czas wyłączenia migania</label>
+        <label xml:lang="hu">Kikapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'extinction</label>
+        <label xml:lang="it">Tempo di spegnimento del lampeggio</label>
+        <label xml:lang="es">Tiempo de apagado del destello</label>
+      </variable>
+      <variable CV="226" item="PWM output 4" default="100" minOut="4">
+       <defaultItem default="30" include="137-S-VTb_N"/>
+       <defaultItem default="50" include="670"/>
+       <defaultItem default="85" include="140-VB,140-VM"/>
+        <decVal max="100"/>
+        <label>Dimming</label>
+        <label xml:lang="de">Dimmung</label>
+        <label xml:lang="nl">Dimming</label>
+        <label xml:lang="cs">Stmívání</label>
+        <label xml:lang="pl">Ściemnianie</label>
+        <label xml:lang="hu">Fényerőszabályozás</label>
+        <label xml:lang="fr">Variation d'intensité</label>
+        <label xml:lang="it">Regolazione dell'intensità</label>
+        <label xml:lang="es">Regulación de intensidad</label>
+      </variable>
+
+      <variable CV="163" item="Effect output 5" default="0" minOut="5" exclude="140-VB,140-VM">
+       <defaultItem default="1" include="18-VMc,18-VMe1,18-VMe2,98-VS"/>
+       <defaultItem default="12" include="18-VTa,18-VTb,137-K-VTa,137-K-VTb,137-S-VTa,137-S-VTb"/>
+       <defaultItem default="17" include="18-VMd"/>
+       <defaultItem default="23" include="670"/>
+        <enumVal>
+         <xi:include href="http://jmri.org/xml/decoders/kres/Choice-LightingEffects.xml"/>
+        </enumVal>
+        <label>Lighting effect</label>
+        <label xml:lang="de">Lichteffekt</label>
+        <label xml:lang="nl">Lichteffect</label>
+        <label xml:lang="cs">Světelný efekt</label>
+        <label xml:lang="pl">Efekt oświetlenia</label>
+        <label xml:lang="hu">Fényhatás</label>
+        <label xml:lang="fr">Effet lumineux</label>
+        <label xml:lang="it">Effetto luminoso</label>
+        <label xml:lang="es">Efecto de iluminación</label>
+      </variable>
+      <variable CV="187" item="Effect dim level output 5" default="20" minOut="5" exclude="137-K-VM,137-K-VTb,140-VB,140-VM">
+        <decVal max="100"/>
+        <label>Brightness</label>
+        <label xml:lang="de">Helligkeit</label>
+        <label xml:lang="nl">Helderheid</label>
+        <label xml:lang="cs">Jas</label>
+        <label xml:lang="pl">Jasność</label>
+        <label xml:lang="hu">Fényerő</label>
+        <label xml:lang="fr">Luminosité</label>
+        <label xml:lang="it">Luminosità</label>
+        <label xml:lang="es">Brillo</label>
+      </variable>
+      <variable CV="188" item="Effect on time output 5" default="25" minOut="5" exclude="137-K-VM,137-K-VTb,140-VB,140-VM,98-VB,98-VM">
+       <defaultItem default="0" include="91-ET,412,412_H0,412_N,670"/>
+        <decVal max="255"/>
+        <label>Flash on time</label>
+        <label xml:lang="de">Blinken: Einschaltzeit</label>
+        <label xml:lang="nl">Inschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba zapnutí blikání</label>
+        <label xml:lang="pl">Czas włączenia migania</label>
+        <label xml:lang="hu">Bekapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'allumage</label>
+        <label xml:lang="it">Tempo di accensione del lampeggio</label>
+        <label xml:lang="es">Tiempo de encendido del destello</label>
+      </variable>
+      <variable CV="189" item="Effect off time output 5" default="175" minOut="5" exclude="137-K-VM,137-K-VTb,140-VB,140-VM,98-VB,98-VM">
+       <defaultItem default="1" include="91-ET,412,412_H0,412_N,670"/>
+        <decVal max="255"/>
+        <label>Flash off time</label>
+        <label xml:lang="de">Blinken: Ausschaltzeit</label>
+        <label xml:lang="nl">Uitschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba vypnutí blikání</label>
+        <label xml:lang="pl">Czas wyłączenia migania</label>
+        <label xml:lang="hu">Kikapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'extinction</label>
+        <label xml:lang="it">Tempo di spegnimento del lampeggio</label>
+        <label xml:lang="es">Tiempo de apagado del destello</label>
+      </variable>
+      <variable CV="227" item="PWM output 5" default="100" minOut="5" exclude="140-VB,140-VM">
+       <defaultItem default="50" include="137-S-VTa_N"/>
+        <decVal max="100"/>
+        <label>Dimming</label>
+        <label xml:lang="de">Dimmung</label>
+        <label xml:lang="nl">Dimming</label>
+        <label xml:lang="cs">Stmívání</label>
+        <label xml:lang="pl">Ściemnianie</label>
+        <label xml:lang="hu">Fényerőszabályozás</label>
+        <label xml:lang="fr">Variation d'intensité</label>
+        <label xml:lang="it">Regolazione dell'intensità</label>
+        <label xml:lang="es">Regulación de intensidad</label>
+      </variable>
+
+      <variable CV="164" item="Effect output 6" default="0" minOut="6" exclude="140-VB,140-VM">
+       <defaultItem default="1" include="18-VMe1,18-VMe2,98-VS"/>
+       <defaultItem default="6" include="928"/>
+       <defaultItem default="12" include="91-ET,98-VT,135-VT,135-VT_N,171-VB,171-VM,171-VS,171-VT,412,412_H0,412_N"/>
+       <defaultItem default="23" include="670"/>
+        <enumVal>
+         <xi:include href="http://jmri.org/xml/decoders/kres/Choice-LightingEffects.xml"/>
+        </enumVal>
+        <label>Lighting effect</label>
+        <label xml:lang="de">Lichteffekt</label>
+        <label xml:lang="nl">Lichteffect</label>
+        <label xml:lang="cs">Světelný efekt</label>
+        <label xml:lang="pl">Efekt oświetlenia</label>
+        <label xml:lang="hu">Fényhatás</label>
+        <label xml:lang="fr">Effet lumineux</label>
+        <label xml:lang="it">Effetto luminoso</label>
+        <label xml:lang="es">Efecto de iluminación</label>
+      </variable>
+      <variable CV="190" item="Effect dim level output 6" default="20" minOut="6" exclude="137-K-VM,137-K-VTb,140-VB,140-VM">
+        <decVal max="100"/>
+        <label>Brightness</label>
+        <label xml:lang="de">Helligkeit</label>
+        <label xml:lang="nl">Helderheid</label>
+        <label xml:lang="cs">Jas</label>
+        <label xml:lang="pl">Jasność</label>
+        <label xml:lang="hu">Fényerő</label>
+        <label xml:lang="fr">Luminosité</label>
+        <label xml:lang="it">Luminosità</label>
+        <label xml:lang="es">Brillo</label>
+      </variable>
+      <variable CV="191" item="Effect on time output 6" default="25" minOut="6" exclude="137-K-VM,137-K-VTb,140-VB,140-VM,98-VB,98-VM">
+       <defaultItem default="0" include="91-ET,412,412_H0,412_N,670"/>
+        <decVal max="255"/>
+        <label>Flash on time</label>
+        <label xml:lang="de">Blinken: Einschaltzeit</label>
+        <label xml:lang="nl">Inschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba zapnutí blikání</label>
+        <label xml:lang="pl">Czas włączenia migania</label>
+        <label xml:lang="hu">Bekapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'allumage</label>
+        <label xml:lang="it">Tempo di accensione del lampeggio</label>
+        <label xml:lang="es">Tiempo de encendido del destello</label>
+      </variable>
+      <variable CV="192" item="Effect off time output 6" default="175" minOut="6" exclude="137-K-VM,137-K-VTb,140-VB,140-VM,98-VB,98-VM">
+       <defaultItem default="1" include="91-ET,412,412_H0,412_N,670"/>
+        <decVal max="255"/>
+        <label>Flash off time</label>
+        <label xml:lang="de">Blinken: Ausschaltzeit</label>
+        <label xml:lang="nl">Uitschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba vypnutí blikání</label>
+        <label xml:lang="pl">Czas wyłączenia migania</label>
+        <label xml:lang="hu">Kikapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'extinction</label>
+        <label xml:lang="it">Tempo di spegnimento del lampeggio</label>
+        <label xml:lang="es">Tiempo de apagado del destello</label>
+      </variable>
+      <variable CV="228" item="PWM output 6" default="30" minOut="6" exclude="140-VB,140-VM">
+       <defaultItem default="15" include="18-VTa,18-VTb"/>
+       <defaultItem default="50" include="137-S-VTa_N"/>
+       <defaultItem default="60" include="18-VMd"/>
+       <defaultItem default="100" include="18-VMe1,18-VMe2,91-ET,98-VB,98-VM,98-VS,98-VT,135-VT,135-VT_N,137-K-VM,171-VB,171-VM,171-VS,171-VT,412,412_H0,412_N,628,670,928"/>
+        <decVal max="100"/>
+        <label>Dimming</label>
+        <label xml:lang="de">Dimmung</label>
+        <label xml:lang="nl">Dimming</label>
+        <label xml:lang="cs">Stmívání</label>
+        <label xml:lang="pl">Ściemnianie</label>
+        <label xml:lang="hu">Fényerőszabályozás</label>
+        <label xml:lang="fr">Variation d'intensité</label>
+        <label xml:lang="it">Regolazione dell'intensità</label>
+        <label xml:lang="es">Regulación de intensidad</label>
+      </variable>
+
+      <variable CV="165" item="Effect output 7" default="0" minOut="7" exclude="18-VMd,140-VB,140-VM">
+       <defaultItem default="1" include="18-VTa,18-VTb,18-VMe1,18-VMe2,98-VS"/>
+       <defaultItem default="6" include="628,928"/>
+       <defaultItem default="24" include="670"/>
+        <enumVal>
+         <xi:include href="http://jmri.org/xml/decoders/kres/Choice-LightingEffects.xml"/>
+        </enumVal>
+        <label>Lighting effect</label>
+        <label xml:lang="de">Lichteffekt</label>
+        <label xml:lang="nl">Lichteffect</label>
+        <label xml:lang="cs">Světelný efekt</label>
+        <label xml:lang="pl">Efekt oświetlenia</label>
+        <label xml:lang="hu">Fényhatás</label>
+        <label xml:lang="fr">Effet lumineux</label>
+        <label xml:lang="it">Effetto luminoso</label>
+        <label xml:lang="es">Efecto de iluminación</label>
+      </variable>
+      <variable CV="193" item="Effect dim level output 7" default="20" minOut="7" exclude="18-VMd,137-K-VM,137-K-VTb,140-VB,140-VM">
+       <defaultItem default="0" include="412,412_H0,412_N,670"/>
+        <decVal max="100"/>
+        <label>Brightness</label>
+        <label xml:lang="de">Helligkeit</label>
+        <label xml:lang="nl">Helderheid</label>
+        <label xml:lang="cs">Jas</label>
+        <label xml:lang="pl">Jasność</label>
+        <label xml:lang="hu">Fényerő</label>
+        <label xml:lang="fr">Luminosité</label>
+        <label xml:lang="it">Luminosità</label>
+        <label xml:lang="es">Brillo</label>
+      </variable>
+      <variable CV="194" item="Effect on time output 7" default="25" minOut="7" exclude="18-VMd,137-K-VM,137-K-VTb,140-VB,140-VM,98-VB,98-VM">
+       <defaultItem default="0" include="91-ET,412,412_H0,412_N,670"/>
+        <decVal max="255"/>
+        <label>Flash on time</label>
+        <label xml:lang="de">Blinken: Einschaltzeit</label>
+        <label xml:lang="nl">Inschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba zapnutí blikání</label>
+        <label xml:lang="pl">Czas włączenia migania</label>
+        <label xml:lang="hu">Bekapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'allumage</label>
+        <label xml:lang="it">Tempo di accensione del lampeggio</label>
+        <label xml:lang="es">Tiempo de encendido del destello</label>
+      </variable>
+      <variable CV="195" item="Effect off time output 7" default="175" minOut="7" exclude="18-VMd,137-K-VM,137-K-VTb,140-VB,140-VM,98-VB,98-VM">
+       <defaultItem default="1" include="91-ET,412,412_H0,412_N,670"/>
+        <decVal max="255"/>
+        <label>Flash off time</label>
+        <label xml:lang="de">Blinken: Ausschaltzeit</label>
+        <label xml:lang="nl">Uitschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba vypnutí blikání</label>
+        <label xml:lang="pl">Czas wyłączenia migania</label>
+        <label xml:lang="hu">Kikapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'extinction</label>
+        <label xml:lang="it">Tempo di spegnimento del lampeggio</label>
+        <label xml:lang="es">Tiempo de apagado del destello</label>
+      </variable>
+      <variable CV="229" item="PWM output 7" default="30" minOut="7" exclude="18-VMd,140-VB,140-VM">
+       <defaultItem default="50" include="137-S-VTa_N,412,412_H0,412_N"/>
+       <defaultItem default="100" include="18-VTa,18-VTb,18-VMe1,18-VMe2,91-ET,98-VB,98-VM,98-VT,135-VT,135-VT_N,137-K-VM,171-VB,171-VM,171-VS,171-VT,628,670,928"/>
+        <decVal max="100"/>
+        <label>Dimming</label>
+        <label xml:lang="de">Dimmung</label>
+        <label xml:lang="nl">Dimming</label>
+        <label xml:lang="cs">Stmívání</label>
+        <label xml:lang="pl">Ściemnianie</label>
+        <label xml:lang="hu">Fényerőszabályozás</label>
+        <label xml:lang="fr">Variation d'intensité</label>
+        <label xml:lang="it">Regolazione dell'intensità</label>
+        <label xml:lang="es">Regulación de intensidad</label>
+      </variable>
+
+      <variable CV="166" item="Effect output 8" default="0" minOut="8" exclude="18-VMd,140-VB,140-VM">
+       <defaultItem default="1" include="18-VTa,18-VTb,18-VMe1,18-VMe2,98-VS"/>
+       <defaultItem default="3" include="98-VB,98-VM"/>
+       <defaultItem default="6" include="628,928"/>
+       <defaultItem default="26" include="670"/>
+        <enumVal>
+         <xi:include href="http://jmri.org/xml/decoders/kres/Choice-LightingEffects.xml"/>
+        </enumVal>
+        <label>Lighting effect</label>
+        <label xml:lang="de">Lichteffekt</label>
+        <label xml:lang="nl">Lichteffect</label>
+        <label xml:lang="cs">Světelný efekt</label>
+        <label xml:lang="pl">Efekt oświetlenia</label>
+        <label xml:lang="hu">Fényhatás</label>
+        <label xml:lang="fr">Effet lumineux</label>
+        <label xml:lang="it">Effetto luminoso</label>
+        <label xml:lang="es">Efecto de iluminación</label>
+      </variable>
+      <variable CV="196" item="Effect dim level output 8" default="20" minOut="8" exclude="18-VMd,137-K-VM,137-K-VTb,140-VB,140-VM">
+       <defaultItem default="0" include="412,412_H0,412_N,670"/>
+        <decVal max="100"/>
+        <label>Brightness</label>
+        <label xml:lang="de">Helligkeit</label>
+        <label xml:lang="nl">Helderheid</label>
+        <label xml:lang="cs">Jas</label>
+        <label xml:lang="pl">Jasność</label>
+        <label xml:lang="hu">Fényerő</label>
+        <label xml:lang="fr">Luminosité</label>
+        <label xml:lang="it">Luminosità</label>
+        <label xml:lang="es">Brillo</label>
+      </variable>
+      <variable CV="197" item="Effect on time output 8" default="25" minOut="8" exclude="18-VMd,137-K-VM,137-K-VTb,140-VB,140-VM,98-VB,98-VM">
+       <defaultItem default="0" include="91-ET,412,412_H0,412_N,670"/>
+        <decVal max="255"/>
+        <label>Flash on time</label>
+        <label xml:lang="de">Blinken: Einschaltzeit</label>
+        <label xml:lang="nl">Inschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba zapnutí blikání</label>
+        <label xml:lang="pl">Czas włączenia migania</label>
+        <label xml:lang="hu">Bekapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'allumage</label>
+        <label xml:lang="it">Tempo di accensione del lampeggio</label>
+        <label xml:lang="es">Tiempo de encendido del destello</label>
+      </variable>
+      <variable CV="198" item="Effect off time output 8" default="175" minOut="8" exclude="18-VMd,137-K-VM,137-K-VTb,140-VB,140-VM,98-VB,98-VM">
+       <defaultItem default="1" include="91-ET,412,412_H0,412_N,670"/>
+        <decVal max="255"/>
+        <label>Flash off time</label>
+        <label xml:lang="de">Blinken: Ausschaltzeit</label>
+        <label xml:lang="nl">Uitschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba vypnutí blikání</label>
+        <label xml:lang="pl">Czas wyłączenia migania</label>
+        <label xml:lang="hu">Kikapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'extinction</label>
+        <label xml:lang="it">Tempo di spegnimento del lampeggio</label>
+        <label xml:lang="es">Tiempo de apagado del destello</label>
+      </variable>
+      <variable CV="230" item="PWM output 8" default="30" minOut="8" exclude="18-VMd,140-VB,140-VM">
+       <defaultItem default="50" include="137-S-VTa_N,412,412_H0,412_N"/>
+       <defaultItem default="85" include="98-VS,98-VT,135-VT,135-VT_N,171-VB,171-VM,171-VS,171-VT"/>
+       <defaultItem default="100" include="18-VTa,18-VTb,18-VMe1,18-VMe2,91-ET,98-VB,98-VM,137-K-VM,628,670,928"/>
+        <decVal max="100"/>
+        <label>Dimming</label>
+        <label xml:lang="de">Dimmung</label>
+        <label xml:lang="nl">Dimming</label>
+        <label xml:lang="cs">Stmívání</label>
+        <label xml:lang="pl">Ściemnianie</label>
+        <label xml:lang="hu">Fényerőszabályozás</label>
+        <label xml:lang="fr">Variation d'intensité</label>
+        <label xml:lang="it">Regolazione dell'intensità</label>
+        <label xml:lang="es">Regulación de intensidad</label>
+      </variable>
+
+      <variable CV="167" item="Effect output 9" default="0" minOut="9" exclude="18-VMd,140-VB,140-VM,98-VB,98-VM">
+       <defaultItem default="1" include="18-VTa,18-VTb,18-VMe1,18-VMe2,98-VS,412,412_H0,412_N,670"/>
+       <defaultItem default="6" include="628,928"/>
+       <defaultItem default="17" include="18-VMc"/>
+       <defaultItem default="19" include="91-ET"/>
+        <enumVal>
+         <xi:include href="http://jmri.org/xml/decoders/kres/Choice-LightingEffects.xml"/>
+        </enumVal>
+        <label>Lighting effect</label>
+        <label xml:lang="de">Lichteffekt</label>
+        <label xml:lang="nl">Lichteffect</label>
+        <label xml:lang="cs">Světelný efekt</label>
+        <label xml:lang="pl">Efekt oświetlenia</label>
+        <label xml:lang="hu">Fényhatás</label>
+        <label xml:lang="fr">Effet lumineux</label>
+        <label xml:lang="it">Effetto luminoso</label>
+        <label xml:lang="es">Efecto de iluminación</label>
+      </variable>
+      <variable CV="199" item="Effect dim level output 9" default="20" minOut="9" exclude="18-VMd,137-K-VM,137-K-VTb,140-VB,140-VM,98-VB,98-VM">
+        <decVal max="100"/>
+        <label>Brightness</label>
+        <label xml:lang="de">Helligkeit</label>
+        <label xml:lang="nl">Helderheid</label>
+        <label xml:lang="cs">Jas</label>
+        <label xml:lang="pl">Jasność</label>
+        <label xml:lang="hu">Fényerő</label>
+        <label xml:lang="fr">Luminosité</label>
+        <label xml:lang="it">Luminosità</label>
+        <label xml:lang="es">Brillo</label>
+      </variable>
+      <variable CV="200" item="Effect on time output 9" default="25" minOut="9" exclude="18-VMd,137-K-VM,137-K-VTb,140-VB,140-VM,98-VB,98-VM">
+       <defaultItem default="0" include="91-ET"/>
+        <decVal max="255"/>
+        <label>Flash on time</label>
+        <label xml:lang="de">Blinken: Einschaltzeit</label>
+        <label xml:lang="nl">Inschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba zapnutí blikání</label>
+        <label xml:lang="pl">Czas włączenia migania</label>
+        <label xml:lang="hu">Bekapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'allumage</label>
+        <label xml:lang="it">Tempo di accensione del lampeggio</label>
+        <label xml:lang="es">Tiempo de encendido del destello</label>
+      </variable>
+      <variable CV="201" item="Effect off time output 9" default="175" minOut="9" exclude="18-VMd,137-K-VM,137-K-VTb,140-VB,140-VM,98-VB,98-VM">
+       <defaultItem default="1" include="91-ET"/>
+        <decVal max="255"/>
+        <label>Flash off time</label>
+        <label xml:lang="de">Blinken: Ausschaltzeit</label>
+        <label xml:lang="nl">Uitschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba vypnutí blikání</label>
+        <label xml:lang="pl">Czas wyłączenia migania</label>
+        <label xml:lang="hu">Kikapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'extinction</label>
+        <label xml:lang="it">Tempo di spegnimento del lampeggio</label>
+        <label xml:lang="es">Tiempo de apagado del destello</label>
+      </variable>
+      <variable CV="231" item="PWM output 9" default="30" minOut="9" exclude="18-VMd,140-VB,140-VM,98-VB,98-VM">
+       <defaultItem default="50" include="137-S-VTa_N"/>
+       <defaultItem default="100" include="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,91-ET,98-VS,98-VT,135-VT,135-VT_N,137-K-VM,137-K-VTb,171-VB,171-VM,171-VS,171-VT,412,412_H0,412_N,628,670,928"/>
+        <decVal max="100"/>
+        <label>Dimming</label>
+        <label xml:lang="de">Dimmung</label>
+        <label xml:lang="nl">Dimming</label>
+        <label xml:lang="cs">Stmívání</label>
+        <label xml:lang="pl">Ściemnianie</label>
+        <label xml:lang="hu">Fényerőszabályozás</label>
+        <label xml:lang="fr">Variation d'intensité</label>
+        <label xml:lang="it">Regolazione dell'intensità</label>
+        <label xml:lang="es">Regulación de intensidad</label>
+      </variable>
+
+      <variable CV="168" item="Effect output 10" default="0" minOut="10" exclude="18-VMd,91-ET,140-VB,140-VM,98-VB,98-VM">
+       <defaultItem default="1" include="18-VTa,18-VTb,412,412_H0,412_N,670"/>
+       <defaultItem default="3" include="98-VS"/>
+       <defaultItem default="6" include="628,928"/>
+       <defaultItem default="17" include="18-VMc"/>
+        <enumVal>
+         <xi:include href="http://jmri.org/xml/decoders/kres/Choice-LightingEffects.xml"/>
+        </enumVal>
+        <label>Lighting effect</label>
+        <label xml:lang="de">Lichteffekt</label>
+        <label xml:lang="nl">Lichteffect</label>
+        <label xml:lang="cs">Světelný efekt</label>
+        <label xml:lang="pl">Efekt oświetlenia</label>
+        <label xml:lang="hu">Fényhatás</label>
+        <label xml:lang="fr">Effet lumineux</label>
+        <label xml:lang="it">Effetto luminoso</label>
+        <label xml:lang="es">Efecto de iluminación</label>
+      </variable>
+      <variable CV="202" item="Effect dim level output 10" default="20" minOut="10" exclude="18-VMd,91-ET,137-K-VM,137-K-VTb,140-VB,140-VM,98-VB,98-VM">
+        <decVal max="100"/>
+        <label>Brightness</label>
+        <label xml:lang="de">Helligkeit</label>
+        <label xml:lang="nl">Helderheid</label>
+        <label xml:lang="cs">Jas</label>
+        <label xml:lang="pl">Jasność</label>
+        <label xml:lang="hu">Fényerő</label>
+        <label xml:lang="fr">Luminosité</label>
+        <label xml:lang="it">Luminosità</label>
+        <label xml:lang="es">Brillo</label>
+      </variable>
+      <variable CV="203" item="Effect on time output 10" default="25" minOut="10" exclude="18-VMd,91-ET,137-K-VM,137-K-VTb,140-VB,140-VM,98-VB,98-VM">
+        <decVal max="255"/>
+        <label>Flash on time</label>
+        <label xml:lang="de">Blinken: Einschaltzeit</label>
+        <label xml:lang="nl">Inschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba zapnutí blikání</label>
+        <label xml:lang="pl">Czas włączenia migania</label>
+        <label xml:lang="hu">Bekapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'allumage</label>
+        <label xml:lang="it">Tempo di accensione del lampeggio</label>
+        <label xml:lang="es">Tiempo de encendido del destello</label>
+      </variable>
+      <variable CV="204" item="Effect off time output 10" default="175" minOut="10" exclude="18-VMd,91-ET,137-K-VM,137-K-VTb,140-VB,140-VM,98-VB,98-VM">
+        <decVal max="255"/>
+        <label>Flash off time</label>
+        <label xml:lang="de">Blinken: Ausschaltzeit</label>
+        <label xml:lang="nl">Uitschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba vypnutí blikání</label>
+        <label xml:lang="pl">Czas wyłączenia migania</label>
+        <label xml:lang="hu">Kikapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'extinction</label>
+        <label xml:lang="it">Tempo di spegnimento del lampeggio</label>
+        <label xml:lang="es">Tiempo de apagado del destello</label>
+      </variable>
+      <variable CV="232" item="PWM output 10" default="30" minOut="10" exclude="18-VMd,91-ET,98-VB,98-VM,140-VB,140-VM">
+       <defaultItem default="50" include="137-S-VTa_N"/>
+       <defaultItem default="60" include="18-VMe1,18-VMe2,137-K-VTa,137-K-VM,137-S-VTa,137-S-VTa_N"/>
+       <defaultItem default="100" include="18-VTa,18-VTb,18-VMc,98-VS,98-VT,135-VT,135-VT_N,137-K-VTb,171-VB,171-VM,171-VS,171-VT,412,412_H0,412_N,628,670,928"/>
+        <decVal max="100"/>
+        <label>Dimming</label>
+        <label xml:lang="de">Dimmung</label>
+        <label xml:lang="nl">Dimming</label>
+        <label xml:lang="cs">Stmívání</label>
+        <label xml:lang="pl">Ściemnianie</label>
+        <label xml:lang="hu">Fényerőszabályozás</label>
+        <label xml:lang="fr">Variation d'intensité</label>
+        <label xml:lang="it">Regolazione dell'intensità</label>
+        <label xml:lang="es">Regulación de intensidad</label>
+      </variable>
+
+      <variable CV="169" item="Effect output 11" default="0" minOut="11" exclude="18-VMd,91-ET,140-VB,140-VM,98-VB,98-VM,98-VS">
+       <defaultItem default="1" include="412,412_H0,412_N,670"/>
+       <defaultItem default="6" include="628,928"/>
+       <defaultItem default="18" include="18-VMc"/>
+        <enumVal>
+         <xi:include href="http://jmri.org/xml/decoders/kres/Choice-LightingEffects.xml"/>
+        </enumVal>
+        <label>Lighting effect</label>
+        <label xml:lang="de">Lichteffekt</label>
+        <label xml:lang="nl">Lichteffect</label>
+        <label xml:lang="cs">Světelný efekt</label>
+        <label xml:lang="pl">Efekt oświetlenia</label>
+        <label xml:lang="hu">Fényhatás</label>
+        <label xml:lang="fr">Effet lumineux</label>
+        <label xml:lang="it">Effetto luminoso</label>
+        <label xml:lang="es">Efecto de iluminación</label>
+      </variable>
+      <variable CV="205" item="Effect dim level output 11" default="20" minOut="11" exclude="18-VMd,91-ET,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,140-VB,140-VM">
+        <decVal max="100"/>
+        <label>Brightness</label>
+        <label xml:lang="de">Helligkeit</label>
+        <label xml:lang="nl">Helderheid</label>
+        <label xml:lang="cs">Jas</label>
+        <label xml:lang="pl">Jasność</label>
+        <label xml:lang="hu">Fényerő</label>
+        <label xml:lang="fr">Luminosité</label>
+        <label xml:lang="it">Luminosità</label>
+        <label xml:lang="es">Brillo</label>
+      </variable>
+      <variable CV="206" item="Effect on time output 11" default="25" minOut="11" exclude="18-VMd,91-ET,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,140-VB,140-VM">
+        <decVal max="255"/>
+        <label>Flash on time</label>
+        <label xml:lang="de">Blinken: Einschaltzeit</label>
+        <label xml:lang="nl">Inschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba zapnutí blikání</label>
+        <label xml:lang="pl">Czas włączenia migania</label>
+        <label xml:lang="hu">Bekapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'allumage</label>
+        <label xml:lang="it">Tempo di accensione del lampeggio</label>
+        <label xml:lang="es">Tiempo de encendido del destello</label>
+      </variable>
+      <variable CV="207" item="Effect off time output 11" default="175" minOut="11" exclude="18-VMd,91-ET,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,140-VB,140-VM">
+        <decVal max="255"/>
+        <label>Flash off time</label>
+        <label xml:lang="de">Blinken: Ausschaltzeit</label>
+        <label xml:lang="nl">Uitschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba vypnutí blikání</label>
+        <label xml:lang="pl">Czas wyłączenia migania</label>
+        <label xml:lang="hu">Kikapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'extinction</label>
+        <label xml:lang="it">Tempo di spegnimento del lampeggio</label>
+        <label xml:lang="es">Tiempo de apagado del destello</label>
+      </variable>
+      <variable CV="233" item="PWM output 11" default="30" minOut="11" exclude="18-VMd,98-VB,98-VM,98-VS,140-VB,140-VM,91-ET">
+       <defaultItem default="30" include="137-K-VM"/>
+       <defaultItem default="50" include="137-S-VTb_N"/>
+       <defaultItem default="60" include="18-VTa,18-VTb"/>
+       <defaultItem default="100" include="18-VMc,98-VT,135-VT,135-VT_N,137-K-VTb,137-S-VTa,137-S-VTa_N,171-VB,171-VM,171-VS,171-VT,412,412_H0,412_N,628,670,928"/>
+        <decVal max="100"/>
+        <label>Dimming</label>
+        <label xml:lang="de">Dimmung</label>
+        <label xml:lang="nl">Dimming</label>
+        <label xml:lang="cs">Stmívání</label>
+        <label xml:lang="pl">Ściemnianie</label>
+        <label xml:lang="hu">Fényerőszabályozás</label>
+        <label xml:lang="fr">Variation d'intensité</label>
+        <label xml:lang="it">Regolazione dell'intensità</label>
+        <label xml:lang="es">Regulación de intensidad</label>
+      </variable>
+
+      <variable CV="170" item="Effect output 12" default="0" minOut="12" exclude="18-VMd,91-ET,140-VB,140-VM,98-VB,98-VM,98-VS">
+       <defaultItem default="1" include="412,412_H0,412_N,670"/>
+       <defaultItem default="6" include="628,928"/>
+       <defaultItem default="14" include="18-VTa,18-VTb"/>
+        <enumVal>
+         <xi:include href="http://jmri.org/xml/decoders/kres/Choice-LightingEffects.xml"/>
+        </enumVal>
+        <label>Lighting effect</label>
+        <label xml:lang="de">Lichteffekt</label>
+        <label xml:lang="nl">Lichteffect</label>
+        <label xml:lang="cs">Světelný efekt</label>
+        <label xml:lang="pl">Efekt oświetlenia</label>
+        <label xml:lang="hu">Fényhatás</label>
+        <label xml:lang="fr">Effet lumineux</label>
+        <label xml:lang="it">Effetto luminoso</label>
+        <label xml:lang="es">Efecto de iluminación</label>
+      </variable>
+      <variable CV="208" item="Effect dim level output 12" default="20" minOut="12" exclude="18-VMd,91-ET,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,140-VB,140-VM">
+        <decVal max="100"/>
+        <label>Brightness</label>
+        <label xml:lang="de">Helligkeit</label>
+        <label xml:lang="nl">Helderheid</label>
+        <label xml:lang="cs">Jas</label>
+        <label xml:lang="pl">Jasność</label>
+        <label xml:lang="hu">Fényerő</label>
+        <label xml:lang="fr">Luminosité</label>
+        <label xml:lang="it">Luminosità</label>
+        <label xml:lang="es">Brillo</label>
+      </variable>
+      <variable CV="209" item="Effect on time output 12" default="25" minOut="12" exclude="18-VMd,91-ET,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,140-VB,140-VM">
+        <decVal max="255"/>
+        <label>Flash on time</label>
+        <label xml:lang="de">Blinken: Einschaltzeit</label>
+        <label xml:lang="nl">Inschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba zapnutí blikání</label>
+        <label xml:lang="pl">Czas włączenia migania</label>
+        <label xml:lang="hu">Bekapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'allumage</label>
+        <label xml:lang="it">Tempo di accensione del lampeggio</label>
+        <label xml:lang="es">Tiempo de encendido del destello</label>
+      </variable>
+      <variable CV="210" item="Effect off time output 12" default="175" minOut="12" exclude="18-VMd,91-ET,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,140-VB,140-VM">
+        <decVal max="255"/>
+        <label>Flash off time</label>
+        <label xml:lang="de">Blinken: Ausschaltzeit</label>
+        <label xml:lang="nl">Uitschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba vypnutí blikání</label>
+        <label xml:lang="pl">Czas wyłączenia migania</label>
+        <label xml:lang="hu">Kikapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'extinction</label>
+        <label xml:lang="it">Tempo di spegnimento del lampeggio</label>
+        <label xml:lang="es">Tiempo de apagado del destello</label>
+      </variable>
+      <variable CV="234" item="PWM output 12" default="30" minOut="12" exclude="18-VMd,91-ET,98-VB,98-VM,98-VS,137-K-VM,140-VB,140-VM">
+       <defaultItem default="60" include="18-VTa,18-VTb"/>
+       <defaultItem default="100" include="98-VT,135-VT_N,137-K-VTb,171-VB,171-VM,171-VS,171-VT,412,412_H0,412_N,628,670,928"/>
+        <decVal max="100"/>
+        <label>Dimming</label>
+        <label xml:lang="de">Dimmung</label>
+        <label xml:lang="nl">Dimming</label>
+        <label xml:lang="cs">Stmívání</label>
+        <label xml:lang="pl">Ściemnianie</label>
+        <label xml:lang="hu">Fényerőszabályozás</label>
+        <label xml:lang="fr">Variation d'intensité</label>
+        <label xml:lang="it">Regolazione dell'intensità</label>
+        <label xml:lang="es">Regulación de intensidad</label>
+      </variable>
+
+      <variable CV="171" item="Effect output 13" default="0" minOut="13" exclude="18-VMd,91-ET,135-VT_N,140-VB,140-VM,98-VB,98-VM,98-VS">
+       <defaultItem default="1" include="670"/>
+       <defaultItem default="3" include="628"/>
+       <defaultItem default="9" include="98-VT,928"/>
+        <enumVal>
+         <xi:include href="http://jmri.org/xml/decoders/kres/Choice-LightingEffects.xml"/>
+        </enumVal>
+        <label>Lighting effect</label>
+        <label xml:lang="de">Lichteffekt</label>
+        <label xml:lang="nl">Lichteffect</label>
+        <label xml:lang="cs">Světelný efekt</label>
+        <label xml:lang="pl">Efekt oświetlenia</label>
+        <label xml:lang="hu">Fényhatás</label>
+        <label xml:lang="fr">Effet lumineux</label>
+        <label xml:lang="it">Effetto luminoso</label>
+        <label xml:lang="es">Efecto de iluminación</label>
+      </variable>
+      <variable CV="211" item="Effect dim level output 13" default="20" minOut="13" exclude="18-VMd,91-ET,98-VB,98-VM,98-VS,135-VT_N,137-K-VM,137-K-VTb,140-VB,140-VM,928">
+        <decVal max="100"/>
+        <label>Brightness</label>
+        <label xml:lang="de">Helligkeit</label>
+        <label xml:lang="nl">Helderheid</label>
+        <label xml:lang="cs">Jas</label>
+        <label xml:lang="pl">Jasność</label>
+        <label xml:lang="hu">Fényerő</label>
+        <label xml:lang="fr">Luminosité</label>
+        <label xml:lang="it">Luminosità</label>
+        <label xml:lang="es">Brillo</label>
+      </variable>
+      <variable CV="212" item="Effect on time output 13" default="25" minOut="13" exclude="18-VMd,91-ET,98-VB,98-VM,98-VS,135-VT_N,137-K-VM,137-K-VTb,140-VB,140-VM,928">
+        <decVal max="255"/>
+        <label>Flash on time</label>
+        <label xml:lang="de">Blinken: Einschaltzeit</label>
+        <label xml:lang="nl">Inschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba zapnutí blikání</label>
+        <label xml:lang="pl">Czas włączenia migania</label>
+        <label xml:lang="hu">Bekapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'allumage</label>
+        <label xml:lang="it">Tempo di accensione del lampeggio</label>
+        <label xml:lang="es">Tiempo de encendido del destello</label>
+      </variable>
+      <variable CV="213" item="Effect off time output 13" default="175" minOut="13" exclude="18-VMd,91-ET,98-VB,98-VM,98-VS,135-VT_N,137-K-VM,137-K-VTb,140-VB,140-VM,928">
+        <decVal max="255"/>
+        <label>Flash off time</label>
+        <label xml:lang="de">Blinken: Ausschaltzeit</label>
+        <label xml:lang="nl">Uitschakeltijd knipperen</label>
+        <label xml:lang="cs">Doba vypnutí blikání</label>
+        <label xml:lang="pl">Czas wyłączenia migania</label>
+        <label xml:lang="hu">Kikapcsolási villogási idő</label>
+        <label xml:lang="fr">Clignotement : durée d'extinction</label>
+        <label xml:lang="it">Tempo di spegnimento del lampeggio</label>
+        <label xml:lang="es">Tiempo de apagado del destello</label>
+      </variable>
+      <variable CV="235" item="PWM output 13" default="60" minOut="13" exclude="18-VMd,91-ET,98-VB,98-VM,98-VS,135-VT_N,137-K-VM,140-VB,140-VM">
+       <defaultItem default="40" include="18-VTa,18-VTb"/>
+       <defaultItem default="85" include="412,412_H0,412_N"/>
+       <defaultItem default="100" include="98-VT,137-K-VTb,171-VB,171-VM,171-VS,171-VT,628,670,928"/>
+        <decVal max="100"/>
+        <label>Dimming</label>
+        <label xml:lang="de">Dimmung</label>
+        <label xml:lang="nl">Dimming</label>
+        <label xml:lang="cs">Stmívání</label>
+        <label xml:lang="pl">Ściemnianie</label>
+        <label xml:lang="hu">Fényerőszabályozás</label>
+        <label xml:lang="fr">Variation d'intensité</label>
+        <label xml:lang="it">Regolazione dell'intensità</label>
+        <label xml:lang="es">Regulación de intensidad</label>
+      </variable>
+
+
+<!-- CV=239-CV242 -->
+
+      <variable CV="239" item="Vorraum config bit 0" mask="XXXXXXXV" default="0" exclude="18-VMd,18-VMe1,18-VMe2,91-ET,98-VB,98-VM,98-VS,137-K-VM,171-VB_5,171-VT_13,670">
+       <defaultItem default="1" include="18-VTa,135-VT,135-VT_N,137-K-VTa,137-S-VTa,137-S-VTa_N,412,412_H0,412_N,628,928"/>
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Turn off front cab light when running forward</label>
+        <label xml:lang="de">Licht im vorderen Führerstand bei Vorwärtsfahrt abschalten</label>
+        <label xml:lang="nl">Voorste cabineverlichting uitschakelen tijdens vooruit rijden</label>
+        <label xml:lang="cs">Vypnout osvětlení předního stanoviště při jízdě vpřed</label>
+        <label xml:lang="pl">Wyłącz oświetlenie przedniej kabiny podczas jazdy do przodu</label>
+        <label xml:lang="hu">Első vezetőállás-világítás kikapcsolása előremenetben</label>
+        <label xml:lang="fr">Éteindre l'éclairage de la cabine avant en marche avant</label>
+        <label xml:lang="it">Spegnere la luce della cabina anteriore durante la marcia avanti</label>
+        <label xml:lang="es">Apagar la luz de la cabina delantera al avanzar</label>
+      </variable>
+      <variable CV="239" item="Vorraum config bit 1" mask="XXXXXXVX" default="0" exclude="18-VMd,18-VMe1,18-VMe2,91-ET,98-VB,98-VM,137-K-VM,171-VB_5,171-VT_13,670">
+       <defaultItem default="1" include="18-VTb,135-VT,135-VT_N,137-K-VTb,137-S-VTb,412,412_H0,412_N,628,928"/>
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Turn off cab light when running backward</label>
+        <label xml:lang="de">Licht im Führerstand bei Rückwärtsfahrt abschalten</label>
+        <label xml:lang="nl">Cabineverlichting uitschakelen tijdens achteruit rijden</label>
+        <label xml:lang="cs">Vypnout osvětlení stanoviště při jízdě vzad</label>
+        <label xml:lang="pl">Wyłącz oświetlenie kabiny podczas jazdy do tyłu</label>
+        <label xml:lang="hu">Vezetőállás-világítás kikapcsolása hátramenetben</label>
+        <label xml:lang="fr">Éteindre l'éclairage de la cabine en marche arrière</label>
+        <label xml:lang="it">Spegnere la luce della cabina durante la marcia indietro</label>
+        <label xml:lang="es">Apagar la luz de la cabina al retroceder</label>
+      </variable>
+      <variable CV="239" item="Vorraum config bit 2" mask="XXXXXVXX" default="0" exclude="18-VMd,18-VMe1,18-VMe2,91-ET,98-VB,98-VM,98-VS,137-K-VM,171-VB_5,171-VT_13,670">
+       <defaultItem default="1" include="628,928"/>
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Simulate switching off by dimming when running forward</label>
+        <label xml:lang="de">Vorwärtsfahrt: Abschalten durch Dimmen simulieren</label>
+        <label xml:lang="nl">Uitschakelen door dimmen simuleren tijdens vooruit rijden</label>
+        <label xml:lang="cs">Simulovat vypnutí stmíváním při jízdě vpřed</label>
+        <label xml:lang="pl">Symuluj wyłączenie przez ściemnianie podczas jazdy do przodu</label>
+        <label xml:lang="hu">Kikapcsolás szimulálása fényerő-csökkentéssel előremenetben</label>
+        <label xml:lang="fr">Marche avant : simuler l'extinction par variation d'intensité</label>
+        <label xml:lang="it">Simulare lo spegnimento mediante regolazione dell'intensità durante la marcia avanti</label>
+        <label xml:lang="es">Simular el apagado mediante regulación de intensidad al avanzar</label>
+      </variable>
+      <variable CV="239" item="Vorraum config bit 3" mask="XXXXVXXX" default="0" exclude="18-VMd,18-VMe1,18-VMe2,91-ET,98-VB,98-VM,137-K-VM,171-VB_5,171-VT_13,670">
+       <defaultItem default="1" include="628,928"/>
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Simulate switching off by dimming when running backward</label>
+        <label xml:lang="de">Rückwärtsfahrt: Abschalten durch Dimmen simulieren</label>
+        <label xml:lang="nl">Uitschakelen door dimmen simuleren tijdens achteruit rijden</label>
+        <label xml:lang="cs">Simulovat vypnutí stmíváním při jízdě vzad</label>
+        <label xml:lang="pl">Symuluj wyłączenie przez ściemnianie podczas jazdy do tyłu</label>
+        <label xml:lang="hu">Kikapcsolás szimulálása fényerő-csökkentéssel hátramenetben</label>
+        <label xml:lang="fr">Marche arrière : simuler l'extinction par variation d'intensité</label>
+        <label xml:lang="it">Simulare lo spegnimento mediante regolazione dell'intensità durante la marcia indietro</label>
+        <label xml:lang="es">Simular el apagado mediante regulación de intensidad al retroceder</label>
+      </variable>
+      <variable CV="239" item="Vorraum config bit 4" mask="XXXVXXXX" default="1" include="98-VS,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-OffOn.xml"/>
+        <label>Steuerwagen-Richtung drehen</label>
+      </variable>
+
+      <variable CV="240" item="rev dimmer output 1" mask="XXXXXXXV" default="0" minOut="1" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Reverse running, dimmer: Output 1</label>
+        <label xml:lang="de">Rückwärtsfahrt, Dimmer: Ausgang 1</label>
+        <label xml:lang="nl">Achteruit rijden, dimmer: uitgang 1</label>
+        <label xml:lang="cs">Jízda vzad, stmívač: výstup 1</label>
+        <label xml:lang="pl">Jazda do tyłu, ściemniacz: wyjście 1</label>
+        <label xml:lang="hu">Hátramenet, fényerőszabályozó: kimenet 1</label>
+        <label xml:lang="fr">Marche arrière, variateur : sortie 1</label>
+        <label xml:lang="it">Marcia indietro, regolatore: uscita 1</label>
+        <label xml:lang="es">Marcha atrás, regulador: salida 1</label>
+      </variable>
+      <variable CV="240" item="rev dimmer output 2" mask="XXXXXXVX" default="0" minOut="2" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Reverse running, dimmer: Output 2</label>
+        <label xml:lang="de">Rückwärtsfahrt, Dimmer: Ausgang 2</label>
+        <label xml:lang="nl">Achteruit rijden, dimmer: uitgang 2</label>
+        <label xml:lang="cs">Jízda vzad, stmívač: výstup 2</label>
+        <label xml:lang="pl">Jazda do tyłu, ściemniacz: wyjście 2</label>
+        <label xml:lang="hu">Hátramenet, fényerőszabályozó: kimenet 2</label>
+        <label xml:lang="fr">Marche arrière, variateur : sortie 2</label>
+        <label xml:lang="it">Marcia indietro, regolatore: uscita 2</label>
+        <label xml:lang="es">Marcha atrás, regulador: salida 2</label>
+      </variable>
+      <variable CV="240" item="rev dimmer output 3" mask="XXXXXVXX" default="0" minOut="3" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Reverse running, dimmer: Output 3</label>
+        <label xml:lang="de">Rückwärtsfahrt, Dimmer: Ausgang 3</label>
+        <label xml:lang="nl">Achteruit rijden, dimmer: uitgang 3</label>
+        <label xml:lang="cs">Jízda vzad, stmívač: výstup 3</label>
+        <label xml:lang="pl">Jazda do tyłu, ściemniacz: wyjście 3</label>
+        <label xml:lang="hu">Hátramenet, fényerőszabályozó: kimenet 3</label>
+        <label xml:lang="fr">Marche arrière, variateur : sortie 3</label>
+        <label xml:lang="it">Marcia indietro, regolatore: uscita 3</label>
+        <label xml:lang="es">Marcha atrás, regulador: salida 3</label>
+      </variable>
+      <variable CV="240" item="rev dimmer output 4" mask="XXXXVXXX" default="0" minOut="4" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Reverse running, dimmer: Output 4</label>
+        <label xml:lang="de">Rückwärtsfahrt, Dimmer: Ausgang 4</label>
+        <label xml:lang="nl">Achteruit rijden, dimmer: uitgang 4</label>
+        <label xml:lang="cs">Jízda vzad, stmívač: výstup 4</label>
+        <label xml:lang="pl">Jazda do tyłu, ściemniacz: wyjście 4</label>
+        <label xml:lang="hu">Hátramenet, fényerőszabályozó: kimenet 4</label>
+        <label xml:lang="fr">Marche arrière, variateur : sortie 4</label>
+        <label xml:lang="it">Marcia indietro, regolatore: uscita 4</label>
+        <label xml:lang="es">Marcha atrás, regulador: salida 4</label>
+      </variable>
+      <variable CV="240" item="rev dimmer output 5" mask="XXXVXXXX" default="0" minOut="5" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,140-VB,140-VM,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Reverse running, dimmer: Output 5</label>
+        <label xml:lang="de">Rückwärtsfahrt, Dimmer: Ausgang 5</label>
+        <label xml:lang="nl">Achteruit rijden, dimmer: uitgang 5</label>
+        <label xml:lang="cs">Jízda vzad, stmívač: výstup 5</label>
+        <label xml:lang="pl">Jazda do tyłu, ściemniacz: wyjście 5</label>
+        <label xml:lang="hu">Hátramenet, fényerőszabályozó: kimenet 5</label>
+        <label xml:lang="fr">Marche arrière, variateur : sortie 5</label>
+        <label xml:lang="it">Marcia indietro, regolatore: uscita 5</label>
+        <label xml:lang="es">Marcha atrás, regulador: salida 5</label>
+      </variable>
+      <variable CV="240" item="rev dimmer output 6" mask="XXVXXXXX" default="0" minOut="6" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,140-VB,140-VM,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Reverse running, dimmer: Output 6</label>
+        <label xml:lang="de">Rückwärtsfahrt, Dimmer: Ausgang 6</label>
+        <label xml:lang="nl">Achteruit rijden, dimmer: uitgang 6</label>
+        <label xml:lang="cs">Jízda vzad, stmívač: výstup 6</label>
+        <label xml:lang="pl">Jazda do tyłu, ściemniacz: wyjście 6</label>
+        <label xml:lang="hu">Hátramenet, fényerőszabályozó: kimenet 6</label>
+        <label xml:lang="fr">Marche arrière, variateur : sortie 6</label>
+        <label xml:lang="it">Marcia indietro, regolatore: uscita 6</label>
+        <label xml:lang="es">Marcha atrás, regulador: salida 6</label>
+      </variable>
+      <variable CV="240" item="rev dimmer output 7" mask="XVXXXXXX" default="0" minOut="7" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,140-VB,140-VM,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Reverse running, dimmer: Output 7</label>
+        <label xml:lang="de">Rückwärtsfahrt, Dimmer: Ausgang 7</label>
+        <label xml:lang="nl">Achteruit rijden, dimmer: uitgang 7</label>
+        <label xml:lang="cs">Jízda vzad, stmívač: výstup 7</label>
+        <label xml:lang="pl">Jazda do tyłu, ściemniacz: wyjście 7</label>
+        <label xml:lang="hu">Hátramenet, fényerőszabályozó: kimenet 7</label>
+        <label xml:lang="fr">Marche arrière, variateur : sortie 7</label>
+        <label xml:lang="it">Marcia indietro, regolatore: uscita 7</label>
+        <label xml:lang="es">Marcha atrás, regulador: salida 7</label>
+      </variable>
+      <variable CV="240" item="rev dimmer output 8" mask="VXXXXXXX" default="0" minOut="8" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,140-VB,140-VM,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Reverse running, dimmer: Output 8</label>
+        <label xml:lang="de">Rückwärtsfahrt, Dimmer: Ausgang 8</label>
+        <label xml:lang="nl">Achteruit rijden, dimmer: uitgang 8</label>
+        <label xml:lang="cs">Jízda vzad, stmívač: výstup 8</label>
+        <label xml:lang="pl">Jazda do tyłu, ściemniacz: wyjście 8</label>
+        <label xml:lang="hu">Hátramenet, fényerőszabályozó: kimenet 8</label>
+        <label xml:lang="fr">Marche arrière, variateur : sortie 8</label>
+        <label xml:lang="it">Marcia indietro, regolatore: uscita 8</label>
+        <label xml:lang="es">Marcha atrás, regulador: salida 8</label>
+      </variable>
+
+      <variable CV="241" item="rev dimmer output 9" mask="XXXXXXXV" default="0" minOut="9" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,140-VB,140-VM,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Reverse running, dimmer: Output 9</label>
+        <label xml:lang="de">Rückwärtsfahrt, Dimmer: Ausgang 9</label>
+        <label xml:lang="nl">Achteruit rijden, dimmer: uitgang 9</label>
+        <label xml:lang="cs">Jízda vzad, stmívač: výstup 9</label>
+        <label xml:lang="pl">Jazda do tyłu, ściemniacz: wyjście 9</label>
+        <label xml:lang="hu">Hátramenet, fényerőszabályozó: kimenet 9</label>
+        <label xml:lang="fr">Marche arrière, variateur : sortie 9</label>
+        <label xml:lang="it">Marcia indietro, regolatore: uscita 9</label>
+        <label xml:lang="es">Marcha atrás, regulador: salida 9</label>
+      </variable>
+      <variable CV="241" item="rev dimmer output 10" mask="XXXXXXVX" default="0" minOut="10" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,140-VB,140-VM,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Reverse running, dimmer: Output 10</label>
+        <label xml:lang="de">Rückwärtsfahrt, Dimmer: Ausgang 10</label>
+        <label xml:lang="nl">Achteruit rijden, dimmer: uitgang 10</label>
+        <label xml:lang="cs">Jízda vzad, stmívač: výstup 10</label>
+        <label xml:lang="pl">Jazda do tyłu, ściemniacz: wyjście 10</label>
+        <label xml:lang="hu">Hátramenet, fényerőszabályozó: kimenet 10</label>
+        <label xml:lang="fr">Marche arrière, variateur : sortie 10</label>
+        <label xml:lang="it">Marcia indietro, regolatore: uscita 10</label>
+        <label xml:lang="es">Marcha atrás, regulador: salida 10</label>
+      </variable>
+      <variable CV="241" item="rev dimmer output 11" mask="XXXXXVXX" default="0" minOut="11" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,140-VB,140-VM,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Reverse running, dimmer: Output 11</label>
+        <label xml:lang="de">Rückwärtsfahrt, Dimmer: Ausgang 11</label>
+        <label xml:lang="nl">Achteruit rijden, dimmer: uitgang 11</label>
+        <label xml:lang="cs">Jízda vzad, stmívač: výstup 11</label>
+        <label xml:lang="pl">Jazda do tyłu, ściemniacz: wyjście 11</label>
+        <label xml:lang="hu">Hátramenet, fényerőszabályozó: kimenet 11</label>
+        <label xml:lang="fr">Marche arrière, variateur : sortie 11</label>
+        <label xml:lang="it">Marcia indietro, regolatore: uscita 11</label>
+        <label xml:lang="es">Marcha atrás, regulador: salida 11</label>
+      </variable>
+      <variable CV="241" item="rev dimmer output 12" mask="XXXXVXXX" default="0" minOut="12" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,137-S-VTa,137-S-VTa_N,140-VB,140-VM,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Reverse running, dimmer: Output 12</label>
+        <label xml:lang="de">Rückwärtsfahrt, Dimmer: Ausgang 12</label>
+        <label xml:lang="nl">Achteruit rijden, dimmer: uitgang 12</label>
+        <label xml:lang="cs">Jízda vzad, stmívač: výstup 12</label>
+        <label xml:lang="pl">Jazda do tyłu, ściemniacz: wyjście 12</label>
+        <label xml:lang="hu">Hátramenet, fényerőszabályozó: kimenet 12</label>
+        <label xml:lang="fr">Marche arrière, variateur : sortie 12</label>
+        <label xml:lang="it">Marcia indietro, regolatore: uscita 12</label>
+        <label xml:lang="es">Marcha atrás, regulador: salida 12</label>
+      </variable>
+      <variable CV="241" item="rev dimmer output 13" mask="XXXVXXXX" default="0" minOut="13" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,137-S-VTa,137-S-VTa_N,140-VB,140-VM,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Reverse running, dimmer: Output 13</label>
+        <label xml:lang="de">Rückwärtsfahrt, Dimmer: Ausgang 13</label>
+        <label xml:lang="nl">Achteruit rijden, dimmer: uitgang 13</label>
+        <label xml:lang="cs">Jízda vzad, stmívač: výstup 13</label>
+        <label xml:lang="pl">Jazda do tyłu, ściemniacz: wyjście 13</label>
+        <label xml:lang="hu">Hátramenet, fényerőszabályozó: kimenet 13</label>
+        <label xml:lang="fr">Marche arrière, variateur : sortie 13</label>
+        <label xml:lang="it">Marcia indietro, regolatore: uscita 13</label>
+        <label xml:lang="es">Marcha atrás, regulador: salida 13</label>
+      </variable>
+
+      <variable CV="242" item="Dimmer function key" default="2" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,171-VB_5,171-VT_13,928">
+       <enumVal>
+        <xi:include href="http://jmri.org/xml/decoders/kres/Choice-F0-F28.xml"/>
+<!--        <decVal max="255"/> -->
+       </enumVal>
+        <label>Function key for comfort dimming (&gt;15 = none)</label>
+        <label xml:lang="de">Funktionstaste für Komfortdimmung (&gt;15 = keine)</label>
+        <label xml:lang="nl">Functietoets voor comfortdimming (&gt;15 = geen)</label>
+        <label xml:lang="cs">Funkční tlačítko pro komfortní stmívání (&gt;15 = žádné)</label>
+        <label xml:lang="pl">Klawisz funkcyjny do ściemniania komfortowego (&gt;15 = brak)</label>
+        <label xml:lang="hu">Komfortfényerő-szabályozás funkciógombja (&gt;15 = nincs)</label>
+        <label xml:lang="fr">Touche de fonction pour la variation de confort (&gt;15 = aucune)</label>
+        <label xml:lang="it">Tasto funzione per la regolazione comfort (&gt;15 = nessuno)</label>
+        <label xml:lang="es">Tecla de función para la regulación de confort (&gt;15 = ninguna)</label>
+      </variable>
+
+<!-- CV=243-CV248 -->
+      <variable CV="243" item="park dim output 1" mask="XXXXXXXV" default="0" minOut="1" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: simulate shutdown: output 1</label>
+        <label xml:lang="de">Abstellen: Abschalten simulieren: Ausgang 1</label>
+        <label xml:lang="nl">Parkeren: uitschakelen simuleren: uitgang 1</label>
+        <label xml:lang="cs">Parkování: simulovat vypnutí: výstup 1</label>
+        <label xml:lang="pl">Postój: symuluj wyłączenie: wyjście 1</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás szimulálása: kimenet 1</label>
+        <label xml:lang="fr">Stationnement : simuler l'extinction : sortie 1</label>
+        <label xml:lang="it">Parcheggio: simulare lo spegnimento: uscita 1</label>
+        <label xml:lang="es">Estacionamiento: simular apagado: salida 1</label>
+      </variable>
+      <variable CV="243" item="park dim output 2" mask="XXXXXXVX" default="0" minOut="2" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: simulate shutdown: output 2</label>
+        <label xml:lang="de">Abstellen: Abschalten simulieren: Ausgang 2</label>
+        <label xml:lang="nl">Parkeren: uitschakelen simuleren: uitgang 2</label>
+        <label xml:lang="cs">Parkování: simulovat vypnutí: výstup 2</label>
+        <label xml:lang="pl">Postój: symuluj wyłączenie: wyjście 2</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás szimulálása: kimenet 2</label>
+        <label xml:lang="fr">Stationnement : simuler l'extinction : sortie 2</label>
+        <label xml:lang="it">Parcheggio: simulare lo spegnimento: uscita 2</label>
+        <label xml:lang="es">Estacionamiento: simular apagado: salida 2</label>
+      </variable>
+      <variable CV="243" item="park dim output 3" mask="XXXXXVXX" default="0" minOut="3" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: simulate shutdown: output 3</label>
+        <label xml:lang="de">Abstellen: Abschalten simulieren: Ausgang 3</label>
+        <label xml:lang="nl">Parkeren: uitschakelen simuleren: uitgang 3</label>
+        <label xml:lang="cs">Parkování: simulovat vypnutí: výstup 3</label>
+        <label xml:lang="pl">Postój: symuluj wyłączenie: wyjście 3</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás szimulálása: kimenet 3</label>
+        <label xml:lang="fr">Stationnement : simuler l'extinction : sortie 3</label>
+        <label xml:lang="it">Parcheggio: simulare lo spegnimento: uscita 3</label>
+        <label xml:lang="es">Estacionamiento: simular apagado: salida 3</label>
+      </variable>
+      <variable CV="243" item="park dim output 4" mask="XXXXVXXX" default="0" minOut="4" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: simulate shutdown: output 4</label>
+        <label xml:lang="de">Abstellen: Abschalten simulieren: Ausgang 4</label>
+        <label xml:lang="nl">Parkeren: uitschakelen simuleren: uitgang 4</label>
+        <label xml:lang="cs">Parkování: simulovat vypnutí: výstup 4</label>
+        <label xml:lang="pl">Postój: symuluj wyłączenie: wyjście 4</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás szimulálása: kimenet 4</label>
+        <label xml:lang="fr">Stationnement : simuler l'extinction : sortie 4</label>
+        <label xml:lang="it">Parcheggio: simulare lo spegnimento: uscita 4</label>
+        <label xml:lang="es">Estacionamiento: simular apagado: salida 4</label>
+      </variable>
+      <variable CV="243" item="park dim output 5" mask="XXXVXXXX" default="0" minOut="5" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: simulate shutdown: output 5</label>
+        <label xml:lang="de">Abstellen: Abschalten simulieren: Ausgang 5</label>
+        <label xml:lang="nl">Parkeren: uitschakelen simuleren: uitgang 5</label>
+        <label xml:lang="cs">Parkování: simulovat vypnutí: výstup 5</label>
+        <label xml:lang="pl">Postój: symuluj wyłączenie: wyjście 5</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás szimulálása: kimenet 5</label>
+        <label xml:lang="fr">Stationnement : simuler l'extinction : sortie 5</label>
+        <label xml:lang="it">Parcheggio: simulare lo spegnimento: uscita 5</label>
+        <label xml:lang="es">Estacionamiento: simular apagado: salida 5</label>
+      </variable>
+      <variable CV="243" item="park dim output 6" mask="XXVXXXXX" default="0" minOut="6" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: simulate shutdown: output 6</label>
+        <label xml:lang="de">Abstellen: Abschalten simulieren: Ausgang 6</label>
+        <label xml:lang="nl">Parkeren: uitschakelen simuleren: uitgang 6</label>
+        <label xml:lang="cs">Parkování: simulovat vypnutí: výstup 6</label>
+        <label xml:lang="pl">Postój: symuluj wyłączenie: wyjście 6</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás szimulálása: kimenet 6</label>
+        <label xml:lang="fr">Stationnement : simuler l'extinction : sortie 6</label>
+        <label xml:lang="it">Parcheggio: simulare lo spegnimento: uscita 6</label>
+        <label xml:lang="es">Estacionamiento: simular apagado: salida 6</label>
+      </variable>
+      <variable CV="243" item="park dim output 7" mask="XVXXXXXX" default="0" minOut="7" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: simulate shutdown: output 7</label>
+        <label xml:lang="de">Abstellen: Abschalten simulieren: Ausgang 7</label>
+        <label xml:lang="nl">Parkeren: uitschakelen simuleren: uitgang 7</label>
+        <label xml:lang="cs">Parkování: simulovat vypnutí: výstup 7</label>
+        <label xml:lang="pl">Postój: symuluj wyłączenie: wyjście 7</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás szimulálása: kimenet 7</label>
+        <label xml:lang="fr">Stationnement : simuler l'extinction : sortie 7</label>
+        <label xml:lang="it">Parcheggio: simulare lo spegnimento: uscita 7</label>
+        <label xml:lang="es">Estacionamiento: simular apagado: salida 7</label>
+      </variable>
+      <variable CV="243" item="park dim output 8" mask="VXXXXXXX" default="0" minOut="8" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: simulate shutdown: output 8</label>
+        <label xml:lang="de">Abstellen: Abschalten simulieren: Ausgang 8</label>
+        <label xml:lang="nl">Parkeren: uitschakelen simuleren: uitgang 8</label>
+        <label xml:lang="cs">Parkování: simulovat vypnutí: výstup 8</label>
+        <label xml:lang="pl">Postój: symuluj wyłączenie: wyjście 8</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás szimulálása: kimenet 8</label>
+        <label xml:lang="fr">Stationnement : simuler l'extinction : sortie 8</label>
+        <label xml:lang="it">Parcheggio: simulare lo spegnimento: uscita 8</label>
+        <label xml:lang="es">Estacionamiento: simular apagado: salida 8</label>
+      </variable>
+
+      <variable CV="244" item="park dim output 9" mask="XXXXXXXV" default="0" minOut="9" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: simulate shutdown: output 9</label>
+        <label xml:lang="de">Abstellen: Abschalten simulieren: Ausgang 9</label>
+        <label xml:lang="nl">Parkeren: uitschakelen simuleren: uitgang 9</label>
+        <label xml:lang="cs">Parkování: simulovat vypnutí: výstup 9</label>
+        <label xml:lang="pl">Postój: symuluj wyłączenie: wyjście 9</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás szimulálása: kimenet 9</label>
+        <label xml:lang="fr">Stationnement : simuler l'extinction : sortie 9</label>
+        <label xml:lang="it">Parcheggio: simulare lo spegnimento: uscita 9</label>
+        <label xml:lang="es">Estacionamiento: simular apagado: salida 9</label>
+      </variable>
+      <variable CV="244" item="park dim output 10" mask="XXXXXXVX" default="0" minOut="10" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: simulate shutdown: output 10</label>
+        <label xml:lang="de">Abstellen: Abschalten simulieren: Ausgang 10</label>
+        <label xml:lang="nl">Parkeren: uitschakelen simuleren: uitgang 10</label>
+        <label xml:lang="cs">Parkování: simulovat vypnutí: výstup 10</label>
+        <label xml:lang="pl">Postój: symuluj wyłączenie: wyjście 10</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás szimulálása: kimenet 10</label>
+        <label xml:lang="fr">Stationnement : simuler l'extinction : sortie 10</label>
+        <label xml:lang="it">Parcheggio: simulare lo spegnimento: uscita 10</label>
+        <label xml:lang="es">Estacionamiento: simular apagado: salida 10</label>
+      </variable>
+      <variable CV="244" item="park dim output 11" mask="XXXXXVXX" default="0" minOut="11" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: simulate shutdown: output 11</label>
+        <label xml:lang="de">Abstellen: Abschalten simulieren: Ausgang 11</label>
+        <label xml:lang="nl">Parkeren: uitschakelen simuleren: uitgang 11</label>
+        <label xml:lang="cs">Parkování: simulovat vypnutí: výstup 11</label>
+        <label xml:lang="pl">Postój: symuluj wyłączenie: wyjście 11</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás szimulálása: kimenet 11</label>
+        <label xml:lang="fr">Stationnement : simuler l'extinction : sortie 11</label>
+        <label xml:lang="it">Parcheggio: simulare lo spegnimento: uscita 11</label>
+        <label xml:lang="es">Estacionamiento: simular apagado: salida 11</label>
+      </variable>
+      <variable CV="244" item="park dim output 12" mask="XXXXVXXX" default="0" minOut="12" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTa,137-S-VTa_N,137-S-VTb,140-VB,140-VM,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: simulate shutdown: output 12</label>
+        <label xml:lang="de">Abstellen: Abschalten simulieren: Ausgang 12</label>
+        <label xml:lang="nl">Parkeren: uitschakelen simuleren: uitgang 12</label>
+        <label xml:lang="cs">Parkování: simulovat vypnutí: výstup 12</label>
+        <label xml:lang="pl">Postój: symuluj wyłączenie: wyjście 12</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás szimulálása: kimenet 12</label>
+        <label xml:lang="fr">Stationnement : simuler l'extinction : sortie 12</label>
+        <label xml:lang="it">Parcheggio: simulare lo spegnimento: uscita 12</label>
+        <label xml:lang="es">Estacionamiento: simular apagado: salida 12</label>
+      </variable>
+      <variable CV="244" item="park dim output 13" mask="XXXVXXXX" default="0" minOut="13" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTa,137-S-VTa_N,137-S-VTb,140-VB,140-VM,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: simulate shutdown: output 13</label>
+        <label xml:lang="de">Abstellen: Abschalten simulieren: Ausgang 13</label>
+        <label xml:lang="nl">Parkeren: uitschakelen simuleren: uitgang 13</label>
+        <label xml:lang="cs">Parkování: simulovat vypnutí: výstup 13</label>
+        <label xml:lang="pl">Postój: symuluj wyłączenie: wyjście 13</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás szimulálása: kimenet 13</label>
+        <label xml:lang="fr">Stationnement : simuler l'extinction : sortie 13</label>
+        <label xml:lang="it">Parcheggio: simulare lo spegnimento: uscita 13</label>
+        <label xml:lang="es">Estacionamiento: simular apagado: salida 13</label>
+      </variable>
+
+      <variable CV="245" item="park off output 1" mask="XXXXXXXV" default="0" minOut="1" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: switch off: output 1</label>
+        <label xml:lang="de">Abstellen: Abschalten: Ausgang 1</label>
+        <label xml:lang="nl">Parkeren: uitschakelen: uitgang 1</label>
+        <label xml:lang="cs">Parkování: vypnout: výstup 1</label>
+        <label xml:lang="pl">Postój: wyłącz: wyjście 1</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás: kimenet 1</label>
+        <label xml:lang="fr">Stationnement : extinction : sortie 1</label>
+        <label xml:lang="it">Parcheggio: spegnere: uscita 1</label>
+        <label xml:lang="es">Estacionamiento: apagar: salida 1</label>
+      </variable>
+      <variable CV="245" item="park off output 2" mask="XXXXXXVX" default="0" minOut="2" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: switch off: output 2</label>
+        <label xml:lang="de">Abstellen: Abschalten: Ausgang 2</label>
+        <label xml:lang="nl">Parkeren: uitschakelen: uitgang 2</label>
+        <label xml:lang="cs">Parkování: vypnout: výstup 2</label>
+        <label xml:lang="pl">Postój: wyłącz: wyjście 2</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás: kimenet 2</label>
+        <label xml:lang="fr">Stationnement : extinction : sortie 2</label>
+        <label xml:lang="it">Parcheggio: spegnere: uscita 2</label>
+        <label xml:lang="es">Estacionamiento: apagar: salida 2</label>
+      </variable>
+      <variable CV="245" item="park off output 3" mask="XXXXXVXX" default="0" minOut="3" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: switch off: output 3</label>
+        <label xml:lang="de">Abstellen: Abschalten: Ausgang 3</label>
+        <label xml:lang="nl">Parkeren: uitschakelen: uitgang 3</label>
+        <label xml:lang="cs">Parkování: vypnout: výstup 3</label>
+        <label xml:lang="pl">Postój: wyłącz: wyjście 3</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás: kimenet 3</label>
+        <label xml:lang="fr">Stationnement : extinction : sortie 3</label>
+        <label xml:lang="it">Parcheggio: spegnere: uscita 3</label>
+        <label xml:lang="es">Estacionamiento: apagar: salida 3</label>
+      </variable>
+      <variable CV="245" item="park off output 4" mask="XXXXVXXX" default="0" minOut="4" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: switch off: output 4</label>
+        <label xml:lang="de">Abstellen: Abschalten: Ausgang 4</label>
+        <label xml:lang="nl">Parkeren: uitschakelen: uitgang 4</label>
+        <label xml:lang="cs">Parkování: vypnout: výstup 4</label>
+        <label xml:lang="pl">Postój: wyłącz: wyjście 4</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás: kimenet 4</label>
+        <label xml:lang="fr">Stationnement : extinction : sortie 4</label>
+        <label xml:lang="it">Parcheggio: spegnere: uscita 4</label>
+        <label xml:lang="es">Estacionamiento: apagar: salida 4</label>
+      </variable>
+      <variable CV="245" item="park off output 5" mask="XXXVXXXX" default="0" minOut="5" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: switch off: output 5</label>
+        <label xml:lang="de">Abstellen: Abschalten: Ausgang 5</label>
+        <label xml:lang="nl">Parkeren: uitschakelen: uitgang 5</label>
+        <label xml:lang="cs">Parkování: vypnout: výstup 5</label>
+        <label xml:lang="pl">Postój: wyłącz: wyjście 5</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás: kimenet 5</label>
+        <label xml:lang="fr">Stationnement : extinction : sortie 5</label>
+        <label xml:lang="it">Parcheggio: spegnere: uscita 5</label>
+        <label xml:lang="es">Estacionamiento: apagar: salida 5</label>
+      </variable>
+      <variable CV="245" item="park off output 6" mask="XXVXXXXX" default="0" minOut="6" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: switch off: output 6</label>
+        <label xml:lang="de">Abstellen: Abschalten: Ausgang 6</label>
+        <label xml:lang="nl">Parkeren: uitschakelen: uitgang 6</label>
+        <label xml:lang="cs">Parkování: vypnout: výstup 6</label>
+        <label xml:lang="pl">Postój: wyłącz: wyjście 6</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás: kimenet 6</label>
+        <label xml:lang="fr">Stationnement : extinction : sortie 6</label>
+        <label xml:lang="it">Parcheggio: spegnere: uscita 6</label>
+        <label xml:lang="es">Estacionamiento: apagar: salida 6</label>
+      </variable>
+      <variable CV="245" item="park off output 7" mask="XVXXXXXX" default="0" minOut="7" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: switch off: output 7</label>
+        <label xml:lang="de">Abstellen: Abschalten: Ausgang 7</label>
+        <label xml:lang="nl">Parkeren: uitschakelen: uitgang 7</label>
+        <label xml:lang="cs">Parkování: vypnout: výstup 7</label>
+        <label xml:lang="pl">Postój: wyłącz: wyjście 7</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás: kimenet 7</label>
+        <label xml:lang="fr">Stationnement : extinction : sortie 7</label>
+        <label xml:lang="it">Parcheggio: spegnere: uscita 7</label>
+        <label xml:lang="es">Estacionamiento: apagar: salida 7</label>
+      </variable>
+      <variable CV="245" item="park off output 8" mask="VXXXXXXX" default="0" minOut="8" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: switch off: output 8</label>
+        <label xml:lang="de">Abstellen: Abschalten: Ausgang 8</label>
+        <label xml:lang="nl">Parkeren: uitschakelen: uitgang 8</label>
+        <label xml:lang="cs">Parkování: vypnout: výstup 8</label>
+        <label xml:lang="pl">Postój: wyłącz: wyjście 8</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás: kimenet 8</label>
+        <label xml:lang="fr">Stationnement : extinction : sortie 8</label>
+        <label xml:lang="it">Parcheggio: spegnere: uscita 8</label>
+        <label xml:lang="es">Estacionamiento: apagar: salida 8</label>
+      </variable>
+
+      <variable CV="246" item="park off output 9" mask="XXXXXXXV" default="0" minOut="9" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: switch off: output 9</label>
+        <label xml:lang="de">Abstellen: Abschalten: Ausgang 9</label>
+        <label xml:lang="nl">Parkeren: uitschakelen: uitgang 9</label>
+        <label xml:lang="cs">Parkování: vypnout: výstup 9</label>
+        <label xml:lang="pl">Postój: wyłącz: wyjście 9</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás: kimenet 9</label>
+        <label xml:lang="fr">Stationnement : extinction : sortie 9</label>
+        <label xml:lang="it">Parcheggio: spegnere: uscita 9</label>
+        <label xml:lang="es">Estacionamiento: apagar: salida 9</label>
+      </variable>
+      <variable CV="246" item="park off output 10" mask="XXXXXXVX" default="0" minOut="10" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: switch off: output 10</label>
+        <label xml:lang="de">Abstellen: Abschalten: Ausgang 10</label>
+        <label xml:lang="nl">Parkeren: uitschakelen: uitgang 10</label>
+        <label xml:lang="cs">Parkování: vypnout: výstup 10</label>
+        <label xml:lang="pl">Postój: wyłącz: wyjście 10</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás: kimenet 10</label>
+        <label xml:lang="fr">Stationnement : extinction : sortie 10</label>
+        <label xml:lang="it">Parcheggio: spegnere: uscita 10</label>
+        <label xml:lang="es">Estacionamiento: apagar: salida 10</label>
+      </variable>
+      <variable CV="246" item="park off output 11" mask="XXXXXVXX" default="0" minOut="11" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: switch off: output 11</label>
+        <label xml:lang="de">Abstellen: Abschalten: Ausgang 11</label>
+        <label xml:lang="nl">Parkeren: uitschakelen: uitgang 11</label>
+        <label xml:lang="cs">Parkování: vypnout: výstup 11</label>
+        <label xml:lang="pl">Postój: wyłącz: wyjście 11</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás: kimenet 11</label>
+        <label xml:lang="fr">Stationnement : extinction : sortie 11</label>
+        <label xml:lang="it">Parcheggio: spegnere: uscita 11</label>
+        <label xml:lang="es">Estacionamiento: apagar: salida 11</label>
+      </variable>
+      <variable CV="246" item="park off output 12" mask="XXXXVXXX" default="0" minOut="12" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTa,137-S-VTa_N,137-S-VTb,140-VB,140-VM,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: switch off: output 12</label>
+        <label xml:lang="de">Abstellen: Abschalten: Ausgang 12</label>
+        <label xml:lang="nl">Parkeren: uitschakelen: uitgang 12</label>
+        <label xml:lang="cs">Parkování: vypnout: výstup 12</label>
+        <label xml:lang="pl">Postój: wyłącz: wyjście 12</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás: kimenet 12</label>
+        <label xml:lang="fr">Stationnement : extinction : sortie 12</label>
+        <label xml:lang="it">Parcheggio: spegnere: uscita 12</label>
+        <label xml:lang="es">Estacionamiento: apagar: salida 12</label>
+      </variable>
+      <variable CV="246" item="park off output 13" mask="XXXVXXXX" default="0" minOut="13" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,98-VB,98-VM,98-VS,137-K-VM,137-K-VTb,137-S-VTa,137-S-VTa_N,137-S-VTb,140-VB,140-VM,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Parking: switch off: output 13</label>
+        <label xml:lang="de">Abstellen: Abschalten: Ausgang 13</label>
+        <label xml:lang="nl">Parkeren: uitschakelen: uitgang 13</label>
+        <label xml:lang="cs">Parkování: vypnout: výstup 13</label>
+        <label xml:lang="pl">Postój: wyłącz: wyjście 13</label>
+        <label xml:lang="hu">Állóhelyzet: kikapcsolás: kimenet 13</label>
+        <label xml:lang="fr">Stationnement : extinction : sortie 13</label>
+        <label xml:lang="it">Parcheggio: spegnere: uscita 13</label>
+        <label xml:lang="es">Estacionamiento: apagar: salida 13</label>
+      </variable>
+
+      <variable CV="247" item="fwd dimmer output 1" mask="XXXXXXXV" default="0" minOut="1" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,137-S-VTb,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Forward running, dimmer: output 1</label>
+        <label xml:lang="de">Vorwärtsfahrt, Dimmer: Ausgang 1</label>
+        <label xml:lang="nl">Vooruit rijden, dimmer: uitgang 1</label>
+        <label xml:lang="cs">Jízda vpřed, stmívač: výstup 1</label>
+        <label xml:lang="pl">Jazda do przodu, ściemniacz: wyjście 1</label>
+        <label xml:lang="hu">Előremenet, fényerőszabályozó: kimenet 1</label>
+        <label xml:lang="fr">Marche avant, variation : sortie 1</label>
+        <label xml:lang="it">Marcia avanti, regolatore: uscita 1</label>
+        <label xml:lang="es">Marcha adelante, regulador: salida 1</label>
+      </variable>
+      <variable CV="247" item="fwd dimmer output 2" mask="XXXXXXVX" default="0" minOut="2" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,137-S-VTb,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Forward running, dimmer: output 2</label>
+        <label xml:lang="de">Vorwärtsfahrt, Dimmer: Ausgang 2</label>
+        <label xml:lang="nl">Vooruit rijden, dimmer: uitgang 2</label>
+        <label xml:lang="cs">Jízda vpřed, stmívač: výstup 2</label>
+        <label xml:lang="pl">Jazda do przodu, ściemniacz: wyjście 2</label>
+        <label xml:lang="hu">Előremenet, fényerőszabályozó: kimenet 2</label>
+        <label xml:lang="fr">Marche avant, variation : sortie 2</label>
+        <label xml:lang="it">Marcia avanti, regolatore: uscita 2</label>
+        <label xml:lang="es">Marcha adelante, regulador: salida 2</label>
+      </variable>
+      <variable CV="247" item="fwd dimmer output 3" mask="XXXXXVXX" default="0" minOut="3" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,137-S-VTb,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Forward running, dimmer: output 3</label>
+        <label xml:lang="de">Vorwärtsfahrt, Dimmer: Ausgang 3</label>
+        <label xml:lang="nl">Vooruit rijden, dimmer: uitgang 3</label>
+        <label xml:lang="cs">Jízda vpřed, stmívač: výstup 3</label>
+        <label xml:lang="pl">Jazda do przodu, ściemniacz: wyjście 3</label>
+        <label xml:lang="hu">Előremenet, fényerőszabályozó: kimenet 3</label>
+        <label xml:lang="fr">Marche avant, variation : sortie 3</label>
+        <label xml:lang="it">Marcia avanti, regolatore: uscita 3</label>
+        <label xml:lang="es">Marcha adelante, regulador: salida 3</label>
+      </variable>
+      <variable CV="247" item="fwd dimmer output 4" mask="XXXXVXXX" default="0" minOut="4" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,137-S-VTb,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Forward running, dimmer: output 4</label>
+        <label xml:lang="de">Vorwärtsfahrt, Dimmer: Ausgang 4</label>
+        <label xml:lang="nl">Vooruit rijden, dimmer: uitgang 4</label>
+        <label xml:lang="cs">Jízda vpřed, stmívač: výstup 4</label>
+        <label xml:lang="pl">Jazda do przodu, ściemniacz: wyjście 4</label>
+        <label xml:lang="hu">Előremenet, fényerőszabályozó: kimenet 4</label>
+        <label xml:lang="fr">Marche avant, variation : sortie 4</label>
+        <label xml:lang="it">Marcia avanti, regolatore: uscita 4</label>
+        <label xml:lang="es">Marcha adelante, regulador: salida 4</label>
+      </variable>
+      <variable CV="247" item="fwd dimmer output 5" mask="XXXVXXXX" default="0" minOut="5" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Forward running, dimmer: output 5</label>
+        <label xml:lang="de">Vorwärtsfahrt, Dimmer: Ausgang 5</label>
+        <label xml:lang="nl">Vooruit rijden, dimmer: uitgang 5</label>
+        <label xml:lang="cs">Jízda vpřed, stmívač: výstup 5</label>
+        <label xml:lang="pl">Jazda do przodu, ściemniacz: wyjście 5</label>
+        <label xml:lang="hu">Előremenet, fényerőszabályozó: kimenet 5</label>
+        <label xml:lang="fr">Marche avant, variation : sortie 5</label>
+        <label xml:lang="it">Marcia avanti, regolatore: uscita 5</label>
+        <label xml:lang="es">Marcha adelante, regulador: salida 5</label>
+      </variable>
+      <variable CV="247" item="fwd dimmer output 6" mask="XXVXXXXX" default="0" minOut="6" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Forward running, dimmer: output 6</label>
+        <label xml:lang="de">Vorwärtsfahrt, Dimmer: Ausgang 6</label>
+        <label xml:lang="nl">Vooruit rijden, dimmer: uitgang 6</label>
+        <label xml:lang="cs">Jízda vpřed, stmívač: výstup 6</label>
+        <label xml:lang="pl">Jazda do przodu, ściemniacz: wyjście 6</label>
+        <label xml:lang="hu">Előremenet, fényerőszabályozó: kimenet 6</label>
+        <label xml:lang="fr">Marche avant, variation : sortie 6</label>
+        <label xml:lang="it">Marcia avanti, regolatore: uscita 6</label>
+        <label xml:lang="es">Marcha adelante, regulador: salida 6</label>
+      </variable>
+      <variable CV="247" item="fwd dimmer output 7" mask="XVXXXXXX" default="0" minOut="7" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Forward running, dimmer: output 7</label>
+        <label xml:lang="de">Vorwärtsfahrt, Dimmer: Ausgang 7</label>
+        <label xml:lang="nl">Vooruit rijden, dimmer: uitgang 7</label>
+        <label xml:lang="cs">Jízda vpřed, stmívač: výstup 7</label>
+        <label xml:lang="pl">Jazda do przodu, ściemniacz: wyjście 7</label>
+        <label xml:lang="hu">Előremenet, fényerőszabályozó: kimenet 7</label>
+        <label xml:lang="fr">Marche avant, variation : sortie 7</label>
+        <label xml:lang="it">Marcia avanti, regolatore: uscita 7</label>
+        <label xml:lang="es">Marcha adelante, regulador: salida 7</label>
+      </variable>
+      <variable CV="247" item="fwd dimmer output 8" mask="VXXXXXXX" default="0" minOut="8" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Forward running, dimmer: output 8</label>
+        <label xml:lang="de">Vorwärtsfahrt, Dimmer: Ausgang 8</label>
+        <label xml:lang="nl">Vooruit rijden, dimmer: uitgang 8</label>
+        <label xml:lang="cs">Jízda vpřed, stmívač: výstup 8</label>
+        <label xml:lang="pl">Jazda do przodu, ściemniacz: wyjście 8</label>
+        <label xml:lang="hu">Előremenet, fényerőszabályozó: kimenet 8</label>
+        <label xml:lang="fr">Marche avant, variation : sortie 8</label>
+        <label xml:lang="it">Marcia avanti, regolatore: uscita 8</label>
+        <label xml:lang="es">Marcha adelante, regulador: salida 8</label>
+      </variable>
+
+      <variable CV="248" item="fwd dimmer output 9" mask="XXXXXXXV" default="0" minOut="9" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Forward running, dimmer: output 9</label>
+        <label xml:lang="de">Vorwärtsfahrt, Dimmer: Ausgang 9</label>
+        <label xml:lang="nl">Vooruit rijden, dimmer: uitgang 9</label>
+        <label xml:lang="cs">Jízda vpřed, stmívač: výstup 9</label>
+        <label xml:lang="pl">Jazda do przodu, ściemniacz: wyjście 9</label>
+        <label xml:lang="hu">Előremenet, fényerőszabályozó: kimenet 9</label>
+        <label xml:lang="fr">Marche avant, variation : sortie 9</label>
+        <label xml:lang="it">Marcia avanti, regolatore: uscita 9</label>
+        <label xml:lang="es">Marcha adelante, regulador: salida 9</label>
+      </variable>
+      <variable CV="248" item="fwd dimmer output 10" mask="XXXXXXVX" default="0" minOut="10" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Forward running, dimmer: output 10</label>
+        <label xml:lang="de">Vorwärtsfahrt, Dimmer: Ausgang 10</label>
+        <label xml:lang="nl">Vooruit rijden, dimmer: uitgang 10</label>
+        <label xml:lang="cs">Jízda vpřed, stmívač: výstup 10</label>
+        <label xml:lang="pl">Jazda do przodu, ściemniacz: wyjście 10</label>
+        <label xml:lang="hu">Előremenet, fényerőszabályozó: kimenet 10</label>
+        <label xml:lang="fr">Marche avant, variation : sortie 10</label>
+        <label xml:lang="it">Marcia avanti, regolatore: uscita 10</label>
+        <label xml:lang="es">Marcha adelante, regulador: salida 10</label>
+      </variable>
+      <variable CV="248" item="fwd dimmer output 11" mask="XXXXXVXX" default="0" minOut="11" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,137-S-VTb,140-VB,140-VM,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Forward running, dimmer: output 11</label>
+        <label xml:lang="de">Vorwärtsfahrt, Dimmer: Ausgang 11</label>
+        <label xml:lang="nl">Vooruit rijden, dimmer: uitgang 11</label>
+        <label xml:lang="cs">Jízda vpřed, stmívač: výstup 11</label>
+        <label xml:lang="pl">Jazda do przodu, ściemniacz: wyjście 11</label>
+        <label xml:lang="hu">Előremenet, fényerőszabályozó: kimenet 11</label>
+        <label xml:lang="fr">Marche avant, variation : sortie 11</label>
+        <label xml:lang="it">Marcia avanti, regolatore: uscita 11</label>
+        <label xml:lang="es">Marcha adelante, regulador: salida 11</label>
+      </variable>
+      <variable CV="248" item="fwd dimmer output 12" mask="XXXXVXXX" default="0" minOut="12" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,137-S-VTa,137-S-VTa_N,137-S-VTb,140-VB,140-VM,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Forward running, dimmer: output 12</label>
+        <label xml:lang="de">Vorwärtsfahrt, Dimmer: Ausgang 12</label>
+        <label xml:lang="nl">Vooruit rijden, dimmer: uitgang 12</label>
+        <label xml:lang="cs">Jízda vpřed, stmívač: výstup 12</label>
+        <label xml:lang="pl">Jazda do przodu, ściemniacz: wyjście 12</label>
+        <label xml:lang="hu">Előremenet, fényerőszabályozó: kimenet 12</label>
+        <label xml:lang="fr">Marche avant, variation : sortie 12</label>
+        <label xml:lang="it">Marcia avanti, regolatore: uscita 12</label>
+        <label xml:lang="es">Marcha adelante, regulador: salida 12</label>
+      </variable>
+      <variable CV="248" item="fwd dimmer output 13" mask="XXXVXXXX" default="0" minOut="13" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,137-S-VTa,137-S-VTa_N,137-S-VTb,140-VB,140-VM,171-VB_5,171-VT_13,928">
+        <xi:include href="http://jmri.org/xml/decoders/parts/enum-NoYes.xml"/>
+        <label>Forward running, dimmer: output 13</label>
+        <label xml:lang="de">Vorwärtsfahrt, Dimmer: Ausgang 13</label>
+        <label xml:lang="nl">Vooruit rijden, dimmer: uitgang 13</label>
+        <label xml:lang="cs">Jízda vpřed, stmívač: výstup 13</label>
+        <label xml:lang="pl">Jazda do przodu, ściemniacz: wyjście 13</label>
+        <label xml:lang="hu">Előremenet, fényerőszabályozó: kimenet 13</label>
+        <label xml:lang="fr">Marche avant, variation : sortie 13</label>
+        <label xml:lang="it">Marcia avanti, regolatore: uscita 13</label>
+        <label xml:lang="es">Marcha adelante, regulador: salida 13</label>
+      </variable>
+
+</variables>

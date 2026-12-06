@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?>
+
+<!-- version 1.0, Ronald Kuhn, 2026/10/25 -->
+
+<pane xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
+   <name>Basic</name>
+   <name xml:lang="de">Basis</name>
+    <name xml:lang="nl">Basis</name>
+    <name xml:lang="cs">Základní</name>
+    <name xml:lang="pl">Podstawowe</name>
+    <name xml:lang="hu">Alap</name>
+    <name xml:lang="fr">Base</name>
+    <name xml:lang="es">Básico</name>
+    <name xml:lang="it">Base</name>
+
+   <grid>
+
+    <griditem gridx="0" gridy="NEXT" anchor="LINE_START">
+     <column>
+      <dccaddress/>
+      <label><text> </text></label>
+      <display item="Short Address">
+        <label>Short Address</label>
+        <label xml:lang="de">Kurze Adresse</label>
+        <label xml:lang="nl">Kort adres</label>
+        <label xml:lang="cs">Krátká adresa</label>
+        <label xml:lang="pl">Krótki adres</label>
+        <label xml:lang="hu">Rövid cím</label>
+        <label xml:lang="fr">Adresse courte</label>
+        <label xml:lang="es">Dirección corta</label>
+        <label xml:lang="it">Indirizzo breve</label>
+        <tooltip>Sets the primary (short) address</tooltip>
+        <tooltip xml:lang="de">Definiert die Kurze Adresse</tooltip>
+        <tooltip xml:lang="nl">Stelt het primaire (korte) adres in</tooltip>
+        <tooltip xml:lang="cs">Nastavuje primární (krátkou) adresu</tooltip>
+        <tooltip xml:lang="pl">Ustawia podstawowy (krótki) adres</tooltip>
+        <tooltip xml:lang="hu">Beállítja az elsődleges (rövid) címet</tooltip>
+        <tooltip xml:lang="fr">Définit l’adresse principale (courte)</tooltip>
+        <tooltip xml:lang="es">Establece la dirección principal (corta)</tooltip>
+        <tooltip xml:lang="it">Imposta l'indirizzo primario (breve)</tooltip>
+      </display>
+      <display item="Long Address">
+        <label>Long Address</label>
+        <label xml:lang="de">Lange Adresse</label>
+        <label xml:lang="nl">Lang adres</label>
+        <label xml:lang="cs">Dlouhá adresa</label>
+        <label xml:lang="pl">Długi adres</label>
+        <label xml:lang="hu">Hosszú cím</label>
+        <label xml:lang="fr">Adresse longue</label>
+        <label xml:lang="es">Dirección larga</label>
+        <label xml:lang="it">Indirizzo lungo</label>
+        <tooltip>Sets the extended (long) address</tooltip>
+        <tooltip xml:lang="de">Definiert die Lange Adresse</tooltip>
+        <tooltip xml:lang="nl">Stelt het uitgebreide (lange) adres in</tooltip>
+        <tooltip xml:lang="cs">Nastavuje rozšířenou (dlouhou) adresu</tooltip>
+        <tooltip xml:lang="pl">Ustawia rozszerzony (długi) adres</tooltip>
+        <tooltip xml:lang="hu">Beállítja a kiterjesztett (hosszú) címet</tooltip>
+        <tooltip xml:lang="fr">Définit l’adresse étendue (longue)</tooltip>
+        <tooltip xml:lang="es">Establece la dirección extendida (larga)</tooltip>
+        <tooltip xml:lang="it">Imposta l'indirizzo esteso (lungo)</tooltip>
+      </display>
+      <display item="Address Format">
+        <label>Address Format</label>
+        <label xml:lang="de">Adressformat</label>
+        <label xml:lang="nl">Adresformaat</label>
+        <label xml:lang="cs">Formát adresy</label>
+        <label xml:lang="pl">Format adresu</label>
+        <label xml:lang="hu">Címformátum</label>
+        <label xml:lang="fr">Format d’adresse</label>
+        <label xml:lang="es">Formato de dirección</label>
+        <label xml:lang="it">Formato indirizzo</label>
+        <tooltip>Determines whether loco will use short or long address</tooltip>
+        <tooltip xml:lang="de">Lok benutzt lange oder kurze Adresse</tooltip>
+        <tooltip xml:lang="nl">Bepaalt of de locomotief het korte of lange adres gebruikt</tooltip>
+        <tooltip xml:lang="cs">Určuje, zda lokomotiva použije krátkou nebo dlouhou adresu</tooltip>
+        <tooltip xml:lang="pl">Określa, czy lokomotywa użyje krótkiego czy długiego adresu</tooltip>
+        <tooltip xml:lang="hu">Meghatározza, hogy a mozdony rövid vagy hosszú címet használ-e</tooltip>
+        <tooltip xml:lang="fr">Détermine si la locomotive utilise une adresse courte ou longue</tooltip>
+        <tooltip xml:lang="es">Determina si la locomotora utilizará una dirección corta o larga</tooltip>
+        <tooltip xml:lang="it">Determina se la locomotiva utilizzerà un indirizzo breve o lungo</tooltip>
+      </display>
+      <label><text> </text></label>
+      <display item="Locomotive Direction">
+        <label>Locomotive Direction</label>
+        <label xml:lang="de">Fahrtrichtung der Lok</label>
+        <label xml:lang="nl">Rijrichting van de locomotief</label>
+        <label xml:lang="cs">Směr jízdy lokomotivy</label>
+        <label xml:lang="pl">Kierunek jazdy lokomotywy</label>
+        <label xml:lang="hu">Mozdony menetiránya</label>
+        <label xml:lang="fr">Sens de marche de la locomotive</label>
+        <label xml:lang="es">Dirección de la locomotora</label>
+        <label xml:lang="it">Direzione della locomotiva</label>
+        <tooltip>Sets the relative direction of the loco when told to move forward</tooltip>
+        <tooltip xml:lang="de">Legt die Fahrtrichtung der Lok fest bei Einstellung "Vorwärts"</tooltip>
+        <tooltip xml:lang="nl">Stelt de relatieve rijrichting van de locomotief in wanneer vooruit wordt gereden</tooltip>
+        <tooltip xml:lang="cs">Nastavuje relativní směr jízdy lokomotivy při jízdě vpřed</tooltip>
+        <tooltip xml:lang="pl">Ustawia względny kierunek jazdy lokomotywy przy poleceniu jazdy do przodu</tooltip>
+        <tooltip xml:lang="hu">Beállítja a mozdony relatív menetirányát előremeneti parancs esetén</tooltip>
+        <tooltip xml:lang="fr">Définit le sens de marche relatif de la locomotive lorsqu’elle reçoit l’ordre d’avancer</tooltip>
+        <tooltip xml:lang="es">Establece la dirección relativa de la locomotora al indicarle que avance</tooltip>
+        <tooltip xml:lang="it">Imposta la direzione relativa della locomotiva quando viene comandata a marciare avanti</tooltip>
+      </display>
+      <display item="Speed Step Mode">
+        <label>Speed Step Mode</label>
+        <label xml:lang="de">Fahrstufenmodus</label>
+        <label xml:lang="nl">Snelheidsstappenmodus</label>
+        <label xml:lang="cs">Režim rychlostních stupňů</label>
+        <label xml:lang="pl">Tryb stopni prędkości</label>
+        <label xml:lang="hu">Sebességfokozat mód</label>
+        <label xml:lang="fr">Mode de crans de vitesse</label>
+        <label xml:lang="es">Modo de pasos de velocidad</label>
+        <label xml:lang="it">Modalità passi di velocità</label>
+        <tooltip>Sets the speed step mode for headlight control</tooltip>
+        <tooltip xml:lang="de">Legt die Anzahl der Fahrstufen fest</tooltip>
+        <tooltip xml:lang="nl">Stelt de snelheidsstappenmodus voor de lichtregeling in</tooltip>
+        <tooltip xml:lang="cs">Nastavuje režim rychlostních stupňů pro ovládání světel</tooltip>
+        <tooltip xml:lang="pl">Ustawia tryb stopni prędkości do sterowania światłami</tooltip>
+        <tooltip xml:lang="hu">Beállítja a sebességfokozat-módot a fényszóró vezérléséhez</tooltip>
+        <tooltip xml:lang="fr">Définit le mode de crans de vitesse pour la commande des feux</tooltip>
+        <tooltip xml:lang="es">Establece el modo de pasos de velocidad para el control de las luces</tooltip>
+        <tooltip xml:lang="it">Imposta la modalità dei passi di velocità per il controllo delle luci</tooltip>
+      </display>
+     </column>
+
+     <label><text>     </text></label>
+
+     <separator/> 
+
+     <label><text>     </text></label>
+
+     <column>
+      <label><text> </text></label>
+      <label><text> </text></label>
+      <display item="Manufacturer">
+        <label>Manufacturer</label>
+        <label xml:lang="de">Hersteller</label>
+        <label xml:lang="nl">Fabrikant</label>
+        <label xml:lang="cs">Výrobce</label>
+        <label xml:lang="pl">Producent</label>
+        <label xml:lang="hu">Gyártó</label>
+        <label xml:lang="fr">Fabricant</label>
+        <label xml:lang="es">Fabricante</label>
+        <label xml:lang="it">Produttore</label>
+        <tooltip>The manufacturer's ID number (read only)</tooltip>
+        <tooltip xml:lang="de">Hersteller ID (nur lesen)</tooltip>
+        <tooltip xml:lang="nl">Het ID-nummer van de fabrikant (alleen lezen)</tooltip>
+        <tooltip xml:lang="cs">Identifikační číslo výrobce (pouze pro čtení)</tooltip>
+        <tooltip xml:lang="pl">Numer ID producenta (tylko do odczytu)</tooltip>
+        <tooltip xml:lang="hu">A gyártó azonosító száma (csak olvasható)</tooltip>
+        <tooltip xml:lang="fr">Numéro d’identification du fabricant (lecture seule)</tooltip>
+        <tooltip xml:lang="es">Número de identificación del fabricante (solo lectura)</tooltip>
+        <tooltip xml:lang="it">Numero ID del produttore (sola lettura)</tooltip>
+      </display>
+      <display item="Decoder Version">
+        <label>Decoder Version</label>
+        <label xml:lang="de">Dekoderversion</label>
+        <label xml:lang="nl">Decoder-versie</label>
+        <label xml:lang="cs">Verze dekodéru</label>
+        <label xml:lang="pl">Wersja dekodera</label>
+        <label xml:lang="hu">Dekóderverzió</label>
+        <label xml:lang="fr">Version du décodeur</label>
+        <label xml:lang="es">Versión del decodificador</label>
+        <label xml:lang="it">Versione del decoder</label>
+        <tooltip>The decoder version number (read only)</tooltip>
+        <tooltip xml:lang="de">Dekoderversion (nur lesen)</tooltip>
+        <tooltip xml:lang="nl">Het versienummer van de decoder (alleen lezen)</tooltip>
+        <tooltip xml:lang="cs">Číslo verze dekodéru (pouze pro čtení)</tooltip>
+        <tooltip xml:lang="pl">Numer wersji dekodera (tylko do odczytu)</tooltip>
+        <tooltip xml:lang="hu">A dekóder verziószáma (csak olvasható)</tooltip>
+        <tooltip xml:lang="fr">Numéro de version du décodeur (lecture seule)</tooltip>
+        <tooltip xml:lang="es">Número de versión del decodificador (solo lectura)</tooltip>
+        <tooltip xml:lang="it">Numero di versione del decoder (sola lettura)</tooltip>
+      </display>
+     </column>
+    </griditem>
+
+    <griditem gridx="0" gridy="NEXT" anchor="LINE_START">
+     <column>
+      <label> <text> </text> </label>
+      <label> <text> </text> </label>
+      <display item="Analog (DC) Operation">
+        <label>Analog (DC) Operation</label>
+        <label xml:lang="de">Analogbetrieb (DC)</label>
+        <label xml:lang="nl">Analoge werking (DC)</label>
+        <label xml:lang="cs">Analogový provoz (DC)</label>
+        <label xml:lang="pl">Praca analogowa (DC)</label>
+        <label xml:lang="hu">Analóg (DC) üzem</label>
+        <label xml:lang="fr">Fonctionnement analogique (CC)</label>
+        <label xml:lang="es">Funcionamiento analógico (CC)</label>
+        <label xml:lang="it">Funzionamento analogico (CC)</label>
+        <tooltip>Determines whether loco can operate on conventional DC current (enables Power Source Conversion)</tooltip>
+        <tooltip xml:lang="de">Legt fest, ob die Lok auch analog (DC) fahren kann</tooltip>
+        <tooltip xml:lang="nl">Bepaalt of de locomotief op conventionele gelijkstroom kan rijden (schakelt omzetting van de voedingsbron in)</tooltip>
+        <tooltip xml:lang="cs">Určuje, zda může lokomotiva pracovat na konvenčním stejnosměrném proudu (umožňuje převod zdroje napájení)</tooltip>
+        <tooltip xml:lang="pl">Określa, czy lokomotywa może pracować na konwencjonalnym prądzie stałym (włącza konwersję źródła zasilania)</tooltip>
+        <tooltip xml:lang="hu">Meghatározza, hogy a mozdony üzemelhet-e hagyományos egyenárammal (engedélyezi a tápforrás átkapcsolását)</tooltip>
+        <tooltip xml:lang="fr">Détermine si la locomotive peut fonctionner en courant continu conventionnel (active la conversion de la source d’alimentation)</tooltip>
+        <tooltip xml:lang="es">Determina si la locomotora puede funcionar con corriente continua convencional (activa la conversión de la fuente de alimentación)</tooltip>
+        <tooltip xml:lang="it">Determina se la locomotiva può funzionare con corrente continua convenzionale (abilita la conversione della fonte di alimentazione)</tooltip>
+      </display>
+      <label> <text> </text> </label>
+      <display item="LightingConfig Bit5" format="checkbox">
+       <label>Dimmer Lighting in Analog Mode</label>
+       <label xml:lang="de">Gedimmte Beleuchtung im Analogbetrieb</label>
+       <label xml:lang="nl">Gedimde verlichting in analoge modus</label>
+       <label xml:lang="cs">Tlumené osvětlení v analogovém režimu</label>
+       <label xml:lang="pl">Przyciemnione oświetlenie w trybie analogowym</label>
+       <label xml:lang="hu">Fényerő-szabályozott világítás analóg üzemben</label>
+       <label xml:lang="fr">Éclairage atténué en mode analogique</label>
+       <label xml:lang="es">Iluminación atenuada en modo analógico</label>
+       <label xml:lang="it">Illuminazione dimmerata in modalità analogica</label>
+      </display>
+     </column>
+    </griditem>
+
+   </grid>
+
+</pane>

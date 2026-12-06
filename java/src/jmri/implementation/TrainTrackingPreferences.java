@@ -1,0 +1,142 @@
+package jmri.implementation;
+
+import java.util.prefs.BackingStoreException;
+import java.util.prefs.Preferences;
+
+import jmri.profile.Profile;
+import jmri.profile.ProfileUtils;
+import jmri.spi.PreferencesManager;
+import jmri.util.prefs.AbstractPreferencesManager;
+import jmri.util.prefs.InitializationException;
+
+import org.openide.util.lookup.ServiceProvider;
+
+/**
+ * Train tracking's preferences, kept with the profile.
+ * <p>
+ * The stopping time is how long after a train is told to stop it is taken to
+ * have stopped, when its locos' deceleration isn't known. Train tracking uses
+ * it to rule out a stopped train when several could have entered a Block (see
+ * {@link TrainRecordWatcher}).
+ * <p>
+ * The arrival allowance is how many times longer than its speed profile says
+ * a train may take to reach the next Block before it can be reported stalled
+ * or lost (see jmri.jmrit.trainrecord.TrainTrackingWarnings).
+ *
+ * @author Keith Bruce Copyright (C) 2026
+ * @since 5.19.2
+ */
+@ServiceProvider(service = PreferencesManager.class)
+public class TrainTrackingPreferences extends AbstractPreferencesManager {
+
+    /** The name of the stopping time property and preference. */
+    public static final String STOPPING_TIME = "stoppingTime"; // NOI18N
+
+    /**
+     * The stopping time unless changed, in seconds: a decoder whose
+     * deceleration (CV4) is up to 33 stops from full speed within it, by NMRA
+     * S-9.2.2.
+     */
+    public static final int DEFAULT_STOPPING_TIME = 30;
+
+    /**
+     * The shortest stopping time, in seconds: as long as after an emergency
+     * stop, since a detector may report a train late.
+     */
+    public static final int MIN_STOPPING_TIME = 2;
+
+    /**
+     * The longest stopping time, in seconds: more than the 228 seconds the
+     * largest deceleration (CV4 = 255) takes from full speed.
+     */
+    public static final int MAX_STOPPING_TIME = 300;
+
+    /** The name of the arrival allowance property and preference. */
+    public static final String ARRIVAL_ALLOWANCE = "arrivalAllowance"; // NOI18N
+
+    /**
+     * The arrival allowance unless changed: a train may take half as long
+     * again as its speed profile says, since trains run slower than their
+     * profiles on grades and curves, with a load, or cold, and a Block's
+     * length may be entered a little short.
+     */
+    public static final double DEFAULT_ARRIVAL_ALLOWANCE = 1.5;
+
+    /** The least arrival allowance: no slower than the profile. */
+    public static final double MIN_ARRIVAL_ALLOWANCE = 1.0;
+
+    /** The greatest arrival allowance. */
+    public static final double MAX_ARRIVAL_ALLOWANCE = 5.0;
+
+    private int stoppingTime = DEFAULT_STOPPING_TIME;
+    private double arrivalAllowance = DEFAULT_ARRIVAL_ALLOWANCE;
+
+    /** {@inheritDoc} */
+    @Override
+    public void initialize(Profile profile) throws InitializationException {
+        if (!isInitialized(profile)) {
+            Preferences preferences = ProfileUtils.getPreferences(profile, getClass(), true);
+            setStoppingTime(preferences.getInt(STOPPING_TIME, DEFAULT_STOPPING_TIME));
+            setArrivalAllowance(preferences.getDouble(ARRIVAL_ALLOWANCE, DEFAULT_ARRIVAL_ALLOWANCE));
+            setInitialized(profile, true);
+        }
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void savePreferences(Profile profile) {
+        Preferences preferences = ProfileUtils.getPreferences(profile, getClass(), true);
+        preferences.putInt(STOPPING_TIME, stoppingTime);
+        preferences.putDouble(ARRIVAL_ALLOWANCE, arrivalAllowance);
+        try {
+            preferences.sync();
+        } catch (BackingStoreException ex) {
+            log.error("Unable to save the train tracking preferences.", ex);
+        }
+    }
+
+    /**
+     * @return how long after a train is told to stop it is taken to have
+     *         stopped, in seconds, when its locos' deceleration isn't known
+     */
+    public int getStoppingTime() {
+        return stoppingTime;
+    }
+
+    /**
+     * @param seconds how long after a train is told to stop it is taken to
+     *                have stopped, when its locos' deceleration isn't known;
+     *                kept within {@link #MIN_STOPPING_TIME} and
+     *                {@link #MAX_STOPPING_TIME}
+     */
+    public void setStoppingTime(int seconds) {
+        int old = stoppingTime;
+        stoppingTime = Math.max(MIN_STOPPING_TIME, Math.min(MAX_STOPPING_TIME, seconds));
+        firePropertyChange(STOPPING_TIME, old, stoppingTime);
+    }
+
+    /**
+     * @return how many times longer than its speed profile says a train may
+     *         take to reach the next Block before it can be reported stalled
+     *         or lost
+     */
+    public double getArrivalAllowance() {
+        return arrivalAllowance;
+    }
+
+    /**
+     * @param allowance how many times longer than its speed profile says a
+     *                  train may take to reach the next Block before it can
+     *                  be reported stalled or lost; kept within
+     *                  {@link #MIN_ARRIVAL_ALLOWANCE} and
+     *                  {@link #MAX_ARRIVAL_ALLOWANCE}
+     */
+    public void setArrivalAllowance(double allowance) {
+        double old = arrivalAllowance;
+        arrivalAllowance = Double.isNaN(allowance) ? DEFAULT_ARRIVAL_ALLOWANCE
+                : Math.max(MIN_ARRIVAL_ALLOWANCE, Math.min(MAX_ARRIVAL_ALLOWANCE, allowance));
+        firePropertyChange(ARRIVAL_ALLOWANCE, old, arrivalAllowance);
+    }
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(TrainTrackingPreferences.class);
+}

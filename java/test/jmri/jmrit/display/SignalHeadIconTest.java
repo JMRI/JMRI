@@ -30,6 +30,20 @@ public class SignalHeadIconTest extends PositionableIconTest {
         Assert.assertEquals("SignalHeadIcon Initial Appearance", 0, sHIcon.headState());
     }
 
+    @Test
+    public void testAppearanceChangeRepaintsBoundedArea() {
+        sHIcon.setBounds(12, 17, 20, 30);
+        EditorScaffold scaffold = (EditorScaffold) editor;
+        scaffold.lastRepaintRect = null;
+
+        sHIcon.getSignalHead().setAppearance(jmri.SignalHead.GREEN);
+
+        Assert.assertNotNull("appearance change posts a bounded repaint instead of repainting the panel",
+                scaffold.lastRepaintRect);
+        Assert.assertTrue("dirty area covers the icon bounds",
+                scaffold.lastRepaintRect.contains(new java.awt.Rectangle(12, 17, 20, 30)));
+    }
+
     @Override
     @BeforeEach
     public void setUp() {

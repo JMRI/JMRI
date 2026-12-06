@@ -263,8 +263,8 @@ public class TurnoutTableDataModel extends BeanTableDataModel<Turnout>{
             case INVERTCOL:
                 return t.canInvert();
             case LOCKCOL:
-                // checkbox disabled unless current configuration allows locking
-                return t.canLock(Turnout.CABLOCKOUT | Turnout.PUSHBUTTONLOCKOUT);
+                // JMRI locks a turnout against its own commands on every system
+                return true;
             case OPSEDITCOL:
                 return t.getTurnoutOperation() != null;
             case KNOWNCOL:
@@ -306,7 +306,7 @@ public class TurnoutTableDataModel extends BeanTableDataModel<Turnout>{
         if (col == INVERTCOL) {
             return t.getInverted();
         } else if (col == LOCKCOL) {
-            return t.getLocked(Turnout.CABLOCKOUT | Turnout.PUSHBUTTONLOCKOUT);
+            return t.isLocked();
         } else if (col == KNOWNCOL) {
             return t.describeState(t.getKnownState());
         } else if (col == MODECOL) {
@@ -409,7 +409,15 @@ public class TurnoutTableDataModel extends BeanTableDataModel<Turnout>{
                 t.setInverted((Boolean) value);
             }
         } else if (col == LOCKCOL) {
-            t.setLocked(Turnout.CABLOCKOUT | Turnout.PUSHBUTTONLOCKOUT, (Boolean) value);
+            boolean lock = (Boolean) value;
+            t.setLocked(Turnout.CABLOCKOUT | Turnout.PUSHBUTTONLOCKOUT, lock);
+            if (lock && !t.isLocked()) {
+                // JMRI locks a turnout in the position it is commanded to or
+                // known to be in, so one in neither can't be locked yet
+                JmriJOptionPane.showMessageDialog(null,
+                        Bundle.getMessage("TurnoutLockNoPosition", t.getDisplayName()),
+                        Bundle.getMessage("WarningTitle"), JmriJOptionPane.WARNING_MESSAGE);
+            }
         } else if (col == MODECOL) {
             @SuppressWarnings("unchecked")
             String modeName = (String) ((JComboBox<String>) value).getSelectedItem();

@@ -187,6 +187,10 @@ public class JsonSensorHttpServiceTest extends JsonNamedBeanHttpServiceTestBase<
         assertEquals(1, ex.getAdditionalData().path(JSON.CONFLICT).size());
         assertEquals("Test Listener", ex.getAdditionalData().path(JSON.CONFLICT).path(0).asText());
         JsonNode messageEx = message.put(JSON.FORCE_DELETE, ex.getAdditionalData().path(JSON.FORCE_DELETE).asText());
+        validate(ex.getJsonMessage());
+        ObjectNode forceDelete = service.getObjectMapper().createObjectNode().put(JSON.NAME, "IS1")
+                .put(JSON.FORCE_DELETE, ex.getAdditionalData().path(JSON.FORCE_DELETE).asText());
+        validate(service.getType(), service.message(service.getType(), forceDelete, JSON.DELETE, 0), false);
         assertNotNull(manager.getBySystemName("IS1"));
         // will throw if prior catch failed
         service.doDelete(service.getType(), "IS1", messageEx, new JsonRequest(locale, JSON.V5, JSON.GET, 0));
@@ -210,6 +214,17 @@ public class JsonSensorHttpServiceTest extends JsonNamedBeanHttpServiceTestBase<
         result = service.doGetList(JsonSensor.SENSOR, mapper.createObjectNode(), new JsonRequest(locale, JSON.V5, JSON.GET, 0));
         validate(result);
         assertEquals(2, result.size());
+    }
+
+    @Test
+    public void testClientSchema() throws JsonException {
+        Sensor sensor1 = InstanceManager.getDefault(SensorManager.class).provideSensor("IS1");
+        sensor1.setComment("a comment");
+        // null clears the comment
+        JsonNode data = mapper.createObjectNode().put(JSON.NAME, "IS1").putNull(JSON.COMMENT);
+        validateData(JsonSensor.SENSOR, data, false);
+        service.doPost(JsonSensor.SENSOR, "IS1", data, new JsonRequest(locale, JSON.V5, JSON.POST, 42));
+        assertNull(sensor1.getComment());
     }
 
     @BeforeEach

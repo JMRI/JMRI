@@ -222,6 +222,25 @@ public class AutoAllocateStoppingPlaceTest {
     }
 
     @Test
+    public void testFreeRoadNotForTheTrainIsPassedOver() {
+        // both roads are free, but L1, the primary, is not for A's type of train: L2 is taken with T
+        when(a.getTrainType()).thenReturn(ActiveTrain.LOCAL_FREIGHT);
+        when(l1.getProperty(SectionTrainTypes.PROPERTY)).thenReturn(String.valueOf(ActiveTrain.LOCAL_FREIGHT));
+        AllocationRequest aToT = request(a, t, 2);
+        AllocationRequest aToL2 = request(a, l2, 3);
+        List<Section> roads = new ArrayList<>();
+        roads.add(l1);
+        roads.add(l2);
+        // Dispatcher offers only the roads the train may take, as DispatcherFrame does
+        when(df.allocateSection(aToT, null)).thenAnswer(invocation ->
+                allocatedSection(a, t, 2, aa.autoNextSectionChoice(SectionTrainTypes.openTo(roads, a), aToT, 3)));
+        when(df.findAllocationRequestInQueue(l2, 3, Section.FORWARD, a)).thenReturn(aToL2);
+        scan(aToT);
+        verify(df).allocateSection(aToT, null);
+        verify(df).allocateSection(aToL2, null);
+    }
+
+    @Test
     public void testOptionOffAllocatesTheShortSectionAlone() {
         // the default: T is given although neither road beyond it is free
         when(df.getWaitWhereTrainsCanStop()).thenReturn(false);

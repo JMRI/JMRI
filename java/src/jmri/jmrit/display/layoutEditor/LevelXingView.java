@@ -1071,13 +1071,17 @@ public class LevelXingView extends LayoutTrackView {
             if (isBlock) {
                 setColorForTrackBlock(g2, getLayoutBlockAC());
             }
-            g2.draw(new Line2D.Double(getCoordsA(), getCoordsC()));
+            if (isBlock || !isHiddenByBlockLine(g2, getBlockLineColor(getLayoutBlockAC()), isMain)) {
+                g2.draw(new Line2D.Double(getCoordsA(), getCoordsC()));
+            }
         }
         if (isMain == isMainlineBD()) {
             if (isBlock) {
                 setColorForTrackBlock(g2, getLayoutBlockBD());
             }
-            g2.draw(new Line2D.Double(getCoordsB(), getCoordsD()));
+            if (isBlock || !isHiddenByBlockLine(g2, getBlockLineColor(getLayoutBlockBD()), isMain)) {
+                g2.draw(new Line2D.Double(getCoordsB(), getCoordsD()));
+            }
         }
     }
 

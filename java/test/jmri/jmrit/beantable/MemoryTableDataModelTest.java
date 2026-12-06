@@ -28,7 +28,7 @@ public class MemoryTableDataModelTest extends AbstractBeanTableDataModelBase<Mem
 
     @Override
     public int getModelColumnCount(){
-        return 5;
+        return 6; // with the Keep Value property column
     }
 
     @Test

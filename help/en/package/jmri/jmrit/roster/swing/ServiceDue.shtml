@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Locos Due for Service</title>
+  <meta name="author" content="Keith Bruce">
+  <meta name="keywords" content="JMRI help Roster running time service interval maintenance"><!--#include virtual="/help/en/parts/Style.shtml" -->
+</head>
+<body>
+  <!--#include virtual="/help/en/parts/Header.shtml" -->
+
+  <div id="mBody">
+    <div id="mainContent" class="no-sidebar">
+      <h1>Locos Due for Service</h1>
+
+      <p>JMRI can add up how long each loco in the roster runs, and say when one is due for
+      service. To start it, check <strong>Record how long each loco runs</strong> in
+      <strong>Preferences &gt; Roster</strong>. It is off unless you check it.</p>
+
+      <p>A loco is counted as running from the first speed above zero commanded for its address,
+      by any throttle JMRI sees, until a speed of zero, an emergency stop, or the release of its
+      address. That covers JMRI's own throttles, Dispatcher, Warrants, scripts, WiThrottle and
+      Engine Driver, and on CBUS the handsets on the bus. The time goes to the one roster entry
+      with that address; where no entry, or more than one, has the address, nothing is recorded.
+      It is kept in the roster entry and saved with the roster.</p>
+
+      <p><strong>Roster &gt; Locos Due for Service</strong> opens a table of the roster:</p>
+
+      <ul>
+        <li><strong>Hours Run</strong>: the time recorded.</li>
+
+        <li><strong>Service Interval (hours)</strong>: how long the loco should run between
+        services. Type a number to set it; 0 for none.</li>
+
+        <li><strong>Hours Since Service</strong> and <strong>Due</strong>: due once it has run its
+        interval since it was last serviced. A warning is also written to the System Console the
+        first time a loco becomes due in a session.</li>
+      </ul>
+
+      <p>Select locos and press <strong>Mark Serviced</strong> to record that they have been
+      serviced now. Press <strong>Save</strong> to save your changes to the roster.</p>
+
+      <p>The times are roster entry attributes (<code>RunningSeconds</code>,
+      <code>ServiceIntervalHours</code> and <code>ServicedAtSeconds</code>), so they can also be
+      shown as columns in the Roster window.</p>
+      <!--#include virtual="/help/en/parts/Footer.shtml" -->
+    </div>
+  </div>
+  <!-- close #mBody -->
+  <script src="/js/help.js"></script>
+</body>
+</html>

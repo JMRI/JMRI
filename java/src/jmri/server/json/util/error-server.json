@@ -2,43 +2,39 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "jmri-json-error-server-message",
     "type": "object",
-    "description": "Data portion of message from JMRI to client for type \"error\"",
+    "description": "Data in an error message from JMRI",
     "properties": {
         "code": {
             "type": "integer",
-            "description": "Error code"
+            "description": "HTTP status code for the error, such as 400, 404, 409 or 500"
         },
         "message": {
             "type": "string",
-            "description": "Error message for display"
+            "description": "Description of the error in the client's language, suitable to show to a user"
         },
-        "force-delete": {
+        "forceDelete": {
             "type": "string",
-            "description": "A token set if a delete request fails due to conflict that, if passed in a second delete request, overrides the conflict"
+            "description": "Only sent when a delete fails with a 409 because something is using the object; send this token back as \"forceDelete\" in a second delete to delete it anyway"
         },
         "conflict": {
             "type": "array",
-            "description": "An array of conflicting objects that require a force-delete",
+            "description": "What is using the object, sent with a 409 delete conflict; a list of names for most types, or full messages for each car or location for operations",
             "items": {
-                "type": "object"
+                "type": [
+                    "string",
+                    "object"
+                ]
             }
         }
     },
     "additionalProperties": true,
-    "oneOf": [
-        {
-            "required": [
-                "code",
-                "message"
-            ]
-        },
-        {
-            "required": [
-                "code",
-                "message",
-                "force-delete",
-                "conflict"
-            ]
-        }
-    ]
+    "required": [
+        "code",
+        "message"
+    ],
+    "dependentRequired": {
+        "conflict": [
+            "forceDelete"
+        ]
+    }
 }

@@ -2,5 +2,14 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "jmri-json-version-server-message",
     "type": "object",
-    "description": "Data portion of message from JMRI to client for type \"version\"; property names are version numbers in major.minor.patch form; property values are the RESTful URL portion for that version"
+    "description": "Data in a \"version\" message from JMRI: each protocol version JMRI supports, such as \"5.5.0\", mapped to its URL path part, such as \"v5\"",
+    "patternProperties": {
+        "^[0-9]+\\.[0-9]+\\.[0-9]+$": {
+            "type": "string",
+            "pattern": "^v[0-9]+$",
+            "description": "URL path part for this protocol version, such as \"v5\" in /json/v5/"
+        }
+    },
+    "additionalProperties": false,
+    "minProperties": 1
 }

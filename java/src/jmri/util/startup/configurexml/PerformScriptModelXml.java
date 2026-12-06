@@ -51,6 +51,12 @@ public class PerformScriptModelXml extends jmri.configurexml.AbstractXmlAdapter 
         return true;
     }
 
+    private static boolean runScriptsWhenLoaded = true;
+    
+    public static void setRunScriptsWhenLoaded(boolean value) {
+        runScriptsWhenLoaded = value;
+    }
+    
     @Override
     public boolean load(Element shared, Element perNode) {
         boolean result = true;
@@ -65,6 +71,10 @@ public class PerformScriptModelXml extends jmri.configurexml.AbstractXmlAdapter 
             m.setEnabled(true);
         }
 
+        if (!runScriptsWhenLoaded) {
+            m.setEnabled(false);
+        }
+        
         m.setFileName(fileName);
         InstanceManager.getDefault(StartupActionsManager.class).addAction(m);
         return result;

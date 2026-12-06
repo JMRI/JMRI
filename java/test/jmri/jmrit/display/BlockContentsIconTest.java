@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import javax.swing.JFrame;
 
@@ -118,6 +119,27 @@ public class BlockContentsIconTest extends PositionableLabelTest {
         assertEquals(font, to.getFont(), "the label's font, which the panel file keeps, is never changed");
     }
 
+    /**
+     * A label showing the train a Block is allocated to is as wide as the
+     * text it shows, not as wide as its HTML markup (#16002).
+     */
+    @Test
+    public void testAllocatedValueLabelIsAsWideAsItsText() {
+        jmri.Block block = jmri.InstanceManager.getDefault(BlockManager.class).provideBlock("IB1");
+        block.setValue("\u2192 Train A");
+        new QueueTool().waitEmpty();
+        int plain = to.maxWidthTrue();
+
+        block.setValue(null);
+        block.setAllocatedValue("Train A");
+        new QueueTool().waitEmpty();
+        int allocated = to.maxWidthTrue();
+        int markup = to.getFontMetrics(to.getFont()).stringWidth(to.getText());
+        assertTrue(allocated < markup, "narrower than the markup: " + allocated + " < " + markup);
+        assertTrue(Math.abs(allocated - plain) <= plain / 5,
+                "about as wide as the same text without markup: " + allocated + " and " + plain);
+    }
+
     @Test
     public void testAllocatedTextNames() {
         jmri.jmrit.roster.RosterEntry re = new jmri.jmrit.roster.RosterEntry();
@@ -211,12 +233,15 @@ public class BlockContentsIconTest extends PositionableLabelTest {
         org.junit.jupiter.api.Assertions.assertTrue(((BlockContentsIcon) to).showPopUp(popup), "a menu");
         assertEquals(1, popup.getComponentCount(), "no train shown: only the Block dialog's item, with no separator");
         assertEquals(java.util.List.of(BLOCK_ITEM), menuItems());
-        ((javax.swing.JMenuItem) popup.getComponent(popup.getComponentCount() - 1)).doClick();
+        // the dialog is built and shown on the Swing thread, as from a real click: built here, its
+        // layout could deadlock with its own text updates on the Swing thread
+        javax.swing.JMenuItem item = (javax.swing.JMenuItem) popup.getComponent(popup.getComponentCount() - 1);
+        jmri.util.ThreadingUtil.runOnGUI(item::doClick);
         jmri.jmrit.trainrecord.swing.BlockDialog d = jmri.util.JmriJFrame.getFrameList(
                 jmri.jmrit.trainrecord.swing.BlockDialog.class).stream().findFirst().orElse(null);
         org.junit.jupiter.api.Assertions.assertNotNull(d, "choosing it opens the Block dialog");
         org.junit.jupiter.api.Assertions.assertSame(((BlockContentsIcon) to).getBlock(), d.getBlock());
-        d.dispose();
+        jmri.util.ThreadingUtil.runOnGUI(d::dispose);
 
         jmri.jmrit.dispatcher.DispatcherFrame df = org.mockito.Mockito.mock(jmri.jmrit.dispatcher.DispatcherFrame.class);
         jmri.jmrit.dispatcher.ActiveTrain at = org.mockito.Mockito.mock(jmri.jmrit.dispatcher.ActiveTrain.class);

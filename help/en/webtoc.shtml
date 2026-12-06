@@ -390,6 +390,11 @@
                             </li>
                                
                             <li>
+                                <a href="package/jmri/jmrit/roster/swing/ServiceDue.shtml">Locos Due for Service </a>
+                                <ul></ul>
+                            </li>
+                               
+                            <li>
                                 <a href="package/jmri/jmrit/dualdecoder/DualDecoderSelectFrame.shtml">Multi-Decoder Control </a>
                                 <ul></ul>
                             </li>

@@ -1,5 +1,6 @@
 package jmri.jmrit.display;
 
+import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.HashMap;
@@ -15,6 +16,7 @@ import javax.swing.JRadioButtonMenuItem;
 
 import jmri.InstanceManager;
 import jmri.NamedBeanHandle;
+import jmri.NamedBean.DisplayOptions;
 import jmri.SignalHead;
 import jmri.jmrit.catalog.NamedIcon;
 import jmri.jmrit.display.palette.SignalHeadItemPanel;
@@ -162,8 +164,10 @@ public class SignalHeadIcon extends PositionableIcon implements java.beans.Prope
     @Override
     public void propertyChange(java.beans.PropertyChangeEvent e) {
         log.debug("property change: {} current state: {}", e.getPropertyName(), headState());
+        Rectangle dirty = getBounds();
         displayState(headState());
-        _editor.getTargetPanel().repaint();
+        dirty.add(getBounds()); // union with the new bounds, in case displayState resized this icon
+        _editor.repaintTargetPanel(dirty);
     }
 
     @Override
@@ -175,10 +179,13 @@ public class SignalHeadIcon extends PositionableIcon implements java.beans.Prope
     @Override
     public @Nonnull
     String getNameString() {
-        if (namedHead == null) {
-            return Bundle.getMessage("NotConnected");
+        String name;
+        if (getSignalHead() == null) {
+            name = Bundle.getMessage("NotConnected");
+        } else {
+            name = getSignalHead().getDisplayName(DisplayOptions.USERNAME_SYSTEMNAME);
         }
-        return namedHead.getName(); // short NamedIcon name
+        return name;
     }
 
     /**

@@ -18,4 +18,10 @@ public class PermissionsSystemAdminSwing {
     public static class PermissionEditPreferencesSwing extends BooleanPermissionSwing {
     }
 
+    public static class PermissionRemoteConfigurationSwing extends BooleanPermissionSwing {
+    }
+
+    public static class PermissionRemoteRestartSwing extends BooleanPermissionSwing {
+    }
+
 }

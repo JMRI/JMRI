@@ -55,6 +55,11 @@ public class LayoutTurnoutViewXml extends LayoutTrackViewXml {
             element.setAttribute("showunknown", "yes");
         }
         
+        if (pv.getShowInconsistent()) {
+            // only write if set to help with backward compatibility
+            element.setAttribute("showinconsistent", "yes");
+        }
+        
         if (p.showToolTip()) {
             element.setAttribute("showtooltip", "yes");
         }
@@ -415,6 +420,14 @@ public class LayoutTurnoutViewXml extends LayoutTrackViewXml {
         if (a != null) {
             if ("yes".equals(a.getValue())) {
                 lv.setShowUnknown(true);
+            }
+        }
+        
+        lv.setShowInconsistent(false);
+        a = element.getAttribute("showinconsistent");
+        if (a != null) {
+            if ("yes".equals(a.getValue())) {
+                lv.setShowInconsistent(true);
             }
         }
         

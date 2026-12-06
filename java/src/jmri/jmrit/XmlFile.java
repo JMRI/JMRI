@@ -659,7 +659,7 @@ public class XmlFile {
     //{@see http://www.jdom.org/docs/apidocs/org/jdom2/input/SAXBuilder.html}
     //{@see http://www.jdom.org/docs/apidocs/org/jdom2/input/sax/XMLReaders.html#NONVALIDATING}
     // Validate.CheckDtdThenSchema may not be available readily
-    public static SAXBuilder getBuilder(Validate validate) {  // should really be a Verify enum
+    public SAXBuilder getBuilder(Validate validate) {
         SAXBuilder builder;
 
         boolean verifyDTD = (validate == Validate.CheckDtd) || (validate == Validate.CheckDtdThenSchema);

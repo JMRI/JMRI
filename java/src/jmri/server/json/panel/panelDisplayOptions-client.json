@@ -1,0 +1,16 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "jmri-json-panelDisplayOptions-client-message",
+    "type": "object",
+    "description": "Schema data object in message from client to JMRI for type \"panelDisplayOptions\"",
+    "properties": {
+        "name": {
+            "type": "string",
+            "description": "Title of the panel to watch for display option changes"
+        }
+    },
+    "additionalProperties": false,
+    "required": [
+        "name"
+    ]
+}

@@ -377,6 +377,33 @@ final class TrainState {
         Message heldBy = null;
         for (int i = 0; i < spans.size(); i++) {
             Span s = spans.get(i);
+            if (s.start < position && s.end > r && s.passage.entry instanceof LayoutEntry
+                    && ((LayoutEntry) s.passage.entry).isDeck()) {
+                // on a turntable or traverser deck: wholly on it, it goes where the deck goes; partly
+                // on it, the deck moving derails it
+                Passage now = ((LayoutEntry) s.passage.entry).aboard().follow();
+                boolean wholly = r >= s.start && position <= s.end;
+                if (now.route.sameAs(s.passage.route)) {
+                    if (wholly) {
+                        s.replan(now); // aboard from now on: the same way
+                    }
+                    continue;
+                }
+                if (wholly) {
+                    while (spans.size() > i + 1) {
+                        spans.remove(spans.size() - 1); // planned off the deck as it was
+                    }
+                    s.replan(now);
+                    break;
+                }
+                derailed = true;
+                faultReason = models.message("WayChangedUnderTrain", models.name(s.block()));
+                frontLimit = position;
+                rearLimit = r;
+                frontReason = faultReason;
+                rearReason = faultReason;
+                return;
+            }
             if (s.start < position && s.end > r) {
                 Passage now = s.passage.entry.follow();
                 if (now.stop == Passage.Stop.BLOCKED || !now.route.sameAs(s.passage.route)) {

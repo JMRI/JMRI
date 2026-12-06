@@ -44,6 +44,44 @@ public class SigletTest {
     }
 
 
+    /**
+     * Events that arrive while the output is being worked out are covered by
+     * one more calculation, not one each.
+     */
+    @Test
+    public void testWaitingEventsCoalesced() throws JmriException {
+        java.util.concurrent.atomic.AtomicInteger calcs = new java.util.concurrent.atomic.AtomicInteger();
+        Siglet t = new Siglet() {
+            @Override
+            public void defineIO() {
+                setInputs(new NamedBean[]{is1, is2});
+            }
+            @Override
+            public void setOutput() {
+                calcs.incrementAndGet();
+            }
+        };
+        t.setName("coalesce");
+        t.start();
+        Assert.assertEquals("first cycle", 1, calcs.get());
+        // 20 changes, while the layout thread is busy and can't work out the
+        // output: each sensor change is a raw and a known state event
+        jmri.util.ThreadingUtil.runOnLayout(() -> {
+            for (int i = 0; i < 20; i++) {
+                try {
+                    is1.setState(i % 2 == 0 ? Sensor.ACTIVE : Sensor.INACTIVE);
+                } catch (JmriException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        });
+        JUnitUtil.waitFor(() -> calcs.get() > 1, "output worked out again");
+        JUnitUtil.waitFor(300);
+        jmri.util.ThreadingUtil.runOnLayout(() -> { }); // let a last calculation finish
+        Assert.assertTrue("one or two more calculations, not one per event: " + calcs.get(), calcs.get() <= 3);
+        t.stop();
+    }
+
     @Test
     public void testNoInpuUnNamed() throws JmriException {
         Siglet t = new Siglet() {

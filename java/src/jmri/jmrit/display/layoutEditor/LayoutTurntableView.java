@@ -905,7 +905,8 @@ public class LayoutTurntableView extends LayoutTrackView {
             Point2D pt2 = getRayCoordsOrdered(j);
             Point2D delta = MathUtil.normalize(MathUtil.subtract(pt2, getCoordsCenter()), getRadius());
             Point2D pt1 = MathUtil.add(getCoordsCenter(), delta);
-            if (main == isMain) {
+            if (main == isMain
+                    && (isBlock || ts == null || !isHiddenByBlockLine(g2, getBlockLineColor(ts.getLayoutBlock()), main))) {
                 g2.draw(new Line2D.Double(pt1, pt2));
             }
 
@@ -931,9 +932,11 @@ public class LayoutTurntableView extends LayoutTrackView {
                 // Draw an asymmetric bridge to act as a pointer.
                 // The long end (pt2) points toward the selected ray.
                 // The short end (short_pt1) points away from it, at 0.8 * radius.
-                Point2D short_delta = MathUtil.normalize(delta, getRadius() * 0.8);
-                Point2D short_pt1 = MathUtil.subtract(getCoordsCenter(), short_delta);
-                g2.draw(new Line2D.Double(short_pt1, pt2));
+                if (isBlock || !isHiddenByBlockLine(g2, getBlockLineColor(getLayoutBlock()), isMain)) {
+                    Point2D short_delta = MathUtil.normalize(delta, getRadius() * 0.8);
+                    Point2D short_pt1 = MathUtil.subtract(getCoordsCenter(), short_delta);
+                    g2.draw(new Line2D.Double(short_pt1, pt2));
+                }
             }
             if (color != null) {
                 g2.setColor(color); /// restore previous color

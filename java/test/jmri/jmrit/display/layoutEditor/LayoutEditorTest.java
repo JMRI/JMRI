@@ -825,14 +825,21 @@ public class LayoutEditorTest extends AbstractEditorTestBase<LayoutEditor> {
     public void checkOptionsMenuExists() {
         JMenuOperator jmo = new JMenuOperator(jfo, Bundle.getMessage("MenuOptions"));
         assertNotNull( jmo, "Options Menu Exists");
-        assertEquals( 20, jmo.getItemCount(), "Menu Item Count");
+        assertEquals( 21, jmo.getItemCount(), "Menu Item Count");
     }
 
     @Test
     public void checkToolsMenuExists() {
         JMenuOperator jmo = new JMenuOperator(jfo, Bundle.getMessage("MenuTools"));
         assertNotNull( jmo, "Tools Menu Exists");
-        assertEquals( 20, jmo.getItemCount(), "Tools Menu Item Count");
+        assertEquals( 19, jmo.getItemCount(), "Tools Menu Item Count");
+    }
+
+    @Test
+    public void checkEditMenuExists() {
+        JMenuOperator jmo = new JMenuOperator(jfo, Bundle.getMessage("MenuEdit"));
+        assertNotNull( jmo, "Edit Menu Exists");
+        assertEquals( 2, jmo.getItemCount(), "Undo and Redo");
     }
 
     @Test
@@ -846,7 +853,7 @@ public class LayoutEditorTest extends AbstractEditorTestBase<LayoutEditor> {
     public void checkMarkerMenuExists() {
         JMenuOperator jmo = new JMenuOperator(jfo, Bundle.getMessage("MenuMarker"));
         assertNotNull( jmo, "Marker Menu Exists");
-        assertEquals( 5, jmo.getItemCount(), "Menu Item Count");
+        assertEquals( 6, jmo.getItemCount(), "Menu Item Count"); // 5, and the checkbox to name the train in the Block
     }
 
     @Test

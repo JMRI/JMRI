@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?>
+
+<!-- version 1.0, Ronald Kuhn, 2026/11/25 -->
+
+<enumChoiceGroup xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
+      <enumChoice choice="0" include="135-VT,140-VB,140-VM,171-VB,171-VB_5,171-VM,171-VS,171-VT,171-VT_13,628,928">
+        <choice>Triebwagen (0)</choice>
+      </enumChoice>
+      <enumChoice choice="0" include="18-VTa,18-VTb,18-VMc,18-VMd,18-VMe1,18-VMe2">
+        <choice>VT 18.16 VMd (0)</choice>
+      </enumChoice>
+      <enumChoice choice="0" include="98-VB,98-VM,98-VS,98-VT">
+        <choice>Trieb-/Beiwagen (0)</choice>
+      </enumChoice>
+      <enumChoice choice="0" include="137-K-VTa,137-K-VTb,137-K-VM">
+        <choice>VT 137 Köln VTa (0)</choice>
+      </enumChoice>
+      <enumChoice choice="0" include="137-S-VTa,137-S-VTb,137-S-VTa_N,137-S-VTb_N">
+        <choice>VT 137 Stettin VTa (0)</choice>
+      </enumChoice>
+
+      <enumChoice choice="1" include="135-VT,140-VB,140-VM,171-VB,171-VB_5,171-VM,171-VS,171-VT,171-VT_13">
+        <choice>Beiwagen (1)</choice>
+      </enumChoice>
+      <enumChoice choice="1" include="18-VTa,18-VTb,18-VMc,18-VMd,18-VMe1,18-VMe2">
+        <choice>VT 18.16 VMc (1)</choice>
+      </enumChoice>
+      <enumChoice choice="1" include="98-VB,98-VM,98-VS,98-VT,628,928">
+        <choice>Steuerwagen (1)</choice>
+      </enumChoice>
+      <enumChoice choice="1" include="137-K-VTa,137-K-VTb,137-K-VM,">
+        <choice>VT 137 Köln VM (1)</choice>
+      </enumChoice>
+      <enumChoice choice="1" include="137-S-VTa,137-S-VTb,137-S-VTa_N,137-S-VTb_N">
+        <choice>VT 137 Stettin VTb (1)</choice>
+      </enumChoice>
+
+      <enumChoice choice="2" include="171-VB,171-VB_5,171-VM,171-VS,171-VT,171-VT_13">
+        <choice>Ergänzungswagen (2)</choice>
+      </enumChoice>
+      <enumChoice choice="2" include="18-VTa,18-VTb,18-VMc,18-VMd,18-VMe1,18-VMe2">
+        <choice>VT 18.16 VTa (2)</choice>
+      </enumChoice>
+      <enumChoice choice="2" include="137-K-VTa,137-K-VTb,137-K-VM,">
+        <choice>VT 137 Köln VTb (2)</choice>
+      </enumChoice>
+
+      <enumChoice choice="3" include="18-VTa,18-VTb,18-VMc,18-VMd,18-VMe1,18-VMe2">
+        <choice>VT 18.16 VTb (3)</choice>
+      </enumChoice>
+
+      <enumChoice choice="4" include="18-VTa,18-VTb,18-VMc,18-VMd,18-VMe1,18-VMe2">
+        <choice>VT 18.16 VMe1 (4)</choice>
+      </enumChoice>
+
+      <enumChoice choice="5" include="18-VTa,18-VTb,18-VMc,18-VMd,18-VMe1,18-VMe2">
+        <choice>VT 18.16 VMe2 (5)</choice>
+      </enumChoice>
+</enumChoiceGroup>

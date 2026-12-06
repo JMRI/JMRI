@@ -34,6 +34,12 @@ public class SignalHeadIconTest extends jmri.jmrit.display.SignalHeadIconTest {
         Assert.assertEquals("SignalHeadIcon Initial Appearance", 0, shi.headState());
     }
 
+    @Test
+    @Override
+    @Disabled("the repaint is seen through EditorScaffold, and this test uses a LayoutEditor")
+    public void testAppearanceChangeRepaintsBoundedArea() {
+    }
+
     @BeforeEach
     @Override
     public void setUp() {

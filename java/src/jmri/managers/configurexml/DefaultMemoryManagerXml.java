@@ -40,6 +40,11 @@ public class DefaultMemoryManagerXml extends AbstractMemoryManagerConfigXML {
         InstanceManager.memoryManagerInstance();
         // load individual routes
         loadMemories(sharedMemories);
+        // put back the values of Memories marked Keep Value, saved at the last shutdown
+        if (!jmri.managers.MemoryValueKeeper.kept().isEmpty()) {
+            jmri.managers.MemoryValueKeeper.restore(jmri.managers.MemoryValueKeeper.file());
+            jmri.managers.MemoryValueKeeper.saveAtShutDown();
+        }
         return true;
     }
 

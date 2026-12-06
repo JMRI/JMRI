@@ -151,6 +151,9 @@ public class SimpleTimebase extends jmri.implementation.AbstractNamedBean implem
      */
     @Override
     public void setRun(boolean run) {
+        if (run == getRun()) {
+            return; // nothing changes, so nothing to tell listeners
+        }
         if (run && pauseTime != null) {
             // starting of stopped clock
             setTime(pauseTime);
@@ -459,7 +462,7 @@ public class SimpleTimebase extends jmri.implementation.AbstractNamedBean implem
      */
     @Override
     public void setStartSetTime(boolean set, Date time) {
-        if (startSetTime!=set || startTime!=new Date(time.getTime())) {
+        if (startSetTime != set || !startTime.equals(time)) {
             startSetTime = set;
             startTime = new Date(time.getTime());
             firePropertyChange("config", 0, 1); // inform listeners that the clock config has changed

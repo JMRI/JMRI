@@ -1,5 +1,6 @@
 package jmri.jmrit.display;
 
+import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 
@@ -178,8 +179,10 @@ public class SignalMastIcon extends PositionableIcon implements java.beans.Prope
     @Override
     public void propertyChange(java.beans.PropertyChangeEvent e) {
         log.debug("property change: {} current state: {}", e.getPropertyName(), mastState());
+        Rectangle dirty = getBounds();
         displayState(mastState());
-        _editor.getTargetPanel().repaint();
+        dirty.add(getBounds()); // union with the new bounds, in case displayState resized this icon
+        _editor.repaintTargetPanel(dirty);
     }
 
     @Override

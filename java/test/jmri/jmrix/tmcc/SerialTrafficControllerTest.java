@@ -186,6 +186,55 @@ public class SerialTrafficControllerTest extends jmri.jmrix.AbstractMRTrafficCon
         c.terminateThreads();
     }
 
+    @Test
+    public void testClosingWhileSendingIsNotAWarning() throws IOException {
+        java.util.concurrent.atomic.AtomicReference<Thread> sending = new java.util.concurrent.atomic.AtomicReference<>();
+        ClosingTrafficController closing = new ClosingTrafficController(scm);
+        c = closing;
+        scm.setTrafficController(c);
+        // the connection is told to close, as terminateThreads() does, while the first byte of a message is sent
+        c.connectPort(new SerialPortControllerScaffold() {
+            @Override
+            public DataOutputStream getOutputStream() {
+                return new DataOutputStream(new OutputStream() {
+                    @Override
+                    public void write(int b) {
+                        if (sending.compareAndSet(null, Thread.currentThread())) {
+                            closing.closeWhileSending();
+                        }
+                    }
+                });
+            }
+        });
+
+        SerialMessage m = new SerialMessage();
+        m.setOpCode(0xFE);
+        m.setElement(1, 0x01);
+        m.setElement(2, 0xE0);
+        c.sendSerialMessage(m, null);
+
+        JUnitUtil.waitFor(() -> sending.get() != null, "message started");
+        JUnitUtil.waitThreadTerminated(sending.get());
+        // JUnitUtil.tearDown() fails the test if "char send wait interrupted" was logged
+    }
+
+    // a traffic controller told to close, as terminateThreads() does, on the thread that is sending
+    private static class ClosingTrafficController extends SerialTrafficController {
+
+        ClosingTrafficController(TmccSystemConnectionMemo memo) {
+            super(memo);
+        }
+
+        @Override
+        public void receiveLoop() {
+        }
+
+        void closeWhileSending() {
+            threadStopRequest = true;
+            Thread.currentThread().interrupt();
+        }
+    }
+
     // internal class to simulate a Listener
     private class SerialListenerScaffold implements jmri.jmrix.tmcc.SerialListener {
 

@@ -2,6 +2,7 @@ package jmri.jmrit.withrottle;
 
 import java.io.IOException;
 import java.net.ServerSocket;
+import java.net.Socket;
 import java.util.ArrayList;
 
 import jmri.InstanceManager;
@@ -27,52 +28,91 @@ public class FacelessServer implements DeviceListener, DeviceManager, ZeroConfSe
 
     int port;
     ZeroConfService service;
-    boolean isListen = true;
+    volatile boolean isListen = true;
     ServerSocket socket = null;
+    // the thread allowed to listen; a thread left over from before a stop finds it is not this one and ends
+    private Thread serverThread = null;
+    // guards isListen, socket, service and serverThread between the server thread and stop or start
+    private final Object listenLock = new Object();
     private final ArrayList<DeviceServer> deviceList = new ArrayList<>();
     private final ArrayList<DeviceListener> deviceListenerList = new ArrayList<>();
     private int threadNumber = 1;
 
     FacelessServer() {
-        createServerThread();
+        startServerThread();
         setShutDownTask();
     } // End of constructor
 
+    /**
+     * Listen for connections until the server is disabled. Runs on the server
+     * thread started by the constructor or by {@link #enableServer()}; a call
+     * from any other thread returns at once.
+     */
     @Override
     public void listen() {
         int socketPort = InstanceManager.getDefault(WiThrottlePreferences.class).getPort();
+        ServerSocket listening;
 
-        try { //Create socket on available port
-            socket = new ServerSocket(socketPort);
-        } catch (IOException e1) {
-            log.error("New ServerSocket({}) Failed during listen()", socketPort);
+        synchronized (listenLock) {
+            if (!isListen || Thread.currentThread() != serverThread) {
+                log.debug("WiThrottle server stopped or restarted before this thread could listen");
+                return;
+            }
+            try { //Create socket on available port
+                listening = new ServerSocket(socketPort);
+            } catch (IOException e1) {
+                log.error("New ServerSocket({}) Failed during listen()", socketPort);
+                return;
+            }
+            socket = listening;
+            port = listening.getLocalPort();
+        }
+        log.debug("WiThrottle listening on TCP port: {}", port);
+
+        ZeroConfService published = ZeroConfService.create("_withrottle._tcp.local.", port);
+        published.addEventListener(this);
+        published.publish();
+        synchronized (listenLock) {
+            if (socket == listening) {
+                service = published;
+                published = null;
+            }
+        }
+        if (published != null) { // stopped while publishing
+            published.stop();
             return;
         }
 
-        port = socket.getLocalPort();
-        log.debug("WiThrottle listening on TCP port: {}", port);
-
-        service = ZeroConfService.create("_withrottle._tcp.local.", port);
-        service.addEventListener(this);
-        service.publish();
-
         addDeviceListener(this);
 
-        while (isListen) { //Create DeviceServer threads
+        while (true) { //Create DeviceServer threads
             DeviceServer device;
             try {
                 log.info("Creating new WiThrottle DeviceServer(socket) on port {}, waiting for incoming connection...", port);
-                device = new DeviceServer(socket.accept(), this);  //blocks here until a connection is made
+                Socket client = listening.accept();  //blocks here until a connection is made
+                device = new DeviceServer(client, this);
 
                 String threadName = "DeviceServer-" + threadNumber++;  // NOI18N
                 Thread t = jmri.util.ThreadingUtil.newThread(device, threadName);
                 for (DeviceListener dl : deviceListenerList) {
                     device.addDeviceListener(dl);
                 }
+                boolean stopped;
+                synchronized (listenLock) {
+                    stopped = (socket != listening);
+                    if (!stopped) {
+                        // listed now, so that a stop from here on closes it
+                        notifyDeviceConnected(device);
+                    }
+                }
+                if (stopped) { // stopped while accepting
+                    device.closeThrottles();
+                    return;
+                }
                 log.debug("Starting thread '{}'", threadName);  // NOI18N
                 t.start();
             } catch (IOException e3) {
-                if (isListen) {
+                if (!listening.isClosed()) {
                     log.error("Listen Failed on port {}", port);
                 }
                 return;
@@ -118,8 +158,9 @@ public class FacelessServer implements DeviceListener, DeviceManager, ZeroConfSe
 
     @Override
     public void notifyDeviceConnected(DeviceServer device) {
-
-        deviceList.add(device);
+        if (!deviceList.contains(device)) {
+            deviceList.add(device);
+        }
     }
 
     @Override
@@ -194,17 +235,55 @@ public class FacelessServer implements DeviceListener, DeviceManager, ZeroConfSe
 
     // package protected method to disable the server.
     void disableServer() {
-        isListen = false;
-        stopDevices();
-        try {
-            socket.close();
-            log.debug("closed socket in ServerThread");
-            service.stop();
-        } catch (NullPointerException ex) {
-            log.debug("NPE while attempting to close socket, ignored");
-        } catch (IOException ex) {
-            log.error("socket in ServerThread won't close");
+        ZeroConfService published;
+        synchronized (listenLock) {
+            isListen = false;
+            published = service;
+            service = null;
+            if (socket != null) {
+                try {
+                    socket.close();
+                    log.debug("closed socket in ServerThread");
+                } catch (IOException ex) {
+                    log.error("socket in ServerThread won't close");
+                }
+                socket = null;
+            }
         }
+        stopDevices();
+        if (published != null) {
+            published.stop();
+        }
+    }
+
+    /**
+     * Start the server again after {@link #disableServer()}, on a new server
+     * thread. Does nothing while the server is running.
+     */
+    void enableServer() {
+        Thread t;
+        synchronized (listenLock) {
+            if (isListen) {
+                return;
+            }
+            isListen = true;
+            t = newServerThread();
+        }
+        t.start();
+    }
+
+    private void startServerThread() {
+        Thread t;
+        synchronized (listenLock) {
+            t = newServerThread();
+        }
+        t.start();
+    }
+
+    // call holding listenLock
+    private Thread newServerThread() {
+        serverThread = new DeviceManagerThread(this);
+        return serverThread;
     }
 
     // Clear out the deviceList array and close each device thread

@@ -19,8 +19,9 @@ import org.junit.jupiter.api.*;
 
 /**
  * Checks that a debounced sensor only changes its known state together with
- * the event to listeners, and that a pulse shorter than the debounce time
- * does not get through while the layout thread is busy.
+ * the event to listeners, that a pulse shorter than the debounce time does
+ * not get through while the layout thread (Swing thread) is busy, and that
+ * one longer than the debounce time does.
  *
  * @author Keith Bruce Copyright (C) 2026
  */
@@ -44,11 +45,12 @@ public class AbstractSensorDebounceOrderTest {
         });
 
         try {
-            s.setOwnState(Sensor.ACTIVE);
-            Thread.sleep(150); // longer than the debounce time
+            long start = System.nanoTime();
+            s.setOwnState(Sensor.ACTIVE, start);
+            Thread.sleep(150); // longer than the debounce time, so its timer is due but can't run
             assertEquals(Sensor.INACTIVE, s.getKnownState(), "known state changed before any event");
 
-            s.setOwnState(Sensor.INACTIVE); // pulse ends
+            s.setOwnState(Sensor.INACTIVE, start + 20_000_000L); // the pulse ended 20 ms after it began
         } finally {
             release.countDown();
         }
@@ -57,6 +59,40 @@ public class AbstractSensorDebounceOrderTest {
 
         assertEquals(Sensor.INACTIVE, s.getKnownState(), "final known state");
         assertEquals("[]", events.toString(), "known state events for a short pulse");
+    }
+
+    /**
+     * A state that lasted its debounce time is taken, even when the layout
+     * thread (Swing thread) was too busy to run the debounce timer before the
+     * next change reached the sensor: the ACTIVE and INACTIVE are then applied
+     * one straight after the other.
+     */
+    @Test
+    public void testLongPulseTakenWhileLayoutThreadBusy() throws Exception {
+        s.setSensorDebounceGoingActiveTimer(50);
+        s.setSensorDebounceGoingInActiveTimer(0);
+
+        CountDownLatch release = new CountDownLatch(1);
+        SwingUtilities.invokeLater(() -> {
+            try {
+                release.await();
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+        });
+
+        try {
+            long start = System.nanoTime();
+            ThreadingUtil.runOnLayoutEventually(() -> s.setOwnState(Sensor.ACTIVE, start));
+            // the pulse ended 150 ms after it began, three times the debounce time
+            ThreadingUtil.runOnLayoutEventually(() -> s.setOwnState(Sensor.INACTIVE, start + 150_000_000L));
+        } finally {
+            release.countDown();
+        }
+        JUnitUtil.waitFor(() -> events.size() == 2, "the pulse and its end both taken");
+        assertEquals("[" + Sensor.INACTIVE + "->" + Sensor.ACTIVE + ", "
+                + Sensor.ACTIVE + "->" + Sensor.INACTIVE + "]", events.toString(), "events, in order");
+        assertEquals(Sensor.INACTIVE, s.getKnownState(), "final known state");
     }
 
     @Test

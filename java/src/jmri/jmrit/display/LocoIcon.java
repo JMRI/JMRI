@@ -3,8 +3,10 @@ package jmri.jmrit.display;
 import java.awt.Color;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.util.Iterator;
 import java.util.List;
 
+import javax.annotation.CheckForNull;
 import javax.swing.AbstractAction;
 import javax.swing.ButtonGroup;
 import javax.swing.JMenu;
@@ -12,12 +14,14 @@ import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JRadioButtonMenuItem;
 
+import jmri.DccLocoAddress;
 import jmri.InstanceManager;
 import jmri.jmrit.catalog.NamedIcon;
 import jmri.jmrit.logix.TrackerTableAction;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.jmrit.throttle.ThrottleFrameManager;
 import jmri.jmrit.throttle.interfaces.ThrottleControllerUI;
+import jmri.jmrit.throttle.interfaces.ThrottleControllersUIContainer;
 import jmri.util.swing.JmriMouseEvent;
 
 import org.slf4j.Logger;
@@ -108,6 +112,45 @@ public class LocoIcon extends PositionableLabel {
     ThrottleControllerUI tf = null;
 
     /**
+     * Show a throttle for this marker's loco: the throttle already open for
+     * it, brought to the front, or a new one if none is.
+     */
+    void showThrottle() {
+        RosterEntry entry = _entry;
+        if (entry == null) {
+            return;
+        }
+        ThrottleControllerUI open = openThrottleFor(entry);
+        if (open == null) {
+            open = InstanceManager.getDefault(ThrottleFrameManager.class).createThrottleFrame();
+            open.setRosterEntry(entry);
+        }
+        tf = open;
+        open.toFront();
+    }
+
+    /**
+     * @param entry a loco
+     * @return a throttle open for it, or null if none is
+     */
+    @CheckForNull
+    private static ThrottleControllerUI openThrottleFor(RosterEntry entry) {
+        DccLocoAddress address = entry.getDccLocoAddress();
+        Iterator<ThrottleControllersUIContainer> windows =
+                InstanceManager.getDefault(ThrottleFrameManager.class).iterator();
+        while (windows.hasNext()) {
+            ThrottleControllersUIContainer w = windows.next();
+            for (int i = 0; i < w.getNbThrottlesControllers(); i++) {
+                ThrottleControllerUI c = w.getThrottleControllerAt(i);
+                if (c != null && (entry.equals(c.getRosterEntry()) || (address != null && c.isUsingAddress(address)))) {
+                    return c;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
      * Pop-up only if right click and not dragged
      */
     @Override
@@ -119,9 +162,7 @@ public class LocoIcon extends PositionableLabel {
             popup.add(new AbstractAction("Throttle") {
                 @Override
                 public void actionPerformed(ActionEvent e) {
-                    tf = InstanceManager.getDefault(ThrottleFrameManager.class).createThrottleFrame();
-                    tf.setRosterEntry(_entry);
-                    tf.toFront();
+                    showThrottle();
                 }
             });
         }
@@ -317,7 +358,9 @@ public class LocoIcon extends PositionableLabel {
     }
 
     /**
-     * Set display attributes for Tracker
+     * Dropped on an OBlock's track: start a Tracker for the marker's train
+     * there, or, with a {@link TrackMarkerDropHandler} active, let it take
+     * the drop first.
      */
     @Override
     public void doMouseReleased(JmriMouseEvent event) {
@@ -327,19 +370,89 @@ public class LocoIcon extends PositionableLabel {
                 IndicatorTrack t = (IndicatorTrack) selection;
                 jmri.jmrit.logix.OBlock block = t.getOccBlock();
                 if (block != null) {
-                    block.setMarkerForeground(getForeground());
-                    block.setMarkerBackground(_locoColor);
-                    PositionablePopupUtil util = getPopupUtility();
-                    block.setMarkerFont(util.getFont());
-                    String name = getText(); // rotated icons have null text
-                    if (name == null || name.length() == 0) {
-                        name = getUnRotatedText();
+                    for (TrackMarkerDropHandler handler : java.util.ServiceLoader.load(TrackMarkerDropHandler.class)) {
+                        if (handler.isActive()) {
+                            // the handler may put a train there, detected a moment later
+                            handler.markerDropped(this, block, _editor.getTargetPanel(),
+                                    TrackMarkerDropHandler.Usual.TRACKER,
+                                    () -> whenOccupied(block, () -> startTracker(block)));
+                            return;
+                        }
                     }
-                    InstanceManager.getDefault(TrackerTableAction.class).markNewTracker(block, name, this);
-                    dock();
+                    startTracker(block);
                 }
                 break;
             }
+        }
+    }
+
+    /**
+     * Set display attributes for Tracker, and start one for this marker's
+     * train in an OBlock.
+     *
+     * @param block the OBlock
+     */
+    private void startTracker(@javax.annotation.Nonnull jmri.jmrit.logix.OBlock block) {
+        block.setMarkerForeground(getForeground());
+        block.setMarkerBackground(_locoColor);
+        PositionablePopupUtil util = getPopupUtility();
+        block.setMarkerFont(util.getFont());
+        String name = getText(); // rotated icons have null text
+        if (name == null || name.length() == 0) {
+            name = getUnRotatedText();
+        }
+        InstanceManager.getDefault(TrackerTableAction.class).markNewTracker(block, name, this);
+        dock();
+    }
+
+    /** How long to wait for a Block a train was put in to show occupied, ms. */
+    static final int OCCUPIED_WAIT_MS = 2000;
+
+    /**
+     * Run something once a Block shows occupied, or after
+     * {@link #OCCUPIED_WAIT_MS} if it doesn't. A drop handler may put a train
+     * in the Block (a simulated one is detected a moment later), and a Tracker
+     * can't be started in an empty OBlock. An OBlock's state has other bits
+     * too, so only the occupied bit is looked at.
+     *
+     * @param block the Block the train was placed in
+     * @param then  what to run
+     */
+    static void whenOccupied(@javax.annotation.Nonnull jmri.Block block, @javax.annotation.Nonnull Runnable then) {
+        if ((block.getState() & jmri.Block.OCCUPIED) != 0) {
+            then.run();
+            return;
+        }
+        java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean();
+        javax.swing.Timer timeout = new javax.swing.Timer(OCCUPIED_WAIT_MS, null);
+        java.beans.PropertyChangeListener occupied = new java.beans.PropertyChangeListener() {
+            @Override
+            public void propertyChange(java.beans.PropertyChangeEvent e) {
+                if ((block.getState() & jmri.Block.OCCUPIED) != 0) {
+                    finish();
+                }
+            }
+
+            void finish() {
+                block.removePropertyChangeListener(this);
+                timeout.stop();
+                if (done.compareAndSet(false, true)) {
+                    // block state changes come on the layout thread (Swing thread)
+                    jmri.util.ThreadingUtil.runOnGUIEventually(then::run);
+                }
+            }
+        };
+        timeout.addActionListener(e -> {
+            block.removePropertyChangeListener(occupied);
+            if (done.compareAndSet(false, true)) {
+                then.run();
+            }
+        });
+        timeout.setRepeats(false);
+        block.addPropertyChangeListener(occupied);
+        timeout.start();
+        if ((block.getState() & jmri.Block.OCCUPIED) != 0) {   // in case it became occupied while listening started
+            occupied.propertyChange(null);
         }
     }
 

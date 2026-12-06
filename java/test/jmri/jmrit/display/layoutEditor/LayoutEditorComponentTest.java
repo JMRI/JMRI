@@ -1,5 +1,6 @@
 package jmri.jmrit.display.layoutEditor;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -12,6 +13,9 @@ import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 
 import javax.swing.JComponent;
+
+import jmri.InstanceManager;
+import jmri.Turnout;
 
 import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
@@ -178,10 +182,186 @@ public class LayoutEditorComponentTest {
         return Color.white;
     }
 
+    // rails red and block lines blue, so any red in a pixel is rail showing
+    private static final Color RAIL = Color.RED;
+    private static final Color BLOCK_LINE = Color.BLUE;
+
+    /**
+     * A block line drawn over the rail of a curve in a Layout Block leaves none
+     * of the rail's pixels showing beside it, drawn without anti-aliasing with
+     * the rail one pixel wide and the block line two. The rail is not drawn
+     * where the block line hides it.
+     */
+    @Test
+    @DisabledIfHeadless
+    public void testBlockLineLeavesNoRailShowingBesideACurve() {
+        LayoutEditor le = new LayoutEditor("Layout Editor Component Block Line Test Layout");
+        LayoutBlock lb = setUpDrawing(le);
+        addCurve(le).setLayoutBlock(lb);
+        BufferedImage picture = paint(le);
+        assertTrue(count(picture, BLOCK_LINE) > 0, "the curve's block line is drawn");
+        assertEquals(0, countRail(picture), "no rail shows beside the curve's block line");
+        JUnitUtil.dispose(le);
+    }
+
+    /**
+     * Drawn with anti-aliasing, the block lines of a turnout, a slip and a
+     * level crossing in a Layout Block leave none of the rail color in the
+     * pixels along their edges.
+     */
+    @Test
+    @DisabledIfHeadless
+    public void testAntiAliasedBlockLinesLeaveNoRailShowing() {
+        LayoutEditor le = new LayoutEditor("Layout Editor Component Anti-aliased Block Line Test Layout");
+        LayoutBlock lb = setUpDrawing(le);
+        le.setAntialiasingOn(true);
+        addTurnout(le).setLayoutBlock(lb);
+        LayoutDoubleSlip slip = new LayoutDoubleSlip("Slip", le);
+        le.addLayoutTrack(slip, new LayoutDoubleSlipView(slip, new Point2D.Double(150, 400), 17.0, le));
+        slip.setLayoutBlock(lb);
+        LevelXing xing = new LevelXing("Crossing", le);
+        le.addLayoutTrack(xing, new LevelXingView(xing, new Point2D.Double(450, 400), le));
+        xing.setLayoutBlockAC(lb);
+        BufferedImage picture = paint(le);
+        assertTrue(count(picture, BLOCK_LINE) > 0, "the block lines are drawn");
+        assertEquals(0, countRail(picture), "no rail shows along the anti-aliased block lines");
+        JUnitUtil.dispose(le);
+    }
+
+    /**
+     * Where no block line is drawn over the rails, they are drawn as before:
+     * track with no Layout Block, the part of a turnout's leg it is not set
+     * for when unselected legs are not drawn, and under dashed block lines.
+     */
+    @Test
+    @DisabledIfHeadless
+    public void testRailShowsWhereNoBlockLineCoversIt() {
+        LayoutEditor le = new LayoutEditor("Layout Editor Component Rail Test Layout");
+        LayoutBlock lb = setUpDrawing(le);
+        addCurve(le);
+        assertTrue(countRail(paint(le)) > 0, "the rail of track with no Layout Block is drawn");
+        JUnitUtil.dispose(le);
+
+        le = new LayoutEditor("Layout Editor Component Unselected Leg Test Layout");
+        lb = setUpDrawing(le);
+        LayoutRHTurnout turnout = addTurnout(le);
+        turnout.setLayoutBlock(lb);
+        InstanceManager.turnoutManagerInstance().provideTurnout("IT1").setCommandedState(Turnout.THROWN);
+        turnout.setTurnout("IT1");
+        le.setTurnoutDrawUnselectedLeg(false);
+        assertTrue(countRail(paint(le)) > 0, "the rail of the leg a turnout is not set for is drawn");
+        le.setTurnoutDrawUnselectedLeg(true);
+        assertEquals(0, countRail(paint(le)), "with unselected legs drawn, the block line covers that rail");
+        JUnitUtil.dispose(le);
+
+        le = new LayoutEditor("Layout Editor Component Dashed Block Line Test Layout");
+        lb = setUpDrawing(le);
+        addCurve(le).setLayoutBlock(lb);
+        le.getLayoutTrackDrawingOptions().setMainBlockLineDashPercentageX10(5);
+        le.getLayoutTrackDrawingOptions().setSideBlockLineDashPercentageX10(5);
+        assertTrue(countRail(paint(le)) > 0, "the rail shows between the dashes of a block line");
+        JUnitUtil.dispose(le);
+    }
+
+    /**
+     * Draw rails one pixel wide under block lines two pixels wide, mainline
+     * and sideline alike, with no ballast or ties, and make a Layout Block
+     * whose block line is white.
+     */
+    private static LayoutBlock setUpDrawing(LayoutEditor le) {
+        le.setAllEditable(false);
+        le.setTurnoutCircles(false);
+        LayoutTrackDrawingOptions ltdo = le.getLayoutTrackDrawingOptions();
+        ltdo.setMainBallastWidth(0);
+        ltdo.setSideBallastWidth(0);
+        ltdo.setMainTieWidth(0);
+        ltdo.setSideTieWidth(0);
+        ltdo.setMainRailCount(1);
+        ltdo.setSideRailCount(1);
+        ltdo.setMainRailWidth(1);
+        ltdo.setSideRailWidth(1);
+        ltdo.setMainRailColor(RAIL);
+        ltdo.setSideRailColor(RAIL);
+        ltdo.setMainBlockLineWidth(2);
+        ltdo.setSideBlockLineWidth(2);
+        ltdo.setMainBlockLineDashPercentageX10(0);
+        ltdo.setSideBlockLineDashPercentageX10(0);
+        LayoutBlock lb = InstanceManager.getDefault(LayoutBlockManager.class)
+                .createNewLayoutBlock(null, "Block " + le.getLayoutName());
+        assertNotNull(lb);
+        lb.setBlockTrackColor(BLOCK_LINE);
+        return lb;
+    }
+
+    /** Add a sideline Bezier curve, the shape of one on a panel where rail pixels showed. */
+    private static TrackSegment addCurve(LayoutEditor le) {
+        PositionablePoint p1 = new PositionablePoint("C1", PositionablePoint.PointType.ANCHOR, le);
+        le.addLayoutTrack(p1, new PositionablePointView(p1, new Point2D.Double(90, 330), le));
+        PositionablePoint p2 = new PositionablePoint("C2", PositionablePoint.PointType.ANCHOR, le);
+        le.addLayoutTrack(p2, new PositionablePointView(p2, new Point2D.Double(170, 550), le));
+        TrackSegment ts = new TrackSegment("Curve", p1, HitPointType.POS_POINT, p2, HitPointType.POS_POINT, false, le);
+        TrackSegmentView tsv = new TrackSegmentView(ts, le);
+        le.addLayoutTrack(ts, tsv);
+        tsv.setBezier(true);
+        tsv.setBezierControlPoint(new Point2D.Double(60, 400), 0);
+        tsv.setBezierControlPoint(new Point2D.Double(90, 510), 1);
+        return ts;
+    }
+
+    /** Add a right-hand turnout turned so that none of its legs is level or upright. */
+    private static LayoutRHTurnout addTurnout(LayoutEditor le) {
+        LayoutRHTurnout turnout = new LayoutRHTurnout("Turnout", le);
+        le.addLayoutTrack(turnout, new LayoutRHTurnoutView(turnout, new Point2D.Double(300, 150), 23.0, 2.0, 2.0, le));
+        return turnout;
+    }
+
+    /** Paint the panel's track into a new picture. */
+    private static BufferedImage paint(LayoutEditor le) {
+        LayoutEditorComponent t = new LayoutEditorComponent(le);
+        t.setClip(new Rectangle2D.Double(0, 0, 600, 600));
+        BufferedImage image = new BufferedImage(600, 600, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g2 = image.createGraphics();
+        try {
+            g2.setClip(0, 0, 600, 600);
+            t.paint(g2);
+        } finally {
+            g2.dispose();
+        }
+        return image;
+    }
+
+    /** The number of pixels in a picture with any of the rail color in them. */
+    private static int countRail(BufferedImage picture) {
+        int n = 0;
+        for (int y = 0; y < picture.getHeight(); y++) {
+            for (int x = 0; x < picture.getWidth(); x++) {
+                if (new Color(picture.getRGB(x, y)).getRed() > 0) {
+                    n++;
+                }
+            }
+        }
+        return n;
+    }
+
+    /** The number of pixels of a color in a picture. */
+    private static int count(BufferedImage picture, Color color) {
+        int n = 0;
+        for (int y = 0; y < picture.getHeight(); y++) {
+            for (int x = 0; x < picture.getWidth(); x++) {
+                if ((picture.getRGB(x, y) & 0xffffff) == (color.getRGB() & 0xffffff)) {
+                    n++;
+                }
+            }
+        }
+        return n;
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();
         JUnitUtil.resetProfileManager();
+        JUnitUtil.initInternalTurnoutManager();
+        JUnitUtil.initLayoutBlockManager();
     }
 
     @AfterEach

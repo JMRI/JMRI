@@ -1074,7 +1074,7 @@ public abstract class AbstractMRTrafficController {
                 // related to InterruptedException, catch first
                 break;
             } catch (IOException e) {
-                if (!threadStopRequest) { // a read fails as the connection is closed: not an error
+                if (!stopping()) { // a read fails as the connection is closed: not an error
                     rcvException = true;
                     reportReceiveLoopException(e);
                 }
@@ -1088,12 +1088,27 @@ public abstract class AbstractMRTrafficController {
                 }
             }
         }
-        if (!threadStopRequest) { // if e.g. unexpected end
+        if (!stopping()) { // if e.g. unexpected end
             ConnectionStatus.instance().setConnectionState(controller.getSystemConnectionMemo(), ConnectionStatus.CONNECTION_DOWN);
             log.debug("Exit from rcv loop in {}", this.getClass());
             log.info("Exiting receive loop");
             recovery(); // see if you can restart
         }
+    }
+
+    /**
+     * Whether a read that fails is the connection being closed, not an error:
+     * a stop has been asked for, or the application is shutting down. As the
+     * JVM exits, a library may close the port under the receive loop
+     * (jSerialComm closes every open serial port); that must not be reported,
+     * nor start a recovery that opens the port again.
+     *
+     * @return true if a failed read ends the receive loop without error or
+     *         recovery
+     */
+    private boolean stopping() {
+        return threadStopRequest
+                || InstanceManager.getDefault(ShutDownManager.class).isShuttingDown();
     }
 
     /**

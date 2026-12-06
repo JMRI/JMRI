@@ -185,7 +185,8 @@ public class MemoryIconTest extends PositionableTestBase {
      * Showing a roster entry must not depend on the shared {@code re} field:
      * displayState() clears it, so a second thread changing the memory value
      * while updateIconFromRosterVal() runs used to cause a NullPointerException.
-     * The subclass below clears the field at that exact point, which makes the
+     * The roster icon factory below clears the field just after it is set,
+     * before anything else in the method uses it, which makes the
      * interleaving deterministic without needing a second thread.
      */
     @Test
@@ -198,13 +199,15 @@ public class MemoryIconTest extends PositionableTestBase {
         entry.setLongAddress(false);
         entry.setIconPath("resources/icons/markers/loco-red.gif");
 
-        MemoryIcon icon = new MemoryIcon("MemoryTest2", editor) {
+        MemoryIcon icon = new MemoryIcon("MemoryTest2", editor);
+        jmri.InstanceManager.setDefault(jmri.jmrit.roster.RosterIconFactory.class,
+                new jmri.jmrit.roster.RosterIconFactory() {
             @Override
-            public void updateIcon(NamedIcon s) {
-                super.updateIcon(s);
-                re = null;  // as displayState() does, from another thread
+            public javax.swing.ImageIcon getIcon(jmri.jmrit.roster.RosterEntry r) {
+                icon.re = null;  // as displayState() does, from another thread
+                return super.getIcon(r);
             }
-        };
+        });
 
         // null means the icon was shown; a non-null return is the text fallback,
         // which would not reach the code under test
@@ -348,6 +351,59 @@ public class MemoryIconTest extends PositionableTestBase {
 
         g2.dispose();
         return colors;
+    }
+
+    /**
+     * A roster icon set to flip is flipped before it is handed to
+     * updateIcon(), which shows it later on the GUI thread. Flipping
+     * after the call could flip the icon still shown, and the new one
+     * then appeared unflipped. The icon is copied as it is handed over,
+     * and not shown, so the result doesn't depend on when the GUI thread
+     * runs.
+     */
+    @Test
+    public void testRosterIconFlippedBeforeShown() {
+        JUnitUtil.initDebugThrottleManager();
+        String path = new java.io.File("resources/icons/throttles/DCCImage.png").getAbsolutePath();
+        java.util.List<BufferedImage> shown = new java.util.ArrayList<>();
+        MemoryIcon icon = new MemoryIcon("MemoryTest2", editor) {
+            @Override
+            public void updateIcon(NamedIcon s) {
+                shown.add(pixels(s));
+            }
+        };
+        jmri.jmrit.roster.RosterEntry entry = new jmri.jmrit.roster.RosterEntry();
+        entry.setId("flip");
+        entry.setDccAddress("3");
+        entry.setIconPath(path);
+        icon.flipRosterIcon = true;
+        icon.updateIconFromRosterVal(entry);
+        Assertions.assertEquals(1, shown.size(), "one icon shown");
+        // the icon shown is the flipped one, not the plain one with the old icon flipped
+        assertFalse(samePixels(pixels(new NamedIcon(path, path)), shown.get(0)), "flipped");
+    }
+
+    private static BufferedImage pixels(NamedIcon icon) {
+        BufferedImage image = new BufferedImage(icon.getIconWidth(), icon.getIconHeight(),
+                BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.drawImage(icon.getImage(), 0, 0, null);
+        g.dispose();
+        return image;
+    }
+
+    private static boolean samePixels(BufferedImage a, BufferedImage b) {
+        if (a.getWidth() != b.getWidth() || a.getHeight() != b.getHeight()) {
+            return false;
+        }
+        for (int x = 0; x < a.getWidth(); x++) {
+            for (int y = 0; y < a.getHeight(); y++) {
+                if (a.getRGB(x, y) != b.getRGB(x, y)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     @Override

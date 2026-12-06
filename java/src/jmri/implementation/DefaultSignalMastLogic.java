@@ -1518,11 +1518,15 @@ public class DefaultSignalMastLogic extends AbstractNamedBean implements SignalM
             }
             if (section == null) {
                 associatedSection = null;
-                return;
+            } else {
+                associatedSection = InstanceManager.getDefault(NamedBeanHandleManager.class).getNamedBeanHandle(section.getDisplayName(), section);
+                if (!autoBlocks.isEmpty()) { // associatedSection is guaranteed to exist
+                    createSectionDetails();
+                }
             }
-            associatedSection = InstanceManager.getDefault(NamedBeanHandleManager.class).getNamedBeanHandle(section.getDisplayName(), section);
-            if (!autoBlocks.isEmpty()) { // associatedSection is guaranteed to exist
-                createSectionDetails();
+            if (destMastInit && !disposed) {
+                // start or stop listening for Section holders
+                listenForSectionHolders();
             }
         }
 
@@ -3021,6 +3025,11 @@ public class DefaultSignalMastLogic extends AbstractNamedBean implements SignalM
          */
         private void listenForSectionHolders() {
             stopListeningForSectionHolders();
+            // the check this serves is made only for a pair with an
+            // associated Section, so only such a pair need listen
+            if (getAssociatedSection() == null) {
+                return;
+            }
             // Only use a Section manager that already exists: with no Sections
             // defined there is nothing to listen to, and asking for one would
             // create it.

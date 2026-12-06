@@ -369,16 +369,22 @@ public class JmriJFrame extends JFrame implements WindowListener, jmri.ModifiedF
             }
         }
 
-        int refNo = 1;
-        String ref = initref;
+        // the refs of the other open windows; one pass over them could hand
+        // out a ref a window already passed over is using
+        java.util.Set<String> inUse = new java.util.HashSet<>();
         JmriJFrameManager m = getJmriJFrameManager();
         synchronized (m) {
             for (JmriJFrame j : m) {
-                if (j != this && j.getWindowFrameRef() != null && j.getWindowFrameRef().equals(ref)) {
-                    ref = initref + ":" + refNo;
-                    refNo++;
+                if (j != this && j.getWindowFrameRef() != null) {
+                    inUse.add(j.getWindowFrameRef());
                 }
             }
+        }
+        int refNo = 1;
+        String ref = initref;
+        while (inUse.contains(ref)) {
+            ref = initref + ":" + refNo;
+            refNo++;
         }
         log.debug("Created windowFrameRef: {}", ref);
         windowFrameRef = ref;

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import java.io.File;
 import java.io.IOException;
 
 import javax.servlet.ServletException;
@@ -24,6 +25,7 @@ import jmri.util.JUnitUtil;
 import jmri.util.web.MockServletExchange;
 
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
 
 import javax.servlet.http.HttpServletResponse;
 
@@ -394,6 +396,63 @@ public class JsonServletTest {
         assertEquals(HttpServletResponse.SC_OK, deleteCtx.getResponseStatus(), "HTTP OK");
         assertEquals(0, deleteCtx.getResponseContentAsString().length(), "Response body should be empty");
         assertNull( manager.getBySystemName("IS3"), "No Sensor");
+    }
+
+    /**
+     * Test creating and removing a connection, and reading if a restart is
+     * needed, over HTTP with a session token.
+     *
+     * @throws java.io.IOException unexpected failure in test context
+     * @throws javax.servlet.ServletException unexpected failure in test context
+     */
+    @Test
+    public void testConfigureConnectionV5(@TempDir File folder) throws ServletException, IOException {
+        // the connections are saved to this profile
+        JUnitUtil.resetProfileManager(new jmri.profile.NullProfile("JsonServletTest", "12345678", folder));
+        JUnitUtil.initConfigureManager();
+        JUnitUtil.initConnectionConfigManager();
+        jmri.PermissionManager permissions = org.mockito.Mockito.mock(jmri.PermissionManager.class);
+        org.mockito.Mockito.when(permissions.isEnabled()).thenReturn(true);
+        org.mockito.Mockito.when(permissions.isRemotelyLoggedIn("servlet-token")).thenReturn(true);
+        org.mockito.Mockito.when(permissions.hasAtLeastRemotePermission("servlet-token",
+                jmri.PermissionsSystemAdmin.PERMISSION_REMOTE_CONFIGURATION,
+                jmri.BooleanPermission.BooleanValue.TRUE)).thenReturn(true);
+        InstanceManager.setDefault(jmri.PermissionManager.class, permissions);
+        JsonServlet instance = new MockJsonServlet();
+        ObjectMapper mapper = new ObjectMapper();
+
+        // create, with the name in the body
+        MockServletExchange putCtx = getJsonMockServletExchange(PUT, "/json/v5/systemConnection")
+            .withBody("{\"name\":\"HTTP LocoNet\",\"mfg\":\"Digitrax\","
+                    + "\"connectionType\":\"jmri.jmrix.loconet.loconetovertcp.ConnectionConfig\","
+                    + "\"prefix\":\"L4\",\"values\":{\"host\":\"192.168.0.30\"},\"token\":\"servlet-token\"}");
+        instance.init(putCtx.getConfig());
+        instance.doPut(putCtx.getRequest(), putCtx.getResponse());
+        assertEquals(HttpServletResponse.SC_OK, putCtx.getResponseStatus(), "HTTP OK");
+        JsonNode node = mapper.readTree(putCtx.getResponseContentAsString());
+        assertEquals("HTTP LocoNet", node.path(JSON.DATA).path(JSON.NAME).asText());
+        assertTrue(node.path(JSON.DATA).path(JSON.RESTART_REQUIRED).asBoolean());
+
+        // remove, with the token in the body
+        MockServletExchange deleteCtx = getJsonMockServletExchange(DELETE, "/json/v5/systemConnection/HTTP%20LocoNet")
+            .withBody("{\"token\":\"servlet-token\"}");
+        instance.doDelete(deleteCtx.getRequest(), deleteCtx.getResponse());
+        assertEquals(HttpServletResponse.SC_OK, deleteCtx.getResponseStatus(), "HTTP OK");
+        assertNull(InstanceManager.getDefault(jmri.jmrix.ConnectionConfigurator.class).getConnection("HTTP LocoNet"));
+
+        // a remove without the token is refused
+        MockServletExchange refusedCtx = getJsonMockServletExchange(DELETE, "/json/v5/systemConnection/Other");
+        instance.doDelete(refusedCtx.getRequest(), refusedCtx.getResponse());
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, refusedCtx.getResponseStatus(), "HTTP Unauthorized");
+
+        MockServletExchange getCtx = getJsonMockServletExchange(GET, "/json/v5/restart")
+            .withRequestContentType("");
+        instance.doGet(getCtx.getRequest(), getCtx.getResponse());
+        assertEquals(HttpServletResponse.SC_OK, getCtx.getResponseStatus(), "HTTP OK");
+        node = mapper.readTree(getCtx.getResponseContentAsString());
+        // a get without a name gives a list
+        assertTrue(node.isArray(), "Node is array");
+        assertTrue(node.path(0).path(JSON.DATA).path(JSON.RESTART_REQUIRED).asBoolean(), node.toString());
     }
 
     /**

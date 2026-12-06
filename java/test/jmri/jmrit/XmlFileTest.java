@@ -219,7 +219,7 @@ public class XmlFileTest {
         Document doc;
         Element e;
         try (FileInputStream fs = new FileInputStream(new File("java/test/jmri/jmrit/XmlFileTest_PI.xml"))) {
-            SAXBuilder builder = XmlFile.getBuilder(XmlFile.Validate.None);  // argument controls validation
+            SAXBuilder builder = new XmlFile().getBuilder(XmlFile.Validate.None);  // argument controls validation
             doc = builder.build(new BufferedInputStream(fs));
             assertNotNull( doc, "Original Document found");
             e = doc.getRootElement();

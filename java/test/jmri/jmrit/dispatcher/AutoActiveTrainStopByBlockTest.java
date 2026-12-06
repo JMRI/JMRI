@@ -134,6 +134,39 @@ public class AutoActiveTrainStopByBlockTest {
         assertNull(AutoActiveTrain.farEndFromSectionStart(a2, stopping, allocated), "A1 has no length");
     }
 
+    /**
+     * The Block to watch behind a train stopping in a one-Block Section,
+     * {@link AutoActiveTrain#blockLeftBehind}: the Block the route leaves the
+     * previous Section by, not the far end of that Section. Here the train
+     * entered the previous Section at B-10-13 and leaves it by B-10-13 too,
+     * through a turnout, never entering B-10S-10N-A (Steve's layout: before
+     * this, the train was stopped as soon as its head entered the end Block,
+     * its tail left standing in B-10-13 for good).
+     */
+    @Test
+    public void testBlockLeftBehindIsWhereTheRouteLeaves() {
+        Block near = block("B-10-13", true);
+        Block far = block("B-10S-10N-A", false);
+        Section s = mock(Section.class);
+        when(s.getNumBlocks()).thenReturn(2);
+        when(s.getExitBlock()).thenReturn(far);   // the far end, in its direction of travel
+        AllocatedSection previous = mock(AllocatedSection.class);
+        when(previous.getSection()).thenReturn(s);
+        when(previous.getExitBlock()).thenReturn(near);   // the route's exit, into the next Section
+        assertEquals(near, AutoActiveTrain.blockLeftBehind(previous), "the Block the train leaves by");
+
+        when(previous.getExitBlock()).thenReturn(null);   // no next Section known
+        assertEquals(far, AutoActiveTrain.blockLeftBehind(previous), "the far end of the Section");
+
+        Block only = block("Only", true);
+        Section one = mock(Section.class);
+        when(one.getNumBlocks()).thenReturn(1);
+        when(one.getLastBlock()).thenReturn(only);
+        AllocatedSection single = mock(AllocatedSection.class);
+        when(single.getSection()).thenReturn(one);
+        assertEquals(only, AutoActiveTrain.blockLeftBehind(single), "a one-Block Section's Block");
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();
