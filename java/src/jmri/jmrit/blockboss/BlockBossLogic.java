@@ -676,7 +676,7 @@ public class BlockBossLogic extends Siglet implements java.beans.VetoableChangeL
         // avoid a loop, or avoid somebody changing appearance
         // manually and having it instantly recomputed & changed back
         driveSignal.getBean().addPropertyChangeListener(e -> {
-            if (e.getPropertyName().equals(Bundle.getMessage("Held"))) {
+            if (jmri.Signal.PROPERTY_HELD.equals(e.getPropertyName())) {
                 setOutput();
             }
         }, driveSignal.getName(), "BlockBossLogic:" + name);

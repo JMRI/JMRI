@@ -130,6 +130,17 @@
           the Block's length in the Block Table.</p>
         </li>
 
+        <li id="notfor">
+          <p><span class="since">since 5.19.2</span>Optionally, check the train types under
+          <strong>Not for</strong> that the Section is not for, such as freight trains on a
+          passenger-only loop. Dispatcher does not allocate the Section to an Active Train of a
+          checked type. Where the Section has alternates in the train's Transit, the train is routed
+          through one that is for it. Where there is none, with Auto Allocate the train waits; with
+          manual allocation the dispatcher is told why. An Active Train whose type is &lt;none&gt;
+          is not affected: Not for applies only to trains given one of these types. Leave them all
+          unchecked, the default, and the Section is for every train, as before.</p>
+        </li>
+
         <li>
           <p>Click the <strong>Create</strong> button at the bottom of the window. If everything is
           fine, the window will close and a new Section will appear in the Section Table. If there

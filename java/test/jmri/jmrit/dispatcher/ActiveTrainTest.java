@@ -18,6 +18,19 @@ public class ActiveTrainTest {
         Assert.assertNotNull("exists",t);
     }
 
+    @Test
+    public void testNoTrainType() {
+        ActiveTrain t = new ActiveTrain(new jmri.implementation.DefaultTransit("TT1"), "Train", ActiveTrain.USER);
+        // a train given no type, as in the Activate New Train window, has none, and nothing is shown for it
+        t.setTrainType(ActiveTrain.getNoTrainTypeText());
+        Assertions.assertEquals(ActiveTrain.NONE, t.getTrainType());
+        Assertions.assertEquals("", t.getTrainTypeText());
+        // a stored type that names no type, as in an older train file, leaves it as it was
+        ActiveTrain old = new ActiveTrain(new jmri.implementation.DefaultTransit("TT2"), "Old", ActiveTrain.USER);
+        old.setTrainType("");
+        Assertions.assertEquals(ActiveTrain.LOCAL_FREIGHT, old.getTrainType());
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

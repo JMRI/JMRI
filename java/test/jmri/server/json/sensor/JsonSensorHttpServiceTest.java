@@ -187,6 +187,10 @@ public class JsonSensorHttpServiceTest extends JsonNamedBeanHttpServiceTestBase<
         assertEquals(1, ex.getAdditionalData().path(JSON.CONFLICT).size());
         assertEquals("Test Listener", ex.getAdditionalData().path(JSON.CONFLICT).path(0).asText());
         JsonNode messageEx = message.put(JSON.FORCE_DELETE, ex.getAdditionalData().path(JSON.FORCE_DELETE).asText());
+        validate(ex.getJsonMessage());
+        ObjectNode forceDelete = service.getObjectMapper().createObjectNode().put(JSON.NAME, "IS1")
+                .put(JSON.FORCE_DELETE, ex.getAdditionalData().path(JSON.FORCE_DELETE).asText());
+        validate(service.getType(), service.message(service.getType(), forceDelete, JSON.DELETE, 0), false);
         assertNotNull(manager.getBySystemName("IS1"));
         // will throw if prior catch failed
         service.doDelete(service.getType(), "IS1", messageEx, new JsonRequest(locale, JSON.V5, JSON.GET, 0));

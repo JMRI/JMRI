@@ -634,6 +634,10 @@ public class ConsistToolFrame extends JmriJFrame implements ConsistListener, Con
     @Override
     public void dispose() {
         super.dispose();
+        if (consistModel.getConsist() != null) {
+            // stop hearing about the consist on show
+            consistModel.getConsist().removeConsistListener(this);
+        }
         consistComboBox.dispose();
         // de-register to be notified if the consist list changes.
         consistManager.removeConsistListListener(this);

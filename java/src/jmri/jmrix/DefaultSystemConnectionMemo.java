@@ -355,9 +355,11 @@ public abstract class DefaultSystemConnectionMemo extends Bean implements System
      * @param type Class type, eg. SensorManager.class
      */
     public <T> void store(@Nonnull T item, @Nonnull Class<T> type){
-        Map<Class<?>,Object> classObjectMapCopy = classObjectMap;
+        // tell listeners when the item is new to this connection; checked
+        // before the put, which would always make it present
+        boolean isNew = !classObjectMap.containsValue(item);
         classObjectMap.put(type,item);
-        if ( !classObjectMapCopy.containsValue(item) ) {
+        if ( isNew ) {
             propertyChangeSupport.firePropertyChange(STORE, null, item);
         }
     }
@@ -372,9 +374,8 @@ public abstract class DefaultSystemConnectionMemo extends Bean implements System
      * @param type Class type, eg. SensorManager.class
      */
     public <T> void deregister(@Nonnull T item, @Nonnull Class<T> type){
-        Map<Class<?>,Object> classObjectMapCopy = classObjectMap;
-        classObjectMap.remove(type,item);
-        if ( classObjectMapCopy.containsValue(item) ) {
+        // tell listeners when the item has gone from this connection
+        if ( classObjectMap.remove(type,item) && !classObjectMap.containsValue(item) ) {
             propertyChangeSupport.firePropertyChange(DEREGISTER, item, null);
         }
     }

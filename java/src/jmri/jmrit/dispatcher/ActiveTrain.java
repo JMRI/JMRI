@@ -187,6 +187,8 @@ public class ActiveTrain implements PropertyChangeProvider {
      * String property constant for status.
      */
     public static final String PROPERTY_STATUS = "status";
+    /** Property name for what a waiting train is waiting for. */
+    public static final String PROPERTY_WAITING_FOR = "waitingFor";
 
     /**
      * String property constant for mode.
@@ -244,6 +246,7 @@ public class ActiveTrain implements PropertyChangeProvider {
     private int mTrainSource = ROSTER;
     private jmri.jmrit.roster.RosterEntry mRoster = null;
     private volatile int mStatus = WAITING;
+    private volatile String mWaitingFor = null;
     private volatile int mMode = DISPATCHED;
     private boolean mTransitReversed = false;  // true if Transit is running in reverse
     private boolean mAllocationReversed = false;  // true if allocating Sections in reverse
@@ -388,6 +391,7 @@ public class ActiveTrain implements PropertyChangeProvider {
             if (mStatus != status) {
                 int old = mStatus;
                 mStatus = status;
+                reserveInTrainRecord();
                 firePropertyChange(PROPERTY_STATUS, old, mStatus);
                 if (mStatus == DONE) {
                     mDispatcher.terminateActiveTrain(this,terminateWhenFinished,true);
@@ -410,6 +414,29 @@ public class ActiveTrain implements PropertyChangeProvider {
         firePropertyChange(PROPERTY_CURRENT_BLOCK, oldSignal, newSignal);
     }
 
+    /**
+     * Say what a waiting train is waiting for, to be shown with its status.
+     * It is forgotten when the train is next given a Section.
+     *
+     * @param what a few words, such as "turnout LT5"; null when it is no
+     *             longer waiting for it
+     */
+    public void setWaitingFor(@CheckForNull String what) {
+        String old = mWaitingFor;
+        if (!java.util.Objects.equals(old, what)) {
+            mWaitingFor = what;
+            firePropertyChange(PROPERTY_WAITING_FOR, old, what);
+        }
+    }
+
+    /**
+     * @return what the train is waiting for, if it has been said; or null
+     */
+    @CheckForNull
+    public String getWaitingFor() {
+        return mWaitingFor;
+    }
+
     public String getStatusText() {
         if (mStatus == RUNNING) {
             return Bundle.getMessage("RUNNING");
@@ -423,6 +450,10 @@ public class ActiveTrain implements PropertyChangeProvider {
                 } else if (mDelayedStart == SENSORDELAY) {
                     return (Bundle.getMessage("BeanNameSensor") + " " + getDelaySensorName());
                 }
+            }
+            String waitingFor = mWaitingFor;
+            if (waitingFor != null) {
+                return Bundle.getMessage("WaitingFor", waitingFor);
             }
             return Bundle.getMessage("WAITING");
         } else if (mStatus == WORKING) {
@@ -511,6 +542,32 @@ public class ActiveTrain implements PropertyChangeProvider {
     void setTrainRecord(@Nonnull TrainRecord record) {
         trainRecord = record;
         copyToTrainRecord();
+        reserveInTrainRecord();
+    }
+
+    /**
+     * Tell this train's record the Blocks of the Sections allocated to it,
+     * and whether the train is kept to them: it is while Dispatcher runs it
+     * automatically, and not once it is done or terminated, or driven by a
+     * person.
+     */
+    private void reserveInTrainRecord() {
+        TrainRecord record = trainRecord;
+        if (record == null) {
+            return;
+        }
+        java.util.Set<Block> blocks = new java.util.HashSet<>();
+        if (mMode != TERMINATED && mStatus != DONE) {
+            for (AllocatedSection as : mAllocatedSections) {
+                blocks.addAll(as.getSection().getBlockList());
+            }
+        }
+        boolean kept = mMode == AUTOMATIC && mStatus != DONE;
+        if (jmri.util.ThreadingUtil.isLayoutThread()) {
+            record.setReservedBlocks(blocks, kept);
+        } else {
+            jmri.util.ThreadingUtil.runOnLayoutEventually(() -> record.setReservedBlocks(blocks, kept));
+        }
     }
 
     /**
@@ -859,12 +916,26 @@ public class ActiveTrain implements PropertyChangeProvider {
     }
 
     /**
+     * The name shown for a train with no type, {@link #NONE}, as offered in the
+     * Activate New Train window.
+     *
+     * @return "&lt;none&gt;", localized
+     * @since 5.19.2
+     */
+    public static String getNoTrainTypeText() {
+        return "<" + Bundle.getMessage("None").toLowerCase() + ">"; // <none>
+    }
+
+    /**
      * set train type using localized string name as stored
      *
-     * @param sType  name, such as "LOCAL_PASSENGER"
+     * @param sType  name, such as "LOCAL_PASSENGER", or {@link #getNoTrainTypeText()}
+     *               for no type
      */
     public void setTrainType(String sType) {
-        if (sType.equals(Bundle.getMessage("LOCAL_FREIGHT"))) {
+        if (sType.equals(getNoTrainTypeText())) {
+            setTrainType(NONE);
+        } else if (sType.equals(Bundle.getMessage("LOCAL_FREIGHT"))) {
             setTrainType(LOCAL_FREIGHT);
         } else if (sType.equals(Bundle.getMessage("LOCAL_PASSENGER"))) {
             setTrainType(LOCAL_PASSENGER);
@@ -923,6 +994,7 @@ public class ActiveTrain implements PropertyChangeProvider {
                 || (mode == DISPATCHED || mode == TERMINATED)) {
             int old = mMode;
             mMode = mode;
+            reserveInTrainRecord();
             firePropertyChange(PROPERTY_MODE, old, mMode);
         } else {
             log.error("Attempt to set ActiveTrain mode to illegal value - {}", mode);
@@ -1021,6 +1093,7 @@ public class ActiveTrain implements PropertyChangeProvider {
     public void addAllocatedSection(AllocatedSection as) {
         if (as != null) {
             mAllocatedSections.add(as);
+            setWaitingFor(null);
             if (as.getSection() == mNextSectionToAllocate) {
                 // this  is the next Section in the Transit, update pointers
                 mLastAllocatedSection = as.getSection();
@@ -1049,6 +1122,7 @@ public class ActiveTrain implements PropertyChangeProvider {
             if (mDispatcher.getExtraColorForAllocated()) {
                 as.getSection().setAlternateColorFromActiveBlock(true);
             }
+            reserveInTrainRecord();
             // notify anyone interested
             firePropertyChange(PROPERTY_SECTION_ALLOCATED,as , null);
             refreshPanel();
@@ -1123,6 +1197,7 @@ public class ActiveTrain implements PropertyChangeProvider {
                 releaseBlockDisplay(b);
             }
         }
+        reserveInTrainRecord();
         // notify anyone interested
         firePropertyChange(PROPERTY_SECTION_DEALLOCATED,as , null);
         refreshPanel();
