@@ -9,7 +9,7 @@ package jmri.time;
  *
  * @author Daniel Bergqvist (C) 2025
  */
-public interface RunSetter extends TimeProvider {
+public interface RunSetter {
 
     /**
      * Start the time provider.

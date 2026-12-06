@@ -13,7 +13,7 @@ import java.time.temporal.ChronoField;
  *
  * @author Daniel Bergqvist (C) 2025
  */
-public interface TimeSetter extends TimeProvider {
+public interface TimeSetter {
 
     /**
      * Set the time of the time provider.

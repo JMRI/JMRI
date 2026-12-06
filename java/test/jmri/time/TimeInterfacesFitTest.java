@@ -29,7 +29,7 @@ public class TimeInterfacesFitTest {
 
     @Test
     public void testHoursAndMinutesClockTellsWhatItHas() {
-        TimeSetter clock = new MrcLikeTimeProvider("IUMRC");
+        MrcLikeTimeProvider clock = new MrcLikeTimeProvider("IUMRC");
         assertTrue(clock.isSupported(ChronoField.HOUR_OF_DAY), "hours");
         assertTrue(clock.isSupported(ChronoField.MINUTE_OF_HOUR), "minutes");
         for (ChronoField field : FIELDS_MRC_DOES_NOT_HAVE) {
@@ -42,7 +42,7 @@ public class TimeInterfacesFitTest {
 
     @Test
     public void testHoursAndMinutesClockIgnoresTheDate() {
-        TimeSetter clock = new MrcLikeTimeProvider("IUMRC");
+        MrcLikeTimeProvider clock = new MrcLikeTimeProvider("IUMRC");
         ZonedDateTime dateBefore = clock.getTime();
         EventRecorder recorder = new EventRecorder();
         clock.addPropertyChangeListener(recorder);
@@ -65,7 +65,7 @@ public class TimeInterfacesFitTest {
 
     @Test
     public void testFullDateClockHasAllFields() {
-        TimeSetter clock = new LccLikeTimeProvider("IULCC");
+        LccLikeTimeProvider clock = new LccLikeTimeProvider("IULCC");
         for (ChronoField field : ALL_FIELDS) {
             assertTrue(clock.isSupported(field), field.toString());
             assertTrue(clock.isSettable(field), field.toString());
@@ -75,8 +75,7 @@ public class TimeInterfacesFitTest {
 
     @Test
     public void testFullDateClockTimeChangesWhenTheNetworkReplies() {
-        LccLikeTimeProvider lcc = new LccLikeTimeProvider("IULCC");
-        TimeSetter clock = lcc;
+        LccLikeTimeProvider clock = new LccLikeTimeProvider("IULCC");
         ZonedDateTime before = clock.getTime();
         ZonedDateTime newTime = ZonedDateTime.of(2026, 12, 4, 19, 30, 0, 0, ZoneOffset.UTC);
         EventRecorder recorder = new EventRecorder();
@@ -86,32 +85,30 @@ public class TimeInterfacesFitTest {
         assertEquals(before, clock.getTime(), "no change before the reply");
         assertTrue(recorder.names.isEmpty(), "no event before the reply");
 
-        lcc.receive();
+        clock.receive();
         assertEquals(newTime, clock.getTime(), "changed after the reply");
         assertTrue(recorder.names.contains(TimeProvider.PROPERTY_CHANGE_DATETIME), "event after the reply");
     }
 
     @Test
     public void testFullDateClockKeepsTheDateOfAnEarlierSet() {
-        LccLikeTimeProvider lcc = new LccLikeTimeProvider("IULCC");
-        TimeSetter clock = lcc;
+        LccLikeTimeProvider clock = new LccLikeTimeProvider("IULCC");
         clock.setDateTime(ZonedDateTime.of(2026, 12, 4, 10, 0, 0, 0, ZoneOffset.UTC));
         clock.setTime(LocalTime.of(11, 0));
-        lcc.receive();
+        clock.receive();
         assertEquals(ZonedDateTime.of(2026, 12, 4, 11, 0, 0, 0, ZoneOffset.UTC), clock.getTime());
     }
 
     @Test
     public void testFullDateClockStopsWhenTheNetworkReplies() {
-        LccLikeTimeProvider lcc = new LccLikeTimeProvider("IULCC");
-        RunSetter clock = lcc;
+        LccLikeTimeProvider clock = new LccLikeTimeProvider("IULCC");
         EventRecorder recorder = new EventRecorder();
         clock.addPropertyChangeListener(recorder);
 
         clock.stop();
         assertTrue(clock.isRunning(), "still running before the reply");
 
-        lcc.receive();
+        clock.receive();
         assertFalse(clock.isRunning(), "stopped after the reply");
         assertTrue(recorder.names.contains(TimeProvider.PROPERTY_CHANGE_RUN), "event after the reply");
     }
