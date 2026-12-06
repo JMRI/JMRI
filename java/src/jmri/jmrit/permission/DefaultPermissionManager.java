@@ -521,8 +521,9 @@ public class DefaultPermissionManager implements PermissionManager {
      * does not write the settings file.
      * <p>
      * If the settings file exists but JMRI could not read it, this method logs
-     * an error and does nothing. A write would replace the file, with all its
-     * users and roles, by the default settings.
+     * an error and does nothing. The error tells the actual state of the
+     * permission system. A write would replace the file, with all its users and
+     * roles, by the default settings.
      *
      * @param enabled true to turn the permission system on, false to turn it off
      * @return true if the permission system has the requested setting, false
@@ -530,8 +531,10 @@ public class DefaultPermissionManager implements PermissionManager {
      */
     public synchronized boolean setEnabledAndStore(boolean enabled) {
         if (_settingsLoadFailed) {
-            log.error("JMRI could not read the permissions settings file. The setting does not change,"
-                    + " to keep the file. Repair or remove the file.");
+            log.error("The permissions settings file did not load. The permission system is {}."
+                    + " JMRI did not change the setting and did not write the file."
+                    + " Repair or remove the file, then start JMRI again.",
+                    _permissionsEnabled ? "on" : "off");
             return false;
         }
         if (_permissionsEnabled != enabled) {

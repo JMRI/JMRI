@@ -195,8 +195,9 @@ public class PermissionArgumentsTest {
         JUnitAppender.assertErrorMessage("Exception during loading of permissions");
 
         PermissionArguments.apply(new String[]{"/disable_permissions"});
-        JUnitAppender.assertErrorMessage("JMRI could not read the permissions settings file."
-                + " The setting does not change, to keep the file. Repair or remove the file.");
+        JUnitAppender.assertErrorMessage("The permissions settings file did not load. The permission system is off."
+                + " JMRI did not change the setting and did not write the file."
+                + " Repair or remove the file, then start JMRI again.");
         assertEquals(damagedContent, Files.readString(settingsFile()), "The damaged file is not replaced");
     }
 

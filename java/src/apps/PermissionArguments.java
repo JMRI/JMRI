@@ -13,8 +13,8 @@ import jmri.jmrit.permission.DefaultPermissionManager;
  * then JMRI starts as usual. If both arguments are present, the setting does
  * not change.
  * <p>
- * Anybody who can start JMRI with an argument can also edit the permissions
- * settings file. These arguments give no new access.
+ * Anybody who can start JMRI with arguments can also edit the settings file.
+ * These arguments give no new access.
  *
  * @author Alix ANNERAUD Copyright 2026
  */

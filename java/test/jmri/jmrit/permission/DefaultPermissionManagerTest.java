@@ -22,8 +22,9 @@ import java.util.Locale;
 public class DefaultPermissionManagerTest {
 
     private static final String UNREADABLE_SETTINGS_MESSAGE =
-            "JMRI could not read the permissions settings file. The setting does not change,"
-                    + " to keep the file. Repair or remove the file.";
+            "The permissions settings file did not load. The permission system is off."
+                    + " JMRI did not change the setting and did not write the file."
+                    + " Repair or remove the file, then start JMRI again.";
 
     private DefaultPermissionManager manager;
 
