@@ -3,9 +3,12 @@ package jmri.jmrit.permission;
 import jmri.util.JUnitUtil;
 
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Locale;
 
 /**
@@ -303,6 +306,43 @@ public class DefaultPermissionManagerTest {
             assertTrue(file.delete());
         }
         assertTrue(missing.isEmpty(), "Signalman knows every permission at once; missing: " + missing);
+    }
+
+    /**
+     * The method setEnabledAndStore() turns the permission system on and off, and stores the setting. It does this
+     * also when the system is on and no user is logged in. The method setEnabled() does not turn the system off then.
+     */
+    @Test
+    public void testSetEnabledAndStore(@TempDir Path preferencesDirectory) throws java.io.IOException {
+        String previousPreferencesDirectory = System.getProperty("jmri.prefsdir");
+        System.setProperty("jmri.prefsdir", preferencesDirectory.toString());
+        try {
+            Path settingsFile = preferencesDirectory.resolve(".permissions.xml");
+
+            DefaultPermissionManager first = new DefaultPermissionManager().init();
+            assertFalse(first.isEnabled(), "The permission system is off when no settings file exists");
+
+            first.setEnabledAndStore(true);
+            assertTrue(first.isEnabled());
+            assertTrue(Files.readString(settingsFile).contains("<Enabled>yes</Enabled>"),
+                    "The settings file says that the permission system is on");
+            assertTrue(new DefaultPermissionManager().init().isEnabled(),
+                    "A new permission manager loads the setting");
+
+            DefaultPermissionManager second = new DefaultPermissionManager().init();
+            second.setEnabledAndStore(false);
+            assertFalse(second.isEnabled());
+            assertTrue(Files.readString(settingsFile).contains("<Enabled>no</Enabled>"),
+                    "The settings file says that the permission system is off");
+            assertFalse(new DefaultPermissionManager().init().isEnabled(),
+                    "A new permission manager loads the setting");
+        } finally {
+            if (previousPreferencesDirectory != null) {
+                System.setProperty("jmri.prefsdir", previousPreferencesDirectory);
+            } else {
+                System.clearProperty("jmri.prefsdir");
+            }
+        }
     }
 
     @BeforeEach

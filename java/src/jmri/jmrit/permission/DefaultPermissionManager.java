@@ -503,6 +503,22 @@ public class DefaultPermissionManager implements PermissionManager {
         _permissionsEnabled = enabled;
     }
 
+    /**
+     * Turn the permission system on or off and store the settings.
+     * <p>
+     * This method does not check the permission of the current user. The method
+     * {@link #setEnabled(boolean)} cannot turn the permission system off before
+     * a user logs in. A startup argument has no user. Use this method only for
+     * a startup argument. A person who can start JMRI with an argument can also
+     * edit the settings file, so this method gives no new access.
+     *
+     * @param enabled true to turn the permission system on, false to turn it off
+     */
+    public synchronized void setEnabledAndStore(boolean enabled) {
+        _permissionsEnabled = enabled;
+        storePermissionSettings();
+    }
+
     @Override
     public synchronized boolean isAllowEmptyPasswords() {
         return _allowEmptyPasswords;
