@@ -626,15 +626,11 @@
                 <code>/disable_permissions</code> turn the permission system on or
                 off. Each one saves the setting, as the Permissions preferences
                 do, and then JMRI starts as usual. Use them with JmriFaceless,
-                which has no Permissions preferences window. The start
-                classes that extend <code>apps.AppsBase</code> accept them, for
-                example <code>apps.JmriFaceless</code>, <code>apps.gui3.dp3.DecoderPro3</code>
-                (the DecoderPro launch script) and <code>apps.gui3.lccpro.LccPro</code>.
-                The start classes that extend <code>apps.Apps</code> ignore
-                them and log a warning: classic DecoderPro, PanelPro,
-                SoundPro, DispatcherPro and InstallTest. Anybody who can start JMRI
-                with arguments can also edit the settings file, so the
-                arguments give no new access. JMRI logs a warning when
+                which has no Permissions preferences window. Only JmriFaceless
+                accepts them. All other start classes ignore them and log a
+                warning. JMRI does not change a file <code>.permissions.xml</code>
+                that it cannot write, so an administrator can lock the setting
+                with a read-only file. JMRI logs a warning when
                 <code>/enable_permissions</code> is present and the
                 administrator has the default password. See the <a href=
                 "https://www.jmri.org/help/en/html/doc/Technical/AppStructure.shtml#faceless_permissions">application
