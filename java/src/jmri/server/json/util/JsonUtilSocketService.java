@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.io.IOException;
+import javax.servlet.http.HttpServletResponse;
 import jmri.InstanceManager;
 import jmri.JmriException;
 import jmri.server.json.JSON;
@@ -139,15 +140,11 @@ public class JsonUtilSocketService extends JsonSocketService<JsonUtilHttpService
      */
     private void onSessionChangePasswordMessage(String type, String name, JsonNode data, JsonRequest request)
             throws IOException, JsonException {
-        if (request.method.equals(JSON.POST)) {
-            this.connection.sendMessage(this.service.doPost(type, name, data, request), request.id);
-        } else if (request.method.equals(JSON.PUT)) {
-            this.connection.sendMessage(this.service.doPut(type, name, data, request), request.id);
-        } else if (request.method.equals(JSON.DELETE)) {
-            this.service.doDelete(type, name, data, request);
-        } else {
-            this.connection.sendMessage(this.service.doGet(type, null, data, request), request.id);
+        if (!request.method.equals(JSON.POST)) {
+            throw new JsonException(HttpServletResponse.SC_METHOD_NOT_ALLOWED,
+                    Bundle.getMessage(request.locale, "ErrorChangePasswordPostOnly"), request.id);
         }
+        this.connection.sendMessage(this.service.doPost(type, name, data, request), request.id);
     }
 
     /**

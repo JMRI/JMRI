@@ -836,6 +836,19 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
     }
 
     @Test
+    public void testPostSessionChangePasswordNotSaved() {
+        jmri.PermissionManager manager = permitPasswordChange(false);
+        org.mockito.Mockito.when(manager.remoteChangePassword(TOKEN, NEW_PASSWORD, OLD_PASSWORD))
+                .thenThrow(new java.io.UncheckedIOException("not saved", new IOException("disk")));
+
+        JsonException ex = postChangePasswordFails(changePasswordData(TOKEN, OLD_PASSWORD, NEW_PASSWORD));
+
+        assertEquals(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, ex.getCode());
+        assertEquals(Bundle.getMessage(locale, "ErrorChangePasswordNotSaved"), ex.getMessage());
+        assertFalse(ex.getJsonMessage().toString().contains(NEW_PASSWORD), "The error does not contain the password");
+    }
+
+    @Test
     public void testPostSessionChangePasswordMissingOrBadFields() {
         permitPasswordChange(false);
         ObjectNode noOld = changePasswordData(TOKEN, OLD_PASSWORD, NEW_PASSWORD);
@@ -930,7 +943,7 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
 
     @Test
     public void testPostSessionChangePasswordWithTheDefaultPermissionManager(@TempDir File preferences)
-            throws JsonException {
+            throws Exception {
         // the permission manager saves its settings in the preferences directory
         String previous = System.getProperty("jmri.prefsdir");
         System.setProperty("jmri.prefsdir", preferences.getAbsolutePath());
@@ -938,21 +951,23 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
             jmri.PermissionManager manager = (jmri.PermissionManager) new jmri.jmrit.permission.PermissionInstanceInitializer()
                     .getDefault(jmri.PermissionManager.class);
             InstanceManager.setDefault(jmri.PermissionManager.class, manager);
+            // a new user: the default admin user is shared by all tests
+            manager.addUser("operator", OLD_PASSWORD);
             manager.setEnabled(true);
             StringBuilder session = new StringBuilder();
-            assertTrue(manager.remoteLogin(session, locale, "admin", "jmri"));
+            assertTrue(manager.remoteLogin(session, locale, "operator", OLD_PASSWORD));
             String token = session.toString();
 
             JsonNode result = service.doPost(JSON.SESSION_CHANGE_PASSWORD, null,
-                    changePasswordData(token, "jmri", NEW_PASSWORD), new JsonRequest(locale, JSON.V5, JSON.POST, 42));
+                    changePasswordData(token, OLD_PASSWORD, NEW_PASSWORD), new JsonRequest(locale, JSON.V5, JSON.POST, 42));
 
             validate(result);
-            assertFalse(manager.remoteLogin(new StringBuilder(), locale, "admin", "jmri"), "The default password is gone");
-            assertTrue(manager.remoteLogin(new StringBuilder(), locale, "admin", NEW_PASSWORD));
+            assertFalse(manager.remoteLogin(new StringBuilder(), locale, "operator", OLD_PASSWORD), "The old password is gone");
+            assertTrue(manager.remoteLogin(new StringBuilder(), locale, "operator", NEW_PASSWORD));
             assertTrue(new File(preferences, ".permissions.xml").isFile(), "The settings are saved");
-            JsonException ex = postChangePasswordFails(changePasswordData(token, "jmri", "other-password"));
+            JsonException ex = postChangePasswordFails(changePasswordData(token, OLD_PASSWORD, "other-password"));
             assertEquals(HttpServletResponse.SC_BAD_REQUEST, ex.getCode(), "The old password is not valid any more");
-            JUnitAppender.assertWarnMessage("The old password of user admin is wrong");
+            JUnitAppender.assertWarnMessage("The old password of user operator is wrong");
         } finally {
             if (previous == null) {
                 System.clearProperty("jmri.prefsdir");

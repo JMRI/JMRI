@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1208,14 +1209,17 @@ public class JsonUtilHttpService extends JsonHttpService {
 
     /**
      * Handle a request to change the password of the user of a session. The
-     * method never logs or returns a password.
+     * method never returns a password. This method and the permission manager
+     * do not log a password. The JSON server can log the whole request at the
+     * debug level, with the passwords.
      *
      * @param data    JSON data with the session token, the old password and
      *                the new password
      * @param request the JSON request
      * @return JSON response with an empty data object
      * @throws JsonException if the client is not logged in, does not have the
-     *                       permission, or the password is not changed
+     *                       permission, the password is not valid, or the
+     *                       permission manager cannot save the new password
      */
     private JsonNode postSessionChangePassword(@Nonnull JsonNode data, @Nonnull JsonRequest request)
             throws JsonException {
@@ -1241,11 +1245,16 @@ public class JsonUtilHttpService extends JsonHttpService {
             throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
                     Bundle.getMessage(request.locale, "ErrorChangePasswordSpaces"), request.id);
         }
-        if (!manager.remoteChangePassword(data.path(JSON.TOKEN).asText(""), newPassword, oldPassword)) {
-            throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
-                    Bundle.getMessage(request.locale, "ErrorChangePasswordRefused"), request.id);
+        try {
+            if (!manager.remoteChangePassword(data.path(JSON.TOKEN).asText(""), newPassword, oldPassword)) {
+                throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
+                        Bundle.getMessage(request.locale, "ErrorChangePasswordRefused"), request.id);
+            }
+        } catch (UncheckedIOException ex) {
+            // the permission manager did not change the password
+            throw new JsonException(HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+                    Bundle.getMessage(request.locale, "ErrorChangePasswordNotSaved"), request.id);
         }
-        log.info("A JSON client changed a password");
         return message(JSON.SESSION_CHANGE_PASSWORD, mapper.createObjectNode(), request.id);
     }
 
