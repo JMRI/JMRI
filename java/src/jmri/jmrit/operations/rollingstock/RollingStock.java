@@ -1054,8 +1054,10 @@ public abstract class RollingStock extends PropertyChangeSupport implements Iden
                         log.debug("Tag Reader Time at Location update received for {}", this);
                         // update the time when this car was last moved
                         // stock when its IdTag is seen.
-                        if (e.getNewValue() != null) {
-                            LocalDateTime newDate = ((LocalDateTime) e.getNewValue());
+                        // the tag's time as getWhenLastSeen() has it, not the
+                        // event's value, so this follows the tag's time type
+                        LocalDateTime newDate = getWhenLastSeen();
+                        if (newDate != null) {
                             setLastDate(newDate);
                             // and notify listeners when last seen was updated.
                             setDirtyAndFirePropertyChange("rolling stock whenLastSeen", _whenLastSeen,
