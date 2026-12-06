@@ -1,5 +1,6 @@
 package jmri.jmrit.permission;
 
+import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 
 import org.junit.jupiter.api.*;
@@ -9,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.Locale;
 
 /**
@@ -18,6 +20,10 @@ import java.util.Locale;
  * @author JMRI Community (C) 2026
  */
 public class DefaultPermissionManagerTest {
+
+    private static final String UNREADABLE_SETTINGS_MESSAGE =
+            "JMRI could not read the permissions settings file. The setting does not change,"
+                    + " to keep the file. Repair or remove the file.";
 
     private DefaultPermissionManager manager;
 
@@ -314,35 +320,70 @@ public class DefaultPermissionManagerTest {
      */
     @Test
     public void testSetEnabledAndStore(@TempDir Path preferencesDirectory) throws java.io.IOException {
-        String previousPreferencesDirectory = System.getProperty("jmri.prefsdir");
         System.setProperty("jmri.prefsdir", preferencesDirectory.toString());
-        try {
-            Path settingsFile = preferencesDirectory.resolve(".permissions.xml");
+        Path settingsFile = preferencesDirectory.resolve(".permissions.xml");
 
-            DefaultPermissionManager first = new DefaultPermissionManager().init();
-            assertFalse(first.isEnabled(), "The permission system is off when no settings file exists");
+        DefaultPermissionManager first = new DefaultPermissionManager().init();
+        assertFalse(first.isEnabled(), "The permission system is off when no settings file exists");
 
-            first.setEnabledAndStore(true);
-            assertTrue(first.isEnabled());
-            assertTrue(Files.readString(settingsFile).contains("<Enabled>yes</Enabled>"),
-                    "The settings file says that the permission system is on");
-            assertTrue(new DefaultPermissionManager().init().isEnabled(),
-                    "A new permission manager loads the setting");
+        assertTrue(first.setEnabledAndStore(true));
+        assertTrue(first.isEnabled());
+        assertTrue(Files.readString(settingsFile).contains("<Enabled>yes</Enabled>"),
+                "The settings file says that the permission system is on");
+        assertTrue(new DefaultPermissionManager().init().isEnabled(),
+                "A new permission manager loads the setting");
 
-            DefaultPermissionManager second = new DefaultPermissionManager().init();
-            second.setEnabledAndStore(false);
-            assertFalse(second.isEnabled());
-            assertTrue(Files.readString(settingsFile).contains("<Enabled>no</Enabled>"),
-                    "The settings file says that the permission system is off");
-            assertFalse(new DefaultPermissionManager().init().isEnabled(),
-                    "A new permission manager loads the setting");
-        } finally {
-            if (previousPreferencesDirectory != null) {
-                System.setProperty("jmri.prefsdir", previousPreferencesDirectory);
-            } else {
-                System.clearProperty("jmri.prefsdir");
-            }
-        }
+        DefaultPermissionManager second = new DefaultPermissionManager().init();
+        assertTrue(second.setEnabledAndStore(false));
+        assertFalse(second.isEnabled());
+        assertTrue(Files.readString(settingsFile).contains("<Enabled>no</Enabled>"),
+                "The settings file says that the permission system is off");
+        assertFalse(new DefaultPermissionManager().init().isEnabled(),
+                "A new permission manager loads the setting");
+    }
+
+    /**
+     * The method setEnabledAndStore() does not write the settings file when the setting does not change.
+     */
+    @Test
+    public void testSetEnabledAndStoreWithoutChange(@TempDir Path preferencesDirectory) throws java.io.IOException {
+        System.setProperty("jmri.prefsdir", preferencesDirectory.toString());
+        Path settingsFile = preferencesDirectory.resolve(".permissions.xml");
+
+        DefaultPermissionManager disabled = new DefaultPermissionManager().init();
+        assertTrue(disabled.setEnabledAndStore(false));
+        assertFalse(Files.exists(settingsFile), "No file is written when the system is off already");
+
+        assertTrue(disabled.setEnabledAndStore(true));
+        FileTime oldTime = FileTime.fromMillis(1_000_000_000L);
+        Files.setLastModifiedTime(settingsFile, oldTime);
+        DefaultPermissionManager enabled = new DefaultPermissionManager().init();
+        assertTrue(enabled.setEnabledAndStore(true));
+        assertEquals(oldTime, Files.getLastModifiedTime(settingsFile),
+                "The settings file is not written when the system is on already");
+    }
+
+    /**
+     * The method setEnabledAndStore() does not replace a settings file that JMRI could not read.
+     */
+    @Test
+    public void testSetEnabledAndStoreWithDamagedSettingsFile(@TempDir Path preferencesDirectory)
+            throws java.io.IOException {
+        System.setProperty("jmri.prefsdir", preferencesDirectory.toString());
+        Path settingsFile = preferencesDirectory.resolve(".permissions.xml");
+        String damagedContent = "<Permissions><Settings><Enabled>yes</Enabled>";
+        Files.writeString(settingsFile, damagedContent);
+
+        DefaultPermissionManager damaged = new DefaultPermissionManager().init();
+        JUnitAppender.assertErrorMessage("Exception during loading of permissions");
+
+        assertFalse(damaged.setEnabledAndStore(true));
+        JUnitAppender.assertErrorMessage(UNREADABLE_SETTINGS_MESSAGE);
+        assertFalse(damaged.setEnabledAndStore(false));
+        JUnitAppender.assertErrorMessage(UNREADABLE_SETTINGS_MESSAGE);
+        assertEquals(damagedContent, Files.readString(settingsFile), "The damaged file is not replaced");
+        assertFalse(damaged.getTemporaryInstance().setEnabledAndStore(true), "A copy has the same protection");
+        JUnitAppender.assertErrorMessage(UNREADABLE_SETTINGS_MESSAGE);
     }
 
     @BeforeEach

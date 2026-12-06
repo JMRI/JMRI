@@ -26,9 +26,11 @@ public class DefaultPermissionManager implements PermissionManager {
             new DefaultUser(Bundle.getMessage("PermissionManager_Remote_User_Guest"),
                     null, 50, "REMOTE_GUEST", new Role[]{DefaultRole.ROLE_REMOTE_GUEST});
 
+    private static final String DEFAULT_ADMIN_PASSWORD = "jmri";
+
     private static final DefaultUser USER_ADMIN =
             new DefaultUser(Bundle.getMessage("PermissionManager_User_Admin").toLowerCase(),
-                    "jmri", 100, "ADMIN", new Role[]{DefaultRole.ROLE_ADMIN, DefaultRole.ROLE_STANDARD_USER});
+                    DEFAULT_ADMIN_PASSWORD, 100, "ADMIN", new Role[]{DefaultRole.ROLE_ADMIN, DefaultRole.ROLE_STANDARD_USER});
 
     private final Map<String, DefaultRole> _roles = new HashMap<>();
     private final Map<String, DefaultUser> _users = new HashMap<>();
@@ -40,6 +42,7 @@ public class DefaultPermissionManager implements PermissionManager {
 
     private boolean _permissionsEnabled = false;
     private boolean _allowEmptyPasswords = false;
+    private boolean _settingsLoadFailed = false;
     private User _currentUser = USER_GUEST;
 
 
@@ -50,6 +53,7 @@ public class DefaultPermissionManager implements PermissionManager {
     DefaultPermissionManager(DefaultPermissionManager source) {
         _permissionsEnabled = source._permissionsEnabled;
         _allowEmptyPasswords = source._allowEmptyPasswords;
+        _settingsLoadFailed = source._settingsLoadFailed;
         _owners.addAll(source._owners);
         _permissions.addAll(source._permissions);
         _permissionClassNames.putAll(source._permissionClassNames);
@@ -225,6 +229,7 @@ public class DefaultPermissionManager implements PermissionManager {
                 }
 
             } catch (JDOMException | IOException ex) {
+                _settingsLoadFailed = true;
                 log.error("Exception during loading of permissions", ex);
             }
         } else {
@@ -509,14 +514,31 @@ public class DefaultPermissionManager implements PermissionManager {
      * This method does not check the permission of the current user. The method
      * {@link #setEnabled(boolean)} cannot turn the permission system off before
      * a user logs in. A startup argument has no user. Use this method only for
-     * a startup argument. A person who can start JMRI with an argument can also
+     * a startup argument. Anybody who can start JMRI with arguments can also
      * edit the settings file, so this method gives no new access.
+     * <p>
+     * If the permission system already has the requested setting, this method
+     * does not write the settings file.
+     * <p>
+     * If the settings file exists but JMRI could not read it, this method logs
+     * an error and does nothing. A write would replace the file, with all its
+     * users and roles, by the default settings.
      *
      * @param enabled true to turn the permission system on, false to turn it off
+     * @return true if the permission system has the requested setting, false
+     *         if the settings file could not be read and nothing changed
      */
-    public synchronized void setEnabledAndStore(boolean enabled) {
-        _permissionsEnabled = enabled;
-        storePermissionSettings();
+    public synchronized boolean setEnabledAndStore(boolean enabled) {
+        if (_settingsLoadFailed) {
+            log.error("JMRI could not read the permissions settings file. The setting does not change,"
+                    + " to keep the file. Repair or remove the file.");
+            return false;
+        }
+        if (_permissionsEnabled != enabled) {
+            _permissionsEnabled = enabled;
+            storePermissionSettings();
+        }
+        return true;
     }
 
     @Override
