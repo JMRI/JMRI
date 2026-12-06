@@ -46,28 +46,37 @@
           preferences. Two arguments turn the permission system on or off:</p>
           <ul>
             <li><code>/enable_permissions</code> turns the permission system on.</li>
-            <li><code>/disable_permissions</code> turns the permission system off.</li>
+            <li><code>/disable_permissions</code> turns the permission system off. Use it also to
+            recover, for example when the password of the administrator is lost.</li>
           </ul>
           <p>Each argument saves the setting, as the Permissions preferences do. Then JMRI starts
-          as usual. The setting stays for later starts, so JMRI needs the argument only once. The
-          case of the argument does not matter. If both arguments are present, JMRI logs an
-          error and does not change the setting. JMRI applies the setting before the profile
-          starts the web server.</p>
+          as usual. The setting stays for later starts. The case of the argument does not matter.
+          If both arguments are present, JMRI logs an error and does not change the setting.
+          JMRI applies the setting before the profile starts the web server.</p>
+          <p>JMRI applies the argument at each start. If the argument stays in the start command,
+          for example in a shortcut, a service unit or a restart loop, the argument overrides the
+          setting of the Permissions preferences at each start. Remove the argument from the start
+          command after the first start.</p>
           <p>On Linux and macOS, the launch scripts pass the argument to JMRI, for example
           <code>./JmriFaceless /enable_permissions</code>. On Windows, put the argument after the
           class name, for example <code>LaunchJMRI.exe apps.JmriFaceless /enable_permissions</code>.
           The launcher reads an option before the class name as its own option.</p>
           <p>JMRI saves the setting in the file <code>.permissions.xml</code> in the JMRI settings
-          directory. Anybody who has shell access to the computer can already edit this file.
+          directory. Anybody who can start JMRI with arguments can also edit this file.
           The arguments give no new access.</p>
           <p>The default administrator has the user name <code>admin</code> and the password
-          <code>jmri</code>. The web interface can log in and log out, but it cannot change a
-          password. To use another password, start JMRI with a display, set the password in the
-          Permissions preferences, and copy the file <code>.permissions.xml</code> to the settings
-          directory of the computer that runs JmriFaceless.</p>
+          <code>jmri</code>. When the argument <code>/enable_permissions</code> is present and
+          the administrator has the default password, JMRI logs a warning. Change the default
+          password before you turn the permission system on for a computer on a network. The
+          web interface can log in and log out, but it cannot change a password. To use another
+          password, start JMRI with a display, set the password in the Permissions preferences,
+          and copy the file <code>.permissions.xml</code> to the settings directory of the
+          computer that runs JmriFaceless.</p>
           <p>The arguments work with JmriFaceless and with the other applications that
-          extend <code>apps.AppsBase</code>, for example DecoderPro and LccPro. PanelPro,
-          SoundPro and DispatcherPro do not accept them.</p>
+          extend <code>apps.AppsBase</code>, for example DecoderPro and LccPro. The applications
+          with the original structure (PanelPro, SoundPro, DispatcherPro and InstallTest) ignore
+          the arguments and log a warning. These applications do not take the argument as a
+          configuration file name.</p>
         </dd>
       </dl>
 

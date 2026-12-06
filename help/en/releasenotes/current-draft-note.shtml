@@ -628,9 +628,11 @@
                 do, and then JMRI starts as usual. Use them with JmriFaceless,
                 which has no Permissions preferences window. DecoderPro,
                 LccPro and the other applications that extend
-                <code>apps.AppsBase</code> accept them too. Anybody
-                with shell access can already edit the settings file, so the
-                arguments give no new access. See the <a href=
+                <code>apps.AppsBase</code> accept them too. Anybody who
+                can start JMRI with arguments can also edit the settings
+                file, so the arguments give no new access. JMRI logs a warning
+                when <code>/enable_permissions</code> turns the system on and
+                the administrator has the default password. See the <a href=
                 "https://www.jmri.org/help/en/html/doc/Technical/AppStructure.shtml#faceless_permissions">application
                 structure page</a>.</li>
             <li></li>
