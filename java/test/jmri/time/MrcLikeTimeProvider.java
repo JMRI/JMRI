@@ -36,11 +36,25 @@ public class MrcLikeTimeProvider extends AbstractTimeProvider implements TimeSet
 
     @Override
     public boolean isSupported(ChronoField field) {
+        // an MRC clock has only hours and minutes
         return field == ChronoField.HOUR_OF_DAY || field == ChronoField.MINUTE_OF_HOUR;
     }
 
     @Override
+    public boolean canBeGenerator() {
+        // the command station keeps the time
+        return true;
+    }
+
+    @Override
     public boolean canBeConsumer() {
+        // it can copy the time and rate of another clock
+        return true;
+    }
+
+    @Override
+    public boolean canBeCurrent() {
+        // this test clock always has a valid time
         return true;
     }
 
@@ -74,6 +88,12 @@ public class MrcLikeTimeProvider extends AbstractTimeProvider implements TimeSet
     @Override
     public boolean canSetTime() {
         return true;
+    }
+
+    @Override
+    public boolean isSettable(ChronoField field) {
+        // it can set the hours and the minutes
+        return isSupported(field);
     }
 
 }

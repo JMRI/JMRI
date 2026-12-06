@@ -185,7 +185,29 @@ public class InternalTimeProvider extends AbstractTimeProvider
 
     /** {@inheritDoc} */
     @Override
+    public boolean isSupported(ChronoField field) {
+        // the internal clock has a full date and time
+        return true;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean canBeGenerator() {
+        // it has its own time, so other clocks can follow it
+        return true;
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public boolean canBeConsumer() {
+        // it can copy the time, rate and run state of another clock
+        return true;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean canBeCurrent() {
+        // it always has a valid time
         return true;
     }
 
@@ -268,6 +290,12 @@ public class InternalTimeProvider extends AbstractTimeProvider
 
     @Override
     public boolean canSetTime() {
+        return true;
+    }
+
+    @Override
+    public boolean isSettable(ChronoField field) {
+        // it can set all the fields that it has
         return true;
     }
 

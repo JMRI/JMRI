@@ -79,32 +79,25 @@ public interface TimeProvider extends NamedBean {
      * For example, a clock with only hours and minutes returns false for YEAR.
      * JMRI uses it with YEAR, MONTH_OF_YEAR, DAY_OF_MONTH, DAY_OF_WEEK,
      * HOUR_OF_DAY, MINUTE_OF_HOUR and SECOND_OF_MINUTE.
-     * @param field the field
+     * @param field the field to check, for example {@link ChronoField#YEAR}
      * @return true if the time provider has the field, false otherwise
      */
-    default boolean isSupported(ChronoField field) {
-        return true;
-    }
+    boolean isSupported(ChronoField field);
 
     /**
-     * Can this time provider be the generator, the clock that the other
-     * clocks follow? The default is true. A time provider that has no time of
-     * its own returns false.
+     * Can this time provider be the generator, the clock that the others follow?
+     * A time provider that has no time of its own returns false.
      * @return true if it can be the generator, false otherwise
      */
-    default boolean canBeGenerator() {
-        return true;
-    }
+    boolean canBeGenerator();
 
     /**
-     * Can this time provider be a consumer, a clock that follows the
-     * generator? The default is false. A time provider that can copy another
-     * clock's time, rate and run state returns true.
+     * Can this time provider be a consumer, a clock that follows the generator?
+     * A time provider that can copy another clock's time and rate returns true.
+     * It also copies the run state, if it can stop.
      * @return true if it can be a consumer, false otherwise
      */
-    default boolean canBeConsumer() {
-        return false;
-    }
+    boolean canBeConsumer();
 
     /**
      * Can this time provider be the current time provider right now?
@@ -116,8 +109,6 @@ public interface TimeProvider extends NamedBean {
      * @return true if it can be the current time provider, false otherwise
      */
     @InvokeOnGuiThread
-    default boolean canBeCurrent() {
-        return true;
-    }
+    boolean canBeCurrent();
 
 }

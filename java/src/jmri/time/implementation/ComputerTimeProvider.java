@@ -1,6 +1,7 @@
 package jmri.time.implementation;
 
 import java.time.ZonedDateTime;
+import java.time.temporal.ChronoField;
 import java.util.TimerTask;
 
 import jmri.time.Rate;
@@ -84,6 +85,34 @@ public class ComputerTimeProvider extends AbstractTimeProvider {
     @Override
     public Rate getRate() {
         return RATE;    // System date and time always has the rate 1:1.
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean isSupported(ChronoField field) {
+        // the computer clock has a full date and time
+        return true;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean canBeGenerator() {
+        // it has its own time, from the computer
+        return true;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean canBeConsumer() {
+        // it always shows the computer's time, so it cannot copy another clock
+        return false;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean canBeCurrent() {
+        // it always has a valid time
+        return true;
     }
 
     /** {@inheritDoc} */

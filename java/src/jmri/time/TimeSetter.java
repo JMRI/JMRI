@@ -38,13 +38,11 @@ public interface TimeSetter extends TimeProvider {
     boolean canSetTime();
 
     /**
-     * Can the time provider set this field? This does not check
-     * {@link #canSetTime()}. The default is {@link #isSupported(ChronoField)}.
-     * @param field the field
+     * Can the time provider set this field?
+     * This does not check {@link #canSetTime()}.
+     * @param field the field to check, for example {@link ChronoField#YEAR}
      * @return true if the time provider can set the field, false otherwise
      */
-    default boolean isSettable(ChronoField field) {
-        return isSupported(field);
-    }
+    boolean isSettable(ChronoField field);
 
 }

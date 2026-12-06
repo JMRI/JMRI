@@ -3,6 +3,7 @@ package jmri.time;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.time.temporal.ChronoField;
 
 import jmri.time.implementation.AbstractTimeProvider;
 import jmri.time.rate.ChangeableDoubleRate;
@@ -62,7 +63,26 @@ public class LccLikeTimeProvider extends AbstractTimeProvider implements TimeSet
     }
 
     @Override
+    public boolean isSupported(ChronoField field) {
+        // an LCC clock has a full date and time
+        return true;
+    }
+
+    @Override
+    public boolean canBeGenerator() {
+        // an LCC clock has its own time
+        return true;
+    }
+
+    @Override
     public boolean canBeConsumer() {
+        // it can copy the time, rate and run state of another clock
+        return true;
+    }
+
+    @Override
+    public boolean canBeCurrent() {
+        // this test clock never loses the network
         return true;
     }
 
@@ -94,6 +114,12 @@ public class LccLikeTimeProvider extends AbstractTimeProvider implements TimeSet
 
     @Override
     public boolean canSetTime() {
+        return true;
+    }
+
+    @Override
+    public boolean isSettable(ChronoField field) {
+        // it can set all the fields that it has
         return true;
     }
 
