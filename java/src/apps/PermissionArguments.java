@@ -56,12 +56,25 @@ final class PermissionArguments {
             return;
         }
         PermissionManager manager = InstanceManager.getDefault(PermissionManager.class);
-        if (manager instanceof DefaultPermissionManager) {
-            ((DefaultPermissionManager) manager).setEnabledAndStore(enable);
-            log.info("Permission system is {}. The setting is stored.", enable ? "enabled" : "disabled");
-        } else {
+        if (!(manager instanceof DefaultPermissionManager)) {
             log.error("The permission manager {} does not support the argument {}.",
                     manager.getClass().getName(), enable ? ENABLE : DISABLE);
+            return;
+        }
+        DefaultPermissionManager defaultManager = (DefaultPermissionManager) manager;
+        boolean changes = defaultManager.isEnabled() != enable;
+        if (!defaultManager.setEnabledAndStore(enable)) {
+            return; // The permission manager logged the reason
+        }
+        String state = enable ? "enabled" : "disabled";
+        if (changes) {
+            log.info("Permission system is {}. The setting is stored.", state);
+        } else {
+            log.info("Permission system is {} already. The settings file does not change.", state);
+        }
+        if (enable && defaultManager.isAdminPasswordDefault()) {
+            log.warn("The administrator user has the default password. Anybody who knows it has full access."
+                    + " Change the password in the Permissions preferences.");
         }
     }
 

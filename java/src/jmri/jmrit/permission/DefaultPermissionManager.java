@@ -541,6 +541,16 @@ public class DefaultPermissionManager implements PermissionManager {
         return true;
     }
 
+    /**
+     * Test if the administrator user still has the default password.
+     *
+     * @return true if the password of the administrator is the default password
+     */
+    public synchronized boolean isAdminPasswordDefault() {
+        DefaultUser admin = getSystemUser(USER_ADMIN.getSystemUsername());
+        return admin != null && admin.checkPassword(DEFAULT_ADMIN_PASSWORD);
+    }
+
     @Override
     public synchronized boolean isAllowEmptyPasswords() {
         return _allowEmptyPasswords;

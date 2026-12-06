@@ -386,6 +386,23 @@ public class DefaultPermissionManagerTest {
         JUnitAppender.assertErrorMessage(UNREADABLE_SETTINGS_MESSAGE);
     }
 
+    @Test
+    public void testIsAdminPasswordDefault(@TempDir Path preferencesDirectory) {
+        System.setProperty("jmri.prefsdir", preferencesDirectory.toString());
+        DefaultPermissionManager m = new DefaultPermissionManager().init();
+        jmri.User admin = m.getUsers().stream().filter(u -> "admin".equals(u.getUserName())).findFirst().orElseThrow();
+        // The permission system is off, so the method setPassword() does not check the permission.
+        // The admin user is shared by all permission managers, so restore the default password at the end.
+        try {
+            admin.setPassword("jmri");
+            assertTrue(m.isAdminPasswordDefault());
+            admin.setPassword("another password");
+            assertFalse(m.isAdminPasswordDefault());
+        } finally {
+            admin.setPassword("jmri");
+        }
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();
