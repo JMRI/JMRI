@@ -137,7 +137,7 @@ public class DefaultPermissionManager implements PermissionManager {
     /**
      * Get the settings file of the permission system.
      *
-     * @return the file in the preferences directory of the profile
+     * @return the file .permissions.xml in the JMRI settings directory
      */
     private static File getSettingsFile() {
         return new File(FileUtil.getPreferencesPath() + ".permissions.xml");

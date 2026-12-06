@@ -104,8 +104,8 @@ final class PermissionArguments {
 
     /**
      * Log a warning for each permission argument. Call this method from an
-     * application that does not accept the arguments. Every application
-     * except {@link apps.JmriFaceless} does not accept them.
+     * application that does not accept the arguments. Only
+     * {@link apps.JmriFaceless} accepts them.
      *
      * @param arguments the arguments of the application
      */
