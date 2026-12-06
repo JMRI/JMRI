@@ -171,15 +171,16 @@ public class CurrentTimeProviderHandlerTest {
     }
 
     @Test
-    public void testLostCurrentFromAnotherThreadChangesToInternal() throws InterruptedException {
+    public void testLostCurrentFromHardwareThreadChangesToInternal() throws InterruptedException {
         TimeProvider internal = handler.getCurrentTimeProvider();
         LosingClock lcc = new LosingClock("IZTESTLOSING");
         lcc.init();
         try {
             handler.setCurrentTimeProvider(lcc);
 
-            // as a hardware clock does, from its own thread
-            Thread hardware = new Thread(() -> lcc.setCanBeCurrent(false), "test hardware thread");
+            // a hardware clock moves the change from its connection thread to the GUI thread
+            Thread hardware = new Thread(() -> ThreadingUtil.runOnGUIEventually(() -> lcc.setCanBeCurrent(false)),
+                    "test hardware thread");
             hardware.start();
             hardware.join();
             JUnitUtil.waitFor(() -> handler.getCurrentTimeProvider() == internal, "changed to the internal clock");

@@ -105,9 +105,12 @@ public interface TimeProvider extends NamedBean {
      * valid time, is refused by
      * {@link CurrentTimeProviderHandler#setCurrentTimeProvider(TimeProvider)}.
      * When the value changes, the time provider fires
-     * {@link #PROPERTY_CHANGE_CAN_BE_CURRENT}. For example, a hardware clock
-     * returns false, and fires the event, when its connection closes. It does
-     * this before its manager deregisters it.
+     * {@link #PROPERTY_CHANGE_CAN_BE_CURRENT}. For example, when its
+     * connection closes, a hardware clock returns false and fires the event.
+     * It does this before its manager deregisters it.
+     * <p>
+     * Change the value and fire the event only on the GUI thread. A hardware
+     * clock moves the change from its connection thread to the GUI thread.
      * @return true if it can be the current time provider, false otherwise
      */
     @InvokeOnGuiThread

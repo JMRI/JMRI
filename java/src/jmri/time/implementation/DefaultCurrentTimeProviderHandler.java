@@ -25,7 +25,7 @@ public class DefaultCurrentTimeProviderHandler
 
     private final SwingPropertyChangeSupport propertyChangeSupport = new SwingPropertyChangeSupport(this);
 
-    // a hardware clock's thread reads it in propertyChange()
+    // vetoableChange() can read it on any thread
     private volatile TimeProvider _currentTimeProvider;
 
     private final TimeProviderManager _internalManager;
@@ -63,10 +63,6 @@ public class DefaultCurrentTimeProviderHandler
         _currentTimeProvider = timeProvider;
         timeProvider.addPropertyChangeListener(this);
         propertyChangeSupport.firePropertyChange(PROPERTY_CHANGE_CURRENT_TIME_PROVIDER, old, timeProvider);
-        if (!timeProvider.canBeCurrent()) {
-            // the value changed before the listener was added, so no event comes
-            ThreadingUtil.runOnGUIEventually(this::changeToInternalIfCurrentIsLost);
-        }
     }
 
     /**
@@ -124,7 +120,7 @@ public class DefaultCurrentTimeProviderHandler
             propertyChangeSupport.firePropertyChange(evt);
             if (TimeProvider.PROPERTY_CHANGE_CAN_BE_CURRENT.equals(evt.getPropertyName())
                     && Boolean.FALSE.equals(evt.getNewValue())) {
-                // a hardware clock can send the event from another thread
+                // change the clock after this event, not during it
                 ThreadingUtil.runOnGUIEventually(this::changeToInternalIfCurrentIsLost);
             }
         }
