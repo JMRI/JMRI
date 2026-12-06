@@ -181,6 +181,8 @@ public class DefaultPermissionManagerRemoteChangePasswordTest {
         manager.removeUser(USER);
 
         assertFalse(manager.remoteChangePassword(sessionId, NEW_PASSWORD, OLD_PASSWORD));
+
+        assertFalse(manager.isRemotelyLoggedIn(sessionId), "The manager ends the stale session");
     }
 
     @Test
@@ -193,6 +195,7 @@ public class DefaultPermissionManagerRemoteChangePasswordTest {
         assertFalse(manager.remoteChangePassword(sessionId, NEW_PASSWORD, OLD_PASSWORD));
 
         assertTrue(canLogin(manager, OLD_PASSWORD));
+        assertFalse(manager.isRemotelyLoggedIn(sessionId), "The manager ends the stale session");
     }
 
     @Test
@@ -213,6 +216,30 @@ public class DefaultPermissionManagerRemoteChangePasswordTest {
         assertFalse(canLogin(manager, NEW_PASSWORD));
         assertTrue(manager.isRemotelyLoggedIn(otherSessionOfUser), "No session ends if the save fails");
         jmri.util.JUnitAppender.assertErrorMessageStartsWith("FileNotFound error writing file: ");
+    }
+
+    @Test
+    public void testRuntimeExceptionDuringSaveKeepsTheOldPassword() throws Exception {
+        // a manager that fails while it builds the settings, for example in the XML code
+        manager = new DefaultPermissionManager() {
+            @Override
+            synchronized void storePermissionSettingsOrThrow() {
+                throw new IllegalStateException("test failure");
+            }
+        }.init();
+        manager.setEnabled(true);
+        String sessionId = loginStandardUser();
+        String otherSessionOfUser = login(USER, OLD_PASSWORD);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> manager.remoteChangePassword(sessionId, NEW_PASSWORD, OLD_PASSWORD));
+
+        assertEquals("test failure", ex.getCause().getMessage());
+        assertTrue(canLogin(manager, OLD_PASSWORD), "The old password is restored");
+        assertFalse(canLogin(manager, NEW_PASSWORD));
+        assertTrue(manager.isRemotelyLoggedIn(otherSessionOfUser), "No session ends if the save fails");
+        jmri.util.JUnitAppender.assertErrorMessage(
+                "The permission settings are not saved. The password of user " + USER + " is not changed.");
     }
 
     @BeforeEach

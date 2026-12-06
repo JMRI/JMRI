@@ -412,9 +412,12 @@ public class DefaultPermissionManager implements PermissionManager {
     @Override
     public synchronized boolean remoteChangePassword(String sessionId, String newPassword, String oldPassword) {
         DefaultUser user = (sessionId == null || sessionId.isBlank()) ? null : _remoteUsers.get(sessionId);
+        if (!_permissionsEnabled || user == null || newPassword == null || oldPassword == null) {
+            return false;
+        }
         // the user of a session can be removed or replaced after the login
-        if (!_permissionsEnabled || user == null || newPassword == null || oldPassword == null
-                || _users.get(user.getUserName()) != user) {
+        if (_users.get(user.getUserName()) != user) {
+            _remoteUsers.remove(sessionId);
             return false;
         }
         if (!user.hasAtLeastPermission(PermissionsSystemAdmin.PERMISSION_EDIT_OWN_PASSWORD,
@@ -437,6 +440,11 @@ public class DefaultPermissionManager implements PermissionManager {
         } catch (IOException ex) {
             user.setPasswordSHA256(previousPasswordHash);
             throw new UncheckedIOException("The permission settings are not saved", ex);
+        } catch (RuntimeException ex) {
+            user.setPasswordSHA256(previousPasswordHash);
+            log.error("The permission settings are not saved. The password of user {} is not changed.",
+                    user.getUserName(), ex);
+            throw new IllegalStateException("The permission settings are not saved", ex);
         }
         // a session that knew the old password must not stay logged in
         _remoteUsers.entrySet().removeIf(entry -> entry.getValue() == user && !entry.getKey().equals(sessionId));

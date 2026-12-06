@@ -70,7 +70,8 @@ public interface PermissionManager {
      * The method changes the password only if all of these are true:
      * <ul>
      * <li>The permission system is enabled.</li>
-     * <li>The session is logged in, and its user still exists.</li>
+     * <li>The session is logged in, and its user still exists. If the user
+     * was removed or replaced, the manager ends the session.</li>
      * <li>The user of the session has the permission
      * {@link PermissionsSystemAdmin#PERMISSION_EDIT_OWN_PASSWORD}. A remote
      * user needs this permission. A local user with the permission
@@ -90,6 +91,10 @@ public interface PermissionManager {
      * @param oldPassword the old password
      * @return true if the password was changed, false otherwise
      * @throws java.io.UncheckedIOException if the manager cannot save the
+     *                                      settings. The password does not
+     *                                      change in this case.
+     * @throws IllegalStateException        if the manager fails with another
+     *                                      exception while it saves the
      *                                      settings. The password does not
      *                                      change in this case.
      * @since 5.19.2
