@@ -61,62 +61,52 @@ public class LccLikeTimeProvider extends AbstractTimeProvider implements TimeSet
         }
     }
 
-    /** {@inheritDoc} */
     @Override
     public boolean canBeConsumer() {
         return true;
     }
 
-    /** {@inheritDoc} */
     @Override
     public ZonedDateTime getTime() {
         return _time;
     }
 
-    /** {@inheritDoc} */
     @Override
     public Rate getRate() {
         return _rate;
     }
 
-    /** {@inheritDoc} */
     @Override
     public boolean isRunning() {
         return _isRunning;
     }
 
-    /** {@inheritDoc} */
     @Override
     public void setTime(LocalTime time) {
         // build on a time that waits for the reply, so its date is kept
         _sentTime = (_sentTime != null ? _sentTime : _time).with(time);
     }
 
-    /** {@inheritDoc} */
     @Override
     public void setDateTime(ZonedDateTime time) {
         _sentTime = time;
     }
 
-    /** {@inheritDoc} */
     @Override
     public boolean canSetTime() {
         return true;
     }
 
-    /** {@inheritDoc} */
     @Override
     public void start() {
         _sentRunning = true;
     }
 
-    /** {@inheritDoc} */
     @Override
     public void stop() {
         _sentRunning = false;
     }
 
-    /** {@inheritDoc} */
     @Override
     public boolean canSetRun() {
         return true;

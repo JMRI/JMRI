@@ -24,11 +24,10 @@ public interface CurrentTimeProviderHandler {
     String PROPERTY_CHANGE_CURRENT_TIME_PROVIDER = "currentTimeProvider";
 
     /**
-     * The property name of the event fired when the current time provider can
-     * no longer be current, and the handler changes to the internal clock.
-     * The old value is the time provider that can no longer be current. The
-     * new value is the internal clock. A user interface can listen for it and
-     * tell the user.
+     * Fired when the current time provider can no longer be current and the
+     * handler changes to the internal clock. The old value is the lost time
+     * provider; the new value is the internal clock. The handler does not
+     * change back.
      */
     String PROPERTY_CHANGE_CURRENT_TIME_PROVIDER_LOST = "currentTimeProviderLost";
 

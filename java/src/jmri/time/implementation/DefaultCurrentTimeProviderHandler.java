@@ -26,14 +26,11 @@ public class DefaultCurrentTimeProviderHandler
     // a hardware clock's thread reads it in propertyChange()
     private volatile TimeProvider _currentTimeProvider;
 
-    // the manager that has the internal clock, which can always be current
     private final TimeProviderManager _internalManager;
 
     /**
      * Create a handler.
-     * @param internalManager the manager that has the internal clock. The
-     *        handler changes to that clock when the current time provider can
-     *        no longer be current.
+     * @param internalManager the manager that has the internal clock
      */
     public DefaultCurrentTimeProviderHandler(@Nonnull TimeProviderManager internalManager) {
         _internalManager = Objects.requireNonNull(internalManager);
@@ -130,9 +127,8 @@ public class DefaultCurrentTimeProviderHandler
         }
     }
 
-    // The current time provider can no longer be current. Change to the internal
-    // clock. Do not change back when the old one can be current again: the user
-    // did not ask for that, and a slow hardware clock would jump two times.
+    // Do not change back when the old clock can be current again: the user did
+    // not ask for that, and a slow hardware clock would jump two times.
     private void changeToInternalIfCurrentIsLost() {
         TimeProvider lost = _currentTimeProvider;
         if (lost == null || lost.canBeCurrent()) {

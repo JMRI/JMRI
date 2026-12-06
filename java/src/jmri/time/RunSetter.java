@@ -3,10 +3,8 @@ package jmri.time;
 /**
  * Start/stop the time provider.
  * <p>
- * It extends {@link TimeProvider}, so a cast to TimeProvider is not necessary.
- * <p>
- * The new state can arrive later, for example when hardware replies.
- * Until then, isRunning() returns the old state. The new state comes with
+ * The new state can arrive later, for example after hardware replies. Until
+ * then, isRunning() returns the old state. Listen for
  * {@link TimeProvider#PROPERTY_CHANGE_RUN}.
  *
  * @author Daniel Bergqvist (C) 2025

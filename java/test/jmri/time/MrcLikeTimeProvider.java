@@ -34,37 +34,31 @@ public class MrcLikeTimeProvider extends AbstractTimeProvider implements TimeSet
         super(systemName);
     }
 
-    /** {@inheritDoc} */
     @Override
     public boolean isSupported(ChronoField field) {
         return field == ChronoField.HOUR_OF_DAY || field == ChronoField.MINUTE_OF_HOUR;
     }
 
-    /** {@inheritDoc} */
     @Override
     public boolean canBeConsumer() {
         return true;
     }
 
-    /** {@inheritDoc} */
     @Override
     public ZonedDateTime getTime() {
         return _time;
     }
 
-    /** {@inheritDoc} */
     @Override
     public Rate getRate() {
         return _rate;
     }
 
-    /** {@inheritDoc} */
     @Override
     public boolean isRunning() {
         return true;
     }
 
-    /** {@inheritDoc} */
     @Override
     public void setTime(LocalTime time) {
         ZonedDateTime oldTime = _time;
@@ -72,14 +66,11 @@ public class MrcLikeTimeProvider extends AbstractTimeProvider implements TimeSet
         timeIsUpdated(oldTime);
     }
 
-    /** {@inheritDoc} */
     @Override
     public void setDateTime(ZonedDateTime time) {
-        // set the hours and minutes, and ignore the other fields
         setTime(time.toLocalTime());
     }
 
-    /** {@inheritDoc} */
     @Override
     public boolean canSetTime() {
         return true;

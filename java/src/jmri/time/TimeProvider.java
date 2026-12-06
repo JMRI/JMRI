@@ -76,10 +76,9 @@ public interface TimeProvider extends NamedBean {
 
     /**
      * Does this time provider have this field?
-     * For example, a clock that has only hours and minutes returns false
-     * for {@link ChronoField#YEAR} and {@link ChronoField#SECOND_OF_MINUTE}.
-     * The fields to ask about are YEAR, MONTH_OF_YEAR, DAY_OF_MONTH,
-     * DAY_OF_WEEK, HOUR_OF_DAY, MINUTE_OF_HOUR and SECOND_OF_MINUTE.
+     * For example, a clock with only hours and minutes returns false for YEAR.
+     * JMRI uses it with YEAR, MONTH_OF_YEAR, DAY_OF_MONTH, DAY_OF_WEEK,
+     * HOUR_OF_DAY, MINUTE_OF_HOUR and SECOND_OF_MINUTE.
      * @param field the field
      * @return true if the time provider has the field, false otherwise
      */
@@ -88,10 +87,9 @@ public interface TimeProvider extends NamedBean {
     }
 
     /**
-     * Can this time provider be the generator?
-     * The generator is the time provider that leads. The consumers follow it.
-     * The default is true. A time provider that can only receive the time
-     * returns false.
+     * Can this time provider be the generator, the clock that the other
+     * clocks follow? The default is true. A time provider that has no time of
+     * its own returns false.
      * @return true if it can be the generator, false otherwise
      */
     default boolean canBeGenerator() {
@@ -99,10 +97,9 @@ public interface TimeProvider extends NamedBean {
     }
 
     /**
-     * Can this time provider be a consumer?
-     * A consumer follows the generator. It gets the time, the rate, and if it
-     * is running or stopped, from the generator.
-     * The default is false. A time provider that can follow returns true.
+     * Can this time provider be a consumer, a clock that follows the
+     * generator? The default is false. A time provider that can copy another
+     * clock's time, rate and run state returns true.
      * @return true if it can be a consumer, false otherwise
      */
     default boolean canBeConsumer() {
@@ -114,14 +111,8 @@ public interface TimeProvider extends NamedBean {
      * A time provider that can't, for example a hardware clock that has no
      * valid time, is refused by
      * {@link CurrentTimeProviderHandler#setCurrentTimeProvider(TimeProvider)}.
-     * <p>
-     * The value can change. Then the time provider fires
-     * {@link #PROPERTY_CHANGE_CAN_BE_CURRENT}. If the current time provider can
-     * no longer be current, the handler changes to the internal clock.
-     * <p>
-     * This is not the same as {@link #canBeGenerator()}. The current time
-     * provider is the clock that JMRI shows. The generator leads the other
-     * clocks.
+     * When the value changes, the time provider fires
+     * {@link #PROPERTY_CHANGE_CAN_BE_CURRENT}.
      * @return true if it can be the current time provider, false otherwise
      */
     @InvokeOnGuiThread
