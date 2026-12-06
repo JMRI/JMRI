@@ -387,6 +387,80 @@ public class DefaultPermissionManagerTest {
         JUnitAppender.assertErrorMessage(UNREADABLE_SETTINGS_MESSAGE);
     }
 
+    /**
+     * The method setEnabledAndStore() does not change a settings file that JMRI cannot write. It does not change the
+     * setting in memory either. It does this also when the requested setting equals the current setting.
+     */
+    @Test
+    public void testSetEnabledAndStoreWithWriteProtectedSettingsFile(@TempDir Path preferencesDirectory)
+            throws java.io.IOException {
+        System.setProperty("jmri.prefsdir", preferencesDirectory.toString());
+        Path settingsFile = preferencesDirectory.resolve(".permissions.xml");
+        assertTrue(new DefaultPermissionManager().init().setEnabledAndStore(true));
+        String content = Files.readString(settingsFile);
+
+        DefaultPermissionManager enabled = new DefaultPermissionManager().init();
+        assertTrue(enabled.isEnabled());
+        makeReadOnly(settingsFile);
+        try {
+            assertFalse(enabled.setEnabledAndStore(false));
+            JUnitAppender.assertWarnMessage(writeProtectedMessage("on", settingsFile));
+            assertTrue(enabled.isEnabled(), "The setting does not change in memory");
+
+            assertFalse(enabled.setEnabledAndStore(true), "The file is protected also when the setting is the same");
+            JUnitAppender.assertWarnMessage(writeProtectedMessage("on", settingsFile));
+            assertTrue(enabled.isEnabled());
+        } finally {
+            makeWritable(settingsFile);
+        }
+        assertEquals(content, Files.readString(settingsFile), "The file does not change");
+    }
+
+    /**
+     * The method setEnabledAndStore() does not create a settings file in a directory that JMRI cannot write.
+     */
+    @Test
+    public void testSetEnabledAndStoreWithWriteProtectedDirectory(@TempDir Path preferencesDirectory)
+            throws java.io.IOException {
+        System.setProperty("jmri.prefsdir", preferencesDirectory.toString());
+        Path settingsFile = preferencesDirectory.resolve(".permissions.xml");
+        DefaultPermissionManager disabled = new DefaultPermissionManager().init();
+        assertFalse(disabled.isEnabled());
+        makeReadOnly(preferencesDirectory);
+        try {
+            assertFalse(disabled.setEnabledAndStore(true));
+            JUnitAppender.assertWarnMessage(writeProtectedMessage("off", settingsFile));
+            assertFalse(disabled.isEnabled(), "The setting does not change in memory");
+
+            assertFalse(disabled.setEnabledAndStore(false), "The directory is protected also when the setting is the same");
+            JUnitAppender.assertWarnMessage(writeProtectedMessage("off", settingsFile));
+        } finally {
+            makeWritable(preferencesDirectory);
+        }
+        assertFalse(Files.exists(settingsFile), "JMRI does not create the file");
+    }
+
+    private static String writeProtectedMessage(String state, Path settingsFile) {
+        return "The permission system is " + state + ". JMRI did not change the setting,"
+                + " because the settings file " + settingsFile.toAbsolutePath() + " is write protected.";
+    }
+
+    /**
+     * Remove the write permission of a file or directory. Skip the test if the permission does not stop JMRI. This
+     * happens when the tests run as the user root, and on some file systems.
+     */
+    private static void makeReadOnly(Path path) {
+        Assumptions.assumeTrue(path.toFile().setWritable(false), "The file system does not support this test");
+        if (Files.isWritable(path)) {
+            makeWritable(path);
+            Assumptions.abort("The user can write a file that has no write permission");
+        }
+    }
+
+    private static void makeWritable(Path path) {
+        assertTrue(path.toFile().setWritable(true), "Restore the write permission of " + path);
+    }
+
     @Test
     public void testIsAdminPasswordDefault(@TempDir Path preferencesDirectory) {
         System.setProperty("jmri.prefsdir", preferencesDirectory.toString());

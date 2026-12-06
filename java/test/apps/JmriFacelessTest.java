@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import jmri.InstanceManager;
 import jmri.PermissionManager;
+import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 import jmri.web.server.WebServer;
 import jmri.web.server.WebServerPreferences;
@@ -136,6 +137,52 @@ public class JmriFacelessTest {
                     "The permission system is off when the application loads the configuration file");
             Assertions.assertTrue(Files.readString(preferencesDirectory.resolve(".permissions.xml"))
                     .contains("<Enabled>no</Enabled>"), "The setting is stored");
+        } finally {
+            PermissionArgumentsTest.setAdminPassword(preferencesDirectory, "jmri");
+        }
+    }
+
+    /**
+     * An application that extends AppsBase and is not JmriFaceless does not accept the permission arguments. It logs
+     * a warning for each argument and does not change the permission system or the settings file.
+     */
+    @Test
+    public void testOtherApplicationIgnoresPermissionArguments(@TempDir Path preferencesDirectory) throws Exception {
+        System.setProperty("jmri.prefsdir", preferencesDirectory.toString());
+        PermissionArgumentsTest.setAdminPassword(preferencesDirectory, "not the default password");
+        try {
+            for (String argument : new String[]{"/enable_permissions", "/Disable_Permissions"}) {
+                AtomicBoolean enabledAtConfigurationLoad = new AtomicBoolean(true);
+                new AppsBase("OtherApplication", "OtherConfig3.xml", new String[]{argument}) {
+                    @Override
+                    protected void configureProfile() {
+                        JUnitUtil.resetInstanceManager();
+                    }
+
+                    @Override
+                    protected void installConfigurationManager() {
+                        JUnitUtil.initConfigureManager();
+                        JUnitUtil.initDefaultUserMessagePreferences();
+                    }
+
+                    @Override
+                    protected void installManagers() {
+                        // Nothing to install for this test
+                    }
+
+                    @Override
+                    protected void setAndLoadPreferenceFile() {
+                        enabledAtConfigurationLoad.set(
+                                InstanceManager.getDefault(PermissionManager.class).isEnabled());
+                    }
+                };
+                JUnitAppender.assertWarnMessage("This application does not accept the argument " + argument
+                        + ". The permission system does not change."
+                        + " Use the Permissions preferences to turn it on or off.");
+                Assertions.assertFalse(enabledAtConfigurationLoad.get(), "The permission system does not change");
+                Assertions.assertFalse(Files.exists(preferencesDirectory.resolve(".permissions.xml")),
+                        "The settings file is not written");
+            }
         } finally {
             PermissionArgumentsTest.setAdminPassword(preferencesDirectory, "jmri");
         }
