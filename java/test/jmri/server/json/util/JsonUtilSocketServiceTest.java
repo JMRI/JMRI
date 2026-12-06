@@ -386,6 +386,76 @@ public class JsonUtilSocketServiceTest {
     }
 
     /**
+     * Use a permission manager that is enabled, has one logged in session and
+     * gives the permission to edit the own password to that session.
+     *
+     * @return the mock manager
+     */
+    private jmri.PermissionManager permitPasswordChange() {
+        jmri.PermissionManager manager = org.mockito.Mockito.mock(jmri.PermissionManager.class);
+        org.mockito.Mockito.when(manager.isEnabled()).thenReturn(true);
+        org.mockito.Mockito.when(manager.isRemotelyLoggedIn("session")).thenReturn(true);
+        org.mockito.Mockito.when(manager.hasAtLeastRemotePermission("session",
+                jmri.PermissionsSystemAdmin.PERMISSION_EDIT_OWN_PASSWORD,
+                jmri.BooleanPermission.BooleanValue.TRUE)).thenReturn(true);
+        org.mockito.Mockito.when(manager.remoteChangePassword("session", "new-password", "old-password"))
+                .thenReturn(true);
+        InstanceManager.setDefault(jmri.PermissionManager.class, manager);
+        return manager;
+    }
+
+    /**
+     * Test the message that changes the password of the user of a session.
+     *
+     * @throws java.io.IOException if an unexpected exception occurs.
+     * @throws jmri.JmriException if an unexpected exception occurs.
+     * @throws jmri.server.json.JsonException if an unexpected exception occurs.
+     */
+    @Test
+    public void testOnSessionChangePasswordMessage() throws IOException, JmriException, JsonException {
+        jmri.PermissionManager manager = permitPasswordChange();
+        JsonMockConnection connection = new JsonMockConnection((DataOutputStream) null);
+        ObjectMapper mapper = connection.getObjectMapper();
+        JsonUtilSocketService instance = new JsonUtilSocketService(connection);
+        ObjectNode data = mapper.createObjectNode().put(JSON.TOKEN, "session")
+                .put(JSON.OLD_PASSWORD, "old-password").put(JSON.NEW_PASSWORD, "new-password");
+
+        instance.onMessage(JSON.SESSION_CHANGE_PASSWORD, data, new JsonRequest(locale, JSON.V5, JSON.POST, 42));
+
+        org.mockito.Mockito.verify(manager).remoteChangePassword("session", "new-password", "old-password");
+        JsonNode message = connection.getMessage();
+        assertNotNull(message, "The client gets a response");
+        assertEquals(JSON.SESSION_CHANGE_PASSWORD, message.path(JSON.TYPE).asText());
+        assertEquals(0, message.path(JSON.DATA).size(), "The response has no data");
+        assertFalse(message.toString().contains("password"), "The response has no password");
+    }
+
+    /**
+     * Test that only a post changes a password.
+     *
+     * @throws java.io.IOException if an unexpected exception occurs.
+     * @throws jmri.JmriException if an unexpected exception occurs.
+     */
+    @Test
+    public void testOnSessionChangePasswordMessageOtherMethods() throws IOException, JmriException {
+        jmri.PermissionManager manager = permitPasswordChange();
+        JsonMockConnection connection = new JsonMockConnection((DataOutputStream) null);
+        JsonUtilSocketService instance = new JsonUtilSocketService(connection);
+        ObjectNode data = connection.getObjectMapper().createObjectNode().put(JSON.TOKEN, "session")
+                .put(JSON.OLD_PASSWORD, "old-password").put(JSON.NEW_PASSWORD, "new-password");
+
+        for (String method : new String[]{JSON.GET, JSON.PUT, JSON.DELETE}) {
+            JsonException ex = assertThrows(JsonException.class, () -> instance.onMessage(
+                    JSON.SESSION_CHANGE_PASSWORD, data, new JsonRequest(locale, JSON.V5, method, 42)));
+            assertEquals(405, ex.getCode(), method);
+        }
+
+        org.mockito.Mockito.verify(manager, org.mockito.Mockito.never())
+                .remoteChangePassword(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any());
+    }
+
+    /**
      * Mock PermissionManager for testing session authentication.
      */
     private static class MockPermissionManager implements jmri.PermissionManager {
