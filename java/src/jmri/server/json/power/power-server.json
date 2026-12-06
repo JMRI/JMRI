@@ -6,7 +6,7 @@
     "properties": {
         "name": {
             "type": "string",
-            "description": "System name the connection associated with power manager"
+            "description": "User name of the power manager; empty if there is no power manager"
         },
         "prefix": {
             "type": "string",
@@ -22,8 +22,7 @@
             "enum": [
                 0,
                 2,
-                4,
-                8
+                4
             ]
         }
     },

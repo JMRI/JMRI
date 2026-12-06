@@ -136,6 +136,26 @@
                 can get a look at the PR.
         </ul>
 
+      <h3 id="rerun">Rerunning failed tests</h3>
+      <p>Some tests fail at random. These failures are intermittent. If a test run fails on your PR,
+      first read the failure in the test log. If you think that the failure is intermittent, add a
+      comment to the PR that contains only <code>/rerun-failed</code>. The "PR Commands" workflow
+      (.github/workflows/pr-commands.yml) then reruns the failed jobs and replies with links to the
+      runs.</p>
+        <ul>
+            <li>Only the PR author and people with triage access or higher to the repository can use
+                the command.
+            <li>The comment must contain only the command, with no other text.
+            <li>Use a normal comment in the PR conversation. Review comments and edited comments do
+                not start the command.
+            <li>The command reruns only the test workflows above (Windows CI, headless and separate
+                tests), and only for the latest commit of the PR.
+            <li>The command reruns each run one time only. A new commit starts new runs, so you can
+                use the command again.
+            <li>A rerun runs the whole failed job again, not only the tests that failed.
+        </ul>
+      <p>When a test run fails on a PR, its summary page also shows these instructions.</p>
+
       <h2 id="optional">Optional Checks</h2>
 
       <p>We also run advisory checks on every pull request (PR). Although we don't require that they

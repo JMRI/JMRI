@@ -1,0 +1,44 @@
+name: PR Commands
+
+# Runs commands that people add as PR comments, for example /rerun-failed.
+# See .github/scripts/pr-commands.sh and help/en/html/doc/Technical/ContinuousIntegration.shtml.
+# GitHub runs issue_comment workflows from master only. This workflow never checks out or runs PR code.
+# Each comment on an issue or PR starts this workflow. Most runs end as "skipped" and use no runner.
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+concurrency:
+  group: pr-commands-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  command:
+    name: Run PR command
+    if: >-
+      github.event.issue.pull_request
+      && contains(github.event.comment.body, '/rerun-failed')
+      && github.event.comment.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: write
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        sparse-checkout: .github/scripts
+        persist-credentials: false
+    - name: Run the command
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        PR: ${{ github.event.issue.number }}
+        COMMENTER: ${{ github.event.comment.user.login }}
+        COMMENT_ID: ${{ github.event.comment.id }}
+        COMMENT_BODY: ${{ github.event.comment.body }}
+      run: bash .github/scripts/pr-commands.sh

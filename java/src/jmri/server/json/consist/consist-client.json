@@ -16,6 +16,14 @@
             "type": "string",
             "description": "Id for consist"
         },
+        "type": {
+            "type": "integer",
+            "description": "Type of consist, 0 for advanced, 1 for command station",
+            "enum": [
+                0,
+                1
+            ]
+        },
         "engines": {
             "type": "array",
             "description": "Locomotives in the consist",

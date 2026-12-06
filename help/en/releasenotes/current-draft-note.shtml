@@ -807,6 +807,13 @@
             <li>JSON server: the JSON schemas for hello, session login and
                 logout, and panel display options now match what the server
                 sends and accepts.</li>
+            <li>JSON server: the JSON schemas for audio icons, LogixNG icons,
+                consists, power, time, schema and type now match what the
+                server sends and accepts. Asking for an audio icon over HTTP
+                no longer fails with an error. Over a web socket, getting a
+                consist no longer changes it, and deleting a consist now
+                deletes it. Consist messages for a long address now work over
+                a web socket.</li>
             <li></li>
         </ul>
 
