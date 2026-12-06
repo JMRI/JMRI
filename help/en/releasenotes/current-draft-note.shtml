@@ -622,6 +622,17 @@
         <a id="Permissions" name="Permissions"></a>
         <ul>
             <li>Fixed a bug when log in using web client with no username or password.</li>
+            <li>The new arguments <code>/enable_permissions</code> and
+                <code>/disable_permissions</code> turn the permission system on or
+                off. Each one saves the setting, as the Permissions preferences
+                do, and then JMRI starts as usual. Use them with JmriFaceless,
+                which has no Permissions preferences window. DecoderPro,
+                LccPro and the other applications that extend
+                <code>apps.AppsBase</code> accept them too. Anybody
+                with shell access can already edit the settings file, so the
+                arguments give no new access. See the <a href=
+                "https://www.jmri.org/help/en/html/doc/Technical/AppStructure.shtml#faceless_permissions">application
+                structure page</a>.</li>
             <li></li>
         </ul>
 
