@@ -106,45 +106,70 @@ public class JmriFacelessTest {
      * so the setting must be in effect then.
      */
     @Test
-    public void testPermissionArgumentIsAppliedBeforeConfigurationLoad(@TempDir Path preferencesDirectory)
+    public void testEnablePermissionsArgumentIsAppliedBeforeConfigurationLoad(@TempDir Path preferencesDirectory)
             throws Exception {
-        String savedPreferencesDirectory = System.getProperty("jmri.prefsdir");
         System.setProperty("jmri.prefsdir", preferencesDirectory.toString());
-        AtomicBoolean enabledAtConfigurationLoad = new AtomicBoolean(false);
+        PermissionArgumentsTest.setAdminPassword(preferencesDirectory, "not the default password");
         try {
-            new JmriFaceless(new String[]{"/enable_permissions"}) {
-                @Override
-                protected void configureProfile() {
-                    JUnitUtil.resetInstanceManager();
-                }
-
-                @Override
-                protected void installConfigurationManager() {
-                    JUnitUtil.initConfigureManager();
-                    JUnitUtil.initDefaultUserMessagePreferences();
-                }
-
-                @Override
-                protected void installManagers() {
-                    // Nothing to install for this test
-                }
-
-                @Override
-                protected void setAndLoadPreferenceFile() {
-                    enabledAtConfigurationLoad.set(InstanceManager.getDefault(PermissionManager.class).isEnabled());
-                }
-            };
-            Assertions.assertTrue(enabledAtConfigurationLoad.get(),
+            Assertions.assertTrue(startAndGetEnabledAtConfigurationLoad("/enable_permissions"),
                     "The permission system is on when the application loads the configuration file");
             Assertions.assertTrue(Files.readString(preferencesDirectory.resolve(".permissions.xml"))
                     .contains("<Enabled>yes</Enabled>"), "The setting is stored");
         } finally {
-            if (savedPreferencesDirectory != null) {
-                System.setProperty("jmri.prefsdir", savedPreferencesDirectory);
-            } else {
-                System.clearProperty("jmri.prefsdir");
-            }
+            // all permission managers share the administrator user
+            PermissionArgumentsTest.setAdminPassword(preferencesDirectory, "jmri");
         }
+    }
+
+    /**
+     * The argument /disable_permissions turns the permission system off when it is on and nobody is logged in.
+     */
+    @Test
+    public void testDisablePermissionsArgumentIsAppliedBeforeConfigurationLoad(@TempDir Path preferencesDirectory)
+            throws Exception {
+        System.setProperty("jmri.prefsdir", preferencesDirectory.toString());
+        PermissionArgumentsTest.setAdminPassword(preferencesDirectory, "not the default password");
+        try {
+            Assertions.assertTrue(startAndGetEnabledAtConfigurationLoad("/enable_permissions"));
+
+            Assertions.assertFalse(startAndGetEnabledAtConfigurationLoad("/disable_permissions"),
+                    "The permission system is off when the application loads the configuration file");
+            Assertions.assertTrue(Files.readString(preferencesDirectory.resolve(".permissions.xml"))
+                    .contains("<Enabled>no</Enabled>"), "The setting is stored");
+        } finally {
+            PermissionArgumentsTest.setAdminPassword(preferencesDirectory, "jmri");
+        }
+    }
+
+    /**
+     * Construct the application with one argument and read the setting of the permission system at the moment
+     * when the application loads the configuration file of the profile.
+     */
+    private static boolean startAndGetEnabledAtConfigurationLoad(String argument) {
+        AtomicBoolean enabledAtConfigurationLoad = new AtomicBoolean(false);
+        new JmriFaceless(new String[]{argument}) {
+            @Override
+            protected void configureProfile() {
+                JUnitUtil.resetInstanceManager();
+            }
+
+            @Override
+            protected void installConfigurationManager() {
+                JUnitUtil.initConfigureManager();
+                JUnitUtil.initDefaultUserMessagePreferences();
+            }
+
+            @Override
+            protected void installManagers() {
+                // Nothing to install for this test
+            }
+
+            @Override
+            protected void setAndLoadPreferenceFile() {
+                enabledAtConfigurationLoad.set(InstanceManager.getDefault(PermissionManager.class).isEnabled());
+            }
+        };
+        return enabledAtConfigurationLoad.get();
     }
 
     @BeforeEach

@@ -3,9 +3,11 @@ package apps;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 
 import jmri.InstanceManager;
 import jmri.PermissionManager;
+import jmri.jmrit.permission.DefaultPermissionManager;
 import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 
@@ -23,9 +25,15 @@ public class PermissionArgumentsTest {
 
     private static final String CONFIGURATION_FILENAME_PROPERTY = "org.jmri.Apps.configFilename";
     private static final String DEFAULT_FILENAME = "JmriFacelessConfig3.xml";
+    private static final String NOT_DEFAULT_PASSWORD = "not the default password";
+    private static final String BOTH_ARGUMENTS_MESSAGE =
+            "The arguments /enable_permissions and /disable_permissions are both present."
+                    + " The setting of the permission system does not change.";
+    private static final String DEFAULT_PASSWORD_MESSAGE =
+            "The administrator user has the default password. Anybody who knows it has full access."
+                    + " Change the password in the Permissions preferences.";
 
     private String savedConfigurationFilename;
-    private String savedPreferencesDirectory;
 
     @TempDir
     Path preferencesDirectory;
@@ -60,6 +68,12 @@ public class PermissionArgumentsTest {
     }
 
     @Test
+    public void testOnlyPermissionArgumentsGiveDefaultConfigurationFilename() {
+        AppsBase.setConfigFilename(DEFAULT_FILENAME, new String[]{"/enable_permissions", "/disable_permissions"});
+        assertEquals(DEFAULT_FILENAME, AppsBase.getConfigFileName());
+    }
+
+    @Test
     public void testPermissionArgumentWithConfigurationFilename() {
         AppsBase.setConfigFilename(DEFAULT_FILENAME, new String[]{"/enable_permissions", "config=Other.xml"});
         assertEquals("Other.xml", AppsBase.getConfigFileName());
@@ -72,9 +86,51 @@ public class PermissionArgumentsTest {
     }
 
     @Test
+    public void testConfigurationFilenameAfterPermissionArgument() {
+        AppsBase.setConfigFilename(DEFAULT_FILENAME, new String[]{"/enable_permissions", "Other.xml"});
+        assertEquals("Other.xml", AppsBase.getConfigFileName());
+    }
+
+    @Test
+    public void testOptionAfterPermissionArgumentIsNotConfigurationFilename() {
+        AppsBase.setConfigFilename(DEFAULT_FILENAME, new String[]{"/enable_permissions", "--profile=Test"});
+        assertEquals(DEFAULT_FILENAME, AppsBase.getConfigFileName());
+    }
+
+    @Test
     public void testAbsoluteConfigurationFilenameIsStillAccepted() {
         AppsBase.setConfigFilename(DEFAULT_FILENAME, new String[]{"/home/user/Other.xml"});
         assertEquals("/home/user/Other.xml", AppsBase.getConfigFileName());
+    }
+
+    @Test
+    public void testApplicationWithoutPermissionArgumentsKeepsConfigurationFilename() {
+        for (String argument : new String[]{"/enable_permissions", "/DISABLE_permissions"}) {
+            System.clearProperty(CONFIGURATION_FILENAME_PROPERTY);
+            Apps.setConfigFilename("PanelProConfig2.properties", new String[]{argument});
+            JUnitAppender.assertWarnMessage("This application does not accept the argument " + argument
+                    + ". The permission system does not change."
+                    + " Use the Permissions preferences to turn it on or off.");
+            assertEquals("PanelProConfig2.properties", Apps.getConfigFileName(),
+                    "The default configuration file is used with " + argument);
+            assertEquals("PanelProConfig2.properties", System.getProperty(CONFIGURATION_FILENAME_PROPERTY));
+        }
+    }
+
+    @Test
+    public void testApplicationWithoutPermissionArgumentsUsesFilenameAfterThem() {
+        Apps.setConfigFilename("PanelProConfig2.properties", new String[]{"/enable_permissions", "Other.xml"});
+        JUnitAppender.assertWarnMessage("This application does not accept the argument /enable_permissions."
+                + " The permission system does not change. Use the Permissions preferences to turn it on or off.");
+        assertEquals("Other.xml", Apps.getConfigFileName());
+    }
+
+    @Test
+    public void testApplicationWithoutPermissionArgumentsKeepsFilenameBeforeThem() {
+        Apps.setConfigFilename("PanelProConfig2.properties", new String[]{"Other.xml", "/enable_permissions"});
+        JUnitAppender.assertWarnMessage("This application does not accept the argument /enable_permissions."
+                + " The permission system does not change. Use the Permissions preferences to turn it on or off.");
+        assertEquals("Other.xml", Apps.getConfigFileName());
     }
 
     @Test
@@ -91,6 +147,22 @@ public class PermissionArgumentsTest {
     }
 
     @Test
+    public void testApplyEnableWithDefaultAdminPassword() throws IOException {
+        setAdminPassword(preferencesDirectory, "jmri");
+        PermissionArguments.apply(new String[]{"/enable_permissions"});
+        JUnitAppender.assertWarnMessage(DEFAULT_PASSWORD_MESSAGE);
+        assertEquals("yes", storedSetting());
+    }
+
+    @Test
+    public void testApplyDisableWithDefaultAdminPasswordDoesNotWarn() throws IOException {
+        setAdminPassword(preferencesDirectory, "jmri");
+        PermissionArguments.apply(new String[]{"/disable_permissions"});
+        // The JUnit framework fails the test at the end if the application logged a warning
+        assertFalse(InstanceManager.getDefault(PermissionManager.class).isEnabled());
+    }
+
+    @Test
     public void testApplyDisableWhenEnabled() throws IOException {
         PermissionArguments.apply(new String[]{"/enable_permissions"});
         // Nobody is logged in. The permission system is on, so a guest user has no permission to turn it off.
@@ -103,6 +175,32 @@ public class PermissionArgumentsTest {
     }
 
     @Test
+    public void testApplyWithoutChangeDoesNotWriteSettingsFile() throws IOException {
+        PermissionArguments.apply(new String[]{"/enable_permissions"});
+        FileTime oldTime = FileTime.fromMillis(1_000_000_000L);
+        Files.setLastModifiedTime(settingsFile(), oldTime);
+        JUnitUtil.resetInstanceManager();
+
+        PermissionArguments.apply(new String[]{"/enable_permissions"});
+        assertEquals(oldTime, Files.getLastModifiedTime(settingsFile()));
+        assertTrue(InstanceManager.getDefault(PermissionManager.class).isEnabled());
+    }
+
+    @Test
+    public void testApplyWithDamagedSettingsFile() throws IOException {
+        String damagedContent = "<Permissions><Settings><Enabled>yes</Enabled>";
+        Files.writeString(settingsFile(), damagedContent);
+        JUnitUtil.resetInstanceManager();
+        InstanceManager.getDefault(PermissionManager.class);
+        JUnitAppender.assertErrorMessage("Exception during loading of permissions");
+
+        PermissionArguments.apply(new String[]{"/disable_permissions"});
+        JUnitAppender.assertErrorMessage("JMRI could not read the permissions settings file."
+                + " The setting does not change, to keep the file. Repair or remove the file.");
+        assertEquals(damagedContent, Files.readString(settingsFile()), "The damaged file is not replaced");
+    }
+
+    @Test
     public void testApplyWithOtherArguments() throws IOException {
         PermissionArguments.apply(new String[]{"--profile=Test", "/enable_permissions", "config=Other.xml"});
         assertEquals("yes", storedSetting());
@@ -111,8 +209,7 @@ public class PermissionArgumentsTest {
     @Test
     public void testApplyBothArguments() {
         PermissionArguments.apply(new String[]{"/enable_permissions", "/disable_permissions"});
-        JUnitAppender.assertErrorMessage("The arguments /enable_permissions and /disable_permissions are both present."
-                + " The setting of the permission system does not change.");
+        JUnitAppender.assertErrorMessage(BOTH_ARGUMENTS_MESSAGE);
         assertFalse(InstanceManager.getDefault(PermissionManager.class).isEnabled());
         assertFalse(Files.exists(settingsFile()), "The settings file is not written");
     }
@@ -123,8 +220,7 @@ public class PermissionArgumentsTest {
         JUnitUtil.resetInstanceManager();
 
         PermissionArguments.apply(new String[]{"/DISABLE_PERMISSIONS", "/enable_permissions"});
-        JUnitAppender.assertErrorMessage("The arguments /enable_permissions and /disable_permissions are both present."
-                + " The setting of the permission system does not change.");
+        JUnitAppender.assertErrorMessage(BOTH_ARGUMENTS_MESSAGE);
         assertTrue(InstanceManager.getDefault(PermissionManager.class).isEnabled());
         assertEquals("yes", storedSetting());
     }
@@ -135,6 +231,38 @@ public class PermissionArgumentsTest {
         PermissionArguments.apply(new String[]{"--profile=Test"});
         PermissionArguments.apply(null);
         assertFalse(Files.exists(settingsFile()), "The settings file is not written");
+    }
+
+    @Test
+    public void testApplyWithOtherPermissionManager() {
+        PermissionManager other = org.mockito.Mockito.mock(PermissionManager.class);
+        InstanceManager.setDefault(PermissionManager.class, other);
+
+        PermissionArguments.apply(new String[]{"/enable_permissions"});
+        JUnitAppender.assertErrorMessage("The permission manager " + other.getClass().getName()
+                + " does not support the argument /enable_permissions.");
+        org.mockito.Mockito.verify(other, org.mockito.Mockito.never()).setEnabled(org.mockito.ArgumentMatchers.anyBoolean());
+        org.mockito.Mockito.verify(other, org.mockito.Mockito.never()).storePermissionSettings();
+        assertFalse(Files.exists(settingsFile()), "The settings file is not written");
+    }
+
+    /**
+     * Set the password of the administrator user. All permission managers share this user, so the method
+     * works with a new permission manager that has the default settings, which turn the permission system off.
+     * The method deletes the settings file and resets the {@link InstanceManager}.
+     *
+     * @param directory the preferences directory, as set in the system property jmri.prefsdir
+     * @param password  the new password
+     * @throws IOException if the method cannot delete the settings file
+     */
+    static void setAdminPassword(Path directory, String password) throws IOException {
+        Files.deleteIfExists(directory.resolve(".permissions.xml"));
+        JUnitUtil.resetInstanceManager();
+        DefaultPermissionManager manager =
+                (DefaultPermissionManager) InstanceManager.getDefault(PermissionManager.class);
+        manager.getUsers().stream().filter(user -> "admin".equals(user.getUserName()))
+                .forEach(user -> user.setPassword(password));
+        JUnitUtil.resetInstanceManager();
     }
 
     private Path settingsFile() {
@@ -153,21 +281,19 @@ public class PermissionArgumentsTest {
     }
 
     @BeforeEach
-    public void setUp() {
+    public void setUp() throws IOException {
         JUnitUtil.setUp();
-        savedPreferencesDirectory = System.getProperty("jmri.prefsdir");
+        // JUnitUtil.setUp() resets the system property jmri.prefsdir at the start of the next test
         System.setProperty("jmri.prefsdir", preferencesDirectory.toString());
         savedConfigurationFilename = System.getProperty(CONFIGURATION_FILENAME_PROPERTY);
         System.clearProperty(CONFIGURATION_FILENAME_PROPERTY);
+        // A default password makes the application log a warning, so most tests use another password
+        setAdminPassword(preferencesDirectory, NOT_DEFAULT_PASSWORD);
     }
 
     @AfterEach
-    public void tearDown() {
-        if (savedPreferencesDirectory != null) {
-            System.setProperty("jmri.prefsdir", savedPreferencesDirectory);
-        } else {
-            System.clearProperty("jmri.prefsdir");
-        }
+    public void tearDown() throws IOException {
+        setAdminPassword(preferencesDirectory, "jmri");
         if (savedConfigurationFilename != null) {
             System.setProperty(CONFIGURATION_FILENAME_PROPERTY, savedConfigurationFilename);
         } else {
