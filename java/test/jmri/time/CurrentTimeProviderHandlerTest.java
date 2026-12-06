@@ -142,6 +142,25 @@ public class CurrentTimeProviderHandlerTest {
     }
 
     @Test
+    public void testLostCurrentFromAnotherThreadChangesToInternal() throws InterruptedException {
+        TimeProvider internal = handler.getCurrentTimeProvider();
+        LosingClock lcc = new LosingClock("IZTESTLOSING");
+        lcc.init();
+        try {
+            handler.setCurrentTimeProvider(lcc);
+
+            // as a hardware clock does, from its own thread
+            Thread hardware = new Thread(() -> lcc.setCanBeCurrent(false), "test hardware thread");
+            hardware.start();
+            hardware.join();
+            JUnitUtil.waitFor(() -> handler.getCurrentTimeProvider() == internal, "changed to the internal clock");
+            JUnitAppender.assertWarnMessageStartingWith(lcc.getDisplayName() + " can no longer be the current time provider");
+        } finally {
+            lcc.dispose();
+        }
+    }
+
+    @Test
     public void testLostClockThatIsNotCurrentIsIgnored() {
         TimeProvider internal = handler.getCurrentTimeProvider();
         LosingClock lcc = new LosingClock("IZTESTLOSING");

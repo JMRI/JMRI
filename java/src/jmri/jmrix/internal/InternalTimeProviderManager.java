@@ -11,10 +11,11 @@ import jmri.time.CurrentTimeProviderHandler;
  */
 public class InternalTimeProviderManager extends AbstractTimeProviderManager {
 
-    private final CurrentTimeProviderHandler _currentTimeProviderHandler = new DefaultCurrentTimeProviderHandler();
+    private final CurrentTimeProviderHandler _currentTimeProviderHandler;
 
     public InternalTimeProviderManager(InternalSystemConnectionMemo memo) {
         super(memo);
+        _currentTimeProviderHandler = new DefaultCurrentTimeProviderHandler(this);
     }
 
     @Override

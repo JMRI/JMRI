@@ -8,7 +8,6 @@ import javax.annotation.Nonnull;
 
 import javax.swing.event.SwingPropertyChangeSupport;
 
-import jmri.InstanceManager;
 import jmri.time.TimeProvider;
 import jmri.time.TimeProviderManager;
 import jmri.time.CurrentTimeProviderHandler;
@@ -24,7 +23,21 @@ public class DefaultCurrentTimeProviderHandler
 
     private final SwingPropertyChangeSupport propertyChangeSupport = new SwingPropertyChangeSupport(this);
 
-    private TimeProvider _currentTimeProvider;
+    // a hardware clock's thread reads it in propertyChange()
+    private volatile TimeProvider _currentTimeProvider;
+
+    // the manager that has the internal clock, which can always be current
+    private final TimeProviderManager _internalManager;
+
+    /**
+     * Create a handler.
+     * @param internalManager the manager that has the internal clock. The
+     *        handler changes to that clock when the current time provider can
+     *        no longer be current.
+     */
+    public DefaultCurrentTimeProviderHandler(@Nonnull TimeProviderManager internalManager) {
+        _internalManager = Objects.requireNonNull(internalManager);
+    }
 
 
     /** {@inheritDoc} */
@@ -51,6 +64,10 @@ public class DefaultCurrentTimeProviderHandler
         _currentTimeProvider = timeProvider;
         timeProvider.addPropertyChangeListener(this);
         propertyChangeSupport.firePropertyChange(PROPERTY_CHANGE_CURRENT_TIME_PROVIDER, old, timeProvider);
+        if (!timeProvider.canBeCurrent()) {
+            // the value changed before the listener was added, so no event comes
+            ThreadingUtil.runOnGUIEventually(this::changeToInternalIfCurrentIsLost);
+        }
     }
 
     /**
@@ -122,7 +139,7 @@ public class DefaultCurrentTimeProviderHandler
             return;
         }
         TimeProvider internal = getInternalTimeProvider();
-        if (internal == null || internal == lost) {
+        if (internal == null || internal == lost || !internal.canBeCurrent()) {
             log.error("{} can no longer be the current time provider, and there is no internal clock to change to",
                     lost.getDisplayName());
             return;
@@ -134,10 +151,8 @@ public class DefaultCurrentTimeProviderHandler
     }
 
     private TimeProvider getInternalTimeProvider() {
-        TimeProviderManager manager = InstanceManager.getNullableDefault(TimeProviderManager.class);
-        return manager != null
-                ? manager.getBySystemName(manager.makeSystemName(InternalTimeProvider.DEFAULT_NAME))
-                : null;
+        // not the proxy manager: its makeSystemName() uses the default connection
+        return _internalManager.getBySystemName(_internalManager.makeSystemName(InternalTimeProvider.DEFAULT_NAME));
     }
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(DefaultCurrentTimeProviderHandler.class);
