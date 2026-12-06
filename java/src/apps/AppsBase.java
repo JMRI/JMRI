@@ -348,6 +348,10 @@ public abstract class AppsBase {
      * This name will be used for reading and writing the preferences. It need
      * not exist when the program first starts up. This name may be proceeded
      * with <em>config=</em>.
+     * <p>
+     * The first argument is not a file name when it is <code>/enable_permissions</code>
+     * or <code>/disable_permissions</code>, in any case. Those arguments turn the
+     * permission system on or off.
      *
      * @param def  Default value if no other is provided
      * @param args Argument array from the main routine
@@ -358,7 +362,9 @@ public abstract class AppsBase {
             return;
         }
         // save the configuration filename if present on the command line
-        if (args.length >= 1 && args[0] != null && !args[0].equals("") && !args[0].contains("=")) {
+        // A permission argument is not a configuration file name
+        if (args.length >= 1 && args[0] != null && !args[0].equals("") && !args[0].contains("=")
+                && !PermissionArguments.isPermissionArgument(args[0])) {
             def = args[0];
             log.debug("Config file was specified as: {}", args[0]);
         }
