@@ -116,7 +116,7 @@
                 "null"
             ],
             "description": "The current location of the car",
-            "$ref": "#/$defs/rsLocation"
+            "$ref": "#/$defs/rollingStockLocation"
         },
         "utility": {
             "type": "boolean",
@@ -153,7 +153,7 @@
                 "null"
             ],
             "description": "the current destination of the car",
-            "$ref": "#/$defs/rsLocation"
+            "$ref": "#/$defs/rollingStockLocation"
         },
         "final dest": {
             "type": [
@@ -161,7 +161,7 @@
                 "null"
             ],
             "description": "the final destination of the car",
-            "$ref": "#/$defs/rsLocation"
+            "$ref": "#/$defs/rollingStockLocation"
         },
         "rwe": {
             "type": [
@@ -169,7 +169,7 @@
                 "null"
             ],
             "description": "The location to return the car to when empty or null",
-            "$ref": "#/$defs/rsLocation"
+            "$ref": "#/$defs/rollingStockLocation"
         },
         "returnWhenLoaded": {
             "type": [
@@ -177,7 +177,7 @@
                 "null"
             ],
             "description": "The location to return the car to when loaded or null",
-            "$ref": "#/$defs/rsLocation"
+            "$ref": "#/$defs/rollingStockLocation"
         },
         "division": {
             "type": "string",
@@ -252,7 +252,7 @@
         "isLocal"
     ],
     "$defs": {
-        "rsLocation": {
+        "rollingStockLocation": {
             "description": "Short form of a location, used in car and engine messages",
             "properties": {
                 "userName": {
@@ -271,7 +271,7 @@
                     "description": "Operations id of the matching route location in the train's route, or null if there is none"
                 },
                 "track": {
-                    "$ref": "#/$defs/rsTrack"
+                    "$ref": "#/$defs/rollingStockTrack"
                 }
             },
             "additionalProperties": false,
@@ -281,7 +281,7 @@
                 "route"
             ]
         },
-        "rsTrack": {
+        "rollingStockTrack": {
             "type": "object",
             "description": "Short form of a track, used in car and engine messages",
             "properties": {

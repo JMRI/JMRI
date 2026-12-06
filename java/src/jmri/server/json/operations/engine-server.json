@@ -73,7 +73,7 @@
                 "null"
             ],
             "description": "the current destination of the engine",
-            "$ref": "#/$defs/rsLocation"
+            "$ref": "#/$defs/rollingStockLocation"
         },
         "length": {
             "type": "integer",
@@ -85,7 +85,7 @@
                 "null"
             ],
             "description": "The current location of the engine",
-            "$ref": "#/$defs/rsLocation"
+            "$ref": "#/$defs/rollingStockLocation"
         },
         "model": {
             "type": "string",
@@ -170,7 +170,7 @@
         "weightTons"
     ],
     "$defs": {
-        "rsLocation": {
+        "rollingStockLocation": {
             "description": "Short form of a location, used in car and engine messages",
             "properties": {
                 "userName": {
@@ -189,7 +189,7 @@
                     "description": "Operations id of the matching route location in the train's route, or null if there is none"
                 },
                 "track": {
-                    "$ref": "#/$defs/rsTrack"
+                    "$ref": "#/$defs/rollingStockTrack"
                 }
             },
             "additionalProperties": false,
@@ -199,7 +199,7 @@
                 "route"
             ]
         },
-        "rsTrack": {
+        "rollingStockTrack": {
             "type": "object",
             "description": "Short form of a track, used in car and engine messages",
             "properties": {
