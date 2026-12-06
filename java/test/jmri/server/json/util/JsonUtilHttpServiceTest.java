@@ -849,6 +849,30 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
     }
 
     @Test
+    public void testPostSessionChangePasswordRuntimeException() {
+        jmri.PermissionManager manager = permitPasswordChange(false);
+        org.mockito.Mockito.when(manager.remoteChangePassword(TOKEN, NEW_PASSWORD, OLD_PASSWORD))
+                .thenThrow(new IllegalStateException("test failure"));
+
+        JsonException ex = postChangePasswordFails(changePasswordData(TOKEN, OLD_PASSWORD, NEW_PASSWORD));
+
+        assertEquals(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, ex.getCode());
+        assertEquals(Bundle.getMessage(locale, "ErrorChangePasswordNotSaved"), ex.getMessage());
+    }
+
+    @Test
+    public void testPostSessionChangePasswordSessionEndedByTheManager() {
+        jmri.PermissionManager manager = permitPasswordChange(false);
+        // the session is logged in at the permission check, and the manager ends it during the change
+        org.mockito.Mockito.when(manager.isRemotelyLoggedIn(TOKEN)).thenReturn(true, false);
+
+        JsonException ex = postChangePasswordFails(changePasswordData(TOKEN, "wrong-password", NEW_PASSWORD));
+
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, ex.getCode());
+        assertEquals(Bundle.getMessage(locale, "ErrorChangePasswordNotLoggedIn"), ex.getMessage());
+    }
+
+    @Test
     public void testPostSessionChangePasswordMissingOrBadFields() {
         permitPasswordChange(false);
         ObjectNode noOld = changePasswordData(TOKEN, OLD_PASSWORD, NEW_PASSWORD);

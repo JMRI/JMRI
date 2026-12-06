@@ -16,7 +16,6 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1245,15 +1244,23 @@ public class JsonUtilHttpService extends JsonHttpService {
             throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
                     Bundle.getMessage(request.locale, "ErrorChangePasswordSpaces"), request.id);
         }
+        String token = data.path(JSON.TOKEN).asText("");
+        boolean changed;
         try {
-            if (!manager.remoteChangePassword(data.path(JSON.TOKEN).asText(""), newPassword, oldPassword)) {
-                throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
-                        Bundle.getMessage(request.locale, "ErrorChangePasswordRefused"), request.id);
-            }
-        } catch (UncheckedIOException ex) {
-            // the permission manager did not change the password
+            changed = manager.remoteChangePassword(token, newPassword, oldPassword);
+        } catch (RuntimeException ex) {
+            // for example an UncheckedIOException: the permission manager did not change the password
             throw new JsonException(HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
                     Bundle.getMessage(request.locale, "ErrorChangePasswordNotSaved"), request.id);
+        }
+        if (!changed) {
+            // the manager ends a session if the user of the session was removed or replaced
+            if (!manager.isRemotelyLoggedIn(token)) {
+                throw new JsonException(HttpServletResponse.SC_UNAUTHORIZED,
+                        Bundle.getMessage(request.locale, "ErrorChangePasswordNotLoggedIn"), request.id);
+            }
+            throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
+                    Bundle.getMessage(request.locale, "ErrorChangePasswordRefused"), request.id);
         }
         return message(JSON.SESSION_CHANGE_PASSWORD, mapper.createObjectNode(), request.id);
     }
