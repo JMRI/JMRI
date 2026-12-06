@@ -356,9 +356,10 @@ public abstract class AppsBase {
      * not exist when the program first starts up. This name may be proceeded
      * with <em>config=</em>.
      * <p>
-     * The first argument is not a file name when it is <code>/enable_permissions</code>
-     * or <code>/disable_permissions</code>, in any case. Those arguments turn the
-     * permission system on or off.
+     * The arguments <code>/enable_permissions</code> and
+     * <code>/disable_permissions</code>, in any case, are not file names. They
+     * turn the permission system on or off. The file name is the first argument
+     * after them.
      *
      * @param def  Default value if no other is provided
      * @param args Argument array from the main routine
@@ -370,10 +371,10 @@ public abstract class AppsBase {
         }
         // save the configuration filename if present on the command line
         // A permission argument is not a configuration file name
-        if (args.length >= 1 && args[0] != null && !args[0].equals("") && !args[0].contains("=")
-                && !PermissionArguments.isPermissionArgument(args[0])) {
-            def = args[0];
-            log.debug("Config file was specified as: {}", args[0]);
+        String first = PermissionArguments.firstNonPermissionArgument(args);
+        if (first != null && !first.equals("") && !first.contains("=")) {
+            def = first;
+            log.debug("Config file was specified as: {}", first);
         }
         for (String arg : args) {
             String[] split = arg.split("=", 2);

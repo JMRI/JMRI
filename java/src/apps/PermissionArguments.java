@@ -79,6 +79,39 @@ final class PermissionArguments {
     }
 
     /**
+     * Get the first argument that is not a permission argument. The
+     * application can use this argument as the configuration file name. The
+     * permission arguments can be in any position before it.
+     *
+     * @param arguments the arguments of the application
+     * @return the first argument that is not a permission argument, or null
+     *         if there is none
+     */
+    static String firstNonPermissionArgument(String[] arguments) {
+        for (String argument : arguments) {
+            if (!isPermissionArgument(argument)) {
+                return argument;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Log a warning for each permission argument. Call this method from an
+     * application that does not accept the arguments.
+     *
+     * @param arguments the arguments of the application
+     */
+    static void warnIgnored(String[] arguments) {
+        for (String argument : arguments) {
+            if (isPermissionArgument(argument)) {
+                log.warn("This application does not accept the argument {}. The permission system does not change."
+                        + " Use the Permissions preferences to turn it on or off.", argument);
+            }
+        }
+    }
+
+    /**
      * Test if an argument is one of the permission arguments.
      *
      * @param argument the argument, can be null
