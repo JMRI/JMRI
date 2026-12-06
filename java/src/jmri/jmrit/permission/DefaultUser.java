@@ -208,6 +208,23 @@ public class DefaultUser implements User {
         }
     }
 
+    /**
+     * Replace the password without a permission check.
+     * The caller must do the permission checks and must check the old
+     * password.
+     *
+     * @param newPassword the new password
+     */
+    void replacePassword(String newPassword) {
+        try {
+            this._passwordSHA256 = getPasswordSHA256(newPassword);
+        } catch (NoSuchAlgorithmException e) {
+            String msg = "SHA-256 algoritm doesn't exists";
+            log.error(msg);
+            throw new JmriUncheckedException(msg);
+        }
+    }
+
     @Override
     public boolean isPermittedToChangePassword() {
         PermissionManager pMngr = InstanceManager.getDefault(PermissionManager.class);

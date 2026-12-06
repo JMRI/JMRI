@@ -984,6 +984,8 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
         @Override
         public void changePassword(String newPassword, String oldPassword) {}
         @Override
+        public boolean remoteChangePassword(String sessionId, String newPassword, String oldPassword) { return false; }
+        @Override
         public boolean login(String username, String password) { return false; }
         @Override
         public void logout() {}

@@ -392,6 +392,33 @@ public class DefaultPermissionManager implements PermissionManager {
         }
     }
 
+    @Override
+    public boolean remoteChangePassword(String sessionId, String newPassword, String oldPassword) {
+        boolean changed = false;
+        synchronized (this) {
+            DefaultUser user = (sessionId == null || sessionId.isBlank()) ? null : _remoteUsers.get(sessionId);
+            if (!_permissionsEnabled || user == null || newPassword == null || oldPassword == null) {
+                return false;
+            }
+            if (!user.hasAtLeastPermission(PermissionsSystemAdmin.PERMISSION_EDIT_OWN_PASSWORD,
+                    BooleanPermission.BooleanValue.TRUE)) {
+                log.warn("User {} has not permission to change its own password", user.getUserName());
+                return false;
+            }
+            if (newPassword.isBlank() && !_allowEmptyPasswords) {
+                return false;
+            }
+            if (!user.checkPassword(oldPassword)) {
+                log.warn("The old password of user {} is wrong", user.getUserName());
+                return false;
+            }
+            user.replacePassword(newPassword);
+            changed = true;
+        }
+        storePermissionSettings();
+        return changed;
+    }
+
     @edu.umd.cs.findbugs.annotations.SuppressFBWarnings( value="SLF4J_FORMAT_SHOULD_BE_CONST",
         justification="The text is from an exception")
     @Override

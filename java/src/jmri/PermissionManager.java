@@ -64,6 +64,29 @@ public interface PermissionManager {
     void changePassword(String newPassword, String oldPassword);
 
     /**
+     * Change the password of the user of a remote session.
+     * This is for the web server and other remote connections.
+     * <p>
+     * The method changes the password only if all of these are true:
+     * <ul>
+     * <li>The permission system is enabled.</li>
+     * <li>The session is logged in.</li>
+     * <li>The user of the session has the permission
+     * {@link PermissionsSystemAdmin#PERMISSION_EDIT_OWN_PASSWORD}.</li>
+     * <li>The old password is correct.</li>
+     * <li>The new password is not blank, or the manager allows empty
+     * passwords.</li>
+     * </ul>
+     * The method does not show a dialog and does not log a password.
+     *
+     * @param sessionId   the session ID
+     * @param newPassword the new password
+     * @param oldPassword the old password
+     * @return true if the password was changed, false otherwise
+     */
+    boolean remoteChangePassword(String sessionId, String newPassword, String oldPassword);
+
+    /**
      * Login locally to JMRI.
      * @param username the username
      * @param password the password
