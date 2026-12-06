@@ -46,7 +46,7 @@ public class JsonAudioIconSocketService extends JsonSocketService<JsonAudioIconH
         if (request.method.equals(JSON.GET)) {
             connection.sendMessage(service.doGet(type, "audioicon", data, request), request.id);
         }
-        AudioIcon audioIcon = AudioIcon.IDENTITY_MANAGER.getAudioIcon(data.get("identity").asInt());
+        AudioIcon audioIcon = AudioIcon.IDENTITY_MANAGER.getAudioIcon(service.getIdentity("", data, request));
         if (!beanListeners.containsKey(audioIcon)) {
             addListenerToBean(audioIcon);
         }
