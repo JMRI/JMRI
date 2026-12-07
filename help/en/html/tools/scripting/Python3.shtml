@@ -19,9 +19,8 @@
 
 	    <div id="teaser"> <!-- Optional -->
 
-		    <p class="important"><span class="since">Since <a href="https://jmri.org/releasenotes/jmri4.99.2.shtml">JMRI 4.99.2</a></span>
-		    	Python 3 support is only available in JMRI test release 4.99.2 or later.
-		    	Make sure to check the release notes of the JMRI version you're using!
+            <p><span class="since">Since <a href="https://www.jmri.org/releasenotes/jmri5.0.shtml">JMRI 5.0</a></span>
+		    	Python 3 support was added in JMRI 5.0.
 		    </p>
 		    <p>
 		        Scripts to help 
