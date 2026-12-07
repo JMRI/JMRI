@@ -654,6 +654,9 @@
         <ul>
             <li>Pressing F8 on the small startup window 
                 now also disables scripts at startup.</li>
+            <li>Fixed a race condition that could leave fast-running
+                AbstractAutomaton classes in the thread summary even
+                after they completed running.</li>
         </ul>
 
     <h3>Signals</h3>
