@@ -193,6 +193,12 @@
       signs the PR code with the JMRI signing certificate. These installers are for
       testing only. They are not uploaded to jmri.org.</p>
 
+      <p>The command builds only when all of the checks that master's branch rules require have
+      passed on the PR commit. If a required check failed or is still running, it replies with
+      the names of those checks and does not build. It does not wait for running checks, so add
+      the comment again when they pass, or start "Build Installers" by hand with the PR number
+      (for example, #16071) as the ref.</p>
+
       <p>Everything is built on Linux in one step (ant packages-ci), including the macOS folder.
       Only the signing step runs on a Mac, since GitHub's macOS runners are often hard to get.</p>
 
