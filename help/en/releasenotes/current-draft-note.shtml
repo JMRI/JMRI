@@ -793,6 +793,10 @@
                 globally can now start a source that hasn't played yet. The
                 JSON schemas for audio now match what the server sends and
                 accepts.</li>
+            <li>JSON server: the JSON schemas for operations trains, cars,
+                engines, kernels and car types now match what the server
+                sends and accepts. A train's lead engine and the locations
+                on its route are now part of the train schema.</li>
             <li>JSON server: a client can now configure the connections to the
                 layout hardware, without the preferences window. The new
                 <code>connectionType</code> type lists the connection types
