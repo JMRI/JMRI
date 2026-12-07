@@ -182,8 +182,16 @@
       <h2 id="installers">Installer Builds</h2>
 
       <p>The "Build Installers" GitHub Actions workflow (.github/workflows/installers.yml) builds
-      the Linux, Windows and macOS installers for a branch. It doesn't run on PRs; it's started by
-      hand from the Actions tab, and can be given a branch, tag or commit to build.</p>
+      the Linux, Windows and macOS installers for a branch. It doesn't run on PRs by itself; it's
+      started by hand from the Actions tab or with a PR comment (below), and can be given a branch, tag or commit to build.</p>
+
+      <p>To build the installers for a PR, add a comment to the PR that contains only
+      <code>/build-installers</code>. The "PR Commands" workflow (.github/workflows/pr-commands.yml)
+      then starts "Build Installers" for the latest commit of the PR, and replies with a link to
+      the run. When the build is done, the workflow adds a comment with the download links. Only
+      people with write access or higher to the repository can use the command, because the build
+      signs the PR code with the JMRI signing certificate. These installers are for
+      testing only. They are not uploaded to jmri.org.</p>
 
       <p>Everything is built on Linux in one step (ant packages-ci), including the macOS folder.
       Only the signing step runs on a Mac, since GitHub's macOS runners are often hard to get.</p>

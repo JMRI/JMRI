@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Commands that people add as PR comments, for example /rerun-failed.
+# Commands that people add as PR comments: /rerun-failed and /build-installers.
 # .github/workflows/pr-commands.yml runs this script from master. It never checks out or runs PR code.
 #
 # Local test (reads only, changes nothing):
@@ -20,22 +20,20 @@ pr::parse_command() {
     body="${body%"${body##*[![:space:]]}"}"
     case "$body" in
         /rerun-failed) echo rerun-failed ;;
+        /build-installers) echo build-installers ;;
         *) return 1 ;;
     esac
 }
 
-# Return 0 if the commenter is the PR author or has triage access or higher.
-pr::is_allowed() {
-    local commenter author
-    commenter=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
-    author=$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')
-    if [ -n "$commenter" ] && [ "$commenter" = "$author" ]; then
-        return 0
+# Print the role of the commenter in the repository (triage, write and so on), or nothing.
+# shellcheck disable=SC2153
+pr::role() {
+    if [ -n "${FAKE_ROLE+x}" ]; then
+        echo "$FAKE_ROLE"
+    else
+        # the API gives an error for some accounts that are not collaborators, so use no role
+        gh api "repos/$REPO/collaborators/$COMMENTER/permission" --jq .role_name 2>/dev/null || true
     fi
-    case "$3" in
-        triage|write|maintain|admin) return 0 ;;
-    esac
-    return 1
 }
 
 # With DRY_RUN=1, print what would change, and change nothing.
@@ -52,6 +50,20 @@ pr::add_reaction() {
         # only a sign that the bot saw the comment, so an error must not stop the command
         gh api -X POST "repos/$REPO/issues/comments/$COMMENT_ID/reactions" -f content=eyes >/dev/null || true
     fi
+}
+
+# Return 0 if the commenter is the PR author or has triage access or higher.
+rerun_failed::is_allowed() {
+    local commenter author
+    commenter=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
+    author=$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')
+    if [ -n "$commenter" ] && [ "$commenter" = "$author" ]; then
+        return 0
+    fi
+    case "$3" in
+        triage|write|maintain|admin) return 0 ;;
+    esac
+    return 1
 }
 
 # Read the runs JSON of a commit on stdin. For the newest run of each listed workflow, print
@@ -117,13 +129,8 @@ rerun_failed::run() {
         pr::post_reply "$(rerun_failed::reply_closed "$COMMENTER")"
         return
     fi
-    if [ -n "${FAKE_ROLE+x}" ]; then
-        role="$FAKE_ROLE"
-    else
-        # the API gives an error for some accounts that are not collaborators, so use no role
-        role=$(gh api "repos/$REPO/collaborators/$COMMENTER/permission" --jq .role_name 2>/dev/null || true)
-    fi
-    if ! pr::is_allowed "$COMMENTER" "$author" "$role"; then
+    role=$(pr::role)
+    if ! rerun_failed::is_allowed "$COMMENTER" "$author" "$role"; then
         pr::post_reply "$(rerun_failed::reply_refused "$COMMENTER")"
         return
     fi
@@ -144,12 +151,99 @@ rerun_failed::run() {
     pr::post_reply "$(printf '%s' "$result" | rerun_failed::reply "$COMMENTER" "$sha")"
 }
 
+# Return 0 if the role is write or higher. Being the PR author is not enough, because the
+# installer build signs the PR code with the JMRI signing certificate.
+build_installers::is_allowed() {
+    case "$1" in
+        write|maintain|admin) return 0 ;;
+    esac
+    return 1
+}
+
+# Read the runs JSON of a commit on stdin. Return 0 if the first PR run of the commit started
+# before the comment time, so the commenter could see the commit. GitHub starts the PR runs
+# when the commit is pushed, and the PR author cannot change their start time.
+build_installers::pushed_before() {
+    jq -e --arg sha "$1" --arg time "$2" '
+        [ .workflow_runs[] | select(.head_sha == $sha and .event == "pull_request") | .created_at ]
+        | length > 0 and min <= $time' >/dev/null
+}
+
+# Print the run URL from the output of gh workflow run, or the workflow page if there is none.
+build_installers::run_url() {
+    grep -o 'https://[^ ]*/actions/runs/[0-9]*' <<<"$1" || echo "https://github.com/$2/actions/workflows/installers.yml"
+}
+
+build_installers::reply_started() {
+    local commenter="$1" author="$2" pr="$3" sha="$4" url="$5" mentions="@$1"
+    if [ "$(printf '%s' "$commenter" | tr '[:upper:]' '[:lower:]')" != "$(printf '%s' "$author" | tr '[:upper:]' '[:lower:]')" ]; then
+        mentions="$mentions @$author"
+    fi
+    printf '%s installer build for PR #%s (%s) started: %s\n' "$mentions" "$pr" "${sha:0:9}" "$url"
+    printf "It usually takes about 20 minutes. I'll comment here with download links when it's done.\n"
+}
+
+build_installers::reply_refused() {
+    # shellcheck disable=SC2016 # the backticks are Markdown
+    printf '@%s only people with write access or higher can use `/build-installers`.\n' "$1"
+}
+
+build_installers::reply_closed() {
+    printf '@%s this PR is closed, so I did not start an installer build.\n' "$1"
+}
+
+build_installers::reply_new_commit() {
+    printf '@%s I did not start an installer build. Commit %s was pushed after your comment, or its checks have not started yet. Please look at the commit, then add the comment again.\n' "$1" "${2:0:9}"
+}
+
+build_installers::reply_failed() {
+    printf '@%s I could not start the installer build. The log is here: %s\n' "$1" "$2"
+}
+
+# Env: REPO, PR, COMMENTER, COMMENT_CREATED, DISPATCH_REF, RUN_URL (set by the workflow).
+# shellcheck disable=SC2153
+build_installers::run() {
+    local pr_json state author sha output="" url
+    pr_json=$(gh pr view "$PR" -R "$REPO" --json state,author,headRefOid)
+    state=$(jq -r .state <<<"$pr_json")
+    author=$(jq -r .author.login <<<"$pr_json")
+    sha=$(jq -r .headRefOid <<<"$pr_json")
+
+    if [ "$state" != OPEN ]; then
+        pr::post_reply "$(build_installers::reply_closed "$COMMENTER")"
+        return
+    fi
+    if ! build_installers::is_allowed "$(pr::role)"; then
+        pr::post_reply "$(build_installers::reply_refused "$COMMENTER")"
+        return
+    fi
+    # the build signs the PR code, so build only a commit that was there when the comment was added
+    if ! gh api "repos/$REPO/actions/runs?head_sha=$sha&event=pull_request&per_page=100" \
+            | build_installers::pushed_before "$sha" "$COMMENT_CREATED"; then
+        pr::post_reply "$(build_installers::reply_new_commit "$COMMENTER" "$sha")"
+        return
+    fi
+
+    if [ "${DRY_RUN:-}" = 1 ]; then
+        echo "--- would start installers.yml on ${DISPATCH_REF:-master} for #$PR at $sha"
+    elif ! output=$(gh workflow run installers.yml -R "$REPO" --ref "$DISPATCH_REF" -f ref="#$PR" -f commit="$sha" 2>&1); then
+        echo "$output"
+        pr::post_reply "$(build_installers::reply_failed "$COMMENTER" "$RUN_URL")"
+        return
+    else
+        echo "$output"
+    fi
+    url=$(build_installers::run_url "$output" "$REPO")
+    pr::post_reply "$(build_installers::reply_started "$COMMENTER" "$author" "$PR" "$sha" "$url")"
+}
+
 main() {
     local command
     command=$(pr::parse_command "${COMMENT_BODY:-}") || exit 0
     pr::add_reaction
     case "$command" in
         rerun-failed) rerun_failed::run ;;
+        build-installers) build_installers::run ;;
     esac
 }
 
