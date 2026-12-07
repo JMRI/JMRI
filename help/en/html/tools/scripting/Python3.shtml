@@ -18,22 +18,10 @@
     <div id="mainContent">
 
 	    <div id="teaser"> <!-- Optional -->
-		    <p>JMRI's support for Python 3 is under development.  We expect
-		       there to be changes before its production release in JMRI 5.</p>
 
 		    <p class="important"><span class="since">Since <a href="https://jmri.org/releasenotes/jmri4.99.2.shtml">JMRI 4.99.2</a></span>
 		    	Python 3 support is only available in JMRI test release 4.99.2 or later.
 		    	Make sure to check the release notes of the JMRI version you're using!
-		    </p>
-		    <p class="important">
-		        This support is experimental; we may still encounter killer problems that we're not
-		        able to solve.  Please feel free to experiment with it, but don't i.e.
-		        write scripts that are critical to your railroad's operation using Python 3.
-		    <p>
-		        Please note that Python 3 support is currently only available for macOS and Linux
-		        computers.  Some of the components it requires are not yet available for Windows.
-		        We'll update to use them and make Windows support available as soon as those
-		        components are updated.
 		    </p>
 		    <p>
 		        Scripts to help 
@@ -95,10 +83,7 @@
             <p>
             To do that, follow
             <a href="https://www.graalvm.org/docs/getting-started/#install-graalvm">the GraalVM install instructions</a>
-            to install a Java 17 or later version. The Java 17 version is recommended.
-            Note that using Java 17 will cause
-            some problems for other JMRI functions, see the
-            <a href="../../doc/Technical/JVMCapabilities.shtml#jdk17">description of those</a>.
+            to install a Java 21 version. 
             <p>Next, check that "python" has been installed in your GraalVM using the command
     <code class="block">
     gu list
@@ -152,7 +137,7 @@
     </code>
                 but we've provided a new version of InstanceManager.getDefault and
                 InstanceManager.getNullableDefault that takes the class name as
-                a parameter to make those common operations simpler.
+                a string parameter to make those common operations simpler.
 
             <li>
                 Constants are not inherited:
@@ -164,24 +149,17 @@
 
             <li>
                 You can inherit a Python class from a Java class, i.e.
-<code class="block">
-class Automat(AbstractAutomaton) :
-    def init(self) :
-        print ("init in Python 3")
-    def handle(self) :
-        print ("handle in Python 3")
-        return False
-</code>
-<!-- The following was fixed in Java 17 Graal, which we recommend above:
-
-                but when you're doing that you can't add any additional
-                methods to the new class.  This might require rethinking
-                how to connect Java class code to your own scripting code;
-                we hope to have some recommendations soon.
- -->
+    <code class="block">
+    class Automat(AbstractAutomaton) :
+        def init(self) :
+            print ("init in Python 3")
+        def handle(self) :
+            print ("handle in Python 3")
+            return False
+    </code>
 
             <li>The "syntax error" message doesn't tell you where the
-                error was found.  This is a real pain.
+                error was found.  This is a real pain.</li>
 
           </ul>
           
