@@ -110,6 +110,11 @@ public class SimpleThrottleWindow extends JmriJFrame implements ThrottleControll
     }
 
     @Override
+    public ThrottleControllerUI newThrottleController(int n) {
+        return newThrottleController();
+    }
+
+    @Override
     public void addThrottleControllerAt(ThrottleControllerUI tf, int n) {
         // create a new window with the same address as the one provided in parameter
         InstanceManager.getDefault(ThrottleFrameManager.class).createSimpleThrottleFrame(tf.getAddress());

@@ -841,10 +841,13 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
     }
 
     @Override
-    public ThrottleControllerUI newThrottleController() {
+    public ThrottleControllerUI newThrottleController(int idx) {
+        if (idx>throttleFrames.size()) {
+            idx = throttleFrames.size();
+        }
         ThrottleFrame otf = getCurentThrottleController();
         ThrottleFrame tf = new ThrottleFrame(this, throttleManager);
-        throttleFrames.add(tf);
+        throttleFrames.add(idx,tf);
         String txt = "ThrottleJDesktopPane-" + throttleFrameManager.generateUniqueFrameID();
         tf.setTitle(txt);        
         throttlesPanel.add(tf, txt);  
@@ -855,6 +858,11 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
         updateGUI();
         pcs.firePropertyChange("ThrottleFrameNew", otf, getCurentThrottleController());
         return getCurentThrottleController();
+    }
+
+    @Override
+    public ThrottleControllerUI newThrottleController() {
+        return newThrottleController(throttleFrames.size());
     }
 
     public void toFront(String throttleFrameTitle) {
