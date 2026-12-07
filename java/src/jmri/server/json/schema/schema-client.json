@@ -6,18 +6,16 @@
     "properties": {
         "name": {
             "type": "string",
-            "description": "Type to get schemas for, such as \"sensor\""
+            "description": "Type to get schemas for, such as \"sensor\"; \"json\" if left out"
         },
         "server": {
             "type": "boolean",
-            "description": "true for the schema of messages JMRI sends, false for messages clients send; if left out, both are returned"
+            "description": "true for the schema of messages JMRI sends, false for messages clients send; if server and client are both left out, both are returned"
+        },
+        "client": {
+            "type": "boolean",
+            "description": "true for the schema of messages clients send, false for messages JMRI sends; if server and client are both true, both are returned"
         }
     },
-    "oneOf": [
-        {
-            "required": [
-                "name"
-            ]
-        }
-    ]
+    "additionalProperties": false
 }

@@ -20,7 +20,7 @@
                 1
             ]
         },
-        "id": {
+        "name": {
             "type": "string",
             "description": "Id for consist"
         },

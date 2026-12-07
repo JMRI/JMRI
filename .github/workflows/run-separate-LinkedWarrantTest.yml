@@ -43,3 +43,7 @@ jobs:
         mvn antrun:run -Danttarget=tests
         # run individual tests on a virtual screen; without one, the GUI tests skip themselves and still pass
         xvfb-run -a -s "-screen 0 1600x1200x24" ./scripts/run_linked_warrant_test jmri/jmrit/logix/LinkedWarrantTest.java
+    - name: Show how to rerun intermittent failures
+      if: ${{ failure() && github.event_name == 'pull_request' }}
+      shell: bash
+      run: cat .github/scripts/rerun-failed-hint.md >> "$GITHUB_STEP_SUMMARY"

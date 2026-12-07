@@ -6,7 +6,7 @@
     "properties": {
         "name": {
             "type": "string",
-            "description": "Name of type for which schema was requested"
+            "description": "Name of the type"
         },
         "client": {
             "type": "boolean",

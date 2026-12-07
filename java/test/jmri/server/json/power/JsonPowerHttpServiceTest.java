@@ -14,6 +14,8 @@ import jmri.server.json.JSON;
 import jmri.server.json.JsonException;
 import jmri.server.json.JsonHttpServiceTestBase;
 import jmri.server.json.JsonRequest;
+import jmri.server.json.schema.JsonSchemaServiceCache;
+import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 
 import org.junit.jupiter.api.*;
@@ -172,6 +174,19 @@ public class JsonPowerHttpServiceTest extends JsonHttpServiceTestBase<JsonPowerH
         assertEquals(JSON.ON, result.path(JSON.DATA).path(JSON.STATE).asInt());
         assertEquals(PowerManager.ON, pm2.getPower());
         assertEquals(PowerManager.OFF, defaultPm.getPower());
+    }
+
+    @Test
+    public void testClientMessagesValidate() {
+        for (int state : new int[]{JSON.UNKNOWN, JSON.ON, JSON.OFF}) {
+            validateData(JsonPowerServiceFactory.POWER, mapper.createObjectNode().put(JSON.STATE, state), false);
+        }
+        // IDLE is refused
+        assertThrows(JsonException.class, () -> InstanceManager.getDefault(JsonSchemaServiceCache.class)
+                .validateData(JsonPowerServiceFactory.POWER,
+                        mapper.createObjectNode().put(JSON.STATE, PowerManager.IDLE), false,
+                        new JsonRequest(locale, JSON.V5, JSON.POST, 0)));
+        JUnitAppender.assertWarnMessageStartingWith("JSON Validation Error");
     }
 
     @BeforeEach

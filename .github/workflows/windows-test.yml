@@ -47,3 +47,7 @@ jobs:
       with:
         name: screenshots
         path: temp/temp/*
+    - name: Show how to rerun intermittent failures
+      if: ${{ failure() && github.event_name == 'pull_request' }}
+      shell: bash
+      run: cat .github/scripts/rerun-failed-hint.md >> "$GITHUB_STEP_SUMMARY"

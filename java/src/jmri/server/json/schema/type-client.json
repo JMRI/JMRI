@@ -6,11 +6,8 @@
     "properties": {
         "name": {
             "type": "string",
-            "description": "Name of type for which schema was requested"
+            "description": "Name of the type to look up; \"json\" if not present"
         }
     },
-    "additionalProperties": false,
-    "required": [
-        "name"
-    ]
+    "additionalProperties": false
 }

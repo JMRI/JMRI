@@ -25,9 +25,21 @@ public class JsonAudioIconHttpService extends JsonHttpService {
     @Override
     public JsonNode doGet(String type, String name, JsonNode data, JsonRequest request) throws JsonException {
         ObjectNode theData = mapper.createObjectNode();
-        theData.put(JSON.AUDIO_ICON_IDENTITY, data.get("identity").asInt());
+        theData.put(JSON.AUDIO_ICON_IDENTITY, getIdentity(name, data, request));
         theData.put(JSON.AUDIO_COMMAND, JSON.AUDIO_COMMAND_NONE);
         return message(AUDIO_ICON, theData, request.id);
+    }
+
+    /**
+     * Get the identity from the data, or from the name if the data has none.
+     */
+    int getIdentity(String name, JsonNode data, JsonRequest request) throws JsonException {
+        String identity = data.path(JSON.AUDIO_ICON_IDENTITY).asText(name);
+        try {
+            return Integer.parseInt(identity);
+        } catch (NumberFormatException ex) {
+            throw new JsonException(HttpServletResponse.SC_BAD_REQUEST, Bundle.getMessage(request.locale, "InvalidIdentity", identity), request.id);
+        }
     }
 
     @Override

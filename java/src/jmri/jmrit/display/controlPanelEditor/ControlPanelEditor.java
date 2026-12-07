@@ -857,6 +857,7 @@ public class ControlPanelEditor extends Editor implements DropTargetListener, Cl
         super.setAllEditable(edit);
         setTitle();
         _menuBar.revalidate();
+        _menuBar.repaint();
     }
 
     @Override
