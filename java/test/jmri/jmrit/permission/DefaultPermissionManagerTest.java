@@ -404,11 +404,11 @@ public class DefaultPermissionManagerTest {
         makeReadOnly(settingsFile);
         try {
             assertFalse(enabled.setEnabledAndStore(false));
-            JUnitAppender.assertWarnMessage(writeProtectedMessage("on", settingsFile));
+            JUnitAppender.assertWarnMessage(writeProtectedMessage("on"));
             assertTrue(enabled.isEnabled(), "The setting does not change in memory");
 
             assertFalse(enabled.setEnabledAndStore(true), "The file is protected also when the setting is the same");
-            JUnitAppender.assertWarnMessage(writeProtectedMessage("on", settingsFile));
+            JUnitAppender.assertWarnMessage(writeProtectedMessage("on"));
             assertTrue(enabled.isEnabled());
         } finally {
             makeWritable(settingsFile);
@@ -429,20 +429,31 @@ public class DefaultPermissionManagerTest {
         makeReadOnly(preferencesDirectory);
         try {
             assertFalse(disabled.setEnabledAndStore(true));
-            JUnitAppender.assertWarnMessage(writeProtectedMessage("off", settingsFile));
+            JUnitAppender.assertWarnMessage(writeProtectedMessage("off"));
             assertFalse(disabled.isEnabled(), "The setting does not change in memory");
 
             assertFalse(disabled.setEnabledAndStore(false), "The directory is protected also when the setting is the same");
-            JUnitAppender.assertWarnMessage(writeProtectedMessage("off", settingsFile));
+            JUnitAppender.assertWarnMessage(writeProtectedMessage("off"));
         } finally {
             makeWritable(preferencesDirectory);
         }
         assertFalse(Files.exists(settingsFile), "JMRI does not create the file");
     }
 
-    private static String writeProtectedMessage(String state, Path settingsFile) {
+    /**
+     * Get the warning about a write protected settings file. Build the path as
+     * DefaultPermissionManager does. FileUtil gives the canonical path, which
+     * on Windows can differ from the path of the temporary directory, for
+     * example a long user name instead of a short 8.3 name.
+     *
+     * @param state "on" or "off"
+     * @return the expected warning
+     */
+    private static String writeProtectedMessage(String state) {
         return "The permission system is " + state + ". JMRI did not change the setting,"
-                + " because the settings file " + settingsFile.toAbsolutePath() + " is write protected.";
+                + " because the settings file "
+                + new java.io.File(jmri.util.FileUtil.getPreferencesPath() + ".permissions.xml").getAbsolutePath()
+                + " is write protected.";
     }
 
     /**
