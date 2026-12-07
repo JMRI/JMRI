@@ -42,6 +42,18 @@ public class JmriFaceless extends apps.AppsBase {
         super("JmriFaceless", "JmriFacelessConfig3.xml", args);
     }
 
+    /**
+     * Accept the arguments <code>/enable_permissions</code> and
+     * <code>/disable_permissions</code>. JmriFaceless is the only application
+     * that accepts them.
+     *
+     * @param args the arguments passed to the application at launch
+     */
+    @Override
+    protected void applyPermissionArguments(String[] args) {
+        PermissionArguments.apply(args);
+    }
+
     @Override
     public void start() {
         // WebServer.start() does nothing if a startup action of the profile
