@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/sensor/sensor-server.json",
     "title": "jmri-json-sensor-server-message",
     "type": "object",
     "description": "Data portion of message from JMRI to client for type \"sensor\"",

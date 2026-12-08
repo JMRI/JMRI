@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/util/version-server.json",
     "title": "jmri-json-version-server-message",
     "type": "object",
     "description": "Data in a \"version\" message from JMRI: each protocol version JMRI supports, such as \"5.5.0\", mapped to its URL path part, such as \"v5\"",

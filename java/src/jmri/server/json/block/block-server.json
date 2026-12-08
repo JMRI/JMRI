@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/block/block-server.json",
     "title": "jmri-json-block-server-message",
     "type": "object",
     "description": "Data portion of message from JMRI to client for type \"block\"",

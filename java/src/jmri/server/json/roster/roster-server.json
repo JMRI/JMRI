@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/roster/roster-server.json",
     "title": "jmri-json-roster-server-message",
     "type": "object",
     "description": "Data portion of message from JMRI to client for type \"roster\". Sent when the roster changes; a rosterEntry is added, removed, or (when its identity changes) both. The roster itself is returned in response to a request as a list of \"rosterEntry\" messages.",
