@@ -7,7 +7,6 @@ import jmri.Manager;
 import jmri.time.TimeProvider;
 import jmri.time.TimeProviderManager;
 import jmri.time.implementation.InternalTimeProvider;
-import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 
 import org.junit.jupiter.api.*;
@@ -33,8 +32,7 @@ public class InternalTimeProviderManagerTest {
 
     @Test
     public void testInternalClockCannotBeDeregistered() {
-        manager.deregister(internal);
-        JUnitAppender.assertErrorMessage("The internal time provider can't be deregistered");
+        assertThrows(IllegalArgumentException.class, () -> manager.deregister(internal));
         assertSame(internal, manager.getBySystemName(internal.getSystemName()), "still registered");
     }
 

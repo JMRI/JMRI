@@ -47,12 +47,12 @@ public class InternalTimeProviderManager extends AbstractTimeProviderManager {
     /**
      * {@inheritDoc}
      * The internal time provider can't be deregistered.
+     * @throws IllegalArgumentException if the bean is the internal time provider
      */
     @Override
     public void deregister(@Nonnull TimeProvider bean) {
         if (isInternalTimeProvider(bean)) {
-            log.error("The internal time provider can't be deregistered", new Exception("traceback"));
-            return;
+            throw new IllegalArgumentException("The internal time provider can't be deregistered");
         }
         super.deregister(bean);
     }
@@ -60,7 +60,5 @@ public class InternalTimeProviderManager extends AbstractTimeProviderManager {
     private boolean isInternalTimeProvider(@Nonnull TimeProvider bean) {
         return bean.getSystemName().equals(makeSystemName(InternalTimeProvider.DEFAULT_NAME));
     }
-
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(InternalTimeProviderManager.class);
 
 }
