@@ -630,7 +630,6 @@ public abstract class RollingStock extends PropertyChangeSupport implements Iden
                 if (getTrain() != null && getTrain().getRoute() != null) {
                     setLastRouteId(getTrain().getRoute().getId());
                 }
-                setRouteLocation(null);
             }
             setDirtyAndFirePropertyChange(DESTINATION_TRACK_CHANGED_PROPERTY, oldTrack, track);
         }
@@ -1397,7 +1396,8 @@ public abstract class RollingStock extends PropertyChangeSupport implements Iden
                     log.error("Rolling stock ({}) has a null route location for next", this); // NOI18N
                 }
                 setLocation(getDestination(), getDestinationTrack(), RollingStock.FORCE); // force RS to destination
-                setDestination(null, null); // also does setRouteLocation(null)
+                setDestination(null, null);
+                setRouteLocation(null);
                 setRouteDestination(null);
                 setLastTrain(getTrain()); // save the last train moving this rs
                 setTrain(null); // this must come after setDestination (route id is set)
@@ -1418,6 +1418,7 @@ public abstract class RollingStock extends PropertyChangeSupport implements Iden
         // train's route id
         setTrain(null);
         setDestination(null, null);
+        setRouteLocation(null);
         setRouteDestination(null);
     }
 
