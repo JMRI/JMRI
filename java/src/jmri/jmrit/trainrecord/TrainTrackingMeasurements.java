@@ -3,11 +3,15 @@ package jmri.jmrit.trainrecord;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
@@ -39,6 +43,13 @@ import jmri.jmrit.roster.RosterSpeedProfile;
  * give its average speed. Where the train's lead loco has a speed profile
  * and its speed command didn't change during the crossing, the speed the
  * profile gives for that command is kept too, so the two can be compared.
+ * <p>
+ * A train's entry into a Block is only measured from when its time is the
+ * time the train got there. Where train tracking worked out only later that
+ * a train had entered a Block, it took the time it worked that out (see
+ * {@link jmri.TrainRecord.Reason.Rule#ENTERED_UNEXPLAINED} and
+ * {@link jmri.TrainRecord.Reason.Rule#ENTERED_UNEXPLAINED_BEYOND}): no crossing or boundary is
+ * measured from that entry.
  * <p>
  * Only detectors are measured from (see {@link TrainTrackingDetectors}): a
  * crossing needs one on the Block crossed and on the Block left for, and a
@@ -86,6 +97,8 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
     private final Map<TrainRecord, Arrivals> arrivals = new LinkedHashMap<>();
     /** The Block each train was last not seen in, until it is seen again or does something else. */
     private final Map<TrainRecord, Block> notSeenIn = new HashMap<>();
+    /** Trail entries whose time was guessed: not measured from. Trail entries are only equal to themselves. */
+    private final Set<TrailEntry> guessed = Collections.newSetFromMap(new WeakHashMap<>());
     private final PropertyChangeListener managerListener = this::managerChanged;
     private final PropertyChangeListener recordListener = this::recordChanged;
 
@@ -188,6 +201,12 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
      * came from at that Block's other boundary, it has crossed that Block.
      */
     private void entered(TrainRecord r, TrailEntry now) {
+        // the record sets the Block's reason before it tells of the trail entry
+        Reason why = r.getReason(now.getBlock());
+        if (why != null && isGuessedTime(why.getRule())) {
+            guessed.add(now);
+            return;
+        }
         Block crossed = now.getFrom();
         if (crossed == null || now.getEnd() == null) {
             return;
@@ -205,7 +224,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
             }
         }
         Block from = before == null ? null : before.getFrom();
-        if (before == null || from == null || from == now.getBlock()) {
+        if (before == null || from == null || from == now.getBlock() || guessed.contains(before)) {
             return;
         }
         measure(r, crossed, from, now.getBlock(), before.getTimeNanos(), now.getTimeNanos());
@@ -257,7 +276,8 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
      *                  {@link System#nanoTime()} scale
      * @return the boundary's measurement, or null if nothing could be
      *         measured: the leading end wasn't seen to cross out of the
-     *         Block, one of the two Blocks has no detector, the train's
+     *         Block, or was only taken later to have crossed, one of the
+     *         two Blocks has no detector, the train's
      *         detected length isn't known, or its speed can't be had from
      *         a steady command and its profile
      */
@@ -272,7 +292,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
                 break;
             }
         }
-        if (crossing == null) {
+        if (crossing == null || guessed.contains(crossing)) {
             return null;
         }
         Block ahead = crossing.getBlock();
@@ -450,6 +470,20 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
         boundaries.clear();
         arrivals.clear();
         notSeenIn.clear();
+        guessed.clear();
+    }
+
+    /** The rules by which a train is taken to have entered a Block some time after it did. */
+    private static final Set<Reason.Rule> GUESSED_TIME = Collections.unmodifiableSet(
+            EnumSet.of(Reason.Rule.ENTERED_UNEXPLAINED, Reason.Rule.ENTERED_UNEXPLAINED_BEYOND));
+
+    /**
+     * @param rule why a train was taken to have entered a Block
+     * @return true if the time it was taken to have entered is when that was
+     *         worked out, not when it got there
+     */
+    static boolean isGuessedTime(@CheckForNull Reason.Rule rule) {
+        return rule != null && GUESSED_TIME.contains(rule);
     }
 
     /** How close, in millimetres, the two ends of an overhang's range are for it to count as known. */

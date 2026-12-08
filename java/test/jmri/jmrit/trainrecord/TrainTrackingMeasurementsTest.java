@@ -511,6 +511,52 @@ public class TrainTrackingMeasurementsTest {
         assertTrue(measurements.getBoundaries().isEmpty());
     }
 
+    @Test
+    public void testAnEntryTakenLaterIsNotMeasuredFrom() {
+        Block a = block("A", 1, 1000);
+        Block b = block("B", 2, 400);
+        Block c = block("C", 3, 600);
+        Block d = block("D", 4, 600);
+        join(a, b);
+        join(b, c);
+        join(c, d);
+        TrainRecord r = profiledTrain("T1", System.nanoTime(), null);
+        TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
+        ThreadingUtil.runOnGUI(() -> {
+            sm.provideSensor("IS1").setCommandedState(Sensor.ACTIVE);
+            r.place(List.of(a), true);
+        });
+        // C shows occupied with no train to explain it
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS3").setCommandedState(Sensor.ACTIVE));
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.ACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().size() == 2, "the front entered B");
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS1").setCommandedState(Sensor.INACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().equals(List.of(b)), "the rear left A");
+        // B empties: the train is taken to be in C now, but its front got there some time before
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.INACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().equals(List.of(c)), "the train was taken to be in C");
+        Reason why = r.getReason(c);
+        assertNotNull(why);
+        assertSame(Reason.Rule.ENTERED_UNEXPLAINED, why.getRule());
+        int before = measurements.getMeasurements().size();
+
+        // the front enters D: C's crossing would be timed from the guess, so it isn't measured
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS4").setCommandedState(Sensor.ACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().size() == 2, "the front entered D");
+        assertSame(d, r.getTrail().get(r.getTrail().size() - 1).getBlock());
+        assertEquals(before, measurements.getMeasurements().size(), "not timed from the guessed entry into C");
+        assertTrue(measurements.getMeasurements(c).isEmpty());
+    }
+
+    @Test
+    public void testGuessedTimeRules() {
+        assertTrue(TrainTrackingMeasurements.isGuessedTime(Reason.Rule.ENTERED_UNEXPLAINED));
+        assertTrue(TrainTrackingMeasurements.isGuessedTime(Reason.Rule.ENTERED_UNEXPLAINED_BEYOND));
+        assertFalse(TrainTrackingMeasurements.isGuessedTime(Reason.Rule.ENTERED));
+        assertFalse(TrainTrackingMeasurements.isGuessedTime(Reason.Rule.ENTERED_THROUGH_DARK));
+        assertFalse(TrainTrackingMeasurements.isGuessedTime(null));
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();
