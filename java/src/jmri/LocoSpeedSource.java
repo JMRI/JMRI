@@ -38,9 +38,11 @@ public interface LocoSpeedSource {
          * The speed or direction commanded for a loco address has changed.
          *
          * @param address   the loco address
-         * @param speed     the speed setting, as
-         *                  {@link Throttle#getSpeedSetting()} gives it: 0 to 1,
-         *                  or less than 0 for an emergency stop
+         * @param speed     the speed setting sent, 0 to 1, or less than 0
+         *                  for an emergency stop: what the loco was told,
+         *                  rounded to its speed steps as its throttle sends
+         *                  it (see {@link SpeedStepMode#quantise(float)}),
+         *                  not the setting a throttle was asked for
          * @param forward   true if the direction is forward
          * @param timeNanos when the source was told of the change, on the
          *                  {@link System#nanoTime()} scale
@@ -58,6 +60,22 @@ public interface LocoSpeedSource {
          *                  scale
          */
         void released(@Nonnull LocoAddress address, long timeNanos);
+
+        /**
+         * A function of a loco address has been turned on or off. Functions
+         * can change how a loco moves (momentum off, a brake, shunting at
+         * half speed, holding its speed), so whoever follows a loco may need
+         * them. Does nothing unless a listener wants functions.
+         *
+         * @param address   the loco address
+         * @param function  the function number, 0 or more
+         * @param on        true if it is now on
+         * @param timeNanos when the source was told of the change, on the
+         *                  {@link System#nanoTime()} scale
+         * @since 5.19.2
+         */
+        default void functionChanged(@Nonnull LocoAddress address, int function, boolean on, long timeNanos) {
+        }
     }
 
     /**

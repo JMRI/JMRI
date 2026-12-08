@@ -76,6 +76,29 @@ public enum SpeedStepMode {
     }
 
     /**
+     * The speed setting a throttle in this mode sends for a speed setting
+     * asked for: rounded to the nearest of its speed steps, as JMRI's
+     * throttles round it when they send it, with any speed above 0 sending
+     * at least the first step. A loco runs at the step sent, so what follows
+     * a loco (train tracking, speed profiles) should use this, not the
+     * setting asked for.
+     *
+     * @param speed the speed setting asked for, 0 to 1; less than 0 for an
+     *              emergency stop
+     * @return the speed setting sent, 0 to 1; an emergency stop unchanged;
+     *         the setting asked for unchanged in a mode whose steps aren't
+     *         known ({@link #UNKNOWN}, {@link #INCREMENTAL})
+     * @since 5.19.2
+     */
+    public float quantise(float speed) {
+        if (speed <= 0f || this == UNKNOWN || this == INCREMENTAL || numSteps < 2) {
+            return speed;
+        }
+        int step = Math.round(Math.min(speed, 1f) * numSteps);
+        return Math.max(1, step) / (float) numSteps;
+    }
+
+    /**
      * Convert a human-readable string to a DCC speed step mode.
      *
      * @param name string version of speed step mode; example "128"
