@@ -65,13 +65,14 @@ public class DirectSystemConnectionMemo extends DefaultSystemConnectionMemo impl
     }
 
     /**
-     * Set the traffic controller instance associated with this connection memo.
+     * Set the ThrottleManager instance associated with this connection memo,
+     * kept as its {@link jmri.ThrottleManager}, where its throttles look for
+     * it when they are released.
      *
      * @param s jmri.jmrix.direct.ThrottleManager object to use.
      */
     public void setThrottleManager(ThrottleManager s){
-        store(s,ThrottleManager.class);
-        InstanceManager.store(get(ThrottleManager.class),ThrottleManager.class);
+        store(s, jmri.ThrottleManager.class);
     }
 
     /**
@@ -79,11 +80,10 @@ public class DirectSystemConnectionMemo extends DefaultSystemConnectionMemo impl
      * @return throttle manager, provided if null.
      */
     public ThrottleManager getThrottleManager(){
-        return (ThrottleManager) classObjectMap.computeIfAbsent(ThrottleManager.class,
+        return (ThrottleManager) classObjectMap.computeIfAbsent(jmri.ThrottleManager.class,
                 (Class<?> c) -> {
-                    setThrottleManager(new ThrottleManager(this));
                     log.debug("Auto create of ThrottleManager for initial configuration");
-                    return get(ThrottleManager.class);
+                    return new ThrottleManager(this);
                 });
     }
 
@@ -100,6 +100,7 @@ public class DirectSystemConnectionMemo extends DefaultSystemConnectionMemo impl
     @Override
     public void configureManagers(){
         setThrottleManager(new ThrottleManager(this));
+        InstanceManager.setThrottleManager(getThrottleManager());
         register();
     }
 
