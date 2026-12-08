@@ -458,6 +458,12 @@ code {
 					delete. A GET has no body: add the token as a query parameter with a JSON string
 					value, for example <code>?token="Ab3dE6gH9k"</code>. The token is then in the URL
 					and can be in logs, thus prefer the WebSocket for these gets.</li>
+				<li>To turn the permission system on without a display, start JmriFaceless with the
+					argument <code>/enable_permissions</code>. Change the default password of the
+					administrator (<code>admin</code>, <code>jmri</code>) before you use these
+					requests on a network. See
+					<a href="../doc/Technical/AppStructure.shtml#faceless_permissions">the application
+					structure page</a> for the arguments and for how to change the password.</li>
 				<li>A put or a post accepts only the fields of the client schema. An unknown field is
 					an error.</li>
 			</ul>

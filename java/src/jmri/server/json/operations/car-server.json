@@ -115,7 +115,8 @@
                 "object",
                 "null"
             ],
-            "description": "The current location of the car"
+            "description": "The current location of the car",
+            "$ref": "#/$defs/rollingStockLocation"
         },
         "utility": {
             "type": "boolean",
@@ -151,28 +152,32 @@
                 "object",
                 "null"
             ],
-            "description": "the current destination of the car"
+            "description": "the current destination of the car",
+            "$ref": "#/$defs/rollingStockLocation"
         },
         "final dest": {
             "type": [
                 "object",
                 "null"
             ],
-            "description": "the final destination of the car"
+            "description": "the final destination of the car",
+            "$ref": "#/$defs/rollingStockLocation"
         },
         "rwe": {
             "type": [
                 "object",
                 "null"
             ],
-            "description": "The location to return the car to when empty or null"
+            "description": "The location to return the car to when empty or null",
+            "$ref": "#/$defs/rollingStockLocation"
         },
         "returnWhenLoaded": {
             "type": [
                 "object",
                 "null"
             ],
-            "description": "The location to return the car to when loaded or null"
+            "description": "The location to return the car to when loaded or null",
+            "$ref": "#/$defs/rollingStockLocation"
         },
         "division": {
             "type": "string",
@@ -245,5 +250,55 @@
         "outOfService",
         "rwe",
         "isLocal"
-    ]
+    ],
+    "$defs": {
+        "rollingStockLocation": {
+            "description": "Short form of a location, used in car and engine messages",
+            "properties": {
+                "userName": {
+                    "type": "string",
+                    "description": "Operations name for location"
+                },
+                "name": {
+                    "type": "string",
+                    "description": "Operations id for location"
+                },
+                "route": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Operations id of the matching route location in the train's route, or null if there is none"
+                },
+                "track": {
+                    "$ref": "#/$defs/rollingStockTrack"
+                }
+            },
+            "additionalProperties": false,
+            "required": [
+                "userName",
+                "name",
+                "route"
+            ]
+        },
+        "rollingStockTrack": {
+            "type": "object",
+            "description": "Short form of a track, used in car and engine messages",
+            "properties": {
+                "userName": {
+                    "type": "string",
+                    "description": "Operations name for track"
+                },
+                "name": {
+                    "type": "string",
+                    "description": "Operations id for track"
+                }
+            },
+            "additionalProperties": false,
+            "required": [
+                "userName",
+                "name"
+            ]
+        }
+    }
 }

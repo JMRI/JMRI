@@ -75,7 +75,12 @@ public abstract class AppsBase {
      *
      * @param applicationName user-visible name of application
      * @param configFileDef   default config filename
-     * @param args            arguments passed to application at launch
+     * @param args            arguments passed to application at launch. The
+     *                        arguments <code>/enable_permissions</code> and
+     *                        <code>/disable_permissions</code> turn the
+     *                        permission system on or off. Only
+     *                        {@link apps.JmriFaceless} accepts them. See
+     *                        {@link #applyPermissionArguments(String[])}.
      */
     @SuppressFBWarnings(value = "SC_START_IN_CTOR",
             justification = "The thread is only called to help improve user experiance when opening the preferences, it is not critical for it to be run at this stage")
@@ -89,6 +94,9 @@ public abstract class AppsBase {
         Log4JUtil.initLogging();
 
         configureProfile();
+
+        // The setting must be in effect before the profile starts a server
+        applyPermissionArguments(args);
 
         installConfigurationManager();
 
@@ -121,6 +129,24 @@ public abstract class AppsBase {
                 logixNG_Manager.activateAllLogixNGs();
             }
         });
+    }
+
+    /**
+     * Handle the arguments <code>/enable_permissions</code> and
+     * <code>/disable_permissions</code>. The constructor calls this method
+     * after {@link #configureProfile()} and before
+     * {@link #installConfigurationManager()}, so the setting is in effect
+     * before the profile starts a server.
+     * <p>
+     * This implementation does not accept the arguments. It logs a warning for
+     * each of them and does not change the permission system. An application
+     * that accepts the arguments overrides this method.
+     * {@link apps.JmriFaceless} is the only such application.
+     *
+     * @param args the arguments passed to the application at launch
+     */
+    protected void applyPermissionArguments(String[] args) {
+        PermissionArguments.warnIgnored(args);
     }
 
     /**
@@ -348,6 +374,11 @@ public abstract class AppsBase {
      * This name will be used for reading and writing the preferences. It need
      * not exist when the program first starts up. This name may be proceeded
      * with <em>config=</em>.
+     * <p>
+     * The arguments <code>/enable_permissions</code> and
+     * <code>/disable_permissions</code>, in any case, are not file names, also
+     * for an application that ignores them. The file name is the first argument
+     * after them.
      *
      * @param def  Default value if no other is provided
      * @param args Argument array from the main routine
@@ -358,9 +389,11 @@ public abstract class AppsBase {
             return;
         }
         // save the configuration filename if present on the command line
-        if (args.length >= 1 && args[0] != null && !args[0].equals("") && !args[0].contains("=")) {
-            def = args[0];
-            log.debug("Config file was specified as: {}", args[0]);
+        // A permission argument is not a configuration file name
+        String first = PermissionArguments.firstNonPermissionArgument(args);
+        if (first != null && !first.equals("") && !first.contains("=")) {
+            def = first;
+            log.debug("Config file was specified as: {}", first);
         }
         for (String arg : args) {
             String[] split = arg.split("=", 2);
