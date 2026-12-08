@@ -15,8 +15,7 @@ public interface TimeProviderManager extends Manager<TimeProvider> {
 
     /**
      * Get the current time provider.
-     * @return the time provider, never null after the time provider manager
-     *         is initialized
+     * @return the time provider
      */
     @Nonnull
     TimeProvider getCurrentTimeProvider();
