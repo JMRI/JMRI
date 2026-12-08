@@ -23,6 +23,11 @@ import jmri.InvokeOnGuiThread;
  * time provider cannot be deleted. The handler listens to the time provider
  * managers for deletes.
  *
+ * <p>
+ * If a lost time provider becomes available again, the handler does not
+ * automatically change back to it. The internal time provider stays current
+ * until the user selects another time provider.
+ *
  * @author Daniel Bergqvist (C) 2025
  */
 public interface CurrentTimeProviderHandler extends VetoableChangeListener {
@@ -33,8 +38,7 @@ public interface CurrentTimeProviderHandler extends VetoableChangeListener {
     /**
      * Fired when the current time provider can no longer be current, or is
      * deleted, and the handler changes to the internal clock. The old value is
-     * the lost time provider; the new value is the internal clock. The handler
-     * does not change back.
+     * the lost time provider; the new value is the internal clock.
      */
     String PROPERTY_CHANGE_CURRENT_TIME_PROVIDER_LOST = "currentTimeProviderLost";
 
