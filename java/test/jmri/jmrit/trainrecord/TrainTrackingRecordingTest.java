@@ -2,6 +2,7 @@ package jmri.jmrit.trainrecord;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -20,10 +21,17 @@ import jmri.InstanceManager;
 import jmri.JmriException;
 import jmri.LocoSpeedSource;
 import jmri.Path;
+import jmri.PowerManager;
+import jmri.Reporter;
+import jmri.ReporterManager;
 import jmri.Sensor;
 import jmri.SensorManager;
 import jmri.TrainRecord;
 import jmri.TrainRecordManager;
+import jmri.Turnout;
+import jmri.TurnoutManager;
+import jmri.implementation.AbstractSensor;
+import jmri.jmrix.ConnectionConfigManager;
 import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
 
@@ -75,26 +83,89 @@ public class TrainTrackingRecordingTest {
         Source source = new Source();
         InstanceManager.store(source, LocoSpeedSource.class);
         File file = new File(dir, "recording.txt");
-        TrainTrackingRecording recording = ThreadingUtil.runOnGUIwithReturn(() -> {
-            try {
-                return new TrainTrackingRecording(file);
-            } catch (IOException ex) {
-                throw new IllegalStateException(ex);
-            }
-        });
+        TrainTrackingRecording recording = record(file);
+        int atStart = recording.getEvents();
         ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS1").setCommandedState(Sensor.ACTIVE));
         source.listener.speedCommanded(new DccLocoAddress(3, false), 0.5f, true, System.nanoTime());
         source.listener.released(new DccLocoAddress(1234, true), System.nanoTime());
-        JUnitUtil.waitFor(() -> recording.getEvents() == 3, "three events");
-        recording.stop();
+        JUnitUtil.waitFor(() -> recording.getEvents() == atStart + 3, "three events");
+        ThreadingUtil.runOnLayout(recording::stop);
         source.listener = null;
 
         List<String> lines = Files.readAllLines(file.toPath(), StandardCharsets.UTF_8);
         assertEquals(TrainTrackingRecording.HEADER, lines.get(0));
-        assertEquals(4, lines.size(), lines.toString());
-        assertTrue(lines.get(1).matches("\\d+\tsensor\tIS1\tACTIVE"), lines.get(1));
-        assertTrue(lines.get(2).matches("\\d+\tspeed\t3\tshort\t0.5\tforward"), lines.get(2));
-        assertTrue(lines.get(3).matches("\\d+\trelease\t1234\tlong"), lines.get(3));
+        assertTrue(lines.get(1).startsWith("# started "), lines.get(1));
+        List<String> events = events(lines);
+        assertTrue(events.contains("0\tstate\tsensor\tIS1\tUNKNOWN"), events.toString());
+        assertTrue(events.stream().anyMatch(l -> l.matches("\\d+\traw\tIS1\tACTIVE")), events.toString());
+        assertTrue(events.stream().anyMatch(l -> l.matches("\\d+\tspeed\t3\tshort\t0.5\tforward")), events.toString());
+        assertTrue(events.stream().anyMatch(l -> l.matches("\\d+\trelease\t1234\tlong")), events.toString());
+    }
+
+    @Test
+    public void testRecordsStartingStateAndChanges() throws IOException {
+        JUnitUtil.initInternalTurnoutManager();
+        JUnitUtil.initDebugPowerManager();
+        Block a = block("A", 1);
+        Reporter reader = InstanceManager.getDefault(ReporterManager.class).provideReporter("IR1");
+        a.setReporter(reader);
+        Turnout t = InstanceManager.getDefault(TurnoutManager.class).provideTurnout("IT1");
+        jmri.jmrit.roster.RosterEntry loco = new jmri.jmrit.roster.RosterEntry();
+        loco.setId("Class 37");
+        loco.setDccAddress("6");
+        loco.setProtocol(jmri.LocoAddress.Protocol.DCC_SHORT);
+        ThreadingUtil.runOnLayout(() -> {
+            t.setCommandedState(Turnout.CLOSED);
+            a.setValue("Up goods");
+            TrainRecord r = InstanceManager.getDefault(TrainRecordManager.class).newRecord("Up goods");
+            r.insertFirstRosterEntry(loco);
+            r.place(List.of(a), true);
+        });
+        File file = new File(dir, "state.txt");
+        TrainTrackingRecording recording = record(file);
+        int atStart = recording.getEvents();
+        ThreadingUtil.runOnLayout(() -> {
+            t.setCommandedState(Turnout.THROWN);
+            reader.setReport("tag 42");
+            try {
+                InstanceManager.getDefault(PowerManager.class).setPower(PowerManager.OFF);
+            } catch (JmriException ex) {
+                throw new IllegalStateException(ex);
+            }
+        });
+        Turnout later = InstanceManager.getDefault(TurnoutManager.class).provideTurnout("IT2"); // as a panel loads
+        JUnitUtil.waitFor(() -> recording.getEvents() == atStart + 3, "the three changes");
+        ThreadingUtil.runOnLayout(recording::stop);
+        ThreadingUtil.runOnLayout(() -> later.setCommandedState(Turnout.THROWN)); // after stopping: not recorded
+
+        List<String> events = events(Files.readAllLines(file.toPath(), StandardCharsets.UTF_8));
+        assertTrue(events.contains("0\tstate\tturnout\tIT1\tCLOSED"), events.toString());
+        assertTrue(events.contains("0\tstate\treporter\tIR1\t"), events.toString());
+        assertTrue(events.contains("0\tstate\tvalue\tIB1\tUp goods"), events.toString());
+        assertTrue(events.stream().anyMatch(l -> l.matches("0\tstate\tpower\t\\w+")), events.toString());
+        assertTrue(events.contains("0\ttrain\tUp goods\ttrue\tIB1\tClass 37=6/short"), events.toString());
+        assertTrue(events.stream().anyMatch(l -> l.matches("\\d+\tturnout\tIT1\tTHROWN")), events.toString());
+        assertTrue(events.stream().anyMatch(l -> l.matches("\\d+\treport\tIR1\ttag 42")), events.toString());
+        assertTrue(events.stream().anyMatch(l -> l.matches("\\d+\tpower\tOFF")), events.toString());
+        assertTrue(events.stream().anyMatch(l -> l.matches("\\d+\tstate\tturnout\tIT2\tUNKNOWN")),
+                "a turnout made while recording is recorded from then: " + events);
+        assertFalse(events.stream().anyMatch(l -> l.matches("\\d+\tturnout\tIT2\tTHROWN")), events.toString());
+    }
+
+    @Test
+    public void testRawChangeRecordedWhenReceived() throws IOException {
+        block("A", 1);
+        File file = new File(dir, "received.txt");
+        TrainTrackingRecording recording = record(file);
+        int atStart = recording.getEvents();
+        // received 5 s after now, as the connection says: the time recorded is when it was received
+        long received = System.nanoTime() + 5_000_000_000L;
+        ThreadingUtil.runOnLayout(() -> ((AbstractSensor) sm.provideSensor("IS1")).setOwnState(Sensor.ACTIVE, received));
+        JUnitUtil.waitFor(() -> recording.getEvents() == atStart + 1, "the raw change");
+        ThreadingUtil.runOnLayout(recording::stop);
+        String raw = events(Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)).stream()
+                .filter(l -> l.contains("\traw\t")).findFirst().orElseThrow();
+        assertTrue(Long.parseLong(raw.split("\t")[0]) >= 5000, raw);
     }
 
     @Test
@@ -147,7 +218,7 @@ public class TrainTrackingRecordingTest {
             return t;
         });
         File file = new File(dir, "replay.txt");
-        Files.write(file.toPath(), List.of(TrainTrackingRecording.HEADER,
+        Files.write(file.toPath(), List.of(TrainTrackingRecording.HEADER_1, // a version 1 recording
                 "100\tsensor\tIS2\tACTIVE", "900\tsensor\tIS1\tINACTIVE"), StandardCharsets.UTF_8);
         Thread t = TrainTrackingRecording.replay(file, 0);
         t.join(10_000);
@@ -167,7 +238,7 @@ public class TrainTrackingRecordingTest {
             return t;
         });
         File file = new File(dir, "speeds.txt");
-        Files.write(file.toPath(), List.of(TrainTrackingRecording.HEADER,
+        Files.write(file.toPath(), List.of(TrainTrackingRecording.HEADER_1,
                 "0\tspeed\t3\tshort\t0.5\tforward", "300\tspeed\t3\tshort\t0.25\treverse",
                 "600\trelease\t3\tshort"), StandardCharsets.UTF_8);
 
@@ -194,9 +265,11 @@ public class TrainTrackingRecordingTest {
     @Test
     public void testReplayRefused() throws IOException {
         block("A", 1);
+        InstanceManager.getDefault(ConnectionConfigManager.class)
+                .add(new jmri.jmrix.can.adapters.gridconnect.canusb.serialdriver.ConnectionConfig()); // real hardware
         File file = new File(dir, "layout.txt");
         Files.write(file.toPath(), List.of(TrainTrackingRecording.HEADER,
-                "100\tsensor\tIS1\tACTIVE", "200\tsensor\tLS12\tACTIVE"), StandardCharsets.UTF_8);
+                "100\traw\tIS1\tACTIVE", "200\traw\tLS12\tACTIVE"), StandardCharsets.UTF_8);
         JmriException e = assertThrows(JmriException.class, () -> TrainTrackingRecording.replay(file, 0));
         assertTrue(e.getMessage().endsWith(": LS12"), e.getMessage());
 
@@ -204,6 +277,81 @@ public class TrainTrackingRecordingTest {
         Files.write(notOne.toPath(), List.of("something else"), StandardCharsets.UTF_8);
         e = assertThrows(JmriException.class, () -> TrainTrackingRecording.replay(notOne, 0));
         assertEquals("other.txt is not a train tracking recording.", e.getMessage());
+    }
+
+    @Test
+    public void testReplayOntoAConnectionsSensorsOnlyInASimulatedProfile() throws IOException, JmriException,
+            InterruptedException {
+        // a second connection's sensors, as a panel file for the layout names them
+        jmri.jmrix.internal.InternalSystemConnectionMemo memo
+                = new jmri.jmrix.internal.InternalSystemConnectionMemo("J", "Juliet"); // NOI18N
+        jmri.jmrix.internal.InternalSensorManager jm = new jmri.jmrix.internal.InternalSensorManager(memo);
+        ((jmri.managers.ProxySensorManager) InstanceManager.getDefault(SensorManager.class)).addManager(jm);
+        Sensor js = jm.provideSensor("JS1");
+        File file = new File(dir, "panel.txt");
+        Files.write(file.toPath(), List.of(TrainTrackingRecording.HEADER, "0\tstate\tsensor\tJS1\tINACTIVE",
+                "100\traw\tJS1\tACTIVE"), StandardCharsets.UTF_8);
+
+        ConnectionConfigManager connections = InstanceManager.getDefault(ConnectionConfigManager.class);
+        jmri.jmrix.ConnectionConfig real = new jmri.jmrix.can.adapters.gridconnect.canusb.serialdriver.ConnectionConfig();
+        connections.add(new jmri.jmrix.can.adapters.loopback.ConnectionConfig());
+        connections.add(real);
+        JmriException e = assertThrows(JmriException.class, () -> TrainTrackingRecording.replay(file, 0));
+        assertTrue(e.getMessage().endsWith(": JS1"), "refused while a connection is real: " + e.getMessage());
+        assertEquals(Sensor.UNKNOWN, js.getKnownState(), "nothing replayed");
+
+        connections.remove(real);
+        TrainTrackingRecording.replay(file, 0).join(10_000);
+        JUnitUtil.waitFor(() -> js.getKnownState() == Sensor.ACTIVE, "replayed onto the connection's own sensor");
+    }
+
+    @Test
+    public void testReplayGivesRawChangesToTheSensorsDebounce() throws IOException, InterruptedException,
+            JmriException {
+        block("A", 1);
+        Sensor s = sm.provideSensor("IS1");
+        s.setUseDefaultTimerSettings(false);
+        s.setSensorDebounceGoingActiveTimer(500);
+        ThreadingUtil.runOnLayout(() -> ((AbstractSensor) s).setOwnState(Sensor.INACTIVE));
+        List<Integer> known = new java.util.concurrent.CopyOnWriteArrayList<>();
+        s.addPropertyChangeListener(Sensor.PROPERTY_KNOWN_STATE, e -> known.add((Integer) e.getNewValue()));
+        File file = new File(dir, "pulse.txt");
+        // a pulse far shorter than the debounce, then a change that lasts: the sensor's debounce filters the
+        // pulse, as it did on the layout, so the only change of known state is the lasting one
+        Files.write(file.toPath(), List.of(TrainTrackingRecording.HEADER,
+                "100\traw\tIS1\tACTIVE", "100\traw\tIS1\tINACTIVE", "100\traw\tIS1\tACTIVE"),
+                StandardCharsets.UTF_8);
+        TrainTrackingRecording.replay(file, 0).join(10_000);
+        JUnitUtil.waitFor(() -> s.getKnownState() == Sensor.ACTIVE, "the lasting change taken after the debounce");
+        assertEquals(List.of(Sensor.ACTIVE), known, "the pulse made no change of known state");
+    }
+
+    @Test
+    public void testReplayStartingStateAndTrains() throws IOException, InterruptedException, JmriException {
+        JUnitUtil.initInternalTurnoutManager();
+        Block a = block("A", 1);
+        Block b = block("B", 2);
+        a.addPath(new Path(b, 0, 0));
+        b.addPath(new Path(a, 0, 0));
+        Reporter reader = InstanceManager.getDefault(ReporterManager.class).provideReporter("IR1");
+        Turnout t = InstanceManager.getDefault(TurnoutManager.class).provideTurnout("IT1");
+        File file = new File(dir, "session.txt");
+        Files.write(file.toPath(), List.of(TrainTrackingRecording.HEADER, "# started 2026-12-08T20:30:00Z",
+                "0\tstate\tsensor\tIS1\tACTIVE", "0\tstate\tsensor\tIS2\tINACTIVE",
+                "0\tstate\tturnout\tIT1\tTHROWN", "0\tstate\treporter\tIR1\ttag 7",
+                "0\ttrain\tUp goods\ttrue\tIB1\tNot In This Roster=6/short",
+                "50\tspeed\t6\tshort\t0.5\tforward",
+                "100\traw\tIS2\tACTIVE", "200\traw\tIS1\tINACTIVE", "300\tturnout\tIT1\tCLOSED"),
+                StandardCharsets.UTF_8);
+        TrainTrackingRecording.replay(file, 0).join(10_000);
+        TrainRecord r = InstanceManager.getDefault(TrainRecordManager.class).getByName("Up goods");
+        assertNotNull(r, "the train's record is made");
+        JUnitUtil.waitFor(() -> r.getBlocks().equals(List.of(b)), "placed in A, then followed into B");
+        assertEquals(List.of(new DccLocoAddress(6, false)), r.getLocoAddresses(),
+                "its loco from the address recorded, since the roster doesn't have it");
+        JUnitUtil.waitFor(() -> r.getCommands().size() == 1, "its speed command, by that address");
+        JUnitUtil.waitFor(() -> t.getKnownState() == Turnout.CLOSED, "the turnout as later recorded");
+        assertEquals("tag 7", reader.getCurrentReport());
     }
 
     @Test
@@ -223,11 +371,27 @@ public class TrainTrackingRecordingTest {
         assertTrue(s.contains("Occupied, no train: none"), s);
     }
 
+    private static TrainTrackingRecording record(File file) {
+        return ThreadingUtil.runOnGUIwithReturn(() -> {
+            try {
+                return new TrainTrackingRecording(file);
+            } catch (IOException ex) {
+                throw new IllegalStateException(ex);
+            }
+        });
+    }
+
+    /** The event lines of a recording: those that aren't comments. */
+    private static List<String> events(List<String> lines) {
+        return lines.stream().filter(l -> !l.startsWith("#")).collect(java.util.stream.Collectors.toList());
+    }
+
     @BeforeEach
     public void setUp() throws IOException {
         JUnitUtil.setUp();
         JUnitUtil.resetProfileManager(new jmri.profile.NullProfile(dir));
         JUnitUtil.initInternalSensorManager();
+        JUnitUtil.initConnectionConfigManager();
         sm = InstanceManager.getDefault(SensorManager.class);
     }
 

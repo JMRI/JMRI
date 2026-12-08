@@ -24,6 +24,7 @@ import jmri.TrainRecordManager;
 import jmri.jmrit.trainrecord.TrainRecordReasons;
 import jmri.jmrit.trainrecord.TrainTrackingDiagnostics;
 import jmri.jmrit.trainrecord.TrainTrackingRecording;
+import jmri.jmrit.trainrecord.TrainTrackingSessionRecorder;
 import jmri.util.FileUtil;
 import jmri.util.JmriJFrame;
 import jmri.util.ThreadingUtil;
@@ -120,6 +121,19 @@ public class DiagnosticsFrame extends JmriJFrame {
                 r.addPropertyChangeListener(TrainRecord.PROPERTY_HISTORY, historyListener);
             }
         });
+        File session = sessionFile();
+        if (session != null) {
+            traceLine(Bundle.getMessage("DiagnosticsSessionRecording", session.getPath()));
+        }
+    }
+
+    /**
+     * @return the file this session is being recorded to, or null if it isn't
+     */
+    @CheckForNull
+    private static File sessionFile() {
+        TrainTrackingSessionRecorder recorder = InstanceManager.getNullableDefault(TrainTrackingSessionRecorder.class);
+        return recorder == null ? null : ThreadingUtil.runOnGUIwithReturn(recorder::getFile);
     }
 
     private void managerChanged(PropertyChangeEvent e) {
@@ -197,7 +211,9 @@ public class DiagnosticsFrame extends JmriJFrame {
     }
 
     private void replayPressed() {
-        File file = choose(false, new File(FileUtil.getUserFilesPath(), "traintracking-recording.txt")); // NOI18N
+        File newest = TrainTrackingSessionRecorder.newest(null);
+        File file = choose(false, newest != null ? newest
+                : new File(FileUtil.getUserFilesPath(), "traintracking-recording.txt")); // NOI18N
         if (file == null) {
             return;
         }

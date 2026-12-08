@@ -94,7 +94,7 @@ public class DiagnosticsFrameTest {
         new JButtonOperator(f, Bundle.getMessage("DiagnosticsRecord")); // the button is Record... again
         List<String> lines = Files.readAllLines(recording.toPath(), StandardCharsets.UTF_8);
         assertEquals(jmri.jmrit.trainrecord.TrainTrackingRecording.HEADER, lines.get(0));
-        assertTrue(lines.get(1).endsWith("\tsensor\tIS1\tACTIVE"), lines.get(1));
+        assertTrue(lines.stream().anyMatch(l -> l.matches("\\d+\traw\tIS1\tACTIVE")), lines.toString());
 
         // Replay... puts the sensor back as recorded
         ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS1").setCommandedState(Sensor.INACTIVE));

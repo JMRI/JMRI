@@ -197,14 +197,46 @@
 
       <p><span class="since">since 5.19.2</span><strong>Tools &gt; Train Tracking &gt;
       Diagnostics</strong> shows a trace of every change
-      train tracking makes, with its reason, as it makes it. <strong>Record...</strong> writes every
-      Block sensor change and speed command to a file until <strong>Stop Recording</strong> is
-      pressed. <strong>Replay...</strong> plays a recording back, at the speed it was recorded,
-      onto internal sensors only, so nothing on a layout changes: use it with a copy of the panel
-      file whose Block sensors are internal, as the layout simulator does, to see again what
-      train tracking made of a session. <strong>Save Diagnostics...</strong> writes everything
-      train tracking knows (each train, its trail, speed commands and history, the warnings,
-      measurements and advice) to a text file, to attach to a question or a report.</p>
+      train tracking makes, with its reason, as it makes it. <strong>Save Diagnostics...</strong>
+      writes everything train tracking knows (each train, its trail, speed commands and history,
+      the warnings, measurements and advice) to a text file, to attach to a question or a
+      report.</p>
+
+      <h3 id="recording">Recording and replaying a session</h3>
+
+      <p><strong>Record...</strong> writes what train tracking is told to a file until
+      <strong>Stop Recording</strong> is pressed: first the state when it started (each Block
+      sensor, turnout and Block reporter, the track power, each Block's value, and the trains
+      placed, with their locos' addresses), then each change of a Block sensor (timed when its
+      connection received it), turnout, Block reporter or track power, and each speed command.
+      Blocks and turnouts loaded after the recording starts are recorded from then on.</p>
+
+      <p>To have every session recorded, so that when something goes wrong what led up to it is
+      already on file, turn on <strong>Preferences &gt; Train Tracking &gt; Record what train
+      tracking is told in every session</strong>. Each session is then recorded from start-up to
+      a file of its own in the <code>traintracking/recordings</code> folder of the profile's
+      user files, named for when it started; the 10 most recent are kept. It is off unless
+      chosen.</p>
+
+      <p><strong>Replay...</strong> sets the state the recording started with, places its
+      trains, then plays it back at the speed it was recorded. A Block sensor's changes are
+      replayed as its connection would give them, so the sensor's own debounce settings act on
+      them as they did. So that nothing on a layout changes:</p>
+
+      <ul>
+        <li>in a profile whose connections are all simulators (such as CAN Simulation or the
+        LocoNet Simulator), a recording is replayed onto the sensors, turnouts and reporters the
+        panel file names, so the layout's own panel file can be used unchanged;</li>
+
+        <li>in any other profile, it is replayed only onto internal sensors, turnouts and
+        reporters (a copy of the panel file that uses them), and track power is not
+        replayed.</li>
+      </ul>
+
+      <p>A train whose locos are not in the roster is given its loco addresses from the
+      recording, so its speed commands still reach it; without the roster entry its speed
+      profile is not known. To reproduce a session exactly, use the same panel file and roster
+      as the layout.</p>
 
       <h2 id="blockTable">The Block Table</h2>
 
