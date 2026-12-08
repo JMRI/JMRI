@@ -7,7 +7,7 @@
         "array"
     ],
     "description": "Message from JMRI to client",
-    "definitions": {
+    "$defs": {
         "jmri-json-server-message": {
             "anyOf": [
                 {
@@ -78,13 +78,13 @@
     },
     "anyOf": [
         {
-            "$ref": "#/definitions/jmri-json-server-message"
+            "$ref": "#/$defs/jmri-json-server-message"
         },
         {
             "type": "array",
             "description": "Multiple results in response to client message",
             "items": {
-                "$ref": "#/definitions/jmri-json-server-message"
+                "$ref": "#/$defs/jmri-json-server-message"
             }
         }
     ]
