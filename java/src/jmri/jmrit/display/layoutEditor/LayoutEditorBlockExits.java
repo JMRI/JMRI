@@ -30,8 +30,10 @@ import org.openide.util.lookup.ServiceProvider;
  * <p>
  * Where the way to the exit leaves a turnout in the same Block by its
  * continuing or diverging route, that turnout must be set that way for a
- * train to reach it. Only the turnout nearest the exit is looked at; the way
- * to an exit on a crossover or a slip has no condition.
+ * train to reach it; and so on back into the Block, through each turnout
+ * whose continuing or diverging route leads towards the exit, until a
+ * turnout is reached by its throat (either route then leads there), a
+ * crossover or a slip, or the Block ends.
  *
  * @author Keith Bruce Copyright (C) 2026
  * @since 5.19.2
@@ -168,28 +170,30 @@ public class LayoutEditorBlockExits implements BlockExits.Finder {
     /**
      * An exit at a turnout's, crossing's, turntable's or traverser's own
      * connection: a plain turnout's continuing or diverging route must be
-     * set towards it.
+     * set towards it, and so must any further turnouts on the way back into
+     * the Block.
      */
     @Nonnull
     private static BlockExits.Exit atConnection(@Nonnull Block block, @Nonnull LayoutTrack conn,
             HitPointType type, @Nonnull String where) {
+        List<BlockExits.Exit.Setting> settings = new ArrayList<>();
         if (conn instanceof LayoutTurnout && !(conn instanceof LayoutSlip)) {
-            BlockExits.Exit e = byTurnoutLeg(block, (LayoutTurnout) conn, type, where);
-            if (e != null) {
-                return e;
+            LayoutTurnout lt = (LayoutTurnout) conn;
+            TrackSegment next = throughTurnout(block, lt, type, settings);
+            if (next != null) {
+                follow(block, next, next.getConnect1() == lt ? 1 : 2, settings);
             }
         }
-        return new BlockExits.Exit(block, null, 0, where);
+        return new BlockExits.Exit(block, settings, where);
     }
 
     /**
-     * An exit reached through a plain turnout's continuing (B) or diverging
-     * (C) route, with the state that sets it; null for its throat (A), a
-     * crossover, or a turnout with no Turnout.
+     * The setting of a plain turnout's continuing (B) or diverging (C)
+     * route; null for its throat (A), a crossover, or a turnout with no
+     * Turnout.
      */
     @CheckForNull
-    private static BlockExits.Exit byTurnoutLeg(@Nonnull Block block, @Nonnull LayoutTurnout lt,
-            HitPointType type, @Nonnull String where) {
+    private static BlockExits.Exit.Setting legSetting(@Nonnull LayoutTurnout lt, HitPointType type) {
         Turnout t = lt.getTurnout();
         if (t == null || !LayoutTurnout.isTurnoutTypeTurnout(lt.getTurnoutType())) {
             return null;
@@ -197,24 +201,65 @@ public class LayoutEditorBlockExits implements BlockExits.Finder {
         int continuing = lt.getContinuingSense();
         int diverging = continuing == Turnout.CLOSED ? Turnout.THROWN : Turnout.CLOSED;
         if (type == HitPointType.TURNOUT_B) {
-            return new BlockExits.Exit(block, t, continuing, where);
+            return new BlockExits.Exit.Setting(t, continuing);
         }
         if (type == HitPointType.TURNOUT_C) {
-            return new BlockExits.Exit(block, t, diverging, where);
+            return new BlockExits.Exit.Setting(t, diverging);
+        }
+        return null;
+    }
+
+    /**
+     * The way back from an exit reaches a turnout in the Block by one of its
+     * legs. By its continuing or diverging leg, that route must be set, and
+     * the way goes on back from its throat; by its throat, or at a crossover,
+     * either route reaches the exit, so the way back ends there.
+     *
+     * @return the segment in the Block at the turnout's throat, to follow
+     *         on, or null if the way back ends here
+     */
+    @CheckForNull
+    private static TrackSegment throughTurnout(@Nonnull Block block, @Nonnull LayoutTurnout lt, HitPointType type,
+            @Nonnull List<BlockExits.Exit.Setting> settings) {
+        BlockExits.Exit.Setting setting = legSetting(lt, type);
+        if (setting == null) {
+            return null;
+        }
+        settings.add(setting);
+        LayoutTrack throat = lt.getConnectA();
+        if (throat instanceof TrackSegment && blockOf(lt.getLayoutBlock()) == block
+                && blockOf(((TrackSegment) throat).getLayoutBlock()) == block) {
+            return (TrackSegment) throat;
         }
         return null;
     }
 
     /**
      * An exit at the end of a segment in the Block: follow the track back
-     * into the Block, through anchors, to the first turnout, whose route
-     * towards the exit must then be set.
+     * into the Block, through anchors and the turnouts whose routes lead
+     * towards the exit, each of which must then be set that way.
      */
     @Nonnull
     private static BlockExits.Exit wayBack(@Nonnull Block block, @Nonnull TrackSegment exitSegment, int exitEnd,
             @Nonnull String where) {
-        TrackSegment s = exitSegment;
-        int fromEnd = exitEnd;
+        List<BlockExits.Exit.Setting> settings = new ArrayList<>();
+        follow(block, exitSegment, exitEnd, settings);
+        return new BlockExits.Exit(block, settings, where);
+    }
+
+    /**
+     * Follow the track in the Block back from a segment's end nearer the
+     * exit, adding the turnout settings the way needs.
+     *
+     * @param block    the Block
+     * @param segment  the segment
+     * @param nearEnd  its end (1 or 2) nearer the exit
+     * @param settings the settings found, nearest the exit first
+     */
+    private static void follow(@Nonnull Block block, @Nonnull TrackSegment segment, int nearEnd,
+            @Nonnull List<BlockExits.Exit.Setting> settings) {
+        TrackSegment s = segment;
+        int fromEnd = nearEnd;
         for (int step = 0; step < MOST_STEPS; step++) {
             LayoutTrack conn = fromEnd == 1 ? s.getConnect2() : s.getConnect1();
             HitPointType type = fromEnd == 1 ? s.getType2() : s.getType1();
@@ -223,7 +268,7 @@ public class LayoutEditorBlockExits implements BlockExits.Finder {
                 PositionablePoint p = (PositionablePoint) conn;
                 TrackSegment next = p.getConnect1() == s ? p.getConnect2() : p.getConnect1();
                 if (next == null || blockOf(next.getLayoutBlock()) != block) {
-                    break;
+                    return;
                 }
                 fromEnd = next.getConnect1() == p ? 1 : 2;
                 s = next;
@@ -231,13 +276,16 @@ public class LayoutEditorBlockExits implements BlockExits.Finder {
             }
             if (conn instanceof LayoutTurnout && !(conn instanceof LayoutSlip)
                     && blockOf(joined(conn, type, s).block) == block) {
-                BlockExits.Exit e = byTurnoutLeg(block, (LayoutTurnout) conn, type, where);
-                if (e != null) {
-                    return e;
+                LayoutTurnout lt = (LayoutTurnout) conn;
+                TrackSegment next = throughTurnout(block, lt, type, settings);
+                if (next == null) {
+                    return;
                 }
+                fromEnd = next.getConnect1() == lt ? 1 : 2;
+                s = next;
+                continue;
             }
-            break;
+            return;
         }
-        return new BlockExits.Exit(block, null, 0, where);
     }
 }

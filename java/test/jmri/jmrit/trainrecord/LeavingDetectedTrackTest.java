@@ -69,6 +69,7 @@ public class LeavingDetectedTrackTest {
         Block x = new Block("IB9", "X");
         Turnout t = mock(Turnout.class);
         BlockExits.Exit e = new BlockExits.Exit(x, t, Turnout.THROWN, "panel");
+        assertEquals(1, e.getSettings().size(), "one turnout on the way");
         when(t.getKnownState()).thenReturn(Turnout.THROWN);
         assertTrue(e.isSet(), "set towards the exit");
         when(t.getKnownState()).thenReturn(Turnout.CLOSED);
@@ -79,6 +80,20 @@ public class LeavingDetectedTrackTest {
         when(t.getCommandedState()).thenReturn(Turnout.CLOSED);
         assertFalse(e.isSet());
         assertTrue(new BlockExits.Exit(x, null, 0, "panel").isSet(), "no turnout on the way");
+    }
+
+    @Test
+    public void testExitThroughTwoTurnoutsIsSetOnlyWhenBothAre() {
+        Block x = new Block("IB9", "X");
+        Turnout near = mock(Turnout.class);
+        Turnout far = mock(Turnout.class);
+        BlockExits.Exit e = new BlockExits.Exit(x, List.of(new BlockExits.Exit.Setting(near, Turnout.THROWN),
+                new BlockExits.Exit.Setting(far, Turnout.CLOSED)), "panel");
+        when(near.getKnownState()).thenReturn(Turnout.THROWN);
+        when(far.getKnownState()).thenReturn(Turnout.CLOSED);
+        assertTrue(e.isSet(), "both set towards the exit");
+        when(far.getKnownState()).thenReturn(Turnout.THROWN);
+        assertFalse(e.isSet(), "the far one set away from it");
     }
 
     /**
@@ -109,6 +124,83 @@ public class LeavingDetectedTrackTest {
         assertEquals(TrainRecord.Reason.Rule.LEFT_ONTO_UNDETECTED, r.getHistory().get(0).getRule());
         assertSame(b, r.getHistory().get(0).getBlock(), "where it left");
         assertTrue(warnings.getWarnings().isEmpty(), "no warning");
+    }
+
+    /**
+     * D, beyond B, has no detector and an exit onto track that isn't a Block:
+     * a train run out of B that way, which B has no exit of its own for, has
+     * left detected track once B is empty.
+     */
+    @Test
+    public void testLeavesIntoDarkBlocksThatEndInAnExit() {
+        TrainRecord r = shunterEntersB();
+        Block d = darkBeyondB();
+        BlockExits.setSetting(d, Boolean.TRUE);
+        assertFalse(BlockExits.canLeave(b), "no exit of B's own");
+        assertTrue(BlockExits.canLeave(b, a), "on into D, which leads only off detected track");
+        assertFalse(BlockExits.canLeave(b, d), "not when the train came from D");
+
+        TrainTrackingWarnings warnings = InstanceManager.getDefault(TrainTrackingWarnings.class);
+        SensorManager sm = InstanceManager.getDefault(SensorManager.class);
+        long entered = r.getTrail().get(r.getTrail().size() - 1).getTimeNanos();
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS1").setCommandedState(Sensor.INACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().equals(List.of(b)), "the rear left A");
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 8 * S));
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 8 * S
+                + TrainTrackingWarnings.OVERDUE_SECONDS * S));
+        assertEquals(Confidence.CONFIRMED, r.getConfidence(), "leaving, not stalled");
+
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.INACTIVE));
+        JUnitUtil.waitFor(() -> r.getConfidence() == Confidence.ESTIMATED, "B went empty");
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 14 * S));
+        assertFalse(r.isPlaced(), "left detected track");
+        assertSame(b, r.getHistory().get(0).getBlock(), "where it left: the last Block it was seen in");
+        assertTrue(warnings.getWarnings().isEmpty(), "no warning");
+    }
+
+    /**
+     * Dark D, beyond B, also leads on into detected E: a train that way would
+     * be seen again, so it is followed as before, and stalls if it isn't.
+     * Set to No, B lets no train leave, whatever lies beyond it.
+     */
+    @Test
+    public void testDarkBlocksLeadingOnToDetectedTrackAreNotAWayOff() {
+        TrainRecord r = shunterEntersB();
+        Block d = darkBeyondB();
+        BlockExits.setSetting(d, Boolean.TRUE);
+        Block e = new Block("IB4", "E");
+        e.setSensor("IS4");
+        InstanceManager.getDefault(SensorManager.class).provideSensor("IS4");
+        d.addPath(new Path(e, 0, 0));
+        e.addPath(new Path(d, 0, 0));
+        assertFalse(BlockExits.canLeave(b, a), "D leads on to E, where the train would be seen");
+
+        TrainTrackingWarnings warnings = InstanceManager.getDefault(TrainTrackingWarnings.class);
+        long entered = r.getTrail().get(r.getTrail().size() - 1).getTimeNanos();
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 8 * S));
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 8 * S
+                + TrainTrackingWarnings.OVERDUE_SECONDS * S));
+        assertEquals(Confidence.STALLED, r.getConfidence(), "stalled, as before");
+
+        Block d2 = new Block("IB5", "D2");
+        BlockExits.setSetting(d2, Boolean.TRUE);
+        Block c = new Block("IB6", "C");
+        c.setSensor("IS6");
+        c.addPath(new Path(d2, 0, 0));
+        d2.addPath(new Path(c, 0, 0));
+        assertTrue(BlockExits.canLeave(c, null), "C leads only into dark D2, which has an exit");
+        BlockExits.setSetting(c, Boolean.FALSE);
+        assertFalse(BlockExits.canLeave(c, null), "set to No: no train leaves C");
+    }
+
+    /** D: a Block with no detector, joined to the far end of B. */
+    private Block darkBeyondB() {
+        Block d = new Block("IB3", "D");
+        d.setLength(600);
+        b.addPath(new Path(d, 0, 0));
+        d.addPath(new Path(b, 0, 0));
+        InstanceManager.getDefault(jmri.BlockManager.class).register(d);
+        return d;
     }
 
     /** With no exit, the same run gives the stall warning, as before. */

@@ -1,14 +1,19 @@
 package jmri.jmrit.trainrecord;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.ServiceLoader;
+import java.util.Set;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
 
 import jmri.Block;
+import jmri.Path;
 import jmri.Turnout;
 
 /**
@@ -43,12 +48,70 @@ public final class BlockExits {
      */
     public static final class Exit {
 
+        /**
+         * A turnout in the Block that must be set one way for a train to
+         * reach an exit.
+         */
+        public static final class Setting {
+
+            private final Turnout turnout;
+            private final int state;
+
+            /**
+             * @param turnout the turnout
+             * @param state   the state it must be in
+             */
+            public Setting(@Nonnull Turnout turnout, int state) {
+                this.turnout = Objects.requireNonNull(turnout, "turnout");
+                this.state = state;
+            }
+
+            /** @return the turnout */
+            @Nonnull
+            public Turnout getTurnout() {
+                return turnout;
+            }
+
+            /** @return the state it must be in */
+            public int getState() {
+                return state;
+            }
+
+            /**
+             * Whether the turnout is shown set this way, or, with no
+             * feedback, was last told to be.
+             *
+             * @return true if it is set this way
+             */
+            public boolean isSet() {
+                int known = turnout.getKnownState();
+                if (known == Turnout.CLOSED || known == Turnout.THROWN) {
+                    return known == state;
+                }
+                return turnout.getCommandedState() == state;
+            }
+        }
+
         private final Block block;
-        private final Turnout turnout;
-        private final int state;
+        private final List<Setting> settings;
         private final String where;
 
         /**
+         * @param block    the Block a train leaves
+         * @param settings the turnouts in that Block that must be set for a
+         *                 train to reach the exit, nearest the exit first;
+         *                 empty if none need be
+         * @param where    where the exit is, for people: a panel's name, say
+         */
+        public Exit(@Nonnull Block block, @Nonnull List<Setting> settings, @Nonnull String where) {
+            this.block = Objects.requireNonNull(block, "block");
+            this.settings = List.copyOf(settings);
+            this.where = Objects.requireNonNull(where, "where");
+        }
+
+        /**
+         * An exit reached through at most one turnout.
+         *
          * @param block   the Block a train leaves
          * @param turnout the turnout in that Block that must be set for a
          *                train to reach the exit, or null if none need be
@@ -56,10 +119,7 @@ public final class BlockExits {
          * @param where   where the exit is, for people: a panel's name, say
          */
         public Exit(@Nonnull Block block, @CheckForNull Turnout turnout, int state, @Nonnull String where) {
-            this.block = Objects.requireNonNull(block, "block");
-            this.turnout = turnout;
-            this.state = state;
-            this.where = Objects.requireNonNull(where, "where");
+            this(block, turnout == null ? List.of() : List.of(new Setting(turnout, state)), where);
         }
 
         /** @return the Block a train leaves */
@@ -68,15 +128,10 @@ public final class BlockExits {
             return block;
         }
 
-        /** @return the turnout that must be set towards the exit, or null */
-        @CheckForNull
-        public Turnout getTurnout() {
-            return turnout;
-        }
-
-        /** @return the state the turnout must be in */
-        public int getState() {
-            return state;
+        /** @return the turnouts that must be set towards the exit, nearest the exit first; empty if none */
+        @Nonnull
+        public List<Setting> getSettings() {
+            return settings;
         }
 
         /** @return where the exit is, for people */
@@ -86,20 +141,18 @@ public final class BlockExits {
         }
 
         /**
-         * Whether a train can reach the exit now: its turnout, if it has one,
-         * is shown set towards it, or, with no feedback, was last told to be.
+         * Whether a train can reach the exit now: every turnout on the way
+         * is set towards it.
          *
          * @return true if the way to the exit is set
          */
         public boolean isSet() {
-            if (turnout == null) {
-                return true;
+            for (Setting t : settings) {
+                if (!t.isSet()) {
+                    return false;
+                }
             }
-            int known = turnout.getKnownState();
-            if (known == Turnout.CLOSED || known == Turnout.THROWN) {
-                return known == state;
-            }
-            return turnout.getCommandedState() == state;
+            return true;
         }
 
         @Override
@@ -197,6 +250,70 @@ public final class BlockExits {
             }
         }
         return false;
+    }
+
+    /**
+     * Whether a train leaving a Block, away from the Block it came from, can
+     * go onto track that isn't detected: the Block has a set exit of its own
+     * ({@link #canLeave(Block)}), or the way set on from it runs only into
+     * Blocks with no detector and ends where trains can leave onto track
+     * that isn't a Block. A train going into such dark Blocks can't be seen
+     * again in any detected Block but this one, so it is as gone as one that
+     * left by an exit of this Block. Dark Blocks with a set way on into a
+     * detected Block don't count: a train is followed through them. The
+     * Block's property set to say no train can leave it is obeyed here too.
+     *
+     * @param block    the Block
+     * @param cameFrom the Block the train came from, or null if not known;
+     *                 the way back there isn't followed
+     * @return true if a train leaving the Block that way can go onto
+     *         undetected track
+     */
+    public static boolean canLeave(@Nonnull Block block, @CheckForNull Block cameFrom) {
+        if (Boolean.FALSE.equals(getSetting(block))) {
+            return false; // set to say no train can leave this Block onto undetected track
+        }
+        return canLeave(block) || intoDarkBlocksOnly(block, cameFrom);
+    }
+
+    /**
+     * Whether the way set on from a Block, not back towards where a train
+     * came from, reaches only Blocks with no detector, at least one of which
+     * has a set exit onto track that isn't a Block.
+     */
+    private static boolean intoDarkBlocksOnly(@Nonnull Block block, @CheckForNull Block cameFrom) {
+        Set<Block> seen = new HashSet<>();
+        seen.add(block);
+        Deque<Block> toDo = new ArrayDeque<>();
+        toDo.add(block);
+        boolean exit = false;
+        boolean anyDark = false;
+        while (!toDo.isEmpty()) {
+            Block b = toDo.remove();
+            for (Path p : b.getPaths()) {
+                Block next = p.getBlock();
+                if (next == null || seen.contains(next) || (b == block && next == cameFrom) || !b.isPathSet(p)) {
+                    continue; // not back the way the train came
+                }
+                if (!isDark(next)) {
+                    return false; // a train that way would be seen again
+                }
+                seen.add(next);
+                anyDark = true;
+                exit |= canLeave(next);
+                toDo.add(next);
+            }
+        }
+        return anyDark && exit;
+    }
+
+    /**
+     * @param b a Block
+     * @return true if train tracking can't see trains in it: it has no
+     *         sensor, or is a ghost Block
+     */
+    private static boolean isDark(@Nonnull Block b) {
+        return b.getIsGhost() || b.getSensor() == null;
     }
 
     /**

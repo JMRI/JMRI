@@ -1,7 +1,6 @@
 package jmri.jmrit.display.layoutEditor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -74,7 +73,7 @@ public class LayoutEditorBlockExitsTest {
         List<Exit> exits = LayoutEditorBlockExits.find(x.getBlock(), List.of(main, yard), "Panel");
         assertEquals(1, exits.size(), "one exit, found from the segment in X");
         assertSame(x.getBlock(), exits.get(0).getBlock());
-        assertNull(exits.get(0).getTurnout(), "nothing to set on the way");
+        assertTrue(exits.get(0).getSettings().isEmpty(), "nothing to set on the way");
         assertEquals("Panel: TS1", exits.get(0).getWhere());
         assertTrue(LayoutEditorBlockExits.find(block("Y").getBlock(), List.of(main, yard), "Panel").isEmpty(),
                 "not an exit of another Block");
@@ -114,12 +113,13 @@ public class LayoutEditorBlockExitsTest {
 
         List<Exit> c = LayoutEditorBlockExits.find(x.getBlock(), List.of(siding), "Panel");
         assertEquals(1, c.size());
-        assertSame(t, c.get(0).getTurnout(), "reached by the diverging route");
-        assertEquals(Turnout.THROWN, c.get(0).getState());
+        assertEquals(1, c.get(0).getSettings().size());
+        assertSame(t, c.get(0).getSettings().get(0).getTurnout(), "reached by the diverging route");
+        assertEquals(Turnout.THROWN, c.get(0).getSettings().get(0).getState());
         List<Exit> bExit = LayoutEditorBlockExits.find(x.getBlock(), List.of(main), "Panel");
-        assertEquals(Turnout.CLOSED, bExit.get(0).getState(), "the continuing route");
+        assertEquals(Turnout.CLOSED, bExit.get(0).getSettings().get(0).getState(), "the continuing route");
         List<Exit> aExit = LayoutEditorBlockExits.find(x.getBlock(), List.of(throat), "Panel");
-        assertNull(aExit.get(0).getTurnout(), "the throat: either route reaches it");
+        assertTrue(aExit.get(0).getSettings().isEmpty(), "the throat: either route reaches it");
     }
 
     @Test
@@ -139,8 +139,52 @@ public class LayoutEditorBlockExitsTest {
         List<Exit> exits = LayoutEditorBlockExits.find(x.getBlock(), List.of(first, second, yard), "Panel");
         assertEquals(1, exits.size());
         assertEquals("Panel: TS2", exits.get(0).getWhere());
-        assertSame(t, exits.get(0).getTurnout(), "T1 must be set for its diverging route");
-        assertEquals(Turnout.THROWN, exits.get(0).getState());
+        assertEquals(1, exits.get(0).getSettings().size());
+        assertSame(t, exits.get(0).getSettings().get(0).getTurnout(), "T1 must be set for its diverging route");
+        assertEquals(Turnout.THROWN, exits.get(0).getSettings().get(0).getState());
+    }
+
+    @Test
+    public void testWayBackThroughTwoTurnouts() {
+        // X: T1's continuing route, a segment, T2's diverging route, a segment, then a yard with no Block
+        LayoutBlock x = block("X");
+        Turnout t1 = mock(Turnout.class);
+        Turnout t2 = mock(Turnout.class);
+        LayoutTurnout lt1 = turnout(LayoutTurnout.TurnoutType.RH_TURNOUT, x, t1);
+        LayoutTurnout lt2 = turnout(LayoutTurnout.TurnoutType.LH_TURNOUT, x, t2);
+        TrackSegment between = segment("TS1", x);
+        TrackSegment last = segment("TS2", x);
+        TrackSegment yard = segment("TS3", null);
+        PositionablePoint edge = point(PositionablePoint.PointType.ANCHOR, last, yard);
+        join(between, lt1, HitPointType.TURNOUT_B, lt2, HitPointType.TURNOUT_A);
+        when(lt2.getConnectA()).thenReturn(between);
+        join(last, lt2, HitPointType.TURNOUT_C, edge, HitPointType.POS_POINT);
+        join(yard, edge, HitPointType.POS_POINT, null, HitPointType.NONE);
+        when(lt1.getConnectA()).thenReturn(null);
+
+        List<Exit> exits = LayoutEditorBlockExits.find(x.getBlock(), List.of(between, last, yard), "Panel");
+        assertEquals(1, exits.size());
+        List<Exit.Setting> settings = exits.get(0).getSettings();
+        assertEquals(2, settings.size(), "both turnouts on the way");
+        assertSame(t2, settings.get(0).getTurnout(), "the nearer first: T2, diverging");
+        assertEquals(Turnout.THROWN, settings.get(0).getState());
+        assertSame(t1, settings.get(1).getTurnout(), "then T1, continuing");
+        assertEquals(Turnout.CLOSED, settings.get(1).getState());
+    }
+
+    @Test
+    public void testWayBackEndsAtATurnoutsThroat() {
+        // X: a segment from T1's throat to a yard with no Block: either of T1's routes leads there
+        LayoutBlock x = block("X");
+        Turnout t1 = mock(Turnout.class);
+        LayoutTurnout lt1 = turnout(LayoutTurnout.TurnoutType.RH_TURNOUT, x, t1);
+        TrackSegment seg = segment("TS1", x);
+        TrackSegment yard = segment("TS2", null);
+        PositionablePoint edge = point(PositionablePoint.PointType.ANCHOR, seg, yard);
+        join(seg, lt1, HitPointType.TURNOUT_A, edge, HitPointType.POS_POINT);
+        join(yard, edge, HitPointType.POS_POINT, null, HitPointType.NONE);
+        List<Exit> exits = LayoutEditorBlockExits.find(x.getBlock(), List.of(seg, yard), "Panel");
+        assertTrue(exits.get(0).getSettings().isEmpty(), "no setting needed");
     }
 
     @Test
@@ -151,7 +195,7 @@ public class LayoutEditorBlockExitsTest {
         join(yard, xo, HitPointType.TURNOUT_D, null, HitPointType.NONE);
         List<Exit> exits = LayoutEditorBlockExits.find(x.getBlock(), List.of(yard), "Panel");
         assertEquals(1, exits.size());
-        assertNull(exits.get(0).getTurnout());
+        assertTrue(exits.get(0).getSettings().isEmpty());
     }
 
     @BeforeEach

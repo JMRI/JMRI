@@ -41,7 +41,8 @@ import jmri.util.ThreadingUtil;
  * little longer than its profile says is not overdue; and the detector sees
  * wheels, not buffers, so a train stopped with its front at the end of its
  * Block is not overdue either. A train past the end of its Block towards an
- * exit onto track that isn't a Block ({@link BlockExits}) is leaving, not
+ * exit onto track that isn't a Block, or into Blocks with no detector that
+ * lead only to one ({@link BlockExits}), is leaving, not
  * overdue; once that Block, the only one it is in, has gone empty, it is
  * reported to the {@link TrainRecordManager} as having left detected track,
  * whether its place was confirmed or kept after the Block went empty.
@@ -282,7 +283,7 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
                 pastEndSince.remove(r);
                 continue;
             }
-            if (BlockExits.canLeave(e.getBlock())) {
+            if (BlockExits.canLeave(e.getBlock(), trail.get(trail.size() - 1).getFrom())) {
                 // past the end of its Block towards an exit onto track that isn't a Block: leaving, not stalled;
                 // once that Block, the only one it is in, has gone empty, it has left detected track
                 pastEndSince.remove(r);

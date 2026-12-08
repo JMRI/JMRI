@@ -204,7 +204,11 @@
       places itself, from Layout Editor panels: wherever a Block's track runs on into drawn
       track that has no Block. End bumpers, edge connectors and track ends joined to nothing are
       not such places. Where the way there leaves a turnout in the Block by one of its routes, the
-      turnout must be set that way. To correct what the panels show, or for a layout with no
+      turnout must be set that way, and so must every turnout in the Block on the way to it. A
+      Block whose way on runs only into Blocks with no detector, one of which has such a place,
+      counts too: a train going in there can't be seen again anywhere but back in this
+      Block. Where the Blocks with no detector also lead on to a Block with one, the train is
+      followed through them as before. To correct what the panels show, or for a layout with no
       Layout Editor panel, set <strong>Trains Can Leave onto Undetected Track</strong> in the
       Block's <a href="../beantable/BlockEdit.shtml#exit">Edit Block</a> window.</p>
 
