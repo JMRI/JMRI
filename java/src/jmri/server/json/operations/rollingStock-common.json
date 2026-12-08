@@ -1,0 +1,56 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/operations/rollingStock-common.json",
+    "title": "jmri-json-rollingStock-common",
+    "description": "Definitions shared by the \"car\" and \"engine\" schemas. This is not the schema for a message.",
+    "$defs": {
+        "rollingStockLocation": {
+            "description": "Short form of a location, used in car and engine messages. Where a location can be absent, the property that refers to this definition also allows null.",
+            "properties": {
+                "userName": {
+                    "type": "string",
+                    "description": "Operations name for location"
+                },
+                "name": {
+                    "type": "string",
+                    "description": "Operations id for location"
+                },
+                "route": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Operations id of the matching route location in the train's route, or null if there is none"
+                },
+                "track": {
+                    "$ref": "#/$defs/rollingStockTrack"
+                }
+            },
+            "additionalProperties": false,
+            "required": [
+                "userName",
+                "name",
+                "route"
+            ]
+        },
+        "rollingStockTrack": {
+            "type": "object",
+            "description": "Short form of a track, used in car and engine messages",
+            "properties": {
+                "userName": {
+                    "type": "string",
+                    "description": "Operations name for track"
+                },
+                "name": {
+                    "type": "string",
+                    "description": "Operations id for track"
+                }
+            },
+            "additionalProperties": false,
+            "required": [
+                "userName",
+                "name"
+            ]
+        }
+    }
+}
