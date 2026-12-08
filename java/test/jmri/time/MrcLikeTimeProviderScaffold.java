@@ -13,7 +13,7 @@ import jmri.time.rate.ChangeableIntegerRate;
  * It has only hours and minutes. The rate is a whole number from 1 to 60.
  * JMRI cannot stop it, so it is not a RunSetter.
  */
-public class MrcLikeTimeProvider extends AbstractTimeProvider implements TimeSetter {
+public class MrcLikeTimeProviderScaffold extends AbstractTimeProvider implements TimeSetter {
 
     private final Rate _rate = new ChangeableIntegerRate(1) {
         @Override
@@ -30,7 +30,7 @@ public class MrcLikeTimeProvider extends AbstractTimeProvider implements TimeSet
     // the clock has no date, so the date part never changes
     private ZonedDateTime _time = ZonedDateTime.of(2000, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC);
 
-    public MrcLikeTimeProvider(String systemName) {
+    public MrcLikeTimeProviderScaffold(String systemName) {
         super(systemName);
     }
 

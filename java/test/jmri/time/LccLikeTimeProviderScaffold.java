@@ -14,7 +14,7 @@ import jmri.time.rate.ChangeableDoubleRate;
  * A change does not occur immediately. It occurs when the network replies,
  * which a test does with {@link #receive()}. Then the clock sends the event.
  */
-public class LccLikeTimeProvider extends AbstractTimeProvider implements TimeSetter, RunSetter {
+public class LccLikeTimeProviderScaffold extends AbstractTimeProvider implements TimeSetter, RunSetter {
 
     private final Rate _rate = new ChangeableDoubleRate(1) {
         @Override
@@ -40,7 +40,7 @@ public class LccLikeTimeProvider extends AbstractTimeProvider implements TimeSet
     private ZonedDateTime _sentTime;
     private Boolean _sentRunning;
 
-    public LccLikeTimeProvider(String systemName) {
+    public LccLikeTimeProviderScaffold(String systemName) {
         super(systemName);
     }
 

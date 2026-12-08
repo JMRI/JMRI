@@ -29,7 +29,7 @@ public class TimeInterfacesFitTest {
 
     @Test
     public void testHoursAndMinutesClockTellsWhatItHas() {
-        MrcLikeTimeProvider clock = new MrcLikeTimeProvider("IUMRC");
+        MrcLikeTimeProviderScaffold clock = new MrcLikeTimeProviderScaffold("IUMRC");
         assertTrue(clock.isSupported(ChronoField.HOUR_OF_DAY), "hours");
         assertTrue(clock.isSupported(ChronoField.MINUTE_OF_HOUR), "minutes");
         for (ChronoField field : FIELDS_MRC_DOES_NOT_HAVE) {
@@ -42,7 +42,7 @@ public class TimeInterfacesFitTest {
 
     @Test
     public void testHoursAndMinutesClockIgnoresTheDate() {
-        MrcLikeTimeProvider clock = new MrcLikeTimeProvider("IUMRC");
+        MrcLikeTimeProviderScaffold clock = new MrcLikeTimeProviderScaffold("IUMRC");
         ZonedDateTime dateBefore = clock.getTime();
         EventRecorder recorder = new EventRecorder();
         clock.addPropertyChangeListener(recorder);
@@ -56,7 +56,7 @@ public class TimeInterfacesFitTest {
 
     @Test
     public void testHoursAndMinutesClockRateLimits() {
-        Rate rate = new MrcLikeTimeProvider("IUMRC").getRate();
+        Rate rate = new MrcLikeTimeProviderScaffold("IUMRC").getRate();
         assertFalse(rate.isRateInRange(0.5), "below 1");
         assertTrue(rate.isRateInRange(1), "1");
         assertTrue(rate.isRateInRange(60), "60");
@@ -65,7 +65,7 @@ public class TimeInterfacesFitTest {
 
     @Test
     public void testFullDateClockHasAllFields() {
-        LccLikeTimeProvider clock = new LccLikeTimeProvider("IULCC");
+        LccLikeTimeProviderScaffold clock = new LccLikeTimeProviderScaffold("IULCC");
         for (ChronoField field : ALL_FIELDS) {
             assertTrue(clock.isSupported(field), field.toString());
             assertTrue(clock.isSettable(field), field.toString());
@@ -75,7 +75,7 @@ public class TimeInterfacesFitTest {
 
     @Test
     public void testFullDateClockTimeChangesWhenTheNetworkReplies() {
-        LccLikeTimeProvider clock = new LccLikeTimeProvider("IULCC");
+        LccLikeTimeProviderScaffold clock = new LccLikeTimeProviderScaffold("IULCC");
         ZonedDateTime before = clock.getTime();
         ZonedDateTime newTime = ZonedDateTime.of(2026, 12, 4, 19, 30, 0, 0, ZoneOffset.UTC);
         EventRecorder recorder = new EventRecorder();
@@ -92,7 +92,7 @@ public class TimeInterfacesFitTest {
 
     @Test
     public void testFullDateClockKeepsTheDateOfAnEarlierSet() {
-        LccLikeTimeProvider clock = new LccLikeTimeProvider("IULCC");
+        LccLikeTimeProviderScaffold clock = new LccLikeTimeProviderScaffold("IULCC");
         clock.setDateTime(ZonedDateTime.of(2026, 12, 4, 10, 0, 0, 0, ZoneOffset.UTC));
         clock.setTime(LocalTime.of(11, 0));
         clock.receive();
@@ -101,7 +101,7 @@ public class TimeInterfacesFitTest {
 
     @Test
     public void testFullDateClockStopsWhenTheNetworkReplies() {
-        LccLikeTimeProvider clock = new LccLikeTimeProvider("IULCC");
+        LccLikeTimeProviderScaffold clock = new LccLikeTimeProviderScaffold("IULCC");
         EventRecorder recorder = new EventRecorder();
         clock.addPropertyChangeListener(recorder);
 
@@ -115,7 +115,7 @@ public class TimeInterfacesFitTest {
 
     @Test
     public void testFullDateClockRateHasQuarterSteps() {
-        Rate rate = new LccLikeTimeProvider("IULCC").getRate();
+        Rate rate = new LccLikeTimeProviderScaffold("IULCC").getRate();
         ((RateSetter) rate).setRate(2.3);
         assertEquals(2.25, rate.getRate(), "quarter step");
         assertTrue(rate.isRateInRange(-512), "lowest");
