@@ -18,7 +18,7 @@
         },
         "cars": {
             "type": "array",
-            "description": "The cars in the kernel",
+            "description": "The cars in the kernel; each matches the data in the \"car\" schema",
             "items": {
                 "type": "object"
             }
@@ -28,7 +28,7 @@
                 "object",
                 "null"
             ],
-            "description": "The lead car in the kernel"
+            "description": "The lead car in the kernel; matches the data in the \"car\" schema"
         },
         "rename": {
             "type": "string",

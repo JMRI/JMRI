@@ -856,7 +856,8 @@
     <h3>OperationsPro</h3>
         <a id="Operations" name="Operations"></a>
         <ul>
-            <li></li>
+            <li>Operations: Fixed an error, from 5.17.5, when an RFID reader saw
+                an ID tag assigned to a car or locomotive.</li>
         </ul>
 
    <h3>Panel Editor</h3>
@@ -881,6 +882,19 @@
             <li>Fixed a race that could stop the Permissions tab of the
                 Preferences window loading ("Provider PermissionPreferencesPanel
                 could not be instantiated").</li>
+            <li>The new arguments <code>/enable_permissions</code> and
+                <code>/disable_permissions</code> turn the permission system on or
+                off. Each one saves the setting, as the Permissions preferences
+                do, and then JMRI starts as usual. Use them with JmriFaceless,
+                which has no Permissions preferences window. Only JmriFaceless
+                accepts them. All other start classes ignore them and log a
+                warning. JMRI does not change a file <code>.permissions.xml</code>
+                that it cannot write, so an administrator can lock the setting
+                with a read-only file. JMRI logs a warning when
+                <code>/enable_permissions</code> is present and the
+                administrator has the default password. See the <a href=
+                "https://www.jmri.org/help/en/html/doc/Technical/AppStructure.shtml#faceless_permissions">application
+                structure page</a>.</li>
             <li></li>
         </ul>
 
@@ -937,6 +951,9 @@
         <ul>
             <li>Pressing F8 on the small startup window 
                 now also disables scripts at startup.</li>
+            <li>Fixed a race condition that could leave fast-running
+                AbstractAutomaton classes in the thread summary even
+                after they completed running.</li>
         </ul>
 
     <h3>Signals</h3>
@@ -1128,6 +1145,10 @@
                 globally can now start a source that hasn't played yet. The
                 JSON schemas for audio now match what the server sends and
                 accepts.</li>
+            <li>JSON server: the JSON schemas for operations trains, cars,
+                engines, kernels and car types now match what the server
+                sends and accepts. A train's lead engine and the locations
+                on its route are now part of the train schema.</li>
             <li>JSON server: a client can now configure the connections to the
                 layout hardware, without the preferences window. The new
                 <code>connectionType</code> type lists the connection types
