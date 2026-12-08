@@ -18,6 +18,7 @@ import jmri.jmrit.operations.trains.TrainManager;
 import jmri.server.json.*;
 import jmri.server.json.consist.JsonConsist;
 import jmri.server.json.reporter.JsonReporter;
+import jmri.server.json.schema.JsonSchemaServiceCache;
 import jmri.util.*;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -1048,6 +1049,44 @@ public class JsonOperationsHttpServiceTest extends JsonHttpServiceTestBase<JsonO
         data.path(JSON.ENGINES).forEach(node -> validateData(JsonOperations.ENGINE, node));
         assertEquals(1, data.path(JsonOperations.CARS).size());
         data.path(JsonOperations.CARS).forEach(node -> validateData(JsonOperations.CAR, node));
+    }
+
+    @Test
+    public void testTrainRejectsMalformedCarAndEngine() throws JsonException {
+        JUnitUtil.initRosterConfigManager();
+        Train train = InstanceManager.getDefault(TrainManager.class).getTrainByName("STF");
+        Engine engine = InstanceManager.getDefault(EngineManager.class).getByRoadAndNumber("PC", "5016");
+        Car car = InstanceManager.getDefault(CarManager.class).getByRoadAndNumber("CP", "C10099");
+        engine.setTrain(train);
+        car.setTrain(train);
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 42);
+        JsonNode result = service.doGet(JsonOperations.TRAIN, train.getId(), NullNode.getInstance(), request);
+        validate(result);
+        JsonSchemaServiceCache cache = InstanceManager.getDefault(JsonSchemaServiceCache.class);
+
+        // the cars and engines in a train are checked against their own schemas
+        ObjectNode wrongType = result.deepCopy();
+        ((ObjectNode) wrongType.path(JSON.DATA).path(JsonOperations.CARS).get(0)).put(JSON.LENGTH, "long");
+        assertThrows(JsonException.class, () -> cache.validateMessage(wrongType, true, request),
+                "car with a property of the wrong type");
+        // one warning for the message, and one for the single error in it
+        assertEquals(2, JUnitAppender.clearBacklog());
+
+        ObjectNode extra = result.deepCopy();
+        ((ObjectNode) extra.path(JSON.DATA).path(JSON.ENGINES).get(0)).put("notAnEngineProperty", true);
+        assertThrows(JsonException.class, () -> cache.validateMessage(extra, true, request),
+                "engine with a property that is not in the engine schema");
+        // one warning for the message, and one for the single error in it
+        assertEquals(2, JUnitAppender.clearBacklog());
+
+        // ...including the objects within them that come from the shared definitions
+        ObjectNode shared = result.deepCopy();
+        ((ObjectNode) shared.path(JSON.DATA).path(JsonOperations.CARS).get(0).path(JSON.LOCATION))
+                .put("notALocationProperty", true);
+        assertThrows(JsonException.class, () -> cache.validateMessage(shared, true, request),
+                "car location with a property that is not in the shared location definition");
+        // one warning for the message, and one for the single error in it
+        assertEquals(2, JUnitAppender.clearBacklog());
     }
 
     @Test

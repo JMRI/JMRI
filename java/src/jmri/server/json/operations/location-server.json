@@ -37,9 +37,9 @@
         },
         "track": {
             "type": "array",
-            "description": "The tracks at this location; each matches the data in the \"track\" schema",
+            "description": "The tracks at this location",
             "items": {
-                "type": "object"
+                "$ref": "track-server.json"
             }
         }
     },

@@ -11,16 +11,16 @@
         },
         "cars": {
             "type": "array",
-            "description": "The cars using this type; each matches the data in the \"car\" schema",
+            "description": "The cars using this type",
             "items": {
-                "type": "object"
+                "$ref": "car-server.json"
             }
         },
         "locations": {
             "type": "array",
-            "description": "The locations using this type; each matches the data in the \"location\" schema",
+            "description": "The locations using this type",
             "items": {
-                "type": "object"
+                "$ref": "location-server.json"
             }
         },
         "rename": {
