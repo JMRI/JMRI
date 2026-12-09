@@ -4,22 +4,27 @@
     "type": "object",
     "description": "Data portion of message from JMRI to client for type \"audioicon\"",
     "properties": {
-        "name": {
-            "type": "string",
-            "description": "Always the string 'audioicon'"
+        "identity": {
+            "type": "integer",
+            "description": "The identity of the audio icon"
         },
-        "data": {
-            "type": "array",
-            "description": "Data for the audioicon",
-            "items": {
-                "identity": "integer",
-                "description": "The identity of the 'audioicon'"
-            }
+        "command": {
+            "type": "string",
+            "description": "What the client should do with the sound",
+            "enum": [
+                "None",
+                "Play",
+                "Stop"
+            ]
+        },
+        "playNumLoops": {
+            "type": "integer",
+            "description": "The number of times to play the sound, or -1 to play it continuously. Not present if command is None."
         }
     },
     "additionalProperties": false,
     "required": [
-        "name",
-        "data"
+        "identity",
+        "command"
     ]
 }
