@@ -24,7 +24,7 @@ import jmri.TrainRecordManager;
 import jmri.jmrit.trainrecord.PermissionsTrainTracking;
 import jmri.jmrit.trainrecord.TrainCorrections;
 import jmri.jmrit.trainrecord.TrainRecordReasons;
-import jmri.jmrit.trainrecord.TrainPositionsFile;
+import jmri.jmrit.trainrecord.TrainRecordsFile;
 import jmri.util.JmriJFrame;
 import jmri.util.ThreadingUtil;
 
@@ -36,8 +36,8 @@ import jmri.util.ThreadingUtil;
  * Active Trains start as usual.
  * <p>
  * Opening it, from Tools &gt; Train Tracking or as a Start Up action, starts
- * keeping where the trains are from one session to the next
- * ({@link TrainPositionsFile}).
+ * keeping the trains, and where they are, from one session to the next
+ * ({@link TrainRecordsFile}).
  *
  * @author Keith Bruce Copyright (C) 2026
  * @since 5.19.2
@@ -72,7 +72,7 @@ public class TrainPositionsFrame extends JmriJFrame {
 
         @Override
         public void actionPerformed(java.awt.event.ActionEvent e) {
-            TrainPositionsFile.start();
+            TrainRecordsFile.start();
             ThreadingUtil.runOnGUI(() -> {
                 TrainPositionsFrame f = InstanceManager.getOptionalDefault(TrainPositionsFrame.class).orElse(null);
                 if (f == null || !f.isDisplayable()) {

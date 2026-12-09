@@ -17,7 +17,7 @@ import jmri.TrainRecord;
 import jmri.TrainRecord.Confidence;
 import jmri.TrainRecordManager;
 import jmri.implementation.AbstractSensor;
-import jmri.jmrit.trainrecord.TrainPositionsFile;
+import jmri.jmrit.trainrecord.TrainRecordsFile;
 import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
@@ -146,7 +146,7 @@ public class TrainPositionsFrameTest {
 
     @AfterEach
     public void tearDown() {
-        TrainPositionsFile.stop();
+        TrainRecordsFile.stop();
         JUnitUtil.deregisterBlockManagerShutdownTask();
         JUnitUtil.tearDown();
     }

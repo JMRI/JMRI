@@ -9,12 +9,10 @@ import javax.annotation.Nonnull;
 
 import jmri.BasicRosterEntry;
 import jmri.Block;
-import jmri.ConfigureManager;
 import jmri.Disposable;
 import jmri.IdTag;
 import jmri.InstanceManager;
 import jmri.InvokeOnLayoutThread;
-import jmri.Manager;
 import jmri.NamedBean;
 import jmri.TrainRecord;
 import jmri.TrainRecordManager;
@@ -29,8 +27,7 @@ import jmri.implementation.TrainTrackingPreferences;
 /**
  * The default {@link TrainRecordManager}, made by the
  * {@link jmri.InstanceManager}. Keeps each record's name, roster entry and
- * ID tags unique among the records. The records are stored with the panel
- * file, by {@link jmri.managers.configurexml.DefaultTrainRecordManagerXml}.
+ * ID tags unique among the records.
  *
  * @author Keith Bruce Copyright (C) 2026
  * @since 5.19.1
@@ -106,8 +103,6 @@ public class DefaultTrainRecordManager extends PropertyChangeSupport implements 
             }
         });
         watcher.start();
-        InstanceManager.getOptionalDefault(ConfigureManager.class)
-                .ifPresent(cm -> cm.registerConfig(this, Manager.TRAINRECORDS));
     }
 
     /** {@inheritDoc} */
@@ -136,7 +131,6 @@ public class DefaultTrainRecordManager extends PropertyChangeSupport implements 
     public void dispose() {
         if (!disposed) {
             disposed = true;
-            InstanceManager.getOptionalDefault(ConfigureManager.class).ifPresent(cm -> cm.deregister(this));
             watcher.dispose();
             speedWatcher.dispose();
             makeupWatcher.dispose();

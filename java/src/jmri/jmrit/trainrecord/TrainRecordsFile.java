@@ -14,6 +14,7 @@ import jmri.Block;
 import jmri.BlockManager;
 import jmri.InstanceManager;
 import jmri.InvokeOnLayoutThread;
+import jmri.Manager;
 import jmri.ShutDownManager;
 import jmri.TrainRecord;
 import jmri.TrainRecord.Reason;
@@ -25,25 +26,24 @@ import jmri.util.ThreadingUtil;
 import org.jdom2.Document;
 import org.jdom2.Element;
 import org.jdom2.JDOMException;
+import org.jdom2.Namespace;
 
 /**
- * Keeps where each train was at the end of a session, in {@value #FILE_NAME}
- * beside the Block values file in the profile's user files, and puts the
- * trains back there at the start of the next.
- * <p>
- * The trains themselves are stored with the panel file (see
- * {@link jmri.managers.configurexml.DefaultTrainRecordManagerXml}). Only
- * where they were is kept here: the panel file is written when it is stored,
- * but this file is written when JMRI stops, so it has where the trains were
- * last.
+ * Keeps the trains from one session to the next, in {@value #FILE_NAME}
+ * in the {@value #DIRECTORY} folder of the profile's user files, where
+ * train tracking keeps its data apart from the rest: each train's
+ * record (what was entered or learned for it, see {@link TrainRecordXml}) and,
+ * for a train that was placed, where it was. The file is written when JMRI
+ * stops, so it holds what was learned during the session without the panel
+ * file being stored, and read when train tracking is started.
  * <p>
  * A restored train is placed with the reason
  * {@link jmri.TrainRecord.Reason.Rule#RESTORED} and confidence
  * {@link jmri.TrainRecord.Confidence#ESTIMATED}, until the operator confirms
  * it in the Train Positions window. A train already placed, such as one
- * placed from a Block's value, is left where it is. A position whose train
- * is not there yet, because the panel has not loaded, is held and applied
- * when the train's record is made.
+ * placed from a Block's value, is left where it is. A position whose Blocks
+ * are not there yet, because the panel has not loaded, is held and applied
+ * when they are.
  * <p>
  * Nothing is kept or restored until {@link #start()} is called, by the Train
  * Positions window or its Start Up action: train tracking stays a choice.
@@ -51,26 +51,28 @@ import org.jdom2.JDOMException;
  * @author Keith Bruce Copyright (C) 2026
  * @since 5.19.2
  */
-public final class TrainPositionsFile {
+public final class TrainRecordsFile {
 
-    /** The name of the file the positions are kept in. */
-    public static final String FILE_NAME = "trainpositions.xml"; // NOI18N
+    /** The name of the file the trains are kept in. */
+    public static final String FILE_NAME = "trainrecords.xml"; // NOI18N
 
-    static final String ROOT = "trainpositions"; // NOI18N
-    static final String TRAIN = "train"; // NOI18N
-    static final String NAME = "name"; // NOI18N
+    /** The folder of the user files that train tracking keeps its data in. */
+    public static final String DIRECTORY = "traintracking"; // NOI18N
+
+    static final String ROOT = "trainrecords"; // NOI18N
+    static final String POSITION = "position"; // NOI18N
     static final String FRONT_KNOWN = "frontKnown"; // NOI18N
     static final String BLOCK = "block"; // NOI18N
 
     private static Runnable shutDownTask = null;
     private static ShutDownManager shutDownManager = null;
-    private static TrainRecordManager recordManager = null;
-    private static PropertyChangeListener recordsListener = null;
+    private static BlockManager blockManager = null;
+    private static PropertyChangeListener blocksListener = null;
 
-    /** Positions read but whose trains are not there yet, by train name. */
-    private static final Map<String, Position> pending = new LinkedHashMap<>();
+    /** Positions read whose Blocks are not all there yet, by train. */
+    private static final Map<TrainRecord, Position> pending = new LinkedHashMap<>();
 
-    private TrainPositionsFile() {
+    private TrainRecordsFile() {
     }
 
     /**
@@ -87,8 +89,8 @@ public final class TrainPositionsFile {
     }
 
     /**
-     * Restore the positions kept at the end of the last session, once, and
-     * keep them at the end of this one.
+     * Restore the trains kept at the end of the last session, once, and keep
+     * them at the end of this one.
      */
     public static synchronized void start() {
         ShutDownManager sdm = InstanceManager.getDefault(ShutDownManager.class);
@@ -97,20 +99,16 @@ public final class TrainPositionsFile {
         }
         stop();
         File file = file();
-        TrainRecordManager trm = InstanceManager.getDefault(TrainRecordManager.class);
-        recordManager = trm;
-        recordsListener = e -> {
-            if (e.getNewValue() instanceof TrainRecord) {
-                ThreadingUtil.runOnLayout(() -> applyPending((TrainRecord) e.getNewValue()));
-            }
-        };
-        trm.addPropertyChangeListener(TrainRecordManager.PROPERTY_RECORDS, recordsListener);
+        BlockManager bm = InstanceManager.getDefault(BlockManager.class);
+        blockManager = bm;
+        blocksListener = e -> ThreadingUtil.runOnLayoutEventually(TrainRecordsFile::applyPending);
+        bm.addPropertyChangeListener(Manager.PROPERTY_BEANS, blocksListener);
         ThreadingUtil.runOnLayout(() -> {
             if (file.exists()) {
                 try {
                     load(file);
                 } catch (IOException | JDOMException e) {
-                    log.error("Train positions couldn't be read from {}: {}", file, e.getMessage());
+                    log.error("Train records couldn't be read from {}: {}", file, e.getMessage());
                 }
             }
         });
@@ -118,7 +116,7 @@ public final class TrainPositionsFile {
             try {
                 store(file);
             } catch (IOException e) {
-                log.error("Train positions couldn't be written to {}", file, e);
+                log.error("Train records couldn't be written to {}", file, e);
             }
         });
         shutDownManager = sdm;
@@ -134,36 +132,36 @@ public final class TrainPositionsFile {
     }
 
     /**
-     * Stop keeping the positions, and forget any held. For tests.
+     * Stop keeping the trains, and forget any positions held. For tests.
      */
     public static synchronized void stop() {
         if (shutDownTask != null && shutDownManager != null) {
             shutDownManager.deregister(shutDownTask);
         }
-        if (recordManager != null && recordsListener != null) {
-            recordManager.removePropertyChangeListener(TrainRecordManager.PROPERTY_RECORDS, recordsListener);
+        if (blockManager != null && blocksListener != null) {
+            blockManager.removePropertyChangeListener(Manager.PROPERTY_BEANS, blocksListener);
         }
         shutDownTask = null;
         shutDownManager = null;
-        recordManager = null;
-        recordsListener = null;
+        blockManager = null;
+        blocksListener = null;
         synchronized (pending) {
             pending.clear();
         }
     }
 
     /**
-     * @return the file the positions are kept in
+     * @return the file the trains are kept in
      */
     @Nonnull
     public static File file() {
-        return new File(FileUtil.getUserFilesPath(), FILE_NAME);
+        return new File(new File(FileUtil.getUserFilesPath(), DIRECTORY), FILE_NAME);
     }
 
     /**
-     * Write where every placed train is to a file. If no train is placed,
-     * an old file is removed, so trains are not put back where they were
-     * sessions ago.
+     * Write every train's record, with where it is if it is placed, to a
+     * file. If there are no trains, an old file is removed, so trains are not
+     * made again from sessions ago.
      *
      * @param file the file
      * @throws IOException if it can't be written
@@ -171,14 +169,18 @@ public final class TrainPositionsFile {
     @InvokeOnLayoutThread
     public static void store(@Nonnull File file) throws IOException {
         Element root = new Element(ROOT);
+        root.setAttribute("noNamespaceSchemaLocation", "http://jmri.org/xml/schema/trainrecords.xsd", // NOI18N
+                Namespace.getNamespace("xsi", "http://www.w3.org/2001/XMLSchema-instance")); // NOI18N
         for (TrainRecord r : InstanceManager.getDefault(TrainRecordManager.class).getRecords()) {
+            Element e = TrainRecordXml.store(r);
             if (r.isPlaced()) {
-                root.addContent(store(r));
+                e.addContent(position(r));
             }
+            root.addContent(e);
         }
         if (root.getChildren().isEmpty()) {
             if (file.exists() && !file.delete()) {
-                log.warn("Old train positions file {} couldn't be removed", file);
+                log.warn("Old train records file {} couldn't be removed", file);
             }
             return;
         }
@@ -188,9 +190,8 @@ public final class TrainPositionsFile {
     }
 
     @Nonnull
-    static Element store(@Nonnull TrainRecord r) {
-        Element e = new Element(TRAIN);
-        e.setAttribute(NAME, r.getName());
+    private static Element position(@Nonnull TrainRecord r) {
+        Element e = new Element(POSITION);
         e.setAttribute(FRONT_KNOWN, r.isFrontKnown() ? "yes" : "no"); // NOI18N
         for (Block b : r.getBlocks()) {
             e.addContent(new Element(BLOCK).setText(b.getSystemName()));
@@ -199,81 +200,91 @@ public final class TrainPositionsFile {
     }
 
     /**
-     * Read positions from a file, and put each train there if it is not
-     * placed already. A position whose train has no record yet is held until
-     * the record is made.
+     * Read the trains from a file: make each record, or give an existing one
+     * what the file holds, and put each train where it was if it is not
+     * placed already. A position whose Blocks are not all there yet is held
+     * until they are.
      *
      * @param file the file
      * @throws IOException   if it can't be read
-     * @throws JDOMException if it isn't a train positions file
+     * @throws JDOMException if it isn't a train records file
      */
     @InvokeOnLayoutThread
     public static void load(@Nonnull File file) throws IOException, JDOMException {
         Element root = new XmlFile() {
         }.rootFromFile(file);
         TrainRecordManager m = InstanceManager.getDefault(TrainRecordManager.class);
-        for (Element e : root.getChildren(TRAIN)) {
-            String name = e.getAttributeValue(NAME);
-            if (name == null || name.trim().isEmpty()) {
+        for (Element e : root.getChildren(TrainRecordXml.TRAIN_RECORD)) {
+            TrainRecord r;
+            try {
+                r = TrainRecordXml.load(m, e);
+            } catch (IllegalArgumentException ex) {
+                log.warn("Train record \"{}\" not loaded: {}", e.getAttributeValue(TrainRecordXml.NAME),
+                        ex.getMessage());
+                continue;
+            }
+            Element pe = e.getChild(POSITION);
+            if (pe == null) {
                 continue;
             }
             List<String> blocks = new ArrayList<>();
-            for (Element b : e.getChildren(BLOCK)) {
+            for (Element b : pe.getChildren(BLOCK)) {
                 String s = b.getTextTrim();
                 if (!s.isEmpty() && !blocks.contains(s)) {
                     blocks.add(s);
                 }
             }
-            if (blocks.isEmpty()) {
-                continue;
-            }
-            Position p = new Position(blocks, "yes".equals(e.getAttributeValue(FRONT_KNOWN))); // NOI18N
-            TrainRecord r = m.getByName(name);
-            if (r != null) {
-                apply(r, p);
-            } else {
+            if (!blocks.isEmpty()) {
+                Position p = new Position(blocks, "yes".equals(pe.getAttributeValue(FRONT_KNOWN))); // NOI18N
                 synchronized (pending) {
-                    pending.put(name, p);
+                    pending.put(r, p);
                 }
             }
         }
+        applyPending();
     }
 
     /**
      * @return the names of the trains whose positions are held until their
-     *         records are made
+     *         Blocks are there
      */
     @Nonnull
     public static List<String> getPending() {
         synchronized (pending) {
-            return List.copyOf(pending.keySet());
+            List<String> names = new ArrayList<>();
+            for (TrainRecord r : pending.keySet()) {
+                names.add(r.getName());
+            }
+            return names;
         }
     }
 
-    private static void applyPending(@Nonnull TrainRecord r) {
-        Position p;
+    /**
+     * Put back each held train whose Blocks are all there now. A train placed
+     * meanwhile, or whose record has gone, is no longer held.
+     */
+    @InvokeOnLayoutThread
+    private static void applyPending() {
+        Map<TrainRecord, Position> ready = new LinkedHashMap<>();
         synchronized (pending) {
-            p = pending.remove(r.getName());
+            pending.entrySet().removeIf(e -> {
+                TrainRecord r = e.getKey();
+                if (r.isPlaced() || r.isDisposed()) {
+                    return true;
+                }
+                if (blocks(e.getValue().blocks).size() == e.getValue().blocks.size()) {
+                    ready.put(r, e.getValue());
+                    return true;
+                }
+                return false;
+            });
         }
-        if (p != null) {
-            apply(r, p);
-        }
+        ready.forEach(TrainRecordsFile::apply);
     }
 
     private static void apply(@Nonnull TrainRecord r, @Nonnull Position p) {
-        if (r.isPlaced() || r.isDisposed()) {
-            return;
-        }
-        List<Block> blocks = blocks(p.blocks);
-        if (blocks.isEmpty()) {
-            log.warn("Train \"{}\" not put back: none of its Blocks {} are there", r.getName(), p.blocks);
-            return;
-        }
-        if (blocks.size() < p.blocks.size()) {
-            log.warn("Train \"{}\": some of its Blocks {} are not there", r.getName(), p.blocks);
-        }
         try {
-            r.place(blocks, p.frontKnown, Reason.Rule.RESTORED);
+            r.place(blocks(p.blocks), p.frontKnown, Reason.Rule.RESTORED);
         } catch (IllegalArgumentException | IllegalStateException ex) {
             log.warn("Train \"{}\" not put back: {}", r.getName(), ex.getMessage());
         }
@@ -292,5 +303,5 @@ public final class TrainPositionsFile {
         return blocks;
     }
 
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(TrainPositionsFile.class);
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(TrainRecordsFile.class);
 }

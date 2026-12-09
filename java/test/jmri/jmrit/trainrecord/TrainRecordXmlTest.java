@@ -1,10 +1,11 @@
-package jmri.managers.configurexml;
+package jmri.jmrit.trainrecord;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
@@ -15,7 +16,6 @@ import java.util.Set;
 
 import jmri.Block;
 import jmri.BlockManager;
-import jmri.ConfigureManager;
 import jmri.IdTag;
 import jmri.IdTagManager;
 import jmri.InstanceManager;
@@ -26,7 +26,6 @@ import jmri.TrainRecord.DetectionMarker;
 import jmri.TrainRecord.LengthSource;
 import jmri.TrainRecord.TrainComponent;
 import jmri.TrainRecordManager;
-import jmri.jmrit.XmlFile;
 import jmri.jmrit.roster.Roster;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.util.JUnitAppender;
@@ -34,18 +33,17 @@ import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
 
 import org.jdom2.Element;
-import org.jdom2.JDOMException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Train records stored with the panel file, and loaded back.
+ * The XML form of a train record, written and read back.
  *
  * @author Keith Bruce Copyright (C) 2026
  */
-public class DefaultTrainRecordManagerXmlTest {
+public class TrainRecordXmlTest {
 
     private TrainRecordManager manager;
 
@@ -75,9 +73,19 @@ public class DefaultTrainRecordManagerXmlTest {
         return r;
     }
 
-    @Test
-    public void testNothingStoredWithNoRecords() {
-        assertNull(new DefaultTrainRecordManagerXml().store(manager), "no element");
+    /** Every record, as {@link TrainRecordsFile} writes them, without positions. */
+    private Element storeAll() {
+        Element e = new Element("trainrecords");
+        for (TrainRecord r : manager.getRecords()) {
+            e.addContent(TrainRecordXml.store(r));
+        }
+        return e;
+    }
+
+    private void loadAll(Element e) {
+        for (Element re : e.getChildren("trainrecord")) {
+            TrainRecordXml.load(manager, re);
+        }
     }
 
     @Test
@@ -85,15 +93,14 @@ public class DefaultTrainRecordManagerXmlTest {
         TrainRecord r = fullRecord();
         TrainRecord plain = manager.newRecord("Light engine");
         plain.setDetection(Detection.HEAD_ONLY);
-        Element e = java.util.Objects.requireNonNull(new DefaultTrainRecordManagerXml().store(manager), "stored");
-        assertEquals(DefaultTrainRecordManagerXml.class.getName(), e.getAttributeValue("class"));
+        Element e = storeAll();
         assertEquals(2, e.getChildren("trainrecord").size());
 
         manager.remove(r);
         manager.remove(plain);
         assertTrue(manager.getRecords().isEmpty());
 
-        assertTrue(new DefaultTrainRecordManagerXml().load(e, null));
+        loadAll(e);
         TrainRecord back = java.util.Objects.requireNonNull(manager.getByName("Coal empties"), "read back");
         assertEquals(List.of("47012", "47013"),
                 back.getRosterEntries().stream().map(x -> x.getId()).collect(java.util.stream.Collectors.toList()), "lead loco first");
@@ -106,7 +113,7 @@ public class DefaultTrainRecordManagerXmlTest {
         assertEquals(1700.0, back.getLength(LengthSource.ENTERED));
         assertEquals(1650.0, back.getLength(LengthSource.MEASURED));
         assertTrue(back.isMeasuredLengthConsistent());
-        assertFalse(back.isPlaced(), "not placed: positions are not in the panel file");
+        assertFalse(back.isPlaced(), "not placed: a position is kept beside the record, not in it");
 
         TrainRecord plainBack = java.util.Objects.requireNonNull(manager.getByName("Light engine"), "read back");
         assertEquals(Detection.HEAD_ONLY, plainBack.getDetection());
@@ -115,11 +122,11 @@ public class DefaultTrainRecordManagerXmlTest {
     }
 
     @Test
-    public void testNoPositionInThePanel() {
+    public void testNoPositionInTheRecord() {
         TrainRecord r = manager.newRecord("T1");
         Block a = block("A");
         ThreadingUtil.runOnLayout(() -> r.place(List.of(a), true));
-        Element e = java.util.Objects.requireNonNull(new DefaultTrainRecordManagerXml().store(manager), "stored");
+        Element e = TrainRecordXml.store(r);
         String text = new org.jdom2.output.XMLOutputter().outputString(e);
         assertFalse(text.contains("IBA"), "no Block in " + text);
     }
@@ -128,13 +135,13 @@ public class DefaultTrainRecordManagerXmlTest {
     public void testExistingRecordKeepsItsPlace() {
         TrainRecord r = manager.newRecord("T1");
         r.setLength(LengthSource.ENTERED, 500.0);
-        Element e = java.util.Objects.requireNonNull(new DefaultTrainRecordManagerXml().store(manager), "stored");
+        Element e = storeAll();
         manager.remove(r);
 
         TrainRecord already = manager.newRecord("T1");
         Block a = block("A");
         ThreadingUtil.runOnLayout(() -> already.place(List.of(a), false));
-        new DefaultTrainRecordManagerXml().load(e, null);
+        loadAll(e);
         assertSame(already, manager.getByName("T1"), "the same record, not a second");
         assertEquals(1, manager.getRecords().size());
         assertEquals(500.0, already.getLength(LengthSource.ENTERED), "given what the file holds");
@@ -146,11 +153,17 @@ public class DefaultTrainRecordManagerXmlTest {
         Element e = new Element("trainrecords");
         e.addContent(new Element("trainrecord").setAttribute("name", "T1")
                 .addContent(new Element("loco").setAttribute("roster", "nowhere")));
-        e.addContent(new Element("trainrecord").setAttribute("name", "T2").setAttribute("enteredLength", "long"));
-        new DefaultTrainRecordManagerXml().load(e, null);
+        loadAll(e);
         JUnitAppender.assertWarnMessage("Train record \"T1\": no roster entry \"nowhere\"");
-        JUnitAppender.assertWarnMessage("Train record \"T2\" not loaded: enteredLength \"long\" isn't a number");
         assertNotNull(manager.getByName("T1"), "loaded without the loco");
+        Element bad = new Element("trainrecord").setAttribute("name", "T2").setAttribute("enteredLength", "long");
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> TrainRecordXml.load(manager, bad));
+        assertEquals("enteredLength \"long\" isn't a number", ex.getMessage());
+        Element noMarkers = new Element("trainrecord").setAttribute("name", "T3").setAttribute("detection", "CUSTOM");
+        assertThrows(IllegalArgumentException.class, () -> TrainRecordXml.load(manager, noMarkers));
+        assertNull(manager.getByName("T2"), "nothing made from a record that can't be read");
+        assertNull(manager.getByName("T3"), "nor from a Custom list with no markers");
     }
 
     @Test
@@ -161,7 +174,7 @@ public class DefaultTrainRecordManagerXmlTest {
         Element e = new Element("trainrecords");
         e.addContent(new Element("trainrecord").setAttribute("name", "T1")
                 .addContent(new Element("loco").setAttribute("roster", "47012")));
-        new DefaultTrainRecordManagerXml().load(e, null);
+        loadAll(e);
         JUnitAppender.assertWarnMessage("Train record \"T1\": roster entry \"47012\" already belongs to \"Other\"");
         assertTrue(Objects.requireNonNull(manager.getByName("T1")).getRosterEntries().isEmpty());
         assertSame(other, manager.getByRosterEntry(lead));
@@ -173,9 +186,9 @@ public class DefaultTrainRecordManagerXmlTest {
         List<DetectionMarker> markers = List.of(DetectionMarker.front(100.0),
                 DetectionMarker.rear(80.0), DetectionMarker.atOffset(600.0, 40.0));
         r.setCustomMarkers(markers);
-        Element e = java.util.Objects.requireNonNull(new DefaultTrainRecordManagerXml().store(manager), "stored");
+        Element e = storeAll();
         manager.remove(r);
-        new DefaultTrainRecordManagerXml().load(e, null);
+        loadAll(e);
         assertEquals(markers, Objects.requireNonNull(manager.getByName("T1")).getMarkers(), "front, rear and offset read back");
     }
 
@@ -187,49 +200,17 @@ public class DefaultTrainRecordManagerXmlTest {
         TrainRecord r = manager.newRecord("T1");
         r.addIdTag(gone);
         r.addIdTag(taken);
-        Element e = java.util.Objects.requireNonNull(new DefaultTrainRecordManagerXml().store(manager), "stored");
+        Element e = storeAll();
         manager.remove(r);
         tags.deregister(gone);
         TrainRecord other = manager.newRecord("Other");
         other.addIdTag(taken);
 
-        new DefaultTrainRecordManagerXml().load(e, null);
+        loadAll(e);
         JUnitAppender.assertWarnMessage("Train record \"T1\": no ID tag \"ID1\"");
         JUnitAppender.assertWarnMessage("Train record \"T1\": ID tag \"ID2\" already belongs to \"Other\"");
         assertTrue(Objects.requireNonNull(manager.getByName("T1")).getIdTags().isEmpty(), "loaded without them");
         assertSame(other, manager.getByIdTag(taken));
-    }
-
-    @Test
-    public void testPanelFileValidates(@TempDir File dir) throws IOException, JDOMException {
-        fullRecord();
-        File file = new File(dir, "panel.xml");
-        assertTrue(InstanceManager.getDefault(ConfigureManager.class).storeConfig(file), "stored");
-        XmlFile xf = new XmlFile() {
-        };
-        xf.setValidate(XmlFile.Validate.CheckDtdThenSchema);
-        Element root = xf.rootFromFile(file);
-        Element records = root.getChild("trainrecords");
-        assertNotNull(records, "the records are in the panel file");
-        assertEquals(1, records.getChildren("trainrecord").size());
-    }
-
-    @Test
-    public void testPanelFileLoads(@TempDir File dir) throws Exception {
-        fullRecord();
-        File file = new File(dir, "panel.xml");
-        ConfigureManager cm = InstanceManager.getDefault(ConfigureManager.class);
-        assertTrue(cm.storeConfig(file), "stored");
-        for (TrainRecord r : manager.getRecords()) {
-            manager.remove(r);
-        }
-        assertTrue(manager.getRecords().isEmpty());
-
-        assertTrue(cm.load(file), "loaded as a panel file is");
-        TrainRecord back = Objects.requireNonNull(manager.getByName("Coal empties"), "read back");
-        assertEquals("47012", back.getRosterEntries().get(0).getId(), "its roster entries found");
-        assertEquals(Set.of(InstanceManager.getDefault(IdTagManager.class).getBySystemName("ID1234")),
-                back.getIdTags(), "its ID tag found");
     }
 
     @Test
@@ -248,7 +229,6 @@ public class DefaultTrainRecordManagerXmlTest {
         JUnitUtil.resetProfileManager(new jmri.profile.NullProfile(dir));
         JUnitUtil.initRosterConfigManager();
         JUnitUtil.initIdTagManager();
-        JUnitUtil.initConfigureManager();
         manager = InstanceManager.getDefault(TrainRecordManager.class);
     }
 
