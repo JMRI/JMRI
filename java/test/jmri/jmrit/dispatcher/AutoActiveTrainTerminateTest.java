@@ -113,7 +113,8 @@ public class AutoActiveTrainTerminateTest {
         engineer.setTargetSpeed(200.0f, 0.5f);
         engineer.slowOverDistance(200.0f, false);
         Mockito.verify(profile, Mockito.never()).changeLocoSpeed(Mockito.any(), Mockito.anyFloat(), Mockito.anyFloat());
-        Mockito.verify(profile, Mockito.never()).planStopToZeroOverDistance(Mockito.any(), Mockito.anyFloat(), Mockito.anyFloat());
+        Mockito.verify(profile, Mockito.never()).planStopToZeroOverDistance(Mockito.any(), Mockito.anyFloat(), Mockito.anyFloat(),
+                Mockito.anyBoolean());
         assertEquals(0.0f, throttle.getSpeedSetting(), 0.0001f, "train stopped");
     }
 

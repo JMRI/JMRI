@@ -55,7 +55,7 @@ public class AutoActiveTrainMomentumBrakingTest {
     public void testOffSlowsStepByStepAsBefore() {
         engineer.slowOverDistance(200.0f, false);
         Mockito.verify(profile).planStopToZeroOverDistance(ArgumentMatchers.eq(throttle),
-                ArgumentMatchers.eq(200.0f), ArgumentMatchers.anyFloat());
+                ArgumentMatchers.eq(200.0f), ArgumentMatchers.anyFloat(), ArgumentMatchers.anyBoolean());
     }
 
     @Test
@@ -64,7 +64,7 @@ public class AutoActiveTrainMomentumBrakingTest {
         Mockito.when(profile.getBrakingDeceleration(true)).thenReturn(0.0f);
         engineer.slowOverDistance(200.0f, false);
         Mockito.verify(profile).planStopToZeroOverDistance(ArgumentMatchers.eq(throttle),
-                ArgumentMatchers.eq(200.0f), ArgumentMatchers.anyFloat());
+                ArgumentMatchers.eq(200.0f), ArgumentMatchers.anyFloat(), ArgumentMatchers.anyBoolean());
     }
 
     @Test
@@ -73,7 +73,7 @@ public class AutoActiveTrainMomentumBrakingTest {
         // 31.25 mm to stop: 50 mm at 250 mm/s first, 200 ms
         engineer.slowOverDistance(81.25f, false);
         Mockito.verify(profile, Mockito.never()).planStopToZeroOverDistance(ArgumentMatchers.any(),
-                ArgumentMatchers.anyFloat(), ArgumentMatchers.anyFloat());
+                ArgumentMatchers.anyFloat(), ArgumentMatchers.anyFloat(), ArgumentMatchers.anyBoolean());
         assertEquals(0.5f, throttle.getSpeedSetting(), 0.0001f, "keeps speed");
         JUnitUtil.waitFor(() -> throttle.getSpeedSetting() == 0.0f, "told to stop");
         assertFalse(engineer.isStopped(), "still slowing with the decoder's momentum");
@@ -88,7 +88,7 @@ public class AutoActiveTrainMomentumBrakingTest {
         Mockito.when(profile.getDecoderStopDistance(true)).thenReturn(31.25f);
         engineer.slowOverDistance(81.25f, false);
         Mockito.verify(profile, Mockito.never()).planStopToZeroOverDistance(ArgumentMatchers.any(),
-                ArgumentMatchers.anyFloat(), ArgumentMatchers.anyFloat());
+                ArgumentMatchers.anyFloat(), ArgumentMatchers.anyFloat(), ArgumentMatchers.anyBoolean());
         assertEquals(0.5f, throttle.getSpeedSetting(), 0.0001f, "keeps speed");
         JUnitUtil.waitFor(() -> throttle.getSpeedSetting() == 0.0f, "told to stop");
         assertFalse(engineer.isStopped(), "still stopping in the decoder's distance");
@@ -103,7 +103,7 @@ public class AutoActiveTrainMomentumBrakingTest {
         engineer.slowOverDistance(200.0f, true);
         // slowing to the minimum isn't a stop: stepped down as before
         Mockito.verify(profile).planApproachToMinOverDistance(ArgumentMatchers.eq(throttle),
-                ArgumentMatchers.eq(200.0f), ArgumentMatchers.anyFloat());
+                ArgumentMatchers.eq(200.0f), ArgumentMatchers.anyFloat(), ArgumentMatchers.anyBoolean());
     }
 
     @Test
