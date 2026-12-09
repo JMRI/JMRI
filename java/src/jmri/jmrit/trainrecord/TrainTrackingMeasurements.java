@@ -80,6 +80,11 @@ import jmri.jmrit.roster.RosterSpeedProfile;
  * {@link Arrivals}), this says how far that train's speed model can be
  * trusted.
  * <p>
+ * The fitted offsets are differences between two detectors. Joined up,
+ * they give each detector's delay relative to the others, and given one
+ * detector's own delay (an anchor, see {@link #setDetectorDelay}), every
+ * other's outright (see {@link #getDetectorDelays()}).
+ * <p>
  * It only measures: nothing uses the measurements yet.
  *
  * @author Keith Bruce Copyright (C) 2026
@@ -99,6 +104,8 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
     private final Map<TrainRecord, Block> notSeenIn = new HashMap<>();
     /** Trail entries whose time was guessed: not measured from. Trail entries are only equal to themselves. */
     private final Set<TrailEntry> guessed = Collections.newSetFromMap(new WeakHashMap<>());
+    /** Detectors whose own delay in reporting a train arriving is known some other way, in seconds. */
+    private final Map<Block, Double> anchors = new LinkedHashMap<>();
     private final PropertyChangeListener managerListener = this::managerChanged;
     private final PropertyChangeListener recordListener = this::recordChanged;
 
@@ -457,6 +464,61 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
         return new ArrayList<>(dropOuts.keySet());
     }
 
+    /**
+     * Give a detector's own delay in reporting a train arriving, found some
+     * other way than by crossings: entered by the user, or timed against a
+     * source with its own timing. It anchors the delays of every detector
+     * joined to it by ways through measured (see {@link DetectorDelays}).
+     *
+     * @param block   the Block whose detector it is
+     * @param seconds the delay, 0 or more
+     * @throws IllegalArgumentException if the delay is negative or not a
+     *                                  number
+     * @since 5.19.2
+     */
+    public void setDetectorDelay(@Nonnull Block block, double seconds) {
+        Objects.requireNonNull(block, "block");
+        if (!(seconds >= 0) || Double.isInfinite(seconds)) {
+            throw new IllegalArgumentException("a detector's delay must be 0 or more seconds: " + seconds);
+        }
+        anchors.put(block, seconds);
+        firePropertyChange(PROPERTY_MEASUREMENT, null, null);
+    }
+
+    /**
+     * Forget a detector's own delay given with {@link #setDetectorDelay}.
+     *
+     * @param block the Block whose detector it is
+     * @since 5.19.2
+     */
+    public void clearDetectorDelay(@Nonnull Block block) {
+        if (anchors.remove(block) != null) {
+            firePropertyChange(PROPERTY_MEASUREMENT, null, null);
+        }
+    }
+
+    /**
+     * @return the detectors whose own delay has been given, and the delay in
+     *         seconds; a copy
+     * @since 5.19.2
+     */
+    @Nonnull
+    public Map<Block, Double> getGivenDetectorDelays() {
+        return new LinkedHashMap<>(anchors);
+    }
+
+    /**
+     * Each detector's delay in reporting a train arriving, from the fitted
+     * offsets and any delays given.
+     *
+     * @return the delays, as measured now
+     * @since 5.19.2
+     */
+    @Nonnull
+    public DetectorDelays getDetectorDelays() {
+        return new DetectorDelays(getMeasurements(), anchors);
+    }
+
     /** {@inheritDoc} */
     @Override
     public void dispose() {
@@ -471,6 +533,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
         arrivals.clear();
         notSeenIn.clear();
         guessed.clear();
+        anchors.clear();
     }
 
     /** The rules by which a train is taken to have entered a Block some time after it did. */
