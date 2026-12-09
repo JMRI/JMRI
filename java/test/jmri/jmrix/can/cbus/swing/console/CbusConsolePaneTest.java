@@ -22,15 +22,15 @@ public class CbusConsolePaneTest extends jmri.util.swing.JmriPanelTest {
     @Override 
     @Test
     public void testInitComponents() {
-        Assertions.assertDoesNotThrow( () ->
-            ((CbusConsolePane) panel).initComponents(memo));
+        Assertions.assertDoesNotThrow( () -> ThreadingUtil.runOnGUI( () ->
+            ((CbusConsolePane) panel).initComponents(memo)));
     }
 
     @Test
     @DisabledIfHeadless
     public void testInitComponentsNoArgs() {
-        Assertions.assertDoesNotThrow( () ->
-            panel.initComponents());
+        Assertions.assertDoesNotThrow( () -> ThreadingUtil.runOnGUI( () ->
+            panel.initComponents()));
     }
 
     @Test
@@ -43,7 +43,7 @@ public class CbusConsolePaneTest extends jmri.util.swing.JmriPanelTest {
     @DisabledIfHeadless
     public void testSendCanMessageCanReply() {
         
-        cbPanel.initComponents(memo);
+        initComponentsOnGui();
         JFrameOperator jfo = createNewFrameWithPanel( cbPanel );
         
         CanMessage m = new CanMessage(tc.getCanid());
@@ -76,7 +76,7 @@ public class CbusConsolePaneTest extends jmri.util.swing.JmriPanelTest {
     @DisabledIfHeadless
     public void testDisplayRtrFrame() {
     
-        cbPanel.initComponents(memo);
+        initComponentsOnGui();
         JFrameOperator jfo = createNewFrameWithPanel( cbPanel );
         
         // click to display rtr info
@@ -130,7 +130,7 @@ public class CbusConsolePaneTest extends jmri.util.swing.JmriPanelTest {
     @DisabledIfHeadless
     public void testHighlightsOfTrimmedLinesAreRemoved() {
 
-        cbPanel.initComponents(memo);
+        initComponentsOnGui();
         JFrameOperator jfo = createNewFrameWithPanel( cbPanel );
         cbPanel.monTextPaneCan.setMaxLines(10);
         cbPanel.monTextPaneCbus.setMaxLines(10);
@@ -181,6 +181,14 @@ public class CbusConsolePaneTest extends jmri.util.swing.JmriPanelTest {
 
     private static int highlights(javax.swing.JTextArea pane) {
         return pane.getHighlighter().getHighlights().length;
+    }
+
+    /**
+     * Set up the pane on the GUI thread, as JMRI does: its logging pane makes a file chooser, which fills its list
+     * of files on the GUI thread, so making it on the test's thread could meet that list half filled.
+     */
+    private void initComponentsOnGui() {
+        ThreadingUtil.runOnGUI(() -> cbPanel.initComponents(memo));
     }
 
     private JFrameOperator createNewFrameWithPanel(CbusConsolePane p){

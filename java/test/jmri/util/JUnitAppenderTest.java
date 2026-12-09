@@ -41,6 +41,16 @@ public class JUnitAppenderTest {
     }
 
     @Test
+    public void testSuppressMessagesContaining() {
+        log.error("Second expected message, logged first");
+        log.warn("Message not expected");
+        log.warn("First expected message");
+        assertEquals(2, JUnitAppender.suppressMessagesContaining("First expected", "Second expected"),
+                "both expected messages removed, whatever their order and level");
+        JUnitAppender.assertWarnMessage("Message not expected");
+    }
+
+    @Test
     public void testCheckForMessageError() {
         String msg = "Message for testing to find";
         log.error("Dummy");
