@@ -9,12 +9,15 @@ import jmri.time.rate.ChangeableDoubleRate;
 import jmri.util.TimerUtil;
 
 /**
- * The system date and time.
+ * The internal fast clock.
  *
  * @author Daniel Bergqvist (C) 2025
  */
 public class InternalTimeProvider extends AbstractTimeProvider
-        implements TimeSetter, DateProvider, RunSetter {
+        implements TimeSetter, RunSetter {
+
+    /** The name, without the system prefix, of the internal clock that JMRI creates. */
+    public static final String DEFAULT_NAME = "InternalTimeProvider";
 
     private static final int _100_MILLISECONDS = 100;
 
@@ -182,38 +185,42 @@ public class InternalTimeProvider extends AbstractTimeProvider
 
     /** {@inheritDoc} */
     @Override
+    public boolean isSupported(ChronoField field) {
+        // the internal clock has a full date and time
+        return true;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean canBeGenerator() {
+        // it has its own time, so other clocks can follow it
+        return true;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean canBeConsumer() {
+        // it can copy the time, rate and run state of another clock
+        return true;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean canBeCurrent() {
+        // it always has a valid time
+        return true;
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public boolean isRunning() {
         synchronized(_lock) {
             return _isRunning;
         }
     }
 
-    /** {@inheritDoc} */
     @Override
-    public boolean hasWeekday() {
-        return true;
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public boolean hasDayOfMonth() {
-        return true;
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public boolean hasMonth() {
-        return true;
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public boolean hasYear() {
-        return true;
-    }
-
-    @Override
-    public void start() throws UnsupportedOperationException {
+    public void start() throws IllegalStateException {
         boolean oldRunning;
         synchronized(_lock) {
             oldRunning = _isRunning;
@@ -234,7 +241,7 @@ public class InternalTimeProvider extends AbstractTimeProvider
     }
 
     @Override
-    public void stop() throws UnsupportedOperationException {
+    public void stop() throws IllegalStateException {
         boolean oldRunning;
         synchronized(_lock) {
             oldRunning = _isRunning;
@@ -252,7 +259,7 @@ public class InternalTimeProvider extends AbstractTimeProvider
     }
 
     @Override
-    public void setTime(LocalTime time) throws UnsupportedOperationException {
+    public void setTime(LocalTime time) throws IllegalStateException {
         ZonedDateTime oldTime;
         synchronized(_lock) {
             oldTime = this._time;
@@ -264,7 +271,7 @@ public class InternalTimeProvider extends AbstractTimeProvider
     }
 
     @Override
-    public void setDateTime(ZonedDateTime time) throws UnsupportedOperationException {
+    public void setDateTime(ZonedDateTime time) throws IllegalStateException {
         ZonedDateTime oldTime;
         synchronized(_lock) {
             oldTime = this._time;
@@ -283,6 +290,12 @@ public class InternalTimeProvider extends AbstractTimeProvider
 
     @Override
     public boolean canSetTime() {
+        return true;
+    }
+
+    @Override
+    public boolean isSettable(ChronoField field) {
+        // it can set all the fields that it has
         return true;
     }
 

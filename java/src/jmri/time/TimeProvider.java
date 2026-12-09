@@ -1,6 +1,7 @@
 package jmri.time;
 
 import java.time.ZonedDateTime;
+import java.time.temporal.ChronoField;
 
 import jmri.InvokeOnGuiThread;
 import jmri.NamedBean;
@@ -45,6 +46,12 @@ public interface TimeProvider extends NamedBean {
     String PROPERTY_CHANGE_DATETIME = "datetime";
 
     /**
+     * Property Change sent when the value of {@link #canBeCurrent()} changes.
+     * The values are booleans.
+     */
+    String PROPERTY_CHANGE_CAN_BE_CURRENT = "canBeCurrent";
+
+    /**
      * Get the time object of this time provider. If the time provider implements the
      * {@code DateSupport} interface, this method will also return some kind
      * of date.
@@ -68,15 +75,45 @@ public interface TimeProvider extends NamedBean {
     boolean isRunning();
 
     /**
+     * Does this time provider have this field?
+     * For example, a clock with only hours and minutes returns false for YEAR.
+     * JMRI uses it with YEAR, MONTH_OF_YEAR, DAY_OF_MONTH, DAY_OF_WEEK,
+     * HOUR_OF_DAY, MINUTE_OF_HOUR and SECOND_OF_MINUTE.
+     * @param field the field to check, for example {@link ChronoField#YEAR}
+     * @return true if the time provider has the field, false otherwise
+     */
+    boolean isSupported(ChronoField field);
+
+    /**
+     * Can this time provider be the generator, the clock that the others follow?
+     * A time provider that has no time of its own returns false.
+     * @return true if it can be the generator, false otherwise
+     */
+    boolean canBeGenerator();
+
+    /**
+     * Can this time provider be a consumer, a clock that follows the generator?
+     * A time provider that can copy another clock's time and rate returns true.
+     * It also copies the run state, if it can stop.
+     * @return true if it can be a consumer, false otherwise
+     */
+    boolean canBeConsumer();
+
+    /**
      * Can this time provider be the current time provider right now?
-     * A time provider that can't, for example one that only follows another
-     * time provider or one that hasn't received a valid time yet, is refused
-     * by {@link CurrentTimeProviderHandler#setCurrentTimeProvider(TimeProvider)}.
+     * A time provider that can't, for example a hardware clock that has no
+     * valid time, is refused by
+     * {@link CurrentTimeProviderHandler#setCurrentTimeProvider(TimeProvider)}.
+     * When the value changes, the time provider fires
+     * {@link #PROPERTY_CHANGE_CAN_BE_CURRENT}. For example, when its
+     * connection closes, a hardware clock might return false and fire the event.
+     * It does this before its manager deregisters it.
+     * <p>
+     * Change the value and fire the event only on the GUI thread. A hardware
+     * clock moves the change from its connection thread to the GUI thread.
      * @return true if it can be the current time provider, false otherwise
      */
     @InvokeOnGuiThread
-    default boolean canBeCurrent() {
-        return true;
-    }
+    boolean canBeCurrent();
 
 }

@@ -1,6 +1,7 @@
 package jmri.time.implementation;
 
 import java.time.*;
+import java.time.temporal.ChronoField;
 import java.util.List;
 
 import jmri.time.EventRecorder;
@@ -30,6 +31,22 @@ public class InternalTimeProviderTest {
     public void testCheckStartValues(){
         assertEquals(1.0, idt.getRate().getRate(), "initial rate");
         assertFalse(idt.isRunning(), "initial running");
+    }
+
+    @Test
+    public void testHasAndCanSetAllDateAndTimeFields() {
+        for (ChronoField field : new ChronoField[]{ChronoField.YEAR, ChronoField.MONTH_OF_YEAR,
+                ChronoField.DAY_OF_MONTH, ChronoField.DAY_OF_WEEK, ChronoField.HOUR_OF_DAY,
+                ChronoField.MINUTE_OF_HOUR, ChronoField.SECOND_OF_MINUTE}) {
+            assertTrue(idt.isSupported(field), field.toString());
+            assertTrue(idt.isSettable(field), field.toString());
+        }
+    }
+
+    @Test
+    public void testCanLeadAndFollow() {
+        assertTrue(idt.canBeGenerator(), "can lead");
+        assertTrue(idt.canBeConsumer(), "can follow");
     }
 
     @Test

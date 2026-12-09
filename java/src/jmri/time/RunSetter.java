@@ -2,22 +2,26 @@ package jmri.time;
 
 /**
  * Start/stop the time provider.
+ * <p>
+ * The new state can arrive later, for example after hardware replies. Until
+ * then, isRunning() returns the old state. Listen for
+ * {@link TimeProvider#PROPERTY_CHANGE_RUN}.
  *
  * @author Daniel Bergqvist (C) 2025
  */
 public interface RunSetter {
 
     /**
-     * Start the the time provider.
-     * @throws UnsupportedOperationException if the clock couldn't be started
+     * Start the time provider.
+     * @throws IllegalStateException if canSetRun() returns false
      */
-    void start() throws UnsupportedOperationException;
+    void start() throws IllegalStateException;
 
     /**
-     * Stop the the time provider.
-     * @throws UnsupportedOperationException if the clock couldn't be stopped
+     * Stop the time provider.
+     * @throws IllegalStateException if canSetRun() returns false
      */
-    void stop() throws UnsupportedOperationException;
+    void stop() throws IllegalStateException;
 
     /**
      * Can this time provider be started and stopped?

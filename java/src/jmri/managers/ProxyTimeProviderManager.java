@@ -23,13 +23,34 @@ public class ProxyTimeProviderManager extends AbstractProxyManager<TimeProvider>
 
     @Override
     public void initialize() {
-        InternalTimeProvider internalTimeProvider = new InternalTimeProvider(makeSystemName("InternalTimeProvider")).init();
-        // a new fast clock runs, as SimpleTimebase does; a panel file's isRunning is applied after this
-        internalTimeProvider.start();
-        register(internalTimeProvider);
-        TimeProvider systemClock = new ComputerTimeProvider(makeSystemName("SystemClock")).init();
-        register(systemClock);
+        // the internal manager's prefix, so the clocks are on the internal connection
+        Manager<TimeProvider> internalManager = getInternalManager();
+        // InternalSystemConnectionMemo.getTimeProviderManager() adds its manager
+        // to the proxy only on the call that makes the manager. If the memo
+        // made the manager before this proxy, the proxy does not get it, and
+        // register() below fails. This occurs in tests when a task on the GUI
+        // thread asks for this manager while InstanceManager is cleared.
+        if (!getManagerList().contains(internalManager)) {
+            addManager(internalManager);
+        }
+        // in that case the manager can already have the time providers, and to
+        // register them again fails, so use the time providers that are there
+        String internalName = internalManager.makeSystemName(InternalTimeProvider.DEFAULT_NAME);
+        TimeProvider internalTimeProvider = internalManager.getBySystemName(internalName);
+        if (internalTimeProvider == null) {
+            InternalTimeProvider newInternalTimeProvider = new InternalTimeProvider(internalName).init();
+            // a new fast clock runs, as SimpleTimebase does; a panel file's isRunning is applied after this
+            newInternalTimeProvider.start();
+            register(newInternalTimeProvider);
+            internalTimeProvider = newInternalTimeProvider;
+        }
+        String systemClockName = internalManager.makeSystemName("SystemClock");
+        if (internalManager.getBySystemName(systemClockName) == null) {
+            register(new ComputerTimeProvider(systemClockName).init());
+        }
         getCurrentTimeProviderHandler().setCurrentTimeProvider(internalTimeProvider);
+        // the handler warns before the current clock is deleted, and then changes to the internal clock
+        addVetoableChangeListener(getCurrentTimeProviderHandler());
     }
 
     @Override

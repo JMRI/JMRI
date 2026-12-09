@@ -20,16 +20,16 @@ public interface RateSetter {
     /**
      * Set the rate of the time provider and fire the rate event.
      * @param rate the rate
-     * @throws UnsupportedOperationException if the rate couldn't be set
+     * @throws IllegalStateException if canSetRate() returns false
      */
-    void setRate(double rate) throws UnsupportedOperationException;
+    void setRate(double rate) throws IllegalStateException;
 
     /**
      * Set the rate of the time provider without firing the rate event.
      * Only intended for internal use in the {@code jmri.time.**} packages.
      * @param rate the rate
-     * @throws UnsupportedOperationException if the rate couldn't be set
+     * @throws IllegalStateException if canSetRate() returns false
      */
-    void setRateInternal(double rate) throws UnsupportedOperationException;
+    void setRateInternal(double rate) throws IllegalStateException;
 
 }

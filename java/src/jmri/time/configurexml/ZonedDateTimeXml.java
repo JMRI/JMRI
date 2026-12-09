@@ -29,7 +29,7 @@ public class ZonedDateTimeXml {
             } catch (DateTimeParseException e) {
                 log.error("DateTime is not a ZonedDateTime: {}", elem.getTextTrim());
                 return false;
-            } catch (UnsupportedOperationException e) {
+            } catch (IllegalStateException e) {
                 log.error("This time provider cannot set date and time: {}", ts.getClass().getName());
                 return false;
             }

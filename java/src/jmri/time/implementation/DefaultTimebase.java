@@ -237,13 +237,13 @@ public class DefaultTimebase extends AbstractTimebase {
     private void setRateOnTimeProvider(double factor) throws TimebaseRateException {
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
                 .getCurrentTimeProvider();
-        Rate rate = tp != null ? tp.getRate() : null;
+        Rate rate = tp.getRate();
         if (rate != null && !rate.isRateInRange(factor)) {
             log.error("rate of {} is out of reasonable range {} - {}", factor, rate.getMinimumRate(), rate.getMaximumRate());
             throw new TimebaseRateException(Bundle.getMessage("IncorrectRate", factor, rate.getMinimumRate(), rate.getMaximumRate()));
         }
         if (!(rate instanceof RateSetter) || !((RateSetter)rate).canSetRate()) {
-            throw new TimebaseRateException(Bundle.getMessage("ClockCantSetRate", tp != null ? tp.getDisplayName() : null));
+            throw new TimebaseRateException(Bundle.getMessage("ClockCantSetRate", tp.getDisplayName()));
         }
         ((RateSetter)rate).setRateInternal(factor);
     }

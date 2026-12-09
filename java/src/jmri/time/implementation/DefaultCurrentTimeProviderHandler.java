@@ -2,14 +2,18 @@ package jmri.time.implementation;
 
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
+import java.beans.PropertyVetoException;
 import java.util.Objects;
 
 import javax.annotation.Nonnull;
 
 import javax.swing.event.SwingPropertyChangeSupport;
 
+import jmri.Manager;
 import jmri.time.TimeProvider;
+import jmri.time.TimeProviderManager;
 import jmri.time.CurrentTimeProviderHandler;
+import jmri.util.ThreadingUtil;
 
 /**
  * Default current time provider handler.
@@ -21,7 +25,18 @@ public class DefaultCurrentTimeProviderHandler
 
     private final SwingPropertyChangeSupport propertyChangeSupport = new SwingPropertyChangeSupport(this);
 
-    private TimeProvider _currentTimeProvider;
+    // vetoableChange() can read it on any thread
+    private volatile TimeProvider _currentTimeProvider;
+
+    private final TimeProviderManager _internalManager;
+
+    /**
+     * Create a handler.
+     * @param internalManager the manager that has the internal clock
+     */
+    public DefaultCurrentTimeProviderHandler(@Nonnull TimeProviderManager internalManager) {
+        _internalManager = Objects.requireNonNull(internalManager);
+    }
 
 
     /** {@inheritDoc} */
@@ -103,7 +118,65 @@ public class DefaultCurrentTimeProviderHandler
         // Only fire events from the current time provider
         if (evt.getSource() == this.getCurrentTimeProvider()) {
             propertyChangeSupport.firePropertyChange(evt);
+            if (TimeProvider.PROPERTY_CHANGE_CAN_BE_CURRENT.equals(evt.getPropertyName())
+                    && Boolean.FALSE.equals(evt.getNewValue())) {
+                // change the clock after this event, not during it
+                ThreadingUtil.runOnGUIEventually(this::changeToInternalIfCurrentIsLost);
+            }
         }
     }
+
+    // Do not change back when the old clock can be current again: the user did
+    // not ask for that, and a slow hardware clock would jump two times.
+    private void changeToInternalIfCurrentIsLost() {
+        TimeProvider lost = _currentTimeProvider;
+        if (lost == null) {
+            log.error("There is no current time provider", new Exception("traceback"));
+            return;
+        }
+        if (lost.canBeCurrent()) {
+            return;
+        }
+        changeToInternal(lost);
+    }
+
+    private void changeToInternal(@Nonnull TimeProvider lost) {
+        TimeProvider internal = getInternalTimeProvider();
+        if (internal == null) {
+            log.error("There is no internal time provider", new Exception("traceback"));
+            return;
+        }
+        if (internal == lost) {
+            log.error("The internal time provider was lost", new Exception("traceback"));
+            return;
+        }
+        log.warn("{} can no longer be the current time provider. The current time provider is now {}.",
+                lost.getDisplayName(), internal.getDisplayName());
+        setCurrentTimeProvider(internal);
+        propertyChangeSupport.firePropertyChange(PROPERTY_CHANGE_CURRENT_TIME_PROVIDER_LOST, lost, internal);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void vetoableChange(PropertyChangeEvent evt) throws PropertyVetoException {
+        Object bean = evt.getOldValue();
+        if (bean == null) {
+            return;
+        }
+        if (Manager.PROPERTY_CAN_DELETE.equals(evt.getPropertyName()) && bean == _currentTimeProvider) {
+            // a warning that the user sees before the delete
+            throw new PropertyVetoException(Bundle.getMessage("CurrentTimeProviderIsDeleted"), evt);
+        } else if (Manager.PROPERTY_DO_DELETE.equals(evt.getPropertyName()) && bean == _currentTimeProvider) {
+            // runOnGUI() waits, so the change occurs before the manager disposes the clock
+            ThreadingUtil.runOnGUI(() -> changeToInternal(_currentTimeProvider));
+        }
+    }
+
+    private TimeProvider getInternalTimeProvider() {
+        // not the proxy manager: its makeSystemName() uses the default connection
+        return _internalManager.getBySystemName(_internalManager.makeSystemName(InternalTimeProvider.DEFAULT_NAME));
+    }
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(DefaultCurrentTimeProviderHandler.class);
 
 }

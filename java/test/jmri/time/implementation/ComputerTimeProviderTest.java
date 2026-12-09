@@ -1,6 +1,7 @@
 package jmri.time.implementation;
 
 import java.time.*;
+import java.time.temporal.ChronoField;
 
 import jmri.time.EventRecorder;
 import jmri.time.TimeProvider;
@@ -9,6 +10,7 @@ import jmri.util.ThreadingUtil;
 
 import org.junit.jupiter.api.*;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -36,6 +38,25 @@ public class ComputerTimeProviderTest {
 
         assertTrue(recorder.names.contains(TimeProvider.PROPERTY_CHANGE_SECONDS), "seconds event fired");
         assertTrue(recorder.names.contains(TimeProvider.PROPERTY_CHANGE_MINUTES), "minutes event fired");
+        clock.dispose();
+    }
+
+    @Test
+    public void testHasAllDateAndTimeFields() {
+        ComputerTimeProvider clock = new ComputerTimeProvider("IU3");
+        for (ChronoField field : new ChronoField[]{ChronoField.YEAR, ChronoField.MONTH_OF_YEAR,
+                ChronoField.DAY_OF_MONTH, ChronoField.DAY_OF_WEEK, ChronoField.HOUR_OF_DAY,
+                ChronoField.MINUTE_OF_HOUR, ChronoField.SECOND_OF_MINUTE}) {
+            assertTrue(clock.isSupported(field), field.toString());
+        }
+        clock.dispose();
+    }
+
+    @Test
+    public void testCanLeadButNotFollow() {
+        ComputerTimeProvider clock = new ComputerTimeProvider("IU3");
+        assertTrue(clock.canBeGenerator(), "can lead");
+        assertFalse(clock.canBeConsumer(), "cannot follow");
         clock.dispose();
     }
 
