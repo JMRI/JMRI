@@ -1051,6 +1051,53 @@ public class JsonOperationsHttpServiceTest extends JsonHttpServiceTestBase<JsonO
         data.path(JsonOperations.CARS).forEach(node -> validateData(JsonOperations.CAR, node));
     }
 
+    /**
+     * The properties that the client schemas mark as read only are the ones
+     * that the service ignores, and what the server sends can be sent back to
+     * it.
+     */
+    @Test
+    public void testReadOnlyPropertiesAreIgnored() throws JsonException {
+        JUnitUtil.initRosterConfigManager();
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 42);
+        Car car = InstanceManager.getDefault(CarManager.class).getByRoadAndNumber("CP", "C10099");
+        Engine engine = InstanceManager.getDefault(EngineManager.class).getByRoadAndNumber("PC", "5016");
+        String[][] rollingStock = {{JsonOperations.CAR, car.getId()}, {JsonOperations.ENGINE, engine.getId()}};
+        for (String[] rs : rollingStock) {
+            String type = rs[0];
+            String id = rs[1];
+            JsonNode before = service.doGet(type, id, NullNode.getInstance(), request).path(JSON.DATA).deepCopy();
+
+            // what the server sends is a valid message from a client, and changes nothing if sent back,
+            // except that a destination can't be null, since the service looks the location up
+            ObjectNode echo = before.deepCopy();
+            assertTrue(echo.path(JSON.DESTINATION).isNull(), type + " has no destination");
+            echo.remove(JSON.DESTINATION);
+            validateData(type, echo, false);
+            service.doPost(type, id, echo, request);
+            assertEquals(before, service.doGet(type, id, NullNode.getInstance(), request).path(JSON.DATA), type);
+            assertThrows(JsonException.class, () -> service.doPost(type, id, before, request),
+                    type + " with a null destination");
+
+            // a property that is read only is ignored, whatever its value (in an otherwise unchanged message,
+            // since the service resets some properties, such as weightTons, that are not in a message)
+            JsonNode properties = service.doSchema(type, false, request).path(JSON.DATA).path(JSON.SCHEMA)
+                    .path("properties");
+            int readOnly = 0;
+            Iterable<String> names = properties::fieldNames;
+            for (String property : names) {
+                if (properties.path(property).path("readOnly").asBoolean()) {
+                    readOnly++;
+                    ObjectNode data = echo.deepCopy().put(property, "ignored by the service");
+                    service.doPost(type, id, data, request);
+                    assertEquals(before, service.doGet(type, id, NullNode.getInstance(), request).path(JSON.DATA),
+                            type + " " + property + " is read only");
+                }
+            }
+            assertTrue(readOnly > 0, type + " has read only properties");
+        }
+    }
+
     @Test
     public void testTrainRejectsMalformedCarAndEngine() throws JsonException {
         JUnitUtil.initRosterConfigManager();

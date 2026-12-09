@@ -3,7 +3,7 @@
     "$id": "https://jmri.org/json/schema/v5/operations/car-client.json",
     "title": "jmri-json-car-client-message",
     "type": "object",
-    "description": "Schema data object in message from client to JMRI for type \"car\"",
+    "description": "Schema data object in message from client to JMRI for type \"car\". Properties that are marked readOnly are sent by the server and are ignored if a client sends them.",
     "properties": {
         "name": {
             "type": "string",
@@ -11,7 +11,8 @@
         },
          "order": {
             "type": "string",
-            "description": "The car order"
+            "description": "The car order",
+            "readOnly": true
         },
         "road": {
             "type": "string",
@@ -34,11 +35,13 @@
         },
         "pickup msg": {
             "type": "string",
-            "description": "Additional pickup instructions or an empty string if none"
+            "description": "Additional pickup instructions or an empty string if none",
+            "readOnly": true
         },
         "setout msg": {
             "type": "string",
-            "description": "Additional drop instructions or an empty string if none"
+            "description": "Additional drop instructions or an empty string if none",
+            "readOnly": true
         },
         "caboose": {
             "type": "boolean",
@@ -65,7 +68,8 @@
                 "string",
                 "null"
             ],
-            "description": "The name of the kernel this car is associated with"
+            "description": "The name of the kernel this car is associated with",
+            "readOnly": true
         },
         "length": {
             "type": "integer",
@@ -73,7 +77,8 @@
         },
         "load": {
             "type": "string",
-            "description": "The load in the car (may also be the localized E (Empty) or L (Load)"
+            "description": "The load in the car (may also be the localized E (Empty) or L (Load)",
+            "readOnly": true
         },
         "outOfService": {
             "type": "boolean",
@@ -93,7 +98,8 @@
         },
         "isLocal": {
             "type": "boolean",
-            "description": "True if the car is being moved locally; false otherwise"
+            "description": "True if the car is being moved locally; false otherwise",
+            "readOnly": true
         },
         "rfid": {
             "type": [
@@ -107,14 +113,16 @@
                 "string",
                 "null"
             ],
-            "description": "The location of the last reported sighting of the tag"
+            "description": "The location of the last reported sighting of the tag",
+            "readOnly": true
         },
         "whenLastSeen": {
             "type": [
                 "string",
                 "null"
             ],
-            "description": "The timestamp of the last reported sighting of the tag"
+            "description": "The timestamp of the last reported sighting of the tag",
+            "readOnly": true
         },
         "location": {
             "description": "The current location of the car",
@@ -143,28 +151,24 @@
                 "string",
                 "null"
             ],
-            "description": "name of train car is assigned to, null if not assigned"
+            "description": "name of train car is assigned to, null if not assigned",
+            "readOnly": true
         },
         "trainIconName": {
             "type": [
                 "string",
                 "null"
             ],
-            "description": "icon name of train car is assigned to, null if not assigned"
+            "description": "icon name of train car is assigned to, null if not assigned",
+            "readOnly": true
         },
         "destination": {
-            "description": "the current destination of the car",
-            "oneOf": [
-                {
-                    "$ref": "rollingStock-common.json#/$defs/rollingStockLocationReference"
-                },
-                {
-                    "type": "null"
-                }
-            ]
+            "description": "the current destination of the car; it cannot be null, since the service looks the location up by its id",
+            "$ref": "rollingStock-common.json#/$defs/rollingStockLocationReference"
         },
         "final dest": {
             "description": "the final destination of the car",
+            "readOnly": true,
             "oneOf": [
                 {
                     "$ref": "rollingStock-common.json#/$defs/rollingStockLocationReference"
@@ -176,6 +180,7 @@
         },
         "rwe": {
             "description": "The location to return the car to when empty or null",
+            "readOnly": true,
             "oneOf": [
                 {
                     "$ref": "rollingStock-common.json#/$defs/rollingStockLocationReference"
@@ -187,6 +192,7 @@
         },
         "returnWhenLoaded": {
             "description": "The location to return the car to when loaded or null",
+            "readOnly": true,
             "oneOf": [
                 {
                     "$ref": "rollingStock-common.json#/$defs/rollingStockLocationReference"
@@ -198,19 +204,23 @@
         },
         "division": {
             "type": "string",
-            "description": "division name for the car"
+            "description": "division name for the car",
+            "readOnly": true
         },
         "block order": {
             "type": "string",
-            "description": "blocking order for passenger car"
+            "description": "blocking order for passenger car",
+            "readOnly": true
         },
         "status": {
             "type": "string",
-            "description": "The status symbol of the car"
+            "description": "The status symbol of the car",
+            "readOnly": true
         },
         "weight": {
             "type": "number",
-            "description": "Adjusted weight of car in tons"
+            "description": "Adjusted weight of car in tons",
+            "readOnly": true
         },
         "weightTons": {
             "type": "string",
@@ -218,15 +228,31 @@
         },
         "last train": {
             "type": "string",
-            "description": "Last train to carry car"
+            "description": "Last train to carry car",
+            "readOnly": true
         },
         "last moved": {
             "type": "string",
-            "description": "date the car was last moved"
+            "description": "date the car was last moved",
+            "readOnly": true
         },
         "last location": {
             "type": "string",
-            "description": "The car's last location"
+            "description": "The car's last location",
+            "readOnly": true
+        },
+        "carSubType": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The car sub-type; not displayed in manifests and switch lists",
+            "readOnly": true
+        },
+        "rename": {
+            "type": "string",
+            "description": "Old name of car if road or number has changed",
+            "readOnly": true
         }
     },
     "additionalProperties": false,
