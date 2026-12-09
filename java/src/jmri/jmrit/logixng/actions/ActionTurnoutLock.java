@@ -15,6 +15,18 @@ import jmri.util.ThreadingUtil;
  */
 public class ActionTurnoutLock extends AbstractDigitalAction {
 
+    /**
+     * The one holder of the turnout locks every LogixNG sets, so a
+     * ConditionalNG can unlock a turnout another locked, as before, but not a
+     * lock held by a Route, a Signal Mast Logic, Logix or the Turnout Table.
+     */
+    static final Object LOGIXNG_LOCK_HOLDER = new Object() {
+        @Override
+        public String toString() {
+            return Bundle.getMessage("LockHolderLogixNG");
+        }
+    };
+
     private final LogixNG_SelectNamedBean<Turnout> _selectNamedBean =
             new LogixNG_SelectNamedBean<>(
                     this, Turnout.class, InstanceManager.getDefault(TurnoutManager.class));
@@ -65,7 +77,8 @@ public class ActionTurnoutLock extends AbstractDigitalAction {
         TurnoutLock lock = _selectEnum.evaluateEnum(getConditionalNG());
 
         if (lock == TurnoutLock.Toggle) {
-            if (turnout.isLocked()) {
+            // toggle the lock LogixNG holds; locks of others stay as they are
+            if (turnout.isLockedBy(LOGIXNG_LOCK_HOLDER)) {
                 lock = TurnoutLock.Unlock;
             } else {
                 lock = TurnoutLock.Lock;
@@ -77,9 +90,9 @@ public class ActionTurnoutLock extends AbstractDigitalAction {
 
         ThreadingUtil.runOnLayoutWithJmriException(() -> {
             if (theLock == TurnoutLock.Lock) {
-                turnout.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
+                turnout.setLocked(LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
             } else if (theLock == TurnoutLock.Unlock) {
-                turnout.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+                turnout.setLocked(LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
             }
         });
     }

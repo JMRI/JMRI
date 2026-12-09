@@ -46,7 +46,7 @@ public class TurnoutTableDataModelTest extends jmri.jmrit.beantable.AbstractBean
     
     @Override
     public int getModelColumnCount(){
-        return 20;
+        return 21;
     }
     
     @Test
@@ -109,6 +109,73 @@ public class TurnoutTableDataModelTest extends jmri.jmrit.beantable.AbstractBean
         InstanceManager.getDefault(GuiLafPreferencesManager.class).setGraphicTableState(true);
         // the model reads the preference in its constructor, so create a fresh one
         return new TurnoutTableDataModel();
+    }
+
+    @Test
+    @DisabledIfHeadless
+    public void testLockedByNamesEachHolderAndTheTableReleasesOnlyItsOwn() {
+        Turnout turnout = InstanceManager.getDefault(TurnoutManager.class).provideTurnout("IT8");
+        turnout.setCommandedState(Turnout.CLOSED);
+        jmri.Route route = new jmri.implementation.DefaultRoute("IO8", "Up Main");
+        turnout.lock(route, Turnout.CLOSED);
+        TurnoutTableDataModel model = new TurnoutTableDataModel();
+        int row = findRow(model, turnout);
+        assertEquals("Locked By", model.getColumnName(TurnoutTableDataModel.LOCKEDBYCOL));
+        Assert.assertFalse("not editable", model.isCellEditable(row, TurnoutTableDataModel.LOCKEDBYCOL));
+        assertEquals("Route Up Main", model.getValueAt(row, TurnoutTableDataModel.LOCKEDBYCOL));
+
+        model.setValueAt(Boolean.TRUE, row, TurnoutTableDataModel.LOCKCOL);
+        assertEquals("Route Up Main, Turnout Table", model.getValueAt(row, TurnoutTableDataModel.LOCKEDBYCOL));
+
+        // the table asks whether to release the Route's lock too: No
+        Thread ask = JemmyUtil.createModalDialogOperatorThread(
+                Bundle.getMessage("TurnoutUnlockOthersTitle"), Bundle.getMessage("ButtonNo"));
+        ThreadingUtil.runOnGUI(() -> model.setValueAt(Boolean.FALSE, row, TurnoutTableDataModel.LOCKCOL));
+        JUnitUtil.waitFor(() -> !ask.isAlive(), "asked and answered No");
+        assertEquals("the table releases only its own lock", "Route Up Main",
+                model.getValueAt(row, TurnoutTableDataModel.LOCKEDBYCOL));
+        assertEquals(Boolean.TRUE, model.getValueAt(row, TurnoutTableDataModel.LOCKCOL));
+
+        turnout.unlock(route);
+        assertEquals("", model.getValueAt(row, TurnoutTableDataModel.LOCKEDBYCOL));
+        model.dispose();
+    }
+
+    /**
+     * A lock its holder never releases, such as one set by a LogixNG that
+     * fails to unlock, can be released by hand from the table.
+     */
+    @Test
+    @DisabledIfHeadless
+    public void testUncheckingLockedOffersToReleaseOtherHoldersLocks() {
+        Turnout turnout = InstanceManager.getDefault(TurnoutManager.class).provideTurnout("IT7");
+        turnout.setCommandedState(Turnout.CLOSED);
+        jmri.Route route = new jmri.implementation.DefaultRoute("IO7", "Down Main");
+        turnout.lock(route, Turnout.CLOSED);
+        turnout.lock("a LogixNG", Turnout.CLOSED);
+        TurnoutTableDataModel model = new TurnoutTableDataModel();
+        int row = findRow(model, turnout);
+        assertEquals(Boolean.TRUE, model.getValueAt(row, TurnoutTableDataModel.LOCKCOL));
+
+        Thread ask = JemmyUtil.createModalDialogOperatorThread(
+                Bundle.getMessage("TurnoutUnlockOthersTitle"), Bundle.getMessage("ButtonYes"));
+        ThreadingUtil.runOnGUI(() -> model.setValueAt(Boolean.FALSE, row, TurnoutTableDataModel.LOCKCOL));
+        JUnitUtil.waitFor(() -> !ask.isAlive(), "asked and answered Yes");
+        Assert.assertFalse("every lock released", turnout.isLocked());
+        assertEquals(Boolean.FALSE, model.getValueAt(row, TurnoutTableDataModel.LOCKCOL));
+        assertEquals("", model.getValueAt(row, TurnoutTableDataModel.LOCKEDBYCOL));
+        model.dispose();
+    }
+
+    private static int findRow(TurnoutTableDataModel model, Turnout turnout) {
+        int row = -1;
+        for (int i = 0; i < model.getRowCount(); i++) {
+            if (turnout == model.getValueAt(i, TurnoutTableDataModel.SYSNAMECOL)) {
+                row = i;
+            }
+        }
+        assertTrue("row found", row >= 0);
+        return row;
     }
 
     @Test
