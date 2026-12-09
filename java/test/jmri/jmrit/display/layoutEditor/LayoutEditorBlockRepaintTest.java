@@ -36,6 +36,7 @@ import jmri.TurnoutManager;
 import jmri.configurexml.ConfigXmlManager;
 import jmri.jmrit.display.EditorFrameOperator;
 import jmri.jmrit.display.EditorManager;
+import jmri.jmrit.display.Positionable;
 import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
@@ -80,6 +81,7 @@ public class LayoutEditorBlockRepaintTest {
         assertEquals(4, panels.size(), "panels in the file");
 
         for (LayoutEditor le : panels) {
+            showOnlyTrack(le);
             ThreadingUtil.runOnGUI(() -> giveLegsAndCrossingsBlocksOfTheirOwn(le));
             setTurntableBridges(le);
         }
@@ -171,6 +173,7 @@ public class LayoutEditorBlockRepaintTest {
         stopWhatChangesByItself();
         Set<LayoutEditor> panels = InstanceManager.getDefault(EditorManager.class).getAll(LayoutEditor.class);
         for (LayoutEditor le : panels) {
+            showOnlyTrack(le);
             setTurntableBridges(le);
         }
         int checks = 0;
@@ -430,6 +433,22 @@ public class LayoutEditorBlockRepaintTest {
         for (SignalHead head : InstanceManager.getDefault(SignalHeadManager.class).getNamedBeanSet()) {
             assertEquals(0, head.getAppearance() & flashing, "signal head " + head.getDisplayName() + " flashes");
         }
+    }
+
+    /**
+     * Hide everything drawn over the track (icons, labels, the clock), for
+     * the tests that compare pictures. The areas under test are for track;
+     * Swing redraws whatever lies over an area as it does for any area. On
+     * Windows CI, one pixel of the analog clock's "PM Stopped", where the
+     * edge of a turnout's area crossed it, now and then differed from a whole
+     * redraw, and failed the comparison though no track was wrong.
+     */
+    private static void showOnlyTrack(LayoutEditor le) {
+        ThreadingUtil.runOnGUI(() -> {
+            for (Positionable p : le.getContents()) {
+                p.setHidden(true); // hidden stays hidden in operating mode
+            }
+        });
     }
 
     private static boolean isZoomedTo(LayoutEditor le, double zoom) {
