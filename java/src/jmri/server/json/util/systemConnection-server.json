@@ -12,7 +12,10 @@
             "description": "Name of the system connection"
         },
         "prefix": {
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "description": "Prefix used for the system connection"
         },
         "mfg": {
@@ -28,6 +31,21 @@
                 "null"
             ],
             "description": "Description of the system connection"
+        },
+        "connectionType": {
+            "type": "string",
+            "description": "Class name of the connection type; only for a configured connection"
+        },
+        "parameters": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/parameter"
+            },
+            "description": "Parameters with their current values; only in the response for one configured connection"
+        },
+        "restartRequired": {
+            "type": "boolean",
+            "description": "True after a change; JMRI applies the change when it starts again"
         }
     },
     "additionalProperties": false,
@@ -36,5 +54,58 @@
         "mfg",
         "prefix",
         "description"
-    ]
+    ],
+    "$defs": {
+        "parameter": {
+            "type": "object",
+            "description": "A value that a client can set on a connection",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "description": "Name of the parameter, the key in \"values\" of a systemConnection client message"
+                },
+                "label": {
+                    "type": "string",
+                    "description": "Name of the parameter for a user, in the language of the JMRI server"
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "text",
+                        "password",
+                        "choice",
+                        "integer"
+                    ],
+                    "description": "Kind of value"
+                },
+                "choices": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "Allowed values; empty if any value is allowed"
+                },
+                "value": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Current or default value; always null for a password"
+                },
+                "advanced": {
+                    "type": "boolean",
+                    "description": "True if the preferences window shows the parameter as an additional setting"
+                }
+            },
+            "additionalProperties": false,
+            "required": [
+                "name",
+                "label",
+                "type",
+                "choices",
+                "value",
+                "advanced"
+            ]
+        }
+    }
 }

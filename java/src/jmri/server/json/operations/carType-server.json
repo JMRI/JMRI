@@ -10,14 +10,14 @@
         },
         "cars": {
             "type": "array",
-            "description": "The cars using this type",
+            "description": "The cars using this type; each matches the data in the \"car\" schema",
             "items": {
                 "type": "object"
             }
         },
         "locations": {
             "type": "array",
-            "description": "The locations using this type",
+            "description": "The locations using this type; each matches the data in the \"location\" schema",
             "items": {
                 "type": "object"
             }

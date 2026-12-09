@@ -55,9 +55,21 @@ public final class OlcbPowerManager extends AbstractPowerManager<CanSystemConnec
         offEventTableEntryHolder = iface.getEventTable().addEvent(addrOff.toEventID(), "PowerManager:off");
     }
 
-    
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * The OpenLCB library's values are set only on the layout thread (Swing
+     * thread), which handles every message for them; a set made on another
+     * thread could be lost, or overtaken by the echo of an earlier one. So a
+     * set from another thread is made on the layout thread, and waits for it.
+     */
     @Override
     public void setPower(int s) {
+        if (!jmri.util.ThreadingUtil.isLayoutThread()) {
+            jmri.util.ThreadingUtil.runOnLayout(() -> setPower(s));
+            return;
+        }
         if (s == PowerManager.ON) {
             powerListener.setFromOwnerWithForceNotify(true);
         } else if (s == PowerManager.OFF) {

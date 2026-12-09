@@ -70,6 +70,46 @@ public class JmriConfigurationManagerTest {
         assertThat(initialized.get(4)).isEqualTo(pme);
     }
 
+    /**
+     * A provider that fails with an unchecked exception is reported like any
+     * other initialization problem, and the other providers are still
+     * initialized.
+     *
+     * @throws jmri.JmriException in unexpected circumstances
+     */
+    @Test
+    public void testRuntimeExceptionInOneProvider() throws JmriException {
+        InstanceManager.getDefault().clear(PreferencesManager.class);
+        List<Object> shown = new ArrayList<>();
+        jcm = new JmriConfigurationManager() {
+            @Override
+            protected void displayErrorListDialog(Object list) {
+                shown.add(list);
+            }
+        };
+        PreferencesManager failing = new AbstractPreferencesManager() {
+            @Override
+            public void initialize(Profile profile) {
+                throw new IllegalStateException("broken provider");
+            }
+
+            @Override
+            public void savePreferences(Profile profile) {
+            }
+        };
+        PMB pmb = new PMB();
+        InstanceManager.store(failing, PreferencesManager.class);
+        InstanceManager.store(pmb, PreferencesManager.class);
+        InstanceManager.store(pmb, PMB.class);
+        Assertions.assertFalse(jcm.load((URL) null, false), "load reports the failure");
+        jmri.util.JUnitAppender.assertErrorMessageStartsWith("Unexpected exception initializing");
+        assertThat(initialized).containsExactly(pmb);
+        assertThat(jcm.getInitializationExceptions()).containsKey(failing);
+        if (!java.awt.GraphicsEnvironment.isHeadless()) {
+            assertThat(shown).as("errors dialog shown").hasSize(1);
+        }
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

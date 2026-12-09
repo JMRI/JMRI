@@ -39,11 +39,22 @@ public class JsonConsistSocketService extends JsonSocketService<JsonConsistHttpS
             connection.sendMessage(service.doGetList(type, data, request), request.id);
         } else {
             DccLocoAddress address = new DccLocoAddress(data.path(JSON.ADDRESS).asInt(), data.path(JSON.IS_LONG_ADDRESS).asBoolean());
-            String name = address.getNumber() + (address.isLongAddress() ? "L" : "");
-            if (request.method.equals(JSON.PUT)) {
-                connection.sendMessage(service.doPut(type, name, data, request), request.id);
-            } else {
-                connection.sendMessage(service.doPost(type, name, data, request), request.id);
+            String name = address.getNumber() + (address.isLongAddress() ? "(L)" : "");
+            switch (request.method) {
+                case JSON.DELETE:
+                    service.doDelete(type, name, data, request);
+                    // The consist is gone. Do not listen to it or make it again.
+                    consists.remove(address);
+                    return;
+                case JSON.POST:
+                    connection.sendMessage(service.doPost(type, name, data, request), request.id);
+                    break;
+                case JSON.PUT:
+                    connection.sendMessage(service.doPut(type, name, data, request), request.id);
+                    break;
+                case JSON.GET:
+                default:
+                    connection.sendMessage(service.doGet(type, name, data, request), request.id);
             }
             if (!consists.contains(address)) {
                 service.manager.getConsist(address).addConsistListener(consistListener);
@@ -59,7 +70,10 @@ public class JsonConsistSocketService extends JsonSocketService<JsonConsistHttpS
 
     @Override
     public void onClose() {
-        consists.stream().forEach(address -> service.manager.getConsist(address).removeConsistListener(consistListener));
+        // getConsist makes a new consist if the address has none, so skip deleted consists
+        consists.stream()
+                .filter(address -> service.manager.getConsistList().contains(address))
+                .forEach(address -> service.manager.getConsist(address).removeConsistListener(consistListener));
         consists.clear();
         service.manager.removeConsistListListener(consistListListener);
     }

@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?>
+
+<!-- version 1.0, Ronald Kuhn, 2026/11/25 -->
+
+<variables xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
+
+  <!-- CV=249-CV253 -->
+  <variable CV="249" item="Soft start" default="1" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,137-S-VTb,137-S-VTb_N,928">
+       <defaultItem default="0" include="98-VT,412,412_H0,412_N,628"/>
+       <defaultItem default="30" include="91-ET,18-VMd"/>
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>184</value>
+         </qualifier>
+       <decVal max="255"/>
+    <label>Soft start (0 = disabled)</label>
+    <label xml:lang="de">Sanfteres Anfahren (0 = aus)</label>
+    <label xml:lang="nl">Zachte start (0 = uitgeschakeld)</label>
+    <label xml:lang="cs">Pozvolný rozjezd (0 = vypnuto)</label>
+    <label xml:lang="pl">Łagodny rozruch (0 = wyłączony)</label>
+    <label xml:lang="hu">Sanftanlauf (0 = deaktiviert)</label>
+    <label xml:lang="fr">Démarrage en douceur (0 = désactivé)</label>
+    <label xml:lang="es">Arranque suave (0 = desactivado)</label>
+    <label xml:lang="it">Avviamento graduale (0 = disabilitato)</label>
+  </variable>
+  <variable CV="250" item="Start delay" default="17" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,137-S-VTb,137-S-VTb_N,928">
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>184</value>
+         </qualifier>
+       <decVal max="255"/>
+    <label>Additional start delay after motor restart (×200 ms)</label>
+    <label xml:lang="de">Zusätzliche Anfahrverzögerung nach Motor-Wiedereinschalten (×200 ms)</label>
+    <label xml:lang="nl">Extra startvertraging na het opnieuw inschakelen van de motor (×200 ms)</label>
+    <label xml:lang="cs">Dodatečné zpoždění rozjezdu po restartování motoru (×200 ms)</label>
+    <label xml:lang="pl">Dodatkowe opóźnienie rozruchu po ponownym uruchomieniu silnika (×200 ms)</label>
+    <label xml:lang="hu">Zusätzliche Anfahrverzögerung nach Motorneustart (×200 ms)</label>
+    <label xml:lang="fr">Délai supplémentaire avant le démarrage après le redémarrage du moteur (×200 ms)</label>
+    <label xml:lang="es">Retardo adicional de arranque después de reiniciar el motor (×200 ms)</label>
+    <label xml:lang="it">Ritardo aggiuntivo all'avviamento dopo il riavvio del motore (×200 ms)</label>
+  </variable>
+  <variable CV="251" item="Auto motor off" default="0" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,137-S-VTb,137-S-VTb_N,928">
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>184</value>
+         </qualifier>
+       <decVal max="255"/>
+    <label>Automatic motor shutdown (×2 s, 0 = disabled)</label>
+    <label xml:lang="de">Automatisches Abstellen des Motors (×2 s, 0 = aus)</label>
+    <label xml:lang="nl">Automatische uitschakeling van de motor (×2 s, 0 = uitgeschakeld)</label>
+    <label xml:lang="cs">Automatické vypnutí motoru (×2 s, 0 = vypnuto)</label>
+    <label xml:lang="pl">Automatyczne wyłączenie silnika (×2 s, 0 = wyłączone)</label>
+    <label xml:lang="hu">Automatische Motorabschaltung (×2 s, 0 = deaktiviert)</label>
+    <label xml:lang="fr">Arrêt automatique du moteur (×2 s, 0 = désactivé)</label>
+    <label xml:lang="es">Apagado automático del motor (×2 s, 0 = desactivado)</label>
+    <label xml:lang="it">Spegnimento automatico del motore (×2 s, 0 = disabilitato)</label>
+  </variable>
+  <variable CV="252" item="Energy without load control" default="50" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,137-S-VTb,137-S-VTb_N,171-VT_13,928">
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>184</value>
+         </qualifier>
+       <decVal max="255"/>
+    <label>Motor power without load control</label>
+    <label xml:lang="de">Motorleistung ohne Lastregelung</label>
+    <label xml:lang="nl">Motorvermogen zonder lastregeling</label>
+    <label xml:lang="cs">Výkon motoru bez regulace zátěže</label>
+    <label xml:lang="pl">Moc silnika bez regulacji obciążenia</label>
+    <label xml:lang="hu">Motorleistung ohne Lastregelung</label>
+    <label xml:lang="fr">Puissance du moteur sans régulation de charge</label>
+    <label xml:lang="es">Potencia del motor sin regulación de carga</label>
+    <label xml:lang="it">Potenza del motore senza regolazione del carico</label>
+  </variable>
+  <variable CV="253" item="ABC detection" default="96" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,137-K-VM,137-K-VTb,137-S-VTb,137-S-VTb_N,171-VT_13,928">
+       <defaultItem default="50" include="18-VMd"/>
+       <defaultItem default="80" include="91-ET,98-VT,412,412_H0,412_N,628,670"/>
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>184</value>
+         </qualifier>
+       <decVal max="255"/>
+    <label>Asymmetric track signal detection</label>
+    <label xml:lang="de">Erkennung asymmetrisches Gleissignal</label>
+    <label xml:lang="nl">Detectie van asymmetrisch baansignaal</label>
+    <label xml:lang="cs">Detekce asymetrického signálu v koleji</label>
+    <label xml:lang="pl">Wykrywanie asymetrycznego sygnału torowego</label>
+    <label xml:lang="hu">Erkennung des asymmetrischen Gleissignals</label>
+    <label xml:lang="fr">Détection du signal asymétrique de la voie</label>
+    <label xml:lang="es">Detección de señal asimétrica de la vía</label>
+    <label xml:lang="it">Rilevamento del segnale asimmetrico del binario</label>
+  </variable>
+  <variable CV="254" item="Passenger simulation key" default="255" include="18-VMd,135-VT_N,137-K-VTa,137-S-VTa,137-S-VTa_N,137-S-VTb,137-S-VTb_N">
+   <decVal max="255"/>
+    <label>Passenger simulation (effects 16–18) only with function key (0–28; 29–254 = off; 255 = always)</label>
+    <label xml:lang="de">Fahrgastsimulation (Effekte 16–18) nur mit Funktionstaste (0–28; 29–254 = aus; 255 = immer)</label>
+    <label xml:lang="nl">Passagiersimulatie (effecten 16–18) alleen met functietoets (0–28; 29–254 = uit; 255 = altijd)</label>
+    <label xml:lang="cs">Simulace cestujících (efekty 16–18) pouze s funkčním tlačítkem (0–28; 29–254 = vypnuto; 255 = vždy)</label>
+    <label xml:lang="pl">Symulacja pasażerów (efekty 16–18) tylko z klawiszem funkcyjnym (0–28; 29–254 = wyłączona; 255 = zawsze)</label>
+    <label xml:lang="hu">Utas-szimuláció (16–18. effektus) csak funkciógombbal (0–28; 29–254 = ki; 255 = mindig)</label>
+     <tooltip>0–28: function key number that must also be active; 29–254: simulation disabled; 255: simulation always active</tooltip>
+     <tooltip xml:lang="de">0–28: Nummer der Funktionstaste, die zusätzlich aktiv sein muss; 29–254: Simulation deaktiviert; 255: Simulation immer aktiv</tooltip>
+     <tooltip xml:lang="nl">0–28: nummer van de functietoets die ook actief moet zijn; 29–254: simulatie uitgeschakeld; 255: simulatie altijd actief</tooltip>
+     <tooltip xml:lang="cs">0–28: číslo funkčního tlačítka, které musí být také aktivní; 29–254: simulace vypnuta; 255: simulace vždy aktivní</tooltip>
+     <tooltip xml:lang="pl">0–28: numer klawisza funkcyjnego, który musi być również aktywny; 29–254: symulacja wyłączona; 255: symulacja zawsze aktywna</tooltip>
+     <tooltip xml:lang="hu">0–28: a továbbiakban aktívnak szükséges funkciógomb száma; 29–254: szimuláció kikapcsolva; 255: szimuláció mindig aktív</tooltip>
+  </variable>
+  <variable CV="255" item="Sound start delay" default="0" exclude="18-VTa,18-VTb,18-VMc,18-VMe1,18-VMe2,18-VMd,135-VT,137-K-VM,137-K-VTa,137-K-VTb,137-S-VTb,137-S-VTb_N,171-VT_13,928">
+       <defaultItem default="1" include="171-VT"/>
+         <qualifier>
+          <variableref>Decoder Version</variableref>
+           <relation>ge</relation>
+            <value>184</value>
+         </qualifier>
+        <decVal max="240"/>
+    <label>Start delay until "Driving sound motor start" has played (×500 ms, 0 = off)</label>
+    <label xml:lang="de">Anfahrverzögerung bis „Fahrsound Motorstart“ abgespielt ist (×500 ms, 0 = aus)</label>
+    <label xml:lang="nl">Startvertraging totdat «rijgeluid motor starten» is afgespeeld (×500 ms, 0 = uit)</label>
+    <label xml:lang="cs">Zpoždění rozjezdu, dokud se nepřehraje „Jízdní zvuk startu motoru“ (×500 ms, 0 = vypnuto)</label>
+    <label xml:lang="pl">Opóźnienie rozruchu do zakończenia odtwarzania „Dźwięku jazdy – uruchomienie silnika” (×500 ms, 0 = wyłączone)</label>
+    <label xml:lang="hu">Anfahrverzögerung, bis „Fahrsound Motorstart“ abgespielt wurde (×500 ms, 0 = aus)</label>
+    <label xml:lang="fr">Délai de démarrage jusqu'à la lecture de « Son de marche démarrage moteur » (×500 ms, 0 = désactivé)</label>
+    <label xml:lang="es">Retardo de arranque hasta que se haya reproducido «Son de marcha arranque del motor» (×500 ms, 0 = desactivado)</label>
+    <label xml:lang="it">Ritardo di avviamento fino alla riproduzione di «Suono di marcia avviamento motore» (×500 ms, 0 = disattivato)</label>
+  </variable>
+
+</variables>

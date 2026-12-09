@@ -164,6 +164,29 @@
         </li>
 
         <li>
+          <a id="StopByDistanceAsBefore" name="StopByDistanceAsBefore"></a>
+          <p>Check <strong>Stop by Distance as in Earlier Versions</strong> only if your automatic
+          trains were set up to stop where earlier versions of JMRI stopped them, and you don't yet
+          want to change them. Earlier versions applied a train's speed factor a second time while it
+          slowed by distance, so a train with a speed factor below 100% ran on past its stopping
+          point and one above 100% stopped short; read a speed profile's overrun times as seconds
+          rather than milliseconds; and held an approach a little above the minimum reliable speed.
+          Unchecked, the default, trains stop where their speed profile says. Trains with a speed
+          factor of 100% and no overrun times stop in the same place either way.</p>
+        </li>
+
+        <li>
+          <a id="UseDarkBlocks" name="UseDarkBlocks"></a>
+          <p>Check <strong>Track Trains through Dark Blocks</strong> to run automatic trains through
+          dark blocks, blocks in Sections with no occupancy sensor, as through <a href=
+          "../beantable/BlockTable.shtml">ghost blocks</a>. Dispatcher shows each dark block
+          unoccupied, sets it occupied as an automatic train comes to it, and holds it occupied
+          until the train is clear of it. As for ghost blocks, there must not be two next to each
+          other on a route. Unchecked, the default, a dark block's occupancy is not known, and an
+          automatic train is stopped at it.</p>
+        </li>
+
+        <li>
           <p>Check <strong>Use short Active Train names</strong> to use the train name as the
           Active Train name in tables and selection boxes where Active Trains are referenced.
           Uncheck to use the full Active Train name in those locations.</p>
@@ -254,6 +277,22 @@
           <p><strong>Time to Fully Ramp</strong> is used to calculate the Ramping values.
           Specifically, it is how long (in milliseconds) it would take to go from 0% to 100%.
           Increasing this value causes ramping operations to take longer.</p>
+        </li>
+
+        <li>
+          <a id="HoldTrainsWhilePowerOff" name="HoldTrainsWhilePowerOff"></a>
+          <span class="since">since 5.19.2</span>
+          <p>Check <strong>Hold Automatic Trains While Track Power Is Off</strong> to stop automatic
+          trains when track power goes off, for example after a short circuit, and set them running
+          again once it is back. Without it, a train keeps its speed setting while power is off and
+          sets off at that speed the moment power returns. When any connection reports power off
+          (or idle), each automatic train that is running is stopped as the <strong>Stop</strong>
+          button in the Auto Trains window stops it. <strong>Resume After</strong> sets how many
+          seconds after power comes back the held trains are set running again, as the
+          <strong>Resume</strong> button does. A train whose Block is no longer occupied, or with an
+          occupied Block ahead of it, is left stopped, with a warning in the log, for you to resume
+          from the Auto Trains window. Unchecked, the default, power makes no difference to automatic
+          trains.</p>
         </li>
 
         <li>

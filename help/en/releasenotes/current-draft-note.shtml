@@ -14,6 +14,16 @@
               connection recovers from a failure, messages are no longer
               sent out of turn or their replies given to the wrong
               listener.</li>
+            <li>GridConnect network connections, used for CBUS through a
+                CANPi or CANETHER and for OpenLCB through a network gateway,
+                have a new setting in Additional Connection Settings, Send
+                frames: At once (the default, as since 5.17.5) or Grouped (as
+                JMRI 5.17.4), which sends frames written close together in one
+                network packet, as JMRI did up to 5.17.4. Some CANPi software
+                holds back a frame that arrives while it is still handling the
+                one before, so events sent from JMRI are acted on late; with a
+                CANPi that behaves like this, choose Grouped (as JMRI
+                5.17.4).</li>
         </ul>
 
         <h4>Acela CTI</h4>
@@ -42,12 +52,58 @@
                     node table and the tabs no longer writes all of CBUS's
                     preferences to disk for every pixel it moves. Where it
                     is left is saved once it stops.</li>
+                <li>CBUS Node Manager: a node's CAN ID is now taken only
+                    from the replies and reports the node sends about itself.
+                    Requests from another configuration tool on the bus, such as
+                    MMC, carry the number of the node they are for, and EVANS
+                    replies and events carry an event's node number; each of
+                    these used to set the node's CAN ID to the sender's.</li>
+                <li>CBUS Node Manager, VLCB nodes: parameter 20 is now shown
+                    as the patch number of the firmware version, not as a beta
+                    number, so released VLCB firmware no longer looks like a
+                    beta. The CAN ID buttons, which VLCB nodes ignore since they
+                    choose their own CAN ID, are no longer offered for
+                    them.</li>
+                <li>CBUS Node Manager: a CANSERVO with firmware 2H is now
+                    put in learn mode for each NV it is sent, as CANSERVO8C and
+                    CANMIO-SVO already are, since that firmware takes NV writes
+                    only in learn mode.</li>
+                <li>The Node Manager now drops a frame with fewer data bytes
+                    than its opcode needs, rather than reading the missing bytes
+                    as 0, and logs it. A truncated NVANS, for example, no longer
+                    sets an NV to 0.</li>
+                <li>Quitting JMRI with a serial CAN adapter (eg. Pi-SPROG 3,
+                    CANUSB4) no longer logs "Connection not terminated normally"
+                    and opens the port again as it exits.</li>
+                <li>The CBUS simulator can answer turnout commands as
+                    turnout motors with feedback would, so CBUS turnouts with
+                    feedback sensors reach their commanded state. Off until
+                    chosen, in the simulator window's Options menu. The
+                    simulator's help page also links LogixNG's Simulate turnout
+                    feedback action, which works on any connection.</li>
+                <li>The CBUS simulator can make frames take the time a real
+                    interface and bus would: CANUSB4 or a network gateway, in
+                    the simulator window's new Link Timing menu. Off by
+                    default.</li>
                 <li></li>
             </ul>
 
         <h4>C/MRI</h4>
             <ul>
-                <li></li>
+                <li>ESP32CPNode nodes now have 64 cards (the most a C/MRI node can have),
+                    numbered from 0 as in other C/MRI nodes: cards 0-15 are the MCP23017
+                    ports (0x20 A to 0x27 B), Output or Input; cards 16-31 are the PCA9685
+                    servo boards (0x40-0x47, two cards each); cards 32-63 are always Output
+                    and have no pins (bits 257-512 carry signal mast aspects for the node).
+                    Each card keeps its position, so a turnout or sensor keeps its
+                    number when a board is added or a port is changed to Input, and only
+                    the cards up to the last one in use are sent.
+                    Node configurations saved with fewer cards get all 64 when they are
+                    loaded.</li>
+                <li>Deleting a node in the node configuration window of a
+                    C/MRI-like system no longer leaves the nodes after it with
+                    each other's "needs initialising" state, which could leave a
+                    node that came back online unconfigured.</li>
             </ul>
 
         <h4>DCC++ and DCC-EX</h4>
@@ -106,6 +162,17 @@
 
         <h4>Lenz XPressNet</h4>
             <ul>
+                <li>A turnout commanded straight after the other turnout of
+                    its feedback pair no longer returns to its old position
+                    because of feedback sent before its own command.</li>
+                <li>Simulated trains obey an XpressNet Simulator
+                    connection's throttles and report on its sensors with
+                    feedback broadcasts. The connection's Simulated trains
+                    setting, among its additional settings, can leave it
+                    out.</li>
+                <li>Starting an XpressNet connection could hang for ever
+                    when the command station answered its version request very
+                    quickly, as the XpressNet Simulator can.</li>
                 <li></li>
             </ul>
 
@@ -137,11 +204,23 @@
 
         <h4>Marklin CS2</h4>
             <ul>
+                <li>DCC locos now get 128 speed steps, and the command
+                    station is told each loco's speed step mode. A short or long
+                    DCC address (as the throttle window, the roster, LogixNG and
+                    scripts give) was left at 28 steps and nothing was sent. A
+                    long DCC address below 100 is sent as long.</li>
                 <li></li>
             </ul>
 
         <h4>MERG</h4>
             <ul>
+                <li>When a message to a connection can't be sent because the
+                    connection still isn't ready to take it after its retries,
+                    JMRI now logs a warning instead of dropping it without a
+                    word. Further messages dropped before one is sent again are
+                    logged at debug level only. This applies to CAN connections,
+                    MERG CBUS among them, and to the other connections that use
+                    JMRI's common serial and network code.</li>
                 <li></li>
             </ul>
 
@@ -161,7 +240,21 @@
 
         <h4>NCE</h4>
             <ul>
-                <li></li>
+                <li>The consist list JMRI keeps for an NCE connection (used by
+                    the Consist Tool, throttles and the JSON/WebSocket server) now
+                    follows the command station: a consist cleared, changed or
+                    Replaced on a cab or in the NCE Consist Editor is updated in
+                    JMRI, consists reloaded from the consist roster file at
+                    start-up are checked against command station memory, and
+                    directions set in the NCE Consist Editor are kept.</li>
+                <li>Deleting an NCE consist (for example from the JSON/WebSocket
+                    server) now sends only the kill command, without remove
+                    commands the command station refuses. Reversed directions
+                    of consists from the consist roster file are kept at
+                    start-up.</li>
+                <li>Simulated trains obey an NCE Simulator connection's
+                    throttles and set its AIU sensors. The connection's
+                    Simulated trains setting can leave it out.</li>
             </ul>
 
         <h4>Oak Tree</h4>
@@ -171,6 +264,12 @@
 
         <h4><a href="http://openlcb.org">OpenLCB</a> / LCC</h4>
             <ul>
+                <li>An OpenLCB sensor, turnout or light, or the OpenLCB
+                    power, set by a script, Logix, LogixNG or another part of
+                    JMRI working off the layout thread could keep its old state
+                    on the layout while JMRI showed the new one, if a message
+                    for it arrived at the same moment. They are now always set
+                    on the layout thread.</li>
                 <li></li>
             </ul>
 
@@ -191,6 +290,9 @@
 
         <h4>Roco z21/Z21</h4>
             <ul>
+                <li>Z21 connections no longer log exceptions when the
+                    command station reports a turnout above 1024, or sends a
+                    message longer than 120 bytes.</li>
                 <li></li>
             </ul>
 
@@ -221,6 +323,9 @@
                 <li>Simulated trains obey a TMCC Simulator connection's engine throttles. The
                     connection's Simulated trains setting can leave it out. The TMCC Simulator's
                     thread now ends when the connection is closed.</li>
+                <li>Simulated trains on a TMCC Simulator connection no
+                    longer miss throttle commands, such as a stop, now and
+                    then.</li>
             </ul>
 
         <h4>Uhlenbrock Intellibox</h4>
@@ -313,6 +418,12 @@
                 <li></li>
             </ul>
 
+        <h4>KRES GmbH</h4>
+            <ul>
+                <li>FlexDec<sup> &reg;</sup> decoder for all traction vehicles added</li>
+                <li>Function Decoder 3009 / 3010 added</li>
+            </ul>
+
         <h4>Kuehn</h4>
             <ul>
                 <li></li>
@@ -376,7 +487,7 @@
 
         <h4>Public Domain and DIY decoders</h4>
             <ul>
-                <li></li>
+                <li>Light decoders added to the ICR carriages from PB Models</li>
             </ul>
 
         <h4>QSI</h4>
@@ -469,6 +580,7 @@
         <ul>
             <li>Include the <strong>Edit Memory Icon...</strong> menu item for <strong>Display Memory</strong>
             context popups.</li>
+            <li>Fix the menu layout after ctrl-E on Windows.</li>
         </ul>
         <h4>Circuit Builder</h4>
             <a id="CPE-CB" name="CPE-CB"></a>
@@ -525,6 +637,124 @@
                  other, which needed track the waiting train already held.
                  Dispatcher now drops such a meet, as it does when a train is
                  already past the meeting place.</li>
+            <li>The Auto Allocator no longer stops allocating for a moment,
+                with an IndexOutOfBoundsException in the log, when an allocation
+                request is added or removed while it is looking at the list of
+                requests.</li>
+            <li>Deleting a Section no longer leaves it listening to its
+                Blocks, and a Section whose Blocks are changed works its
+                occupancy out from its new Blocks.</li>
+            <li>A "Head and Tail" train's Sections are no longer checked
+                against the train's length before they are released: its tail is
+                detected, so they are released as an "Entire Train" train's are.
+                A "Head Only" train that has stopped in a Section counts that
+                Section as holding the whole train when the train fits in it,
+                however it was stopped.</li>
+            <li>Tools &gt; Train Tracking &gt; Set-up Checks now lists a
+                Section's stop point that is more than about 9 scale metres (100
+                mm in HO, 200 mm in O, 55 mm in N, in the layout's scale) past
+                the last place before it where a train is seen, and says about
+                how far out a train stopping there by distance may stop and what
+                would place it to a few millimetres.</li>
+            <li>Fixed an automatic train slowing to its stopping speed, or
+                stopping for a moment in a short Section, just after passing a
+                signal, which on slower computers such as a Raspberry Pi
+                happened at most signals. It began in 5.17.5.</li>
+            <li>Dispatcher's Activate New Train window has a Markers...
+                button beside Train Detection, for train tracking: where Train
+                Detection can't say which parts of a train detection sees, as
+                for a lit coach in the middle, list them there. They are kept in
+                the train info file. Dispatcher itself still follows Train
+                Detection.</li>
+            <li>When a train starts in a Block that contains turnouts, the
+                turnouts it needs to leave the Block are now checked against its
+                route. They aren't moved, as the train may be standing on them:
+                if one is set the other way, the train waits, a warning names
+                the turnout, and the train goes once it is set.</li>
+            <li>With "Trust Known Turnouts" off, a turnout Dispatcher can't
+                set now holds the Section back, as it already did with the
+                option on. A slip's second turnout is checked and set by the
+                same rules as its first.</li>
+            <li>An automatic train waiting for a turnout to finish setting
+                no longer misses it being set, which could leave it waiting for
+                good.</li>
+            <li>With Auto Allocate on, allocating a Section by hand no
+                longer gives "Allocation request section does not match" errors
+                and a NullPointerException.</li>
+            <li>Allocate Extra and extendActiveTrainsPath now give a Section
+                in the direction the train enters it; with Auto Allocate on, it
+                is allocated by the Auto Allocator.</li>
+            <li>An automatic train with a speed factor other than 100% now
+                stops by distance where it should. The new option "Stop by
+                Distance as in Earlier Versions" keeps the old behaviour.</li>
+            <li>A "Reset When Done" train started part way along its Transit
+                now goes round again at the end.</li>
+            <li>A warning now says when a stopping sensor stopped a train
+                but it ran past the end of its Section, and when a train waits
+                only because its own tail occupies its next Section.</li>
+            <li>A Transit pre-start action with no delay no longer causes a
+                ConcurrentModificationException, which left the train's start,
+                or a Section's allocation, part done.</li>
+            <li>A ghost Block with a length now has its sensor held active
+                until an automatic train is clear of it: the Block before it
+                empty, and the Block after it entered and empty again. It was
+                cleared when the Block before emptied, with the end of the train
+                still on the ghost Block, so Auto Release could free its Section
+                and give it, and its turnout, to another train. This is a bug
+                fix, not an option. A ghost Block of no length, a join between
+                two turnouts, is cleared when the Block before empties, as
+                before; a turnout given its own ghost Block needs its length
+                entered to be held. A train stopping just past a ghost Block
+                stops where it did; if its end is on a ghost Block with a
+                length, that shows occupied until the train moves on. A train is
+                now stopped before a second ghost Block in a row, as the error
+                message said. The Block Table and Block Edit help now state what
+                a ghost Block requires: an internal sensor only Dispatcher sets;
+                a Length entered when it is real track, such as a turnout; no
+                two ghost Blocks next to each other; no train stopped in
+                one.</li>
+            <li>The new option "Track Trains through Dark Blocks" runs
+                automatic trains through Blocks with no occupancy sensor as
+                through ghost Blocks, with no internal sensor. Off by default;
+                off, a train is stopped at a dark Block, as before.</li>
+            <li>When the Dispatcher options ask for Auto Allocate or Auto
+                Release and no Layout Editor panel is open, the message saying
+                so is shown once, after the Dispatcher has opened, instead of
+                twice while it opens. Showing it while the Dispatcher was being
+                made held up everything else waiting for the Dispatcher until
+                the message was closed.</li>
+            <li>An automatic train ending its trip in a one-Block Section no
+                longer stops as soon as its head enters, with its tail left in
+                the Section behind, when it left that Section by the Block it
+                entered it by (through a turnout, without running through the
+                rest of it). It now runs on until its tail clears that Block, as
+                the help describes. That Section was left occupied, and no other
+                train could be allocated it.</li>
+            <li>The Transit Table has a new Tools &gt; Transit Actions
+                window, listing the Actions of every Transit, or of one, in a
+                table that can be searched, copied, saved as CSV and printed. It
+                shows any Block, Sensor, Signal, TrainInfo file or Roster entry
+                an Action names that does not exist, a Block that is not in the
+                Action's Section, and a Delay Start Action with nothing to start
+                it. Actions can be copied to another Transit's Section, and a
+                name replaced in every Action that uses it. Double-click a row
+                to edit its Transit. It does the job of the
+                TransitActionsReport.py script.</li>
+            <li>A new option, Hold Automatic Trains While Track Power Is
+                Off, stops automatic trains when track power goes off, as after
+                a short circuit, and sets them running again a set number of
+                seconds after it comes back, so they no longer set off at full
+                speed the moment power returns. Off by default.</li>
+            <li>An Active Train set to &lt;none&gt; in the Activate New
+                Train window now has no train type. It was given Local Freight,
+                and shown as that in the Dispatcher window.</li>
+            <li>Sections: A Section can be set as not for some train types,
+                under Not for in its Add/Edit window, such as freight trains on
+                a passenger-only loop. Dispatcher doesn't allocate it to an
+                Active Train of those types, and routes the train through an
+                alternate Section in its Transit where there is one. A train
+                with no type is not affected. Sections with none checked, the
+                default, are for every train.</li>
         </ul>
 
     <h3>Dispatcher System</h3>
@@ -548,6 +778,41 @@
                 as for CLOSED and THROWN.  There's a new option 'Show X When INCONSISTENT'
                 in the turnout's contextual menu that will make the INCONSISTENT state
                 more visible.</li>
+            <li>Layout Editor has a new Edit menu with Undo (Ctrl+Z) and
+                Redo (Ctrl+Y; Command+Shift+Z on macOS) for the changes made in
+                edit mode, up to 100 steps. It replaces Tools &gt; Undo
+                Translate Selection.</li>
+            <li>On a Layout Editor panel in operating mode, the pop-up menu
+                of a Block's track now has a Marker menu with Add Loco and Add
+                Loco from Roster. The new marker is put where you clicked, so
+                the train is in that Block, as if you had dragged the marker
+                there. Marker &gt; Disable loco marker popup menus leaves it
+                out.</li>
+            <li>Layout Editor's Marker menu has a new option, Dropped loco
+                markers name the train in the Block, off unless chosen. With it,
+                dropping a loco marker on a Block's track in operating mode also
+                sets the Block's value to the train's name, so Block Contents
+                labels show it and it moves on with the train.</li>
+            <li>Layout Editor's Options menu has a new option, Show Trains
+                from Train Tracking, off unless chosen. With it, each train
+                train tracking knows is drawn along the track of the Blocks it
+                is in, in a colour of its own with its name, solid where JMRI is
+                sure of where it is and dashed where not, with an arrowhead at
+                its front.</li>
+            <li>Layout Editor panels now repaint only the turnout,
+                crossover, slip, turntable or traverser whose turnouts moved,
+                and any panel only the signal head or mast icon whose signal
+                changed, rather than the whole panel.</li>
+            <li>Where a solid block line is drawn over track in a Layout
+                Block, the rails under it are no longer drawn, so no pixels of
+                the rail color show beside it. Before, curves could show rail
+                pixels along the block line, and with anti-aliasing on, the
+                edges of block lines could be tinged with the rail color.</li>
+            <li>Layout Block routing tables are now complete and correct on
+                large panels with loops, and after a connection is taken
+                away.</li>
+            <li>Generate Block Sections makes one Section for a line with a
+                dead end at both ends, not two overlapping ones.</li>
         </ul>
 
         <h4>NX - Entry/Exit Tool</h4>
@@ -564,30 +829,49 @@
     <h3>Logix</h3>
         <a id="Logix" name="Logix"></a>
         <ul>
+            <li>The LRoute initializer Logix is no longer run when Logixs
+                are loaded disabled, or when it has been disabled.</li>
           <li></li>
         </ul>
 
     <h3>LogixNG</h3>
         <a id="LogixNG" name="LogixNG"></a>
         <ul>
+            <li>The Throttle and Throttle function actions have a new
+                Protocol option, so they can drive Motorola or MFX locos on a
+                Marklin connection, or use any other protocol the connection
+                offers. Default is as before.</li>
           <li></li>
         </ul>
 
     <h3>Meters and MeterFrames</h3>
         <a id="Meters" name="Meters"></a>
         <ul>
+            <li>Closing one of two meter windows showing the same meter no
+                longer freezes the other, and a closed meter window no longer
+                goes on updating.</li>
             <li></li>
         </ul>
 
     <h3>OperationsPro</h3>
         <a id="Operations" name="Operations"></a>
         <ul>
-            <li></li>
+            <li>Operations: Fixed an error, from 5.17.5, when an RFID reader saw
+                an ID tag assigned to a car or locomotive.</li>
         </ul>
 
    <h3>Panel Editor</h3>
         <a id="PE" name="PE"></a>
         <ul>
+            <li>A memory or block contents label showing a roster entry's
+                icon now shows it facing the right way when the loco is in
+                reverse or the icon is set to flip.</li>
+            <li>A Block Contents icon showing the train a Block is allocated
+                to (in italics after an arrow) is no longer far wider than its
+                text.</li>
+            <li>On a panel, Throttle on a loco marker's menu now brings the
+                throttle already open for that loco to the front, instead of
+                opening another.</li>
             <li></li>
         </ul>
 
@@ -595,6 +879,22 @@
         <a id="Permissions" name="Permissions"></a>
         <ul>
             <li>Fixed a bug when log in using web client with no username or password.</li>
+            <li>Fixed a race that could stop the Permissions tab of the
+                Preferences window loading ("Provider PermissionPreferencesPanel
+                could not be instantiated").</li>
+            <li>The new arguments <code>/enable_permissions</code> and
+                <code>/disable_permissions</code> turn the permission system on or
+                off. Each one saves the setting, as the Permissions preferences
+                do, and then JMRI starts as usual. Use them with JmriFaceless,
+                which has no Permissions preferences window. Only JmriFaceless
+                accepts them. All other start classes ignore them and log a
+                warning. JMRI does not change a file <code>.permissions.xml</code>
+                that it cannot write, so an administrator can lock the setting
+                with a read-only file. JMRI logs a warning when
+                <code>/enable_permissions</code> is present and the
+                administrator has the default password. See the <a href=
+                "https://www.jmri.org/help/en/html/doc/Technical/AppStructure.shtml#faceless_permissions">application
+                structure page</a>.</li>
             <li></li>
         </ul>
 
@@ -613,12 +913,36 @@
     <h3>Roster</h3>
         <a id="Roster" name="Roster"></a>
         <ul>
+            <li>JMRI can now record how long each loco runs, under any
+                throttle it sees, and say when one is due for service
+                (Preferences &gt; Roster, Record how long each loco runs; Roster
+                &gt; Locos Due for Service). Off by default.</li>
+            <li>Roster entries have a new Wheel Overhang (mm) setting, front
+                and rear: how far a loco's buffer beam reaches beyond its outer
+                axle. Train tracking uses it to place a train's real ends beyond
+                its detected wheels, instead of a default for the layout's
+                scale, for the engine at each end of each part of an Operations
+                train, and for the front of a train with Head Only or Head and
+                Tail detection.</li>
             <li></li>
         </ul>
 
     <h3>Routes</h3>
         <a id="Routes" name="Routes"></a>
        <ul>
+           <li>A Route no longer waits 50 ms after each internal output
+               sensor before setting its turnouts.</li>
+           <li>Serial and network connections have a new setting in
+               Additional Connection Settings, next to Output Interval: Always
+               enforce the Output Interval (off by default). When on, turnout
+               commands sent at the Output Interval (by Routes, Matrix Signal
+               Masts, and Dispatcher with Apply Connections Turnout Delay) are
+               sent no sooner than the Output Interval after the one before,
+               whatever delayed them, for example JMRI being busy while panels
+               load at start-up. A Route's commands to its output sensors join
+               the same queue, so the commands of Routes set at the same time,
+               for example at start-up, are spaced apart too. Turn it on if a
+               module misses some of a Route's commands at start-up.</li>
             <li></li>
        </ul>
 
@@ -627,6 +951,9 @@
         <ul>
             <li>Pressing F8 on the small startup window 
                 now also disables scripts at startup.</li>
+            <li>Fixed a race condition that could leave fast-running
+                AbstractAutomaton classes in the thread summary even
+                after they completed running.</li>
         </ul>
 
     <h3>Signals</h3>
@@ -641,6 +968,8 @@
 
         <h4>Signal Heads</h4>
             <ul>
+                <li>A MERG SD2 signal head asked for an appearance it can't
+                    show now keeps reporting the appearance it is showing.</li>
                 <li></li>
             </ul>
 
@@ -651,6 +980,9 @@
 
         <h4>Signal Groups</h4>
             <ul>
+                <li>A Signal Group head with both turnouts and sensors now
+                    uses its AND/OR setting; before, matching sensors alone set
+                    it On.</li>
                 <li></li>
             </ul>
 
@@ -661,6 +993,10 @@
 
         <h4>Simple Signal Logic</h4>
             <ul>
+                <li>Holding or releasing a signal head driven by Simple
+                    Signal Logic now changes its appearance in every language,
+                    not only English. Deleting a Signal Mast now removes the
+                    Signal Mast Repeaters that use it.</li>
                 <li></li>
             </ul>
 
@@ -685,6 +1021,10 @@
             <li>
                 Default throttle function labels for NEM declined to Steam, Diesel and Electric (as default throttle layouts, and init button in Media pane)
             </li>
+            <li>Setting a loco's speed "again", or with duplicates allowed,
+                from a script now sends the speed to the layout on every system.
+                Before, it did so only on CBUS, LocoNet and Z21; on the others
+                the throttle changed but the loco didn't.</li>
         </ul>
 
     <h3>Timetable</h3>
@@ -704,6 +1044,49 @@
         <ul>
             <li>With a debounce set, a sensor state the hardware reports
                 twice no longer skips the debounce.</li>
+            <li>A locked turnout now stays locked on every system. JMRI
+                refuses its own commands to move it from the position it was
+                locked in, whether from a panel, a Route, Logix, LogixNG or a
+                script, and logs a warning saying what holds the lock. Before,
+                locking had an effect only on NCE, where it also locks out cabs
+                and pushbuttons as before. The Locked column of the Turnout
+                Table, and of the Route Table, can now be set for every turnout
+                and every Route with turnouts.</li>
+            <li>A debounced sensor no longer misses a change that lasted
+                longer than its debounce time when JMRI was busy as it
+                happened.</li>
+            <li>Setting a dimmable light's level through its analog value
+                (for example from a script) now works when the light is fully on
+                or fully off, and follows the light's transition time. Before,
+                the level asked for was ignored while the light was fully on or
+                off, and otherwise it was set at once.</li>
+            <li>Sensor Table: Tools &gt; Sensor Activity lists each change
+                of state of any Sensor as it happens, with the time, the fast
+                clock time, and how long it was in its old state, which shows a
+                Sensor that bounces. It can be filtered, frozen, copied to the
+                clipboard as text and saved as CSV. It replaces the SensorLog.py
+                script.</li>
+            <li>New start-up actions Set Unknown Sensors Inactive and Set
+                Unknown Turnouts Closed set the layout's own Sensors and
+                Turnouts still UNKNOWN, leaving internal ones and Turnout
+                feedback Sensors (Set Unknown Turnouts Closed can also be run
+                from the Turnout Table's Tools menu); the Memory Table's Keep
+                Value column keeps a Memory's value from one session to the next
+                without storing the panel file; and the Section Table's Tools
+                &gt; Create a Section for Each Block makes a one-Block Section
+                for each Block with a Sensor that is in no Section, with entry
+                directions that agree from one Section to the next. They replace
+                five scripts.</li>
+            <li>Block Table: Values &gt; Name Trains in Occupied Blocks
+                lists the occupied Blocks with no value, to choose a Roster
+                entry or type a name for each, as at the start of a session;
+                Values &gt; Clear Values clears the values of unoccupied Blocks,
+                or of all; and Paths &gt; Block Details shows a Block's state,
+                Sensor, value, Paths with their Turnout settings and facing
+                signals, Sections, Transits and where it is used, with Copy to
+                clipboard. They replace the SetBlockValues.py,
+                AllocateRosterEntryToBlock.py, ClearBlockValues.py and
+                BlockLister.py scripts.</li>
             <li></li>
         </ul>
 
@@ -762,6 +1145,49 @@
                 globally can now start a source that hasn't played yet. The
                 JSON schemas for audio now match what the server sends and
                 accepts.</li>
+            <li>JSON server: the JSON schemas for operations trains, cars,
+                engines, kernels and car types now match what the server
+                sends and accepts. A train's lead engine and the locations
+                on its route are now part of the train schema.</li>
+            <li>JSON server: a client can now configure the connections to the
+                layout hardware, without the preferences window. The new
+                <code>connectionType</code> type lists the connection types
+                and their parameters. A put, post or delete on
+                <code>systemConnection</code> creates, changes or removes a
+                connection in the active profile. A post on the new
+                <code>restart</code> type restarts JMRI, which applies the
+                changes. These requests need the permission system and the
+                new permissions "Configure connections remotely" and
+                "Restart JMRI remotely", which only the administrator role
+                has by default. The JSON protocol
+                version is now 5.6.0.</li>
+            <li>JSON server: with client message validation turned on, valid
+                messages are no longer rejected, and <code>forceDelete</code>
+                now works for named beans such as sensors and turnouts.</li>
+            <li>JSON server: the JSON schemas for hello, session login and
+                logout, and panel display options now match what the server
+                sends and accepts.</li>
+            <li>JSON server: the JSON schemas for audio icons, LogixNG icons,
+                consists, power, time, schema and type now match what the
+                server sends and accepts. Asking for an audio icon over HTTP
+                no longer fails with an error. Over a web socket, getting a
+                consist no longer changes it, and deleting a consist now
+                deletes it. Consist messages for a long address now work over
+                a web socket.</li>
+            <li>The JSON server has a new type, trainRecord: where train
+                tracking places each train (the Blocks it is in, and how sure it
+                is), sent again to a WebSocket client whenever it changes, and
+                the operator's corrections ("the train is here", "this Block is
+                empty"), which need the Correct where trains are permission. See
+                the JSON help page for examples.</li>
+            <li>A JSON client that asks for one bean is no longer sent the
+                whole list of beans of that type whenever the list changes; only
+                a client that asked for the list is sent it again. Loading a
+                panel file while web pages are open no longer sends each list
+                once for every bean added.</li>
+            <li>JSON server: a list of turnouts, sensors or other items
+                queued for a client is no longer sent after the client has
+                closed or a send to it has failed.</li>
             <li></li>
         </ul>
 
@@ -778,6 +1204,10 @@
                 that sends an unrecognized speed step mode or a malformed
                 number. The bad message is logged and ignored, and an
                 unrecognized speed step mode is answered with the current mode.</li>
+            <li>After Stop then Start in the WiThrottle window, devices can
+                connect and acquire locos again. Before, they appeared to
+                connect but got no answer, and JMRI had to be restarted
+                (#11745).</li>
         </ul>
 
    <h3>Virtual Sound Decoder</h3>
@@ -835,5 +1265,121 @@
                 Block no longer says it could be in more than one place.</li>
             <li>To prevent issues when uploading roster entries, roster
                 XML files will no longer process XInclude directives.</li>
+            <li>Train tracking now warns of a stalled train (told to move,
+                but not seen to reach the next Block in time), a lost train
+                (overdue, with nothing telling it to stop), and occupancy no
+                train explains. A window for each is off unless turned on in
+                Preferences &gt; Messages; Tools &gt; Train Tracking &gt;
+                Warnings lists them. It only warns: no train is stopped.</li>
+            <li>Train tracking follows trains more reliably: it no longer
+                takes a train through points set against it, swaps trains
+                following each other or standing side by side, or loses a train
+                that moves into a Block already shown occupied, one that passes
+                a Block whose detector misses it, one whose Block behind is slow
+                to show empty or stays shown occupied, or one that comes through
+                a Block with no detector into a Block next to another train. The
+                Block Table's Why? gives one short line for each train.</li>
+            <li>A new Preferences &gt; Train Tracking tab sets how much
+                slower than its speed profile a train may run before it is
+                reported stalled or lost (1.5 times unless changed), and how
+                long a train told to stop takes to stop when its decoders'
+                deceleration isn't known (30 seconds unless changed).</li>
+            <li>Tools &gt; Train Tracking &gt; Set-up Checks now also lists
+                a Block that takes its value from its Reporter's current report
+                ("Use Current" on the Block's Reporter tab). The value is then
+                cleared as soon as the Reporter stops seeing the train's tag,
+                while the train is still in the Block, so the train's name is
+                lost.</li>
+            <li>Tools &gt; Train Tracking &gt; Set-up Checks now also lists
+                a Block's detector that waits more than 100 ms before it shows a
+                train (its Delay to Active in the Sensor Table, or the global
+                delay it uses), and a detector on layout hardware with no wait
+                at all before it shows its Block empty. Train tracking places,
+                times and measures trains from when a Block shows occupied, so
+                the first makes every train late there; the second lets a dirty
+                wheel show a Block empty under a train.</li>
+            <li>Tools &gt; Train Tracking &gt; Set-up Checks now lists each
+                turnout or crossover on a Layout Editor panel whose two routes
+                lead into the same Block, such as a balloon or run-round loop
+                drawn as one Block, since which way a train went there can't be
+                told from detection.</li>
+            <li>Tools &gt; Train Tracking &gt; Set-up Checks now lists a
+                train whose lengths from different sources (entered, Operations,
+                its parts, measured) disagree, and a Block that trains are
+                measured crossing much faster or slower than elsewhere, against
+                their speed profiles, so its length is likely wrong, with the
+                length that would fit.</li>
+            <li>Tools &gt; Train Tracking &gt; Measurements has two more
+                columns. Where a way through a Block has been crossed at
+                different steady speeds, Detector Offset shows a fixed time
+                added to every crossing, as a slow detector or a debounce delay
+                makes, and Against Profile, Offset Removed shows how the trains'
+                speed compares with their speed profiles once that time is taken
+                out.</li>
+            <li>Tools &gt; Train Tracking &gt; Measurements has two new
+                tabs. Boundaries shows, for each boundary trains' rear ends have
+                crossed, how much later the Block behind was known to be empty
+                than the train's passing explains: how long a Block is still
+                held after a train has gone. Trains shows, for each train, how
+                much later than its speed profile predicted it arrived at each
+                next Block, on average, and how much that varies.</li>
+            <li>Simulated trains set the Blocks' own occupancy sensors on
+                any simulator connection, such as the LocoNet, NCE or DCC-EX
+                simulators, so no extra internal sensors are needed.</li>
+            <li>Simulated trains no longer derail when a turnout in the
+                Block they are in is set while they are still short of it, as
+                Dispatcher does when it sets a train's next route. They take the
+                way as set when they reach the points, or stop short of them if
+                they are set against the train.</li>
+            <li>Simulated trains no longer stop at turnouts nobody has set
+                since JMRI started: when the first train is placed, every
+                turnout on a Layout Editor panel whose position isn't known yet
+                is set closed, and listed in the log.</li>
+            <li>Simulated trains no longer jump back in time, with a "fell
+                behind" warning, when the computer is busy for up to a minute,
+                as while JMRI loads a large panel.</li>
+            <li>Simulated trains now run on turntables and traversers drawn
+                on Layout Editor panels. A train runs onto the deck only from
+                the track it is lined up with (from its ray or slot turnouts),
+                goes where the deck goes while wholly on it, and leaves by the
+                track the deck is lined up with.</li>
+            <li>Simulated trains: a ghost Block's sensor is left to
+                Dispatcher, which sets it.</li>
+            <li>A CAN Simulation connection can be left out of simulated
+                trains with its new Simulated trains setting, among its
+                additional settings; it is used by default. A simulated train is
+                placed the same way on a Control Panel Editor panel, by dropping
+                a loco marker on an OBlock's track, and the window offers to
+                start a Tracker for it there as well.</li>
+            <li>With more than one screen, windows that open beside another
+                (Warrants' Learn throttle, Control Panel Editor's palettes and
+                edit frames, Conditional editors) now stay on that window's
+                screen, however the screens are arranged.</li>
+            <li>The fast clock no longer tells listeners it has started,
+                stopped or been set up again when nothing changed. Several
+                windows with the same title no longer share a saved size and
+                position. A preferences error that used to stop JMRI starting is
+                now shown in the start-up errors dialog. Quitting closes windows
+                on the GUI thread, and an error while quitting no longer leaves
+                JMRI unable to quit.</li>
+            <li>InstanceManager.clearAll() no longer leaves a type set up
+                again when another thread looks it up while clearAll()
+                runs.</li>
+            <li>API: new method Sensor.isPhysicalSensor(), true by default;
+                internal sensors return false.</li>
+            <li>API: in AbstractThrottle, setSpeedSetting (both forms) is
+                now final. A system's throttle implements the new
+                sendSpeedSetting instead, and calls speedSettingChanged to store
+                a speed and tell listeners.</li>
+            <li>API: new jmri.jmrit.display.EditHistory, EditState and
+                PositionableEditState; Editor.getEditHistory(), beginEdit(),
+                endEdit().</li>
+            <li>API: new ActionThrottle and ActionThrottleFunction
+                getProtocol()/setProtocol(); new
+                jmri.jmrit.logixng.util.ThrottleRequest and
+                jmri.jmrit.logixng.util.swing.ThrottleProtocolComboBox.</li>
+            <li>API: SystemConnectionMemo.isOutputIntervalKept() /
+                setOutputIntervalKept(boolean) and
+                TurnoutManager.isOutputIntervalKept() are new.</li>
         </ul>
 

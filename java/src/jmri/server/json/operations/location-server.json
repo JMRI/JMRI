@@ -36,7 +36,7 @@
         },
         "track": {
             "type": "array",
-            "description": "The tracks at this location",
+            "description": "The tracks at this location; each matches the data in the \"track\" schema",
             "items": {
                 "type": "object"
             }

@@ -47,3 +47,7 @@ jobs:
       run: |
         # reuses previous compile and tests targets
         ant checklineends
+    - name: Show how to rerun intermittent failures
+      if: ${{ failure() && github.event_name == 'pull_request' }}
+      shell: bash
+      run: tee -a "$GITHUB_STEP_SUMMARY" < .github/scripts/rerun-failed-hint.md

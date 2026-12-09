@@ -328,9 +328,9 @@ public class UserInterface extends JmriJFrame implements DeviceListener, RosterG
         isListen = false;
     }
 
-    //tell the server thread to start listening again
-    private void enableServer() {
-        facelessServer.listen();
+    // start the server listening again, on a new server thread
+    void enableServer() {
+        facelessServer.enableServer();
         isListen = true;
     }
 

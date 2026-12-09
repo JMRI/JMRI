@@ -1,0 +1,883 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?>
+<!-- Copyright (C) JMRI 2001, 2005, 2007, 2-009, 2010 All rights reserved -->
+<!--                                                                        -->
+<!-- JMRI is free software; you can redistribute it and/or modify it under  -->
+<!-- the terms of version 2 of the GNU General Public License as published  -->
+<!-- by the Free Software Foundation. See the "COPYING" file for a copy     -->
+<!-- of this license.                                                       -->
+<!--                                                                        -->
+<!-- JMRI is distributed in the hope that it will be useful, but WITHOUT    -->
+<!-- ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or  -->
+<!-- FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License  -->
+<!-- for more details.                                                      -->
+<decoder-config xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
+
+  <version author="Ronald Kuhn" version="1.0" lastUpdated="2026/11/25"/>
+  <!-- This decoder configuration file is based on various existing DecoderPro configuration files. -->
+  <!-- The manufacturer-specific settings were taken from the various manuals for FlexDec® decoders -->
+  <!-- The file was created with the aid of AI, particularly in the design of the tables and the translations. -->
+  <!-- This file is for the four-axle trailer-cars -->
+
+  <decoder>
+    <family name="FlexDec®" mfg="KRES GmbH">
+
+      <model model="FlexDec® VT 18.16 VTa (CV15 = 2)" lowVersionID="8" highVersionID="9" numOuts="13" numFns="28" productID="18-VTa" comment="VT 18.16 VTa, BR 175 VTa">
+        <output name="1" label="Front Light">
+          <label xml:lang="de">Lvor</label>
+          <label xml:lang="nl">Voorlichten</label>
+          <label xml:lang="cs">Přední světla</label>
+          <label xml:lang="pl">Światła przednie</label>
+          <label xml:lang="hu">Első világítás</label>
+          <label xml:lang="fr">Feux avant</label>
+          <label xml:lang="es">Luces delanteras</label>
+          <label xml:lang="it">Luci anteriori</label>
+        </output>
+        <output name="2" label="Rear Light">
+          <label xml:lang="de">Lrück</label>
+          <label xml:lang="nl">Achterlichten</label>
+          <label xml:lang="cs">Zadní světla</label>
+          <label xml:lang="pl">Światła tylne</label>
+          <label xml:lang="hu">Hátsó világítás</label>
+          <label xml:lang="fr">Feux arrière</label>
+          <label xml:lang="es">Luces traseras</label>
+          <label xml:lang="it">Luci posteriori</label>
+        </output>
+        <output name="3" label="FO 1">
+          <label xml:lang="de">FA1</label>
+          <label xml:lang="cs">FV 1</label>
+          <label xml:lang="hu">FA1</label>
+        </output>
+        <output name="4" label="FO 2">
+          <label xml:lang="de">FA2</label>
+          <label xml:lang="cs">FV 2</label>
+          <label xml:lang="hu">FA2</label>
+        </output>
+        <output name="5" label="FO 3">
+          <label xml:lang="de">FA3</label>
+          <label xml:lang="cs">FV 3</label>
+          <label xml:lang="hu">FA3</label>
+        </output>
+        <output name="6" label="FO 4">
+          <label xml:lang="de">FA4</label>
+          <label xml:lang="cs">FV 4</label>
+          <label xml:lang="hu">FA4</label>
+        </output>
+        <output name="7" label="FO 5">
+          <label xml:lang="de">FA5</label>
+          <label xml:lang="cs">FV 5</label>
+          <label xml:lang="hu">FA5</label>
+        </output>
+        <output name="8" label="FO 6">
+          <label xml:lang="de">FA6</label>
+          <label xml:lang="cs">FV 6</label>
+          <label xml:lang="hu">FA6</label>
+        </output>
+        <output name="9" label="FO 7">
+          <label xml:lang="de">FA7</label>
+          <label xml:lang="cs">FV 7</label>
+          <label xml:lang="hu">FA7</label>
+        </output>
+        <output name="10" label="FO 8">
+          <label xml:lang="de">FA8</label>
+          <label xml:lang="cs">FV 8</label>
+          <label xml:lang="hu">FA8</label>
+        </output>
+        <output name="11" label="FO 9">
+          <label xml:lang="de">FA9</label>
+          <label xml:lang="cs">FV 9</label>
+          <label xml:lang="hu">FA9</label>
+        </output>
+        <output name="12" label="FO 10">
+          <label xml:lang="de">FA10</label>
+          <label xml:lang="cs">FV 10</label>
+          <label xml:lang="hu">FA10</label>
+        </output>
+        <output name="13" label="FO 11">
+          <label xml:lang="de">FA11</label>
+          <label xml:lang="cs">FV 11</label>
+          <label xml:lang="hu">FA11</label>
+        </output>
+        <output name="14" label="FO 12">
+          <label xml:lang="de">FA12</label>
+          <label xml:lang="cs">FV 12</label>
+          <label xml:lang="hu">FA12</label>
+        </output>
+        <output name="15" label="FO 13">
+          <label xml:lang="de">FA13</label>
+          <label xml:lang="cs">FV 13</label>
+          <label xml:lang="hu">FA13</label>
+        </output>
+      </model>
+
+      <model model="FlexDec® VT 18.16 VTb (CV15 = 3)" lowVersionID="8" highVersionID="9" numOuts="13" numFns="28" productID="18-VTb" comment="VT 18.16 VTb, BR 175 VTb">
+        <output name="1" label="Front Light">
+          <label xml:lang="de">Lvor</label>
+          <label xml:lang="nl">Voorlichten</label>
+          <label xml:lang="cs">Přední světla</label>
+          <label xml:lang="pl">Światła przednie</label>
+          <label xml:lang="hu">Első világítás</label>
+          <label xml:lang="fr">Feux avant</label>
+          <label xml:lang="es">Luces delanteras</label>
+          <label xml:lang="it">Luci anteriori</label>
+        </output>
+        <output name="2" label="Rear Light">
+          <label xml:lang="de">Lrück</label>
+          <label xml:lang="nl">Achterlichten</label>
+          <label xml:lang="cs">Zadní světla</label>
+          <label xml:lang="pl">Światła tylne</label>
+          <label xml:lang="hu">Hátsó világítás</label>
+          <label xml:lang="fr">Feux arrière</label>
+          <label xml:lang="es">Luces traseras</label>
+          <label xml:lang="it">Luci posteriori</label>
+        </output>
+        <output name="3" label="FO 1">
+          <label xml:lang="de">FA1</label>
+          <label xml:lang="cs">FV 1</label>
+          <label xml:lang="hu">FA1</label>
+        </output>
+        <output name="4" label="FO 2">
+          <label xml:lang="de">FA2</label>
+          <label xml:lang="cs">FV 2</label>
+          <label xml:lang="hu">FA2</label>
+        </output>
+        <output name="5" label="FO 3">
+          <label xml:lang="de">FA3</label>
+          <label xml:lang="cs">FV 3</label>
+          <label xml:lang="hu">FA3</label>
+        </output>
+        <output name="6" label="FO 4">
+          <label xml:lang="de">FA4</label>
+          <label xml:lang="cs">FV 4</label>
+          <label xml:lang="hu">FA4</label>
+        </output>
+        <output name="7" label="FO 5">
+          <label xml:lang="de">FA5</label>
+          <label xml:lang="cs">FV 5</label>
+          <label xml:lang="hu">FA5</label>
+        </output>
+        <output name="8" label="FO 6">
+          <label xml:lang="de">FA6</label>
+          <label xml:lang="cs">FV 6</label>
+          <label xml:lang="hu">FA6</label>
+        </output>
+        <output name="9" label="FO 7">
+          <label xml:lang="de">FA7</label>
+          <label xml:lang="cs">FV 7</label>
+          <label xml:lang="hu">FA7</label>
+        </output>
+        <output name="10" label="FO 8">
+          <label xml:lang="de">FA8</label>
+          <label xml:lang="cs">FV 8</label>
+          <label xml:lang="hu">FA8</label>
+        </output>
+        <output name="11" label="FO 9">
+          <label xml:lang="de">FA9</label>
+          <label xml:lang="cs">FV 9</label>
+          <label xml:lang="hu">FA9</label>
+        </output>
+        <output name="12" label="FO 10">
+          <label xml:lang="de">FA10</label>
+          <label xml:lang="cs">FV 10</label>
+          <label xml:lang="hu">FA10</label>
+        </output>
+        <output name="13" label="FO 11">
+          <label xml:lang="de">FA11</label>
+          <label xml:lang="cs">FV 11</label>
+          <label xml:lang="hu">FA11</label>
+        </output>
+        <output name="14" label="FO 12">
+          <label xml:lang="de">FA12</label>
+          <label xml:lang="cs">FV 12</label>
+          <label xml:lang="hu">FA12</label>
+        </output>
+        <output name="15" label="FO 13">
+          <label xml:lang="de">FA13</label>
+          <label xml:lang="cs">FV 13</label>
+          <label xml:lang="hu">FA13</label>
+        </output>
+      </model>
+
+      <model model="FlexDec® VT 18.16 VMc (CV15 = 1)" lowVersionID="8" highVersionID="9" numOuts="11" numFns="28" productID="18-VMc" comment="VT 18.16 VMc, BR 175 VMc">
+        <output name="1" label="Front Light">
+          <label xml:lang="de">Lvor</label>
+          <label xml:lang="nl">Voorlichten</label>
+          <label xml:lang="cs">Přední světla</label>
+          <label xml:lang="pl">Światła przednie</label>
+          <label xml:lang="hu">Első világítás</label>
+          <label xml:lang="fr">Feux avant</label>
+          <label xml:lang="es">Luces delanteras</label>
+          <label xml:lang="it">Luci anteriori</label>
+        </output>
+        <output name="2" label="Rear Light">
+          <label xml:lang="de">Lrück</label>
+          <label xml:lang="nl">Achterlichten</label>
+          <label xml:lang="cs">Zadní světla</label>
+          <label xml:lang="pl">Światła tylne</label>
+          <label xml:lang="hu">Hátsó világítás</label>
+          <label xml:lang="fr">Feux arrière</label>
+          <label xml:lang="es">Luces traseras</label>
+          <label xml:lang="it">Luci posteriori</label>
+        </output>
+        <output name="3" label="FO 1">
+          <label xml:lang="de">FA1</label>
+          <label xml:lang="cs">FV 1</label>
+          <label xml:lang="hu">FA1</label>
+        </output>
+        <output name="4" label="FO 2">
+          <label xml:lang="de">FA2</label>
+          <label xml:lang="cs">FV 2</label>
+          <label xml:lang="hu">FA2</label>
+        </output>
+        <output name="5" label="FO 3">
+          <label xml:lang="de">FA3</label>
+          <label xml:lang="cs">FV 3</label>
+          <label xml:lang="hu">FA3</label>
+        </output>
+        <output name="6" label="FO 4">
+          <label xml:lang="de">FA4</label>
+          <label xml:lang="cs">FV 4</label>
+          <label xml:lang="hu">FA4</label>
+        </output>
+        <output name="7" label="FO 5">
+          <label xml:lang="de">FA5</label>
+          <label xml:lang="cs">FV 5</label>
+          <label xml:lang="hu">FA5</label>
+        </output>
+        <output name="8" label="FO 6">
+          <label xml:lang="de">FA6</label>
+          <label xml:lang="cs">FV 6</label>
+          <label xml:lang="hu">FA6</label>
+        </output>
+        <output name="9" label="FO 7">
+          <label xml:lang="de">FA7</label>
+          <label xml:lang="cs">FV 7</label>
+          <label xml:lang="hu">FA7</label>
+        </output>
+        <output name="10" label="FO 8">
+          <label xml:lang="de">FA8</label>
+          <label xml:lang="cs">FV 8</label>
+          <label xml:lang="hu">FA8</label>
+        </output>
+        <output name="11" label="FO 9">
+          <label xml:lang="de">FA9</label>
+          <label xml:lang="cs">FV 9</label>
+          <label xml:lang="hu">FA9</label>
+        </output>
+        <output name="12" label="FO 10">
+          <label xml:lang="de">FA10</label>
+          <label xml:lang="cs">FV 10</label>
+          <label xml:lang="hu">FA10</label>
+        </output>
+        <output name="13" label="FO 11">
+          <label xml:lang="de">FA11</label>
+          <label xml:lang="cs">FV 11</label>
+          <label xml:lang="hu">FA11</label>
+        </output>
+      </model>
+
+      <model model="FlexDec® VT 18.16 VMe1 (CV15 = 4)" lowVersionID="8" highVersionID="9" numOuts="10" numFns="28" productID="18-VMe1" comment="VT 18.16 VMe1, BR 175 VMe1">
+        <output name="1" label="Front Light">
+          <label xml:lang="de">Lvor</label>
+          <label xml:lang="nl">Voorlichten</label>
+          <label xml:lang="cs">Přední světla</label>
+          <label xml:lang="pl">Światła przednie</label>
+          <label xml:lang="hu">Első világítás</label>
+          <label xml:lang="fr">Feux avant</label>
+          <label xml:lang="es">Luces delanteras</label>
+          <label xml:lang="it">Luci anteriori</label>
+        </output>
+        <output name="2" label="Rear Light">
+          <label xml:lang="de">Lrück</label>
+          <label xml:lang="nl">Achterlichten</label>
+          <label xml:lang="cs">Zadní světla</label>
+          <label xml:lang="pl">Światła tylne</label>
+          <label xml:lang="hu">Hátsó világítás</label>
+          <label xml:lang="fr">Feux arrière</label>
+          <label xml:lang="es">Luces traseras</label>
+          <label xml:lang="it">Luci posteriori</label>
+        </output>
+        <output name="3" label="FO 1">
+          <label xml:lang="de">FA1</label>
+          <label xml:lang="cs">FV 1</label>
+          <label xml:lang="hu">FA1</label>
+        </output>
+        <output name="4" label="FO 2">
+          <label xml:lang="de">FA2</label>
+          <label xml:lang="cs">FV 2</label>
+          <label xml:lang="hu">FA2</label>
+        </output>
+        <output name="5" label="FO 3">
+          <label xml:lang="de">FA3</label>
+          <label xml:lang="cs">FV 3</label>
+          <label xml:lang="hu">FA3</label>
+        </output>
+        <output name="6" label="FO 4">
+          <label xml:lang="de">FA4</label>
+          <label xml:lang="cs">FV 4</label>
+          <label xml:lang="hu">FA4</label>
+        </output>
+        <output name="7" label="FO 5">
+          <label xml:lang="de">FA5</label>
+          <label xml:lang="cs">FV 5</label>
+          <label xml:lang="hu">FA5</label>
+        </output>
+        <output name="8" label="FO 6">
+          <label xml:lang="de">FA6</label>
+          <label xml:lang="cs">FV 6</label>
+          <label xml:lang="hu">FA6</label>
+        </output>
+        <output name="9" label="FO 7">
+          <label xml:lang="de">FA7</label>
+          <label xml:lang="cs">FV 7</label>
+          <label xml:lang="hu">FA7</label>
+        </output>
+        <output name="10" label="FO 8">
+          <label xml:lang="de">FA8</label>
+          <label xml:lang="cs">FV 8</label>
+          <label xml:lang="hu">FA8</label>
+        </output>
+        <output name="11" label="FO 9">
+          <label xml:lang="de">FA9</label>
+          <label xml:lang="cs">FV 9</label>
+          <label xml:lang="hu">FA9</label>
+        </output>
+        <output name="12" label="FO 10">
+          <label xml:lang="de">FA10</label>
+          <label xml:lang="cs">FV 10</label>
+          <label xml:lang="hu">FA10</label>
+        </output>
+      </model>
+
+      <model model="FlexDec® VT 18.16 VMe2 (CV15 = 5)" lowVersionID="8" highVersionID="9" numOuts="10" numFns="28" productID="18-VMe2" comment="VT 18.16 VMe2, BR 175 VMe2">
+        <output name="1" label="Front Light">
+          <label xml:lang="de">Lvor</label>
+          <label xml:lang="nl">Voorlichten</label>
+          <label xml:lang="cs">Přední světla</label>
+          <label xml:lang="pl">Światła przednie</label>
+          <label xml:lang="hu">Első világítás</label>
+          <label xml:lang="fr">Feux avant</label>
+          <label xml:lang="es">Luces delanteras</label>
+          <label xml:lang="it">Luci anteriori</label>
+        </output>
+        <output name="2" label="Rear Light">
+          <label xml:lang="de">Lrück</label>
+          <label xml:lang="nl">Achterlichten</label>
+          <label xml:lang="cs">Zadní světla</label>
+          <label xml:lang="pl">Światła tylne</label>
+          <label xml:lang="hu">Hátsó világítás</label>
+          <label xml:lang="fr">Feux arrière</label>
+          <label xml:lang="es">Luces traseras</label>
+          <label xml:lang="it">Luci posteriori</label>
+        </output>
+        <output name="3" label="FO 1">
+          <label xml:lang="de">FA1</label>
+          <label xml:lang="cs">FV 1</label>
+          <label xml:lang="hu">FA1</label>
+        </output>
+        <output name="4" label="FO 2">
+          <label xml:lang="de">FA2</label>
+          <label xml:lang="cs">FV 2</label>
+          <label xml:lang="hu">FA2</label>
+        </output>
+        <output name="5" label="FO 3">
+          <label xml:lang="de">FA3</label>
+          <label xml:lang="cs">FV 3</label>
+          <label xml:lang="hu">FA3</label>
+        </output>
+        <output name="6" label="FO 4">
+          <label xml:lang="de">FA4</label>
+          <label xml:lang="cs">FV 4</label>
+          <label xml:lang="hu">FA4</label>
+        </output>
+        <output name="7" label="FO 5">
+          <label xml:lang="de">FA5</label>
+          <label xml:lang="cs">FV 5</label>
+          <label xml:lang="hu">FA5</label>
+        </output>
+        <output name="8" label="FO 6">
+          <label xml:lang="de">FA6</label>
+          <label xml:lang="cs">FV 6</label>
+          <label xml:lang="hu">FA6</label>
+        </output>
+        <output name="9" label="FO 7">
+          <label xml:lang="de">FA7</label>
+          <label xml:lang="cs">FV 7</label>
+          <label xml:lang="hu">FA7</label>
+        </output>
+        <output name="10" label="FO 8">
+          <label xml:lang="de">FA8</label>
+          <label xml:lang="cs">FV 8</label>
+          <label xml:lang="hu">FA8</label>
+        </output>
+        <output name="11" label="FO 9">
+          <label xml:lang="de">FA9</label>
+          <label xml:lang="cs">FV 9</label>
+          <label xml:lang="hu">FA9</label>
+        </output>
+        <output name="12" label="FO 10">
+          <label xml:lang="de">FA10</label>
+          <label xml:lang="cs">FV 10</label>
+          <label xml:lang="hu">FA10</label>
+        </output>
+      </model>
+
+      <model model="FlexDec® VT 137 Köln VTb (CV15 = 2)" lowVersionID="8" highVersionID="9" numOuts="13" numFns="28" productID="137-K-VTb" comment="VT 137 BA (Köln) VTb">
+        <output name="1" label="Front Light">
+          <label xml:lang="de">Lvor</label>
+          <label xml:lang="nl">Voorlichten</label>
+          <label xml:lang="cs">Přední světla</label>
+          <label xml:lang="pl">Światła przednie</label>
+          <label xml:lang="hu">Első világítás</label>
+          <label xml:lang="fr">Feux avant</label>
+          <label xml:lang="es">Luces delanteras</label>
+          <label xml:lang="it">Luci anteriori</label>
+        </output>
+        <output name="2" label="Rear Light">
+          <label xml:lang="de">Lrück</label>
+          <label xml:lang="nl">Achterlichten</label>
+          <label xml:lang="cs">Zadní světla</label>
+          <label xml:lang="pl">Światła tylne</label>
+          <label xml:lang="hu">Hátsó világítás</label>
+          <label xml:lang="fr">Feux arrière</label>
+          <label xml:lang="es">Luces traseras</label>
+          <label xml:lang="it">Luci posteriori</label>
+        </output>
+        <output name="3" label="FO 1">
+          <label xml:lang="de">FA1</label>
+          <label xml:lang="cs">FV 1</label>
+          <label xml:lang="hu">FA1</label>
+        </output>
+        <output name="4" label="FO 2">
+          <label xml:lang="de">FA2</label>
+          <label xml:lang="cs">FV 2</label>
+          <label xml:lang="hu">FA2</label>
+        </output>
+        <output name="5" label="FO 3">
+          <label xml:lang="de">FA3</label>
+          <label xml:lang="cs">FV 3</label>
+          <label xml:lang="hu">FA3</label>
+        </output>
+        <output name="6" label="FO 4">
+          <label xml:lang="de">FA4</label>
+          <label xml:lang="cs">FV 4</label>
+          <label xml:lang="hu">FA4</label>
+        </output>
+        <output name="7" label="FO 5">
+          <label xml:lang="de">FA5</label>
+          <label xml:lang="cs">FV 5</label>
+          <label xml:lang="hu">FA5</label>
+        </output>
+        <output name="8" label="FO 6">
+          <label xml:lang="de">FA6</label>
+          <label xml:lang="cs">FV 6</label>
+          <label xml:lang="hu">FA6</label>
+        </output>
+        <output name="9" label="FO 7">
+          <label xml:lang="de">FA7</label>
+          <label xml:lang="cs">FV 7</label>
+          <label xml:lang="hu">FA7</label>
+        </output>
+        <output name="10" label="FO 8">
+          <label xml:lang="de">FA8</label>
+          <label xml:lang="cs">FV 8</label>
+          <label xml:lang="hu">FA8</label>
+        </output>
+        <output name="11" label="FO 9">
+          <label xml:lang="de">FA9</label>
+          <label xml:lang="cs">FV 9</label>
+          <label xml:lang="hu">FA9</label>
+        </output>
+        <output name="12" label="FO 10">
+          <label xml:lang="de">FA10</label>
+          <label xml:lang="cs">FV 10</label>
+          <label xml:lang="hu">FA10</label>
+        </output>
+        <output name="13" label="FO 11">
+          <label xml:lang="de">FA11</label>
+          <label xml:lang="cs">FV 11</label>
+          <label xml:lang="hu">FA11</label>
+        </output>
+        <output name="14" label="FO 12">
+          <label xml:lang="de">FA12</label>
+          <label xml:lang="cs">FV 12</label>
+          <label xml:lang="hu">FA12</label>
+        </output>
+        <output name="15" label="FO 13">
+          <label xml:lang="de">FA13</label>
+          <label xml:lang="cs">FV 13</label>
+          <label xml:lang="hu">FA13</label>
+        </output>
+      </model>
+
+      <model model="FlexDec® VT 137 Köln VM (CV15 = 1)" lowVersionID="8" highVersionID="9" numOuts="11" numFns="28" productID="137-K-VM" comment="VT 137 BA (Köln) VM">
+        <output name="1" label="Front Light">
+          <label xml:lang="de">Lvor</label>
+          <label xml:lang="nl">Voorlichten</label>
+          <label xml:lang="cs">Přední světla</label>
+          <label xml:lang="pl">Światła przednie</label>
+          <label xml:lang="hu">Első világítás</label>
+          <label xml:lang="fr">Feux avant</label>
+          <label xml:lang="es">Luces delanteras</label>
+          <label xml:lang="it">Luci anteriori</label>
+        </output>
+        <output name="2" label="Rear Light">
+          <label xml:lang="de">Lrück</label>
+          <label xml:lang="nl">Achterlichten</label>
+          <label xml:lang="cs">Zadní světla</label>
+          <label xml:lang="pl">Światła tylne</label>
+          <label xml:lang="hu">Hátsó világítás</label>
+          <label xml:lang="fr">Feux arrière</label>
+          <label xml:lang="es">Luces traseras</label>
+          <label xml:lang="it">Luci posteriori</label>
+        </output>
+        <output name="3" label="FO 1">
+          <label xml:lang="de">FA1</label>
+          <label xml:lang="cs">FV 1</label>
+          <label xml:lang="hu">FA1</label>
+        </output>
+        <output name="4" label="FO 2">
+          <label xml:lang="de">FA2</label>
+          <label xml:lang="cs">FV 2</label>
+          <label xml:lang="hu">FA2</label>
+        </output>
+        <output name="5" label="FO 3">
+          <label xml:lang="de">FA3</label>
+          <label xml:lang="cs">FV 3</label>
+          <label xml:lang="hu">FA3</label>
+        </output>
+        <output name="6" label="FO 4">
+          <label xml:lang="de">FA4</label>
+          <label xml:lang="cs">FV 4</label>
+          <label xml:lang="hu">FA4</label>
+        </output>
+        <output name="7" label="FO 5">
+          <label xml:lang="de">FA5</label>
+          <label xml:lang="cs">FV 5</label>
+          <label xml:lang="hu">FA5</label>
+        </output>
+        <output name="8" label="FO 6">
+          <label xml:lang="de">FA6</label>
+          <label xml:lang="cs">FV 6</label>
+          <label xml:lang="hu">FA6</label>
+        </output>
+        <output name="9" label="FO 7">
+          <label xml:lang="de">FA7</label>
+          <label xml:lang="cs">FV 7</label>
+          <label xml:lang="hu">FA7</label>
+        </output>
+        <output name="10" label="FO 8">
+          <label xml:lang="de">FA8</label>
+          <label xml:lang="cs">FV 8</label>
+          <label xml:lang="hu">FA8</label>
+        </output>
+        <output name="11" label="FO 9">
+          <label xml:lang="de">FA9</label>
+          <label xml:lang="cs">FV 9</label>
+          <label xml:lang="hu">FA9</label>
+        </output>
+        <output name="12" label="FO 10">
+          <label xml:lang="de">FA10</label>
+          <label xml:lang="cs">FV 10</label>
+          <label xml:lang="hu">FA10</label>
+        </output>
+        <output name="13" label="FO 11">
+          <label xml:lang="de">FA11</label>
+          <label xml:lang="cs">FV 11</label>
+          <label xml:lang="hu">FA11</label>
+        </output>
+      </model>
+
+      <model model="FlexDec® VT 137 Stettin VTb (CV15 = 1) N" lowVersionID="8" highVersionID="9" numOuts="13" numFns="28" productID="137-S-VTb_N" comment="VT 137 BA (Stettin) VTb for N">
+        <output name="1" label="Front Light">
+          <label xml:lang="de">Lvor</label>
+          <label xml:lang="nl">Voorlichten</label>
+          <label xml:lang="cs">Přední světla</label>
+          <label xml:lang="pl">Światła przednie</label>
+          <label xml:lang="hu">Első világítás</label>
+          <label xml:lang="fr">Feux avant</label>
+          <label xml:lang="es">Luces delanteras</label>
+          <label xml:lang="it">Luci anteriori</label>
+        </output>
+        <output name="2" label="Rear Light">
+          <label xml:lang="de">Lrück</label>
+          <label xml:lang="nl">Achterlichten</label>
+          <label xml:lang="cs">Zadní světla</label>
+          <label xml:lang="pl">Światła tylne</label>
+          <label xml:lang="hu">Hátsó világítás</label>
+          <label xml:lang="fr">Feux arrière</label>
+          <label xml:lang="es">Luces traseras</label>
+          <label xml:lang="it">Luci posteriori</label>
+        </output>
+        <output name="3" label="FO 1">
+          <label xml:lang="de">FA1</label>
+          <label xml:lang="cs">FV 1</label>
+          <label xml:lang="hu">FA1</label>
+        </output>
+        <output name="4" label="FO 2">
+          <label xml:lang="de">FA2</label>
+          <label xml:lang="cs">FV 2</label>
+          <label xml:lang="hu">FA2</label>
+        </output>
+        <output name="5" label="FO 3">
+          <label xml:lang="de">FA3</label>
+          <label xml:lang="cs">FV 3</label>
+          <label xml:lang="hu">FA3</label>
+        </output>
+        <output name="6" label="FO 4">
+          <label xml:lang="de">FA4</label>
+          <label xml:lang="cs">FV 4</label>
+          <label xml:lang="hu">FA4</label>
+        </output>
+        <output name="7" label="FO 5">
+          <label xml:lang="de">FA5</label>
+          <label xml:lang="cs">FV 5</label>
+          <label xml:lang="hu">FA5</label>
+        </output>
+        <output name="8" label="FO 6">
+          <label xml:lang="de">FA6</label>
+          <label xml:lang="cs">FV 6</label>
+          <label xml:lang="hu">FA6</label>
+        </output>
+        <output name="9" label="FO 7">
+          <label xml:lang="de">FA7</label>
+          <label xml:lang="cs">FV 7</label>
+          <label xml:lang="hu">FA7</label>
+        </output>
+        <output name="10" label="FO 8">
+          <label xml:lang="de">FA8</label>
+          <label xml:lang="cs">FV 8</label>
+          <label xml:lang="hu">FA8</label>
+        </output>
+        <output name="11" label="FO 9">
+          <label xml:lang="de">FA9</label>
+          <label xml:lang="cs">FV 9</label>
+          <label xml:lang="hu">FA9</label>
+        </output>
+        <output name="12" label="FO 10">
+          <label xml:lang="de">FA10</label>
+          <label xml:lang="cs">FV 10</label>
+          <label xml:lang="hu">FA10</label>
+        </output>
+      </model>
+
+      <model model="FlexDec® VT 137 Stettin VTb (CV15 = 1) TT" lowVersionID="8" highVersionID="9" numOuts="13" numFns="28" productID="137-S-VTb" comment="VT 137 BA (Stettin) VTb for TT">
+        <output name="1" label="Front Light">
+          <label xml:lang="de">Lvor</label>
+          <label xml:lang="nl">Voorlichten</label>
+          <label xml:lang="cs">Přední světla</label>
+          <label xml:lang="pl">Światła przednie</label>
+          <label xml:lang="hu">Első világítás</label>
+          <label xml:lang="fr">Feux avant</label>
+          <label xml:lang="es">Luces delanteras</label>
+          <label xml:lang="it">Luci anteriori</label>
+        </output>
+        <output name="2" label="Rear Light">
+          <label xml:lang="de">Lrück</label>
+          <label xml:lang="nl">Achterlichten</label>
+          <label xml:lang="cs">Zadní světla</label>
+          <label xml:lang="pl">Światła tylne</label>
+          <label xml:lang="hu">Hátsó világítás</label>
+          <label xml:lang="fr">Feux arrière</label>
+          <label xml:lang="es">Luces traseras</label>
+          <label xml:lang="it">Luci posteriori</label>
+        </output>
+        <output name="3" label="FO 1">
+          <label xml:lang="de">FA1</label>
+          <label xml:lang="cs">FV 1</label>
+          <label xml:lang="hu">FA1</label>
+        </output>
+        <output name="4" label="FO 2">
+          <label xml:lang="de">FA2</label>
+          <label xml:lang="cs">FV 2</label>
+          <label xml:lang="hu">FA2</label>
+        </output>
+        <output name="5" label="FO 3">
+          <label xml:lang="de">FA3</label>
+          <label xml:lang="cs">FV 3</label>
+          <label xml:lang="hu">FA3</label>
+        </output>
+        <output name="6" label="FO 4">
+          <label xml:lang="de">FA4</label>
+          <label xml:lang="cs">FV 4</label>
+          <label xml:lang="hu">FA4</label>
+        </output>
+        <output name="7" label="FO 5">
+          <label xml:lang="de">FA5</label>
+          <label xml:lang="cs">FV 5</label>
+          <label xml:lang="hu">FA5</label>
+        </output>
+        <output name="8" label="FO 6">
+          <label xml:lang="de">FA6</label>
+          <label xml:lang="cs">FV 6</label>
+          <label xml:lang="hu">FA6</label>
+        </output>
+        <output name="9" label="FO 7">
+          <label xml:lang="de">FA7</label>
+          <label xml:lang="cs">FV 7</label>
+          <label xml:lang="hu">FA7</label>
+        </output>
+        <output name="10" label="FO 8">
+          <label xml:lang="de">FA8</label>
+          <label xml:lang="cs">FV 8</label>
+          <label xml:lang="hu">FA8</label>
+        </output>
+        <output name="11" label="FO 9">
+          <label xml:lang="de">FA9</label>
+          <label xml:lang="cs">FV 9</label>
+          <label xml:lang="hu">FA9</label>
+        </output>
+        <output name="12" label="FO 10">
+          <label xml:lang="de">FA10</label>
+          <label xml:lang="cs">FV 10</label>
+          <label xml:lang="hu">FA10</label>
+        </output>
+        <output name="13" label="FO 11">
+          <label xml:lang="de">FA11</label>
+          <label xml:lang="cs">FV 11</label>
+          <label xml:lang="hu">FA11</label>
+        </output>
+      </model>
+
+      <model model="FlexDec® BR 928 (CV15 = 1)" lowVersionID="28" highVersionID="28" numOuts="13" numFns="28" productID="928" comment="BR 928">
+        <output name="1" label="Front Light">
+          <label xml:lang="de">Lvor</label>
+          <label xml:lang="nl">Voorlichten</label>
+          <label xml:lang="cs">Přední světla</label>
+          <label xml:lang="pl">Światła przednie</label>
+          <label xml:lang="hu">Első világítás</label>
+          <label xml:lang="fr">Feux avant</label>
+          <label xml:lang="es">Luces delanteras</label>
+          <label xml:lang="it">Luci anteriori</label>
+        </output>
+        <output name="2" label="Rear Light">
+          <label xml:lang="de">Lrück</label>
+          <label xml:lang="nl">Achterlichten</label>
+          <label xml:lang="cs">Zadní světla</label>
+          <label xml:lang="pl">Światła tylne</label>
+          <label xml:lang="hu">Hátsó világítás</label>
+          <label xml:lang="fr">Feux arrière</label>
+          <label xml:lang="es">Luces traseras</label>
+          <label xml:lang="it">Luci posteriori</label>
+        </output>
+        <output name="3" label="FO 1">
+          <label xml:lang="de">FA1</label>
+          <label xml:lang="cs">FV 1</label>
+          <label xml:lang="hu">FA1</label>
+        </output>
+        <output name="4" label="FO 2">
+          <label xml:lang="de">FA2</label>
+          <label xml:lang="cs">FV 2</label>
+          <label xml:lang="hu">FA2</label>
+        </output>
+        <output name="5" label="FO 3">
+          <label xml:lang="de">FA3</label>
+          <label xml:lang="cs">FV 3</label>
+          <label xml:lang="hu">FA3</label>
+        </output>
+        <output name="6" label="FO 4">
+          <label xml:lang="de">FA4</label>
+          <label xml:lang="cs">FV 4</label>
+          <label xml:lang="hu">FA4</label>
+        </output>
+        <output name="7" label="FO 5">
+          <label xml:lang="de">FA5</label>
+          <label xml:lang="cs">FV 5</label>
+          <label xml:lang="hu">FA5</label>
+        </output>
+        <output name="8" label="FO 6">
+          <label xml:lang="de">FA6</label>
+          <label xml:lang="cs">FV 6</label>
+          <label xml:lang="hu">FA6</label>
+        </output>
+        <output name="9" label="FO 7">
+          <label xml:lang="de">FA7</label>
+          <label xml:lang="cs">FV 7</label>
+          <label xml:lang="hu">FA7</label>
+        </output>
+        <output name="10" label="FO 8">
+          <label xml:lang="de">FA8</label>
+          <label xml:lang="cs">FV 8</label>
+          <label xml:lang="hu">FA8</label>
+        </output>
+        <output name="11" label="FO 9">
+          <label xml:lang="de">FA9</label>
+          <label xml:lang="cs">FV 9</label>
+          <label xml:lang="hu">FA9</label>
+        </output>
+        <output name="12" label="FO 10">
+          <label xml:lang="de">FA10</label>
+          <label xml:lang="cs">FV 10</label>
+          <label xml:lang="hu">FA10</label>
+        </output>
+        <output name="13" label="FO 11">
+          <label xml:lang="de">FA11</label>
+          <label xml:lang="cs">FV 11</label>
+          <label xml:lang="hu">FA11</label>
+        </output>
+        <output name="14" label="FO 12">
+          <label xml:lang="de">FA12</label>
+          <label xml:lang="cs">FV 12</label>
+          <label xml:lang="hu">FA12</label>
+        </output>
+      </model>
+
+    </family>
+    
+    <programming direct="yes" paged="yes" register="yes" ops="yes"/>
+
+    <variables>
+
+      <xi:include href="http://jmri.org/xml/decoders/kres/CV1-CV64.xml"/>
+
+      <xi:include href="http://jmri.org/xml/decoders/nmra/mfgVersionId.xml"/>
+
+<!-- Vehicle selection -->
+      <variable item="Vehicle selection" CV="15" default="1">
+      <defaultItem default="2" include="18-VTa,137-K-VTb"/>
+      <defaultItem default="3" include="18-VTb"/>
+      <defaultItem default="4" include="18-VMe1"/>
+      <defaultItem default="5" include="18-VMe2"/>
+<!--       <decVal/> -->
+        <enumVal>
+         <xi:include href="http://jmri.org/xml/decoders/kres/Choice-CV15.xml"/>
+        </enumVal>
+        <label>Vehicle selection</label>
+        <label xml:lang="de">Fahrzeugauswahl</label>
+        <label xml:lang="nl">Voertuigkeuze</label>
+        <label xml:lang="cs">Výběr vozidla</label>
+        <label xml:lang="pl">Wybór pojazdu</label>
+        <label xml:lang="hu">Jármű kiválasztása</label>
+        <label xml:lang="fr">Sélection de véhicules</label>
+        <label xml:lang="es">Selección de vehículos</label>
+        <label xml:lang="it">Selezione del veicolo</label>
+        <tooltip>ATTENTION! Ensure you select the correct vehicle type. 0 = motor car VTa, 1 = motor car VTb, 2 = additional carriage</tooltip>
+        <tooltip xml:lang="de">ACHTUNG! Passende Fahrzeugwahl beachten. 0 = Triebwagen VTa, 1 = Triebwagen VTb, 2 = Ergänzungswagen</tooltip>
+        <tooltip xml:lang="nl">LET OP! Zorg ervoor dat u het juiste voertuigtype selecteert. 0 = motorrijtuig VTa, 1 = motorrijtuig VTb, 2 = aanvullend rijtuig</tooltip>
+        <tooltip xml:lang="cs">POZOR! Ujistěte se, že jste vybrali správný typ vozidla. 0 = motorový vůz VTa, 1 = motorový vůz VTb, 2 = doplňkový vůz</tooltip>
+        <tooltip xml:lang="pl">UWAGA! Upewnij się, że wybrano właściwy typ pojazdu. 0 = wagon silnikowy VTa, 1 = wagon silnikowy VTb, 2 = wagon dodatkowy</tooltip>
+        <tooltip xml:lang="hu">FIGYELEM! Ügyeljen a megfelelő járműtípus kiválasztására. 0 = VTa motorkocsi, 1 = VTb motorkocsi, 2 = kiegészítő kocsi</tooltip>
+        <tooltip xml:lang="fr">ATTENTION ! Veillez à sélectionner le type de véhicule correct. 0 = automotrice VTa, 1 = automotrice VTb, 2 = wagon supplémentaire</tooltip>
+        <tooltip xml:lang="es">¡ATENCIÓN! Asegúrese de seleccionar el tipo de vehículo correcto. 0 = automotor VTa, 1 = automotor VTb</tooltip>
+        <tooltip xml:lang="it">ATTENZIONE! Assicurarsi di selezionare il tipo di veicolo corretto. 0 = automotrice VTa, 1 = automotrice VTb</tooltip>
+      </variable>
+
+      <xi:include href="http://jmri.org/xml/decoders/kres/CV33-CV158.xml"/>
+      <xi:include href="http://jmri.org/xml/decoders/kres/CV51-CV248.xml"/>
+      <xi:include href="http://jmri.org/xml/decoders/kres/CV249-CV255.xml"/>
+      <xi:include href="http://jmri.org/xml/decoders/kres/CV257-CV308.xml"/>
+
+    </variables>
+
+      <xi:include href="http://jmri.org/xml/decoders/kres/factReset.xml"/>
+
+  </decoder>
+      <xi:include href="http://jmri.org/xml/decoders/kres/PaneFunction.xml"/>
+      <xi:include href="http://jmri.org/xml/decoders/kres/PaneConsist.xml"/>
+      <xi:include href="http://jmri.org/xml/decoders/kres/PaneABC.xml"/>
+      <xi:include href="http://jmri.org/xml/decoders/kres/PaneMotor.xml"/>
+      <xi:include href="http://jmri.org/xml/decoders/kres/PaneRailcom.xml"/>
+      <xi:include href="http://jmri.org/xml/decoders/kres/PaneFunctionOutput.xml"/>
+      <xi:include href="http://jmri.org/xml/decoders/kres/PaneLightEffects.xml"/>
+      <xi:include href="http://jmri.org/xml/decoders/kres/PaneParking.xml"/>
+</decoder-config>
