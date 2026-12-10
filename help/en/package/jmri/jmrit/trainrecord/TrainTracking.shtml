@@ -121,6 +121,17 @@
       it is, and <strong>History</strong> lists the last 20
       things that happened in the Block.</p>
 
+      <h2 id="logixng">LogixNG</h2>
+
+      <p><span class="since">since 5.19.2</span>LogixNG has a <strong>Train tracking</strong>
+      expression, true when a Block holds a
+      train, holds the train named, holds a train that needs checking, is occupied by no train
+      train tracking knows, or has a detector not trusted; and a <strong>Train tracking</strong>
+      action, which says the train named is in a Block, confirms the trains in it, says no train
+      is in it, or stops or starts trusting its detector. See the <a href=
+      "../../../../html/tools/logixng/reference/chapter6.shtml#item_train_tracking">expression</a>
+      and the <a href="../../../../html/tools/logixng/reference/chapter5.shtml#item_train_tracking">action</a>.</p>
+
       <h2 id="measurements">Measurements</h2>
 
       <p><strong>Tools &gt; Train Tracking &gt; Measurements</strong> lists what train tracking
