@@ -197,6 +197,7 @@ public class DefaultUser implements User {
                         jmri.Application.getApplicationName(),
                         JmriJOptionPane.ERROR_MESSAGE);
             }
+            return;
         }
 
         try {
