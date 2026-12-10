@@ -50,6 +50,10 @@ public class SprogCbusMenu extends JMenu {
         add(new javax.swing.JSeparator());
         add(new jmri.jmrit.swing.meter.MeterAction());
 
+        if (memo != null) {
+            add(new javax.swing.JSeparator());
+            add(new CbusCabSignalAspectMenuItem(memo));
+        }
     }
 
     private Item[] createPanelItems(CanSystemConnectionMemo memo) {
