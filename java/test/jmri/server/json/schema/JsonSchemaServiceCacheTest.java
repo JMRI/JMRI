@@ -82,6 +82,25 @@ public class JsonSchemaServiceCacheTest {
     }
 
     /**
+     * The sensor schema refers to the shared NamedBean properties definition;
+     * the rules in that definition are applied.
+     */
+    @Test
+    public void testSharedNamedBeanProperties() throws JsonException {
+        JsonSchemaServiceCache instance = new JsonSchemaServiceCache();
+        ObjectMapper mapper = new ObjectMapper();
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 0);
+        JsonSchema schema = instance.getServerSchema(JsonSensor.SENSOR, request);
+        ObjectNode sensor = mapper.createObjectNode();
+        sensor.putArray(JSON.PROPERTIES).addObject().put("color", "red");
+        assertFalse(hasErrorAt(schema, sensor, "$.properties"), "property with one key");
+        sensor.putArray(JSON.PROPERTIES).addObject().put("color", "red").put("size", "large");
+        assertTrue(hasErrorAt(schema, sensor, "$.properties"), "property with two keys");
+        sensor.putArray(JSON.PROPERTIES).addObject().put("count", 1);
+        assertTrue(hasErrorAt(schema, sensor, "$.properties"), "property with a value that is not a string");
+    }
+
+    /**
      * A client names a location by its Operations ids; the short form of a
      * location that the server sends is accepted as it is.
      */
