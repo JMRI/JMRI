@@ -1,0 +1,46 @@
+name: Master Installers
+
+# Starts a Build Installers run for each push to master, so a merge gets installers in about 30
+# minutes. Build Installers then starts the jmri.org upload itself.
+#
+# Build Installers signs one build of a branch at a time. When more PRs merge during a build, only
+# the newest one waits and the older waiting ones are cancelled, so a fast run of merges ends with a
+# build of the last merge. Nightly Installers builds the master tip if a push was missed or the
+# daily cap below stopped it.
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    name: Start installer build
+    if: github.repository == 'JMRI/JMRI'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      DISPATCH_REF: ${{ github.event.repository.default_branch }}
+      # each build sends 2 notarizations, and Apple asks for 75 a day or less
+      DAILY_CAP: 20
+    steps:
+    - name: Dispatch a build of the new master
+      run: |
+        since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+        # a cancelled build sent no notarization, so it doesn't count
+        used=$(gh run list -R "$REPO" --workflow installers.yml --created ">=$since" --limit 100 \
+          --json conclusion --jq '[.[] | select(.conclusion != "cancelled")] | length')
+        if [ "$used" -ge "$DAILY_CAP" ]; then
+          echo "::warning::$used installer builds in the last 24 hours, the cap is $DAILY_CAP. Nightly Installers builds master later."
+          exit 0
+        fi
+        echo "$used installer builds in the last 24 hours, building master at $SHA"
+        gh workflow run installers.yml -R "$REPO" --ref "$DISPATCH_REF" -f ref=master -f commit="$SHA"

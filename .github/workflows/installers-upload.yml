@@ -11,23 +11,23 @@ name: Upload Installers
 # release-*, the commit must be on that branch, and every installer must carry that commit. Builds of
 # a pull request (the /build-installers PR comment) are not uploaded.
 #
-# Scheduled Installers dispatches its builds with GITHUB_TOKEN, and the first of them (run 47143951182)
-# did not start this workflow: GitHub starts no workflow from a GITHUB_TOKEN event other than a
-# dispatch. So every hour this also looks for the newest successful build of each branch that has not
-# been uploaded, and dispatches an upload of it. Running it by hand with no run ID does the same.
+# Each Build Installers run of a branch dispatches this workflow with its run ID when it ends. A
+# dispatch is needed: GitHub starts no workflow_run from a run that GITHUB_TOKEN started, and Master
+# Installers and Nightly Installers start their builds with GITHUB_TOKEN. Running this by hand with
+# no run ID looks for the newest successful build of each branch that has not been uploaded, and
+# dispatches an upload of it.
 
-run-name: "${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run-id == '')) && 'Find builds to upload' || format('Upload installers from run {0}', github.event_name == 'workflow_dispatch' && inputs.run-id || github.event.workflow_run.id) }}"
+run-name: "${{ inputs.run-id == '' && 'Find builds to upload' || format('Upload installers from run {0}', inputs.run-id) }}"
 
 on:
-  workflow_run:
-    workflows: ["Build Installers"]
-    types: [completed]
-  schedule:
-    - cron: '47 * * * *'
   workflow_dispatch:
     inputs:
       run-id:
         description: 'ID of the "Build Installers" run to upload (blank: find the builds not yet uploaded)'
+        required: false
+        default: ''
+      branch:
+        description: 'Branch that the run built (optional; keeps uploads of different branches from replacing each other while they wait)'
         required: false
         default: ''
 
@@ -38,7 +38,7 @@ permissions:
 jobs:
   find:
     name: Find builds to upload
-    if: (github.event_name == 'schedule' && github.repository == 'JMRI/JMRI') || (github.event_name == 'workflow_dispatch' && inputs.run-id == '')
+    if: inputs.run-id == ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -80,28 +80,29 @@ jobs:
             echo "::warning::$branch: uploading run $id failed $failures times, not retrying"
             continue
           fi
-          # one at a time: the upload's concurrency group keeps only one waiting run, so a second
-          # dispatch could replace the first; the rest go in the next hours
           echo "$branch: uploading run $id"
-          gh workflow run installers-upload.yml -R "$REPO" --ref "$GITHUB_REF_NAME" -f run-id="$id"
-          exit 0
+          gh workflow run installers-upload.yml -R "$REPO" --ref "$GITHUB_REF_NAME" -f run-id="$id" -f branch="$branch"
+          dispatched=true
         done < "$RUNNER_TEMP/builds.tsv"
-        echo "Nothing to upload"
+        if [ -z "${dispatched:-}" ]; then
+          echo "Nothing to upload"
+        fi
 
   upload:
     name: Upload to jmri.org
-    if: (github.event_name == 'workflow_dispatch' && inputs.run-id != '') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+    if: inputs.run-id != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # the SSH key lives in this environment
     environment: release
-    # one upload at a time, in order; a newer build replaces an older one on the server
+    # one upload of a branch at a time; a newer waiting upload replaces an older one, as a newer
+    # build replaces an older one on the server
     concurrency:
-      group: installers-upload
+      group: installers-upload-${{ inputs.branch || 'any' }}
       cancel-in-progress: false
     env:
       GH_TOKEN: ${{ github.token }}
-      RUN_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.run-id || github.event.workflow_run.id }}
+      RUN_ID: ${{ inputs.run-id }}
     steps:
     # check the run from the API rather than trusting the event, so a manual run gets the same checks
     - name: Check the build run
@@ -110,9 +111,17 @@ jobs:
           echo "::error::Not a run ID: $RUN_ID"
           exit 1
         fi
-        gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" \
-          --jq '[.path, .conclusion, .head_branch, .head_sha, .head_repository.full_name] | @tsv' > "$RUNNER_TEMP/run.tsv"
-        IFS=$'\t' read -r path conclusion branch sha repo < "$RUNNER_TEMP/run.tsv"
+        # the build dispatches this from its last job, so wait for the build run to end
+        for attempt in $(seq 30); do
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" \
+            --jq '[.path, (.conclusion // "none"), .head_branch, .head_sha, .head_repository.full_name, .status] | @tsv' > "$RUNNER_TEMP/run.tsv"
+          if [ "$(cut -f6 "$RUNNER_TEMP/run.tsv")" = completed ]; then
+            break
+          fi
+          echo "Run $RUN_ID has not ended, waiting ($attempt)"
+          sleep 10
+        done
+        IFS=$'\t' read -r path conclusion branch sha repo _ < "$RUNNER_TEMP/run.tsv"
         echo "Run $RUN_ID: $path, $conclusion, $branch, $sha, $repo"
         if [ "$path" != ".github/workflows/installers.yml" ]; then
           echo "::error::Run $RUN_ID is not a Build Installers run"
