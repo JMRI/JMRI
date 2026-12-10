@@ -3,6 +3,7 @@ package jmri.jmrit.trainrecord;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -260,6 +261,50 @@ public class TrainTrackingRecordingTest {
         assertTrue(c.get(0).getTimeNanos() < c.get(1).getTimeNanos()
                 && c.get(1).getTimeNanos() < c.get(2).getTimeNanos(), "in the order recorded");
         JUnitUtil.waitFor(() -> InstanceManager.getList(LocoSpeedSource.class).isEmpty(), "replay source gone");
+    }
+
+    @Test
+    public void testReturnToStart() throws IOException, InterruptedException, JmriException {
+        JUnitUtil.initInternalTurnoutManager();
+        Block a = block("A", 1);
+        Block b = block("B", 2);
+        a.addPath(new Path(b, 0, 0));
+        b.addPath(new Path(a, 0, 0));
+        Reporter reader = InstanceManager.getDefault(ReporterManager.class).provideReporter("IR1");
+        Turnout t = InstanceManager.getDefault(TurnoutManager.class).provideTurnout("IT1");
+        File file = new File(dir, "session.txt");
+        Files.write(file.toPath(), List.of(TrainTrackingRecording.HEADER, "# started 2026-12-08T20:30:00Z",
+                "0\tstate\tsensor\tIS1\tACTIVE", "0\tstate\tsensor\tIS2\tINACTIVE",
+                "0\tstate\tturnout\tIT1\tTHROWN", "0\tstate\treporter\tIR1\ttag 7",
+                "0\ttrain\tUp goods\ttrue\tIB1\tNot In This Roster=6/short",
+                "100\traw\tIS2\tACTIVE", "200\traw\tIS1\tINACTIVE", "300\tturnout\tIT1\tCLOSED",
+                "400\treport\tIR1\t"),
+                StandardCharsets.UTF_8);
+        TrainTrackingRecording.replay(file, 0).join(10_000);
+        TrainRecord r = InstanceManager.getDefault(TrainRecordManager.class).getByName("Up goods");
+        assertNotNull(r, "the train's record is made");
+        JUnitUtil.waitFor(() -> r.getBlocks().equals(List.of(b)), "replayed: the train ends in B");
+        JUnitUtil.waitFor(() -> t.getKnownState() == Turnout.CLOSED, "replayed: the turnout closed");
+        assertNull(reader.getCurrentReport(), "replayed: the report cleared");
+
+        TrainTrackingRecording.returnToStart(file);
+        JUnitUtil.waitFor(() -> t.getKnownState() == Turnout.THROWN, "the turnout as it started");
+        assertEquals("tag 7", reader.getCurrentReport(), "the report as it started");
+        JUnitUtil.waitFor(() -> sm.getBySystemName("IS1").getKnownState() == Sensor.ACTIVE, "A occupied again");
+        JUnitUtil.waitFor(() -> sm.getBySystemName("IS2").getKnownState() == Sensor.INACTIVE, "B empty again");
+        JUnitUtil.waitFor(() -> r.getBlocks().equals(List.of(a)), "the train back where it started, in A");
+        assertEquals(1, InstanceManager.getDefault(TrainRecordManager.class).getRecords().size(), "no second record");
+    }
+
+    @Test
+    public void testNoStartToReturnTo() throws IOException {
+        block("A", 1);
+        File file = new File(dir, "old.txt");
+        Files.write(file.toPath(), List.of(TrainTrackingRecording.HEADER_1, "100\tsensor\tIS1\tACTIVE"),
+                StandardCharsets.UTF_8);
+        JmriException e = assertThrows(JmriException.class, () -> TrainTrackingRecording.returnToStart(file));
+        assertEquals("old.txt was recorded before the starting state was kept, so there is no start to return to.",
+                e.getMessage());
     }
 
     @Test

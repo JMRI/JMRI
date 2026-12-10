@@ -238,6 +238,12 @@
       profile is not known. To reproduce a session exactly, use the same panel file and roster
       as the layout.</p>
 
+      <p>When a replay ends, everything is left as it ended, so you can see where the trains
+      finished and what train tracking made of it. <strong>Return to Start</strong> stops the
+      replay, if it is still running, and puts back the state the recording started with,
+      with its trains where they started, ready to replay again. A recording made before 5.19.2
+      has no starting state, so there is nothing to return to.</p>
+
       <h2 id="blockTable">The Block Table</h2>
 
       <p>The Block Table has a <strong>Train</strong> column, showing the trains train tracking

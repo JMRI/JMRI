@@ -87,6 +87,10 @@ import jmri.util.ThreadingUtil;
  * simulated (every connection is a simulator): then onto any connection's, so that
  * the layout's own panel file can be used unchanged. Track power is replayed
  * only in a fully simulated profile.
+ * <p>
+ * A replay leaves things as they were when it ended. {@link #returnToStart}
+ * sets the recording's starting state again and places its trains where they
+ * started, ready to replay again.
  *
  * @author Keith Bruce Copyright (C) 2026
  * @since 5.19.2
@@ -625,6 +629,52 @@ public final class TrainTrackingRecording {
         }, "Train tracking replay"); // NOI18N
         t.start();
         return t;
+    }
+
+    /**
+     * Put back the state a recording started with: set its starting state
+     * again and place its trains where they were, onto the same sensors,
+     * turnouts and reporters a replay sets. Nothing that changed during the
+     * recording is replayed.
+     *
+     * @param file the recording
+     * @throws IOException   if it can't be read
+     * @throws JmriException if it isn't a recording, has no starting state
+     *                       (one made before version 2), or sets sensors,
+     *                       turnouts or reporters that don't exist or may not
+     *                       be set
+     * @since 5.19.2
+     */
+    @InvokeOnAnyThread
+    public static void returnToStart(@Nonnull File file) throws IOException, JmriException {
+        List<Event> start = new ArrayList<>();
+        for (Event e : read(file)) {
+            if (e.millis == 0 && (STATE.equals(e.kind) || TRAIN.equals(e.kind))) {
+                start.add(e);
+            }
+        }
+        if (start.isEmpty()) {
+            throw new JmriException(Bundle.getMessage("RecordingNoStart", file.getName()));
+        }
+        List<String> bad = ThreadingUtil.runOnGUIwithReturn(() -> notReplayable(start));
+        boolean power = isFullySimulated();
+        if (!bad.isEmpty()) {
+            throw new JmriException(Bundle.getMessage(power ? "RecordingMissing" : "RecordingNotInternal",
+                    String.join(", ", bad)));
+        }
+        ThreadingUtil.runOnLayout(() -> {
+            for (Event e : start) {
+                try {
+                    if (TRAIN.equals(e.kind)) {
+                        applyTrain(e);
+                    } else {
+                        applyState(e, power);
+                    }
+                } catch (JmriException | RuntimeException ex) {
+                    log.warn("Starting state not set: {}: {}", String.join(" ", e.fields), ex.getMessage());
+                }
+            }
+        });
     }
 
     private static void play(List<Event> events, double speed, ReplaySource source, boolean power) {

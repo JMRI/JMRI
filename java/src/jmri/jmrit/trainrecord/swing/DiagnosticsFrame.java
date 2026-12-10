@@ -49,6 +49,9 @@ public class DiagnosticsFrame extends JmriJFrame {
     private final JButton record = new JButton(Bundle.getMessage("DiagnosticsRecord"));
     private final JButton replay = new JButton(Bundle.getMessage("DiagnosticsReplay"));
     private final JButton save = new JButton(Bundle.getMessage("DiagnosticsSave"));
+    private final JButton toStart = new JButton(Bundle.getMessage("DiagnosticsReturnToStart"));
+    private transient File replayed = null;
+    private transient Thread replaying = null;
     private final transient PropertyChangeListener managerListener = this::managerChanged;
     private final transient PropertyChangeListener historyListener = this::historyChanged;
     private transient TrainTrackingRecording recording = null;
@@ -105,9 +108,13 @@ public class DiagnosticsFrame extends JmriJFrame {
         replay.addActionListener(e -> replayPressed());
         save.setToolTipText(Bundle.getMessage("DiagnosticsSaveHint"));
         save.addActionListener(e -> savePressed());
+        toStart.setToolTipText(Bundle.getMessage("DiagnosticsReturnToStartHint"));
+        toStart.addActionListener(e -> returnToStartPressed());
+        toStart.setEnabled(false);
         buttons.add(clear);
         buttons.add(record);
         buttons.add(replay);
+        buttons.add(toStart);
         buttons.add(save);
         main.add(buttons, BorderLayout.SOUTH);
         getContentPane().setLayout(new BorderLayout());
@@ -218,11 +225,53 @@ public class DiagnosticsFrame extends JmriJFrame {
             return;
         }
         try {
-            TrainTrackingRecording.replay(file, 1);
+            if (replaying != null) {
+                replaying.interrupt(); // one replay at a time
+            }
+            replaying = TrainTrackingRecording.replay(file, 1);
+            replayed = file;
+            toStart.setEnabled(true);
             traceLine(Bundle.getMessage("DiagnosticsReplaying", file.getPath()));
         } catch (IOException | JmriException ex) {
             error(ex.getMessage());
         }
+    }
+
+    /**
+     * Stop the replay, if it is still running, and put back the state the
+     * recording started with, its trains where they started.
+     */
+    void returnToStartPressed() {
+        File file = replayed;
+        Thread running = replaying;
+        if (file == null) {
+            return;
+        }
+        replaying = null;
+        if (running != null) {
+            running.interrupt();
+        }
+        ThreadingUtil.newThread(() -> {
+            try {
+                if (running != null) {
+                    running.join(); // its last event is set before the start is put back
+                }
+                TrainTrackingRecording.returnToStart(file);
+                ThreadingUtil.runOnGUIEventually(() -> traceLine(
+                        Bundle.getMessage("DiagnosticsReturnedToStart", file.getPath())));
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            } catch (IOException | JmriException ex) {
+                ThreadingUtil.runOnGUIEventually(() -> error(ex.getMessage()));
+            }
+        }, "Train tracking return to start").start(); // NOI18N
+    }
+
+    /**
+     * @return the Return to Start button, for tests
+     */
+    JButton getReturnToStart() {
+        return toStart;
     }
 
     private void savePressed() {

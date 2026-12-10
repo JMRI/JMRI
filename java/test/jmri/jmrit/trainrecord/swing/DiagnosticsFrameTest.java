@@ -1,6 +1,7 @@
 package jmri.jmrit.trainrecord.swing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
@@ -74,10 +75,11 @@ public class DiagnosticsFrameTest {
         a.setUserName("Yard Road 2");
         a.setSensor("IS1");
         SensorManager sm = InstanceManager.getDefault(SensorManager.class);
-        sm.provideSensor("IS1");
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS1").setCommandedState(Sensor.INACTIVE));
         new DiagnosticsFrame.Action().actionPerformed(null);
         JFrameOperator f = new JFrameOperator(Bundle.getMessage("DiagnosticsTitle"));
         DiagnosticsFrame frame = (DiagnosticsFrame) f.getWindow();
+        assertFalse(frame.getReturnToStart().isEnabled(), "nothing replayed to return to the start of");
 
         // Record... then Stop Recording
         File recording = new File(dir, "recording.txt");
@@ -103,6 +105,13 @@ public class DiagnosticsFrameTest {
         JUnitUtil.waitFor(() -> !r.isAlive(), "recording chosen to replay");
         JUnitUtil.waitFor(() -> sm.provideSensor("IS1").getKnownState() == Sensor.ACTIVE, "replayed");
         assertTrue(frame.getTrace().contains(Bundle.getMessage("DiagnosticsReplaying", recording.getPath())));
+
+        // Return to Start puts the sensor back as the recording started
+        assertTrue(frame.getReturnToStart().isEnabled(), "a recording replayed");
+        new JButtonOperator(f, Bundle.getMessage("DiagnosticsReturnToStart")).doClick();
+        JUnitUtil.waitFor(() -> sm.provideSensor("IS1").getKnownState() == Sensor.INACTIVE, "back to the start");
+        JUnitUtil.waitFor(() -> frame.getTrace().contains(Bundle.getMessage("DiagnosticsReturnedToStart",
+                recording.getPath())), "said so");
 
         // Save Diagnostics...
         File saved = new File(dir, "diagnostics.txt");
