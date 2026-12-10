@@ -1,5 +1,6 @@
 package jmri.jmrit.beantable.signalmast;
 
+import java.text.ParseException;
 import java.util.HashMap;
 import java.util.Vector;
 import javax.annotation.Nonnull;
@@ -15,7 +16,10 @@ import jmri.SignalMast;
 import jmri.SignalMastManager;
 import jmri.jmrit.beantable.BeanTableDataModel;
 import jmri.jmrit.beantable.RowComboBoxPanel;
+import jmri.jmrit.beantable.SectionStopPoint;
+import jmri.jmrit.dispatcher.SignalMastStopShort;
 import jmri.jmrit.signalling.SignallingSourceAction;
+import jmri.util.swing.XTableColumnModel;
 
 /**
  * Data model for a SignalMastTable
@@ -29,6 +33,11 @@ public class SignalMastTableDataModel extends BeanTableDataModel<SignalMast> {
     public static final int EDITLOGICCOL = EDITMASTCOL + 1;
     public static final int LITCOL = EDITLOGICCOL + 1;
     public static final int HELDCOL = LITCOL + 1;
+    /**
+     * How far short of the mast a train run by Dispatcher stops; hidden
+     * until shown from the table's column menu.
+     */
+    public static final int STOPSHORTCOL = HELDCOL + 1;
 
     @Override
     public String getValue(String name) {
@@ -42,7 +51,7 @@ public class SignalMastTableDataModel extends BeanTableDataModel<SignalMast> {
 
     @Override
     public int getColumnCount() {
-        return NUMCOLUMN + 4;
+        return NUMCOLUMN + 5;
     }
 
     @Override
@@ -58,6 +67,8 @@ public class SignalMastTableDataModel extends BeanTableDataModel<SignalMast> {
                 return Bundle.getMessage("ColumnHeadLit");
             case HELDCOL:
                 return Bundle.getMessage("ColumnHeadHeld");
+            case STOPSHORTCOL:
+                return Bundle.getMessage("ColumnHeadStopShortBy", SectionStopPoint.defaultUnits());
             default:
                 return super.getColumnName(col);
         }
@@ -74,6 +85,8 @@ public class SignalMastTableDataModel extends BeanTableDataModel<SignalMast> {
             case LITCOL:
             case HELDCOL:
                 return Boolean.class;
+            case STOPSHORTCOL:
+                return String.class;
             default:
                 return super.getColumnClass(col);
         }
@@ -91,6 +104,8 @@ public class SignalMastTableDataModel extends BeanTableDataModel<SignalMast> {
                 return new JTextField(Bundle.getMessage("EditSignalLogicButton").length()).getPreferredSize().width;
             case EDITMASTCOL:
                 return new JTextField(Bundle.getMessage("ButtonEdit").length()).getPreferredSize().width;
+            case STOPSHORTCOL:
+                return new JTextField(10).getPreferredSize().width;
             default:
                 return super.getPreferredWidth(col);
         }
@@ -103,6 +118,7 @@ public class SignalMastTableDataModel extends BeanTableDataModel<SignalMast> {
             case EDITLOGICCOL:
             case EDITMASTCOL:
             case HELDCOL:
+            case STOPSHORTCOL:
                 return true;
             default:
                 return super.isCellEditable(row, col);
@@ -166,6 +182,8 @@ public class SignalMastTableDataModel extends BeanTableDataModel<SignalMast> {
                 return Bundle.getMessage("EditSignalLogicButton");
             case EDITMASTCOL:
                 return Bundle.getMessage("ButtonEdit");
+            case STOPSHORTCOL:
+                return formatStopShort(SignalMastStopShort.get(s));
             case VALUECOL:
                 String aspect = s.getAspect();
                 if ( aspect != null) {
@@ -211,10 +229,69 @@ public class SignalMastTableDataModel extends BeanTableDataModel<SignalMast> {
             case EDITMASTCOL:
                 editMast(row, col);
                 break;
+            case STOPSHORTCOL:
+                setStopShort(s, value == null ? "" : value.toString());
+                fireTableRowsUpdated(row, row);
+                break;
             default:
                 super.setValueAt(value, row, col);
                 break;
         }
+    }
+
+    /**
+     * Show how far short of a mast to stop.
+     *
+     * @param mm the distance in millimetres, or null for none
+     * @return "" for none, otherwise the distance in the units Block lengths
+     *         are shown in
+     */
+    static String formatStopShort(Float mm) {
+        if (mm == null) {
+            return "";
+        }
+        return mm > 0.0f ? SectionStopPoint.format(mm, SectionStopPoint.defaultUnits()) : "0";
+    }
+
+    /**
+     * Set how far short of a mast to stop from what was entered: blank to stop
+     * at the mast as before, otherwise a distance of 0 or more in the units
+     * Block lengths are shown in. Anything else leaves it as it was.
+     *
+     * @param mast the Signal Mast
+     * @param text the text entered
+     * @return true if it was set or cleared
+     */
+    static boolean setStopShort(@Nonnull SignalMast mast, @Nonnull String text) {
+        if (text.trim().isEmpty()) {
+            SignalMastStopShort.set(mast, null);
+            return true;
+        }
+        try {
+            SignalMastStopShort.set(mast, SectionStopPoint.parse(text, SectionStopPoint.defaultUnits()));
+            return true;
+        } catch (ParseException ex) {
+            log.warn("Signal Mast {}: \"{}\" is not a distance to stop short by; left as it was",
+                    mast.getDisplayName(), text);
+            return false;
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * The column of how far short of the mast to stop is hidden until shown
+     * from the table's column menu.
+     */
+    @Override
+    public void configureTable(JTable table) {
+        if (table.getColumnModel() instanceof XTableColumnModel) {
+            XTableColumnModel columnModel = (XTableColumnModel) table.getColumnModel();
+            if (columnModel.getColumnCount(false) > STOPSHORTCOL) {
+                columnModel.setColumnVisible(columnModel.getColumnByModelIndex(STOPSHORTCOL), false);
+            }
+        }
+        super.configureTable(table);
     }
 
     void editLogic(int row, int col) {

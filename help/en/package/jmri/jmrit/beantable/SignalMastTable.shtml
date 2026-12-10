@@ -57,6 +57,17 @@
 
         <li>Held, if this property is checked the Signal Mast will not follow the Signal Mast Logic
         e.g. to hold a train at this location waiting for orders.</li>
+
+        <li id="StopShortBy"><span class="since">since 5.19.2</span>Stop Short By, hidden until shown from the menu you get by
+        right-clicking a column heading. It is how far short of this Signal Mast an automatic
+        <a href="../dispatcher/Dispatcher.shtml">Dispatcher</a> train with a speed profile stops
+        when the mast shows Stop, in mm if Block lengths are shown in centimetres, otherwise in
+        inches (to the nearest 1/32). The mast is taken to be at the start of the Block it
+        protects, which may be part way along a Section; the train stops by distance there, or at
+        the Section's stop point if that is nearer, and does not use the Section's stopping sensor
+        for the stop. A train already stopping further along the Section when the mast goes to
+        Stop stops short of the mast instead. Leave it blank, the default, for trains to stop for the mast as before; 0
+        stops them at the mast. It is not used where a Block of the Section has no length.</li>
       </ol>
 
       <p>To define a new Signal Mast, click on the "<a href="SignalMastAddEdit.shtml">Add..</a>"
