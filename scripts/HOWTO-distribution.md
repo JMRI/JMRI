@@ -125,7 +125,7 @@ This is the next release in the 5.18 cycle. It's intended to be created from the
 
 - Disable the [Jenkins Packages job](https://builds.jmri.org/jenkins/job/development/job/packages/) to prevent any hybrid development releases
 
-- Also disable the [Scheduled Installers workflow](https://github.com/JMRI/JMRI/actions/workflows/installers-schedule.yml): click the "..." button at the top right and pick "Disable workflow"
+- Also disable the [Master Installers workflow](https://github.com/JMRI/JMRI/actions/workflows/installers-merge.yml) and the [Nightly Installers workflow](https://github.com/JMRI/JMRI/actions/workflows/installers-schedule.yml): on each, click the "..." button at the top right and pick "Disable workflow"
 
 - Go to the master branch on your local repository. Pull back from the main JMRI/JMRI repository to make sure you're up to date.
 ```
@@ -434,9 +434,9 @@ If you're developing any additional (post-5.19.1) changes that you want in the J
 
 (Jenkins still works too, as below, until the Jenkins installer jobs are turned off)
 
-Scheduled development builds often start hours late, and some get skipped. If you need one now, click "Run workflow" on the [Scheduled Installers page](https://github.com/JMRI/JMRI/actions/workflows/installers-schedule.yml). Otherwise, they're scheduled for 01:17, 07:17, 13:17 and 19:17 UTC.
+Each merge to master starts a master build ([Master Installers](https://github.com/JMRI/JMRI/actions/workflows/installers-merge.yml)), and the build uploads to jmri.org when it finishes. A cap of 20 builds a day keeps notarizations under Apple's limit. Once a night at 07:17 UTC, [Nightly Installers](https://github.com/JMRI/JMRI/actions/workflows/installers-schedule.yml) builds the master tip if it has no build yet. It stops retrying a commit after two failed builds.
 
-The schedule skips a `pre-release-X` branch once the `vX` tag exists, and stops retrying a commit after two failed builds. To build a commit that was given up on, use "Run workflow" on the [Installers page](https://github.com/JMRI/JMRI/actions/workflows/installers.yml).
+`pre-release-X` branches are not built automatically. To build one, or a commit that was given up on, use "Run workflow" on the [Installers page](https://github.com/JMRI/JMRI/actions/workflows/installers.yml).
 
 ## Build Files with Jenkins
 
@@ -650,7 +650,7 @@ File | SHA256 checksum
 
 - Reenable the [Jenkins Packages job](https://builds.jmri.org/jenkins/job/development/job/packages/) to restart creation of development releases
 
-- Reenable the [Scheduled Installers workflow](https://github.com/JMRI/JMRI/actions/workflows/installers-schedule.yml) the same way it was disabled
+- Reenable the [Master Installers workflow](https://github.com/JMRI/JMRI/actions/workflows/installers-merge.yml) and the [Nightly Installers workflow](https://github.com/JMRI/JMRI/actions/workflows/installers-schedule.yml) the same way they were disabled
 
 ====================================================================================
 
