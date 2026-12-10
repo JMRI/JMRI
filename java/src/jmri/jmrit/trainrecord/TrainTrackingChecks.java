@@ -115,6 +115,14 @@ public final class TrainTrackingChecks {
          * @since 5.19.2
          */
         STOP_POINT_FAR_FROM_FIX,
+        /**
+         * A Section's stop point on a boundary into a Block with a detector,
+         * or short of one by no more than the stop may be out, from a
+         * {@link SetUpCheck}: a train stopping there may stop either side.
+         *
+         * @since 5.19.2
+         */
+        STOP_POINT_SHORT_OF_BLOCK,
         /** A detected Block with no paths to other Blocks. */
         BLOCK_NO_PATHS,
         /** A path from one Block to another with no path back. */
