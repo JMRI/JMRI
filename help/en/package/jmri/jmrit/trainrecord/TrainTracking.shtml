@@ -111,6 +111,35 @@
       <p>Train tracking can't see a train lifted off the track or put back by hand. Tell it
       where the train is with <strong>Train here</strong> in the Block dialog.</p>
 
+      <h2 id="trainPositions">Train Positions</h2>
+
+      <p><span class="since">since 5.19.2</span><strong>Tools &gt; Train Tracking &gt; Train
+      Positions</strong> lists every train, where
+      it is recorded, and whether that is confirmed, with any Blocks occupied that no train
+      explains. Once it has been opened, the trains are kept at the end of the session and
+      restored in the next, where they were, to be confirmed here one at a time or with
+      <strong>Confirm All</strong>. To open it every time JMRI starts, add <strong>Open Train
+      Positions</strong> in <strong>Preferences &gt; Start Up</strong>. It is advice only:
+      Active Trains start as usual.</p>
+
+      <p>The trains are kept in <code>trainrecords.xml</code>, in the <code>traintracking</code>
+      folder of the profile's user files (<strong>Help &gt; File Locations</strong> shows
+      where), where train tracking keeps its data apart from the rest. They are not in the panel
+      file, so nothing needs storing to keep them.</p>
+
+      <p><strong>Trains are kept only in a session in which Train Positions has been
+      opened</strong>, by hand or by its Start Up action. Then the file is read when it opens,
+      and written when JMRI stops: what was entered or learned for each train, and where it was.
+      In a session in which Train Positions isn't opened, the file is neither read nor written:
+      trains are not restored, and trains made or changed in that session are not kept when JMRI
+      stops. The file is left as the last session that opened Train Positions wrote it. To have
+      trains kept every session, add <strong>Open Train Positions</strong> in
+      <strong>Preferences &gt; Start Up</strong>.</p>
+
+      <p>A train is put back once all of its Blocks are there, whichever order the panel file
+      and the Start Up action run in. To move a layout to another computer, copy the user files,
+      as for Operations and the roster.</p>
+
       <h2 id="blockDialog">The Block dialog</h2>
 
       <p>On a Layout Editor panel in operating mode, right-click a Block's track and choose

@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet href="schema2xhtml.xsl" type="text/xsl"?>
+
+<!-- XML Schema for the trains kept by train tracking from one session to  -->
+<!-- the next, in trainrecords.xml in the profile's user files.             -->
+
+<!-- This schema is part of JMRI. Copyright 2026.                           -->
+<!--                                                                        -->
+<!-- JMRI is free software; you can redistribute it and/or modify it under  -->
+<!-- the terms of version 2 of the GNU General Public License as published  -->
+<!-- by the Free Software Foundation. See the "COPYING" file for a copy     -->
+<!-- of this license.                                                       -->
+<!--                                                                        -->
+<!-- JMRI is distributed in the hope that it will be useful, but WITHOUT    -->
+<!-- ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or  -->
+<!-- FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License  -->
+<!-- for more details.                                                      -->
+
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:xsi ="http://www.w3.org/2001/XMLSchema-instance"
+           xmlns:docbook="http://docbook.org/ns/docbook"
+           xmlns:jmri="http://jmri.org/xml/schema/JMRIschema"
+           xsi:schemaLocation="
+                http://jmri.org/xml/schema/JMRIschema http://jmri.org/xml/schema/JMRIschema.xsd
+                http://docbook.org/ns/docbook http://jmri.org/xml/schema/docbook/docbook.xsd
+            "
+        >
+
+  <xs:include schemaLocation="http://jmri.org/xml/schema/types/general.xsd"/>
+  <xs:import namespace='http://docbook.org/ns/docbook' schemaLocation='http://jmri.org/xml/schema/docbook/docbook.xsd'/>
+
+  <xs:element name="trainrecords" type="TrainRecordsType"/>
+
+  <xs:complexType name="TrainRecordsType">
+    <xs:annotation>
+      <xs:documentation>
+        The trains of train tracking: for each train, what was entered or
+        learned for it and, if it was placed, where it was when JMRI last
+        stopped. Written when JMRI stops, read when train tracking starts.
+      </xs:documentation>
+      <xs:appinfo>
+        <jmri:usingclass configurexml="false">jmri.jmrit.trainrecord.TrainRecordsFile</jmri:usingclass>
+      </xs:appinfo>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="trainrecord" type="TrainRecordType" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="TrainRecordType">
+    <xs:annotation>
+      <xs:documentation>
+        One train. Its locos are given lead loco first, by roster ID; its ID
+        tags by system name. Lengths are in millimetres. Markers are given
+        only when the detection is CUSTOM.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="loco" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="roster" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="idtag" type="systemNameType" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="component" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="name" type="xs:string"/>
+          <xs:attribute name="length" type="TrainRecordLengthType"/>
+          <xs:attribute name="frontOverhang" type="TrainRecordOverhangType"/>
+          <xs:attribute name="rearOverhang" type="TrainRecordOverhangType"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="marker" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="placement" use="required">
+            <xs:simpleType>
+              <xs:restriction base="xs:token">
+                <xs:enumeration value="WHOLE_TRAIN"/>
+                <xs:enumeration value="FRONT"/>
+                <xs:enumeration value="REAR"/>
+                <xs:enumeration value="OFFSET"/>
+              </xs:restriction>
+            </xs:simpleType>
+          </xs:attribute>
+          <xs:attribute name="offset" type="TrainRecordOverhangType"/>
+          <xs:attribute name="length" type="TrainRecordLengthType"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="position" minOccurs="0" maxOccurs="1">
+        <xs:annotation>
+          <xs:documentation>
+            Where the train was: its Blocks by system name, and whether
+            which end is its front was known.
+          </xs:documentation>
+        </xs:annotation>
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="block" type="systemNameType" minOccurs="1" maxOccurs="unbounded"/>
+          </xs:sequence>
+          <xs:attribute name="frontKnown" type="yesNoType" default="no"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="name" type="xs:string" use="required"/>
+    <xs:attribute name="detection" default="ENTIRE_TRAIN">
+      <xs:simpleType>
+        <xs:restriction base="xs:token">
+          <xs:enumeration value="ENTIRE_TRAIN"/>
+          <xs:enumeration value="HEAD_ONLY"/>
+          <xs:enumeration value="HEAD_AND_TAIL"/>
+          <xs:enumeration value="CUSTOM"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="enteredLength" type="TrainRecordLengthType"/>
+    <xs:attribute name="measuredLength" type="TrainRecordLengthType"/>
+    <xs:attribute name="measuredConsistent" type="yesNoType"/>
+  </xs:complexType>
+
+  <xs:simpleType name="TrainRecordLengthType">
+    <xs:restriction base="xs:double">
+      <xs:minExclusive value="0"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="TrainRecordOverhangType">
+    <xs:restriction base="xs:double">
+      <xs:minInclusive value="0"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+</xs:schema>
