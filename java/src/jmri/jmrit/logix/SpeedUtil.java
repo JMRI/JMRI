@@ -20,6 +20,7 @@ import jmri.jmrit.XmlFile;
 import jmri.jmrit.logix.ThrottleSetting.Command;
 import jmri.jmrit.logix.ThrottleSetting.CommandValue;
 import jmri.jmrit.logix.ThrottleSetting.ValueType;
+import jmri.jmrit.roster.DecoderMomentumUnits;
 import jmri.jmrit.roster.Roster;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.jmrit.roster.RosterSpeedProfile;
@@ -459,8 +460,9 @@ public class SpeedUtil {
                     }
                 }
                 float stepIncrement = getThrottleSpeedStepIncrement();
-                _ma = getMomentumTimePerStep(cv3, stepIncrement);
-                _md = getMomentumTimePerStep(cv4, stepIncrement);
+                float secondsPerUnit = momentumSecondsPerUnit();
+                _ma = getMomentumTimePerStep(cv3, stepIncrement, secondsPerUnit);
+                _md = getMomentumTimePerStep(cv4, stepIncrement, secondsPerUnit);
             }
         }
         if (log.isDebugEnabled()) {
@@ -501,8 +503,43 @@ public class SpeedUtil {
      * @return milliseconds per speed step
      */
     static int getMomentumTimePerStep(int cv, float stepIncrement) {
+        return getMomentumTimePerStep(cv, stepIncrement, DecoderMomentumUnits.NMRA_SECONDS_PER_UNIT);
+    }
+
+    /**
+     * Milliseconds the decoder takes to change speed by one speed step, from
+     * its momentum CVs, for a decoder whose CV3 and CV4 stand for a given time.
+     *
+     * @param cv             value of CV#3 or CV#4, 0 to 255
+     * @param stepIncrement  throttle speed step increment; its reciprocal is
+     *                       the number of speed steps in use
+     * @param secondsPerUnit seconds from stop to full speed for each unit of
+     *                       the CV: 0.896 for NMRA S-9.2.2
+     * @return milliseconds per speed step
+     */
+    static int getMomentumTimePerStep(int cv, float stepIncrement, float secondsPerUnit) {
         int value = Math.max(0, Math.min(255, cv));
-        return Math.round(value * 896 * stepIncrement);
+        int msPerUnit = Math.round(secondsPerUnit * 1000); // 896 for NMRA, as before
+        return Math.round(value * msPerUnit * stepIncrement);
+    }
+
+    /**
+     * The time each unit of the decoder's CV3 and CV4 stands for. NMRA
+     * S-9.2.2's unless the Warrant preference to use the decoder maker's
+     * momentum units is on, and the warrant drives the roster entry's own
+     * address: on a consist address the decoders of the consist may differ.
+     *
+     * @return seconds from stop to full speed for each unit of CV3 or CV4
+     */
+    private float momentumSecondsPerUnit() {
+        if (_rosterEntry == null || !WarrantPreferences.getDefault().getMomentumByDecoder()) {
+            return DecoderMomentumUnits.NMRA_SECONDS_PER_UNIT;
+        }
+        DccLocoAddress own = _rosterEntry.getDccLocoAddress();
+        if (_dccAddress != null && own != null && !_dccAddress.equals(own)) {
+            return DecoderMomentumUnits.NMRA_SECONDS_PER_UNIT;
+        }
+        return DecoderMomentumUnits.secondsPerUnit(_rosterEntry);
     }
 
     protected boolean profileHasSpeedInfo() {

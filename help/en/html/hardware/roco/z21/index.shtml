@@ -146,7 +146,13 @@
 
         <li>Restart the program. You should be up and running.</li>
       </ol>
-      
+
+      <p>On a Z21 Simulator connection, <a href="../../../tools/simulatedtrains/index.shtml">Simulated
+      Trains</a> obey JMRI's Z21 throttles. The simulated Z21 has no detectors of its own, so the
+      trains set the layout's sensors as on any simulator connection. To leave the Simulator out of
+      simulated trains, set <strong>Simulated trains</strong> in the Additional Connection Settings to
+      <strong>leave this connection out</strong>.</p>
+
       <h2 id="tools">JMRI z21/Z21 Tools</h2>
 
       <p>The following tools are available from the menu when this connection is active:</p>

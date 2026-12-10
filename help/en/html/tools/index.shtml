@@ -241,7 +241,9 @@
 
           <dd>Virtual trains that run on the layout's track as JMRI knows it, with no layout
           connected, and set occupancy sensors as they pass, for trying out Dispatcher, Warrants,
-          Logix, LogixNG, scripts and panels.</dd>
+          Logix, LogixNG, scripts and panels. <a href=
+          "../../package/jmri/jmrit/simulation/swing/SimulatedFaultsPane.shtml">Simulated Layout
+          Faults</a> sets faults on their layout, such as detector drop-outs and stalls.</dd>
 
           <dd>
             <h3><a href="speedometer/index.shtml">Speedometer</a>

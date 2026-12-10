@@ -115,6 +115,14 @@ public final class TrainTrackingChecks {
          * @since 5.19.2
          */
         STOP_POINT_FAR_FROM_FIX,
+        /**
+         * A Section's stop point on a boundary into a Block with a detector,
+         * or short of one by no more than the stop may be out, from a
+         * {@link SetUpCheck}: a train stopping there may stop either side.
+         *
+         * @since 5.19.2
+         */
+        STOP_POINT_SHORT_OF_BLOCK,
         /** A detected Block with no paths to other Blocks. */
         BLOCK_NO_PATHS,
         /** A path from one Block to another with no path back. */
@@ -143,6 +151,14 @@ public final class TrainTrackingChecks {
          * @since 5.19.2
          */
         REPORTER_CURRENT_REPORT,
+        /**
+         * A level crossing whose routes share a Block that runs on from it
+         * to other track, from a {@link SetUpCheck}: a train on the crossing
+         * can't be told from one on that track.
+         *
+         * @since 5.19.2
+         */
+        CROSSING_SHARES_BLOCK,
         /** A Block with no detector whose paths depend on a turnout with no feedback. */
         DARK_BLOCK_TURNOUT_NO_FEEDBACK,
         /** Detected Blocks joined through dark Blocks by several ways no turnout chooses between. */
@@ -161,7 +177,12 @@ public final class TrainTrackingChecks {
          */
         DETECTOR_NO_EMPTY_WAIT,
         /** Settings in different parts of JMRI that disagree, from a {@link SetUpCheck}. */
-        SETTINGS_DISAGREE
+        SETTINGS_DISAGREE,
+        /**
+         * A signal mast that Layout Editor can't place on the track, from a
+         * {@link SetUpCheck}.
+         */
+        SIGNAL_MAST_OFF_TRACK
     }
 
     /**
