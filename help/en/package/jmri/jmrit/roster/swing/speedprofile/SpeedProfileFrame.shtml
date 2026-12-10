@@ -232,40 +232,6 @@
       or <strong>Kilometers/hr</strong> are selected the layout scale also needs to be selected in
       Warrants preferences.</p>
 
-      <h3 id="stoppingcheck">Checking Starting and Stopping Settings</h3>
-
-      <p><strong>Roster &rArr; Check Starting and Stopping Settings</strong> shows, for a roster entry
-      chosen at the top, what its decoder settings, as kept in the roster entry, mean for running
-      it automatically. It only reads the roster entry and changes nothing. It shows:</p>
-
-      <ul>
-        <li>its momentum, CV3 and CV4, as seconds from stop to full speed and back, in the
-        decoder maker's units where they are known to differ from the NMRA's (ESU's LokPilot
-        V4.0, LokSound V4.0, LokSound Select, LokPilot 5 and LokSound 5: 0.25 seconds per unit)
-        and in the NMRA's 0.896 seconds per unit otherwise;</li>
-
-        <li>CV23 and CV24, the consist momentum adjustments, if set: Warrants and Dispatcher don't
-        allow for them;</li>
-
-        <li>delays before the locomotive moves: ESU's wait for the engine start-up sound (CV124)
-        and starting delay with virtual drive sound (CV252), and Zimo's blow-off delay
-        (CV273);</li>
-
-        <li>braking to a set distance when the decoder is told to stop: ESU's constant brake
-        distance (CV27 bit 7, CV254, CV255) and Zimo's distance controlled stopping (CV140,
-        CV141);</li>
-
-        <li>whether the locomotive has a speed profile, which automatic stopping by distance
-        needs;</li>
-
-        <li>which of those values were never read from the decoder, so may not be its real
-        settings.</li>
-      </ul>
-
-      <p>A setting is shown only where the roster entry's decoder definition names it, so a CV
-      that means something else on another decoder is not misread. Read the decoder with
-      DecoderPro first to see its real settings.</p>
-
       <!--#include virtual="/help/en/parts/Footer.shtml" -->
     </div>
   </div>

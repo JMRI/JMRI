@@ -11,9 +11,11 @@ import javax.swing.JTextArea;
 
 import jmri.jmrit.roster.DecoderStoppingCheck;
 import jmri.jmrit.roster.RosterEntry;
+import jmri.jmrit.roster.RosterEntrySelector;
 import jmri.util.JmriJFrame;
 import jmri.util.swing.JmriAbstractAction;
 import jmri.util.swing.JmriPanel;
+import jmri.util.swing.WindowInterface;
 
 /**
  * Show what a roster entry's decoder settings mean for starting and stopping
@@ -28,6 +30,16 @@ public class StoppingCheckAction extends JmriAbstractAction {
         super(s);
     }
 
+    /**
+     * For the DecoderPro Actions menu.
+     *
+     * @param s  the menu item's name
+     * @param wi the window it is in
+     */
+    public StoppingCheckAction(String s, WindowInterface wi) {
+        super(s, wi);
+    }
+
     @Override
     public void actionPerformed(ActionEvent e) {
         JmriJFrame frame = new JmriJFrame(Bundle.getMessage("StoppingCheckTitle"));
@@ -36,7 +48,10 @@ public class StoppingCheckAction extends JmriAbstractAction {
         text.setEditable(false);
         text.setLineWrap(true);
         text.setWrapStyleWord(true);
-        box.addActionListener(ev -> text.setText(report(box.getSelectedRosterEntries())));
+        // Not an action listener: Swing calls the one added last first, so it would run before
+        // the box's own listener had updated the selection, and see the one before.
+        box.addPropertyChangeListener(RosterEntrySelector.SELECTED_ROSTER_ENTRIES,
+                ev -> text.setText(report((RosterEntry[]) ev.getNewValue())));
 
         JPanel top = new JPanel(new BorderLayout());
         top.add(box, BorderLayout.NORTH);
@@ -46,7 +61,7 @@ public class StoppingCheckAction extends JmriAbstractAction {
         panel.add(top, BorderLayout.NORTH);
         panel.add(new JScrollPane(text), BorderLayout.CENTER);
         frame.getContentPane().add(panel);
-        frame.addHelpMenu("package.jmri.jmrit.roster.swing.speedprofile.SpeedProfileFrame", true);
+        frame.addHelpMenu("package.jmri.jmrit.roster.swing.StoppingCheck", true);
         text.setText(report(box.getSelectedRosterEntries()));
         frame.pack();
         frame.setVisible(true);

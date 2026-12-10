@@ -258,7 +258,7 @@
       CVs in the decoder maker's units</strong> in the Warrants preferences to read them as the
       maker defines them. This is used only when a warrant drives its roster entry's own address,
       as the locomotives in a consist may have different decoders. Unchecked, the default, every
-      decoder is read as NMRA S-9.2.2 says.</p>
+      decoder is read as NMRA S-9.2.2 says. <span class="since">since 5.19.2</span></p>
       <a href="images/WarrantsPrefs.png"><img src="images/WarrantsPrefs.png" class="floatRight"
       width="629" height="428" alt="Warrants Preferences pane in in JMRI 4.10"></a>
       <h2 id="prefs">Warrant Preferences</h2>
