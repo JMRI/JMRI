@@ -74,10 +74,9 @@ public class StopPointFixCheckTest {
         assertEquals(Kind.STOP_POINT_FAR_FROM_FIX, found.get(0).getKind());
         assertSame(s, found.get(0).getSubject());
         assertEquals(List.of(road), found.get(0).getRelated());
-        assertEquals("Section \"Platform 1\"'s forward stop point is 900 mm past the last place before it where a"
-                + " train is seen, the start of Block \"Road\". A train stopping there by distance is placed only by"
-                + " reckoning its speed over that distance, so it may stop about 18 mm out. A detector boundary or a"
-                + " stopping sensor within 100 mm before the stop point would place it to a few mm.",
+        assertEquals("Section \"Platform 1\"'s forward stop point is 900 mm past the start of Block \"Road\", the"
+                + " last place before it where a train is seen, so a train stopping there by distance may stop"
+                + " up to about 18 mm short of it or past it.",
                 found.get(0).getMessage());
 
         // the dark Block beyond doesn't help a stop point before it
@@ -117,8 +116,8 @@ public class StopPointFixCheckTest {
         List<Finding> found = check(s, Section.REVERSE);
         assertEquals(1, found.size());
         assertTrue(found.get(0).getMessage().startsWith(
-                "Section \"Platform 1\"'s reverse stop point is 400 mm past the last place before it where a train is"
-                + " seen, the start of Block \"Road\"."), found.get(0).getMessage());
+                "Section \"Platform 1\"'s reverse stop point is 400 mm past the start of Block \"Road\","),
+                found.get(0).getMessage());
     }
 
     @Test
@@ -223,7 +222,8 @@ public class StopPointFixCheckTest {
 
     /**
      * How far is too far is a scale distance: 100 mm in HO, twice that in O
-     * (1:43.5), and about 55 mm in N (1:160).
+     * (1:43.5), but never less than 100 mm on the layout, so in N (1:160)
+     * too a stop point 76 mm (3 inches) past the last detector isn't reported.
      */
     @Test
     public void testNearEnoughDependsOnTheLayoutScale() {
@@ -237,14 +237,16 @@ public class StopPointFixCheckTest {
         assertEquals(200, StopPointFixCheck.nearEnoughMm(), 0.5);
         assertTrue(check(s, Section.FORWARD).isEmpty(), "150 mm is near enough in O");
         s.setStopPointMm(Section.FORWARD, 250);
-        assertTrue(check(s, Section.FORWARD).get(0).getMessage().endsWith(
-                "within 200 mm before the stop point would place it to a few mm."),
-                check(s, Section.FORWARD).get(0).getMessage());
+        assertEquals("Section \"Platform 1\"'s forward stop point is 250 mm past the start of Block \"Road\", the "
+                + "last place before it where a train is seen, so a train stopping there by distance may stop "
+                + "up to about 5 mm short of it or past it.", check(s, Section.FORWARD).get(0).getMessage());
 
         map.setLayoutScale(160f);
-        assertEquals(54.4, StopPointFixCheck.nearEnoughMm(), 0.1);
-        s.setStopPointMm(Section.FORWARD, 60);
-        assertEquals(1, check(s, Section.FORWARD).size(), "60 mm is too far in N");
+        assertEquals(100, StopPointFixCheck.nearEnoughMm(), 0.1, "100 mm at least: 54 mm in N would be");
+        s.setStopPointMm(Section.FORWARD, 76.2f);
+        assertTrue(check(s, Section.FORWARD).isEmpty(), "3 inches is near enough in N");
+        s.setStopPointMm(Section.FORWARD, 508);
+        assertEquals(1, check(s, Section.FORWARD).size(), "20 inches is too far in any scale");
     }
 
     @Test
