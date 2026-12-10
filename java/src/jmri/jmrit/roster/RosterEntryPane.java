@@ -17,6 +17,7 @@ import jmri.LocoAddress;
 import jmri.jmrit.DccLocoAddressSelector;
 import jmri.jmrit.decoderdefn.DecoderFile;
 import jmri.jmrit.decoderdefn.DecoderIndexFile;
+import jmri.jmrit.roster.swing.RosterGroupComboBox;
 import jmri.util.swing.JmriJOptionPane;
 
 /**
@@ -61,6 +62,8 @@ public class RosterEntryPane extends javax.swing.JPanel {
     JLabel decoderProgModes = new JLabel();
     JTextArea decoderComment = new JTextArea(3, 50);
     JScrollPane decoderCommentScroller = new JScrollPane(decoderComment, JScrollPane.VERTICAL_SCROLLBAR_ALWAYS, JScrollPane.HORIZONTAL_SCROLLBAR_ALWAYS);
+    RosterGroupComboBox rosterGroup = new RosterGroupComboBox();
+    JButton addToRosterGroupButton = new JButton(Bundle.getMessage("AddToRosterGroup"));
 
     Component pane;
     RosterEntry re;
@@ -375,6 +378,40 @@ public class RosterEntryPane extends javax.swing.JPanel {
         dateUpdated.setMinimumSize(minFieldDim);
         gbLayout.setConstraints(dateUpdated, cR);
         super.add(dateUpdated);
+
+        cL.gridy++;
+        JLabel rosterGroupLabel = new JLabel(Bundle.getMessage("RosterGroup") + ":");
+        rosterGroup.getAccessibleContext().setAccessibleName(Bundle.getMessage("RosterGroup"));
+        gbLayout.setConstraints(rosterGroupLabel, cL);
+        super.add(rosterGroupLabel);
+
+        JPanel rosterGroupPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
+        rosterGroupPanel.add(rosterGroup);
+        rosterGroupPanel.add(addToRosterGroupButton);
+        addToRosterGroupButton.setEnabled(false);
+        rosterGroup.addActionListener(e -> updateAddToRosterGroupButtonEnabled());
+        addToRosterGroupButton.addActionListener(e -> addToRosterGroup());
+        cR.gridy = cL.gridy;
+        gbLayout.setConstraints(rosterGroupPanel, cR);
+        super.add(rosterGroupPanel);
+        updateAddToRosterGroupButtonEnabled();
+    }
+
+    private void updateAddToRosterGroupButtonEnabled() {
+        String group = rosterGroup.getSelectedRosterGroup();
+        addToRosterGroupButton.setEnabled(group != null && re != null
+                && re.getAttribute(Roster.getRosterGroupProperty(group)) == null);
+    }
+
+    private void addToRosterGroup() {
+        String group = rosterGroup.getSelectedRosterGroup();
+        if (group == null || re == null) {
+            return;
+        }
+        re.putAttribute(Roster.getRosterGroupProperty(group), "yes");
+        Roster.getDefault().writeRoster();
+        re.updateFile();
+        updateAddToRosterGroupButtonEnabled();
     }
 
     double maxSet;

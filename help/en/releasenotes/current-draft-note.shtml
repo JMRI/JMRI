@@ -602,7 +602,9 @@
     <h3>DecoderPro</h3>
         <a id="DecoderPro" name="DecoderPro"></a>
         <ul>
-            <li></li>
+            <li>The Roster Entry panel within a decoder's panes
+                now lets you directly add the decoder to a Roster Group.
+                See the selector and button at the bottom of the pane.</li>
         </ul>
 
    <h3>Dispatcher</h3>
