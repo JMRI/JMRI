@@ -654,6 +654,24 @@ public final class JSON {
      * @since 5.11
      */
     public static final String SESSION_LOGOUT = "sessionLogout";
+    /**
+     * {@value #SESSION_CHANGE_PASSWORD}
+     *
+     * @since 5.19.2
+     */
+    public static final String SESSION_CHANGE_PASSWORD = "sessionChangePassword";
+    /**
+     * {@value #OLD_PASSWORD}, the current password of the user of a session
+     *
+     * @since 5.19.2
+     */
+    public static final String OLD_PASSWORD = "oldPassword"; // NOI18N
+    /**
+     * {@value #NEW_PASSWORD}, the password that replaces the old password
+     *
+     * @since 5.19.2
+     */
+    public static final String NEW_PASSWORD = "newPassword"; // NOI18N
 
 
     /*

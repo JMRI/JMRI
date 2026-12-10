@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.io.IOException;
+import javax.servlet.http.HttpServletResponse;
 import jmri.InstanceManager;
 import jmri.JmriException;
 import jmri.server.json.JSON;
@@ -60,6 +61,9 @@ public class JsonUtilSocketService extends JsonSocketService<JsonUtilHttpService
                 break;
             case JSON.SESSION_LOGOUT:
                 this.onSessionLogoutMessage(type, data, request);
+                break;
+            case JSON.SESSION_CHANGE_PASSWORD:
+                this.onSessionChangePasswordMessage(type, name, data, request);
                 break;
             case JSON.SYSTEM_CONNECTION:
             case JSON.SYSTEM_CONNECTIONS:
@@ -120,6 +124,27 @@ public class JsonUtilSocketService extends JsonSocketService<JsonUtilHttpService
             // JMRI developers assess the risk of logging the token further down the stack as low
             this.connection.sendMessage(this.service.doPost(type, data.path(JSON.USERNAME).asText(), data, request), request.id);
         }
+    }
+
+    /**
+     * Process an incoming message to change the password of the user of a
+     * session. Only a post changes the password. The service refuses the other
+     * methods, so that no other method sends a password.
+     *
+     * @param type    the message type
+     * @param name    the name of the object
+     * @param data    the JSON payload
+     * @param request the original request
+     * @throws IOException   if the message cannot be sent
+     * @throws JsonException if the request is not valid or not permitted
+     */
+    private void onSessionChangePasswordMessage(String type, String name, JsonNode data, JsonRequest request)
+            throws IOException, JsonException {
+        if (!request.method.equals(JSON.POST)) {
+            throw new JsonException(HttpServletResponse.SC_METHOD_NOT_ALLOWED,
+                    Bundle.getMessage(request.locale, "ErrorChangePasswordPostOnly"), request.id);
+        }
+        this.connection.sendMessage(this.service.doPost(type, name, data, request), request.id);
     }
 
     /**

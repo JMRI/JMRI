@@ -1161,6 +1161,16 @@
                 "Restart JMRI remotely", which only the administrator role
                 has by default. The JSON protocol
                 version is now 5.6.0.</li>
+            <li>JSON server: a client can now change the password of the user
+                of a session. A post on the new
+                <code>sessionChangePassword</code> type needs the token from
+                <code>sessionLogin</code>, the old password and the new
+                password. It needs the permission system and the permission
+                "Change user's own password". A JMRI that runs without a display can
+                now change the default password of the <code>admin</code> user,
+                which the connection requests above need. The passwords go over
+                the connection in clear text, as for
+                <code>sessionLogin</code>.</li>
             <li>JSON server: with client message validation turned on, valid
                 messages are no longer rejected, and <code>forceDelete</code>
                 now works for named beans such as sensors and turnouts.</li>
