@@ -3521,7 +3521,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
     /**
      * The first holding, by something other than Dispatcher, of the track of
-     * a Block in a Section.
+     * a Block in a Section, or of the other Block of a level crossing in it.
      *
      * @param s the Section
      * @return the holding, or null if none of its Blocks' track is held
@@ -3530,7 +3530,16 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
     @CheckForNull
     protected jmri.BlockHolders.Holding getOtherHolding(@Nonnull Section s) {
         jmri.BlockHolders holders = InstanceManager.getDefault(jmri.BlockHolders.class);
-        for (Block b : s.getBlockList()) {
+        // a level crossing's other Block, as Dispatcher's own crossing check takes it
+        List<Block> blocks = new ArrayList<>(s.getBlockList());
+        for (LevelXing lx : containedLevelXing(s)) {
+            for (LayoutBlock lb : new LayoutBlock[]{lx.getLayoutBlockAC(), lx.getLayoutBlockBD()}) {
+                if (lb != null && lb.getBlock() != null && !blocks.contains(lb.getBlock())) {
+                    blocks.add(lb.getBlock());
+                }
+            }
+        }
+        for (Block b : blocks) {
             jmri.BlockHolders.Holding h = holders.getHolding(b, this::keepsOff);
             if (h != null) {
                 return h;
