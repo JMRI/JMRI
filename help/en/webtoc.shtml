@@ -1537,7 +1537,14 @@
                       
                     <li>
                         <a href="html/tools/simulatedtrains/index.shtml">Simulated Trains </a>
-                        <ul></ul>
+                        <ul>
+                               
+                            <li>
+                                <a href="package/jmri/jmrit/simulation/swing/SimulatedFaultsPane.shtml">Simulated Layout Faults </a>
+                                <ul></ul>
+                            </li>
+                              
+                        </ul>
                     </li>
                       
                     <li>

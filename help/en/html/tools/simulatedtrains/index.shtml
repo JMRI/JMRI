@@ -201,6 +201,11 @@ layout.remove(train)
         misses a train for a moment, a sensor showing a train that isn't there, two sensors wired
         to each other's Blocks, a Block longer or shorter than JMRI has it, a train that stalls, or
         a train that parts.</li>
+
+        <li><span class="since">since 5.19.2</span>Seeing how your layout's automation copes with
+        those faults: <strong>Tools &rArr; Simulated Layout Faults</strong> sets them (see <a href=
+        "../../../package/jmri/jmrit/simulation/swing/SimulatedFaultsPane.shtml">Simulated Layout
+        Faults</a>).</li>
       </ul>
       <!--#include virtual="/help/en/parts/Footer.shtml" -->
     </div>
