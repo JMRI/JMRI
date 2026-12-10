@@ -878,6 +878,7 @@
     <h3>Permissions</h3>
         <a id="Permissions" name="Permissions"></a>
         <ul>
+            <li>Fixed a bug when user tries to change password without having permission.</li>
             <li>Fixed a bug when log in using web client with no username or password.</li>
             <li>Fixed a race that could stop the Permissions tab of the
                 Preferences window loading ("Provider PermissionPreferencesPanel
