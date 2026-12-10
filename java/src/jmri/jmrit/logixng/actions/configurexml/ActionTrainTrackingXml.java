@@ -41,7 +41,7 @@ public class ActionTrainTrackingXml extends jmri.managers.configurexml.AbstractN
 
         element.addContent(selectNamedBeanXml.store(p.getSelectNamedBean(), "namedBean"));
         element.addContent(selectEnumXml.store(p.getSelectEnum(), "operation"));
-        element.addContent(selectStringXml.store(p.getSelectTrainName(), "trainNameData"));
+        element.addContent(selectStringXml.store(p.getSelectTrainName(), "trainName"));
 
         return element;
     }
@@ -60,7 +60,7 @@ public class ActionTrainTrackingXml extends jmri.managers.configurexml.AbstractN
 
         selectNamedBeanXml.load(shared.getChild("namedBean"), h.getSelectNamedBean());
         selectEnumXml.load(shared.getChild("operation"), h.getSelectEnum());
-        selectStringXml.load(shared.getChild("trainNameData"), h.getSelectTrainName());
+        selectStringXml.load(shared.getChild("trainName"), h.getSelectTrainName());
 
         InstanceManager.getDefault(DigitalActionManager.class).registerAction(h);
         return true;

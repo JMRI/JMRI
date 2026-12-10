@@ -43,7 +43,7 @@
               <xs:element name="namedBean" type="LogixNG_SelectNamedBeanType" minOccurs="0" maxOccurs="1" />
               <xs:element name="is_isNot" type="LogixNG_Is_IsNot_Type" minOccurs="0" maxOccurs="1"/>
               <xs:element name="stateData" type="LogixNG_SelectEnumType" minOccurs="0" maxOccurs="1" />
-              <xs:element name="trainNameData" type="LogixNG_SelectStringType" minOccurs="0" maxOccurs="1" />
+              <xs:element name="trainName" type="LogixNG_SelectStringType" minOccurs="0" maxOccurs="1" />
 
               <xs:element name="MaleSocket" type="LogixNG_MaleSocket_Type" minOccurs="0" maxOccurs="1"/>
 

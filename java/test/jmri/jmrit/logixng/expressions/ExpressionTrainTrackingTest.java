@@ -81,6 +81,16 @@ public class ExpressionTrainTrackingTest extends AbstractDigitalExpressionTestBa
     }
 
     @Test
+    public void testTrainNameStoredAsTrainName() throws Exception {
+        conditionalNG.setEnabled(false);
+        expression.getSelectTrainName().setValue("60009 Mail");
+        org.jdom2.Element stored =
+                new jmri.jmrit.logixng.expressions.configurexml.ExpressionTrainTrackingXml().store(expression);
+        assertTrue(stored.getChild("trainName") != null, "the train's name is in a trainName element");
+        assertTrue(stored.getChild("trainNameData") == null);
+    }
+
+    @Test
     public void testGetChild() {
         assertEquals(0, expression.getChildCount());
         assertThrows(UnsupportedOperationException.class, () -> expression.getChild(0));

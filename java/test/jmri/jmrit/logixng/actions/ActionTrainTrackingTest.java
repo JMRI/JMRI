@@ -89,6 +89,15 @@ public class ActionTrainTrackingTest extends AbstractDigitalActionTestBase {
     }
 
     @Test
+    public void testTrainNameStoredAsTrainName() throws Exception {
+        action.getSelectTrainName().setValue("60009 Mail");
+        org.jdom2.Element stored =
+                new jmri.jmrit.logixng.actions.configurexml.ActionTrainTrackingXml().store(action);
+        assertTrue(stored.getChild("trainName") != null, "the train's name is in a trainName element");
+        assertTrue(stored.getChild("trainNameData") == null);
+    }
+
+    @Test
     public void testAction() throws JmriException {
         TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
         TrainRecord r = java.util.Objects.requireNonNull(manager.getByName("60009 Mail"));

@@ -44,7 +44,7 @@ public class ExpressionTrainTrackingXml extends jmri.managers.configurexml.Abstr
         element.addContent(selectNamedBeanXml.store(p.getSelectNamedBean(), "namedBean"));
         element.addContent(new Element("is_isNot").addContent(p.get_Is_IsNot().name()));
         element.addContent(selectEnumXml.store(p.getSelectEnum(), "stateData"));
-        element.addContent(selectStringXml.store(p.getSelectTrainName(), "trainNameData"));
+        element.addContent(selectStringXml.store(p.getSelectTrainName(), "trainName"));
 
         return element;
     }
@@ -69,7 +69,7 @@ public class ExpressionTrainTrackingXml extends jmri.managers.configurexml.Abstr
         }
 
         selectEnumXml.load(shared.getChild("stateData"), h.getSelectEnum());
-        selectStringXml.load(shared.getChild("trainNameData"), h.getSelectTrainName());
+        selectStringXml.load(shared.getChild("trainName"), h.getSelectTrainName());
 
         InstanceManager.getDefault(DigitalExpressionManager.class).registerExpression(h);
         return true;

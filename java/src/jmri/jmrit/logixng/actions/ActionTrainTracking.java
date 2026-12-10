@@ -25,11 +25,16 @@ import jmri.jmrit.trainrecord.TrainCorrections;
 import jmri.util.ThreadingUtil;
 
 /**
- * This action corrects train tracking for a Block: the train named is in
- * it; the trains recorded in it are confirmed there; it is empty; its
- * detector isn't to be trusted, or is again. It changes only train
- * tracking's records, nothing on the layout, and nothing in Dispatcher or
- * Warrants.
+ * This action corrects what train tracking knows of a Block:
+ * <ul>
+ *   <li>The train named is here</li>
+ *   <li>Confirm the trains recorded here</li>
+ *   <li>No train is here</li>
+ *   <li>Don't trust the Block's detector</li>
+ *   <li>Trust the Block's detector again</li>
+ * </ul>
+ * It changes only train tracking's records, nothing on the layout, and
+ * nothing in Dispatcher or Warrants.
  *
  * @author Keith Bruce Copyright (C) 2026
  * @since 5.19.2
