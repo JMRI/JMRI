@@ -291,7 +291,7 @@ jobs:
   upload:
     name: Start jmri.org upload
     needs: [linux-windows, macos-sign]
-    if: needs.linux-windows.outputs.pr == ''
+    if: github.repository == 'JMRI/JMRI' && needs.linux-windows.outputs.pr == ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -304,6 +304,8 @@ jobs:
       RUN_ID: ${{ github.run_id }}
     steps:
     - name: Dispatch the upload
+      # a failed dispatch must not fail a good build: Nightly Installers finds builds that were not uploaded
+      continue-on-error: true
       run: gh workflow run installers-upload.yml -R "$REPO" --ref "$DISPATCH_REF" -f run-id="$RUN_ID" -f branch="$BRANCH"
 
   # release branches only: leaves a draft release for a maintainer to check and publish

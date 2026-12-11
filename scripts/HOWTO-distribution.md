@@ -432,7 +432,7 @@ If you're developing any additional (post-5.19.1) changes that you want in the J
 
 (Jenkins still works too, as below, until the Jenkins installer jobs are turned off)
 
-Each merge to master starts a master build ([Master Installers](https://github.com/JMRI/JMRI/actions/workflows/installers-merge.yml)), and the build uploads to jmri.org when it finishes. A cap of 20 builds a day keeps notarizations under Apple's limit. Once a night at 07:17 UTC, [Nightly Installers](https://github.com/JMRI/JMRI/actions/workflows/installers-schedule.yml) builds the master tip if it has no build yet. It stops retrying a commit after two failed builds.
+Each merge to master starts a master build ([Master Installers](https://github.com/JMRI/JMRI/actions/workflows/installers-merge.yml)), and the build uploads to jmri.org when it finishes. A cap of 20 builds a day keeps notarizations under Apple's limit. Once a night at 07:17 UTC, [Nightly Installers](https://github.com/JMRI/JMRI/actions/workflows/installers-schedule.yml) builds the master tip if it has no build yet. It stops retrying a commit after two failed builds. It also uploads any build whose upload failed.
 
 `pre-release-X` branches are not built automatically. To build one, or a commit that was given up on, use "Run workflow" on the [Installers page](https://github.com/JMRI/JMRI/actions/workflows/installers.yml).
 

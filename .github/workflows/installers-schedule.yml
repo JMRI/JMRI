@@ -1,7 +1,8 @@
 name: Nightly Installers
 
 # Master Installers builds master on each push. Once a night, this builds the master tip if it has
-# no build yet: a push that went over the daily cap, or a push event that GitHub missed.
+# no build yet: a push that went over the daily cap, or a push event that GitHub missed. It also
+# starts Upload Installers to find any build that was not uploaded.
 # Pre-release branches are built by hand.
 
 on:
@@ -28,6 +29,9 @@ jobs:
       DAILY_CAP: 20
       MAX_FAILURES: 2
     steps:
+    # each build starts its own upload; this catches a build whose upload failed or was never started
+    - name: Upload any builds not yet uploaded
+      run: gh workflow run installers-upload.yml -R "$REPO" --ref "$GITHUB_REF_NAME"
     - name: Dispatch a build of master
       run: |
         since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)

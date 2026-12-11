@@ -4,7 +4,7 @@ name: Master Installers
 # minutes. Build Installers then starts the jmri.org upload itself.
 #
 # Build Installers signs one build of a branch at a time. When more PRs merge during a build, only
-# the newest one waits and the older waiting ones are cancelled, so a fast run of merges ends with a
+# the newest one waits and the older waiting ones are canceled, so a fast run of merges ends with a
 # build of the last merge. Nightly Installers builds the master tip if a push was missed or the
 # daily cap below stopped it.
 
@@ -35,7 +35,7 @@ jobs:
     - name: Dispatch a build of the new master
       run: |
         since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
-        # a cancelled build sent no notarization, so it doesn't count
+        # a canceled build sent no notarization, so it doesn't count
         used=$(gh run list -R "$REPO" --workflow installers.yml --created ">=$since" --limit 100 \
           --json conclusion --jq '[.[] | select(.conclusion != "cancelled")] | length')
         if [ "$used" -ge "$DAILY_CAP" ]; then
