@@ -1,8 +1,13 @@
-name: Scheduled Installers
+name: Nightly Installers
+
+# Master Installers builds master on each push. Once a night, this builds the master tip if it has
+# no build yet: a push that went over the daily cap, or a push event that GitHub missed. It also
+# starts Upload Installers to find any build that was not uploaded.
+# Pre-release branches are built by hand.
 
 on:
   schedule:
-    - cron: '17 1,7,13,19 * * *'
+    - cron: '17 7 * * *'
   workflow_dispatch:
 
 permissions:
@@ -10,7 +15,7 @@ permissions:
 
 jobs:
   dispatch:
-    name: Start installer builds
+    name: Start master installer build
     # forks can still run it by hand for testing
     if: github.repository == 'JMRI/JMRI' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -24,7 +29,10 @@ jobs:
       DAILY_CAP: 20
       MAX_FAILURES: 2
     steps:
-    - name: Dispatch builds for changed branches
+    # each build starts its own upload; this catches a build whose upload failed or was never started
+    - name: Upload any builds not yet uploaded
+      run: gh workflow run installers-upload.yml -R "$REPO" --ref "$GITHUB_REF_NAME"
+    - name: Dispatch a build of master
       run: |
         since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
         used=$(gh run list -R "$REPO" --workflow installers.yml --created ">=$since" --limit 100 \
@@ -39,31 +47,19 @@ jobs:
         failed=$(gh run list -R "$REPO" --workflow installers.yml --limit 200 \
           --json displayTitle,conclusion \
           --jq '.[] | select(.conclusion == "failure") | .displayTitle')
-        # master first, then pre-release branches
-        url="https://github.com/$REPO"
-        tags=$(git ls-remote --tags "$url" 'v*' | awk '{print $2}')
-        { git ls-remote --heads "$url" master; git ls-remote --heads "$url" 'pre-release-*'; } \
-          | while read -r sha ref; do
-          branch=${ref#refs/heads/}
-          # pre-release-X is done once vX is tagged, and old ones can't build anyway
-          if [[ "$branch" == pre-release-* ]] && grep -qxF "refs/tags/v${branch#pre-release-}" <<< "$tags"; then
-            echo "$branch: v${branch#pre-release-} is already released, skipping"
-            continue
-          fi
-          if grep -qF "Installers for $branch at $sha" <<< "$titles"; then
-            echo "$branch: $sha already built"
-            continue
-          fi
-          failures=$(grep -cF "Installers for $branch at $sha" <<< "$failed" || true)
-          if [ "$failures" -ge "$MAX_FAILURES" ]; then
-            echo "$branch: $sha failed $failures times, not retrying"
-            continue
-          fi
-          if [ "$budget" -le 0 ]; then
-            echo "::warning::Daily cap of $DAILY_CAP installer builds reached, skipping $branch"
-            continue
-          fi
-          echo "$branch: building $sha"
-          gh workflow run installers.yml -R "$REPO" --ref "$GITHUB_REF_NAME" -f ref="$branch" -f commit="$sha"
-          budget=$((budget - 1))
-        done
+        sha=$(git ls-remote --heads "https://github.com/$REPO" master | cut -f1)
+        if grep -qF "Installers for master at $sha" <<< "$titles"; then
+          echo "master: $sha already built"
+          exit 0
+        fi
+        failures=$(grep -cF "Installers for master at $sha" <<< "$failed" || true)
+        if [ "$failures" -ge "$MAX_FAILURES" ]; then
+          echo "master: $sha failed $failures times, not retrying"
+          exit 0
+        fi
+        if [ "$budget" -le 0 ]; then
+          echo "::warning::Daily cap of $DAILY_CAP installer builds reached, skipping master"
+          exit 0
+        fi
+        echo "master: building $sha"
+        gh workflow run installers.yml -R "$REPO" --ref "$GITHUB_REF_NAME" -f ref=master -f commit="$sha"
