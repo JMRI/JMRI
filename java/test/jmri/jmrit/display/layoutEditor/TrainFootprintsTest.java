@@ -188,6 +188,43 @@ public class TrainFootprintsTest {
     }
 
     @Test
+    public void testFrontIsOnTheLegTheTurnoutIsSetFor() {
+        // a turnout in Block TA, its throat A joined to Block TB: a train in TA with TB behind has its front at the end
+        // of the leg the turnout is set for
+        jmri.util.JUnitUtil.initInternalTurnoutManager();
+        jmri.Turnout it = InstanceManager.turnoutManagerInstance().provideTurnout("IT1");
+        LayoutRHTurnout t = new LayoutRHTurnout("TO1", le);
+        LayoutRHTurnoutView v = new LayoutRHTurnoutView(t, new Point2D.Double(200.0, 100.0), 0.0, 1.0, 1.0, le);
+        le.addLayoutTrack(t, v);
+        t.setTurnout("IT1");
+        PositionablePoint p = new PositionablePoint("A9", PositionablePoint.PointType.ANCHOR, le);
+        le.addLayoutTrack(p, new PositionablePointView(p, new Point2D.Double(50.0, 100.0), le));
+        TrackSegment ts = new TrackSegment("T9", p, HitPointType.POS_POINT, t, HitPointType.TURNOUT_A, true, le);
+        le.addLayoutTrack(ts, new TrackSegmentView(ts, le));
+        t.setConnectA(ts, HitPointType.TRACK);
+        LayoutBlockManager lbm = InstanceManager.getDefault(LayoutBlockManager.class);
+        LayoutBlock ta = java.util.Objects.requireNonNull(lbm.createNewLayoutBlock("ILB21", "TA"));
+        ta.initializeLayoutBlock();
+        LayoutBlock tb = java.util.Objects.requireNonNull(lbm.createNewLayoutBlock("ILB22", "TB"));
+        tb.initializeLayoutBlock();
+        t.setLayoutBlockByName("TA");
+        ts.setLayoutBlock(tb);
+        Block a = ta.getBlock();
+        Block b = tb.getBlock();
+
+        it.setCommandedState(jmri.Turnout.THROWN);
+        TrainFootprints.Front front = ThreadingUtil.runOnGUIwithReturn(
+                () -> new TrainFootprints.Track(le).front(List.of(a, b), b));
+        assertNotNull(front);
+        assertEquals(v.getCoordsC(), front.at, "thrown: at the end of the diverging leg");
+
+        it.setCommandedState(jmri.Turnout.CLOSED);
+        front = ThreadingUtil.runOnGUIwithReturn(() -> new TrainFootprints.Track(le).front(List.of(a, b), b));
+        assertNotNull(front);
+        assertEquals(v.getCoordsB(), front.at, "closed: at the end of the continuing leg");
+    }
+
+    @Test
     public void testCrossoverLegsAreInTheirOwnBlocks() {
         LayoutTurnout t = new LayoutRHXOver("TO1", le);
         LayoutTurnoutView v = new LayoutRHXOverView((LayoutRHXOver) t, new Point2D.Double(200.0, 100.0), 0.0, 1.0, 1.0, le);

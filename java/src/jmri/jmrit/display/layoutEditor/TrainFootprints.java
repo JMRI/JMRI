@@ -257,7 +257,8 @@ class TrainFootprints {
 
     /**
      * A piece of track in one Block. A hidden piece is not drawn on, but
-     * still joins the Blocks at its ends.
+     * still joins the Blocks at its ends. A leg of a turnout that is set the
+     * other way is drawn, but a train's front is not put on it.
      */
     static final class Leg {
 
@@ -266,13 +267,20 @@ class TrainFootprints {
         final Point2D end1;
         final Point2D end2;
         final boolean hidden;
+        final boolean set;
 
-        Leg(Shape shape, Block block, Point2D end1, Point2D end2, boolean hidden) {
+        Leg(Shape shape, Block block, Point2D end1, Point2D end2, boolean hidden, boolean set) {
             this.shape = shape;
             this.block = block;
             this.end1 = end1;
             this.end2 = end2;
             this.hidden = hidden;
+            this.set = set;
+        }
+
+        /** True if a train's front may be put on this leg. */
+        boolean frontMayBeHere() {
+            return !hidden && set;
         }
     }
 
@@ -308,36 +316,42 @@ class TrainFootprints {
                     TrackSegmentView ts = (TrackSegmentView) v;
                     add(ts.getCentreLine(), ts.getLayoutBlock(),
                             editor.getCoords(ts.getConnect1(), ts.getType1()),
-                            editor.getCoords(ts.getConnect2(), ts.getType2()), ts.isHidden());
+                            editor.getCoords(ts.getConnect2(), ts.getType2()), ts.isHidden(), true);
                 } else if (v instanceof LayoutTurnoutView) {
                     LayoutTurnoutView t = (LayoutTurnoutView) v;
                     Point2D c = t.getCoordsCenter();
-                    leg(c, t.getCoordsA(), t.getLayoutBlock(), t.isHidden());
-                    leg(c, t.getCoordsB(), t.getLayoutBlockB(), t.isHidden());
-                    leg(c, t.getCoordsC(), t.getLayoutBlockC(), t.isHidden());
+                    // of a plain turnout set one way or the other, only the leg it is set for leads on from A
+                    int state = t.getState();
+                    boolean known = t.isTurnoutTypeTurnout()
+                            && (state == jmri.Turnout.CLOSED || state == jmri.Turnout.THROWN);
+                    boolean continuing = state == t.getContinuingSense();
+                    leg(c, t.getCoordsA(), t.getLayoutBlock(), t.isHidden(), true);
+                    leg(c, t.getCoordsB(), t.getLayoutBlockB(), t.isHidden(), !known || continuing);
+                    leg(c, t.getCoordsC(), t.getLayoutBlockC(), t.isHidden(), !known || !continuing);
                     if (t.hasEnteringDoubleTrack() || t.isTurnoutTypeSlip()) {
-                        leg(c, t.getCoordsD(), t.getLayoutBlockD(), t.isHidden());
+                        leg(c, t.getCoordsD(), t.getLayoutBlockD(), t.isHidden(), true);
                     }
                 } else if (v instanceof LevelXingView) {
                     LevelXingView x = (LevelXingView) v;
                     add(new Line2D.Double(x.getCoordsA(), x.getCoordsC()), x.getLayoutBlockAC(),
-                            x.getCoordsA(), x.getCoordsC(), x.isHidden());
+                            x.getCoordsA(), x.getCoordsC(), x.isHidden(), true);
                     add(new Line2D.Double(x.getCoordsB(), x.getCoordsD()), x.getLayoutBlockBD(),
-                            x.getCoordsB(), x.getCoordsD(), x.isHidden());
+                            x.getCoordsB(), x.getCoordsD(), x.isHidden(), true);
                 }
             }
         }
 
-        private void leg(Point2D from, Point2D to, LayoutBlock lb, boolean hidden) {
-            add(new Line2D.Double(from, to), lb, from, to, hidden);
+        private void leg(Point2D from, Point2D to, LayoutBlock lb, boolean hidden, boolean set) {
+            add(new Line2D.Double(from, to), lb, from, to, hidden, set);
         }
 
-        private void add(Shape shape, @CheckForNull LayoutBlock lb, Point2D end1, Point2D end2, boolean hidden) {
+        private void add(Shape shape, @CheckForNull LayoutBlock lb, Point2D end1, Point2D end2, boolean hidden,
+                boolean set) {
             Block block = lb == null ? null : lb.getBlock();
             if (block == null) {
                 return;
             }
-            legs.add(new Leg(shape, block, end1, end2, hidden));
+            legs.add(new Leg(shape, block, end1, end2, hidden, set));
             blocksAt.computeIfAbsent(key(end1), k -> new HashSet<>()).add(block);
             blocksAt.computeIfAbsent(key(end2), k -> new HashSet<>()).add(block);
         }
@@ -376,7 +390,8 @@ class TrainFootprints {
          * Block it is not in, the farthest such place from the Block behind;
          * or, at the end of the track, the farthest end of the front Block's
          * drawn track. Hidden track joins Blocks but is not drawn, so the
-         * front is never put on it.
+         * front is never put on it; nor on a leg of a turnout set the other
+         * way.
          *
          * @param blocks the train's Blocks, front first
          * @param behind the Block behind the front Block, or null if not
@@ -394,7 +409,7 @@ class TrainFootprints {
             for (Leg leg : legs) {
                 if (leg.block == first) {
                     for (Point2D p : new Point2D[]{leg.end1, leg.end2}) {
-                        if (!leg.hidden) {
+                        if (leg.frontMayBeHere()) {
                             ends.add(p);
                         }
                         if (from == null && blocksAt(p).contains(behind)) {
@@ -431,7 +446,7 @@ class TrainFootprints {
         // the way the track runs at the end of the front Block's piece that ends there
         private Front facing(Block first, Point2D at) {
             for (Leg leg : legs) {
-                if (leg.block != first || leg.hidden) {
+                if (leg.block != first || !leg.frontMayBeHere()) {
                     continue;
                 }
                 boolean atEnd1 = key(leg.end1) == key(at);
