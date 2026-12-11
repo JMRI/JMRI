@@ -374,8 +374,10 @@ public interface TrainRecord extends PropertyChangeProvider {
      *                   the train
      * @param rule       {@link Reason.Rule#PLACED},
      *                   {@link Reason.Rule#PLACED_BY_VALUE},
-     *                   {@link Reason.Rule#PLACED_BY_DISPATCHER} or
-     *                   {@link Reason.Rule#PLACED_BY_OPERATOR}
+     *                   {@link Reason.Rule#PLACED_BY_DISPATCHER},
+     *                   {@link Reason.Rule#PLACED_BY_OPERATOR} or
+     *                   {@link Reason.Rule#RESTORED}, which leaves it
+     *                   {@link Confidence#ESTIMATED}
      * @throws IllegalArgumentException if the list is empty or holds a
      *                                  Block twice
      * @throws IllegalStateException    if the record has been disposed
@@ -824,6 +826,13 @@ public interface TrainRecord extends PropertyChangeProvider {
             PLACED_BY_DISPATCHER,
             /** Placed by the operator: "train is here". */
             PLACED_BY_OPERATOR,
+            /**
+             * Placed where it was at the end of the last session, not yet
+             * confirmed: its confidence is {@link Confidence#ESTIMATED}.
+             *
+             * @since 5.19.2
+             */
+            RESTORED,
             /** No longer placed anywhere. */
             UNPLACED,
             /** Entered a Block next to one of its ends: its sensor went occupied. */

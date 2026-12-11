@@ -393,6 +393,10 @@
                                 <a href="package/jmri/jmrit/roster/swing/ServiceDue.shtml">Locos Due for Service </a>
                                 <ul></ul>
                             </li>
+                            <li>
+                                <a href="package/jmri/jmrit/roster/swing/StoppingCheck.shtml">Check Starting and Stopping Settings </a>
+                                <ul></ul>
+                            </li>
                                
                             <li>
                                 <a href="package/jmri/jmrit/dualdecoder/DualDecoderSelectFrame.shtml">Multi-Decoder Control </a>
@@ -1533,7 +1537,14 @@
                       
                     <li>
                         <a href="html/tools/simulatedtrains/index.shtml">Simulated Trains </a>
-                        <ul></ul>
+                        <ul>
+                               
+                            <li>
+                                <a href="package/jmri/jmrit/simulation/swing/SimulatedFaultsPane.shtml">Simulated Layout Faults </a>
+                                <ul></ul>
+                            </li>
+                              
+                        </ul>
                     </li>
                       
                     <li>

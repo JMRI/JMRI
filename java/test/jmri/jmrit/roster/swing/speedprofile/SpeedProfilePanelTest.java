@@ -153,6 +153,45 @@ public class SpeedProfilePanelTest {
         assertFalse(panel.viewRepeatsButton.isEnabled());
     }
 
+    @Test
+    public void testBrakingSpeeds() {
+        assertEquals(List.of(0.4f, 0.7f), SpeedProfilePanel.parseBrakingSpeeds("40, 70"));
+        assertEquals(List.of(0.5f), SpeedProfilePanel.parseBrakingSpeeds(" 50% "));
+        assertTrue(SpeedProfilePanel.parseBrakingSpeeds("").isEmpty());
+        assertTrue(SpeedProfilePanel.parseBrakingSpeeds("40, fast").isEmpty());
+        assertTrue(SpeedProfilePanel.parseBrakingSpeeds("0").isEmpty());
+        assertTrue(SpeedProfilePanel.parseBrakingSpeeds("120").isEmpty());
+    }
+
+    @Test
+    public void testBrakingKeptInTheProfile() {
+        jmri.jmrit.roster.RosterSpeedProfile sp = new jmri.jmrit.roster.RosterSpeedProfile(new RosterEntry());
+        sp.setOverRunTimeReverse(100.0f);
+        List<jmri.jmrit.roster.BrakingFit.Run> runs = new ArrayList<>();
+        // runs at two speeds, so the delay is found too
+        runs.add(new jmri.jmrit.roster.BrakingFit.Run(200.0f, 300.0f, 1.8f));
+        runs.add(new jmri.jmrit.roster.BrakingFit.Run(300.0f, 300.0f, 1.1f));
+        jmri.jmrit.roster.BrakingFit fit = jmri.jmrit.roster.BrakingFit.fit(runs, 0.0f);
+        assertNotNull(fit);
+        assertTrue(fit.delayFitted);
+        SpeedProfilePanel.keepBraking(sp, fit, null);
+        assertEquals(fit.decelerationMms2, sp.getBrakingDeceleration(true), 0.0001f);
+        assertEquals(fit.delaySec * 1000.0f, sp.getOverRunTimeForward(), 0.01f, "delay kept as the overrun time");
+        assertEquals(0.0f, sp.getBrakingDeceleration(false), 0.0001f, "reverse not measured");
+        assertEquals(100.0f, sp.getOverRunTimeReverse(), 0.0001f, "left as it was");
+        String text = SpeedProfilePanel.brakingResult(fit, null, 1);
+        assertTrue(text.contains(Bundle.getMessage("BrakingStoppedShort", 1)), text);
+    }
+
+    @Test
+    public void testParseStartDelaySeconds() {
+        assertEquals(0.0f, SpeedProfilePanel.parseSeconds(""), 0.0001f, "empty is none");
+        assertEquals(2.5f, SpeedProfilePanel.parseSeconds(java.text.NumberFormat.getNumberInstance().format(2.5)),
+                0.0001f);
+        assertEquals(-1.0f, SpeedProfilePanel.parseSeconds("soon"), 0.0001f);
+        assertEquals(-1.0f, SpeedProfilePanel.parseSeconds("-2"), 0.0001f);
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

@@ -35,6 +35,12 @@
         <li>Tams Simulator connection</li>
       </ol>
 
+      <p>On a Tams Simulator connection, <a href="../../tools/simulatedtrains/index.shtml">Simulated
+      Trains</a> obey JMRI's Tams throttles. The simulated command station has no S88 detectors of its
+      own, so the trains set the layout's sensors as on any simulator connection. To leave the
+      Simulator out of simulated trains, set <strong>Simulated trains</strong> in the Additional
+      Connection Settings to <strong>leave this connection out</strong>.</p>
+
       <p>Support for Tams MC was first available in <a href=
       "https://www.jmri.org/releasenotes/jmri2.99.7.shtml">JMRI 2.99.7</a>.</p>
 

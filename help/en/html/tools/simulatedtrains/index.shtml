@@ -44,6 +44,12 @@
         goes active when the first part of a train that detectors see enters it, and inactive when
         the last of every train has left it.</li>
 
+        <li><span class="since">since 5.19.2</span>A sensor at one point of a Block, such as a
+        stopping sensor, is set active while any part of a train is over that point, once its
+        place is given in the <a href=
+        "../../../package/jmri/jmrit/beantable/SensorAddEdit.shtml#trackposition">Sensor's Position
+        on the Track</a>.</li>
+
         <li>On some systems' simulator connections, such as CAN Simulation and the DCC-EX Simulator,
         they also obey that connection's throttles and set its sensors, reported as that system's
         command station or detectors report them. Each system's help page says whether its
@@ -201,6 +207,11 @@ layout.remove(train)
         misses a train for a moment, a sensor showing a train that isn't there, two sensors wired
         to each other's Blocks, a Block longer or shorter than JMRI has it, a train that stalls, or
         a train that parts.</li>
+
+        <li><span class="since">since 5.19.2</span>Seeing how your layout's automation copes with
+        those faults: <strong>Tools &rArr; Simulated Layout Faults</strong> sets them (see <a href=
+        "../../../package/jmri/jmrit/simulation/swing/SimulatedFaultsPane.shtml">Simulated Layout
+        Faults</a>).</li>
       </ul>
       <!--#include virtual="/help/en/parts/Footer.shtml" -->
     </div>

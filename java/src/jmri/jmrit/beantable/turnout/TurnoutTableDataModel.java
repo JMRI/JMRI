@@ -11,6 +11,7 @@ import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.util.StringJoiner;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
@@ -51,6 +52,11 @@ public class TurnoutTableDataModel extends BeanTableDataModel<Turnout>{
     public static final int DIVERGCOL = STRAIGHTCOL + 1;
     public static final int FORGETCOL = DIVERGCOL + 1;
     public static final int QUERYCOL = FORGETCOL + 1;
+    /**
+     * Column of what holds each Turnout's lock.
+     * @since 5.19.2
+     */
+    public static final int LOCKEDBYCOL = QUERYCOL + 1;
 
     private boolean _graphicState;
     private TurnoutManager turnoutManager;
@@ -118,7 +124,7 @@ public class TurnoutTableDataModel extends BeanTableDataModel<Turnout>{
      */
     @Override
     public int getColumnCount() {
-        return QUERYCOL + getPropertyColumnCount() + 1;
+        return LOCKEDBYCOL + getPropertyColumnCount() + 1;
     }
 
     /**
@@ -131,6 +137,8 @@ public class TurnoutTableDataModel extends BeanTableDataModel<Turnout>{
                 return Bundle.getMessage("Inverted");
             case LOCKCOL:
                 return Bundle.getMessage("Locked");
+            case LOCKEDBYCOL:
+                return Bundle.getMessage("LockedBy");
             case KNOWNCOL:
                 return Bundle.getMessage("Feedback");
             case MODECOL:
@@ -178,6 +186,8 @@ public class TurnoutTableDataModel extends BeanTableDataModel<Turnout>{
                 return Bundle.getMessage("FeedbackTip");
             case MODECOL:
                 return Bundle.getMessage("FeedbackModeTip");
+            case LOCKEDBYCOL:
+                return Bundle.getMessage("LockedByTip");
             default:
                 return super.getHeaderTooltip(col);
         }
@@ -192,6 +202,8 @@ public class TurnoutTableDataModel extends BeanTableDataModel<Turnout>{
             case INVERTCOL:
             case LOCKCOL:
                 return Boolean.class;
+            case LOCKEDBYCOL:
+                return String.class;
             case KNOWNCOL:
                 return String.class;
             case MODECOL:
@@ -224,6 +236,8 @@ public class TurnoutTableDataModel extends BeanTableDataModel<Turnout>{
             case INVERTCOL:
             case LOCKCOL:
                 return new JTextField(6).getPreferredSize().width;
+            case LOCKEDBYCOL:
+                return new JTextField(20).getPreferredSize().width;
             case LOCKOPRCOL:
             case LOCKDECCOL:
             case KNOWNCOL:
@@ -265,6 +279,8 @@ public class TurnoutTableDataModel extends BeanTableDataModel<Turnout>{
             case LOCKCOL:
                 // JMRI locks a turnout against its own commands on every system
                 return true;
+            case LOCKEDBYCOL:
+                return false;
             case OPSEDITCOL:
                 return t.getTurnoutOperation() != null;
             case KNOWNCOL:
@@ -307,6 +323,8 @@ public class TurnoutTableDataModel extends BeanTableDataModel<Turnout>{
             return t.getInverted();
         } else if (col == LOCKCOL) {
             return t.isLocked();
+        } else if (col == LOCKEDBYCOL) {
+            return describeLockHolders(t);
         } else if (col == KNOWNCOL) {
             return t.describeState(t.getKnownState());
         } else if (col == MODECOL) {
@@ -410,13 +428,15 @@ public class TurnoutTableDataModel extends BeanTableDataModel<Turnout>{
             }
         } else if (col == LOCKCOL) {
             boolean lock = (Boolean) value;
-            t.setLocked(Turnout.CABLOCKOUT | Turnout.PUSHBUTTONLOCKOUT, lock);
+            t.setLocked(Turnout.TABLE_LOCK_HOLDER, Turnout.CABLOCKOUT | Turnout.PUSHBUTTONLOCKOUT, lock);
             if (lock && !t.isLocked()) {
                 // JMRI locks a turnout in the position it is commanded to or
                 // known to be in, so one in neither can't be locked yet
                 JmriJOptionPane.showMessageDialog(null,
                         Bundle.getMessage("TurnoutLockNoPosition", t.getDisplayName()),
                         Bundle.getMessage("WarningTitle"), JmriJOptionPane.WARNING_MESSAGE);
+            } else if (!lock && t.isLocked()) {
+                offerToReleaseOtherLocks(t);
             }
         } else if (col == MODECOL) {
             @SuppressWarnings("unchecked")
@@ -623,6 +643,8 @@ public class TurnoutTableDataModel extends BeanTableDataModel<Turnout>{
         columnModel.setColumnVisible(column, false);
         column = columnModel.getColumnByModelIndex(QUERYCOL);
         columnModel.setColumnVisible(column, false);
+        column = columnModel.getColumnByModelIndex(LOCKEDBYCOL);
+        columnModel.setColumnVisible(column, false);
 
 
         // and then set user prefs
@@ -640,11 +662,54 @@ public class TurnoutTableDataModel extends BeanTableDataModel<Turnout>{
 
     }
 
+    /**
+     * Offer to release the locks other holders have on a Turnout whose lock
+     * this table has just released, so that a lock the feature holding it
+     * hasn't released (a LogixNG that never unlocks, for example) can be
+     * cleared by hand.
+     *
+     * @param t the Turnout, still locked by other holders
+     */
+    private void offerToReleaseOtherLocks(@Nonnull Turnout t) {
+        String holders = describeLockHolders(t);
+        if (holders.isEmpty()) {
+            holders = Bundle.getMessage("LockHolderLockout");
+        }
+        int answer = JmriJOptionPane.showConfirmDialog(null,
+                Bundle.getMessage("TurnoutUnlockOthers", t.getDisplayName(), holders),
+                Bundle.getMessage("TurnoutUnlockOthersTitle"),
+                JmriJOptionPane.YES_NO_OPTION, JmriJOptionPane.WARNING_MESSAGE);
+        if (answer == JmriJOptionPane.YES_OPTION) {
+            t.unlockAll();
+        }
+    }
+
+    /**
+     * Name what holds a Turnout's lock: each holder in the order it locked
+     * the Turnout, a Route or other bean by its type and name.
+     *
+     * @param t the Turnout
+     * @return the holders, separated by commas; empty if it isn't locked
+     */
+    static String describeLockHolders(Turnout t) {
+        StringJoiner holders = new StringJoiner(", ");
+        for (Object holder : t.getLockHolders()) {
+            if (holder instanceof NamedBean) {
+                NamedBean bean = (NamedBean) holder;
+                holders.add(bean.getBeanType() + " " + bean.getDisplayName());
+            } else {
+                holders.add(holder.toString());
+            }
+        }
+        return holders.toString();
+    }
+
     // update table if turnout lock or feedback changes
     @Override
     protected boolean matchPropertyName(java.beans.PropertyChangeEvent e) {
         switch (e.getPropertyName()) {
             case Turnout.PROPERTY_LOCKED:
+            case Turnout.PROPERTY_LOCK_HOLDERS:
             case Turnout.PROPERTY_INVERTED:
             case Turnout.PROPERTY_FEEDBACK_MODE: // feedback type setting change, NOT Turnout feedback status
             case Turnout.PROPERTY_TURNOUT_DIVERGING_SPEED:
@@ -723,6 +788,9 @@ public class TurnoutTableDataModel extends BeanTableDataModel<Turnout>{
                     break;
                 case QUERYCOL:
                     column.setIdentifier("QueryState");
+                    break;
+                case LOCKEDBYCOL:
+                    column.setIdentifier("LockedBy");
                     break;
                 case SENSOR1COL:
                     column.setIdentifier("Sensor1");

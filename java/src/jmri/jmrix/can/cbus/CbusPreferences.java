@@ -110,6 +110,49 @@ public class CbusPreferences extends PreferencesBean {
     }
     
     /**
+     * The name a connection's cab signal preference is stored under.
+     *
+     * @param connectionPrefix the connection's system prefix
+     * @return the name
+     */
+    static String cabSignalAspectFromSpeedKey(String connectionPrefix) {
+        return "cabSignalAspectFromSpeed." + connectionPrefix;
+    }
+
+    /**
+     * Get if a connection's cab signals send an aspect for any signal system,
+     * taken from the speed of the aspect when its name is not one the cab
+     * signal knows. Off unless switched on for the connection.
+     *
+     * @param connectionPrefix the connection's system prefix
+     * @return true if switched on for the connection
+     * @since 5.19.2
+     */
+    public boolean getCabSignalAspectFromSpeed(String connectionPrefix) {
+        return ProfileUtils.getPreferences(this.getProfile(), this.getClass(), true)
+            .getBoolean(cabSignalAspectFromSpeedKey(connectionPrefix), false);
+    }
+
+    /**
+     * Set if a connection's cab signals send an aspect for any signal system,
+     * taken from the speed of the aspect when its name is not one the cab
+     * signal knows. Saved at once.
+     *
+     * @param connectionPrefix the connection's system prefix
+     * @param newVal true to switch on for the connection
+     * @since 5.19.2
+     */
+    public void setCabSignalAspectFromSpeed(String connectionPrefix, boolean newVal) {
+        Preferences sharedPreferences = ProfileUtils.getPreferences(this.getProfile(), this.getClass(), true);
+        sharedPreferences.putBoolean(cabSignalAspectFromSpeedKey(connectionPrefix), newVal);
+        try {
+            sharedPreferences.sync();
+        } catch (BackingStoreException ex) {
+            log.error("Exception while saving preferences", ex);
+        }
+    }
+
+    /**
      * Get if should add new command stations heard on network to CBUS Node Manager table
      * @return true if adding command stations, else false
      */

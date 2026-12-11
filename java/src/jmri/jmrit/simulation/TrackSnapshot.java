@@ -247,6 +247,52 @@ final class TrackSnapshot {
         }
     }
 
+    /**
+     * A sensor that sees a train at one point of a Block, such as a stopping
+     * sensor or an infra-red beam: active while any part of a train is over
+     * its point. Its place comes from its {@link jmri.TrackPosition}.
+     */
+    static final class SpotSensor {
+
+        final Sensor sensor;
+        final Block block;
+        @CheckForNull
+        final Block from;
+        final double mm;
+        @CheckForNull
+        final SimulatedDetectorOutput output;
+
+        SpotSensor(Sensor sensor, jmri.TrackPosition p, List<SimulatedDetectorOutput> outputs) {
+            this.sensor = sensor;
+            this.block = p.getBlock();
+            this.from = p.getFrom();
+            this.mm = p.getMm();
+            SimulatedDetectorOutput o = null;
+            for (SimulatedDetectorOutput d : outputs) {
+                if (d.reports(sensor)) {
+                    o = d;
+                    break;
+                }
+            }
+            this.output = o;
+        }
+
+        /** The same sensor at the same place, in a later snapshot too. */
+        @Override
+        public boolean equals(Object x) {
+            if (!(x instanceof SpotSensor)) {
+                return false;
+            }
+            SpotSensor o = (SpotSensor) x;
+            return o.sensor == sensor && o.block == block && o.from == from && Double.compare(o.mm, mm) == 0;
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(sensor, block, from, mm);
+        }
+    }
+
     /** One turnout or other bean setting a path needs. */
     static final class Setting {
 
@@ -400,6 +446,7 @@ final class TrackSnapshot {
     private final Map<Block, BlockData> blocks = new HashMap<>();
     private final Map<Portal, PortalData> portals = new HashMap<>();
     private final Map<Sensor, String> unreported = new HashMap<>();
+    private final List<SpotSensor> spotSensors = new ArrayList<>();
     private final Map<NamedBean, Integer> states = new ConcurrentHashMap<>();
     private final Map<NamedBean, PropertyChangeListener> listeners = new HashMap<>();
 
@@ -496,6 +543,25 @@ final class TrackSnapshot {
             }
             for (Portal p : d.portals) {
                 portals.computeIfAbsent(p, PortalData::new);
+            }
+        }
+        java.util.Set<Sensor> blockSensors = new java.util.HashSet<>();
+        for (BlockData d : blocks.values()) {
+            if (d.sensor != null) {
+                blockSensors.add(d.sensor);
+            }
+        }
+        jmri.SensorManager sm = InstanceManager.getNullableDefault(jmri.SensorManager.class);
+        if (sm != null) {
+            for (Sensor s : sm.getNamedBeanSet()) {
+                jmri.TrackPosition p = jmri.TrackPosition.of(s).orElse(null);
+                if (p != null && !blockSensors.contains(s)) { // a Block's own sensor shows the whole Block
+                    SpotSensor spot = new SpotSensor(s, p, outputs);
+                    spotSensors.add(spot);
+                    if (spot.output == null) {
+                        unreported.put(s, name(p.getBlock()));
+                    }
+                }
             }
         }
     }
@@ -683,6 +749,13 @@ final class TrackSnapshot {
     SimulatedReporterOutput reporterOutput(Block b) {
         BlockData d = blocks.get(b);
         return d == null ? null : d.reporterOutput;
+    }
+
+    /**
+     * @return the sensors that see a train at one point of a Block
+     */
+    List<SpotSensor> spotSensors() {
+        return Collections.unmodifiableList(spotSensors);
     }
 
     /**

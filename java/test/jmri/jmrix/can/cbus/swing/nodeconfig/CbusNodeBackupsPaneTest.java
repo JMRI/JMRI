@@ -10,7 +10,6 @@ import jmri.jmrix.can.cbus.CbusPreferences;
 import jmri.jmrix.can.cbus.node.CbusNode;
 import jmri.jmrix.can.cbus.node.CbusNodeTableDataModel;
 import jmri.util.JUnitUtil;
-import jmri.util.swing.JemmyUtil;
 
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
@@ -66,7 +65,12 @@ public class CbusNodeBackupsPaneTest {
         assertEquals( 0, tbl.getRowCount(), "No Rows at Startup");
         assertEquals( 5, tbl.getColumnCount(), "column count");
 
-        JemmyUtil.pressButton(jfo,("Create New Backup"));
+        // Click the button, rather than push it with the mouse. On Linux, before
+        // a push, Jemmy activates an inactive window with a robot click at its
+        // top centre, meant for the title bar. Without a window manager this
+        // frame has no title bar, and the button is at its top centre, so a push
+        // could press the button twice and make two backups.
+        new JButtonOperator(jfo, "Create New Backup").doClick();
 
         assertEquals(1, nodeToEdit.getNodeBackupManager().getBackups().size(),"1 entry in node xml");
 

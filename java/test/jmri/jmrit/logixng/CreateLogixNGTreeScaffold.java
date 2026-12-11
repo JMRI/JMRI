@@ -2423,6 +2423,36 @@ public class CreateLogixNGTreeScaffold {
         actionTimer.getChild(3).connect(maleSocket);
 
 
+        ActionTrainTracking actionTrainTracking = new ActionTrainTracking(digitalActionManager.getAutoSystemName(), null);
+        maleSocket = digitalActionManager.registerAction(actionTrainTracking);
+        maleSocket.setEnabled(false);
+        actionManySocket.getChild(indexAction++).connect(maleSocket);
+
+// Direct / Direct / Direct :: TrainIsHere
+        actionTrainTracking = new ActionTrainTracking(digitalActionManager.getAutoSystemName(), null);
+        actionTrainTracking.setComment("Direct / Direct / Direct :: TrainIsHere");
+        actionTrainTracking.getSelectNamedBean().setAddressing(NamedBeanAddressing.Direct);
+        actionTrainTracking.getSelectNamedBean().setNamedBean(block1);
+        actionTrainTracking.getSelectEnum().setAddressing(NamedBeanAddressing.Direct);
+        actionTrainTracking.getSelectEnum().setEnum(ActionTrainTracking.Operation.TrainIsHere);
+        actionTrainTracking.getSelectTrainName().setAddressing(NamedBeanAddressing.Direct);
+        actionTrainTracking.getSelectTrainName().setValue("60009 Mail");
+        maleSocket = digitalActionManager.registerAction(actionTrainTracking);
+        maleSocket.setEnabled(false);
+        actionManySocket.getChild(indexAction++).connect(maleSocket);
+
+// Formula / Direct :: BlockIsEmpty
+        actionTrainTracking = new ActionTrainTracking(digitalActionManager.getAutoSystemName(), null);
+        actionTrainTracking.setComment("Formula / Direct :: BlockIsEmpty");
+        actionTrainTracking.getSelectNamedBean().setAddressing(NamedBeanAddressing.Formula);
+        actionTrainTracking.getSelectNamedBean().setFormula("\"IB\"+index");
+        actionTrainTracking.getSelectEnum().setAddressing(NamedBeanAddressing.Direct);
+        actionTrainTracking.getSelectEnum().setEnum(ActionTrainTracking.Operation.BlockIsEmpty);
+        maleSocket = digitalActionManager.registerAction(actionTrainTracking);
+        maleSocket.setEnabled(false);
+        actionManySocket.getChild(indexAction++).connect(maleSocket);
+
+
         ActionTurnout actionTurnout = new ActionTurnout(digitalActionManager.getAutoSystemName(), null);
         maleSocket = digitalActionManager.registerAction(actionTurnout);
         maleSocket.setEnabled(false);
@@ -5516,6 +5546,36 @@ public class CreateLogixNGTreeScaffold {
         expressionTimer.setDelayAddressing(NamedBeanAddressing.Formula);
         expressionTimer.setDelayFormula("MyVar + 10");
         maleSocket = digitalExpressionManager.registerExpression(expressionTimer);
+        and.getChild(indexExpr++).connect(maleSocket);
+
+
+        ExpressionTrainTracking expressionTrainTracking = new ExpressionTrainTracking(digitalExpressionManager.getAutoSystemName(), null);
+        maleSocket = digitalExpressionManager.registerExpression(expressionTrainTracking);
+        maleSocket.setEnabled(false);
+        and.getChild(indexExpr++).connect(maleSocket);
+
+// Direct / Direct :: HasTheTrain
+        expressionTrainTracking = new ExpressionTrainTracking(digitalExpressionManager.getAutoSystemName(), null);
+        expressionTrainTracking.setComment("Direct / Direct :: HasTheTrain");
+        expressionTrainTracking.getSelectNamedBean().setAddressing(NamedBeanAddressing.Direct);
+        expressionTrainTracking.getSelectNamedBean().setNamedBean(block1);
+        expressionTrainTracking.set_Is_IsNot(Is_IsNot_Enum.IsNot);
+        expressionTrainTracking.getSelectEnum().setAddressing(NamedBeanAddressing.Direct);
+        expressionTrainTracking.getSelectEnum().setEnum(ExpressionTrainTracking.TrainTrackingState.HasTheTrain);
+        expressionTrainTracking.getSelectTrainName().setAddressing(NamedBeanAddressing.Direct);
+        expressionTrainTracking.getSelectTrainName().setValue("60009 Mail");
+        maleSocket = digitalExpressionManager.registerExpression(expressionTrainTracking);
+        and.getChild(indexExpr++).connect(maleSocket);
+
+// Reference / LocalVariable :: OccupiedByNoTrain
+        expressionTrainTracking = new ExpressionTrainTracking(digitalExpressionManager.getAutoSystemName(), null);
+        expressionTrainTracking.setComment("Reference / LocalVariable");
+        expressionTrainTracking.getSelectNamedBean().setAddressing(NamedBeanAddressing.Reference);
+        expressionTrainTracking.getSelectNamedBean().setReference("{IM1}");
+        expressionTrainTracking.getSelectEnum().setAddressing(NamedBeanAddressing.LocalVariable);
+        expressionTrainTracking.getSelectEnum().setLocalVariable("myVar");
+        maleSocket = digitalExpressionManager.registerExpression(expressionTrainTracking);
+        maleSocket.setEnabled(false);
         and.getChild(indexExpr++).connect(maleSocket);
 
 

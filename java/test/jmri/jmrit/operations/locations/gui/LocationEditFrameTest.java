@@ -220,8 +220,17 @@ public class LocationEditFrameTest extends OperationsTestCase {
         JemmyUtil.enterClickAndLeaveThreadSafe(f.deleteLocationButton);
         // Can not delete warning window should appear
         JemmyUtil.pressDialogButton(f, Bundle.getMessage("CanNotDeleteLocation"), Bundle.getMessage("ButtonOK"));
-        JemmyUtil.waitFor(f);
 
+        // then the routes serving the location are shown, in their own window,
+        // which takes the focus from this one
+        String title = java.util.ResourceBundle.getBundle("jmri.jmrit.operations.routes.JmritOperationsRoutesBundle")
+            .getString("TitleShowRoutes");
+        JUnitUtil.waitFor(() -> JmriJFrame.getFrame(title) != null, "routes window shown");
+        JmriJFrame routes = JmriJFrame.getFrame(title);
+        Assert.assertNotNull("routes window", routes);
+        JUnitUtil.dispose(routes);
+
+        Assert.assertNotNull("location not deleted", lManager.getLocationByName("Test Location"));
         JUnitUtil.dispose(f);
     }
 

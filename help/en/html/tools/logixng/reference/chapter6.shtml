@@ -179,6 +179,7 @@
         <li><a href="#item_sensor_edge">Sensor Edge</a></li>
         <li><a href="#item_signal_head">Signal head</a></li>
         <li><a href="#item_signal_mast">Signal mast</a></li>
+        <li><a href="#item_train_tracking">Train tracking</a></li>
         <li><a href="#item_transit">Transit</a></li>
         <li><a href="#item_turnout">Turnout</a></li>
         <li><a href="#WarrantExpression">Warrant</a></li>
@@ -666,6 +667,30 @@
 
         <li><strong>is not permissive sml disabled:</strong> Evaluate to true if the specified
         signal does not have permissive sml disabled.</li>
+      </ul>
+
+      <!-- = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = -->
+
+      <h5 id="item_train_tracking">Train tracking<span class="since">since 5.19.2</span></h5>
+
+      <p>What train tracking knows of the selected Block.</p>
+
+      <ul>
+        <li><strong>holding a train:</strong> Evaluate to true if train tracking has a train in
+        the Block.</li>
+
+        <li><strong>holding the train named:</strong> Evaluate to true if train tracking has the
+        train with the name given in the Block.</li>
+
+        <li><strong>holding a train that needs checking:</strong> Evaluate to true if a train
+        train tracking has in the Block isn't confirmed: estimated, ambiguous, stalled or
+        lost.</li>
+
+        <li><strong>occupied by no train it knows:</strong> Evaluate to true if the Block is
+        occupied and no train train tracking follows could have entered it.</li>
+
+        <li><strong>a Block whose detector is not trusted:</strong> Evaluate to true if train
+        tracking has been told to take no notice of the Block's detector.</li>
       </ul>
 
       <!-- = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = -->
@@ -1159,6 +1184,7 @@
         <li><a href="#item_signal_mast">Signal mast</a></li>
         <li><a href="#con_expression">String constant</a></li>
         <li><a href="#sio_expression">StringIO as string value</a></li>
+        <li><a href="#item_train_tracking">Train tracking</a></li>
         <li><a href="#item_transit">Transit</a></li>
         <li><a href="#item_turnout">Turnout</a></li>
         <li><a href="#WarrantExpression">Warrant</a></li>

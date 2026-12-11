@@ -164,8 +164,12 @@ public class NceSimulatedTrainsTest {
     @Test
     public void testNceThrottleDrivesTrainPastAiuInputs() throws JmriException {
         Block[] b = line(true);
-        VirtualTrain t = SimulationTestUtil.train("T", 3, 100, 400);
-        SimulationTestUtil.place(t, b[1], b[0], 150);
+        // AIU inputs reach the sensors only when polled (about every 200 ms, longer on a busy machine), and the
+        // changes found by one poll are reported in input order, B before C. So each change is kept well apart
+        // from the next in time: 250 mm of travel at about 160 mm/s takes over 1.5 s, several polls, between C going
+        // active and B going inactive, and again before D goes active.
+        VirtualTrain t = SimulationTestUtil.train("T", 3, 250, 400);
+        SimulationTestUtil.place(t, b[1], b[0], 300);
         JUnitUtil.waitFor(() -> changes.contains("B active"), "B reported in an AIU poll");
         // the inverted D may be reported active by a poll before its input is set: wait until it has settled
         JUnitUtil.waitFor(() -> recorded.get(3).getKnownState() == Sensor.INACTIVE, "D settled inactive");
@@ -174,7 +178,7 @@ public class NceSimulatedTrainsTest {
         DccThrottle th = throttle(3);
         ThreadingUtil.runOnLayout(() -> {
             th.setIsForward(true);
-            th.setSpeedSetting(0.5f);
+            th.setSpeedSetting(0.4f);
         });
         SimulationTestUtil.waitForFrontIn(t, b[3]);
         ThreadingUtil.runOnLayout(() -> th.setSpeedSetting(0f));

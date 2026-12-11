@@ -363,6 +363,17 @@ public class ThrottleTest extends jmri.jmrix.AbstractThrottleTest {
     public void testSendFunctionGroup5() {
     }
 
+    @Test
+    public void testSpeedIsSentAsADccPacket() {
+        jmri.CommandStation cs = org.mockito.Mockito.mock(jmri.CommandStation.class);
+        Throttle t = new Throttle(new jmri.DccLocoAddress(5, false), cs, new DirectSystemConnectionMemo());
+        t.setIsForward(false);
+        t.setSpeedSetting(1.0f);
+        org.mockito.Mockito.verify(cs).sendPacket(jmri.NmraPacket.speedStep128Packet(5, false, 127, false), 1);
+        t.setSpeedSetting(-1.0f);
+        org.mockito.Mockito.verify(cs).sendPacket(jmri.NmraPacket.speedStep128Packet(5, false, 1, false), 1);
+    }
+
     @BeforeEach
     @Override
     public void setUp() throws Exception {

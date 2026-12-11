@@ -16,6 +16,7 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -64,6 +65,7 @@ public class WarrantPreferencesPanel extends JPanel implements PreferencesPanel,
     private ArrayList<DataPair<String, Integer>> _stepIncrementMap;
     private WarrantPreferences.Shutdown _shutdown;
     private boolean _traceWarrants;
+    private final JCheckBox _momentumByDecoderBox = new JCheckBox(Bundle.getMessage("MomentumByDecoder"));
 
     public WarrantPreferencesPanel() {
         initGUI();
@@ -84,6 +86,7 @@ public class WarrantPreferencesPanel extends JPanel implements PreferencesPanel,
         leftPanel.add(throttleScalePanel(true));
         leftPanel.add(speedRosterPanel(true));
         leftPanel.add(tracePanel(true));
+        leftPanel.add(momentumByDecoderPanel());
         leftPanel.add(speedAssistancePanel(true));
         rightPanel.add(speedNamesPanel());
         rightPanel.add(Box.createGlue());
@@ -277,6 +280,14 @@ public class WarrantPreferencesPanel extends JPanel implements PreferencesPanel,
         JPanel p = new JPanel();
         p.add(WarrantFrame.makeTextBoxPanel(vertical, incrPanel, "RampIncrement", "ToolTipRampIncrement"));
         p.setToolTipText(Bundle.getMessage("ToolTipRampIncrement"));
+        return p;
+    }
+
+    private JPanel momentumByDecoderPanel() {
+        _momentumByDecoderBox.setSelected(WarrantPreferences.getDefault().getMomentumByDecoder());
+        _momentumByDecoderBox.setToolTipText(Bundle.getMessage("ToolTipMomentumByDecoder"));
+        JPanel p = new JPanel();
+        p.add(_momentumByDecoderBox);
         return p;
     }
 
@@ -554,6 +565,11 @@ public class WarrantPreferencesPanel extends JPanel implements PreferencesPanel,
 
         if (preferences.getTrace() != _traceWarrants) {
             preferences.setTrace(_traceWarrants);
+            _isDirty = true;
+        }
+
+        if (preferences.getMomentumByDecoder() != _momentumByDecoderBox.isSelected()) {
+            preferences.setMomentumByDecoder(_momentumByDecoderBox.isSelected());
             _isDirty = true;
         }
 
