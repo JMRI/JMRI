@@ -74,9 +74,10 @@ public class StopPointFixCheckTest {
         assertEquals(Kind.STOP_POINT_FAR_FROM_FIX, found.get(0).getKind());
         assertSame(s, found.get(0).getSubject());
         assertEquals(List.of(road), found.get(0).getRelated());
-        assertEquals("Section \"Platform 1\"'s forward stop point is 900 mm past the start of Block \"Road\", the"
-                + " last place before it where a train is seen, so a train stopping there by distance may stop"
-                + " up to about 18 mm short of it or past it.",
+        assertEquals("Section \"Platform 1\"'s forward stop point is 900 mm past the start of Block \"Road\", where"
+                + " a train's front is last seen before it, so a train stopping there by distance may stop up to about"
+                + " 18 mm short of it or past it. A train whose rear is detected and whose length is known may be"
+                + " placed nearer, as its rear leaves a Block, and stop closer.",
                 found.get(0).getMessage());
 
         // the dark Block beyond doesn't help a stop point before it
@@ -151,8 +152,9 @@ public class StopPointFixCheckTest {
         assertEquals(Kind.STOP_POINT_SHORT_OF_BLOCK, found.get(0).getKind());
         assertEquals(List.of(beyond), found.get(0).getRelated());
         assertEquals("Section \"Platform 1\"'s forward stop point is 1 mm short of Block \"Beyond\", which has a"
-                + " detector. A train stopping there by distance may stop about 2 mm out, so it may run into Block"
-                + " \"Beyond\" and show it occupied. Move the stop point back from Block \"Beyond\" by more than that.",
+                + " detector. A train stopping there by distance may stop up to about 2 mm short of it or past it, so"
+                + " it may run into Block \"Beyond\" and show it occupied. Move the stop point back from Block"
+                + " \"Beyond\" by more than that.",
                 found.get(0).getMessage());
 
         s.setStopPointMm(Section.FORWARD, 1090); // 8 mm short, more than it may be out
@@ -237,9 +239,11 @@ public class StopPointFixCheckTest {
         assertEquals(200, StopPointFixCheck.nearEnoughMm(), 0.5);
         assertTrue(check(s, Section.FORWARD).isEmpty(), "150 mm is near enough in O");
         s.setStopPointMm(Section.FORWARD, 250);
-        assertEquals("Section \"Platform 1\"'s forward stop point is 250 mm past the start of Block \"Road\", the "
-                + "last place before it where a train is seen, so a train stopping there by distance may stop "
-                + "up to about 5 mm short of it or past it.", check(s, Section.FORWARD).get(0).getMessage());
+        assertEquals("Section \"Platform 1\"'s forward stop point is 250 mm past the start of Block \"Road\", where "
+                + "a train's front is last seen before it, so a train stopping there by distance may stop up to about "
+                + "5 mm short of it or past it. A train whose rear is detected and whose length is known may be "
+                + "placed nearer, as its rear leaves a Block, and stop closer.",
+                check(s, Section.FORWARD).get(0).getMessage());
 
         map.setLayoutScale(160f);
         assertEquals(100, StopPointFixCheck.nearEnoughMm(), 0.1, "100 mm at least: 54 mm in N would be");
