@@ -35,6 +35,8 @@ import jmri.util.ThreadingUtil;
  * is sure of it and dashed, and fainter, where it is not, with an arrowhead
  * at its front and its name. When JMRI doesn't know which end is the front,
  * or which way the train faces, a "?" is shown instead of the arrowhead.
+ * Hidden track is not drawn on, as Layout Editor itself doesn't draw it
+ * outside edit mode; it still counts in working out which Blocks meet.
  * <p>
  * Off unless chosen; kept for each panel in the user's preferences.
  * <p>
@@ -182,7 +184,7 @@ class TrainFootprints {
                         new float[]{width * 1.5f, width}, 0f));
         boolean drawn = false;
         for (Leg leg : track.legs) {
-            if (footprint.contains(leg.block)) {
+            if (!leg.hidden && footprint.contains(leg.block)) {
                 g2.draw(leg.shape);
                 drawn = true;
             }
@@ -254,7 +256,8 @@ class TrainFootprints {
     }
 
     /**
-     * A piece of drawn track in one Block.
+     * A piece of track in one Block. A hidden piece is not drawn on, but
+     * still joins the Blocks at its ends.
      */
     static final class Leg {
 
@@ -262,12 +265,14 @@ class TrainFootprints {
         final Block block;
         final Point2D end1;
         final Point2D end2;
+        final boolean hidden;
 
-        Leg(Shape shape, Block block, Point2D end1, Point2D end2) {
+        Leg(Shape shape, Block block, Point2D end1, Point2D end2, boolean hidden) {
             this.shape = shape;
             this.block = block;
             this.end1 = end1;
             this.end2 = end2;
+            this.hidden = hidden;
         }
     }
 
@@ -303,36 +308,36 @@ class TrainFootprints {
                     TrackSegmentView ts = (TrackSegmentView) v;
                     add(ts.getCentreLine(), ts.getLayoutBlock(),
                             editor.getCoords(ts.getConnect1(), ts.getType1()),
-                            editor.getCoords(ts.getConnect2(), ts.getType2()));
+                            editor.getCoords(ts.getConnect2(), ts.getType2()), ts.isHidden());
                 } else if (v instanceof LayoutTurnoutView) {
                     LayoutTurnoutView t = (LayoutTurnoutView) v;
                     Point2D c = t.getCoordsCenter();
-                    leg(c, t.getCoordsA(), t.getLayoutBlock());
-                    leg(c, t.getCoordsB(), t.getLayoutBlockB());
-                    leg(c, t.getCoordsC(), t.getLayoutBlockC());
+                    leg(c, t.getCoordsA(), t.getLayoutBlock(), t.isHidden());
+                    leg(c, t.getCoordsB(), t.getLayoutBlockB(), t.isHidden());
+                    leg(c, t.getCoordsC(), t.getLayoutBlockC(), t.isHidden());
                     if (t.hasEnteringDoubleTrack() || t.isTurnoutTypeSlip()) {
-                        leg(c, t.getCoordsD(), t.getLayoutBlockD());
+                        leg(c, t.getCoordsD(), t.getLayoutBlockD(), t.isHidden());
                     }
                 } else if (v instanceof LevelXingView) {
                     LevelXingView x = (LevelXingView) v;
                     add(new Line2D.Double(x.getCoordsA(), x.getCoordsC()), x.getLayoutBlockAC(),
-                            x.getCoordsA(), x.getCoordsC());
+                            x.getCoordsA(), x.getCoordsC(), x.isHidden());
                     add(new Line2D.Double(x.getCoordsB(), x.getCoordsD()), x.getLayoutBlockBD(),
-                            x.getCoordsB(), x.getCoordsD());
+                            x.getCoordsB(), x.getCoordsD(), x.isHidden());
                 }
             }
         }
 
-        private void leg(Point2D from, Point2D to, LayoutBlock lb) {
-            add(new Line2D.Double(from, to), lb, from, to);
+        private void leg(Point2D from, Point2D to, LayoutBlock lb, boolean hidden) {
+            add(new Line2D.Double(from, to), lb, from, to, hidden);
         }
 
-        private void add(Shape shape, @CheckForNull LayoutBlock lb, Point2D end1, Point2D end2) {
+        private void add(Shape shape, @CheckForNull LayoutBlock lb, Point2D end1, Point2D end2, boolean hidden) {
             Block block = lb == null ? null : lb.getBlock();
             if (block == null) {
                 return;
             }
-            legs.add(new Leg(shape, block, end1, end2));
+            legs.add(new Leg(shape, block, end1, end2, hidden));
             blocksAt.computeIfAbsent(key(end1), k -> new HashSet<>()).add(block);
             blocksAt.computeIfAbsent(key(end2), k -> new HashSet<>()).add(block);
         }
@@ -348,7 +353,8 @@ class TrainFootprints {
 
         /**
          * @param block a Block
-         * @return the middle of its drawn track, or null if it has none
+         * @return the middle of its drawn track (not hidden), or null if it
+         *         has none
          */
         @CheckForNull
         Point2D middle(Block block) {
@@ -356,7 +362,7 @@ class TrainFootprints {
             double y = 0;
             int n = 0;
             for (Leg leg : legs) {
-                if (leg.block == block) {
+                if (leg.block == block && !leg.hidden) {
                     x += leg.end1.getX() + leg.end2.getX();
                     y += leg.end1.getY() + leg.end2.getY();
                     n += 2;
@@ -366,9 +372,11 @@ class TrainFootprints {
         }
 
         /**
-         * Find a train's front: where its front Block meets a Block it is not
-         * in, the farthest such place from the Block behind; or, at the end of
-         * the track, the farthest end of the front Block.
+         * Find a train's front: where its front Block's drawn track meets a
+         * Block it is not in, the farthest such place from the Block behind;
+         * or, at the end of the track, the farthest end of the front Block's
+         * drawn track. Hidden track joins Blocks but is not drawn, so the
+         * front is never put on it.
          *
          * @param blocks the train's Blocks, front first
          * @param behind the Block behind the front Block, or null if not
@@ -386,7 +394,9 @@ class TrainFootprints {
             for (Leg leg : legs) {
                 if (leg.block == first) {
                     for (Point2D p : new Point2D[]{leg.end1, leg.end2}) {
-                        ends.add(p);
+                        if (!leg.hidden) {
+                            ends.add(p);
+                        }
                         if (from == null && blocksAt(p).contains(behind)) {
                             from = p;
                         }
@@ -421,7 +431,7 @@ class TrainFootprints {
         // the way the track runs at the end of the front Block's piece that ends there
         private Front facing(Block first, Point2D at) {
             for (Leg leg : legs) {
-                if (leg.block != first) {
+                if (leg.block != first || leg.hidden) {
                     continue;
                 }
                 boolean atEnd1 = key(leg.end1) == key(at);

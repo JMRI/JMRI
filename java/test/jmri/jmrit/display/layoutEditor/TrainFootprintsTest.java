@@ -58,6 +58,31 @@ public class TrainFootprintsTest {
         b2 = blocks[1];
     }
 
+    // A straight line at y 100 from x 100 to 400: B2 from 100 to 200, then B1 from 200 to 400, its last piece
+    // (300 to 400) hidden, as track in a tunnel or behind scenery.
+    private void blockEndingInHiddenTrack() {
+        PositionablePoint[] p = new PositionablePoint[4];
+        for (int i = 0; i < 4; i++) {
+            p[i] = new PositionablePoint("A" + i, PositionablePoint.PointType.ANCHOR, le);
+            le.addLayoutTrack(p[i], new PositionablePointView(p[i], new Point2D.Double(100.0 + 100 * i, 100.0), le));
+        }
+        LayoutBlockManager lbm = InstanceManager.getDefault(LayoutBlockManager.class);
+        LayoutBlock lb2 = java.util.Objects.requireNonNull(lbm.createNewLayoutBlock("ILB2", "B2"));
+        lb2.initializeLayoutBlock();
+        LayoutBlock lb1 = java.util.Objects.requireNonNull(lbm.createNewLayoutBlock("ILB1", "B1"));
+        lb1.initializeLayoutBlock();
+        for (int i = 0; i < 3; i++) {
+            TrackSegment ts = new TrackSegment("T" + i, p[i], HitPointType.POS_POINT, p[i + 1],
+                    HitPointType.POS_POINT, true, le);
+            TrackSegmentView v = new TrackSegmentView(ts, le);
+            le.addLayoutTrack(ts, v);
+            ts.setLayoutBlock(i == 0 ? lb2 : lb1);
+            v.setHidden(i == 2);
+        }
+        b1 = lb1.getBlock();
+        b2 = lb2.getBlock();
+    }
+
     private TrainRecord train(String name, List<Block> blocks) {
         return ThreadingUtil.runOnGUIwithReturn(() -> {
             TrainRecord r = InstanceManager.getDefault(TrainRecordManager.class).newRecord(name);
@@ -131,6 +156,35 @@ public class TrainFootprintsTest {
         // placed with nothing behind it: no arrowhead at either end, "?" by its name instead
         assertFalse(drawnAt(image, 312, 100), "no arrowhead beyond B3's end");
         assertFalse(drawnAt(image, 188, 100), "nor beyond B1's");
+    }
+
+    @Test
+    public void testNotDrawnOnHiddenTrack() {
+        blockEndingInHiddenTrack();
+        le.getTrainFootprints().setShown(true);
+        train("Mail", List.of(b1, b2));
+
+        BufferedImage image = draw();
+        assertTrue(drawnAt(image, 150, 100), "drawn in B2");
+        assertTrue(drawnAt(image, 270, 100), "drawn on B1's track that is shown");
+        assertFalse(drawnAt(image, 330, 100), "not on B1's hidden track");
+        assertFalse(drawnAt(image, 380, 100), "nor at its far end");
+    }
+
+    @Test
+    public void testFrontIsNotPutOnHiddenTrack() {
+        blockEndingInHiddenTrack();
+        TrainFootprints.Track track = ThreadingUtil.runOnGUIwithReturn(() -> new TrainFootprints.Track(le));
+
+        // front in B1, B2 behind: B1's track ends in hidden track, so the front is the end of the track shown
+        TrainFootprints.Front front = track.front(List.of(b1, b2), b2);
+        assertNotNull(front);
+        assertEquals(300.0, front.at.getX(), 0.01, "where the hidden track starts, not its far end");
+        assertEquals(1.0, front.dx, 0.001);
+        // the name goes over the middle of the track shown
+        Point2D middle = track.middle(b1);
+        assertNotNull(middle);
+        assertEquals(250.0, middle.getX(), 0.01);
     }
 
     @Test
