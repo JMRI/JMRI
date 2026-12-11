@@ -92,7 +92,7 @@ jobs:
     name: Upload to jmri.org
     if: inputs.run-id != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     # the SSH key lives in this environment
     environment: release
     # one upload of a branch at a time; a newer waiting upload replaces an older one, as a newer
@@ -111,9 +111,9 @@ jobs:
           echo "::error::Not a run ID: $RUN_ID"
           exit 1
         fi
-        # the build dispatches this from its last job, so wait for the build run to end; on a release
-        # branch, the draft release job can still be running for up to 30 minutes
-        for attempt in $(seq 150); do
+        # the build dispatches this from its last job, so wait for the build run to end; the wait is short,
+        # and the long limit is for a build run that is slow to end
+        for attempt in $(seq 240); do
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" \
             --jq '[.path, (.conclusion // "none"), .head_branch, .head_sha, .head_repository.full_name, .status] | @tsv' > "$RUNNER_TEMP/run.tsv"
           if [ "$(cut -f6 "$RUNNER_TEMP/run.tsv")" = completed ]; then

@@ -290,8 +290,13 @@ jobs:
   # that GITHUB_TOKEN started (Master Installers, Nightly Installers) starts no workflow_run.
   upload:
     name: Start jmri.org upload
-    needs: [linux-windows, macos-sign]
-    if: github.repository == 'JMRI/JMRI' && needs.linux-windows.outputs.pr == ''
+    # waits for draft-release (official builds only) so the upload doesn't wait out the draft release; it is
+    # skipped on other builds, which then start the upload as soon as macos-sign ends
+    needs: [linux-windows, macos-sign, draft-release]
+    if: >-
+      !cancelled() && github.repository == 'JMRI/JMRI' && needs.linux-windows.outputs.pr == ''
+      && needs.linux-windows.result == 'success' && needs.macos-sign.result == 'success'
+      && needs.draft-release.result != 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
