@@ -112,6 +112,8 @@
                     and its simulated command station reports their detection on its sensors. Once
                     simulated trains use the connection, the simulator stops sending random sensor
                     reports. The connection's Simulated trains setting can leave it out.</li>
+                <li>The DCC-EX Simulator connection no longer logs "During
+                    schedule()" when it is closed as it starts.</li>
             </ul>
 
         <h4>DCC4pc</h4>
@@ -121,6 +123,12 @@
 
         <h4>Direct</h4>
             <ul>
+                <li>Direct throttles now send their speed (before, they sent
+                    only functions) and are found by JMRI's throttle windows. A
+                    packet whose last bits were padded no longer loses its end
+                    bit. Simulated trains obey a Direct Simulator connection's
+                    throttles, and the connection has a Simulated trains setting
+                    to leave it out.</li>
                 <li></li>
             </ul>
 
@@ -293,6 +301,11 @@
                 <li>Z21 connections no longer log exceptions when the
                     command station reports a turnout above 1024, or sends a
                     message longer than 120 bytes.</li>
+                <li>Simulated trains obey a Z21 Simulator connection's
+                    throttles. The connection has a new Simulated trains setting
+                    to leave it out. A profile with a Z21 Simulator connection
+                    can now have simulated trains placed; before, the connection
+                    was not counted as a simulator.</li>
                 <li></li>
             </ul>
 
@@ -315,6 +328,10 @@
 
         <h4>TAMS</h4>
             <ul>
+                <li>Simulated trains obey a TAMS Simulator connection's
+                    throttles, and the connection has a new Simulated trains
+                    setting to leave it out. The simulator no longer logs an
+                    error for each poll, and power off is seen.</li>
                 <li></li>
             </ul>
 
@@ -602,6 +619,10 @@
     <h3>DecoderPro</h3>
         <a id="DecoderPro" name="DecoderPro"></a>
         <ul>
+            <li>Closing a programmer window soon after a CV read or write
+                error no longer logs a NullPointerException from the speed
+                table, and speed table panes no longer leave listeners on the
+                CVs.</li>
             <li></li>
         </ul>
 
@@ -628,6 +649,26 @@
                  minute it waits. Trains started where they can't all run
                  their Transits are named in a warning. Unchecked, Sections
                  are allocated as before.</li>
+            <li>New Stop Short By column in the Signal Mast table, hidden
+                until shown: how far short of the mast an automatic train with a
+                speed profile stops when the mast shows Stop, including a mast
+                part way along a Section. Blank, the default, changes
+                nothing.</li>
+            <li>New options in the New Train window, shown when More
+                Starting and Stopping Options is checked, each off unless
+                chosen: Brake with Decoder Momentum (keep speed until the
+                stopping distance, then let the decoder's momentum stop the
+                train; also for decoders that stop in a set distance), Reckon
+                Position in Block (stop by distance from where the train stopped
+                part way along a Block), Allow for Start Delay (hold the first
+                speed step for the loco's start delay), and Functions Off at
+                Start (functions such as a sound decoder's brake turned off when
+                the train is set running).</li>
+            <li>A stop planned from a speed profile now ends where it was
+                planned even when JMRI is busy; before, it could overrun.</li>
+            <li>The New Train window's Stop by distance row is shown only
+                for a train run automatically, like the other automatic running
+                items.</li>
              <li></li>
              <li>With automatic allocation, an automatic train is no longer
                  held for good by a meet planned after it had already been given
@@ -841,6 +882,13 @@
                 Protocol option, so they can drive Motorola or MFX locos on a
                 Marklin connection, or use any other protocol the connection
                 offers. Default is as before.</li>
+            <li>New Train tracking expression: true when a Block holds a
+                train, holds the train named, holds a train that needs checking,
+                is occupied by no train train tracking knows, or has a detector
+                not trusted. New Train tracking action: the train named is here,
+                confirm the trains here, no train is here, or stop or start
+                trusting a Block's detector. It changes only train tracking's
+                records.</li>
           <li></li>
         </ul>
 
@@ -925,6 +973,20 @@
                 scale, for the engine at each end of each part of an Operations
                 train, and for the front of a train with Head Only or Head and
                 Tail detection.</li>
+            <li>New: Check Starting and Stopping Settings, in PanelPro's
+                Roster menu and DecoderPro's Actions menu, shows what a
+                locomotive's decoder settings mean for running it automatically:
+                its momentum in seconds, delays before it moves, braking to a
+                set distance, whether it has a speed profile, and which values
+                were never read from the decoder. It only reads the roster
+                entry.</li>
+            <li>New Braking Test in the Speed Profile tool: it measures how
+                a loco slows when told to stop, at each speed tested, and the
+                delay before it starts to slow, and keeps them in its speed
+                profile if you choose. The tool can also keep a loco's start
+                delay (typed in, or from ESU LokPilot 5 CV252 or Zimo CV273) and
+                the distance a decoder stops in. Nothing changes until they are
+                kept.</li>
             <li></li>
         </ul>
 
@@ -989,6 +1051,14 @@
 
         <h4>Cab Signals</h4>
             <ul>
+                <li>CBUS Cab Signals can send an aspect for any signal
+                    system, not only BR-2003. It is off unless switched on for a
+                    connection, with "Cab Signals: Send Aspects of Any Signal
+                    System" in the connection's menu. When on, an aspect with no
+                    BR-2003 name is sent from its speed, placed against the
+                    Normal and Slow speeds in the signal speeds table: Proceed,
+                    Caution, call-on or Danger. When off, nothing changes: such
+                    aspects are sent as unknown.</li>
                 <li></li>
             </ul>
 
@@ -1026,6 +1096,9 @@
                 from a script now sends the speed to the layout on every system.
                 Before, it did so only on CBUS, LocoNet and Z21; on the others
                 the throttle changed but the loco didn't.</li>
+            <li>A throttle window can be given momentum: the seconds from
+                stop to full speed, and back. The throttles list now redraws
+                only the throttle that changed.</li>
         </ul>
 
     <h3>Timetable</h3>
@@ -1088,12 +1161,35 @@
                 clipboard. They replace the SetBlockValues.py,
                 AllocateRosterEntryToBlock.py, ClearBlockValues.py and
                 BlockLister.py scripts.</li>
+            <li>Routes, Signal Mast Logic, Logix, LogixNG and the Turnout
+                Table each hold their own lock on a Turnout, so one of them
+                unlocking a Turnout no longer unlocks it for the others. For
+                example, unlocking a Route leaves a Turnout locked while a
+                Signal Mast Logic still has it locked. The Turnout Table has a
+                Locked By column, hidden until chosen, naming what holds each
+                lock. Unchecking Locked in the Turnout Table, when something
+                else still holds the Turnout, names what holds it and offers to
+                release those locks too, so a lock that was never released can
+                be cleared by hand.</li>
+            <li>A sensor that sees a train at one point, such as a stopping
+                sensor or a light beam, can be given its position on the track
+                (Block, which end it is measured from, distance) in a new
+                Position on the Track tab of the Sensor edit window. It is saved
+                with the sensor in the panel file. Simulated trains set such a
+                sensor active while any part of a train is over its point.</li>
             <li></li>
         </ul>
 
    <h3>Warrants</h3>
         <a id="Wt" name="Wt"></a>
         <ul>
+            <li>A new Warrants preference, Read momentum CVs in the decoder
+                maker's units, off unless checked, reads CV3 and CV4 as ESU
+                defines them for its LokPilot V4.0, LokSound V4.0, LokSound
+                Select, LokPilot 5 and LokSound 5 decoders (0.25 seconds per
+                unit from stop to full speed), not as NMRA S-9.2.2 does (0.896
+                seconds), for a warrant driving its roster entry's own
+                address.</li>
             <li></li>
         </ul>
 
@@ -1376,6 +1472,47 @@
             <li>InstanceManager.clearAll() no longer leaves a type set up
                 again when another thread looks it up while clearAll()
                 runs.</li>
+            <li>Tools &gt; Train Tracking &gt; Set-up Checks now also
+                reports a signal mast that Signal Mast Logic can't find on a
+                Layout Editor panel's track.</li>
+            <li>Tools &gt; Train Tracking &gt; Advice gives advice on the
+                layout's set-up from patterns seen again and again as trains
+                run: detectors that drop out, Blocks whose length may be wrong,
+                sensors that may be wired to the wrong Block, trains that can't
+                be told apart, long runs without detection, and measured lengths
+                that disagree. Tools &gt; Train Tracking &gt; Diagnostics shows
+                a trace of train tracking's changes and their reasons, records
+                Block sensor changes and speed commands to a file, replays a
+                recording onto internal sensors, and saves everything train
+                tracking knows to a text file.</li>
+            <li>Train tracking's Measurements window times how long a Block
+                stays occupied after a train has passed on JMRI's steady clock,
+                so a change to the computer's clock while a train passes doesn't
+                upset it.</li>
+            <li>Tools &gt; Train Tracking &gt; Set-up Checks now also
+                reports a level crossing whose two routes share a Block that
+                runs on from it to other track, so a train on the crossing can't
+                be told from one on that track.</li>
+            <li>Tools &gt; Simulated Layout Faults sets faults on the
+                simulated layout: a Block whose real length differs from JMRI's,
+                detector drop-outs at set places or at random, phantom
+                occupancy, swapped sensors, a stall point, and a placed train
+                stalling, starting again, being re-railed or parting. Before,
+                these could only be set from code.</li>
+            <li>Train tracking can keep its trains from one session to the
+                next: what was entered or learned for each train, and where it
+                was. They are kept in trainrecords.xml in a traintracking folder
+                of the profile's user files, written when JMRI stops, but only
+                in a session that opened Tools &gt; Train Tracking &gt; Train
+                Positions, by hand or with its new Start Up action (Preferences
+                &gt; Start Up: Open Train Positions). Train Positions lists
+                every train, where it is recorded and whether that is confirmed;
+                restored trains are confirmed there. It is advice only: Active
+                Trains start as usual.</li>
+            <li>Tools &gt; Train Tracking &gt; Set-up Checks now also
+                reports a Section's stop point on, or just short of, a boundary
+                into a Block with a detector, where a train stopping by distance
+                may stop either side of it.</li>
             <li>API: new method Sensor.isPhysicalSensor(), true by default;
                 internal sensors return false.</li>
             <li>API: in AbstractThrottle, setSpeedSetting (both forms) is
@@ -1392,5 +1529,30 @@
             <li>API: SystemConnectionMemo.isOutputIntervalKept() /
                 setOutputIntervalKept(boolean) and
                 TurnoutManager.isOutputIntervalKept() are new.</li>
+            <li>API: Turnout.setLocked(Object holder, int lockouts, boolean
+                locked), Turnout.isLockedBy(Object holder) and
+                Turnout.unlockAll().</li>
+            <li>API:
+                jmri.jmrit.display.layoutEditor.SignalMastOffTrackCheck;
+                TrainTrackingChecks.Kind.SIGNAL_MAST_OFF_TRACK.</li>
+            <li>API: HelpUtil.NO_BROWSER_PROPERTY
+                (jmri.util.HelpUtil.noBrowser): when true, help pages are not
+                opened in the computer's browser. JUnitUtil sets it for every
+                test.</li>
+            <li>API:
+                jmri.jmrit.display.layoutEditor.LevelCrossingBlockCheck;
+                TrainTrackingChecks.Kind.CROSSING_SHARES_BLOCK.</li>
+            <li>API: DecoderMomentumUnits, DecoderStoppingCheck and
+                StoppingCheckAction (roster);
+                WarrantPreferences.get/setMomentumByDecoder;
+                ControlPanel.setMomentum, getMomentumAccel, getMomentumDecel;
+                ThrottlesTableModel.fireThrottleChanged.</li>
+            <li>API: jmri.jmrit.simulation.DccPackets;
+                jmri.jmrix.direct.simulator.SimulatorAdapter.MessageListener.</li>
+            <li>API: TrainCorrections.confirm.</li>
+            <li>API: TrainRecord.Reason.Rule.RESTORED.</li>
+            <li>API: jmri.TrackPosition, kept as a bean's properties.</li>
+            <li>API:
+                TrainTrackingChecks.Kind.STOP_POINT_SHORT_OF_BLOCK.</li>
         </ul>
 
