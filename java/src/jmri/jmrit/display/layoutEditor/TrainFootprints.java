@@ -65,6 +65,11 @@ class TrainFootprints {
     private TrainRecordManager listeningTo = null;
     private final Set<TrainRecord> recordsListenedTo = new HashSet<>();
     private boolean redrawPending = false;
+    // while a train drawn is moving within its Block, the panel is redrawn this often, so the train is seen moving
+    // between the Block changes that otherwise start a redraw
+    static final int MOVING_REDRAW_MS = 500;
+    private javax.swing.Timer movingRedraw = null;
+    private boolean moving = false;
 
     TrainFootprints(@Nonnull LayoutEditor editor) {
         this.editor = editor;
@@ -96,6 +101,19 @@ class TrainFootprints {
      */
     void dispose() {
         listen(null);
+        keepRedrawing(false);
+    }
+
+    private void keepRedrawing(boolean on) {
+        if (on && movingRedraw == null) {
+            movingRedraw = new javax.swing.Timer(MOVING_REDRAW_MS, e -> editor.redrawPanel());
+            movingRedraw.setRepeats(false); // each redraw starts the next only while a train still moves
+            movingRedraw.start();
+        } else if (on && !movingRedraw.isRunning()) {
+            movingRedraw.restart();
+        } else if (!on && movingRedraw != null) {
+            movingRedraw.stop();
+        }
     }
 
     private void listen(@CheckForNull TrainRecordManager manager) {
@@ -141,6 +159,15 @@ class TrainFootprints {
      * @param g2 where to draw
      */
     void paint(@Nonnull Graphics2D g2) {
+        moving = false;
+        try {
+            paintTrains(g2);
+        } finally {
+            keepRedrawing(moving);
+        }
+    }
+
+    private void paintTrains(Graphics2D g2) {
         if (!isShown()) {
             listen(null);
             return;
@@ -234,7 +261,7 @@ class TrainFootprints {
      *
      * @return the distance in millimetres, or 0 if there is no estimate
      */
-    private static double frontBackMm(TrainRecord r, List<Block> blocks) {
+    private double frontBackMm(TrainRecord r, List<Block> blocks) {
         jmri.BasicRosterEntry lead = r.getFirstRosterEntry();
         jmri.jmrit.trainrecord.TrainPositionEstimator.Momentum momentum =
                 lead instanceof jmri.jmrit.roster.RosterEntry
@@ -246,6 +273,9 @@ class TrainFootprints {
         Block first = blocks.get(0);
         if (e == null || e.getBlock() != first || e.getEnd() != TrainRecord.End.FRONT || first.getLengthMm() <= 0) {
             return 0;
+        }
+        if (e.getMaxSpeed() > 0 && !e.isLimitedByBlock()) {
+            moving = true;
         }
         double gone = (e.getMinMm() + e.getMaxMm()) / 2;
         return Math.max(0, first.getLengthMm() - gone);
