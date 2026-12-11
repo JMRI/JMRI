@@ -79,8 +79,30 @@ public final class TrainCorrections {
     }
 
     /**
-     * The trains to offer for a Block, most likely first: those with an end
-     * next to it, then the others, each by name.
+     * The trains last seen leaving a Block onto track that isn't a Block, and
+     * not placed since: a train coming back out there is most likely one of
+     * them. Most recently left first.
+     *
+     * @param block the Block
+     * @return the records
+     * @since 5.19.2
+     */
+    @Nonnull
+    public static List<TrainRecord> leftBy(@Nonnull Block block) {
+        List<TrainRecord> found = new ArrayList<>();
+        for (TrainRecord r : manager().getRecords()) {
+            if (!r.isDisposed() && r.getLeftDetectedTrackAt() == block) {
+                found.add(r);
+            }
+        }
+        found.sort(Comparator.comparing((TrainRecord r) -> r.getHistory().get(0).getTime()).reversed());
+        return found;
+    }
+
+    /**
+     * The trains to offer for a Block, most likely first: those last seen
+     * leaving it onto track that isn't a Block (see {@link #leftBy}), then
+     * those with an end next to it, then the others, each by name.
      *
      * @param block the Block
      * @return the records not already in the Block
@@ -98,8 +120,12 @@ public final class TrainCorrections {
         Comparator<TrainRecord> byName = Comparator.comparing(TrainRecord::getName);
         next.sort(byName);
         others.sort(byName);
-        next.addAll(others);
-        return next;
+        List<TrainRecord> all = new ArrayList<>(leftBy(block));
+        next.removeAll(all);
+        others.removeAll(all);
+        all.addAll(next);
+        all.addAll(others);
+        return all;
     }
 
     /**

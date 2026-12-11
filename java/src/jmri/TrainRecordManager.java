@@ -212,6 +212,24 @@ public interface TrainRecordManager extends PropertyChangeProvider {
     @InvokeOnLayoutThread
     void reportOverdue(@Nonnull TrainRecord record, @Nonnull Block block, boolean commanded);
 
+    /**
+     * Report that a train in one Block, whose leading end had surely passed
+     * the end of it towards an exit onto track that isn't a Block, has left
+     * detected track there: the Block has gone empty. It is no longer
+     * placed, and its history says where it went. A train that is not placed
+     * is only noted as having left there, as when where it left is kept from
+     * one session to the next.
+     *
+     * @param record the train's record, placed in that Block alone, or not
+     *               placed
+     * @param block  the Block it left
+     * @since 5.19.2
+     */
+    @InvokeOnLayoutThread
+    default void reportLeftDetectedTrack(@Nonnull TrainRecord record, @Nonnull Block block) {
+        // a manager that keeps no records has nothing to do
+    }
+
     /** How many entries each Block's history keeps. */
     int BLOCK_HISTORY_LENGTH = 20;
 
