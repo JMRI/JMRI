@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/operations/train-server.json",
     "title": "jmri-json-train-server-message",
     "type": "object",
     "description": "Data portion of message from JMRI to client for type \"train\"",
@@ -75,16 +76,14 @@
             "type": "array",
             "description": "Sorted list of engines in train",
             "items": {
-                "type": "object",
-                "description": "JSON object for each engine; matches the data in the \"engine\" schema"
+                "$ref": "engine-server.json"
             }
         },
         "cars": {
             "type": "array",
             "description": "Sorted list of cars in train",
             "items": {
-                "type": "object",
-                "description": "JSON object for each car; matches the data in the \"car\" schema"
+                "$ref": "car-server.json"
             }
         },
         "trainDepartsName": {

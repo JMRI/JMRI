@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/operations/rollingStock-client.json",
     "title": "jmri-json-rollingStock-client-message",
     "type": "object",
     "description": "Data portion of message from client to JMRI for type \"rollingStock\" (note that the only valid client method for \"rollingStock\" is \"list\")",

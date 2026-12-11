@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/signalhead/signalHead-client.json",
     "title": "jmri-json-signalHead-client-message",
     "type": "object",
     "description": "Schema data object in message from client to JMRI for type \"signalHead\"",

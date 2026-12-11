@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/schema/schema-client.json",
     "title": "jmri-json-schema-client-message",
     "type": "object",
     "description": "Data in a \"schema\" request from a client",

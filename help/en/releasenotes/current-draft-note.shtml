@@ -1152,6 +1152,12 @@
                 engines, kernels and car types now match what the server
                 sends and accepts. A train's lead engine and the locations
                 on its route are now part of the train schema.</li>
+            <li>JSON server: the JSON schemas for operations trains, kernels,
+                car types and locations now include the full car, engine and
+                track schemas, so a client that validates these messages checks
+                every car and engine in them. A car or engine message with a
+                destination of null now fails validation. Before, the server
+                rejected it.</li>
             <li>JSON server: a client can now configure the connections to the
                 layout hardware, without the preferences window. The new
                 <code>connectionType</code> type lists the connection types

@@ -1,8 +1,9 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/operations/engine-client.json",
     "title": "jmri-json-engine-client-message",
     "type": "object",
-    "description": "Schema data object in message from client to JMRI for type \"engine\"",
+    "description": "Schema data object in message from client to JMRI for type \"engine\". Properties that are marked readOnly are sent by the server and are ignored if a client sends them. Validation does not reject them.",
     "properties": {
         "name": {
             "type": "string",
@@ -10,7 +11,8 @@
         },
         "order": {
             "type": "string",
-            "description": "The engine order"
+            "description": "The engine order",
+            "readOnly": true
         },
         "road": {
             "type": "string",
@@ -40,7 +42,8 @@
                 "string",
                 "null"
             ],
-            "description": "The name of the consist the engine is in"
+            "description": "The name of the consist the engine is in",
+            "readOnly": true
         },
         "trainId": {
             "type": [
@@ -54,32 +57,35 @@
                 "string",
                 "null"
             ],
-            "description": "name of train engine is assigned to, null if not assigned"
+            "description": "name of train engine is assigned to, null if not assigned",
+            "readOnly": true
         },
         "trainIconName": {
             "type": [
                 "string",
                 "null"
             ],
-            "description": "icon name of train engine is assigned to, null if not assigned"
+            "description": "icon name of train engine is assigned to, null if not assigned",
+            "readOnly": true
         },
         "destination": {
-            "type": [
-                "object",
-                "null"
-            ],
-            "description": "the current destination of the engine"
+            "description": "the current destination of the engine; it cannot be null, since the service looks the location up by its id",
+            "$ref": "rollingStock-common.json#/$defs/rollingStockLocationReference"
         },
         "length": {
             "type": "integer",
             "description": "Current engine length for available siding calculations"
         },
         "location": {
-            "type": [
-                "object",
-                "null"
-            ],
-            "description": "The current location of the engine"
+            "description": "The current location of the engine",
+            "oneOf": [
+                {
+                    "$ref": "rollingStock-common.json#/$defs/rollingStockLocationReference"
+                },
+                {
+                    "type": "null"
+                }
+            ]
         },
         "model": {
             "type": "string",
@@ -87,7 +93,8 @@
         },
         "hp": {
             "type": "string",
-            "description": "The HP of engine"
+            "description": "The HP of engine",
+            "readOnly": true
         },
         "outOfService": {
             "type": "boolean",
@@ -113,14 +120,16 @@
                 "string",
                 "null"
             ],
-            "description": "The location of the last reported sighting of the tag"
+            "description": "The location of the last reported sighting of the tag",
+            "readOnly": true
         },
         "whenLastSeen": {
             "type": [
                 "string",
                 "null"
             ],
-            "description": "The timestamp of the last reported sighting of the tag"
+            "description": "The timestamp of the last reported sighting of the tag",
+            "readOnly": true
         },
         "type": {
             "type": "string",
@@ -128,11 +137,25 @@
         },
         "weight": {
             "type": "number",
-            "description": "Weight of engine in tons"
+            "description": "Weight of engine in tons",
+            "readOnly": true
         },
         "weightTons": {
             "type": "string",
             "description": "Weight of engine in tons"
+        },
+        "carSubType": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The engine sub type; not displayed in manifests and switch lists",
+            "readOnly": true
+        },
+        "rename": {
+            "type": "string",
+            "description": "Old name of engine if road or number has changed",
+            "readOnly": true
         }
     },
     "additionalProperties": false,

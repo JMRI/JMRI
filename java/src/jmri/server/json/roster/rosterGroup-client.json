@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/roster/rosterGroup-client.json",
     "title": "jmri-json-rosterGroup-client-message",
     "type": "object",
     "description": "Schema data object in message from client to JMRI for type \"rosterGroup\"",

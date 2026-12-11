@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/operations/location-server.json",
     "title": "jmri-json-location-server-message",
     "type": "object",
     "description": "Data portion of message from JMRI to client for type \"location\"",
@@ -36,9 +37,9 @@
         },
         "track": {
             "type": "array",
-            "description": "The tracks at this location; each matches the data in the \"track\" schema",
+            "description": "The tracks at this location",
             "items": {
-                "type": "object"
+                "$ref": "track-server.json"
             }
         }
     },

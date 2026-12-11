@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/operations/kernel-server.json",
     "title": "jmri-json-kernel-server-message",
     "type": "object",
     "description": "Data portion of message from JMRI to client for operations type \"kernel\"",
@@ -18,17 +19,21 @@
         },
         "cars": {
             "type": "array",
-            "description": "The cars in the kernel; each matches the data in the \"car\" schema",
+            "description": "The cars in the kernel",
             "items": {
-                "type": "object"
+                "$ref": "car-server.json"
             }
         },
         "lead": {
-            "type": [
-                "object",
-                "null"
-            ],
-            "description": "The lead car in the kernel; matches the data in the \"car\" schema"
+            "description": "The lead car in the kernel, or null if the kernel has no lead car",
+            "oneOf": [
+                {
+                    "$ref": "car-server.json"
+                },
+                {
+                    "type": "null"
+                }
+            ]
         },
         "rename": {
             "type": "string",
