@@ -1,5 +1,14 @@
 package jmri.jmrit.display;
 
+import javax.swing.JMenu;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
+
+import jmri.util.JUnitAppender;
+import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
+import jmri.util.swing.JemmyUtil;
+
 import org.junit.jupiter.api.*;
 import org.junit.Assert;
 
@@ -41,6 +50,38 @@ public class AnalogClock2DisplayTest extends PositionableJComponentTest {
         Assert.assertNull("URL before set",a.getURL());
         a.setULRL("bar");
         Assert.assertEquals("URL after set","bar",a.getURL());
+    }
+
+    // the computer clock can't change its rate or stop
+    private void useComputerClock() {
+        JUnitUtil.useComputerTimeProvider();
+    }
+
+    private void clickAndCloseErrorDialog(JMenuItem item) {
+        Thread dialog = JemmyUtil.createModalDialogOperatorThread(Bundle.getMessage("ErrorTitle"), Bundle.getMessage("ButtonOK"));
+        ThreadingUtil.runOnGUI(item::doClick);
+        JUnitUtil.waitThreadTerminated(dialog);
+    }
+
+    @Test
+    public void testRunRefused(){
+
+        useComputerClock();
+        a.setScaleMenu(new JPopupMenu());
+        clickAndCloseErrorDialog(a.runMenu);
+        JUnitAppender.assertWarnMessageStartsWith("Unable to start or stop the clock:");
+    }
+
+    @Test
+    public void testRateRefused(){
+
+        useComputerClock();
+        JPopupMenu popup = new JPopupMenu();
+        a.setScaleMenu(popup);
+        JMenu rateMenu = (JMenu) popup.getComponent(1);
+        clickAndCloseErrorDialog(rateMenu.getItem(1));
+        JUnitAppender.assertErrorMessageStartsWith("TimebaseRateException for rate= 2");
+        Assert.assertEquals("rate unchanged", 1.0, a.rate, 0.0);
     }
 
     @Override
