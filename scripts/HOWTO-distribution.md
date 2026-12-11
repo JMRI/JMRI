@@ -243,11 +243,10 @@ This is the next release in the 5.18 cycle. It's intended to be created from the
 
 - If you changed anything, commit it back.
 
-- Commit the current copy of these notes, then push directly back to master on GitHub.
+- Commit the current copy of these notes.
 
 ```
         git commit -m"for 5.19.2" scripts/HOWTO-distribution.md
-        git push github
 ```
 
 ================================================================================
@@ -316,8 +315,6 @@ This section describes in detail the process for creating the release note for a
         cp help/en/releasenotes/jmri5.19-master.shtml help/en/releasenotes/current-draft-note.shtml
         cp help/en/releasenotes/warnings-master.shtml help/en/releasenotes/current-draft-warnings.shtml
         git commit -m"start for 5.19.3 release note" help/en/releasenotes/*.shtml
-        git push github
-        git pull
 ```
 
 - Commit release note, push and pull back
@@ -360,7 +357,7 @@ This section describes in detail the process for creating the release note for a
         git commit -m"5.19.2 until next release" release.properties pom.xml
 ```
 
- - Recreate the Software BOM. For instructions on how to install `spdx-sbom-generator` see the [project page](https://github.com/opensbom-generator/spdx-sbom-generator). Note that a large number of changes from the previous version of the `lib/bom-Java-Maven.spdx` file are expected:  The bill of materials is processed in parallel, and the output order depends on which Maven repository responded quickest.
+ - Recreate the Software BOM. For instructions on how to install `spdx-sbom-generator` see the [project page](https://github.com/opensbom-generator/spdx-sbom-generator). Note that a large number of changes from the previous version of the `lib/bom-Java-Maven.spdx` file are expected:  The bill of materials is processed in parallel, and the output order depends on which Maven repository responded quickest.  Then push directly back to master on GitHub.
 ```
         spdx-sbom-generator -o lib
         git commit -m"SBOM update for 5.19.2" lib/bom-Java-Maven.spdx
