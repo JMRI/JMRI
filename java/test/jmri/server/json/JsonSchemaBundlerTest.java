@@ -186,6 +186,26 @@ public class JsonSchemaBundlerTest {
         assertThrows(IOException.class, () -> bundle(a));
     }
 
+    @Test
+    public void testNestedIdThrows() {
+        String a = schema("a", "\"properties\":{\"x\":{\"$id\":\"" + id("x") + "\",\"type\":\"string\"}}");
+        assertThrows(IOException.class, () -> bundle(a));
+    }
+
+    @Test
+    public void testNestedIdInReferencedSchemaThrows() {
+        schema("b", "\"$defs\":{\"y\":{\"$id\":\"" + id("y") + "\",\"type\":\"string\"}}");
+        String a = schema("a", "\"properties\":{\"x\":{\"$ref\":\"b.json\"}}");
+        assertThrows(IOException.class, () -> bundle(a));
+    }
+
+    @Test
+    public void testPropertyNamedIdIsAllowed() throws IOException {
+        schema("b", "\"type\":\"string\"");
+        String a = schema("a", "\"properties\":{\"$id\":{\"$ref\":\"b.json\"}}");
+        assertTrue(bundle(a).get("$defs").has(id("b")));
+    }
+
     /**
      * Check that the validator JMRI uses finds the embedded schemas by their
      * {@code $id}, and applies them, including to schemas that are embedded

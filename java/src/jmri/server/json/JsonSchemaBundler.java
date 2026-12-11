@@ -34,6 +34,12 @@ import javax.annotation.Nonnull;
  * under {@value #RESOURCE_BASE}. References to anything else, such as the JSON
  * Schema meta-schema, are not touched. Schemas that refer to each other in a
  * cycle are allowed; each schema is embedded once.
+ * <p>
+ * Each schema file has one {@code "$id"}, at its root. Every {@code "$ref"}
+ * in the file is resolved against that {@code "$id"}. In JSON Schema 2020-12,
+ * a subschema with its own {@code "$id"} changes the base for the references
+ * in it. This class does not support that, so it rejects a nested
+ * {@code "$id"}.
  */
 public class JsonSchemaBundler {
 
@@ -84,7 +90,8 @@ public class JsonSchemaBundler {
      *         {@code "$defs"}
      * @throws IOException if a schema that is referred to cannot be read, or
      *                     has an {@code "$id"} other than the one it is
-     *                     referred to by
+     *                     referred to by, or if a schema has an
+     *                     {@code "$id"} that is not at its root
      */
     @Nonnull
     public JsonNode bundle(@Nonnull JsonNode schema) throws IOException {
@@ -95,7 +102,7 @@ public class JsonSchemaBundler {
         Map<String, JsonNode> embedded = new LinkedHashMap<>();
         Set<String> seen = new HashSet<>();
         seen.add(rootId);
-        collect(schema, URI.create(rootId), seen, embedded);
+        collect(schema, URI.create(rootId), false, seen, embedded);
         if (embedded.isEmpty()) {
             return schema;
         }
@@ -106,9 +113,13 @@ public class JsonSchemaBundler {
         return result;
     }
 
-    private void collect(JsonNode node, URI base, Set<String> seen, Map<String, JsonNode> embedded)
-            throws IOException {
+    private void collect(JsonNode node, URI base, boolean nested, Set<String> seen,
+            Map<String, JsonNode> embedded) throws IOException {
         if (node.isObject()) {
+            if (nested && node.has(ID)) {
+                throw new IOException("Schema " + base + " has a nested $id \"" + node.get(ID).asText()
+                        + "\", which is not supported");
+            }
             JsonNode ref = node.get(REF);
             if (ref != null && ref.isTextual() && !ref.asText().startsWith("#")) {
                 embed(ref.asText(), base, seen, embedded);
@@ -117,15 +128,15 @@ public class JsonSchemaBundler {
                 if (NAME_KEYWORDS.contains(field.getKey())) {
                     // the keys are names, so a property can be named "default"
                     for (JsonNode child : field.getValue()) {
-                        collect(child, base, seen, embedded);
+                        collect(child, base, true, seen, embedded);
                     }
                 } else if (!DATA_KEYWORDS.contains(field.getKey())) {
-                    collect(field.getValue(), base, seen, embedded);
+                    collect(field.getValue(), base, true, seen, embedded);
                 }
             }
         } else {
             for (JsonNode child : node) {
-                collect(child, base, seen, embedded);
+                collect(child, base, true, seen, embedded);
             }
         }
     }
@@ -147,7 +158,7 @@ public class JsonSchemaBundler {
             throw new IOException("Schema " + id + " has $id \"" + schema.path(ID).asText() + "\"");
         }
         embedded.put(id, schema);
-        collect(schema, URI.create(id), seen, embedded);
+        collect(schema, URI.create(id), false, seen, embedded);
     }
 
     private JsonNode read(String id) throws IOException {
