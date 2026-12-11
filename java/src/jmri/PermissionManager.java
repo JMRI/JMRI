@@ -64,6 +64,44 @@ public interface PermissionManager {
     void changePassword(String newPassword, String oldPassword);
 
     /**
+     * Change the password of the user of a remote session.
+     * This is for the web server and other remote connections.
+     * <p>
+     * The method changes the password only if all of these are true:
+     * <ul>
+     * <li>The permission system is enabled.</li>
+     * <li>The session is logged in, and its user still exists. If the user
+     * was removed or replaced, the manager ends the session.</li>
+     * <li>The user of the session has the permission
+     * {@link PermissionsSystemAdmin#PERMISSION_EDIT_OWN_PASSWORD}. A remote
+     * user needs this permission. A local user with the permission
+     * {@link PermissionsSystemAdmin#PERMISSION_EDIT_PERMISSIONS} can also
+     * change a password, but this method does not use that permission.</li>
+     * <li>The old password is correct.</li>
+     * <li>The new password is not blank, or the manager allows empty
+     * passwords.</li>
+     * </ul>
+     * After a change, the manager ends the other remote sessions of the same
+     * user. The session in the call stays logged in.
+     * <p>
+     * The method does not show a dialog. The method does not log a password.
+     *
+     * @param sessionId   the session ID
+     * @param newPassword the new password
+     * @param oldPassword the old password
+     * @return true if the password was changed, false otherwise
+     * @throws java.io.UncheckedIOException if the manager cannot save the
+     *                                      settings. The password does not
+     *                                      change in this case.
+     * @throws IllegalStateException        if the manager fails with another
+     *                                      exception while it saves the
+     *                                      settings. The password does not
+     *                                      change in this case.
+     * @since 5.19.2
+     */
+    boolean remoteChangePassword(String sessionId, String newPassword, String oldPassword);
+
+    /**
      * Login locally to JMRI.
      * @param username the username
      * @param password the password

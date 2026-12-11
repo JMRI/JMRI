@@ -626,6 +626,9 @@
         <name xml:lang="cs">Profilace rychlosti</name>
         <adapter>jmri.jmrit.roster.swing.speedprofile.SpeedProfileAction</adapter>
     </node>
+    <node name="Check Starting and Stopping Settings">
+        <adapter>jmri.jmrit.roster.swing.StoppingCheckAction</adapter>
+    </node>
     <node>separator</node><!-- separator -->
     <node name="Start WiThrottle Server">
         <name xml:lang="fr">Lancer Serveur WiThrottle</name>

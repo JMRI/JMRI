@@ -612,6 +612,8 @@
  <indexitem text="Roster (Decoder List) " target="manual.DecoderPro.Main_Roster">
   <indexitem text="Locos Due for Service (running time) " target="package.jmri.jmrit.roster.swing.ServiceDue"/>
 
+  <indexitem text="Starting and Stopping Settings (decoder momentum, delays, braking) " target="package.jmri.jmrit.roster.swing.StoppingCheck"/>
+
   <indexitem text="Roster Group Table " target="package.jmri.jmrit.roster.swing.RosterGroupTable"/>
 
   <indexitem text="Roster Groups " target="manual.DecoderPro.Main_RosterGroup"/>
@@ -720,6 +722,8 @@
  <indexitem text="Simple Signal Logic " target="package.jmri.jmrit.blockboss.BlockBossFrame"/>
 
  <indexitem text="Simple Turnout Control " target="package.jmri.jmrit.simpleturnoutctrl.SimpleTurnoutCtrl"/>
+
+ <indexitem text="Simulated Layout Faults " target="package.jmri.jmrit.simulation.swing.SimulatedFaultsPane"/>
 
  <indexitem text="Simulated Trains " target="html.tools.simulatedtrains.index"/>
 

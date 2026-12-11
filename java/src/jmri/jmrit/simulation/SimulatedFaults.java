@@ -87,7 +87,12 @@ public final class SimulatedFaults {
     }
 
     private static String name(@CheckForNull Block b) {
-        return b == null ? "the end of the track" : b.getDisplayName();
+        return b == null ? Bundle.getMessage("EndOfTrackName") : b.getDisplayName();
+    }
+
+    /** A length in mm as written in a fault's description: to the nearest 0.1 mm. */
+    private static String mm(double mm) {
+        return jmri.util.IntlUtilities.valueOf(Math.rint(mm * 10.0) / 10.0);
     }
 
     private static void checkStretch(double fromMm, double toMm) {
@@ -112,8 +117,7 @@ public final class SimulatedFaults {
         checkStretch(fromMm, toMm);
         synchronized (layout) {
             dropOuts.add(new Stretch(Objects.requireNonNull(block), from, fromMm, toMm));
-            described.add("drop-out in " + name(block) + " from " + fromMm + " to " + toMm + " mm from "
-                    + name(from));
+            described.add(Bundle.getMessage("FaultDropOut", name(block), mm(fromMm), mm(toMm), name(from)));
         }
     }
 
@@ -136,8 +140,8 @@ public final class SimulatedFaults {
             random = new Random(seed);
             randomProbability = probability;
             randomLengthMm = lengthMm;
-            described.add("drop-outs at random, seed " + seed + ", probability " + probability + ", "
-                    + lengthMm + " mm");
+            described.add(Bundle.getMessage("FaultDropOutsAtRandom", seed,
+                    jmri.util.IntlUtilities.valueOf(Math.rint(probability * 1000.0) / 10.0), mm(lengthMm)));
         }
     }
 
@@ -179,7 +183,7 @@ public final class SimulatedFaults {
             layout.checkNoTrains();
             swapped.put(Objects.requireNonNull(a), Objects.requireNonNull(b));
             swapped.put(b, a);
-            described.add("sensors of " + name(a) + " and " + name(b) + " swapped");
+            described.add(Bundle.getMessage("FaultSensorsSwapped", name(a), name(b)));
         }
     }
 
@@ -199,7 +203,7 @@ public final class SimulatedFaults {
         synchronized (layout) {
             layout.checkNoTrains();
             layout.models().setTrueLength(Objects.requireNonNull(block), lengthMm);
-            described.add("real length of " + name(block) + " " + lengthMm + " mm");
+            described.add(Bundle.getMessage("FaultRealLength", name(block), mm(lengthMm)));
         }
     }
 
@@ -214,7 +218,7 @@ public final class SimulatedFaults {
     public void stall(@Nonnull VirtualTrain train) {
         layout.stall(Objects.requireNonNull(train), true);
         synchronized (layout) {
-            described.add("train " + train.getName() + " stalled");
+            described.add(Bundle.getMessage("FaultTrainStalled", train.getName()));
         }
     }
 
@@ -233,7 +237,7 @@ public final class SimulatedFaults {
         }
         synchronized (layout) {
             stallPoints.add(new Stretch(Objects.requireNonNull(block), from, mm, mm));
-            described.add("stall in " + name(block) + " at " + mm + " mm from " + name(from));
+            described.add(Bundle.getMessage("FaultStallPoint", name(block), mm(mm), name(from)));
         }
     }
 
@@ -279,7 +283,7 @@ public final class SimulatedFaults {
     public VirtualTrain breakaway(@Nonnull VirtualTrain train, double fromFrontMm) {
         VirtualTrain rear = layout.breakaway(Objects.requireNonNull(train), fromFrontMm);
         synchronized (layout) {
-            described.add("train " + train.getName() + " parted " + fromFrontMm + " mm from its front");
+            described.add(Bundle.getMessage("FaultTrainParted", train.getName(), mm(fromFrontMm)));
         }
         return rear;
     }
@@ -311,7 +315,7 @@ public final class SimulatedFaults {
     List<String> describe() {
         List<String> list = new ArrayList<>(described);
         for (Block b : phantoms) {
-            list.add("phantom occupancy in " + name(b));
+            list.add(Bundle.getMessage("FaultPhantom", name(b)));
         }
         return list;
     }

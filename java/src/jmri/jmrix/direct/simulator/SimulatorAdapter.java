@@ -43,6 +43,43 @@ public class SimulatorAdapter extends PortController implements Runnable {
         super(new DirectSystemConnectionMemo("N", Bundle.getMessage("DirectSimulatorName"))); // pass customized user name
 
         setManufacturer(jmri.jmrix.direct.DirectConnectionTypeList.DIRECT);
+        addSimulatedTrainsOption();
+    }
+
+    /**
+     * Told of the bytes the simulated interface receives, the serial form of
+     * the DCC signal, as simulated trains need them.
+     *
+     * @since 5.19.2
+     */
+    @FunctionalInterface
+    public interface MessageListener {
+
+        /**
+         * @param bytes     the bytes received, each 0 to 255, in order
+         * @param timeNanos when they were received, on the
+         *                  {@link System#nanoTime()} scale
+         */
+        void messageReceived(int[] bytes, long timeNanos);
+    }
+
+    private final java.util.List<MessageListener> messageListeners =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /**
+     * @param listener to be told of the bytes received
+     * @since 5.19.2
+     */
+    public void addMessageListener(MessageListener listener) {
+        messageListeners.add(listener);
+    }
+
+    /**
+     * @param listener to be told no more
+     * @since 5.19.2
+     */
+    public void removeMessageListener(MessageListener listener) {
+        messageListeners.remove(listener);
     }
 
     /**
@@ -121,6 +158,25 @@ public class SimulatorAdapter extends PortController implements Runnable {
     /**
      * {@inheritDoc}
      */
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Also ends the simulator's thread.
+     */
+    @Override
+    public void dispose() {
+        if (sourceThread != null) {
+            sourceThread.interrupt();
+            try {
+                sourceThread.join(1000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            sourceThread = null;
+        }
+        super.dispose();
+    }
+
     @Override
     public void connect() throws java.io.IOException {
         log.debug("connect called");
@@ -236,6 +292,24 @@ public class SimulatorAdapter extends PortController implements Runnable {
     }
 
     /**
+     * Tell listeners of the bytes received, whole: a {@link Message} keeps
+     * only 7 bits of each, as for text.
+     */
+    private void tellListeners(byte[] buffer, int n) {
+        if (messageListeners.isEmpty() || n <= 0) {
+            return;
+        }
+        long now = System.nanoTime();
+        int[] bytes = new int[n];
+        for (int i = 0; i < n; i++) {
+            bytes[i] = buffer[i] & 0xFF;
+        }
+        for (MessageListener l : messageListeners) {
+            l.messageReceived(bytes, now);
+        }
+    }
+
+    /**
      * Read one incoming message from the buffer and set
      * outputBufferEmpty to true.
      */
@@ -321,6 +395,7 @@ public class SimulatorAdapter extends PortController implements Runnable {
 
         nchars = inpipe.read(rcvBuffer, 0, 32);
         log.debug("new message received");
+        tellListeners(rcvBuffer, nchars);
         Message msg = new Message(nchars);
 
         for (int i = 0; i < nchars; i++) {

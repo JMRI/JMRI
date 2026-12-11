@@ -363,6 +363,7 @@
 <mapID target="package.jmri.jmrit.powerpanel.PowerPanelFrame" url="package/jmri/jmrit/powerpanel/PowerPanelFrame.shtml"/>
 <mapID target="package.jmri.jmrit.roster.swing.RosterGroupTable" url="package/jmri/jmrit/roster/swing/RosterGroupTable.shtml"/>
 <mapID target="package.jmri.jmrit.roster.swing.ServiceDue" url="package/jmri/jmrit/roster/swing/ServiceDue.shtml"/>
+<mapID target="package.jmri.jmrit.roster.swing.StoppingCheck" url="package/jmri/jmrit/roster/swing/StoppingCheck.shtml"/>
 <mapID target="package.jmri.jmrit.sendpacket.SendPacketFrame" url="package/jmri/jmrit/sendpacket/SendPacketFrame.shtml"/>
 <mapID target="package.jmri.jmrit.sensorgroup.SensorGroupFrame" url="package/jmri/jmrit/sensorgroup/SensorGroupFrame.shtml"/>
 <mapID target="package.jmri.jmrit.signalling.AddEditSignalingLogic" url="package/jmri/jmrit/signalling/AddEditSignalingLogic.shtml"/>
@@ -371,6 +372,7 @@
 <mapID target="package.jmri.jmrit.simplelightctrl.SimpleLightCtrl" url="package/jmri/jmrit/simplelightctrl/SimpleLightCtrl.shtml"/>
 <mapID target="package.jmri.jmrit.simpleprog.SimpleProgFrame" url="package/jmri/jmrit/simpleprog/SimpleProgFrame.shtml"/>
 <mapID target="package.jmri.jmrit.simpleturnoutctrl.SimpleTurnoutCtrl" url="package/jmri/jmrit/simpleturnoutctrl/SimpleTurnoutCtrl.shtml"/>
+<mapID target="package.jmri.jmrit.simulation.swing.SimulatedFaultsPane" url="package/jmri/jmrit/simulation/swing/SimulatedFaultsPane.shtml"/>
 <mapID target="package.jmri.jmrit.throttle.ThrottleFrame" url="package/jmri/jmrit/throttle/ThrottleFrame.shtml"/>
 <mapID target="package.jmri.jmrit.trainrecord.TrainTracking" url="package/jmri/jmrit/trainrecord/TrainTracking.shtml"/>
 <mapID target="package.jmri.jmrit.ussctc.FollowerFrame" url="package/jmri/jmrit/ussctc/FollowerFrame.shtml"/>

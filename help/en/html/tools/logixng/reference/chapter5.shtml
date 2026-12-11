@@ -203,6 +203,7 @@
         <li><a href="#item_table">Table</a></li>
         <li><a href="#item_throttle">Throttle</a></li>
         <li><a href="#item_throttle_function">Throttle function</a></li>
+        <li><a href="#item_train_tracking">Train tracking</a></li>
         <li><a href="#item_turnout">Turnout</a></li>
         <li><a href="#item_turnout_lock">Turnout, lock</a></li>
         <li><a href="#WarrantAction">Warrant</a></li>
@@ -945,6 +946,29 @@ LogixNG: IQ:AUTO:0001
       protocol used to request the throttle, from the protocols the connection supports, for example
       <strong>Motorola</strong> or <strong>MFX</strong> on a Marklin connection. <strong>Default</strong>
       leaves the choice to the connection, as before.</p>
+
+      <!-- = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = -->
+
+      <h4 id="item_train_tracking">Train tracking<span class="since">since 5.19.2</span></h4>
+
+      <p>Corrects train tracking for the selected Block. It changes only train tracking's records,
+      nothing on the layout, and nothing in Dispatcher or Warrants.</p>
+
+      <ul>
+        <li><strong>the train named is here:</strong> the train with the name given is in the
+        Block, and nowhere else.</li>
+
+        <li><strong>confirm the trains here:</strong> the trains train tracking has in the Block
+        are there.</li>
+
+        <li><strong>no train is here:</strong> every train recorded in the Block is taken out of
+        it.</li>
+
+        <li><strong>don't trust its detector:</strong> train tracking takes no notice of the
+        Block's detector until it is trusted again.</li>
+
+        <li><strong>trust its detector again</strong></li>
+      </ul>
 
       <!-- = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = -->
 

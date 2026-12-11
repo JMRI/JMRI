@@ -134,6 +134,10 @@ public class JsonUtilHttpService extends JsonHttpService {
                 return this.getConfigProfile(name, request);
             case JSON.VERSION:
                 return this.getVersion();
+            case JSON.SESSION_CHANGE_PASSWORD:
+                // a password must not be in the URL of a GET
+                throw new JsonException(HttpServletResponse.SC_METHOD_NOT_ALLOWED,
+                        Bundle.getMessage(request.locale, "GetNotAllowed", type), request.id);
             default:
                 throw new JsonException(HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
                         Bundle.getMessage(request.locale, JsonException.ERROR_UNKNOWN_TYPE, type), request.id);
@@ -187,6 +191,8 @@ public class JsonUtilHttpService extends JsonHttpService {
                 return this.postSessionLogin(name, data, request);
             case JSON.SESSION_LOGOUT:
                 return this.postSessionLogout(name, data, request);
+            case JSON.SESSION_CHANGE_PASSWORD:
+                return this.postSessionChangePassword(data, request);
             case JSON.SYSTEM_CONNECTION:
             case JSON.SYSTEM_CONNECTIONS:
                 if (data.has(JSON.USERNAME) || data.has(JSON.PREFIX) || data.has(JSON.VALUES)) {
@@ -956,15 +962,39 @@ public class JsonUtilHttpService extends JsonHttpService {
      */
     private void checkPermission(@Nonnull Permission permission, @Nonnull String notPermittedKey,
             @Nonnull JsonNode data, @Nonnull JsonRequest request) throws JsonException {
+        checkPermission(permission, "ErrorRemoteConfigurationDisabled", "ErrorRemoteConfigurationNotLoggedIn",
+                notPermittedKey, data, request);
+    }
+
+    /**
+     * Check that the client has a permission. The permission system must be
+     * enabled, the client must send the token of a session from
+     * {@value JSON#SESSION_LOGIN}, and the user of the session must have the
+     * permission.
+     *
+     * @param permission      the permission
+     * @param disabledKey     the bundle key of the error if the permission
+     *                        system is disabled
+     * @param notLoggedInKey  the bundle key of the error if the token is not
+     *                        of a logged in session
+     * @param notPermittedKey the bundle key of the error if the user does not
+     *                        have the permission
+     * @param data            the request data with the session token
+     * @param request         the JSON request
+     * @throws JsonException if the client does not have the permission
+     */
+    private void checkPermission(@Nonnull Permission permission, @Nonnull String disabledKey,
+            @Nonnull String notLoggedInKey, @Nonnull String notPermittedKey, @Nonnull JsonNode data,
+            @Nonnull JsonRequest request) throws JsonException {
         PermissionManager manager = InstanceManager.getDefault(PermissionManager.class);
         if (!manager.isEnabled()) {
             throw new JsonException(HttpServletResponse.SC_FORBIDDEN,
-                    Bundle.getMessage(request.locale, "ErrorRemoteConfigurationDisabled"), request.id);
+                    Bundle.getMessage(request.locale, disabledKey), request.id);
         }
         String token = data.path(JSON.TOKEN).asText("");
         if (!manager.isRemotelyLoggedIn(token)) {
             throw new JsonException(HttpServletResponse.SC_UNAUTHORIZED,
-                    Bundle.getMessage(request.locale, "ErrorRemoteConfigurationNotLoggedIn"), request.id);
+                    Bundle.getMessage(request.locale, notLoggedInKey), request.id);
         }
         if (!manager.hasAtLeastRemotePermission(token, permission, BooleanPermission.BooleanValue.TRUE)) {
             throw new JsonException(HttpServletResponse.SC_FORBIDDEN,
@@ -1176,6 +1206,65 @@ public class JsonUtilHttpService extends JsonHttpService {
     }
 
     /**
+     * Handle a request to change the password of the user of a session. The
+     * method never returns a password. This method and the permission manager
+     * do not log a password. The JSON server can log the whole request at the
+     * debug level, with the passwords.
+     *
+     * @param data    JSON data with the session token, the old password and
+     *                the new password
+     * @param request the JSON request
+     * @return JSON response with an empty data object
+     * @throws JsonException if the client is not logged in, does not have the
+     *                       permission, the password is not valid, or the
+     *                       permission manager cannot save the new password
+     */
+    private JsonNode postSessionChangePassword(@Nonnull JsonNode data, @Nonnull JsonRequest request)
+            throws JsonException {
+        checkPermission(PermissionsSystemAdmin.PERMISSION_EDIT_OWN_PASSWORD, "ErrorChangePasswordDisabled",
+                "ErrorChangePasswordNotLoggedIn", "ErrorChangePasswordNotPermitted", data, request);
+        String oldPassword = optionalText(data, JSON.OLD_PASSWORD, request);
+        String newPassword = optionalText(data, JSON.NEW_PASSWORD, request);
+        if (oldPassword == null) {
+            throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
+                    Bundle.getMessage(request.locale, "ErrorMissingParameter", JSON.OLD_PASSWORD), request.id);
+        }
+        if (newPassword == null) {
+            throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
+                    Bundle.getMessage(request.locale, "ErrorMissingParameter", JSON.NEW_PASSWORD), request.id);
+        }
+        PermissionManager manager = InstanceManager.getDefault(PermissionManager.class);
+        if (newPassword.isBlank() && !manager.isAllowEmptyPasswords()) {
+            throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
+                    Bundle.getMessage(request.locale, "ErrorChangePasswordEmpty"), request.id);
+        }
+        // the same rule as the dialog that changes a password
+        if (!newPassword.equals(newPassword.trim())) {
+            throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
+                    Bundle.getMessage(request.locale, "ErrorChangePasswordSpaces"), request.id);
+        }
+        String token = data.path(JSON.TOKEN).asText("");
+        boolean changed;
+        try {
+            changed = manager.remoteChangePassword(token, newPassword, oldPassword);
+        } catch (RuntimeException ex) {
+            // for example an UncheckedIOException: the permission manager did not change the password
+            throw new JsonException(HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+                    Bundle.getMessage(request.locale, "ErrorChangePasswordNotSaved"), request.id);
+        }
+        if (!changed) {
+            // the manager ends a session if the user of the session was removed or replaced
+            if (!manager.isRemotelyLoggedIn(token)) {
+                throw new JsonException(HttpServletResponse.SC_UNAUTHORIZED,
+                        Bundle.getMessage(request.locale, "ErrorChangePasswordNotLoggedIn"), request.id);
+            }
+            throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
+                    Bundle.getMessage(request.locale, "ErrorChangePasswordRefused"), request.id);
+        }
+        return message(JSON.SESSION_CHANGE_PASSWORD, mapper.createObjectNode(), request.id);
+    }
+
+    /**
      * Gets the {@link jmri.DccLocoAddress} for a String in the form
      * {@code number(type)} or {@code number}.
      * <p>
@@ -1259,6 +1348,7 @@ public class JsonUtilHttpService extends JsonHttpService {
             case JSON.VERSION:
             case JSON.SESSION_LOGIN:
             case JSON.SESSION_LOGOUT:
+            case JSON.SESSION_CHANGE_PASSWORD:
             case JSON.RESTART:
                 return doSchema(type,
                         server,
