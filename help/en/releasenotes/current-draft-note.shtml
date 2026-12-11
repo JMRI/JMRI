@@ -619,6 +619,9 @@
     <h3>DecoderPro</h3>
         <a id="DecoderPro" name="DecoderPro"></a>
         <ul>
+            <li>The Roster Entry panel within a decoder's panes
+                now lets you directly add the decoder to a Roster Group.
+                See the selector and button at the bottom of the pane.</li>
             <li>Closing a programmer window soon after a CV read or write
                 error no longer logs a NullPointerException from the speed
                 table, and speed table panes no longer leave listeners on the
