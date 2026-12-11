@@ -125,8 +125,6 @@ This is the next release in the 5.18 cycle. It's intended to be created from the
 
 - Disable the [Jenkins Packages job](https://builds.jmri.org/jenkins/job/development/job/packages/) to prevent any hybrid development releases
 
-- Also disable the [Master Installers workflow](https://github.com/JMRI/JMRI/actions/workflows/installers-merge.yml) and the [Nightly Installers workflow](https://github.com/JMRI/JMRI/actions/workflows/installers-schedule.yml): on each, click the "..." button at the top right and pick "Disable workflow"
-
 - Go to the master branch on your local repository. Pull back from the main JMRI/JMRI repository to make sure you're up to date.
 ```
         git checkout master
@@ -649,8 +647,6 @@ File | SHA256 checksum
 - Click "Publish Release"
 
 - Reenable the [Jenkins Packages job](https://builds.jmri.org/jenkins/job/development/job/packages/) to restart creation of development releases
-
-- Reenable the [Master Installers workflow](https://github.com/JMRI/JMRI/actions/workflows/installers-merge.yml) and the [Nightly Installers workflow](https://github.com/JMRI/JMRI/actions/workflows/installers-schedule.yml) the same way they were disabled
 
 ====================================================================================
 
