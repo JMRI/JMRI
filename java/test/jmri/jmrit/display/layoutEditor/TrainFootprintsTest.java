@@ -290,6 +290,15 @@ public class TrainFootprintsTest {
     }
 
     @Test
+    public void testRedrawMovingTrainsIsChosen() {
+        assertEquals(0, le.getTrainFootprints().getMovingRedrawMs(), "only on Block changes unless chosen");
+        le.getTrainFootprints().setMovingRedrawMs(500);
+        assertEquals(500, le.getTrainFootprints().getMovingRedrawMs(), "the choice is kept");
+        le.getTrainFootprints().setMovingRedrawMs(0);
+        assertEquals(0, le.getTrainFootprints().getMovingRedrawMs(), "and can be undone");
+    }
+
+    @Test
     public void testCrossoverLegsAreInTheirOwnBlocks() {
         LayoutTurnout t = new LayoutRHXOver("TO1", le);
         LayoutTurnoutView v = new LayoutRHXOverView((LayoutRHXOver) t, new Point2D.Double(200.0, 100.0), 0.0, 1.0, 1.0, le);

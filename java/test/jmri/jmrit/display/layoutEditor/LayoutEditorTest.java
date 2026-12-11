@@ -825,7 +825,7 @@ public class LayoutEditorTest extends AbstractEditorTestBase<LayoutEditor> {
     public void checkOptionsMenuExists() {
         JMenuOperator jmo = new JMenuOperator(jfo, Bundle.getMessage("MenuOptions"));
         assertNotNull( jmo, "Options Menu Exists");
-        assertEquals( 21, jmo.getItemCount(), "Menu Item Count");
+        assertEquals( 22, jmo.getItemCount(), "Menu Item Count");
     }
 
     @Test

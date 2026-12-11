@@ -65,9 +65,12 @@ class TrainFootprints {
     private TrainRecordManager listeningTo = null;
     private final Set<TrainRecord> recordsListenedTo = new HashSet<>();
     private boolean redrawPending = false;
-    // while a train drawn is moving within its Block, the panel is redrawn this often, so the train is seen moving
-    // between the Block changes that otherwise start a redraw
-    static final int MOVING_REDRAW_MS = 500;
+    /**
+     * The choices of how often to redraw the panel while a train drawn is
+     * moving within its Block, in milliseconds: 0, the default, redraws only
+     * when a train changes Block, as before.
+     */
+    static final int[] MOVING_REDRAW_CHOICES = {0, 500, 1000, 2000};
     private javax.swing.Timer movingRedraw = null;
     private boolean moving = false;
 
@@ -104,9 +107,49 @@ class TrainFootprints {
         keepRedrawing(false);
     }
 
-    private void keepRedrawing(boolean on) {
+    private String getMovingRedrawRef() {
+        return "RedrawMovingTrains__" + editor.getWindowFrameRef();
+    }
+
+    /**
+     * @param ms how often to redraw the panel while a train drawn is moving
+     *           within its Block, in milliseconds; 0 to redraw only when a
+     *           train changes Block
+     */
+    void setMovingRedrawMs(int ms) {
+        InstanceManager.getOptionalDefault(UserPreferencesManager.class)
+                .ifPresent(p -> p.setProperty(TrainFootprints.class.getName(), getMovingRedrawRef(),
+                        Integer.toString(Math.max(0, ms))));
+        if (movingRedraw != null) {
+            movingRedraw.stop();
+            movingRedraw = null;
+        }
+        editor.redrawPanel();
+    }
+
+    /**
+     * @return how often the panel is redrawn while a train drawn is moving
+     *         within its Block, in milliseconds; 0, the default, if only when
+     *         a train changes Block
+     */
+    int getMovingRedrawMs() {
+        Object value = InstanceManager.getOptionalDefault(UserPreferencesManager.class)
+                .map(p -> p.getProperty(TrainFootprints.class.getName(), getMovingRedrawRef())).orElse(null);
+        if (value == null) {
+            return 0;
+        }
+        try {
+            return Math.max(0, Integer.parseInt(value.toString().trim()));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    private void keepRedrawing(boolean trainMoving) {
+        int ms = trainMoving ? getMovingRedrawMs() : 0;
+        boolean on = ms > 0;
         if (on && movingRedraw == null) {
-            movingRedraw = new javax.swing.Timer(MOVING_REDRAW_MS, e -> editor.redrawPanel());
+            movingRedraw = new javax.swing.Timer(ms, e -> editor.redrawPanel());
             movingRedraw.setRepeats(false); // each redraw starts the next only while a train still moves
             movingRedraw.start();
         } else if (on && !movingRedraw.isRunning()) {

@@ -699,11 +699,23 @@
 
         <li><strong>Show Trains from Train Tracking</strong> <span class="since">since 5.19.2</span>
         - If this item is selected, each train that train tracking knows is drawn along the track
-        of the Blocks it is in, in a colour of its own, with its name above it. The track is drawn
+        it is on, in a colour of its own, with its name above it: along the way its turnouts are
+        set, and not on hidden track. When its length and its Blocks' lengths are known, it is drawn
+        to its length, back from its front; its front is where train tracking estimates it to be
+        within its Block, or otherwise at the far end of its front Block. Without them, it is drawn
+        through its Blocks. The track is drawn
         solid where JMRI is sure of where the train is, and dashed and fainter where it isn't, with
         a word saying why (estimated, may be another train, stalled or lost). An arrowhead marks the
         train's front, pointing the way it faces; when JMRI doesn't know which way the train faces,
         a "?" follows its name instead. The choice is kept for each panel in your preferences.</li>
+
+        <li><strong>Redraw Moving Trains</strong> <span class="since">since 5.19.3</span>
+        - With Show Trains from Train Tracking selected, how often the panel is redrawn while a
+        train moves within its Block, so it is seen moving: Only When a Train Changes Block (the
+        default), or every 0.5, 1 or 2 seconds. Train tracking places a train within its Block only
+        from its lead loco's speed profile and the speed commands sent to it, so a train whose loco
+        has no speed profile still moves from Block to Block. More frequent redraws use more of the
+        computer's time on a large panel. The choice is kept for each panel in your preferences.</li>
 
         <li><strong>New Title...</strong> - Selecting this item brings up a small window that
         allows a new panel window title to be entered.</li>
