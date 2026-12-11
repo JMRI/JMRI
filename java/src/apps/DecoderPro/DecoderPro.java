@@ -135,9 +135,11 @@ public class DecoderPro extends Apps {
         }
     }
 
-// main() method is commented out since it's probably not used anymore
-// See: https://jmri-developers.groups.io/g/jmri/message/12240
-/*
+// main() method was commented out since it's probably not used anymore
+// See: https://jmri-developers.groups.io/g/jmri/message/12240  (2026-02-16)
+// But it turns out that it is:
+// See: https://groups.io/g/jmriusers/message/257059  (2026-12-11)
+
     // Main entry point
     public static void main(String args[]) {
 
@@ -151,12 +153,12 @@ public class DecoderPro extends Apps {
 
         setConfigFilename("DecoderProConfig2.properties", args);
         DecoderPro dp = new DecoderPro();
-        JmriJFrame f = new JmriJFrame(jmri.Application.getApplicationName());
+        jmri.util.JmriJFrame f = new jmri.util.JmriJFrame(jmri.Application.getApplicationName());
         createFrame(dp, f);
 
         log.debug("main initialization done");
         splash(false);
     }
-*/
-//    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(DecoderPro.class);
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(DecoderPro.class);
 }
