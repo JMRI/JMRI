@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?xml-stylesheet href="/xml/XSLT/DecoderID.xsl" type="text/xsl"?>
 <decoderIndex-config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
-  <!--Written by JMRI version 5.17.5plus+jake+20261115T1426Z+R2b220dd4f68 on Sun Nov 15 09:26:45 EST 2026-->
-  <decoderIndex version="733">
+  <!--Written by JMRI version 5.19.1plus+jake+20261211T2241Z+Rb8afbbb41fd on Fri Dec 11 17:42:15 EST 2026-->
+  <decoderIndex version="735">
     <!--The manufacturer list is from the nmra_mfg_list.xml file-->
     <mfgList nmraListDate="2024-12-10" updated="2025-03-30" lastadd="171">
       <manufacturer mfg="NMRA" mfgID="999" />
@@ -121,6 +121,7 @@
       <manufacturer mfg="North Coast Engineering" mfgID="11" />
       <manufacturer mfg="Nucky" mfgID="156" />
       <manufacturer mfg="Opherline1" mfgID="106" />
+      <manufacturer mfg="PB Models" mfgID="13" />
       <manufacturer mfg="PIKO" mfgID="162" />
       <manufacturer mfg="PRICOM Design" mfgID="96" />
       <manufacturer mfg="PSI-Dynatrol" mfgID="14" />
@@ -1490,6 +1491,14 @@
       </family>
       <family name="Decoderwerk LokCommander" mfg="Decoderwerk" lowVersionID="0" highVersionID="255" file="Decoderwerk_LokCommander.xml">
         <model model="LokCommander 7090x" numOuts="8" numFns="68" />
+      </family>
+      <family name="Sound modules" mfg="Dietz Modellbahntechnik" comment="Auxiliary Sound module for all locomotive decoders with SUSI connector" file="Dietz-microIS4.xml">
+        <model model="micro IS4 (Module 1)" comment="micro IS4" productID="IS4-M1a" />
+        <model model="micro IS4 with Sound (Module 1)" comment="micro IS4 with Sound" productID="IS4-M1b" />
+        <model model="micro IS4 (Module 2)" comment="micro IS4" productID="IS4-M2a" />
+        <model model="micro IS4 with Sound (Module 2)" comment="micro IS4 with Sound" productID="IS4-M2b" />
+        <model model="micro IS4 (Module 3)" comment="micro IS4" productID="IS4-M3a" />
+        <model model="micro IS4 with Sound (Module 3)" comment="micro IS4 with Sound" productID="IS4-M3b" />
       </family>
       <family name="Booster" mfg="Digikeijs" type="stationary" modes="LOCONETLNCVMODE" file="Digikeijs_DR5033.xml">
         <model model="DR5033" productID="5033" comment="3A LocoNet Booster">
@@ -12726,6 +12735,813 @@
           </functionlabels>
         </model>
       </family>
+      <family name="FlexDec®" mfg="KRES GmbH" file="KRES-FlexDec-MC1.xml">
+        <model model="FlexDec® ET 91" lowVersionID="188" highVersionID="188" numOuts="13" numFns="28" productID="91-ET" comment="elT1998, ET 91, BR 491, Gläserner Zug">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+        </model>
+        <model model="FlexDec® LVT (CV15 = 0) v183+" lowVersionID="183" highVersionID="185" numOuts="13" numFns="28" productID="171-VT" comment="VT 2.09, BR 171, BR 172, BR 772">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+          <output name="14" label="FO 12" />
+          <output name="15" label="FO 13" />
+        </model>
+        <!--      <model model="FlexDec® LVT (CV15 = 0)" lowVersionID="13" highVersionID="185" numOuts="13" numFns="28" productID="171-VT" comment="VT 2.09, BR 171, BR 172, BR 772">
+        <output name="1" label="Front Light">
+          <label xml:lang="de">Lvor</label>
+          <label xml:lang="nl">Voorlichten</label>
+          <label xml:lang="cs">Přední světla</label>
+          <label xml:lang="pl">Światła przednie</label>
+          <label xml:lang="hu">Első világítás</label>
+          <label xml:lang="fr">Feux avant</label>
+          <label xml:lang="es">Luces delanteras</label>
+          <label xml:lang="it">Luci anteriori</label>
+        </output>
+        <output name="2" label="Rear Light">
+          <label xml:lang="de">Lrück</label>
+          <label xml:lang="nl">Achterlichten</label>
+          <label xml:lang="cs">Zadní světla</label>
+          <label xml:lang="pl">Światła tylne</label>
+          <label xml:lang="hu">Hátsó világítás</label>
+          <label xml:lang="fr">Feux arrière</label>
+          <label xml:lang="es">Luces traseras</label>
+          <label xml:lang="it">Luci posteriori</label>
+        </output>
+        <output name="3" label="FO 1">
+          <label xml:lang="de">FA1</label>
+          <label xml:lang="cs">FV 1</label>
+          <label xml:lang="hu">FA1</label>
+        </output>
+        <output name="4" label="FO 2">
+          <label xml:lang="de">FA2</label>
+          <label xml:lang="cs">FV 2</label>
+          <label xml:lang="hu">FA2</label>
+        </output>
+        <output name="5" label="FO 3">
+          <label xml:lang="de">FA3</label>
+          <label xml:lang="cs">FV 3</label>
+          <label xml:lang="hu">FA3</label>
+        </output>
+        <output name="6" label="FO 4">
+          <label xml:lang="de">FA4</label>
+          <label xml:lang="cs">FV 4</label>
+          <label xml:lang="hu">FA4</label>
+        </output>
+        <output name="7" label="FO 5">
+          <label xml:lang="de">FA5</label>
+          <label xml:lang="cs">FV 5</label>
+          <label xml:lang="hu">FA5</label>
+        </output>
+        <output name="8" label="FO 6">
+          <label xml:lang="de">FA6</label>
+          <label xml:lang="cs">FV 6</label>
+          <label xml:lang="hu">FA6</label>
+        </output>
+        <output name="9" label="FO 7">
+          <label xml:lang="de">FA7</label>
+          <label xml:lang="cs">FV 7</label>
+          <label xml:lang="hu">FA7</label>
+        </output>
+        <output name="10" label="FO 8">
+          <label xml:lang="de">FA8</label>
+          <label xml:lang="cs">FV 8</label>
+          <label xml:lang="hu">FA8</label>
+        </output>
+        <output name="11" label="FO 9">
+          <label xml:lang="de">FA9</label>
+          <label xml:lang="cs">FV 9</label>
+          <label xml:lang="hu">FA9</label>
+        </output>
+        <output name="12" label="FO 10">
+          <label xml:lang="de">FA10</label>
+          <label xml:lang="cs">FV 10</label>
+          <label xml:lang="hu">FA10</label>
+        </output>
+        <output name="13" label="FO 11">
+          <label xml:lang="de">FA11</label>
+          <label xml:lang="cs">FV 11</label>
+          <label xml:lang="hu">FA11</label>
+        </output>
+        <output name="14" label="FO 12">
+          <label xml:lang="de">FA12</label>
+          <label xml:lang="cs">FV 12</label>
+          <label xml:lang="hu">FA12</label>
+        </output>
+        <output name="15" label="FO 13">
+          <label xml:lang="de">FA13</label>
+          <label xml:lang="cs">FV 13</label>
+          <label xml:lang="hu">FA13</label>
+        </output>
+      </model> -->
+        <model model="FlexDec® VT 4.12 N" lowVersionID="16" highVersionID="16" numOuts="13" numFns="28" productID="412_N" comment="VT 4.12, BR 173 for N">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+          <output name="14" label="FO 12" />
+          <output name="15" label="FO 13" />
+        </model>
+        <model model="FlexDec® VT 4.12 TT" lowVersionID="187" highVersionID="187" numOuts="13" numFns="28" productID="412" comment="VT 4.12, BR 173 for TT">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+          <output name="14" label="FO 12" />
+          <output name="15" label="FO 13" />
+        </model>
+        <model model="FlexDec® VT 4.12 H0" lowVersionID="16" highVersionID="16" numOuts="13" numFns="28" productID="412_H0" comment="VT 4.12, BR 173 for H0">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+          <output name="14" label="FO 12" />
+          <output name="15" label="FO 13" />
+        </model>
+        <model model="FlexDec® VT 18.16 VMd (CV15 = 0)" lowVersionID="17" highVersionID="188" numOuts="13" numFns="28" productID="18-VMd" comment="VT 18.16 VMd, BR 175 VMd">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+        </model>
+        <model model="FlexDec® VT 98 (CV15 = 0)" lowVersionID="185" highVersionID="186" numOuts="13" numFns="28" productID="98-VT" comment="VT 98, BR 740, BR 798, T1, T3">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+          <output name="14" label="FO 12" />
+        </model>
+        <model model="FlexDec® VT 135 N" lowVersionID="181" highVersionID="181" numOuts="12" numFns="28" productID="135-VT_N" comment="VT 135, VT 70 for N">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+          <output name="14" label="FO 12" />
+        </model>
+        <model model="FlexDec® VT 135 (CV15 = 0) TT" lowVersionID="16" highVersionID="17" numOuts="11" numFns="28" productID="135-VT" comment="VT 135, BR 186, VT 70 for TT">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+        </model>
+        <model model="FlexDec® VT 137 Köln VTa (CV15 = 0)" lowVersionID="17" highVersionID="181" numOuts="10" numFns="28" productID="137-K-VTa" comment="VT 137 BA (Köln) VTa">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+        </model>
+        <model model="FlexDec® VT 137 Stettin VTa (CV15 = 0) N" lowVersionID="17" highVersionID="185" numOuts="11" numFns="28" productID="137-S-VTa_N" comment="VT 137 BA (Stettin) VTa for N">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+        </model>
+        <model model="FlexDec® VT 137 Stettin VTa (CV15 = 0) TT" lowVersionID="17" highVersionID="185" numOuts="11" numFns="28" productID="137-S-VTa" comment="VT 137 BA (Stettin) VTa for TT">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+        </model>
+        <model model="FlexDec® BR 628.4 (CV15 = 0)" lowVersionID="184" highVersionID="184" numOuts="13" numFns="28" productID="628" comment="BR 628.4">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+          <output name="14" label="FO 12" />
+          <output name="15" label="FO 13" />
+        </model>
+        <model model="FlexDec® BR 670 TT" lowVersionID="184" highVersionID="184" numOuts="13" numFns="28" productID="670" comment="BR 670, Alma">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+          <output name="14" label="FO 12" />
+          <output name="15" label="FO 13" />
+        </model>
+      </family>
+      <family name="FlexDec®" mfg="KRES GmbH" file="KRES-FlexDec-MC2.xml">
+        <model model="FlexDec® BR 670 Unterstock (Master) H0" lowVersionID="1" highVersionID="1" numOuts="24" numFns="29" productID="670_H0_U" comment="BR 670, Alma for H0" />
+        <model model="FlexDec® BR 670 Oberstock (Slave) H0" lowVersionID="1" highVersionID="1" numOuts="24" numFns="29" productID="670_H0_O" comment="BR 670, Alma for H0" />
+      </family>
+      <family name="FlexDec®" mfg="KRES GmbH" file="KRES-FlexDec-MC3.xml">
+        <model model="FlexDec® LVT (CV15 = 0) v13 - v182" lowVersionID="13" highVersionID="182" numOuts="13" numFns="28" productID="171-VT_13" comment="VT 2.09, BR 171, BR 172, BR 772">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+          <output name="14" label="FO 12" />
+          <output name="15" label="FO 13" />
+        </model>
+      </family>
+      <family name="FlexDec®" mfg="KRES GmbH" file="KRES-FlexDec-TC-2_1.xml">
+        <model model="FlexDec® LVB (CV15 = 1) v9+" lowVersionID="9" highVersionID="28" numOuts="13" numFns="28" productID="171-VB" comment="Beiwagen VB 2.08, LVB 171">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+          <output name="14" label="FO 12" />
+          <output name="15" label="FO 13" />
+        </model>
+        <!--      <model model="FlexDec® LVS (CV15 = 1)" lowVersionID="6" highVersionID="9" numOuts="13" numFns="28" productID="171-VS" comment="Steuerwagen VS 2.08, LVS 172, LVS 972">
+        <output name="1" label="Front Light">
+          <label xml:lang="de">Lvor</label>
+          <label xml:lang="nl">Voorlichten</label>
+          <label xml:lang="cs">Přední světla</label>
+          <label xml:lang="pl">Światła przednie</label>
+          <label xml:lang="hu">Első világítás</label>
+          <label xml:lang="fr">Feux avant</label>
+          <label xml:lang="es">Luces delanteras</label>
+          <label xml:lang="it">Luci anteriori</label>
+        </output>
+        <output name="2" label="Rear Light">
+          <label xml:lang="de">Lrück</label>
+          <label xml:lang="nl">Achterlichten</label>
+          <label xml:lang="cs">Zadní světla</label>
+          <label xml:lang="pl">Światła tylne</label>
+          <label xml:lang="hu">Hátsó világítás</label>
+          <label xml:lang="fr">Feux arrière</label>
+          <label xml:lang="es">Luces traseras</label>
+          <label xml:lang="it">Luci posteriori</label>
+        </output>
+        <output name="3" label="FO 1">
+          <label xml:lang="de">FA1</label>
+          <label xml:lang="cs">FV 1</label>
+          <label xml:lang="hu">FA1</label>
+        </output>
+        <output name="4" label="FO 2">
+          <label xml:lang="de">FA2</label>
+          <label xml:lang="cs">FV 2</label>
+          <label xml:lang="hu">FA2</label>
+        </output>
+        <output name="5" label="FO 3">
+          <label xml:lang="de">FA3</label>
+          <label xml:lang="cs">FV 3</label>
+          <label xml:lang="hu">FA3</label>
+        </output>
+        <output name="6" label="FO 4">
+          <label xml:lang="de">FA4</label>
+          <label xml:lang="cs">FV 4</label>
+          <label xml:lang="hu">FA4</label>
+        </output>
+        <output name="7" label="FO 5">
+          <label xml:lang="de">FA5</label>
+          <label xml:lang="cs">FV 5</label>
+          <label xml:lang="hu">FA5</label>
+        </output>
+        <output name="8" label="FO 6">
+          <label xml:lang="de">FA6</label>
+          <label xml:lang="cs">FV 6</label>
+          <label xml:lang="hu">FA6</label>
+        </output>
+        <output name="9" label="FO 7">
+          <label xml:lang="de">FA7</label>
+          <label xml:lang="cs">FV 7</label>
+          <label xml:lang="hu">FA7</label>
+        </output>
+        <output name="10" label="FO 8">
+          <label xml:lang="de">FA8</label>
+          <label xml:lang="cs">FV 8</label>
+          <label xml:lang="hu">FA8</label>
+        </output>
+        <output name="11" label="FO 9">
+          <label xml:lang="de">FA9</label>
+          <label xml:lang="cs">FV 9</label>
+          <label xml:lang="hu">FA9</label>
+        </output>
+        <output name="12" label="FO 10">
+          <label xml:lang="de">FA10</label>
+          <label xml:lang="cs">FV 10</label>
+          <label xml:lang="hu">FA10</label>
+        </output>
+        <output name="13" label="FO 11">
+          <label xml:lang="de">FA11</label>
+          <label xml:lang="cs">FV 11</label>
+          <label xml:lang="hu">FA11</label>
+        </output>
+        <output name="14" label="FO 12">
+          <label xml:lang="de">FA12</label>
+          <label xml:lang="cs">FV 12</label>
+          <label xml:lang="hu">FA12</label>
+        </output>
+        <output name="15" label="FO 13">
+          <label xml:lang="de">FA13</label>
+          <label xml:lang="cs">FV 13</label>
+          <label xml:lang="hu">FA13</label>
+        </output>
+      </model>
+
+      <model model="FlexDec® LVB (als Mittelwagen) (CV15 = 2)" lowVersionID="5" highVersionID="9" numOuts="13" numFns="28" productID="171-VM" comment="Mittelwagen VS 2.08, LVB 171, LVS 172, LVS 972"> 
+        <output name="1" label="Front Light">
+          <label xml:lang="de">Lvor</label>
+          <label xml:lang="nl">Voorlichten</label>
+          <label xml:lang="cs">Přední světla</label>
+          <label xml:lang="pl">Światła przednie</label>
+          <label xml:lang="hu">Első világítás</label>
+          <label xml:lang="fr">Feux avant</label>
+          <label xml:lang="es">Luces delanteras</label>
+          <label xml:lang="it">Luci anteriori</label>
+        </output>
+        <output name="2" label="Rear Light">
+          <label xml:lang="de">Lrück</label>
+          <label xml:lang="nl">Achterlichten</label>
+          <label xml:lang="cs">Zadní světla</label>
+          <label xml:lang="pl">Światła tylne</label>
+          <label xml:lang="hu">Hátsó világítás</label>
+          <label xml:lang="fr">Feux arrière</label>
+          <label xml:lang="es">Luces traseras</label>
+          <label xml:lang="it">Luci posteriori</label>
+        </output>
+        <output name="3" label="FO 1">
+          <label xml:lang="de">FA1</label>
+          <label xml:lang="cs">FV 1</label>
+          <label xml:lang="hu">FA1</label>
+        </output>
+        <output name="4" label="FO 2">
+          <label xml:lang="de">FA2</label>
+          <label xml:lang="cs">FV 2</label>
+          <label xml:lang="hu">FA2</label>
+        </output>
+        <output name="5" label="FO 3">
+          <label xml:lang="de">FA3</label>
+          <label xml:lang="cs">FV 3</label>
+          <label xml:lang="hu">FA3</label>
+        </output>
+        <output name="6" label="FO 4">
+          <label xml:lang="de">FA4</label>
+          <label xml:lang="cs">FV 4</label>
+          <label xml:lang="hu">FA4</label>
+        </output>
+        <output name="7" label="FO 5">
+          <label xml:lang="de">FA5</label>
+          <label xml:lang="cs">FV 5</label>
+          <label xml:lang="hu">FA5</label>
+        </output>
+        <output name="8" label="FO 6">
+          <label xml:lang="de">FA6</label>
+          <label xml:lang="cs">FV 6</label>
+          <label xml:lang="hu">FA6</label>
+        </output>
+        <output name="9" label="FO 7">
+          <label xml:lang="de">FA7</label>
+          <label xml:lang="cs">FV 7</label>
+          <label xml:lang="hu">FA7</label>
+        </output>
+        <output name="10" label="FO 8">
+          <label xml:lang="de">FA8</label>
+          <label xml:lang="cs">FV 8</label>
+          <label xml:lang="hu">FA8</label>
+        </output>
+        <output name="11" label="FO 9">
+          <label xml:lang="de">FA9</label>
+          <label xml:lang="cs">FV 9</label>
+          <label xml:lang="hu">FA9</label>
+        </output>
+        <output name="12" label="FO 10">
+          <label xml:lang="de">FA10</label>
+          <label xml:lang="cs">FV 10</label>
+          <label xml:lang="hu">FA10</label>
+        </output>
+        <output name="13" label="FO 11">
+          <label xml:lang="de">FA11</label>
+          <label xml:lang="cs">FV 11</label>
+          <label xml:lang="hu">FA11</label>
+        </output>
+        <output name="14" label="FO 12">
+          <label xml:lang="de">FA12</label>
+          <label xml:lang="cs">FV 12</label>
+          <label xml:lang="hu">FA12</label>
+        </output>
+        <output name="15" label="FO 13">
+          <label xml:lang="de">FA13</label>
+          <label xml:lang="cs">FV 13</label>
+          <label xml:lang="hu">FA13</label>
+        </output>
+      </model>
+-->
+        <model model="FlexDec® VB 140 (CV15 = 1) TT" lowVersionID="7" highVersionID="8" numOuts="13" numFns="28" productID="140-VB" comment="Beiwagen VB 140, BR 190">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+        </model>
+        <model model="FlexDec® VB 140 (als Mittelwagen) (CV15 = 1) TT" lowVersionID="7" highVersionID="8" numOuts="13" numFns="28" productID="140-VM" comment="Mittelwagen VB 140, BR 190">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+        </model>
+        <model model="FlexDec® VS 98 (CV15 = 1)" lowVersionID="1" highVersionID="9" numOuts="13" numFns="28" productID="98-VS" comment="Steuerwagen VS 98, BR 998.6-9, S1">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+        </model>
+      </family>
+      <family name="FlexDec®" mfg="KRES GmbH" file="KRES-FlexDec-TC-2_2.xml">
+        <model model="FlexDec® LVB (CV15 = 1) v5 - 8" lowVersionID="5" highVersionID="8" numOuts="13" numFns="28" productID="171-VB_5" comment="Beiwagen VB 2.08, LVB 171">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+          <output name="14" label="FO 12" />
+          <output name="15" label="FO 13" />
+        </model>
+        <model model="FlexDec® LVS (CV15 = 1)" lowVersionID="6" highVersionID="8" numOuts="13" numFns="28" productID="171-VS" comment="Steuerwagen VS 2.08, LVS 172, LVS 972">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+          <output name="14" label="FO 12" />
+          <output name="15" label="FO 13" />
+        </model>
+        <model model="FlexDec® LVB (als Mittelwagen) (CV15 = 2)" lowVersionID="5" highVersionID="8" numOuts="13" numFns="28" productID="171-VM" comment="Mittelwagen VS 2.08, LVB 171, LVS 172, LVS 972">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+          <output name="14" label="FO 12" />
+          <output name="15" label="FO 13" />
+        </model>
+      </family>
+      <family name="FlexDec®" mfg="KRES GmbH" file="KRES-FlexDec-TC-4.xml">
+        <model model="FlexDec® VT 18.16 VTa (CV15 = 2)" lowVersionID="8" highVersionID="9" numOuts="13" numFns="28" productID="18-VTa" comment="VT 18.16 VTa, BR 175 VTa">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+          <output name="14" label="FO 12" />
+          <output name="15" label="FO 13" />
+        </model>
+        <model model="FlexDec® VT 18.16 VTb (CV15 = 3)" lowVersionID="8" highVersionID="9" numOuts="13" numFns="28" productID="18-VTb" comment="VT 18.16 VTb, BR 175 VTb">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+          <output name="14" label="FO 12" />
+          <output name="15" label="FO 13" />
+        </model>
+        <model model="FlexDec® VT 18.16 VMc (CV15 = 1)" lowVersionID="8" highVersionID="9" numOuts="11" numFns="28" productID="18-VMc" comment="VT 18.16 VMc, BR 175 VMc">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+        </model>
+        <model model="FlexDec® VT 18.16 VMe1 (CV15 = 4)" lowVersionID="8" highVersionID="9" numOuts="10" numFns="28" productID="18-VMe1" comment="VT 18.16 VMe1, BR 175 VMe1">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+        </model>
+        <model model="FlexDec® VT 18.16 VMe2 (CV15 = 5)" lowVersionID="8" highVersionID="9" numOuts="10" numFns="28" productID="18-VMe2" comment="VT 18.16 VMe2, BR 175 VMe2">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+        </model>
+        <model model="FlexDec® VT 137 Köln VTb (CV15 = 2)" lowVersionID="8" highVersionID="9" numOuts="13" numFns="28" productID="137-K-VTb" comment="VT 137 BA (Köln) VTb">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+          <output name="14" label="FO 12" />
+          <output name="15" label="FO 13" />
+        </model>
+        <model model="FlexDec® VT 137 Köln VM (CV15 = 1)" lowVersionID="8" highVersionID="9" numOuts="11" numFns="28" productID="137-K-VM" comment="VT 137 BA (Köln) VM">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+        </model>
+        <model model="FlexDec® VT 137 Stettin VTb (CV15 = 1) N" lowVersionID="8" highVersionID="9" numOuts="13" numFns="28" productID="137-S-VTb_N" comment="VT 137 BA (Stettin) VTb for N">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+        </model>
+        <model model="FlexDec® VT 137 Stettin VTb (CV15 = 1) TT" lowVersionID="8" highVersionID="9" numOuts="13" numFns="28" productID="137-S-VTb" comment="VT 137 BA (Stettin) VTb for TT">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+        </model>
+        <model model="FlexDec® BR 928 (CV15 = 1)" lowVersionID="28" highVersionID="28" numOuts="13" numFns="28" productID="928" comment="BR 928">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+          <output name="9" label="FO 7" />
+          <output name="10" label="FO 8" />
+          <output name="11" label="FO 9" />
+          <output name="12" label="FO 10" />
+          <output name="13" label="FO 11" />
+          <output name="14" label="FO 12" />
+        </model>
+      </family>
+      <family name="FlexDec®" mfg="KRES GmbH" file="KRES-FlexDec-VB140-N.xml">
+        <model model="FlexDec® VB 140 N" lowVersionID="5" highVersionID="5" numOuts="3" numFns="13" productID="140-VB_N" comment="Beiwagen VB 140, BR 190 for N">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+        </model>
+      </family>
+      <family name="FlexDec®" mfg="KRES GmbH" file="KRES-FlexDec-VB98.xml">
+        <model model="FlexDec® VB 98" lowVersionID="1" highVersionID="1" numOuts="13" numFns="28" productID="98-VB" comment="Beiwagen VB 98, BR 998.0-3">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+        </model>
+        <model model="FlexDec® VB 98 (als Mittelwagen)" lowVersionID="1" highVersionID="1" numOuts="13" numFns="28" productID="98-VM" comment="Mittelwagen VB 98, BR 998.0-3">
+          <output name="1" label="Front Light" />
+          <output name="2" label="Rear Light" />
+          <output name="3" label="FO 1" />
+          <output name="4" label="FO 2" />
+          <output name="5" label="FO 3" />
+          <output name="6" label="FO 4" />
+          <output name="7" label="FO 5" />
+          <output name="8" label="FO 6" />
+        </model>
+      </family>
+      <family name="Function Decoder" mfg="KRES GmbH" file="KRES-Function-3009-3010.xml">
+        <model model="3009" numOuts="8" numFns="26">
+          <versionCV lowVersionID="3" />
+          <output name="1" label="White" />
+          <output name="2" label="Yellow" />
+          <output name="3" label="Green" />
+          <output name="4" label="Brown" />
+          <output name="5" label="Violet" />
+          <output name="6" label="Dimm" />
+          <output name="7" label="FullBeam" />
+          <output name="8" label="Crossing" />
+        </model>
+        <model model="3010" numOuts="8" numFns="26">
+          <versionCV lowVersionID="3" />
+          <output name="1" label="White" />
+          <output name="2" label="Yellow" />
+          <output name="3" label="Green" />
+          <output name="4" label="Brown" />
+          <output name="5" label="Violet" />
+          <output name="6" label="Dimm" />
+          <output name="7" label="FullBeam" />
+          <output name="8" label="Crossing" />
+        </model>
+      </family>
       <family name="Ditch Light Decoder" mfg="KATO Precision Models" lowVersionID="49" highVersionID="51" file="Kato_Ditch.xml">
         <model model="Ditch Light Decoder" numOuts="2" numFns="5">
           <output name="1" label="Ditch Lights" />
@@ -15427,6 +16243,12 @@
           <output name="6" label=". A4 ." />
           <output name="7" label=". A5 ." />
           <output name="8" label=". A6 ." />
+        </model>
+      </family>
+      <family name="mXion" mfg="MD Electronics" comment="mXion function decoders" file="MDE_mXion_LLM.xml">
+        <model model="LLM" numOuts="2" numFns="28" comment="Lichtleiste mit integriertem Funktionsdecoder">
+          <output name="1" label="A1 LED" />
+          <output name="2" label="A2" />
         </model>
       </family>
       <family name="MERG decoders" mfg="MERG" lowVersionID="104" file="MERG_10.xml">
@@ -18194,6 +19016,9 @@
       </family>
       <family name="NYB Dual Mode Decoder" mfg="New York Byano Limited" type="locomotive" file="NYB_dualmode.xml">
         <model model="NYB Dual Mode Decoder" numOuts="2" numFns="0" lowVersionID="46" extFnsNmraF13="no" extFnsNmraBSC="no" extFnsMRC="no" />
+      </family>
+      <family name="Carriages" mfg="PB Models" file="PB-Models-ICR.xml">
+        <model model="ICR carriages" lowVersionID="10" highVersionID="10" />
       </family>
       <family name="PIKO SUSI Lichtcontroller V0" mfg="PIKO" lowVersionID="0" highVersionID="29" comment="Decoders not sorted (necessarily) in numerical order" file="Piko_SUSI_LichtDecoder0_XP5.1.xml">
         <!-- to be checked by hardware owner -->
