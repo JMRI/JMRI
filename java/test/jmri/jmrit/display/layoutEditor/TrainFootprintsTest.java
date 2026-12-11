@@ -247,8 +247,11 @@ public class TrainFootprintsTest {
         le.getTrainFootprints().setShown(true);
         train("Mail", List.of(ta.getBlock(), tb.getBlock()));
         Point2D c = v.getCoordsCenter();
-        Point2D onB = new Point2D.Double((c.getX() + v.getCoordsB().getX()) / 2, (c.getY() + v.getCoordsB().getY()) / 2);
-        Point2D onC = new Point2D.Double((c.getX() + v.getCoordsC().getX()) / 2, (c.getY() + v.getCoordsC().getY()) / 2);
+        // well along each leg, clear of where the legs run close together at the points and of the train's name
+        Point2D onB = new Point2D.Double(c.getX() + (v.getCoordsB().getX() - c.getX()) * 0.85,
+                c.getY() + (v.getCoordsB().getY() - c.getY()) * 0.85);
+        Point2D onC = new Point2D.Double(c.getX() + (v.getCoordsC().getX() - c.getX()) * 0.85,
+                c.getY() + (v.getCoordsC().getY() - c.getY()) * 0.85);
 
         it.setCommandedState(jmri.Turnout.THROWN);
         BufferedImage image = draw();
@@ -259,6 +262,31 @@ public class TrainFootprintsTest {
         image = draw();
         assertTrue(drawnAt(image, (int) onB.getX(), (int) onB.getY()), "closed: drawn along the continuing leg");
         assertFalse(drawnAt(image, (int) onC.getX(), (int) onC.getY()), "and not along the diverging one");
+    }
+
+    @Test
+    public void testDrawnToItsLength() {
+        threeBlocksInALine();
+        b1.setLength(1000f); // 100 pixels: 10 mm a pixel
+        b2.setLength(1000f);
+        le.getTrainFootprints().setShown(true);
+        TrainRecord r = train("Mail", List.of(b2, b1));
+
+        BufferedImage image = draw();
+        assertTrue(drawnAt(image, 150, 100), "with no length known, drawn through B1");
+        assertTrue(drawnAt(image, 250, 100), "and B2");
+
+        ThreadingUtil.runOnLayout(() -> r.setLength(TrainRecord.LengthSource.ENTERED, 600.0));
+        image = draw();
+        assertTrue(drawnAt(image, 260, 100), "600 mm back from its front at x 300: drawn in B2");
+        assertTrue(drawnAt(image, 245, 100), "as far as x 240");
+        assertFalse(drawnAt(image, 225, 100), "and no further back");
+        assertFalse(drawnAt(image, 150, 100), "not in B1, which its length doesn't reach");
+
+        ThreadingUtil.runOnLayout(() -> r.setLength(TrainRecord.LengthSource.ENTERED, 1500.0));
+        image = draw();
+        assertTrue(drawnAt(image, 160, 100), "1500 mm: back into B1 as far as x 150");
+        assertFalse(drawnAt(image, 135, 100), "and no further");
     }
 
     @Test
