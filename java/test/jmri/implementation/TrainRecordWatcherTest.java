@@ -133,6 +133,22 @@ public class TrainRecordWatcherTest {
     }
 
     @Test
+    public void testBlocksLoadedWithNoticesSilenced() {
+        // a panel file loads its Blocks with the BlockManager's notice of each new Block silenced, then sends one
+        // notice that the list changed: train tracking, started before, follows those Blocks too
+        BlockManager bm = InstanceManager.getDefault(BlockManager.class);
+        bm.setPropertyChangesSilenced(jmri.Manager.PROPERTY_BEANS, true);
+        Block[] b = line("A", "B", "C");
+        bm.setPropertyChangesSilenced(jmri.Manager.PROPERTY_BEANS, false);
+        TrainRecord r = manager.newRecord("T1");
+        place(r, true, b[0]);
+        occupy(b[1]);
+        assertEquals(List.of(b[1], b[0]), r.getBlocks(), "it entered B");
+        clear(b[0]);
+        assertEquals(List.of(b[1]), r.getBlocks(), "and left A");
+    }
+
+    @Test
     public void testFrontLearnedFromFirstMove() {
         Block[] b = line("A", "B", "C", "D");
         TrainRecord r = manager.newRecord("T1");
