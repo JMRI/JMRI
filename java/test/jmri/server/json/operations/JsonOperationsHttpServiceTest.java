@@ -1132,8 +1132,10 @@ public class JsonOperationsHttpServiceTest extends JsonHttpServiceTestBase<JsonO
                 .put("notALocationProperty", true);
         assertThrows(JsonException.class, () -> cache.validateMessage(shared, true, request),
                 "car location with a property that is not in the shared location definition");
-        // one warning for the message, and one for the single error in it
-        assertEquals(2, JUnitAppender.clearBacklog());
+        // one warning for the message, and three for the errors in it: the location is
+        // in a oneOf, so the validator reports the oneOf, the extra property, and that
+        // the location is not null
+        assertEquals(4, JUnitAppender.clearBacklog());
     }
 
     @Test

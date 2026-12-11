@@ -69,24 +69,30 @@
             "description": "icon name of train engine is assigned to, null if not assigned"
         },
         "destination": {
-            "type": [
-                "object",
-                "null"
-            ],
             "description": "the current destination of the engine",
-            "$ref": "rollingStock-common.json#/$defs/rollingStockLocation"
+            "oneOf": [
+                {
+                    "$ref": "rollingStock-common.json#/$defs/rollingStockLocation"
+                },
+                {
+                    "type": "null"
+                }
+            ]
         },
         "length": {
             "type": "integer",
             "description": "Current engine length for available siding calculations"
         },
         "location": {
-            "type": [
-                "object",
-                "null"
-            ],
             "description": "The current location of the engine",
-            "$ref": "rollingStock-common.json#/$defs/rollingStockLocation"
+            "oneOf": [
+                {
+                    "$ref": "rollingStock-common.json#/$defs/rollingStockLocation"
+                },
+                {
+                    "type": "null"
+                }
+            ]
         },
         "model": {
             "type": "string",

@@ -5,7 +5,8 @@
     "description": "Definitions shared by the \"car\" and \"engine\" schemas. This is not the schema for a message.",
     "$defs": {
         "rollingStockLocation": {
-            "description": "Short form of a location, used in car and engine messages. This definition does not set a type, so a property that refers to it can allow null with a type next to the $ref.",
+            "type": "object",
+            "description": "Short form of a location, used in car and engine messages",
             "properties": {
                 "userName": {
                     "type": "string",
