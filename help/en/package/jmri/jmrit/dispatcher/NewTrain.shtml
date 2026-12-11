@@ -483,6 +483,60 @@
           <a href="Dispatcher.shtml#automatic">Running trains automatically</a>.</p>
         </li>
 
+        <li id="moreoptions">
+          <p><span class="since">since 5.19.2</span><strong>More Starting and Stopping Options</strong>: check it to show the four
+          options that follow, one per line, and uncheck it to hide them again. It is checked
+          when a train is loaded that uses any of them, so a setting in use is never hidden. The
+          first three need a speed profile; Functions Off at Start does not.</p>
+        </li>
+
+        <li id="momentumbraking">
+          <p><span class="since">since 5.19.2</span><strong>Brake with Decoder Momentum</strong>, off
+          unless checked: when stopping by distance, the train keeps its speed until it is its
+          stopping distance from where it is to stop or slow, then is told to stop (or to go at its
+          minimum reliable speed) all at once, and the decoder's own momentum slows it. Without it,
+          the speed is stepped down over the distance. The stopping distance comes from the
+          <a href="../roster/swing/speedprofile/SpeedProfileFrame.shtml#braking">Braking Test</a> of
+          the loco's speed profile; in a direction without one the train stops as without this
+          option. Use it for locos whose decoders have much momentum (CV4), which otherwise lag the
+          stepped speeds and run on.</p>
+
+          <p>For a loco whose decoder stops in a set distance whatever its speed (ESU's constant
+          brake distance, CV27 bit 7; Zimo's distance controlled stopping, CV140 2 or 3), enter that
+          distance as <a href="../roster/swing/speedprofile/SpeedProfileFrame.shtml#decoderstop">Decoder
+          Stops In</a> in the Speed Profile tool. The train then keeps its speed until it is that
+          distance from where it is to stop, and is told to stop there; the decoder does the
+          rest.</p>
+        </li>
+
+        <li id="reckoninblock">
+          <p><span class="since">since 5.19.2</span><strong>Reckon Position in Block</strong>, off
+          unless checked: the train reckons how far its front is into its Block from its speed
+          profile, from when it entered the Block. When it stops by distance, it starts from there.
+          Without it, the front of the train is taken to be at the start of its Block, so a train
+          that stopped part way along a Block and then has to stop again in the same Section stops
+          short. The reckoning starts again each time the front enters a Block, and is not used
+          after the train reverses, until it enters the next Block.</p>
+        </li>
+
+        <li id="allowstartdelay">
+          <p><span class="since">since 5.19.2</span><strong>Allow for Start Delay</strong>, off
+          unless checked: many sound decoders wait before moving after they are told to, for their
+          engine or blow-off sound. Without this, the train's speed is raised step by step while the
+          decoder waits, and the loco then surges. With it, after a start from rest, the train holds
+          its first speed step for the start delay kept in its speed profile (set in the Speed
+          Profile tool), and its reckoning counts no distance until then. A train without a start
+          delay in its profile is unchanged.</p>
+        </li>
+
+        <li id="functionsoffatstart">
+          <p><span class="since">since 5.19.2</span><strong>Functions Off at Start</strong>, empty
+          unless filled in: function numbers, such as <code>9, 10</code>, that Dispatcher turns off
+          when the train is set running. Sound decoders have functions that stop the loco moving
+          while they are on, such as ESU's drive hold and independent brake, and a train left with
+          one on doesn't move when Dispatcher starts it. Empty, no functions are changed.</p>
+        </li>
+
         <li>
           <p><span class="since">since 5.15.4</span>
           If <strong>Physics</strong> based ramping has been selected the options in the blue box

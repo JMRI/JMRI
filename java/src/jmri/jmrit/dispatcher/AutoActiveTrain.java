@@ -11,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.DoubleSupplier;
 
 import javax.annotation.CheckForNull;
+import javax.annotation.Nonnull;
 
 import jmri.*;
 import jmri.implementation.SignalSpeedMap;
@@ -379,6 +380,198 @@ public class AutoActiveTrain implements ThrottleListener {
         return _useSpeedProfileRequested;
     }
 
+    /**
+     * How long to keep speed before telling a train to slow with its decoder's
+     * momentum, so that it slows to a speed at a distance.
+     *
+     * @param speedMms       its speed, mm/s
+     * @param targetMms      the speed to slow to, mm/s
+     * @param decelerationMms2 how fast the decoder slows it, mm/s/s
+     * @param delaySec       the delay before the decoder starts to slow it, s
+     * @param distanceMm     the distance, mm
+     * @return the time to keep speed, ms; 0 or less to tell it now
+     */
+    static long brakePointMs(float speedMms, float targetMms, float decelerationMms2, float delaySec,
+            float distanceMm) {
+        if (speedMms <= targetMms || speedMms <= 0.0f || decelerationMms2 <= 0.0f) {
+            return 0;
+        }
+        float brakingMm = speedMms * delaySec
+                + (speedMms * speedMms - targetMms * targetMms) / (2.0f * decelerationMms2);
+        return (long) ((distanceMm - brakingMm) / speedMms * 1000.0f);
+    }
+
+    /**
+     * Stop by distance with the decoder's own momentum: keep speed until the
+     * distance the train takes to stop, from its speed profile's braking test,
+     * then tell it to slow, and let the decoder slow it. Off by default, when
+     * the speed profile's planner slows the train step by step. Used only if
+     * the train's speed profile has a measured braking for the direction.
+     *
+     * @param on true to brake with the decoder's momentum
+     */
+    public void setMomentumBraking(boolean on) {
+        _momentumBraking = on;
+    }
+
+    public boolean getMomentumBraking() {
+        return _momentumBraking;
+    }
+
+    private boolean _momentumBraking = false;
+
+    /**
+     * Reckon how far the head is into its Block from the train's speed, so
+     * that a train stopped part way along a Block starts from there when it
+     * next stops by distance. Off by default, when the head is taken to be at
+     * the start of its Block. Used only with a speed profile for the
+     * direction of travel.
+     *
+     * @param on true to reckon
+     */
+    public void setReckonInBlock(boolean on) {
+        _reckonInBlock = on;
+    }
+
+    public boolean getReckonInBlock() {
+        return _reckonInBlock;
+    }
+
+    private boolean _reckonInBlock = false;
+    private HeadReckoner _headReckoner = null;
+
+    /**
+     * Allow for the start delay kept in the train's speed profile: after a
+     * start from rest, hold the first speed step until the delay has passed,
+     * and reckon no distance until then. Off by default, when the train is
+     * taken to move as soon as it is told to.
+     *
+     * @param on true to allow for the start delay
+     */
+    public void setAllowStartDelay(boolean on) {
+        _allowStartDelay = on;
+    }
+
+    public boolean getAllowStartDelay() {
+        return _allowStartDelay;
+    }
+
+    private boolean _allowStartDelay = false;
+
+    /**
+     * Functions to turn off when the train is set running, such as a sound
+     * decoder's brake or drive hold functions, which stop the loco moving if
+     * left on.
+     *
+     * @param functions function numbers, such as "9, 10"; empty for none
+     */
+    public void setFunctionsOffAtStart(String functions) {
+        _functionsOffAtStart = parseFunctions(functions);
+    }
+
+    public List<Integer> getFunctionsOffAtStart() {
+        return new ArrayList<>(_functionsOffAtStart);
+    }
+
+    private List<Integer> _functionsOffAtStart = new ArrayList<>();
+
+    /**
+     * Read function numbers.
+     *
+     * @param text numbers 0 to 68, separated by commas or spaces, each
+     *             optionally with an F in front, such as "F9, 10"
+     * @return the numbers; empty if the text is empty or not such a list
+     */
+    static List<Integer> parseFunctions(String text) {
+        List<Integer> result = new ArrayList<>();
+        if (text == null || text.trim().isEmpty()) {
+            return result;
+        }
+        for (String part : text.trim().split("[,;\\s]+")) {
+            String n = part.startsWith("F") || part.startsWith("f") ? part.substring(1) : part;
+            try {
+                int f = Integer.parseInt(n);
+                if (f < 0 || f > 68) {
+                    return new ArrayList<>();
+                }
+                if (!result.contains(f)) {
+                    result.add(f);
+                }
+            } catch (NumberFormatException e) {
+                return new ArrayList<>();
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Turn off the functions to be off when the train is set running.
+     */
+    private void turnFunctionsOffAtStart() {
+        DccThrottle t = _throttle;
+        if (t == null) {
+            return;
+        }
+        for (int f : _functionsOffAtStart) {
+            t.setFunction(f, false);
+        }
+    }
+    // until when, by System.nanoTime(), the train is taken to be still waiting to move
+    private volatile long _startDelayUntilNanos = 0;
+
+    /**
+     * The start delay to allow for now, if the option is on: from the speed
+     * profile, for the direction of travel.
+     *
+     * @return milliseconds; 0 if none
+     */
+    int startDelayMs() {
+        if (!_allowStartDelay || re == null || re.getSpeedProfile() == null || _throttle == null) {
+            return 0;
+        }
+        return Math.round(re.getSpeedProfile().getStartDelay(_throttle.getIsForward()));
+    }
+
+    /**
+     * @return true while the train is taken to be waiting to move after a
+     *         start from rest
+     */
+    boolean inStartDelay() {
+        return _startDelayUntilNanos != 0 && System.nanoTime() - _startDelayUntilNanos < 0;
+    }
+
+    /**
+     * The head has entered a Block: reckon from its start, if reckoning.
+     */
+    private void reckonFromBlockStart(Block b) {
+        if (!_reckonInBlock || re == null || re.getSpeedProfile() == null || _throttle == null) {
+            return;
+        }
+        if (_headReckoner == null) {
+            RosterSpeedProfile profile = re.getSpeedProfile();
+            DccThrottle throttle = _throttle;
+            _headReckoner = new HeadReckoner(() -> {
+                boolean forward = throttle.getIsForward();
+                boolean known = forward ? profile.hasForwardSpeeds() : profile.hasReverseSpeeds();
+                if (!known || inStartDelay()) {
+                    return 0.0;
+                }
+                return profile.getSpeed(throttle.getSpeedSetting(), forward);
+            }, System::nanoTime);
+            _headReckoner.start();
+        }
+        _headReckoner.headEntered(b, _throttle.getIsForward());
+    }
+
+    /**
+     * @return how far the head is reckoned to be into its Block, mm; 0 if not
+     *         reckoning
+     */
+    private float reckonedIntoCurrentBlock() {
+        HeadReckoner r = _headReckoner;
+        return (r == null || _throttle == null) ? 0.0f : r.mmInto(_currentBlock, _throttle.getIsForward());
+    }
+
     public void setStopBySpeedProfile(boolean tf) {
         _stopBySpeedProfile = tf;
     }
@@ -590,6 +783,7 @@ public class AutoActiveTrain implements ThrottleListener {
                         _dispatcher.getMinThrottleInterval(), _currentRampRate);
                 _autoEngineer.setSpeedLimits(_minReliableOperatingSpeed, _maxSpeed, _speedFactor);
             }
+            turnFunctionsOffAtStart();
             if (_resumingAutomatic) {
                 _resumingAutomatic = false;
                 _activeTrain.setStatus(ActiveTrain.RUNNING);
@@ -893,6 +1087,7 @@ public class AutoActiveTrain implements ThrottleListener {
             if (b == _nextBlock || _nextBlock == null) {
                 _activeTrain.setCurrentBlock(_currentBlock, b);
                 _currentBlock = b;
+                reckonFromBlockStart(b);
                 if (_backstop != null) {
                     _backstop.headEntered(b);
                 }
@@ -1753,7 +1948,7 @@ public class AutoActiveTrain implements ThrottleListener {
 
         if ((_controllingSignalMast.getAppearanceMap().getSpecificAppearance(SignalAppearanceMap.DANGER).equals(displayedAspect))
                 || !_controllingSignalMast.getLit() || _controllingSignalMast.getHeld()) {
-            checkForSignalPassedOrStop(_controllingSignalMast.getDisplayName(USERSYS));
+            checkForSignalPassedOrStop(_controllingSignalMast.getDisplayName(USERSYS), _controllingSignalMast);
         } else if (_controllingSignalMast.getAppearanceMap().getSpecificAppearance(SignalAppearanceMap.PERMISSIVE) != null
                 && _controllingSignalMast.getAppearanceMap().getSpecificAppearance(SignalAppearanceMap.PERMISSIVE).equals(displayedAspect)) {
             setTargetSpeedState(RESTRICTED_SPEED);
@@ -1866,7 +2061,7 @@ public class AutoActiveTrain implements ThrottleListener {
 
             log.trace("BlockSpeed[{}] SignalSpeed[{}]", blockSpeed, signalSpeed);
             if (useSpeed < 0.01f) {
-                checkForSignalPassedOrStop(_controllingSignal.getDisplayName(USERSYS));
+                checkForSignalPassedOrStop(_controllingSignal.getDisplayName(USERSYS), null);
             } else {
                 setTargetSpeedByProfile(useSpeed,_stopBySpeedProfileAdjust,true);
             }
@@ -1880,7 +2075,7 @@ public class AutoActiveTrain implements ThrottleListener {
                     // check to to see if its allocated to us!!!
                     //      check Block occupancy sensor if it is in an allocated block, which must change before signal
                     // If the train has no _currentAllocatedSection it is in a first block outside transit.
-                    checkForSignalPassedOrStop(_controllingSignal.getDisplayName(USERSYS));
+                    checkForSignalPassedOrStop(_controllingSignal.getDisplayName(USERSYS), null);
                     break;
                 case SignalHead.YELLOW:
                 case SignalHead.FLASHYELLOW:
@@ -1911,8 +2106,9 @@ public class AutoActiveTrain implements ThrottleListener {
      * new signal exists.
      *
      * @param displayName name of signal for debug messages.
+     * @param mast        the Signal Mast stopped for, or null for a Signal Head
      */
-    private void checkForSignalPassedOrStop(String displayName) {
+    private void checkForSignalPassedOrStop(String displayName, @CheckForNull SignalMast mast) {
         // if current section is null we are in a pre transit block.
         if (_currentAllocatedSection != null) {
             Section next = (_nextSection != null && _activeTrain.isInAllocatedList(_nextSection)) ? _nextSection : null;
@@ -1923,7 +2119,7 @@ public class AutoActiveTrain implements ThrottleListener {
             } else {
                 log.debug("{}: stopping for signal [{}] ", _activeTrain.getTrainName(),
                         displayName);
-                stopInCurrentSection(NO_TASK);
+                stopInCurrentSection(NO_TASK, mast);
             }
         }
     }
@@ -2027,6 +2223,60 @@ public class AutoActiveTrain implements ThrottleListener {
     }
 
     /**
+     * Stop for a Signal Mast, or for a Signal Head if the mast is null.
+     *
+     * @param task the task to run once the train has stopped
+     * @param mast the Signal Mast, or null
+     */
+    private synchronized void stopInCurrentSection(int task, @CheckForNull SignalMast mast) {
+        if (mast == null) {
+            stopInCurrentSection(task, StopContext.OTHER);
+            return;
+        }
+        if (nearerStopShortOfMast(mast)) {
+            return;
+        }
+        _stopForMast = mast;
+        try {
+            stopInCurrentSection(task, StopContext.SIGNAL);
+        } finally {
+            _stopForMast = null;
+        }
+    }
+
+    // the Signal Mast being stopped for, while the stop is planned
+    private SignalMast _stopForMast = null;
+
+    /**
+     * A train already stopping by distance in the current Section, further on
+     * than a Signal Mast it must now stop short of, stops short of the mast
+     * instead.
+     *
+     * @param mast the Signal Mast
+     * @return true if the stop was moved back
+     */
+    private boolean nearerStopShortOfMast(@Nonnull SignalMast mast) {
+        if (!_stoppingUsingSpeedProfile || _currentAllocatedSection == null
+                || _distanceStopSection != _currentAllocatedSection) {
+            return false;
+        }
+        float shortOfMastMm = stopShortOfMastMm(mast, _currentAllocatedSection, _conSignalProtectedBlock);
+        if (shortOfMastMm < 0.0f || shortOfMastMm >= _distanceStopMm) {
+            return false;
+        }
+        log.debug("{}: already stopping {}mm into Section {}; now {}mm, short of Signal Mast {}",
+                _activeTrain.getTrainName(), _distanceStopMm,
+                _currentAllocatedSection.getSection().getDisplayName(USERSYS), shortOfMastMm,
+                mast.getDisplayName(USERSYS));
+        _distanceStopMm = shortOfMastMm;
+        _distanceStopToMinimum = false;
+        float headMm = (_currentBlock == null) ? 0.0f : Math.max(0.0f,
+                _currentAllocatedSection.getActualLength() - _currentAllocatedSection.getLengthRemaining(_currentBlock));
+        replanStopByDistance(_currentAllocatedSection, headMm, "stopping for Signal Mast " + mast.getDisplayName(USERSYS));
+        return true;
+    }
+
+    /**
      * Stop by distance, if the train has a speed profile for its direction of
      * travel and there is a distance to stop at. Where the train ends its
      * trip, that is its own stop distance if it has one; otherwise, and at
@@ -2044,6 +2294,12 @@ public class AutoActiveTrain implements ThrottleListener {
      * failing.</li>
      * <li>Without one, it slows to a stop at the distance.</li>
      * </ul>
+     * Where the train is stopping for a Signal Mast that has a distance to
+     * stop short of it ({@link SignalMastStopShort}), it stops that far short
+     * of the mast instead, if that is nearer than the Section's stop point or
+     * the Section has none, and no stopping sensor is used. The mast is taken
+     * to be at the start of the Block it protects, or at the end of the
+     * Section if that Block is beyond it.
      *
      * @param task        the task to run once the train has stopped
      * @param destination true if the train is ending its trip here
@@ -2073,7 +2329,13 @@ public class AutoActiveTrain implements ThrottleListener {
             distanceMm = _stopByDistanceMm + (_stopByDistanceRefTail ? getMaxTrainLengthMM() : 0.0f);
         } else {
             distanceMm = section.getStopPointMm(section.getState() == Section.FORWARD ? Section.FORWARD : Section.REVERSE);
-            if (distanceMm <= 0.0f) {
+            float shortOfMastMm = (destination || _stopForMast == null) ? -1.0f : stopShortOfMastMm(_stopForMast, _currentAllocatedSection, _conSignalProtectedBlock);
+            if (shortOfMastMm >= 0.0f && (distanceMm <= 0.0f || shortOfMastMm < distanceMm)) {
+                log.debug("{}: stopping {}mm into Section {}, short of Signal Mast {}", _activeTrain.getTrainName(),
+                        shortOfMastMm, section.getDisplayName(USERSYS), _stopForMast.getDisplayName(USERSYS));
+                distanceMm = shortOfMastMm;
+                stopSensor = null;
+            } else if (distanceMm <= 0.0f) {
                 return false;
             }
         }
@@ -2087,6 +2349,8 @@ public class AutoActiveTrain implements ThrottleListener {
         // the head is taken to be at the start of the Block it is in
         float covered = (_currentBlock == null) ? 0.0f
                 : Math.max(0.0f, sectionLength - _currentAllocatedSection.getLengthRemaining(_currentBlock));
+        // or, where reckoning, part way along it
+        covered += reckonedIntoCurrentBlock();
         float remainingMm = Math.max(0.0f, distanceMm - covered);
         log.debug("{}: stop by distance {}mm, {}mm still to go, then {}", _activeTrain.getTrainName(),
                 distanceMm, remainingMm, stopSensor == null ? "stop" : "stop at sensor " + stopSensor.getDisplayName(USERSYS));
@@ -2106,6 +2370,39 @@ public class AutoActiveTrain implements ThrottleListener {
         }
         startWaitForTrainToStop(task);
         return true;
+    }
+
+    /**
+     * Find where to stop short of a Signal Mast.
+     *
+     * @param mast           the Signal Mast
+     * @param as             the Allocated Section the train stops in
+     * @param protectedBlock the Block the mast protects; null, or a Block not
+     *                       in the Section, if the mast is at its end or
+     *                       beyond
+     * @return the distance from the start of the Section, or -1 if the mast
+     *         has no distance to stop short of it, or a Block of the Section
+     *         has no length
+     */
+    static float stopShortOfMastMm(@Nonnull SignalMast mast, @Nonnull AllocatedSection as,
+            @CheckForNull Block protectedBlock) {
+        Float shortBy = SignalMastStopShort.get(mast);
+        if (shortBy == null) {
+            return -1.0f;
+        }
+        Section section = as.getSection();
+        for (Block b : section.getBlockList()) {
+            if (b.getLengthMm() <= 0.0f) {
+                log.debug("Block {} has no length, so a train stops for Signal Mast {} as usual",
+                        b.getDisplayName(USERSYS), mast.getDisplayName(USERSYS));
+                return -1.0f;
+            }
+        }
+        float sectionLength = as.getActualLength();
+        float mastMm = (protectedBlock != null && section.containsBlock(protectedBlock))
+                ? sectionLength - as.getLengthRemaining(protectedBlock)
+                : sectionLength;
+        return Math.max(0.0f, mastMm - shortBy);
     }
 
     private void rememberStopByDistance(float distanceMm, boolean toMinimum) {
@@ -3002,6 +3299,11 @@ public class AutoActiveTrain implements ThrottleListener {
         waitForHornsOff();
         // a terminated train has no stop tasks left to run, nor a stop to wait for
         _waitForTrainToStop = null;
+        HeadReckoner reckoner = _headReckoner;
+        _headReckoner = null;
+        if (reckoner != null) {
+            reckoner.dispose();
+        }
         synchronized (this) {
             cancelStoppingBySensor();
         }
@@ -3641,6 +3943,9 @@ public class AutoActiveTrain implements ThrottleListener {
             stopAllTimers();
             RosterSpeedProfile profile = rosterEntry.getSpeedProfile();
             profile.setMinCommandIntervalMs(_dispatcher.getMinThrottleInterval());
+            if (brakeWithMomentum(profile, distanceMm, toMinimum)) {
+                return;
+            }
             warnScaleCapNotApplicable(toMinimum ? "slowOverDistance (approach-to-minimum stop)"
                     : "slowOverDistance (distance stop-to-zero)", getIsForward());
             profile.setMinMaxLimitsKmh(minReliableOperatingSpeed, maxSpeed, _maxSpeedScaleKmh,
@@ -3656,6 +3961,82 @@ public class AutoActiveTrain implements ThrottleListener {
                 profile.planApproachToMinOverDistance(throttle, distanceMm, plannerFactor, asBefore);
             } else {
                 profile.planStopToZeroOverDistance(throttle, distanceMm, plannerFactor, asBefore);
+            }
+        }
+
+        private javax.swing.Timer brakePointTimer;
+        // with momentum braking, when the train is taken to have stopped after being told to
+        private boolean coasting = false;
+        private long coastUntilNanos = 0;
+
+        /**
+         * Brake with the decoder's momentum, if the train is set to and its
+         * speed profile has a measured braking for the direction: keep the
+         * speed until the train is its stopping distance short of the
+         * distance, then tell it to stop, or to go at its minimum reliable
+         * speed.
+         *
+         * @return true if braking with momentum; false to slow step by step
+         */
+        private boolean brakeWithMomentum(RosterSpeedProfile profile, float distanceMm, boolean toMinimum) {
+            if (!_momentumBraking) {
+                return false;
+            }
+            boolean forward = getIsForward();
+            float speed = profile.getSpeed(throttle.getSpeedSetting(), forward);
+            // at this speed, where the braking test ran at more than one
+            float deceleration = profile.getBrakingDeceleration(forward, speed);
+            float decoderStop = profile.getDecoderStopDistance(forward);
+            if (!toMinimum && decoderStop > 0.0f && speed > 0.0f) {
+                // the decoder stops in a set distance whatever its speed: keep
+                // the speed until that distance short, then tell it to stop
+                long holdMs = (long) ((distanceMm - decoderStop) / speed * 1000.0f);
+                // taken to have stopped after slowing evenly over the distance
+                float decel = deceleration > 0.0f ? deceleration : speed * speed / (2.0f * decoderStop);
+                log.debug("{}: decoder stops in {}mm from {}mm/s over {}mm: in {}ms",
+                        _activeTrain.getTrainName(), decoderStop, speed, distanceMm, holdMs);
+                scheduleBrake(holdMs, 0.0f, speed, decel, 0.0f);
+                return true;
+            }
+            if (deceleration <= 0.0f) {
+                return false;
+            }
+            float target = toMinimum ? minReliableOperatingSpeed : 0.0f;
+            float targetSpeedMms = target > 0.0f ? profile.getSpeed(target, forward) : 0.0f;
+            float delaySec = (forward ? profile.getOverRunTimeForward() : profile.getOverRunTimeReverse()) / 1000.0f;
+            long holdMs = brakePointMs(speed, targetSpeedMms, deceleration, delaySec, distanceMm);
+            log.debug("{}: momentum braking from {}mm/s to {}mm/s at {}mm/s/s over {}mm: in {}ms",
+                    _activeTrain.getTrainName(), speed, targetSpeedMms, deceleration, distanceMm, holdMs);
+            scheduleBrake(holdMs, target, speed, deceleration, delaySec);
+            return true;
+        }
+
+        /**
+         * Tell the train to go at the target speed now, or after a time.
+         */
+        private void scheduleBrake(long holdMs, float target, float speed, float deceleration, float delaySec) {
+            if (holdMs <= 0) {
+                brakeNow(target, speed, deceleration, delaySec);
+            } else {
+                brakePointTimer = new javax.swing.Timer((int) Math.min(holdMs, Integer.MAX_VALUE), e -> {
+                    synchronized (AutoEngineer.this) {
+                        if (brakePointTimer == e.getSource()) {
+                            brakePointTimer = null;
+                            brakeNow(target, speed, deceleration, delaySec);
+                        }
+                    }
+                });
+                brakePointTimer.setRepeats(false);
+                brakePointTimer.start();
+            }
+        }
+
+        private void brakeNow(float target, float speed, float deceleration, float delaySec) {
+            throttle.setSpeedSetting(target);
+            if (target <= 0.0f) {
+                // the decoder slows the train after the delay
+                coastUntilNanos = System.nanoTime() + (long) ((delaySec + speed / deceleration) * 1.0e9);
+                coasting = true;
             }
         }
 
@@ -3679,6 +4060,10 @@ public class AutoActiveTrain implements ThrottleListener {
                 rampingTimer = null;
             }
             stepQueue = null;
+            if (brakePointTimer != null) {
+                brakePointTimer.stop();
+                brakePointTimer = null;
+            }
         }
 
         LinkedList<SpeedSetting> stepQueue;
@@ -3695,7 +4080,13 @@ public class AutoActiveTrain implements ThrottleListener {
                 // Up (accelerate)
                 float newSpeed = throttle.getSpeedSetting();
                 if (newSpeed < minReliableOperatingSpeed) {
-                    stepQueue.add(new SpeedSetting(minReliableOperatingSpeed, throttleInterval));
+                    // from rest, with the start delay allowed for: hold the
+                    // first step until the decoder has started the train
+                    int delay = newSpeed <= 0.0f ? startDelayMs() : 0;
+                    if (delay > 0) {
+                        _startDelayUntilNanos = System.nanoTime() + delay * 1_000_000L;
+                    }
+                    stepQueue.add(new SpeedSetting(minReliableOperatingSpeed, throttleInterval + delay));
                     newSpeed = minReliableOperatingSpeed;
                 }
                 while (newSpeed < getTargetSpeed()) {
@@ -3808,7 +4199,8 @@ public class AutoActiveTrain implements ThrottleListener {
          */
         public synchronized boolean isStopped() {
             // when stopping by speed profile you must refresh the throttle speed.
-            return throttle.getSpeedSetting() <= 0.0004f;
+            // with momentum braking, the decoder is still slowing the train for a time
+            return throttle.getSpeedSetting() <= 0.0004f && (!coasting || System.nanoTime() - coastUntilNanos >= 0);
         }
 
         /**

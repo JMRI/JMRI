@@ -403,6 +403,67 @@ code {
 						LocationUnknown.</td>
 				</tr>
 			</table>
+			<h3 id="session_passwords">Sessions and Passwords</h3>
+			<p>
+				With the permission system on, a client sends the token of a session to do
+				an action that needs a permission. The same messages work over a WebSocket
+				and over HTTP, for example <code>POST /json/sessionLogin</code>.
+			</p>
+			<ul>
+				<li><code>sessionLogin</code> creates a session. Send
+					<code>"username"</code> and <code>"password"</code>. The response has the
+					session token in <code>"authenticationToken"</code>. Send this token as
+					<code>"token"</code> in the later requests.</li>
+				<li><code>sessionLogout</code> ends a session. Send <code>"token"</code>.</li>
+				<li>A post on <code>sessionChangePassword</code> changes the password of the user
+					of a session. Send <code>"token"</code>, <code>"oldPassword"</code> and
+					<code>"newPassword"</code>. The response has no data. Only a post is allowed.
+					JMRI saves the new password in the permission settings. A new password must not
+					start or end with a space. A new password must not be empty, unless the
+					permission settings allow empty passwords. After the change, JMRI ends the other
+					sessions of the same user. The session of the request stays logged in.</li>
+				<li>A request to change a password needs the permission system to be on, a
+					token of a logged in session, and the permission "Change user's own password" for
+					the user of the session. The permission "Edit permissions" does not replace it for
+					a remote request, but in the JMRI windows it also allows a change. The error
+					code is 403 if the permission system is off or the user does not have the
+					permission. The error code is 401 if the token is not of a logged in session.
+					The error code is 400 if the old password is wrong, if the new password is not
+					accepted, or if a field is missing. The error code is 405 for a method other than
+					post. The error code is 500 if JMRI cannot save the permission settings; the
+					password does not change in this case.</li>
+				<li>The default <code>admin</code> user has the password <code>jmri</code>.
+					A JMRI that runs without a display cannot change this password in the JMRI
+					windows. Use <code>sessionChangePassword</code> to change it.</li>
+				<li>The passwords go over the connection in clear text, as the password of
+					<code>sessionLogin</code> does. Use these requests only on a network that you
+					trust. The permission manager and the JSON request service do not log a password. The
+					debug logging of the JSON server can show the whole request, with the passwords.
+					Do not turn it on while a client sends a password.</li>
+			</ul>
+			<table>
+				<caption><b>Example session commands and responses</b></caption>
+				<tr>
+					<th>command</th>
+					<th>response</th>
+					<th>notes</th>
+				</tr>
+				<tr>
+					<td><code>{"type":"sessionLogin","method":"post","data":{"username":"admin","password":"jmri"}}</code></td>
+					<td><code>{"type":"sessionLogin","data":{"authenticationToken":"Ab3dE6gH9k"}}</code></td>
+					<td>log in and get a session token</td>
+				</tr>
+				<tr>
+					<td><code>{"type":"sessionChangePassword","method":"post","data":{"token":"Ab3dE6gH9k","oldPassword":"jmri","newPassword":"a-new-password"}}</code></td>
+					<td><code>{"type":"sessionChangePassword","data":{}}</code></td>
+					<td>change the password of the user of the session</td>
+				</tr>
+				<tr>
+					<td><code>{"type":"sessionLogout","method":"post","data":{"token":"Ab3dE6gH9k"}}</code></td>
+					<td><code>{"type":"sessionLogout","data":{"authenticationToken":"Ab3dE6gH9k"}}</code></td>
+					<td>log out</td>
+				</tr>
+			</table>
 			<h3 id="connection_configuration">Configuring Connections</h3>
 			<p>
 				A client can configure the connections to the layout hardware without the
@@ -453,8 +514,10 @@ code {
 					system to be on and the permission "Configure connections remotely". A post on
 					<code>restart</code> needs the permission system to be on and the permission
 					"Restart JMRI remotely". By default, only the administrator role has these
-					permissions. Change the default admin password before you use them. Log in with <code>sessionLogin</code> and send its token as
-					<code>"token"</code>. Over HTTP, send the token in the JSON body of a put, post or
+					permissions. Change the default admin password before you use them: log in with
+					<code>sessionLogin</code>, post <code>sessionChangePassword</code> (see
+					<a href="#session_passwords">Sessions and Passwords</a>), and send the token of the
+					session as <code>"token"</code> in each request. Over HTTP, send the token in the JSON body of a put, post or
 					delete. A GET has no body: add the token as a query parameter with a JSON string
 					value, for example <code>?token="Ab3dE6gH9k"</code>. The token is then in the URL
 					and can be in logs, thus prefer the WebSocket for these gets.</li>

@@ -1340,11 +1340,16 @@ public class ActivateTrainFrame extends JmriJFrame {
         stopBySpeedProfileCheckBox.setEnabled(b);
         stopBySpeedProfileAdjustLabel.setEnabled(b);
         stopBySpeedProfileAdjustSpinner.setEnabled(b);
+        momentumBrakingCheckBox.setEnabled(b);
+        reckonInBlockCheckBox.setEnabled(b);
+        allowStartDelayCheckBox.setEnabled(b);
         minReliableOperatingScaleSpeedLabel.setVisible(b);
         if (!b) {
             useSpeedProfileCheckBox.setSelected(false);
             stopBySpeedProfileCheckBox.setSelected(false);
-
+            momentumBrakingCheckBox.setSelected(false);
+            reckonInBlockCheckBox.setSelected(false);
+            allowStartDelayCheckBox.setSelected(false);
         }
         updateStopByDistanceEnable();
         // Physics option is available iff speed profile UI is enabled (availability only)
@@ -2238,6 +2243,14 @@ public class ActivateTrainFrame extends JmriJFrame {
     private final JCheckBox useSpeedProfileCheckBox = new JCheckBox( );
     private final JLabel stopBySpeedProfileLabel = new JLabel(Bundle.getMessage("StopBySpeedProfileLabel"));
     private final JCheckBox stopBySpeedProfileCheckBox = new JCheckBox( );
+    private final JCheckBox momentumBrakingCheckBox = new JCheckBox(Bundle.getMessage("MomentumBrakingLabel"));
+    private final JCheckBox reckonInBlockCheckBox = new JCheckBox(Bundle.getMessage("ReckonInBlockLabel"));
+    private final JCheckBox allowStartDelayCheckBox = new JCheckBox(Bundle.getMessage("AllowStartDelayLabel"));
+    private final JTextField functionsOffAtStartField = new JTextField(6);
+    // the options above are shown only when asked for, in a column of their own
+    private final JCheckBox moreOptionsBox = new JCheckBox(Bundle.getMessage("MoreOptionsLabel"));
+    private final JPanel pa2c = new JPanel();
+    private final JPanel pa2d = new JPanel();
     private final JLabel stopBySpeedProfileAdjustLabel = new JLabel(Bundle.getMessage("StopBySpeedProfileAdjustLabel"));
     // Explicit override: ignore hardware Stop Sensors in Sections (default OFF = use sensors)
     private final JCheckBox overrideStopSensorCheckBox = new JCheckBox(Bundle.getMessage("OverrideStopSensorLabel"));
@@ -2819,6 +2832,7 @@ public class ActivateTrainFrame extends JmriJFrame {
         pa2b.add(stopByDistanceTail);
         
         initiatePane.add(pa2b);
+        initializeMoreOptions();
 
         // Event wiring:
         // - Toggle mutually-exclusive mode (adjust% vs. distance) and availability
@@ -3114,10 +3128,56 @@ public class ActivateTrainFrame extends JmriJFrame {
         return 0;
     }
 
+    /*
+     * The less used options for starting and stopping, one per line, shown
+     * only when More Starting and Stopping Options is ticked.
+     */
+    private void initializeMoreOptions() {
+        pa2c.add(moreOptionsBox);
+        moreOptionsBox.setToolTipText(Bundle.getMessage("MoreOptionsHint"));
+        moreOptionsBox.addActionListener(ev -> handleAutoRunClick());
+        initiatePane.add(pa2c);
+
+        JPanel column = new JPanel();
+        column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
+        momentumBrakingCheckBox.setToolTipText(Bundle.getMessage("MomentumBrakingHint"));
+        reckonInBlockCheckBox.setToolTipText(Bundle.getMessage("ReckonInBlockHint"));
+        allowStartDelayCheckBox.setToolTipText(Bundle.getMessage("AllowStartDelayHint"));
+        for (JCheckBox box : new JCheckBox[]{momentumBrakingCheckBox, reckonInBlockCheckBox, allowStartDelayCheckBox}) {
+            box.setAlignmentX(Component.LEFT_ALIGNMENT);
+            column.add(box);
+        }
+        JPanel functionsOff = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        functionsOff.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JLabel functionsOffLabel = new JLabel(Bundle.getMessage("FunctionsOffAtStartLabel"));
+        functionsOffLabel.setLabelFor(functionsOffAtStartField);
+        functionsOffLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 5)); // a gap before the field
+        functionsOff.add(functionsOffLabel);
+        functionsOff.add(functionsOffAtStartField);
+        functionsOffAtStartField.setToolTipText(Bundle.getMessage("FunctionsOffAtStartHint"));
+        column.add(functionsOff);
+        pa2d.add(column); // the column is centred in the window, its lines aligned left
+        initiatePane.add(pa2d);
+    }
+
+    /*
+     * Whether any of the options under More Starting and Stopping Options is
+     * in use, so that a train using one is never shown with it hidden.
+     */
+    private boolean moreOptionsInUse() {
+        return momentumBrakingCheckBox.isSelected()
+                || reckonInBlockCheckBox.isSelected()
+                || allowStartDelayCheckBox.isSelected()
+                || !functionsOffAtStartField.getText().isBlank();
+    }
+
     private void showHideAutoRunItems(boolean value) {
         pa1.setVisible(value);
         pa2.setVisible(value);
         pa2a.setVisible(value);
+        pa2b.setVisible(value);
+        pa2c.setVisible(value);
+        pa2d.setVisible(value && moreOptionsBox.isSelected());
         pa3.setVisible(value);
         pa4.setVisible(value || detectionNeedsLength());
         pa5_FNumbers.setVisible(value);
@@ -3204,6 +3264,11 @@ public class ActivateTrainFrame extends JmriJFrame {
         useSpeedProfileCheckBox.setSelected(info.getUseSpeedProfile());
         stopBySpeedProfileCheckBox.setSelected(info.getStopBySpeedProfile());
         stopBySpeedProfileAdjustSpinner.setValue(info.getStopBySpeedProfileAdjust());
+        momentumBrakingCheckBox.setSelected(info.getMomentumBraking());
+        reckonInBlockCheckBox.setSelected(info.getReckonInBlock());
+        allowStartDelayCheckBox.setSelected(info.getAllowStartDelay());
+        functionsOffAtStartField.setText(info.getFunctionsOffAtStart());
+        moreOptionsBox.setSelected(moreOptionsInUse());
         overrideStopSensorCheckBox.setSelected(!info.getUseStopSensor());
         updateStopByDistanceEnable();
         stopByDistanceEnableCheckBox.setSelected(info.getStopByDistanceMm() > 0.0f);
@@ -3275,11 +3340,18 @@ public class ActivateTrainFrame extends JmriJFrame {
             info.setUseSpeedProfile(useSpeedProfileCheckBox.isSelected());
             info.setStopBySpeedProfile(stopBySpeedProfileCheckBox.isSelected());
             info.setStopBySpeedProfileAdjust((float) stopBySpeedProfileAdjustSpinner.getValue());
+            info.setMomentumBraking(momentumBrakingCheckBox.isSelected());
+            info.setReckonInBlock(reckonInBlockCheckBox.isSelected());
+            info.setAllowStartDelay(allowStartDelayCheckBox.isSelected());
         } else {
             info.setUseSpeedProfile(false);
             info.setStopBySpeedProfile(false);
             info.setStopBySpeedProfileAdjust(1.0f);
+            info.setMomentumBraking(false);
+            info.setReckonInBlock(false);
+            info.setAllowStartDelay(false);
         }       
+        info.setFunctionsOffAtStart(functionsOffAtStartField.getText());
 
          // Persist inverse of “Override stop sensor” (unchecked = use sensors)
          info.setUseStopSensor(!overrideStopSensorCheckBox.isSelected());

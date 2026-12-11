@@ -88,32 +88,13 @@ public class Throttle extends AbstractThrottle {
     protected synchronized void sendSpeedSetting(float speed, boolean allowDuplicates, boolean allowDuplicatesOnStop) {
         float oldSpeed = this.speedSetting;
         this.speedSetting = speed;
-        int value = (int) ((127 - 1) * speed); // -1 for rescale to avoid estop
-        if (value > 0) {
-            value = value + 1; // skip estop
-        }
-        if (value > 127) {
-            value = 127;       // max possible speed
-        }
-        if (value < 0) {
-            value = 1;         // emergency stop
-        }
-        String step = "" + value;
-
-        Message m = new Message(1 + step.length());
-        int i = 0;  // message index counter
-        if (isForward) {
-            m.setElement(i++, '>');
-        } else {
-            m.setElement(i++, '<');
-        }
-
-        for (int j = 0; j < step.length(); j++) {
-            m.setElement(i++, step.charAt(j));
+        byte[] packet = jmri.NmraPacket.speedStep128Packet(address.getNumber(), address.isLongAddress(),
+                intSpeed(speed), isForward);
+        if (packet != null) {
+            tcl.sendPacket(packet, 1);
         }
         firePropertyChange(SPEEDSETTING, oldSpeed, this.speedSetting);
         record(speed);
-        // tcl.sendMessage(m, null);
     }
 
     @Override

@@ -2,8 +2,6 @@ package jmri.jmrit.trainrecord;
 
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -167,7 +165,10 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
                 break;
             case LEFT:
                 if (b != null) {
-                    left(r, b, reason.getTime());
+                    // told as it happens: measured on the trail's steady clock, as crossings are, not
+                    // the reason's wall-clock time, which can be adjusted and on some systems moves in
+                    // steps of a millisecond or more
+                    left(r, b, System.nanoTime());
                 }
                 break;
             default:
@@ -250,9 +251,10 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
      * boundary out of it, measure how much later the Block went empty than
      * the train's passing explains.
      *
-     * @param r        the train's record
-     * @param behind   the Block left
-     * @param leftTime when JMRI knew it was left
+     * @param r         the train's record
+     * @param behind    the Block left
+     * @param leftNanos when JMRI knew it was left, on the
+     *                  {@link System#nanoTime()} scale
      * @return the boundary's measurement, or null if nothing could be
      *         measured: the leading end wasn't seen to cross out of the
      *         Block, one of the two Blocks has no detector, the train's
@@ -260,7 +262,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
      *         a steady command and its profile
      */
     @CheckForNull
-    Boundary left(@Nonnull TrainRecord r, @Nonnull Block behind, @Nonnull Instant leftTime) {
+    Boundary left(@Nonnull TrainRecord r, @Nonnull Block behind, long leftNanos) {
         TrailEntry crossing = null;
         List<TrailEntry> trail = r.getTrail();
         for (int i = trail.size() - 1; i >= 0; i--) {
@@ -277,7 +279,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
         if (!TrainTrackingDetectors.isDetector(behind) || !TrainTrackingDetectors.isDetector(ahead)) {
             return null;
         }
-        long passNanos = Duration.between(crossing.getTime(), leftTime).toNanos();
+        long passNanos = leftNanos - crossing.getTimeNanos();
         Double detected = detectedLength(r);
         if (passNanos <= 0 || detected == null) {
             return null;

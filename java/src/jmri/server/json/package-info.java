@@ -179,6 +179,12 @@
  * <li>The changes need the permission system and the permission to configure
  * connections remotely. The restart needs the permission to restart JMRI
  * remotely.</li>
+ * <li>Adds the {@code sessionChangePassword} type. A post changes the password
+ * of the user of a session. The data contain the session {@code token} from
+ * {@code sessionLogin}, the {@code oldPassword} and the {@code newPassword}.
+ * The request needs the permission system and the permission "Change user's
+ * own password". The request sends the passwords in clear text. After a
+ * change, JMRI ends the other sessions of the same user.</li>
  * </ul>
  * </dd>
  * <dt>5.5.0 (JMRI 5.19.1)</dt>
