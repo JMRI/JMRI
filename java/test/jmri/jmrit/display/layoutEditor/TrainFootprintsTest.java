@@ -225,6 +225,43 @@ public class TrainFootprintsTest {
     }
 
     @Test
+    public void testDrawnOnlyAlongTheLegTheTurnoutIsSetFor() {
+        jmri.util.JUnitUtil.initInternalTurnoutManager();
+        jmri.Turnout it = InstanceManager.turnoutManagerInstance().provideTurnout("IT1");
+        LayoutRHTurnout t = new LayoutRHTurnout("TO1", le);
+        LayoutRHTurnoutView v = new LayoutRHTurnoutView(t, new Point2D.Double(200.0, 100.0), 0.0, 1.0, 1.0, le);
+        le.addLayoutTrack(t, v);
+        t.setTurnout("IT1");
+        PositionablePoint p = new PositionablePoint("A9", PositionablePoint.PointType.ANCHOR, le);
+        le.addLayoutTrack(p, new PositionablePointView(p, new Point2D.Double(50.0, 100.0), le));
+        TrackSegment ts = new TrackSegment("T9", p, HitPointType.POS_POINT, t, HitPointType.TURNOUT_A, true, le);
+        le.addLayoutTrack(ts, new TrackSegmentView(ts, le));
+        t.setConnectA(ts, HitPointType.TRACK);
+        LayoutBlockManager lbm = InstanceManager.getDefault(LayoutBlockManager.class);
+        LayoutBlock ta = java.util.Objects.requireNonNull(lbm.createNewLayoutBlock("ILB21", "TA"));
+        ta.initializeLayoutBlock();
+        LayoutBlock tb = java.util.Objects.requireNonNull(lbm.createNewLayoutBlock("ILB22", "TB"));
+        tb.initializeLayoutBlock();
+        t.setLayoutBlockByName("TA");
+        ts.setLayoutBlock(tb);
+        le.getTrainFootprints().setShown(true);
+        train("Mail", List.of(ta.getBlock(), tb.getBlock()));
+        Point2D c = v.getCoordsCenter();
+        Point2D onB = new Point2D.Double((c.getX() + v.getCoordsB().getX()) / 2, (c.getY() + v.getCoordsB().getY()) / 2);
+        Point2D onC = new Point2D.Double((c.getX() + v.getCoordsC().getX()) / 2, (c.getY() + v.getCoordsC().getY()) / 2);
+
+        it.setCommandedState(jmri.Turnout.THROWN);
+        BufferedImage image = draw();
+        assertTrue(drawnAt(image, (int) onC.getX(), (int) onC.getY()), "thrown: drawn along the diverging leg");
+        assertFalse(drawnAt(image, (int) onB.getX(), (int) onB.getY()), "and not along the continuing one");
+
+        it.setCommandedState(jmri.Turnout.CLOSED);
+        image = draw();
+        assertTrue(drawnAt(image, (int) onB.getX(), (int) onB.getY()), "closed: drawn along the continuing leg");
+        assertFalse(drawnAt(image, (int) onC.getX(), (int) onC.getY()), "and not along the diverging one");
+    }
+
+    @Test
     public void testCrossoverLegsAreInTheirOwnBlocks() {
         LayoutTurnout t = new LayoutRHXOver("TO1", le);
         LayoutTurnoutView v = new LayoutRHXOverView((LayoutRHXOver) t, new Point2D.Double(200.0, 100.0), 0.0, 1.0, 1.0, le);

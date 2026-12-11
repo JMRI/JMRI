@@ -12,6 +12,7 @@ import java.awt.geom.PathIterator;
 import java.awt.geom.Point2D;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -170,7 +171,8 @@ class TrainFootprints {
 
     private void paint(Graphics2D g2, TrainRecord r, Color colour, Track track) {
         List<Block> blocks = r.getBlocks();
-        Set<Block> footprint = new HashSet<>(blocks);
+        Block behind = behind(r, blocks);
+        Set<Leg> route = track.route(blocks, behind);
         TrainRecord.Confidence confidence = r.getConfidence();
         boolean sure = confidence == TrainRecord.Confidence.CONFIRMED;
         float width = lineWidth();
@@ -184,7 +186,7 @@ class TrainFootprints {
                         new float[]{width * 1.5f, width}, 0f));
         boolean drawn = false;
         for (Leg leg : track.legs) {
-            if (!leg.hidden && footprint.contains(leg.block)) {
+            if (!leg.hidden && route.contains(leg)) {
                 g2.draw(leg.shape);
                 drawn = true;
             }
@@ -194,7 +196,7 @@ class TrainFootprints {
         }
 
         // its front, and the way it faces
-        Front front = r.isFrontKnown() ? track.front(blocks, behind(r, blocks)) : null;
+        Front front = r.isFrontKnown() ? track.front(blocks, behind) : null;
         String name = r.getName();
         if (!sure && confidence != null) {
             name = Bundle.getMessage("TrainFootprintUnsure", name,
@@ -207,8 +209,8 @@ class TrainFootprints {
         } else {
             name = Bundle.getMessage("TrainFootprintDirectionUnknown", name);
         }
-        // its name above the middle of its front Block's track
-        Point2D at = track.middle(blocks.get(0));
+        // its name above the middle of the track it is on in its front Block
+        Point2D at = track.middle(blocks.get(0), route);
         if (at == null) {
             return;
         }
@@ -372,17 +374,140 @@ class TrainFootprints {
          */
         @CheckForNull
         Point2D middle(Block block) {
+            return middle(block, new HashSet<>(legs));
+        }
+
+        /**
+         * @param block a Block
+         * @param among the legs to take
+         * @return the middle of those of its legs that are drawn, or null if
+         *         it has none
+         */
+        @CheckForNull
+        Point2D middle(Block block, Set<Leg> among) {
             double x = 0;
             double y = 0;
             int n = 0;
             for (Leg leg : legs) {
-                if (leg.block == block && !leg.hidden) {
+                if (leg.block == block && !leg.hidden && among.contains(leg)) {
                     x += leg.end1.getX() + leg.end2.getX();
                     y += leg.end1.getY() + leg.end2.getY();
                     n += 2;
                 }
             }
             return n == 0 ? null : new Point2D.Double(x / n, y / n);
+        }
+
+        /**
+         * The track a train is on: in each of its Blocks, the way through
+         * that Block that is set, by the legs its turnouts are set for. In a
+         * Block between two of its Blocks, the way from one to the other;
+         * in its front or rear Block, the way on from where it is joined to
+         * the next of its Blocks; in a Block it alone is in, the way on from
+         * where it came in. Where none of that can be found, as for a
+         * train whose way in isn't known, all the Block's track that is set.
+         *
+         * @param blocks the train's Blocks, front first
+         * @param behind the Block behind its front Block, or null if not
+         *               known
+         * @return the legs it is on
+         */
+        Set<Leg> route(List<Block> blocks, @CheckForNull Block behind) {
+            Set<Leg> route = new HashSet<>();
+            for (int i = 0; i < blocks.size(); i++) {
+                Block b = blocks.get(i);
+                Block ahead = i > 0 ? blocks.get(i - 1) : null;
+                Block back = i + 1 < blocks.size() ? blocks.get(i + 1) : (i == 0 ? behind : null);
+                List<Leg> own = new ArrayList<>();
+                for (Leg leg : legs) {
+                    if (leg.block == b && leg.set) {
+                        own.add(leg);
+                    }
+                }
+                Set<Long> fromBack = meeting(own, back);
+                Set<Long> fromAhead = meeting(own, ahead);
+                Set<Leg> way = null;
+                if (!fromBack.isEmpty() && !fromAhead.isEmpty()) {
+                    way = between(own, fromBack, fromAhead);
+                } else if (!fromBack.isEmpty()) {
+                    way = reachable(own, fromBack);
+                } else if (!fromAhead.isEmpty()) {
+                    way = reachable(own, fromAhead);
+                }
+                route.addAll(way == null || way.isEmpty() ? own : way);
+            }
+            return route;
+        }
+
+        // the ends of these legs where they meet another Block
+        private Set<Long> meeting(List<Leg> own, @CheckForNull Block other) {
+            Set<Long> keys = new HashSet<>();
+            if (other == null) {
+                return keys;
+            }
+            for (Leg leg : own) {
+                for (Point2D p : new Point2D[]{leg.end1, leg.end2}) {
+                    if (blocksAt(p).contains(other)) {
+                        keys.add(key(p));
+                    }
+                }
+            }
+            return keys;
+        }
+
+        // the legs that can be reached from these ends, one leg joined to the next at an end
+        private static Set<Leg> reachable(List<Leg> own, Set<Long> from) {
+            Set<Leg> found = new HashSet<>();
+            Set<Long> seen = new HashSet<>(from);
+            ArrayDeque<Long> todo = new ArrayDeque<>(from);
+            while (!todo.isEmpty()) {
+                long at = todo.poll();
+                for (Leg leg : own) {
+                    long k1 = key(leg.end1);
+                    long k2 = key(leg.end2);
+                    if ((k1 == at || k2 == at) && found.add(leg)) {
+                        long other = k1 == at ? k2 : k1;
+                        if (seen.add(other)) {
+                            todo.add(other);
+                        }
+                    }
+                }
+            }
+            return found;
+        }
+
+        // the legs of the shortest way from one set of ends to the other, or none if they aren't joined
+        private static Set<Leg> between(List<Leg> own, Set<Long> from, Set<Long> to) {
+            Map<Long, Leg> cameBy = new HashMap<>();
+            Map<Long, Long> cameFrom = new HashMap<>();
+            Set<Long> seen = new HashSet<>(from);
+            ArrayDeque<Long> todo = new ArrayDeque<>(from);
+            Long reached = null;
+            while (!todo.isEmpty() && reached == null) {
+                long at = todo.poll();
+                if (to.contains(at) && !from.contains(at)) {
+                    reached = at;
+                    break;
+                }
+                for (Leg leg : own) {
+                    long k1 = key(leg.end1);
+                    long k2 = key(leg.end2);
+                    if (k1 != at && k2 != at) {
+                        continue;
+                    }
+                    long other = k1 == at ? k2 : k1;
+                    if (seen.add(other)) {
+                        cameBy.put(other, leg);
+                        cameFrom.put(other, at);
+                        todo.add(other);
+                    }
+                }
+            }
+            Set<Leg> way = new HashSet<>();
+            for (Long k = reached; k != null && cameBy.containsKey(k); k = cameFrom.get(k)) {
+                way.add(cameBy.get(k));
+            }
+            return way;
         }
 
         /**
@@ -404,12 +529,13 @@ class TrainFootprints {
                 return null;
             }
             Block first = blocks.get(0);
+            Set<Leg> route = route(blocks, behind);
             Point2D from = null;
             List<Point2D> ends = new ArrayList<>();
             for (Leg leg : legs) {
                 if (leg.block == first) {
                     for (Point2D p : new Point2D[]{leg.end1, leg.end2}) {
-                        if (leg.frontMayBeHere()) {
+                        if (leg.frontMayBeHere() && route.contains(leg)) {
                             ends.add(p);
                         }
                         if (from == null && blocksAt(p).contains(behind)) {
