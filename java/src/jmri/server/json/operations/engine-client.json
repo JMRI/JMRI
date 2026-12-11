@@ -3,7 +3,7 @@
     "$id": "https://jmri.org/json/schema/v5/operations/engine-client.json",
     "title": "jmri-json-engine-client-message",
     "type": "object",
-    "description": "Schema data object in message from client to JMRI for type \"engine\". Properties that are marked readOnly are sent by the server and are ignored if a client sends them.",
+    "description": "Schema data object in message from client to JMRI for type \"engine\". Properties that are marked readOnly are sent by the server and are ignored if a client sends them. Validation does not reject them.",
     "properties": {
         "name": {
             "type": "string",
