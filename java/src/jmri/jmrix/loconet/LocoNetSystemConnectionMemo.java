@@ -194,6 +194,9 @@ public class LocoNetSystemConnectionMemo extends DefaultSystemConnectionMemo imp
             log.debug("set turnout retry: {}", mTurnoutNoRetry);
         }
 
+        // the speed and direction of every throttle's locos, for train tracking
+        getLocoSpeedSource();
+
         InstanceManager.store(getPowerManager(), PowerManager.class);
 
         InstanceManager.setSensorManager(
@@ -249,6 +252,27 @@ public class LocoNetSystemConnectionMemo extends DefaultSystemConnectionMemo imp
                 getLn7gAccyRoutesManager());
         log.debug("Established Ln Accy Rt Mgr with memo {}",ln7gAcRtm.getMemo());
 
+    }
+
+    /**
+     * The speed and direction commanded for every loco on this connection,
+     * whichever throttle drives it. Made, and stored in the InstanceManager,
+     * when first asked for.
+     *
+     * @return the source, or null if the connection is disabled
+     * @since 5.19.3
+     */
+    public LnLocoSpeedSource getLocoSpeedSource() {
+        if (getDisabled()) {
+            return null;
+        }
+        LnLocoSpeedSource s = (LnLocoSpeedSource) classObjectMap.get(LocoSpeedSource.class);
+        if (s == null) {
+            s = new LnLocoSpeedSource(this);
+            store(s, LocoSpeedSource.class);
+            InstanceManager.store(s, LocoSpeedSource.class);
+        }
+        return s;
     }
 
     public LnPowerManager getPowerManager() {
@@ -454,6 +478,12 @@ public class LocoNetSystemConnectionMemo extends DefaultSystemConnectionMemo imp
             deregister(throttleManager,ThrottleManager.class);
         }
 
+        LnLocoSpeedSource speedSource = (LnLocoSpeedSource) classObjectMap.get(LocoSpeedSource.class);
+        if (speedSource != null) {
+            InstanceManager.deregister(speedSource, LocoSpeedSource.class);
+            deregister(speedSource, LocoSpeedSource.class);
+            speedSource.dispose();
+        }
         if (tm != null){
             tm.dispose();
             tm = null;
