@@ -357,6 +357,8 @@ public class AutoAllocate implements Runnable {
                                             ownTailAhead = true;
                                         }
                                     } else if (!checkUnallocatedCleanly(activeTrain, sS)) {
+                                        log.debug("{}: Forward section [{}] is allocated to [{}]", trainName,
+                                                sS.getDisplayName(USERSYS), allocatedTo(sS));
                                         areForwardsFree = false;
                                     } else if (SectionTrainTypes.isClosedTo(sS, activeTrain)) {
                                         log.debug("{}: Forward section [{}] is not for train type {}", trainName,
@@ -446,6 +448,8 @@ public class AutoAllocate implements Runnable {
                     continue;
                 }
                 if (!checkUnallocatedCleanly(activeTrain, ar.getSection())) {
+                    log.debug("{}: section [{}] is allocated to [{}]", trainName,
+                            ar.getSection().getDisplayName(USERSYS), allocatedTo(ar.getSection()));
                     okToAllocate = false;
                     continue;
                 }
@@ -601,6 +605,22 @@ public class AutoAllocate implements Runnable {
      * as Section is flagged as free before it is fully released, then when it
      * is released it updates , incorrectly, the section status and allocations.
      */
+    /**
+     * @param section a Section
+     * @return the name of the train it is allocated to, for the log, or
+     *         "none"
+     */
+    private String allocatedTo(Section section) {
+        for (ActiveTrain atx : InstanceManager.getDefault(DispatcherFrame.class).getActiveTrainsList()) {
+            for (AllocatedSection asx : atx.getAllocatedSectionList()) {
+                if (asx.getSection() == section) {
+                    return atx.getTrainName();
+                }
+            }
+        }
+        return "none";
+    }
+
     private boolean checkUnallocatedCleanly(ActiveTrain at, Section section) {
         for (ActiveTrain atx : InstanceManager.getDefault(DispatcherFrame.class).getActiveTrainsList()) {
             for (AllocatedSection asx : atx.getAllocatedSectionList()) {
