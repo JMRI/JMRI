@@ -33,7 +33,7 @@ import org.openide.util.lookup.ServiceProvider;
  * They only read; each finding says what is wrong, for the user to decide.
  *
  * @author Keith Bruce Copyright (C) 2026
- * @since 5.19.2
+ * @since 5.19.3
  */
 @ServiceProvider(service = SetUpCheck.class)
 public class BlockSettingsCheck implements SetUpCheck {
