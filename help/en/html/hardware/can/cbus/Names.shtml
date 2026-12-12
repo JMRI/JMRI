@@ -217,7 +217,7 @@
         <p>This means that a reporter created via a number of 77 will respond to both DDES device
         77 and ACDAT of node 77.</p>
 
-        <h5 id="reporterClear">Clearing a Reporter<span class="since">since 5.19.2</span></h5>
+        <h5 id="reporterClear">Clearing a Reporter<span class="since">since 5.19.3</span></h5>
 
         <p>CBUS RFID readers do not say when a tag has gone, so a CBUS Reporter keeps the last
         tag it heard until another is read. To have a Reporter clear its report after a delay
