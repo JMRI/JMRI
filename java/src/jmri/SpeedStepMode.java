@@ -88,7 +88,7 @@ public enum SpeedStepMode {
      * @return the speed setting sent, 0 to 1; an emergency stop unchanged;
      *         the setting asked for unchanged in a mode whose steps aren't
      *         known ({@link #UNKNOWN}, {@link #INCREMENTAL})
-     * @since 5.19.2
+     * @since 5.19.3
      */
     public float quantise(float speed) {
         if (speed <= 0f || this == UNKNOWN || this == INCREMENTAL || numSteps < 2) {

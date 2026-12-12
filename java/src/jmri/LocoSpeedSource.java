@@ -72,7 +72,7 @@ public interface LocoSpeedSource {
          * @param on        true if it is now on
          * @param timeNanos when the source was told of the change, on the
          *                  {@link System#nanoTime()} scale
-         * @since 5.19.2
+         * @since 5.19.3
          */
         default void functionChanged(@Nonnull LocoAddress address, int function, boolean on, long timeNanos) {
         }
