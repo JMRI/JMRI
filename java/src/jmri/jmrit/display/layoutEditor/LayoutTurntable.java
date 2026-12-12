@@ -618,7 +618,7 @@ public class LayoutTurntable extends LayoutTrack {
      * ray either way. Simulated trains use it to know which end of the bridge
      * they face after it turns.
      *
-     * @since 5.19.2
+     * @since 5.19.3
      */
     public enum BridgeTurn {
         /**
@@ -653,7 +653,7 @@ public class LayoutTurntable extends LayoutTrack {
      *
      * @return how the bridge turns; {@link BridgeTurn#LONG_END_TO_RAY} unless
      *         set
-     * @since 5.19.2
+     * @since 5.19.3
      */
     @Nonnull
     public BridgeTurn getBridgeTurn() {
@@ -665,7 +665,7 @@ public class LayoutTurntable extends LayoutTrack {
      * with.
      *
      * @param turn how the bridge turns
-     * @since 5.19.2
+     * @since 5.19.3
      */
     public void setBridgeTurn(@Nonnull BridgeTurn turn) {
         if (bridgeTurn != Objects.requireNonNull(turn)) {

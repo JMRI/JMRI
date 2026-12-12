@@ -29,7 +29,7 @@ import jmri.jmrit.display.layoutEditor.LayoutTurntable;
  * last seen to where it is now.
  *
  * @author Keith Bruce Copyright (C) 2026
- * @since 5.19.2
+ * @since 5.19.3
  */
 final class BridgeEnds {
 

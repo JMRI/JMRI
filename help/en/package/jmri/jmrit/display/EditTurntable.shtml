@@ -83,7 +83,7 @@
       <p>Note:  There is no support for selecting the <strong>Head</strong> or <strong>Tail</strong>
       of the turntable bridge.</p>
 
-      <h3><span class="since">since 5.19.2</span>Bridge turns</h3>
+      <h3><span class="since">since 5.19.3</span>Bridge turns</h3>
 
       <p>JMRI tells a DCC controlled turntable which ray to line up with, not which end of the
       bridge to bring there. <strong>Bridge turns</strong>, shown once <strong>DCC Controlled
