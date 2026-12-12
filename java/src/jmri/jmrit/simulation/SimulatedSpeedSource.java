@@ -71,7 +71,7 @@ public interface SimulatedSpeedSource {
      * does nothing.
      *
      * @param listener the listener
-     * @since 5.19.2
+     * @since 5.19.3
      */
     @InvokeOnAnyThread
     default void addCvListener(@Nonnull CvListener listener) {
@@ -82,7 +82,7 @@ public interface SimulatedSpeedSource {
      * Stop telling a listener of CV writes.
      *
      * @param listener the listener
-     * @since 5.19.2
+     * @since 5.19.3
      */
     @InvokeOnAnyThread
     default void removeCvListener(@Nonnull CvListener listener) {
@@ -94,7 +94,7 @@ public interface SimulatedSpeedSource {
      * thread the source receives it on, never with the source's own lock
      * held; keep it short.
      *
-     * @since 5.19.2
+     * @since 5.19.3
      */
     @FunctionalInterface
     interface CvListener {

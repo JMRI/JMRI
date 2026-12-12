@@ -82,7 +82,7 @@ public final class SimulatedLoco {
      *
      * @param cv the CV number
      * @return true for 3, 4, 19, 23 and 24
-     * @since 5.19.2
+     * @since 5.19.3
      */
     @InvokeOnAnyThread
     public static boolean isModelled(int cv) {
@@ -97,7 +97,7 @@ public final class SimulatedLoco {
      * @return a copy with the CV changed, or this loco if the decoder does not
      *         model that CV
      * @throws IllegalArgumentException if the value is outside 0 to 255
-     * @since 5.19.2
+     * @since 5.19.3
      */
     @Nonnull
     @InvokeOnAnyThread

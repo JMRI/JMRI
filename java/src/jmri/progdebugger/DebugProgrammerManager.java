@@ -60,7 +60,7 @@ public class DebugProgrammerManager extends DefaultProgrammerManager {
      * (operations mode) programmers, as a decoder on the main would receive
      * it; used by the simulated trains to follow consists JMRI builds.
      *
-     * @since 5.19.2
+     * @since 5.19.3
      */
     @FunctionalInterface
     public interface AddressedWriteListener {
@@ -79,7 +79,7 @@ public class DebugProgrammerManager extends DefaultProgrammerManager {
     /**
      * @param listener to be told of each CV written through an addressed
      *                 programmer
-     * @since 5.19.2
+     * @since 5.19.3
      */
     public void addAddressedWriteListener(@Nonnull AddressedWriteListener listener) {
         writeListeners.add(listener);
@@ -87,7 +87,7 @@ public class DebugProgrammerManager extends DefaultProgrammerManager {
 
     /**
      * @param listener to be told no more
-     * @since 5.19.2
+     * @since 5.19.3
      */
     public void removeAddressedWriteListener(@Nonnull AddressedWriteListener listener) {
         writeListeners.remove(listener);
