@@ -102,6 +102,7 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
     JRadioButton lengthUnitMm = new JRadioButton(Bundle.getMessage("mm"));
     ButtonGroup lengthUnit = new ButtonGroup();
     JTextField sensorDelay = new JTextField(5);
+    JTextField runTimeout = new JTextField(5);
     JTextField speedStepTest = new JTextField(5);
     JTextField speedStepTestFwd = new JTextField(10);
     JTextField speedStepTestRev = new JTextField(10);
@@ -177,6 +178,9 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
         addRow(main, gb, c, gridRow++, label, lengthPanel);
         label = new JLabel(Bundle.getMessage("LabelSensorDelay"));
         addRow(main, gb, c, gridRow++, label, sensorDelay);
+        label = new JLabel(Bundle.getMessage("MakeLabel", Bundle.getMessage("LabelRunTimeout")));
+        runTimeout.setToolTipText(Bundle.getMessage("RunTimeoutToolTip"));
+        addRow(main, gb, c, gridRow++, label, runTimeout);
         label = new JLabel("");
         createSensorsCheckBox.setToolTipText(Bundle.getMessage("CreateSensorsIfNotDefinedHint"));
         addRow(main, gb, c, gridRow++, label, createSensorsCheckBox);
@@ -548,6 +552,15 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
                 profileSensorDelay = Float.parseFloat(sensorDelay.getText());
             } catch (Exception e) {
                 JmriJOptionPane.showMessageDialog(this, Bundle.getMessage("ErrorSensorDelayInvalid"));
+                return;
+            }
+        }
+        runTimeoutSeconds = 0;
+        text = runTimeout.getText();
+        if (text != null && text.trim().length() > 0) {
+            runTimeoutSeconds = parseRepeat(text, 1, MAX_RUN_TIMEOUT, "LabelRunTimeout");
+            if (runTimeoutSeconds < 0) {
+                runTimeoutSeconds = 0;
                 return;
             }
         }
@@ -1033,12 +1046,14 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
                 profileSpeed, isForward, profileIncrement, profileStep, profileSpeedStepMode);
         t.setSpeedSetting(profileSpeed);
         sourceLabel.setText(Bundle.getMessage("StatusLabelBlockToGoActive"));
+        startRunTimer("TimedOutReaching", startSensor);
     }
 
     boolean isForward = true;
 
     void startTiming() {
         startTime = System.nanoTime();
+        startRunTimer("TimedOutReaching", finishSensor);
         if (repeatRuns != null) {
             sourceLabel.setText(Bundle.getMessage("StatusLabelRepeatRun",
                 (isForward ? Bundle.getMessage("LabelTestStepFwd") : Bundle.getMessage("LabelTestStepRev")),
@@ -1071,6 +1086,7 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
 
         calculateSpeed();
         sourceLabel.setText(Bundle.getMessage("StatusLabelWaitingToClear"));
+        startRunTimer("TimedOutClearing", startSensor);
     }
 
     void stopLoco() {
@@ -1078,6 +1094,7 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
         if (!stepCalculated) {
             return;
         }
+        stopRunTimer();
 
         startSensor.removePropertyChangeListener(startListener);
         finishSensor.removePropertyChangeListener(finishListener);
@@ -1147,7 +1164,9 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
      * Stop the loco and finish a profile or test.
      */
     private void finishProfile() {
+        stopRunTimer();
         t.setSpeedSetting(0.0f);
+        boolean profiled = profile;
         if (!profile) {
             // there are only the 2 fields on screen to be updated after a test
             speedStepTestFwd.setText(RosterSpeedProfile.convertMMSToScaleSpeedWithUnits(testSpeedFwd,true));
@@ -1156,6 +1175,109 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
         releaseThrottle();
         repeatRuns = null;
         setButtonStates(true);
+        if (profiled) {
+            notRising = speedsNotRising(speeds);
+            if (!notRising.isEmpty()) {
+                sourceLabel.setText(Bundle.getMessage("SpeedsNotRising", String.join(", ", notRising)));
+            }
+        }
+    }
+
+    /** The longest time-out for one sensor, in seconds. */
+    static final int MAX_RUN_TIMEOUT = 3600;
+
+    /** How long to wait for each sensor, in seconds; 0 waits for ever. */
+    int runTimeoutSeconds = 0;
+
+    /** The time-out of the sensor being waited for, if any. */
+    private javax.swing.Timer runTimer = null;
+
+    /** Why the last profile or test was stopped by its time-out, or null. */
+    String timedOut = null;
+
+    /** The speeds of the last profile that are no faster than a lower setting's. */
+    List<String> notRising = new ArrayList<>();
+
+    /**
+     * Wait for a sensor for no longer than the time-out, if one is set.
+     *
+     * @param key    the message to show if it times out
+     * @param sensor the sensor waited for
+     */
+    private void startRunTimer(String key, Sensor sensor) {
+        stopRunTimer();
+        timedOut = null;
+        if (runTimeoutSeconds <= 0) {
+            return;
+        }
+        int seconds = runTimeoutSeconds;
+        String name = sensor == null ? "" : sensor.getDisplayName();
+        runTimer = new javax.swing.Timer(seconds * 1000, e -> runTimedOut(Bundle.getMessage(key, name, seconds)));
+        runTimer.setRepeats(false);
+        runTimer.start();
+    }
+
+    private void stopRunTimer() {
+        if (runTimer != null) {
+            runTimer.stop();
+            runTimer = null;
+        }
+    }
+
+    /**
+     * The loco didn't reach or clear a sensor in time: stop it, and end the
+     * profile or test, keeping the speeds measured so far.
+     *
+     * @param why what was waited for
+     */
+    private void runTimedOut(String why) {
+        runTimer = null;
+        if (t == null) {
+            return;
+        }
+        log.info("Speed profiling of {} stopped: {}", re == null ? "" : re.getId(), why);
+        if (startSensor != null) {
+            startSensor.removePropertyChangeListener(startListener);
+        }
+        if (finishSensor != null) {
+            finishSensor.removePropertyChangeListener(finishListener);
+        }
+        t.setSpeedSetting(0.0f);
+        finishProfile();
+        timedOut = why;
+        sourceLabel.setText(why);
+    }
+
+    /**
+     * Find the speeds that are no faster than a lower throttle setting's in
+     * the same direction: a loco slipping, stalling or held back, a dirty
+     * stretch of track, or a sensor that changed late.
+     *
+     * @param measured the speeds measured, by throttle setting
+     * @return each such setting, as a percentage, with its direction
+     */
+    static List<String> speedsNotRising(java.util.SortedMap<Integer, SpeedStep> measured) {
+        List<String> found = new ArrayList<>();
+        float fastestForward = 0.0f;
+        float fastestReverse = 0.0f;
+        for (Map.Entry<Integer, SpeedStep> entry : measured.entrySet()) {
+            String setting = entry.getKey() / 10.0f + "%";
+            float forward = entry.getValue().getForwardSpeed();
+            float reverse = entry.getValue().getReverseSpeed();
+            if (forward > 0.0f) {
+                if (forward <= fastestForward) {
+                    found.add(Bundle.getMessage("SpeedNotRisingForward", setting));
+                }
+                fastestForward = Math.max(fastestForward, forward);
+            }
+            if (reverse > 0.0f) {
+                if (reverse <= fastestReverse) {
+                    found.add(Bundle.getMessage("SpeedNotRisingReverse", setting));
+                }
+                fastestReverse = Math.max(fastestReverse, reverse);
+            }
+        }
+        return found;
     }
 
     /**
@@ -1378,6 +1500,7 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
      */
 
     void cancelButton() {
+        stopRunTimer();
         BrakingTest b = brakingTest;
         brakingTest = null;
         if (b != null) {
@@ -1770,6 +1893,9 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
         if (sensorDelay.getText().length() > 0) {
             values.addContent(new Element("sensordelay").addContent(sensorDelay.getText()));
         }
+        if (runTimeout.getText().trim().length() > 0) {
+            values.addContent(new Element("runTimeout").addContent(runTimeout.getText().trim()));
+        }
         // Store values
         //if (sensorAPanel.getNamedBean(). > 0) {
         // Create sensors element
@@ -1856,6 +1982,9 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
                         break;
                     case "sensordelay":
                         sensorDelay.setText(e.getValue());
+                        break;
+                    case "runTimeout":
+                        runTimeout.setText(e.getValue());
                         break;
                     case "lengthUnit":
                         if ("IN".equals(e.getValue())) {
