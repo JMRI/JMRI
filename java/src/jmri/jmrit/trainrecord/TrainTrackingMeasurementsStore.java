@@ -37,7 +37,7 @@ import org.openide.util.lookup.ServiceProvider;
  * nothing and nothing was kept before.
  *
  * @author Keith Bruce Copyright (C) 2026
- * @since 5.19.2
+ * @since 5.19.3
  */
 @ServiceProvider(service = PreferencesManager.class)
 public class TrainTrackingMeasurementsStore extends AbstractPreferencesManager {

@@ -41,7 +41,7 @@ import jmri.jmrit.trainrecord.TrainTrackingMeasurements.Measurement;
  * A snapshot: it doesn't change as more is measured.
  *
  * @author Keith Bruce Copyright (C) 2026
- * @since 5.19.2
+ * @since 5.19.3
  */
 public final class DetectorDelays {
 

@@ -512,7 +512,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
      * @param seconds the delay, 0 or more
      * @throws IllegalArgumentException if the delay is negative or not a
      *                                  number
-     * @since 5.19.2
+     * @since 5.19.3
      */
     public void setDetectorDelay(@Nonnull Block block, double seconds) {
         Objects.requireNonNull(block, "block");
@@ -528,7 +528,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
      * Forget a detector's own delay given with {@link #setDetectorDelay}.
      *
      * @param block the Block whose detector it is
-     * @since 5.19.2
+     * @since 5.19.3
      */
     public void clearDetectorDelay(@Nonnull Block block) {
         bindPending();
@@ -540,7 +540,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
     /**
      * @return the detectors whose own delay has been given, and the delay in
      *         seconds; a copy
-     * @since 5.19.2
+     * @since 5.19.3
      */
     @Nonnull
     public Map<Block, Double> getGivenDetectorDelays() {
@@ -553,7 +553,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
      * offsets and any delays given.
      *
      * @return the delays, as measured now
-     * @since 5.19.2
+     * @since 5.19.3
      */
     @Nonnull
     public DetectorDelays getDetectorDelays() {
