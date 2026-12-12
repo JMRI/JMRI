@@ -43,7 +43,7 @@ import jmri.util.ThreadingUtil;
  * every Block without a power sensor of its own.
  *
  * @author Keith Bruce Copyright (C) 2026
- * @since 5.19.2
+ * @since 5.19.3
  */
 public class BlockPower extends PropertyChangeSupport implements InstanceManagerAutoDefault, Disposable {
 

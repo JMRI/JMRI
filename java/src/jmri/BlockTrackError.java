@@ -23,7 +23,7 @@ import jmri.beans.PropertyChangeSupport;
  * Block as its new value.
  *
  * @author Keith Bruce Copyright (C) 2026
- * @since 5.19.2
+ * @since 5.19.3
  */
 public class BlockTrackError extends PropertyChangeSupport implements InstanceManagerAutoDefault, Disposable {
 
