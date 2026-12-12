@@ -322,6 +322,7 @@ public class AutoAllocate implements Runnable {
                         }
                         if (!skip) {
                             boolean areForwardsFree = false;
+                            boolean ownTailAhead = false;
                             log.trace("index [{}] Limit [{}] transitsize [{}]", ix, iLimit,
                                     arTransit.getTransitSectionList().size());
                             for (ix = iStart; ix != iLimit; ix += iIncrement) {
@@ -347,7 +348,15 @@ public class AutoAllocate implements Runnable {
                                     log.trace("SectionName[{}] getState[{}] occupancy[{}] ",
                                             sS.getDisplayName(USERSYS),
                                             sS.getState(), sS.getOccupancy());
-                                    if (!checkUnallocatedCleanly(activeTrain, sS)) {
+                                    if (activeTrain.holds(sS)) {
+                                        // the train's own Section: it goes back through
+                                        // it, or its own tail is there and no other
+                                        // train can come between
+                                        areForwardsFree = true;
+                                        if (activeTrain.getAllocationToGoBackThrough(sS, ix) == null) {
+                                            ownTailAhead = true;
+                                        }
+                                    } else if (!checkUnallocatedCleanly(activeTrain, sS)) {
                                         areForwardsFree = false;
                                     } else if (SectionTrainTypes.isClosedTo(sS, activeTrain)) {
                                         log.debug("{}: Forward section [{}] is not for train type {}", trainName,
@@ -393,6 +402,10 @@ public class AutoAllocate implements Runnable {
                                     removeAllReservesForTrain(trainName);
                                     break;
                                 }
+                                if (ownTailAhead) {
+                                    log.trace("Own tail ahead");
+                                    break;
+                                }
                                 if (sectionsInSeq.get(seqNumberfound).isSafe()) {
                                     log.trace("Safe Section Found");
                                     break;
@@ -427,6 +440,11 @@ public class AutoAllocate implements Runnable {
                     } // end of allocating by safe sections
                 }
                 log.trace("Using Regular");
+                if (activeTrain.getAllocationToGoBackThrough(ar.getSection(), ar.getSectionSeqNumber()) != null) {
+                    // the train goes back through a Section it still holds
+                    allocateMore(ar);
+                    continue;
+                }
                 if (!checkUnallocatedCleanly(activeTrain, ar.getSection())) {
                     okToAllocate = false;
                     continue;
