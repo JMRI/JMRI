@@ -440,6 +440,39 @@ public class GhostBlockScenarioTest {
     }
 
     /**
+     * A train goes through the ghost Block into Main, stops there clear of
+     * it, reverses at the end of its Transit and comes back through the
+     * ghost, as to and from a turntable road. The ghost stays occupied while
+     * the train is on it going back: before, it was cleared as the train left
+     * Main for it, so the train seemed to disappear and was stopped.
+     */
+    @Test
+    public void testTrainTurnsBackThroughTheGhost() throws IOException, NamedBean.BadNameException {
+        s.block("West").setIsGhost(true);
+        Section approach = s.section("Line3-4", null, "Line3", "Line4");
+        Section west = s.section("West", "Line4", "West");
+        Section main = s.section("Main", "West", "Main");
+        Transit t = s.transit("Into Main and back", approach, west, main);
+        VirtualTrain train = s.place("Short", SimulationTestLayouts.Loco.DIESEL, 150, "Line3", "Line2", 850);
+        TrainInfo info = s.trainInfo(t, SimulationTestLayouts.Loco.DIESEL, 150, "Line3", "Main");
+        info.setReverseAtEnd(true);
+        // it stops in Main by its speed profile, clear of the ghost, as at a turntable road
+        info.setUseSpeedProfile(true);
+        info.setStopBySpeedProfile(true);
+        info.setStopBySpeedProfileAdjust(0.8f);
+        ActiveTrain at = s.run(info);
+
+        s.waitFor(() -> at.isTransitReversed(), "reversed at the end of its Transit");
+        s.waitFor(() -> SimulationTestUtil.truth(train).getBlocks().contains(s.block("Line4")),
+                "back through the ghost into Line4");
+        s.waitForStop(at, train);
+        assertTrue(indexOf(s.events(), "Main unoccupied") >= 0, "it left Main: " + s.events());
+        assertTrue(at.getStatus() != ActiveTrain.STOPPED, "not stopped by Dispatcher as lost: " + s.events());
+        assertTrue(approach.containsBlock(SimulationTestUtil.truth(train).getFrontBlock()),
+                "stopped back in the Transit's first Section: " + where());
+    }
+
+    /**
      * A dark Block (no sensor at all) where the ghost would be, without the
      * Dark Blocks option: as before, the Block is undetected, so its
      * Section's occupancy is not known, and the train is stopped.

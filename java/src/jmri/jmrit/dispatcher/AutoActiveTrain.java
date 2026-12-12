@@ -2703,6 +2703,8 @@ public class AutoActiveTrain implements ThrottleListener {
                 _activeTrain.setRestart(_activeTrain.getDelayReverseRestart(),_activeTrain.getReverseRestartDelay(),
                         _activeTrain.getReverseRestartSensor(),_activeTrain.getResetReverseRestartSensor());
                 _activeTrain.setTransitReversed(true);
+                // a ghost Block held for this train going the other way: it comes back through it
+                GhostHold.turnBack(_activeTrain.getBlockList());
                 _activeTrain.reverseAllAllocatedSections();
                 setEngineDirection();
                 _previousBlock = null;
@@ -3510,7 +3512,7 @@ public class AutoActiveTrain implements ThrottleListener {
         private static final java.util.Map<Block, GhostHold> HELD =
                 java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<>());
         private final Block ghost;
-        private final Block before;
+        private Block before;
         private Block after;
         private final boolean untilClear;
         private boolean afterEntered = false;
@@ -3550,6 +3552,45 @@ public class AutoActiveTrain implements ThrottleListener {
             this.before = before;
             this.after = untilClear ? after : null;
             this.untilClear = untilClear;
+        }
+
+        /**
+         * A train reverses: each ghost Block of its route that is held for it
+         * going the other way, with the train in the Block after it, is now
+         * watched the other way round, and stays occupied while the train
+         * comes back through it.
+         *
+         * @param route the Blocks of the train's allocated Sections
+         */
+        static void turnBack(java.util.Collection<Block> route) {
+            List<GhostHold> holds;
+            synchronized (HELD) {
+                holds = new ArrayList<>(HELD.values());
+            }
+            for (GhostHold h : holds) {
+                if (h.untilClear && h.after != null && route.contains(h.ghost)
+                        && h.after.getState() == Block.OCCUPIED) {
+                    h.turnBack(h.before);
+                }
+            }
+        }
+
+        /**
+         * The train has turned back into the ghost from the Block it went on
+         * to: watch it going the other way, keeping the ghost occupied.
+         *
+         * @param newAfter the Block the train goes into now, if known
+         */
+        private void turnBack(@CheckForNull Block newAfter) {
+            before.removePropertyChangeListener(this);
+            after.removePropertyChangeListener(this);
+            before = after;
+            after = newAfter;
+            afterEntered = false;
+            before.addPropertyChangeListener(this);
+            if (after != null) {
+                after.addPropertyChangeListener(this);
+            }
         }
 
         void start() {
