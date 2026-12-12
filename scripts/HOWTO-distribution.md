@@ -394,9 +394,9 @@ This section describes in detail the process for creating the release note for a
 ```
 The release-5.19.2 branch has been created.
 
-Maintainers, please set the 5.19.3 milestone on pulls from now on, as that will be the next test release.
+@JMRI/maintainers, please set the 5.19.3 milestone on pulls from now on, as that will be the next test release.
 
-Jenkins will be creating files shortly at the [CI server](https://builds.jmri.org/jenkins/job/testreleases/job/5.19.2/)
+GitHub will be creating the new files shortly.
 ```
 
 
@@ -407,7 +407,7 @@ The release-5.19.2 branch has been created.
 
 Maintainers, please set the (next series, i.e. 5.19.3) milestone on pulls from now on, as that will be the next test release from the HEAD of the master branch.
 
-Jenkins will be creating files shortly at the [CI server](https://builds.jmri.org/jenkins/job/TestReleases/job/5.19.2/)
+GitHub will be creating the new files shortly.
 
 If you're developing any additional (post-5.19.2) changes that you want in the JMRI 5.18 production release, please start from this branch, i.e. do `git fetch; git checkout release-5.19.2; git checkout -b myBranchName` to start your work.
 ```
@@ -493,7 +493,7 @@ First JMRI 5.19.2 files are available in the usual way at:
 
 https://builds.jmri.org/jenkins/job/testreleases/job/5.19.2/
 
-(or, if built with GitHub Actions, the "Artifacts" section of the run page: https://github.com/JMRI/JMRI/actions/runs/RUN_ID)
+https://www.jmri.org/packages-github/release-5.19.2/
 
 The Jenkins machine is currently getting a heavy load of web-spider requests, and you may get errors accessing that page.  I'm sorry about that, but I don't know what else to do about it. Please try again in that case.
 
@@ -576,7 +576,7 @@ git checkout master
 
 ## Format file-release information
 
-Note: Before the next step will work, you may have to go to CloudFlare.com, sign on via GitHub, and then go to jmri.org -> Security -> Security rules -> disable “Jenkins under attack mode” via the three-dots menu at the right. If you can’t do that, download the three files manually to a `release/` directory and then run the script.
+Note: Before the next step will work, you may have to go to CloudFlare.com, sign on via GitHub, and then go to jmri.org -> Security -> Security rules -> disable “Jenkins under attack mode” via the three-dots menu at the right. If you can’t do that, download the three files manually to a `release/` directory and then run the script. Make sure the Linux file is a .tgz, and hasn't been auto-expanded to a .tar.
 
 Run a script to download the created files, create checksums and create text for release notes, etc
 ```
@@ -602,7 +602,7 @@ Note: Once a GitHub Release is created it is *not* possible to change it to refe
 
 If the files were built with GitHub Actions, you can skip the download, upload and checksum steps below:
 
-- Open the draft release `v5.19.2` on the [releases page](https://github.com/JMRI/JMRI/releases). It has the tested installers and a checksum table, plus `properties.5.19.2.zip`, and its last line names the build it came from. Check that's the build that was tested and click "Publish release"
+- Open the draft release `v5.19.2` on the [releases page](https://github.com/JMRI/JMRI/releases). It has the tested installers and a checksum table, plus `properties.5.19.2.zip`, and its last line names the build it came from. Edit Check that's the build that was tested and edit the title line, then click "Publish release"
 
 Otherwise, with Jenkins files:
 
@@ -724,7 +724,7 @@ This is the next release in the 5.20 cycle. It's intended to be created from the
 
 - Mail announcement to
 
-[jmriusers@groups.io](mailto:jmriusers@groups.io?subject=Test%20release%205.19.2%20of%20JMRI/DecoderPro%20is%20available%20for%20download%20#announcement&body=Test%20release%205.19.2%20of%20JMRI/DecoderPro%20is%20available%20for%20download.%0A%0AThis%20is%20the%20next%20in%20a%20series%20of%20test%20releases%20that%20will%20culminate%20in%20a%20production%20release,%20hopefully%20in%20December%202026.%20It's%20really%20helpful%20when%20people%20download,%20install%20and%20use%20these%20test%20releases%20so%20we%20can%20find%20and%20fix%20any%20inadvertent%20new%20problems%20early.%0A%0A-%20Alt:%20There%20have%20been%20a%20lot%20of%20updates%20in%20this%20release,%20so%20it%20should%20be%20considered%20experimental.%0A-%20Alt:%20We're%20getting%20close%20to%20the%20end%20of%20the%20development%20series,%20so%20we'd%20appreciate%20feedback%20on%20whether%20or%20not%20this%20release%20works%20for%20your%20layout.%0A%0AIf%20you%20are%20currently%20using%20JMRI%204.99.10%20or%20earlier,%20there%20is%20an%20update%20process%20that%20we%20strongly%20recommend.%20See%20the%20release%20note%20section%20on%20updates:%0A<https://www.jmri.org/releasenotes/jmri5.19.2.shtml#update>%0A%0AFor%20more%20information%20on%20the%20issues,%20new%20features%20and%20bug%20fixes%20in%205.19.2%20please%20see%20the%20release%20note:%0A<https://www.jmri.org/releasenotes/jmri5.19.2.shtml>%0A%0ANote%20that%20JMRI%20is%20made%20available%20under%20the%20GNU%20General%20Public%20License.%20For%20more%20information,%20please%20see%20our%20copyright%20and%20licensing%20page.%0A<https://www.jmri.org/Copyright.html>%0A%0AThe%20download%20links,%20along%20with%20lots%20of%20other%20information%20which%20we%20hope%20you'll%20read,%20can%20be%20found%20on%20the%20release%20note%20page:%0A<https://www.jmri.org/releasenotes/jmri5.19.2.shtml>%0A)
+[jmriusers@groups.io](mailto:jmriusers@groups.io?subject=Test%20release%205.19.2%20of%20JMRI/DecoderPro%20is%20available%20for%20download%20#announcement&body=Test%20release%205.19.2%20of%20JMRI/DecoderPro%20is%20available%20for%20download.%0A%0AThis%20is%20the%20next%20in%20a%20series%20of%20test%20releases%20that%20will%20culminate%20in%20a%20production%20release,%20hopefully%20in%20Summer%202027.%20It's%20really%20helpful%20when%20people%20download,%20install%20and%20use%20these%20test%20releases%20so%20we%20can%20find%20and%20fix%20any%20inadvertent%20new%20problems%20early.%0A%0A-%20Alt:%20There%20have%20been%20a%20lot%20of%20updates%20in%20this%20release,%20so%20it%20should%20be%20considered%20experimental.%0A-%20Alt:%20We're%20getting%20close%20to%20the%20end%20of%20the%20development%20series,%20so%20we'd%20appreciate%20feedback%20on%20whether%20or%20not%20this%20release%20works%20for%20your%20layout.%0A%0AIf%20you%20are%20currently%20using%20JMRI%204.99.10%20or%20earlier,%20there%20is%20an%20update%20process%20that%20we%20strongly%20recommend.%20See%20the%20release%20note%20section%20on%20updates:%0A<https://www.jmri.org/releasenotes/jmri5.19.2.shtml#update>%0A%0AFor%20more%20information%20on%20the%20issues,%20new%20features%20and%20bug%20fixes%20in%205.19.2%20please%20see%20the%20release%20note:%0A<https://www.jmri.org/releasenotes/jmri5.19.2.shtml>%0A%0ANote%20that%20JMRI%20is%20made%20available%20under%20the%20GNU%20General%20Public%20License.%20For%20more%20information,%20please%20see%20our%20copyright%20and%20licensing%20page.%0A<https://www.jmri.org/Copyright.html>%0A%0AThe%20download%20links,%20along%20with%20lots%20of%20other%20information%20which%20we%20hope%20you'll%20read,%20can%20be%20found%20on%20the%20release%20note%20page:%0A<https://www.jmri.org/releasenotes/jmri5.19.2.shtml>%0A)
 
 Subject:
 
@@ -736,7 +736,7 @@ Content:
 
     Test release 5.19.2 of JMRI/DecoderPro is available for download.
 
-    This is the next in a series of test releases that will culminate in a production release, hopefully in December 2026. It's really helpful when people download, install and use these test releases so we can find and fix any inadvertent new problems early.
+    This is the next in a series of test releases that will culminate in a production release, hopefully in Summer 2027. It's really helpful when people download, install and use these test releases so we can find and fix any inadvertent new problems early.
 
     If you are currently using JMRI 4.99.10 or earlier, there is an update process that we strongly recommend. See the release note section on updates:
     <https://www.jmri.org/releasenotes/jmri5.19.2.shtml#update>
