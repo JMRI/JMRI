@@ -38,6 +38,7 @@ public class BlockEditAction extends BeanEditAction<Block> {
         sensor();
         reporterDetails();
         physicalDetails();
+        track();
     }
 
     @Override
@@ -444,6 +445,61 @@ public class BlockEditAction extends BeanEditAction<Block> {
 
         bei.add(basic);
         return basic;
+    }
+
+    NamedBeanComboBox<Sensor> powerSensorComboBox;
+    final JCheckBox powerSensorInverted = new JCheckBox();
+    NamedBeanComboBox<Sensor> errorSensorComboBox;
+
+    /**
+     * The Track tab: sensors that say whether this Block's track has power,
+     * and whether it has an error.
+     *
+     * @return the tab
+     */
+    BeanItemPanel track() {
+        BlockPower blockPower = InstanceManager.getDefault(BlockPower.class);
+        BlockTrackError trackError = InstanceManager.getDefault(BlockTrackError.class);
+        BeanItemPanel panel = new BeanItemPanel();
+        panel.setName(Bundle.getMessage("BlockTrackTab"));
+        panel.addItem(new BeanEditItem(null, null, Bundle.getMessage("BlockPowerTabText")));
+
+        powerSensorComboBox = new NamedBeanComboBox<>(
+            InstanceManager.sensorManagerInstance(), blockPower.getPowerSensor(bean), DisplayOptions.DISPLAYNAME);
+        powerSensorComboBox.setAllowNull(true);
+        JComboBoxUtil.setupComboBoxMaxRows(powerSensorComboBox);
+        panel.addItem(new BeanEditItem(powerSensorComboBox,
+            Bundle.getMessage("BlockPowerSensor"), Bundle.getMessage("BlockPowerSensorText")));
+        powerSensorInverted.setSelected(blockPower.isPowerSensorInverted(bean));
+        panel.addItem(new BeanEditItem(powerSensorInverted,
+            Bundle.getMessage("Inverted"), Bundle.getMessage("BlockPowerInvertedText")));
+
+        errorSensorComboBox = new NamedBeanComboBox<>(
+            InstanceManager.sensorManagerInstance(), trackError.getErrorSensor(bean), DisplayOptions.DISPLAYNAME);
+        errorSensorComboBox.setAllowNull(true);
+        JComboBoxUtil.setupComboBoxMaxRows(errorSensorComboBox);
+        panel.addItem(new BeanEditItem(errorSensorComboBox,
+            Bundle.getMessage("BlockErrorSensor"), Bundle.getMessage("BlockErrorSensorText")));
+
+        panel.setSaveItem(new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                Sensor s = powerSensorComboBox.getSelectedItem();
+                blockPower.setPowerSensor(bean, s == null ? null : s.getSystemName(), powerSensorInverted.isSelected());
+                Sensor err = errorSensorComboBox.getSelectedItem();
+                trackError.setErrorSensor(bean, err == null ? null : err.getSystemName());
+            }
+        });
+        panel.setResetItem(new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                powerSensorComboBox.setSelectedItem(blockPower.getPowerSensor(bean));
+                powerSensorInverted.setSelected(blockPower.isPowerSensorInverted(bean));
+                errorSensorComboBox.setSelectedItem(trackError.getErrorSensor(bean));
+            }
+        });
+        bei.add(panel);
+        return panel;
     }
 
     // private static final Logger log = LoggerFactory.getLogger(BlockEditAction.class);
