@@ -300,6 +300,34 @@ public class TrainRecordWatcherTest {
         assertEquals(List.of(b, a), r.getBlocks());
     }
 
+    /**
+     * The points are set for the next train just after this one has passed
+     * them, before its Block change is handled, as Dispatcher does: the train
+     * is followed by the way they lay when it got there.
+     */
+    @Test
+    public void testEntryJudgedByThePointsAsTheyLayWhenTheTrainGotThere() {
+        Block a = block("A");
+        Block b = block("B");
+        Block c = block("C");
+        Turnout t = InstanceManager.getDefault(TurnoutManager.class).provideTurnout("IT1");
+        ThreadingUtil.runOnLayout(() -> t.setCommandedState(Turnout.CLOSED));
+        Path ab = new Path(b, 0, 0);
+        ab.addSetting(new BeanSetting(t, Turnout.CLOSED));
+        a.addPath(ab);
+        Path ac = new Path(c, 0, 0);
+        ac.addSetting(new BeanSetting(t, Turnout.THROWN));
+        a.addPath(ac);
+        TrainRecord r = manager.newRecord("T1");
+        place(r, true, a);
+
+        long reached = System.nanoTime(); // B's detector sees the train
+        ThreadingUtil.runOnLayout(() -> t.setCommandedState(Turnout.THROWN)); // then the points move for C
+        ThreadingUtil.runOnLayout(() -> ((AbstractSensor) sensor(b)).setOwnState(Sensor.ACTIVE, reached));
+        assertEquals(List.of(b, a), r.getBlocks(), "entered B: the points were set for B when it got there");
+        assertEquals(Confidence.CONFIRMED, r.getConfidence());
+    }
+
     @Test
     public void testPointsInTheBlockEnteredRuleOutTheTrainTheyAreSetAgainst() {
         // a passing place: B starts with points, set for loop L1; L2's path to B, as Layout Editor
