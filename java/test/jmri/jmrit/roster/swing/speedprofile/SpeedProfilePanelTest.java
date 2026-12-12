@@ -154,6 +154,42 @@ public class SpeedProfilePanelTest {
     }
 
     @Test
+    public void testTimeOutStopsTheProfile() {
+        setUpProfile("", "");
+        ThreadingUtil.runOnGUI(() -> {
+            panel.runTimeout.setText("1");
+            panel.profileButton.doClick();
+        });
+        JUnitUtil.waitFor(() -> panel.t != null && panel.t.getSpeedSetting() > 0.0f, "run started");
+        // the loco never reaches the timed Block
+        JUnitUtil.waitFor(() -> panel.t == null && panel.profileButton.isEnabled(), "profile stopped");
+        assertEquals("Stopped: the loco did not reach IS2 within 1 seconds.", panel.timedOut);
+        assertTrue(panel.speeds.isEmpty());
+    }
+
+    @Test
+    public void testNoTimeOutByDefault() throws JmriException {
+        setUpProfile("", "");
+        assertEquals(2, runProfile(2).size());
+        assertNull(panel.timedOut);
+    }
+
+    @Test
+    public void testSpeedsNotRising() {
+        java.util.TreeMap<Integer, SpeedProfilePanel.SpeedStep> measured = new java.util.TreeMap<>();
+        float[][] fwdRev = {{10f, 12f}, {20f, 11f}, {20f, 30f}, {40f, 0f}};
+        for (int i = 0; i < fwdRev.length; i++) {
+            SpeedProfilePanel.SpeedStep ss = new SpeedProfilePanel.SpeedStep();
+            ss.setForwardSpeed(fwdRev[i][0]);
+            ss.setReverseSpeed(fwdRev[i][1]);
+            measured.put((i + 1) * 100, ss);
+        }
+        assertEquals(List.of("20.0% reverse", "30.0% forward"), SpeedProfilePanel.speedsNotRising(measured),
+                "a reverse speed slower than a lower step's, and a forward speed no faster; one not measured is left out");
+        assertTrue(SpeedProfilePanel.speedsNotRising(new java.util.TreeMap<>()).isEmpty());
+    }
+
+    @Test
     public void testBrakingSpeeds() {
         assertEquals(List.of(0.4f, 0.7f), SpeedProfilePanel.parseBrakingSpeeds("40, 70"));
         assertEquals(List.of(0.5f), SpeedProfilePanel.parseBrakingSpeeds(" 50% "));
