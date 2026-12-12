@@ -336,15 +336,18 @@ public class StoreAndCompare extends AbstractAction {
 
                 // Check if timebase is ignored. The fast clock settings are in the
                 // timeProviders element and in the timebase element.
-                if (line1.startsWith("  <timeProviders") || line1.startsWith("  <timebase")) {
+                String trimmedLine1 = line1.trim();
+                boolean clockSettingsStart = trimmedLine1.startsWith("<timeProviders")
+                        || trimmedLine1.startsWith("<timebase");
+                if (clockSettingsStart) {
                     inClockSettings = true;
                 }
                 if (!match && inClockSettings && _preferences.isIgnoreTimebaseEnabled()) {
                     match = true;
                 }
                 // an element on one line, for example the old timebase element, also ends here
-                if (line1.startsWith("  </timeProviders>") || line1.startsWith("  </timebase>")
-                        || (inClockSettings && line1.startsWith("  <") && line1.endsWith("/>"))) {
+                if (trimmedLine1.startsWith("</timeProviders>") || trimmedLine1.startsWith("</timebase>")
+                        || (clockSettingsStart && trimmedLine1.endsWith("/>"))) {
                     inClockSettings = false;
                 }
 
