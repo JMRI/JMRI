@@ -1,0 +1,225 @@
+package jmri;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import javax.annotation.CheckForNull;
+import javax.annotation.Nonnull;
+
+/**
+ * Answers one question for every way of running trains: who holds the track
+ * of this Block now?
+ * <p>
+ * Dispatcher holds track by allocating Sections, and Warrants by allocating
+ * OBlocks. Neither could see the other's, so each could be given track the
+ * other held. This class looks in both, so either can check before it takes
+ * track. It keeps nothing of its own: it reads each system's own record, so it
+ * can never disagree with it.
+ * <ul>
+ * <li>Sections that are allocated (not FREE) are read here, from the core
+ * {@link Section} and its {@link Section#getAllocatedTo() holder}.</li>
+ * <li>Other systems add a {@link Source}: Warrants add one that reads which
+ * Warrant each OBlock is allocated to.</li>
+ * </ul>
+ * A Dispatcher Block and an OBlock are separate beans, so the same piece of
+ * track is recognised by {@link #isSameTrack(Block, Block)}: the same Block, or
+ * Blocks with the same occupancy sensor, or, where one of them has no sensor,
+ * with the same user name.
+ *
+ * @author Keith Bruce Copyright (C) 2026
+ * @since 5.19.3
+ */
+public class BlockHolders implements InstanceManagerAutoDefault {
+
+    /**
+     * The kinds of thing that hold track, so that each system can choose which
+     * of the others' holdings to keep off.
+     */
+    public enum Kind {
+        /** A Section Dispatcher has allocated. */
+        DISPATCHER,
+        /** An OBlock allocated to a Warrant. */
+        WARRANT,
+        /** A route set by Entry/Exit. */
+        ENTRY_EXIT,
+        /** The Block a moving train is about to enter. */
+        MOVING_TRAIN,
+        /** Anything else. */
+        OTHER
+    }
+
+    /**
+     * Something that holds track.
+     */
+    public static final class Holding {
+
+        private final Object holder;
+        private final Kind kind;
+        private final String description;
+
+        /**
+         * @param holder      the object that holds the track, such as an
+         *                    Active Train or a Warrant
+         * @param kind        what kind of thing it is
+         * @param description how to name it in a message, such as "Warrant
+         *                    W1"
+         */
+        public Holding(@Nonnull Object holder, @Nonnull Kind kind, @Nonnull String description) {
+            this.holder = Objects.requireNonNull(holder);
+            this.kind = Objects.requireNonNull(kind);
+            this.description = Objects.requireNonNull(description);
+        }
+
+        @Nonnull
+        public Object getHolder() {
+            return holder;
+        }
+
+        @Nonnull
+        public Kind getKind() {
+            return kind;
+        }
+
+        @Nonnull
+        public String getDescription() {
+            return description;
+        }
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    /**
+     * A system that holds track in its own way: it says who holds a Block, and
+     * is told when another system lets go of track.
+     */
+    public interface Source {
+
+        /**
+         * @param track the Block asked about
+         * @return what this system has holding the same track as the Block;
+         *         empty if nothing
+         */
+        @Nonnull
+        List<Holding> getHoldings(@Nonnull Block track);
+
+        /**
+         * Told when a system has let go of the track of a Block, so anything
+         * waiting for it can look again. Called on the thread that let go,
+         * normally the layout thread (Swing thread).
+         *
+         * @param track the Block let go of
+         */
+        default void released(@Nonnull Block track) {
+        }
+    }
+
+    private final List<Source> sources = new CopyOnWriteArrayList<>();
+
+    public void addSource(@Nonnull Source source) {
+        if (!sources.contains(source)) {
+            sources.add(source);
+        }
+    }
+
+    public void removeSource(@Nonnull Source source) {
+        sources.remove(source);
+    }
+
+    /**
+     * Tell every source that the track of these Blocks has been let go of.
+     *
+     * @param tracks the Blocks let go of
+     */
+    public void released(@Nonnull Iterable<? extends Block> tracks) {
+        for (Block b : tracks) {
+            for (Source source : sources) {
+                source.released(b);
+            }
+        }
+    }
+
+    /**
+     * Are two Blocks the same piece of track? True for the same Block, for two
+     * Blocks with the same occupancy sensor, or for two with the same user
+     * name where one of them has no sensor. Two Blocks with different sensors
+     * are never the same track, whatever their names.
+     *
+     * @param a one Block
+     * @param b another Block
+     * @return true if they are the same track
+     */
+    public static boolean isSameTrack(@CheckForNull Block a, @CheckForNull Block b) {
+        if (a == null || b == null) {
+            return false;
+        }
+        if (a == b) {
+            return true;
+        }
+        Sensor sa = a.getSensor();
+        Sensor sb = b.getSensor();
+        if (sa != null && sb != null) {
+            return sa == sb; // two detected Blocks are the same track only if they share the detector
+        }
+        String na = a.getUserName();
+        return na != null && !na.isEmpty() && na.equals(b.getUserName());
+    }
+
+    /**
+     * Everything that holds the track of a Block now: Dispatcher's allocated
+     * Sections, and each source's holdings.
+     *
+     * @param track the Block
+     * @return the holdings, in no particular order; empty if the track is not
+     *         held
+     */
+    @Nonnull
+    public List<Holding> getHoldings(@Nonnull Block track) {
+        List<Holding> list = new ArrayList<>();
+        // read Sections only where there are any: asking for the manager would make one
+        if (InstanceManager.containsDefault(SectionManager.class)) {
+            SectionManager sm = InstanceManager.getDefault(SectionManager.class);
+            for (Section s : sm.getNamedBeanSet()) {
+                if (s.getState() == Section.FREE) {
+                    continue;
+                }
+                for (Block b : s.getBlockList()) {
+                    if (isSameTrack(track, b)) {
+                        Object holder = s.getAllocatedTo();
+                        list.add(new Holding(holder != null ? holder : s, Kind.DISPATCHER,
+                                Bundle.getMessage("HeldBySection", s.getDisplayName())));
+                        break;
+                    }
+                }
+            }
+        }
+        for (Source source : sources) {
+            list.addAll(source.getHoldings(track));
+        }
+        return list;
+    }
+
+    /**
+     * The first holding of a Block's track that a system asking should keep
+     * off.
+     *
+     * @param track the Block
+     * @param keepOff which holdings count, as the system asking chooses: for
+     *                example those of other kinds that its options name
+     * @return the first holding that counts, or null if there is none
+     */
+    @CheckForNull
+    public Holding getHolding(@Nonnull Block track, @Nonnull java.util.function.Predicate<Holding> keepOff) {
+        for (Holding h : getHoldings(track)) {
+            if (keepOff.test(h)) {
+                return h;
+            }
+        }
+        return null;
+    }
+
+}

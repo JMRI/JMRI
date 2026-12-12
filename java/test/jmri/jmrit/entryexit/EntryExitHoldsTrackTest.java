@@ -1,0 +1,154 @@
+package jmri.jmrit.entryexit;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Objects;
+
+import jmri.*;
+import jmri.jmrit.display.layoutEditor.LayoutBlockManager;
+import jmri.jmrit.display.layoutEditor.LayoutEditor;
+import jmri.jmrit.entryexit.configurexml.EntryExitPairsXml;
+import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
+import jmri.util.junit.annotations.DisabledIfHeadless;
+
+import org.jdom2.Element;
+import org.junit.jupiter.api.*;
+
+/**
+ * Entry/Exit routes as holders of track, and the option to keep off track
+ * that other systems hold.
+ *
+ * @author Keith Bruce Copyright (C) 2026
+ */
+@DisabledIfHeadless
+public class EntryExitHoldsTrackTest {
+
+    private HashMap<String, LayoutEditor> panels = new HashMap<>();
+    private EntryExitPairs eep;
+    private LayoutBlockManager lbm;
+    private DestinationPoints dp;
+    private Block east;
+    private Block main;
+    private final List<Block> released = new ArrayList<>();
+    private final List<BlockHolders.Holding> otherHoldings = new ArrayList<>();
+    private final BlockHolders.Source recorder = new BlockHolders.Source() {
+        @Override
+        public List<BlockHolders.Holding> getHoldings(Block track) {
+            return track == main ? otherHoldings : List.of();
+        }
+
+        @Override
+        public void released(Block track) {
+            synchronized (released) {
+                released.add(track);
+            }
+        }
+    };
+
+    private void requestRoute() {
+        ThreadingUtil.runOnLayout(() -> eep.setSingleSegmentRoute(dp.getSystemName()));
+        JUnitUtil.waitFor(() -> !eep.isSettingRoutes(), "route setting finished");
+    }
+
+    private static void occupy(Block b) throws JmriException {
+        Objects.requireNonNull(b.getSensor(), b.getDisplayName()).setState(Sensor.ACTIVE);
+    }
+
+    @Test
+    public void testActiveRouteHoldsItsBlocks() throws JmriException {
+        BlockHolders holders = InstanceManager.getDefault(BlockHolders.class);
+        assertTrue(holders.getHoldings(main).isEmpty(), "nothing held before the route is set");
+        requestRoute();
+        assertTrue(dp.isActive(), "route active");
+        List<BlockHolders.Holding> list = holders.getHoldings(main);
+        assertEquals(1, list.size());
+        assertEquals(BlockHolders.Kind.ENTRY_EXIT, list.get(0).getKind());
+        assertSame(dp, list.get(0).getHolder());
+        assertTrue(list.get(0).getDescription().contains(dp.getDisplayName()), list.get(0).getDescription());
+
+        occupy(east);
+        occupy(main);
+        JUnitUtil.waitFor(() -> !dp.isActive(), "route cleared down by the train");
+        JUnitUtil.waitFor(() -> {
+            synchronized (released) {
+                return released.contains(main);
+            }
+        }, "told the route let go of the Block");
+        assertTrue(holders.getHoldings(main).isEmpty(), "held no longer");
+    }
+
+    @Test
+    public void testOffByDefaultARouteIsSetThroughHeldTrack() {
+        otherHoldings.add(new BlockHolders.Holding("W1", BlockHolders.Kind.WARRANT, "Warrant W1"));
+        assertFalse(eep.isKeepOffHeldTrack(), "off by default");
+        requestRoute();
+        assertTrue(dp.isActive(), "route set as before");
+    }
+
+    @Test
+    public void testRouteRefusedThroughHeldTrack() {
+        otherHoldings.add(new BlockHolders.Holding("W1", BlockHolders.Kind.WARRANT, "Warrant W1"));
+        eep.setKeepOffHeldTrack(true);
+        eep.setQuietFail(true);
+        requestRoute();
+        assertFalse(dp.isActive(), "route not set");
+
+        otherHoldings.clear();
+        otherHoldings.add(new BlockHolders.Holding("R", BlockHolders.Kind.ENTRY_EXIT, "Entry/Exit route R"));
+        requestRoute();
+        assertTrue(dp.isActive(), "another route is Entry/Exit's own business");
+    }
+
+    @Test
+    public void testOptionSavedOnlyWhenOn() {
+        EntryExitPairsXml xml = new EntryExitPairsXml();
+        Element e = xml.store(eep);
+        assertNotNull(e);
+        assertNull(e.getChild("keepoffheldtrack"), "not written when off");
+        eep.setKeepOffHeldTrack(true);
+        e = xml.store(eep);
+        assertNotNull(e.getChild("keepoffheldtrack"), "written when on");
+    }
+
+    @BeforeEach
+    public void setUp() throws JmriException {
+        JUnitUtil.setUp();
+        JUnitUtil.resetProfileManager();
+        JUnitUtil.initConfigureManager();
+        panels = EntryExitTestTools.getPanels();
+        assertTrue(panels.containsKey("Alpha"));
+        eep = InstanceManager.getDefault(EntryExitPairs.class);
+        lbm = InstanceManager.getDefault(LayoutBlockManager.class);
+        JUnitUtil.waitFor(lbm::routingStablised, "routing stable");
+        SensorManager sm = InstanceManager.getDefault(SensorManager.class);
+        dp = new EntryExitTestTools().getDestinationPoint(sm.getSensor("NX-AE"),
+                sm.getSensor("NX-AW-Main"), panels.get("Alpha"), eep);
+        assertNotNull(dp);
+        east = Objects.requireNonNull(lbm.getLayoutBlock("B-Alpha-East"), "B-Alpha-East").getBlock();
+        main = Objects.requireNonNull(lbm.getLayoutBlock("B-Alpha-Main"), "B-Alpha-Main").getBlock();
+        DestinationPointsBlockValueTest.waitForPanelReset();
+        InstanceManager.getDefault(BlockHolders.class).addSource(recorder);
+    }
+
+    @AfterEach
+    public void tearDown() {
+        if (eep != null) {
+            eep.setKeepOffHeldTrack(false);
+            eep.setQuietFail(false);
+        }
+        InstanceManager.getDefault(jmri.implementation.TrainHoldsBlockAhead.class).stop();
+        if (panels != null) {
+            panels.forEach((name, panel) -> JUnitUtil.dispose(panel));
+        }
+        panels = null;
+        JUnitUtil.clearRouteThreads();
+        JUnitUtil.clearTurnoutThreads();
+        JUnitUtil.removeMatchingThreads("Routing stabilising timer");
+        JUnitUtil.deregisterBlockManagerShutdownTask();
+        JUnitUtil.tearDown();
+    }
+}

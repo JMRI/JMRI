@@ -143,6 +143,9 @@ public class OptionsMenu extends JMenu {
     JCheckBox useOccupiedTrackSpeedCheckBox = new JCheckBox(Bundle.getMessage("useOccupiedTrackSpeed"));
     JCheckBox preventDeadlockCheckBox = new JCheckBox(Bundle.getMessage("preventDeadlock"));
     JCheckBox useStrictTrainTrackingBox = new JCheckBox(Bundle.getMessage("useStrictTrackChecking"));
+    JCheckBox keepOffWarrantTrackBox = new JCheckBox(Bundle.getMessage("KeepOffWarrantTrack"));
+    JCheckBox keepOffTrackAheadOfTrainsBox = new JCheckBox(Bundle.getMessage("KeepOffTrackAheadOfTrains"));
+    JCheckBox keepOffEntryExitRoutesBox = new JCheckBox(Bundle.getMessage("KeepOffEntryExitRoutes"));
     JCheckBox waitWhereTrainsCanStopCheckBox = new JCheckBox(Bundle.getMessage("waitWhereTrainsCanStop"));
     JCheckBox stopByDistanceAsBeforeCheckBox = new JCheckBox(Bundle.getMessage("stopByDistanceAsBefore"));
     JCheckBox useDarkBlocksCheckBox = new JCheckBox(Bundle.getMessage("useDarkBlocks"));
@@ -239,6 +242,15 @@ public class OptionsMenu extends JMenu {
             p16b.add(useOccupiedTrackSpeedCheckBox);
             useOccupiedTrackSpeedCheckBox.setToolTipText(Bundle.getMessage("useOccupiedTrackSpeedHint"));
             optionsPane.add(p16b);
+            JPanel p16w = new JPanel();
+            p16w.setLayout(new FlowLayout());
+            p16w.add(keepOffWarrantTrackBox);
+            keepOffWarrantTrackBox.setToolTipText(Bundle.getMessage("KeepOffWarrantTrackHint"));
+            p16w.add(keepOffTrackAheadOfTrainsBox);
+            keepOffTrackAheadOfTrainsBox.setToolTipText(Bundle.getMessage("KeepOffTrackAheadOfTrainsHint"));
+            p16w.add(keepOffEntryExitRoutesBox);
+            keepOffEntryExitRoutesBox.setToolTipText(Bundle.getMessage("KeepOffEntryExitRoutesHint"));
+            optionsPane.add(p16w);
             JPanel p16c = new JPanel();
             p16c.setLayout(new FlowLayout());
             p16c.add(useStrictTrainTrackingBox);
@@ -416,6 +428,9 @@ public class OptionsMenu extends JMenu {
         shortNameCheckBox.setSelected(dispatcher.getShortActiveTrainNames());
         nameInBlockCheckBox.setSelected(dispatcher.getShortNameInBlock());
         rosterInBlockCheckBox.setSelected(dispatcher.getRosterEntryInBlock());
+        keepOffWarrantTrackBox.setSelected(dispatcher.getKeepOffWarrantTrack());
+        keepOffTrackAheadOfTrainsBox.setSelected(dispatcher.getKeepOffTrackAheadOfTrains());
+        keepOffEntryExitRoutesBox.setSelected(dispatcher.getKeepOffEntryExitRoutes());
         extraColorForAllocatedCheckBox.setSelected(dispatcher.getExtraColorForAllocated());
         nameInAllocatedBlockCheckBox.setSelected(dispatcher.getNameInAllocatedBlock());
         supportVSDecoderCheckBox.setSelected(dispatcher.getSupportVSDecoder());
@@ -470,6 +485,9 @@ public class OptionsMenu extends JMenu {
         }
         dispatcher.setShortActiveTrainNames(shortNameCheckBox.isSelected());
         dispatcher.setShortNameInBlock(nameInBlockCheckBox.isSelected());
+        dispatcher.setKeepOffWarrantTrack(keepOffWarrantTrackBox.isSelected());
+        dispatcher.setKeepOffTrackAheadOfTrains(keepOffTrackAheadOfTrainsBox.isSelected());
+        dispatcher.setKeepOffEntryExitRoutes(keepOffEntryExitRoutesBox.isSelected());
         dispatcher.setExtraColorForAllocated(extraColorForAllocatedCheckBox.isSelected());
         dispatcher.setNameInAllocatedBlock(nameInAllocatedBlockCheckBox.isSelected());
         dispatcher.setRosterEntryInBlock(rosterInBlockCheckBox.isSelected());
