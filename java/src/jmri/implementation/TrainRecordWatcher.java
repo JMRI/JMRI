@@ -259,7 +259,30 @@ public class TrainRecordWatcher {
             if (e.getNewValue() instanceof Block) {
                 watch((Block) e.getNewValue());
             }
+            if (!(e.getOldValue() instanceof Block) && !(e.getNewValue() instanceof Block)) {
+                // the list changed as a whole, as when a panel file has loaded with the manager's notices of each
+                // Block silenced: follow the Blocks it holds now
+                watchAll();
+            }
         });
+    }
+
+    /**
+     * Follow every Block the BlockManager holds now, and no other.
+     */
+    private void watchAll() {
+        if (blockManager == null) {
+            return;
+        }
+        Set<Block> now = blockManager.getNamedBeanSet();
+        for (Block b : new ArrayList<>(watched.keySet())) {
+            if (!now.contains(b)) {
+                unwatch(b);
+            }
+        }
+        for (Block b : now) {
+            watch(b);
+        }
     }
 
     private void watch(Block b) {
