@@ -486,7 +486,7 @@ abstract public class AbstractThrottleManager implements ThrottleManager, LocoSp
     public synchronized void notifyThrottleKnown(DccThrottle throttle, LocoAddress addr) {
         log.debug("notifyThrottleKnown for {}", addr);
         if (throttle instanceof AbstractThrottle) {
-            ((AbstractThrottle) throttle).setSpeedObserver(this::speedOrDirectionChanged);
+            ((AbstractThrottle) throttle).setSpeedObserver(speedObserver);
         }
         Addresses ads = null;
         if (!addressThrottles.containsKey(addr)) {
@@ -784,9 +784,24 @@ abstract public class AbstractThrottleManager implements ThrottleManager, LocoSp
         locoSpeedListeners.remove(listener);
     }
 
+    /** Told of each throttle's changes of speed, direction and functions, to report them. */
+    private final AbstractThrottle.SpeedObserver speedObserver = new AbstractThrottle.SpeedObserver() {
+        @Override
+        public void speedOrDirectionChanged(@Nonnull AbstractThrottle throttle, @Nonnull String propertyName,
+                @CheckForNull Object newValue) {
+            AbstractThrottleManager.this.speedOrDirectionChanged(throttle, propertyName, newValue);
+        }
+
+        @Override
+        public void functionChanged(@Nonnull AbstractThrottle throttle, int function, boolean on) {
+            AbstractThrottleManager.this.functionChanged(throttle, function, on);
+        }
+    };
+
     /**
      * Report a throttle's change of speed setting or direction to the
-     * {@link jmri.LocoSpeedSource.Listener}s.
+     * {@link jmri.LocoSpeedSource.Listener}s, with the speed setting it sent:
+     * rounded to its speed steps (see {@link jmri.SpeedStepMode#quantise(float)}).
      *
      * @param throttle     the throttle
      * @param propertyName {@link Throttle#SPEEDSETTING} or
@@ -803,8 +818,10 @@ abstract public class AbstractThrottleManager implements ThrottleManager, LocoSp
         if (address == null) {
             return;
         }
-        float speed = Throttle.SPEEDSETTING.equals(propertyName) && newValue instanceof Number
+        float asked = Throttle.SPEEDSETTING.equals(propertyName) && newValue instanceof Number
                 ? ((Number) newValue).floatValue() : throttle.getSpeedSetting();
+        SpeedStepMode mode = throttle.getSpeedStepMode();
+        float speed = mode == null ? asked : mode.quantise(asked); // the step the loco is sent
         boolean forward = Throttle.ISFORWARD.equals(propertyName) && newValue instanceof Boolean
                 ? (Boolean) newValue : throttle.getIsForward();
         for (LocoSpeedSource.Listener l : locoSpeedListeners) {
@@ -812,6 +829,32 @@ abstract public class AbstractThrottleManager implements ThrottleManager, LocoSp
                 l.speedCommanded(address, speed, forward, timeNanos);
             } catch (RuntimeException e) {
                 log.error("A loco speed listener failed on {}", address, e);
+            }
+        }
+    }
+
+    /**
+     * Report a throttle's change of a function to the
+     * {@link jmri.LocoSpeedSource.Listener}s.
+     *
+     * @param throttle the throttle
+     * @param function the function number
+     * @param on       true if it is now on
+     */
+    private void functionChanged(@Nonnull AbstractThrottle throttle, int function, boolean on) {
+        if (locoSpeedListeners.isEmpty()) {
+            return;
+        }
+        long timeNanos = System.nanoTime();
+        LocoAddress address = throttle.getLocoAddress();
+        if (address == null) {
+            return;
+        }
+        for (LocoSpeedSource.Listener l : locoSpeedListeners) {
+            try {
+                l.functionChanged(address, function, on, timeNanos);
+            } catch (RuntimeException e) {
+                log.error("A loco speed listener failed on a function of {}", address, e);
             }
         }
     }

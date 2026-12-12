@@ -50,6 +50,12 @@ public class CbusLocoSpeedSourceTest {
             told.add(address + " released");
             times.add(timeNanos);
         }
+
+        @Override
+        public void functionChanged(@Nonnull LocoAddress address, int function, boolean on, long timeNanos) {
+            told.add(address + " F" + function + (on ? " on" : " off"));
+            times.add(timeNanos);
+        }
     };
 
     private static CanReply reply(long timeNanos, int... bytes) {
@@ -72,6 +78,50 @@ public class CbusLocoSpeedSourceTest {
     /** The command station reports a session: short address 3, stopped, forward. */
     private void sessionFor3(int session) {
         source.reply(reply(100, CbusConstants.CBUS_PLOC, session, 0x00, 3, 0x80, 0, 0, 0));
+    }
+
+    @Test
+    public void testFunctionsReported() {
+        sessionFor3(7);
+        told.clear();
+        times.clear();
+        source.reply(reply(200, CbusConstants.CBUS_DFNON, 7, 12));
+        assertEquals(List.of("3(S) F12 on"), told);
+        assertEquals(List.of(200L), times, "timed when the frame was received");
+        source.reply(reply(201, CbusConstants.CBUS_DFNON, 7, 12));
+        assertEquals(1, told.size(), "a repeat is not a change");
+        source.reply(reply(202, CbusConstants.CBUS_DFNOF, 7, 12));
+        assertEquals("3(S) F12 off", told.get(1));
+
+        told.clear();
+        // group 1: F0 (0x10) and F2 (0x02) on, F1, F3 and F4 off
+        source.reply(reply(300, CbusConstants.CBUS_DFUN, 7, 1, 0x12));
+        assertEquals(List.of("3(S) F0 on", "3(S) F1 off", "3(S) F2 on", "3(S) F3 off", "3(S) F4 off"), told,
+                "each function of the group, when first seen");
+        told.clear();
+        source.reply(reply(301, CbusConstants.CBUS_DFUN, 7, 1, 0x10)); // F2 off now
+        assertEquals(List.of("3(S) F2 off"), told, "then only what changed");
+        told.clear();
+        source.reply(reply(302, CbusConstants.CBUS_DFUN, 7, 5, 0x80)); // group 5: F21 to F28
+        assertEquals("3(S) F28 on", told.get(told.size() - 1));
+        assertEquals(8, told.size());
+        told.clear();
+        source.reply(reply(303, CbusConstants.CBUS_DFUN, 7, 6, 0x01)); // group 6: F29 to F36
+        assertEquals("3(S) F29 on", told.get(0));
+    }
+
+    @Test
+    public void testFunctionOfAnUnknownSessionNotReported() {
+        source.reply(reply(1, CbusConstants.CBUS_DFNON, 4, 2));
+        source.reply(reply(2, CbusConstants.CBUS_DFUN, 4, 1, 0x1f));
+        assertEquals(List.of(), told, "no session known: can't say which loco");
+    }
+
+    @Test
+    public void testFunctionGroups() {
+        assertEquals(java.util.Map.of(5, true, 6, false, 7, false, 8, true),
+                CbusLocoSpeedSource.functionGroup(2, 0x09));
+        assertEquals(java.util.Map.of(), CbusLocoSpeedSource.functionGroup(9, 0xff), "a group not known");
     }
 
     @Test
@@ -204,7 +254,8 @@ public class CbusLocoSpeedSourceTest {
         extended.setExtended(true);
         source.reply(extended);
         source.reply(reply(1, CbusConstants.CBUS_DSPD, 7)); // too short
-        source.reply(reply(1, CbusConstants.CBUS_DFUN, 7, 1, 1));
+        source.reply(reply(1, CbusConstants.CBUS_DFUN, 7, 1)); // too short
+        source.reply(reply(1, CbusConstants.CBUS_ACON, 0, 1, 0, 1)); // an accessory event, not a loco's
         assertEquals(1, told.size());
     }
 

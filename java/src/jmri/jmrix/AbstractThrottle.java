@@ -149,11 +149,21 @@ abstract public class AbstractThrottle extends PropertyChangeSupport implements 
          */
         void speedOrDirectionChanged(@Nonnull AbstractThrottle throttle, @Nonnull String propertyName,
                 @CheckForNull Object newValue);
+
+        /**
+         * One of the throttle's functions has been turned on or off.
+         *
+         * @param throttle the throttle
+         * @param function the function number
+         * @param on       true if it is now on
+         */
+        default void functionChanged(@Nonnull AbstractThrottle throttle, int function, boolean on) {
+        }
     }
 
     /**
      * Set by the throttle manager that made this throttle, so that it can
-     * report the throttle's speed and direction as a
+     * report the throttle's speed, direction and functions as a
      * {@link jmri.LocoSpeedSource}. It is not a property change listener, so
      * it does not keep the throttle from being disposed.
      */
@@ -179,10 +189,41 @@ abstract public class AbstractThrottle extends PropertyChangeSupport implements 
      */
     private void observeSpeed(@CheckForNull String propertyName, @CheckForNull Object newValue) {
         SpeedObserver observer = speedObserver;
-        if (observer != null && propertyName != null
-                && (SPEEDSETTING.equals(propertyName) || ISFORWARD.equals(propertyName))) {
-            observer.speedOrDirectionChanged(this, propertyName, newValue);
+        if (observer == null || propertyName == null) {
+            return;
         }
+        if (SPEEDSETTING.equals(propertyName) || ISFORWARD.equals(propertyName)) {
+            observer.speedOrDirectionChanged(this, propertyName, newValue);
+        } else if (newValue instanceof Boolean) {
+            int function = functionNumber(propertyName);
+            if (function >= 0) {
+                observer.functionChanged(this, function, (Boolean) newValue);
+            }
+        }
+    }
+
+    /**
+     * The function a property name is for, as
+     * {@link Throttle#getFunctionString(int)} makes it ("F0" to "F68"), or -1
+     * if it is not a function's name (a momentary function's, for example).
+     *
+     * @param propertyName the property name
+     * @return the function number, or -1
+     */
+    static int functionNumber(@Nonnull String propertyName) {
+        int n = propertyName.length();
+        if (n < 2 || n > 3 || propertyName.charAt(0) != 'F') {
+            return -1;
+        }
+        int f = 0;
+        for (int i = 1; i < n; i++) {
+            char c = propertyName.charAt(i);
+            if (c < '0' || c > '9') {
+                return -1;
+            }
+            f = f * 10 + (c - '0');
+        }
+        return f;
     }
 
     /**

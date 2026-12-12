@@ -67,6 +67,14 @@ public class AbstractThrottleManagerLocoSpeedSourceTest {
             reports.add(new Report(address, null, false, timeNanos));
         }
 
+        final List<String> functions = new ArrayList<>();
+
+        @Override
+        public synchronized void functionChanged(@Nonnull LocoAddress address, int function, boolean on,
+                long timeNanos) {
+            functions.add(address + " F" + function + (on ? " on" : " off"));
+        }
+
         synchronized Report last() {
             return reports.get(reports.size() - 1);
         }
@@ -140,7 +148,46 @@ public class AbstractThrottleManagerLocoSpeedSourceTest {
         t.setSpeedSetting(0.25f);
         t.setIsForward(t.getIsForward());
         t.setFunction(0, true);
-        assertEquals(1, recorder.count(), "only changes of speed or direction");
+        assertEquals(1, recorder.count(), "only changes of speed or direction as speeds");
+    }
+
+    @Test
+    public void testTheStepSentIsReported() {
+        Recorder recorder = new Recorder();
+        manager.addLocoSpeedListener(recorder);
+        DccThrottle t = request(new User(), three);
+        t.setSpeedStepMode(jmri.SpeedStepMode.NMRA_DCC_28);
+        t.setSpeedSetting(0.51f); // asked for: between steps 14 and 15
+        assertEquals(0.51f, t.getSpeedSetting(), "the throttle keeps what it was asked for");
+        assertEquals(14 / 28f, recorder.last().speed, "reported: step 14 of 28, which the loco is sent");
+        t.setSpeedSetting(0.01f);
+        assertEquals(1 / 28f, recorder.last().speed, "a speed above 0 sends at least the first step");
+        t.setSpeedSetting(-1f);
+        assertEquals(-1f, recorder.last().speed, "an emergency stop as it is");
+    }
+
+    @Test
+    public void testFunctionsReported() {
+        Recorder recorder = new Recorder();
+        manager.addLocoSpeedListener(recorder);
+        DccThrottle t = request(new User(), three);
+        t.setFunction(0, true);
+        t.setFunction(12, true);
+        t.setFunction(12, true); // no change
+        t.setFunction(0, false);
+        t.setFunctionMomentary(4, true); // momentary: not a function's state
+        assertEquals(List.of("3(S) F0 on", "3(S) F12 on", "3(S) F0 off"), recorder.functions);
+        assertEquals(0, recorder.count(), "not reported as speeds");
+    }
+
+    @Test
+    public void testFunctionNumbers() {
+        assertEquals(0, AbstractThrottle.functionNumber("F0"));
+        assertEquals(68, AbstractThrottle.functionNumber("F68"));
+        assertEquals(-1, AbstractThrottle.functionNumber("F0Momentary"));
+        assertEquals(-1, AbstractThrottle.functionNumber("SpeedSetting"));
+        assertEquals(-1, AbstractThrottle.functionNumber("F"));
+        assertEquals(-1, AbstractThrottle.functionNumber("Fx"));
     }
 
     @Test
@@ -163,9 +210,9 @@ public class AbstractThrottleManagerLocoSpeedSourceTest {
         longOne.setSpeedSetting(0.7f);
         shortOne.setSpeedSetting(0.2f);
         assertEquals(longThree, recorder.reports.get(0).address);
-        assertEquals(0.7f, recorder.reports.get(0).speed);
+        assertEquals(jmri.SpeedStepMode.NMRA_DCC_128.quantise(0.7f), recorder.reports.get(0).speed, "the step sent");
         assertEquals(three, recorder.reports.get(1).address);
-        assertEquals(0.2f, recorder.reports.get(1).speed);
+        assertEquals(jmri.SpeedStepMode.NMRA_DCC_128.quantise(0.2f), recorder.reports.get(1).speed);
     }
 
     @Test
@@ -195,7 +242,7 @@ public class AbstractThrottleManagerLocoSpeedSourceTest {
         DccThrottle again = request(new User(), three);
         again.setSpeedSetting(0.1f);
         assertEquals(3, recorder.count(), "the next throttle for the address is watched");
-        assertEquals(0.1f, recorder.last().speed);
+        assertEquals(jmri.SpeedStepMode.NMRA_DCC_128.quantise(0.1f), recorder.last().speed, "the step sent");
     }
 
     @Test
