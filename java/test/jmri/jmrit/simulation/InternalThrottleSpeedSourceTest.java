@@ -387,6 +387,42 @@ public class InternalThrottleSpeedSourceTest {
         assertTrue(south.isOccupied(), "JMRI sees the train in South");
     }
 
+    @Test
+    public void testOpsModeWritesToldWhileWatching() throws jmri.ProgrammerException {
+        jmri.progdebugger.DebugProgrammerManager pm = new jmri.progdebugger.DebugProgrammerManager();
+        InstanceManager.store(pm, jmri.AddressedProgrammerManager.class);
+        List<String> told = new ArrayList<>();
+        source.addCvListener((address, cv, value) -> told.add(address + " CV" + cv + "=" + value));
+        pm.getAddressedProgrammer(false, 3).writeCV("19", 10, null);
+        assertEquals(List.of(), told, "nothing heard while no train is placed");
+        source.watch(Set.of(new DccLocoAddress(3, false)));
+        pm.getAddressedProgrammer(false, 3).writeCV("19", 10, null);
+        jmri.progdebugger.DebugProgrammerManager later = new jmri.progdebugger.DebugProgrammerManager();
+        InstanceManager.store(later, jmri.AddressedProgrammerManager.class);
+        later.getAddressedProgrammer(true, 1234).writeCV("23", 5, null);
+        source.watch(Set.of());
+        pm.getAddressedProgrammer(false, 3).writeCV("19", 0, null);
+        assertEquals(List.of("3(S) CV19=10", "1234(L) CV23=5"), told,
+                "heard while watching, on a programmer manager stored later too; not after");
+    }
+
+    @Test
+    public void testConsistBuiltWhileRunningMovesTrain() {
+        jmri.progdebugger.DebugProgrammerManager pm = new jmri.progdebugger.DebugProgrammerManager();
+        InstanceManager.store(pm, jmri.AddressedProgrammerManager.class);
+        InstanceManager.setDefault(jmri.jmrit.consisttool.ConsistPreferencesManager.class,
+                new jmri.jmrit.consisttool.ConsistPreferencesManager());
+        Block[] b = SimulationTestUtil.line(500, "A", "B", "C");
+        VirtualTrain t = SimulationTestUtil.train("T", 3, 200, 250);
+        SimulationTestUtil.place(t, b[1], b[0], 300);
+        // JMRI's advanced consist, as the Internal connection makes it: CV19 written on the main
+        jmri.implementation.DccConsist consist = new jmri.implementation.DccConsist(new DccLocoAddress(10, false), pm);
+        consist.add(new DccLocoAddress(3, false), true);
+        SimulationTestUtil.throttle(10).setSpeedSetting(0.5f);
+        SimulationTestUtil.waitForFrontIn(t, b[2]);
+        consist.dispose();
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

@@ -101,6 +101,15 @@
       consist). Without a profile, its speed is in proportion to the throttle setting, up to a scale
       100 mph at the layout scale set in the Warrant preferences.</p>
 
+      <p>A loco's decoder also takes the CVs written to it on the main (operations mode
+      programming) while the train is placed, as a real decoder would: CV3 and CV4 (momentum), CV19
+      (consist address and direction) and CV23 and CV24 (momentum in a consist). So an advanced
+      consist made in the <a href="../../../package/jmri/jmrit/consisttool/ConsistToolFrame.shtml">Consist
+      Control</a> window while trains are running is obeyed: on the Internal connection, JMRI writes
+      each loco's CV19, and from then on the loco obeys the consist address, and its own address
+      again once it is taken out. The values written last until the train is removed; placed again,
+      a train starts from its roster entry or the values given.</p>
+
       <h2 id="placing">Placing a train</h2>
 
       <p>On a <a href="../../../package/jmri/jmrit/display/LayoutEditor.shtml">Layout Editor</a>

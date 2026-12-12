@@ -60,6 +60,54 @@ public final class SimulatedLoco {
         reverse = (r != null) ? r : SpeedTable.proportional(full);
     }
 
+    /** A copy with one of the CVs it models changed. */
+    private SimulatedLoco(SimulatedLoco o, int cv, int value) {
+        address = o.address;
+        rosterId = o.rosterId;
+        lengthMm = o.lengthMm;
+        cv3 = (cv == 3) ? value : o.cv3;
+        cv4 = (cv == 4) ? value : o.cv4;
+        cv19 = (cv == 19) ? value : o.cv19;
+        cv23 = (cv == 23) ? value : o.cv23;
+        cv24 = (cv == 24) ? value : o.cv24;
+        facingRear = o.facingRear;
+        forward = o.forward;
+        reverse = o.reverse;
+    }
+
+    /**
+     * Whether a CV is one the simulated decoder obeys: CV3 and CV4
+     * (momentum), CV19 (consist address and direction), CV23 and CV24
+     * (consist momentum adjustment).
+     *
+     * @param cv the CV number
+     * @return true for 3, 4, 19, 23 and 24
+     * @since 5.19.3
+     */
+    @InvokeOnAnyThread
+    public static boolean isModelled(int cv) {
+        return cv == 3 || cv == 4 || cv == 19 || cv == 23 || cv == 24;
+    }
+
+    /**
+     * The loco as it is after a CV is written to its decoder.
+     *
+     * @param cv    the CV number
+     * @param value the value written, 0 to 255
+     * @return a copy with the CV changed, or this loco if the decoder does not
+     *         model that CV
+     * @throws IllegalArgumentException if the value is outside 0 to 255
+     * @since 5.19.3
+     */
+    @Nonnull
+    @InvokeOnAnyThread
+    public SimulatedLoco withCv(int cv, int value) {
+        if (!isModelled(cv)) {
+            return this;
+        }
+        return new SimulatedLoco(this, cv, Builder.checkCv(value));
+    }
+
     /**
      * @return a scale 100 mph at the layout scale, in mm/s
      */
