@@ -69,6 +69,20 @@ public class TrainTrackingPreferencesPanelTest extends PreferencesPanelTestBase<
         assertEquals(2.5, read.getArrivalAllowance(), "kept with the profile");
     }
 
+    @Test
+    public void testRecordSessionsIsSaved() throws InitializationException {
+        assertFalse(prefsPanel.isRecordSessions(), "off unless chosen");
+        ThreadingUtil.runOnGUI(() -> prefsPanel.setRecordSessions(true));
+        assertTrue(prefsPanel.isDirty());
+        assertFalse(preferences.isRecordSessions(), "not until saved");
+        ThreadingUtil.runOnGUI(prefsPanel::savePreferences);
+        assertTrue(preferences.isRecordSessions());
+        assertFalse(prefsPanel.isDirty());
+        TrainTrackingPreferences read = new TrainTrackingPreferences();
+        read.initialize(ProfileManager.getDefault().getActiveProfile());
+        assertTrue(read.isRecordSessions(), "kept with the profile");
+    }
+
     @BeforeEach
     @Override
     public void setUp() {
