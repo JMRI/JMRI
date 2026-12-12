@@ -723,6 +723,284 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
         InstanceManager.setDefault(jmri.PermissionManager.class, manager);
     }
 
+    private static final String OLD_PASSWORD = "old-password";
+    private static final String NEW_PASSWORD = "new-password";
+
+    /**
+     * Use a permission manager that is enabled and gives the permission to
+     * edit the own password to the session {@value #TOKEN} only. The manager
+     * changes a password only from {@value #OLD_PASSWORD} to
+     * {@value #NEW_PASSWORD}.
+     *
+     * @param allowEmptyPasswords true to allow empty passwords
+     * @return the mock manager
+     */
+    private jmri.PermissionManager permitPasswordChange(boolean allowEmptyPasswords) {
+        jmri.PermissionManager manager = org.mockito.Mockito.mock(jmri.PermissionManager.class);
+        org.mockito.Mockito.when(manager.isEnabled()).thenReturn(true);
+        org.mockito.Mockito.when(manager.isAllowEmptyPasswords()).thenReturn(allowEmptyPasswords);
+        org.mockito.Mockito.when(manager.isRemotelyLoggedIn(TOKEN)).thenReturn(true);
+        org.mockito.Mockito.when(manager.hasAtLeastRemotePermission(TOKEN,
+                jmri.PermissionsSystemAdmin.PERMISSION_EDIT_OWN_PASSWORD,
+                jmri.BooleanPermission.BooleanValue.TRUE)).thenReturn(true);
+        org.mockito.Mockito.when(manager.remoteChangePassword(TOKEN, NEW_PASSWORD, OLD_PASSWORD)).thenReturn(true);
+        InstanceManager.setDefault(jmri.PermissionManager.class, manager);
+        return manager;
+    }
+
+    private static void verifyPasswordNotChanged(jmri.PermissionManager manager) {
+        org.mockito.Mockito.verify(manager, org.mockito.Mockito.never())
+                .remoteChangePassword(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any());
+    }
+
+    private ObjectNode changePasswordData(String token, String oldPassword, String newPassword) {
+        ObjectNode data = mapper.createObjectNode();
+        data.put(JSON.TOKEN, token);
+        data.put(JSON.OLD_PASSWORD, oldPassword);
+        data.put(JSON.NEW_PASSWORD, newPassword);
+        return data;
+    }
+
+    private JsonException postChangePasswordFails(ObjectNode data) {
+        return assertThrows(JsonException.class, () -> service.doPost(JSON.SESSION_CHANGE_PASSWORD, null, data,
+                new JsonRequest(locale, JSON.V5, JSON.POST, 42)));
+    }
+
+    @Test
+    public void testPostSessionChangePassword() throws JsonException {
+        jmri.PermissionManager manager = permitPasswordChange(false);
+        ObjectNode data = changePasswordData(TOKEN, OLD_PASSWORD, NEW_PASSWORD);
+        validateData(JSON.SESSION_CHANGE_PASSWORD, data, false);
+
+        JsonNode result = service.doPost(JSON.SESSION_CHANGE_PASSWORD, null, data,
+                new JsonRequest(locale, JSON.V5, JSON.POST, 42));
+
+        org.mockito.Mockito.verify(manager).remoteChangePassword(TOKEN, NEW_PASSWORD, OLD_PASSWORD);
+        assertEquals(JSON.SESSION_CHANGE_PASSWORD, result.path(JSON.TYPE).asText());
+        assertEquals(42, result.path(JSON.ID).asInt());
+        assertEquals(0, result.path(JSON.DATA).size(), "The response has no data");
+        validateData(JSON.SESSION_CHANGE_PASSWORD, result.path(JSON.DATA), true);
+        validate(result);
+        assertFalse(result.toString().contains(OLD_PASSWORD), "The response does not contain the old password");
+        assertFalse(result.toString().contains(NEW_PASSWORD), "The response does not contain the new password");
+    }
+
+    @Test
+    public void testPostSessionChangePasswordPermissionSystemDisabled() {
+        jmri.PermissionManager manager = permitPasswordChange(false);
+        org.mockito.Mockito.when(manager.isEnabled()).thenReturn(false);
+
+        JsonException ex = postChangePasswordFails(changePasswordData(TOKEN, OLD_PASSWORD, NEW_PASSWORD));
+
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, ex.getCode());
+        verifyPasswordNotChanged(manager);
+    }
+
+    @Test
+    public void testPostSessionChangePasswordNotLoggedIn() {
+        jmri.PermissionManager manager = permitPasswordChange(false);
+
+        JsonException unknown = postChangePasswordFails(changePasswordData("unknown", OLD_PASSWORD, NEW_PASSWORD));
+        ObjectNode noToken = changePasswordData(TOKEN, OLD_PASSWORD, NEW_PASSWORD);
+        noToken.remove(JSON.TOKEN);
+        JsonException missing = postChangePasswordFails(noToken);
+
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, unknown.getCode());
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, missing.getCode());
+        verifyPasswordNotChanged(manager);
+    }
+
+    @Test
+    public void testPostSessionChangePasswordWithoutPermission() {
+        jmri.PermissionManager manager = permitPasswordChange(false);
+        org.mockito.Mockito.when(manager.hasAtLeastRemotePermission(TOKEN,
+                jmri.PermissionsSystemAdmin.PERMISSION_EDIT_OWN_PASSWORD,
+                jmri.BooleanPermission.BooleanValue.TRUE)).thenReturn(false);
+
+        JsonException ex = postChangePasswordFails(changePasswordData(TOKEN, OLD_PASSWORD, NEW_PASSWORD));
+
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, ex.getCode());
+        verifyPasswordNotChanged(manager);
+    }
+
+    @Test
+    public void testPostSessionChangePasswordWrongOldPassword() {
+        permitPasswordChange(false);
+
+        JsonException ex = postChangePasswordFails(changePasswordData(TOKEN, "wrong-password", NEW_PASSWORD));
+
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, ex.getCode());
+        assertFalse(ex.getMessage().contains("wrong-password"), "The error does not contain the password");
+        assertFalse(ex.getJsonMessage().toString().contains(NEW_PASSWORD), "The error does not contain the password");
+    }
+
+    @Test
+    public void testPostSessionChangePasswordNotSaved() {
+        jmri.PermissionManager manager = permitPasswordChange(false);
+        org.mockito.Mockito.when(manager.remoteChangePassword(TOKEN, NEW_PASSWORD, OLD_PASSWORD))
+                .thenThrow(new java.io.UncheckedIOException("not saved", new IOException("disk")));
+
+        JsonException ex = postChangePasswordFails(changePasswordData(TOKEN, OLD_PASSWORD, NEW_PASSWORD));
+
+        assertEquals(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, ex.getCode());
+        assertEquals(Bundle.getMessage(locale, "ErrorChangePasswordNotSaved"), ex.getMessage());
+        assertFalse(ex.getJsonMessage().toString().contains(NEW_PASSWORD), "The error does not contain the password");
+    }
+
+    @Test
+    public void testPostSessionChangePasswordRuntimeException() {
+        jmri.PermissionManager manager = permitPasswordChange(false);
+        org.mockito.Mockito.when(manager.remoteChangePassword(TOKEN, NEW_PASSWORD, OLD_PASSWORD))
+                .thenThrow(new IllegalStateException("test failure"));
+
+        JsonException ex = postChangePasswordFails(changePasswordData(TOKEN, OLD_PASSWORD, NEW_PASSWORD));
+
+        assertEquals(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, ex.getCode());
+        assertEquals(Bundle.getMessage(locale, "ErrorChangePasswordNotSaved"), ex.getMessage());
+    }
+
+    @Test
+    public void testPostSessionChangePasswordSessionEndedByTheManager() {
+        jmri.PermissionManager manager = permitPasswordChange(false);
+        // the session is logged in at the permission check, and the manager ends it during the change
+        org.mockito.Mockito.when(manager.isRemotelyLoggedIn(TOKEN)).thenReturn(true, false);
+
+        JsonException ex = postChangePasswordFails(changePasswordData(TOKEN, "wrong-password", NEW_PASSWORD));
+
+        assertEquals(HttpServletResponse.SC_UNAUTHORIZED, ex.getCode());
+        assertEquals(Bundle.getMessage(locale, "ErrorChangePasswordNotLoggedIn"), ex.getMessage());
+    }
+
+    @Test
+    public void testPostSessionChangePasswordMissingOrBadFields() {
+        permitPasswordChange(false);
+        ObjectNode noOld = changePasswordData(TOKEN, OLD_PASSWORD, NEW_PASSWORD);
+        noOld.remove(JSON.OLD_PASSWORD);
+        ObjectNode noNew = changePasswordData(TOKEN, OLD_PASSWORD, NEW_PASSWORD);
+        noNew.remove(JSON.NEW_PASSWORD);
+        ObjectNode notText = changePasswordData(TOKEN, OLD_PASSWORD, NEW_PASSWORD);
+        notText.put(JSON.NEW_PASSWORD, 1234);
+
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, postChangePasswordFails(noOld).getCode());
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, postChangePasswordFails(noNew).getCode());
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, postChangePasswordFails(notText).getCode());
+    }
+
+    @Test
+    public void testPostSessionChangePasswordEmptyNewPassword() throws JsonException {
+        jmri.PermissionManager manager = permitPasswordChange(false);
+        org.mockito.Mockito.when(manager.remoteChangePassword(TOKEN, "", OLD_PASSWORD)).thenReturn(true);
+
+        JsonException ex = postChangePasswordFails(changePasswordData(TOKEN, OLD_PASSWORD, ""));
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, ex.getCode());
+        org.mockito.Mockito.verify(manager, org.mockito.Mockito.never()).remoteChangePassword(TOKEN, "", OLD_PASSWORD);
+
+        org.mockito.Mockito.when(manager.isAllowEmptyPasswords()).thenReturn(true);
+        JsonNode result = service.doPost(JSON.SESSION_CHANGE_PASSWORD, null, changePasswordData(TOKEN, OLD_PASSWORD, ""),
+                new JsonRequest(locale, JSON.V5, JSON.POST, 42));
+        assertEquals(JSON.SESSION_CHANGE_PASSWORD, result.path(JSON.TYPE).asText());
+        org.mockito.Mockito.verify(manager).remoteChangePassword(TOKEN, "", OLD_PASSWORD);
+    }
+
+    @Test
+    public void testPostSessionChangePasswordEmptyOldPasswordIsSentToTheManager() {
+        jmri.PermissionManager manager = permitPasswordChange(false);
+
+        // a user can have an empty password, the manager decides
+        JsonException ex = postChangePasswordFails(changePasswordData(TOKEN, "", NEW_PASSWORD));
+
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, ex.getCode());
+        org.mockito.Mockito.verify(manager).remoteChangePassword(TOKEN, NEW_PASSWORD, "");
+    }
+
+    @Test
+    public void testPostSessionChangePasswordSpacesAtTheEnds() {
+        jmri.PermissionManager manager = permitPasswordChange(false);
+
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST,
+                postChangePasswordFails(changePasswordData(TOKEN, OLD_PASSWORD, " new-password")).getCode());
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST,
+                postChangePasswordFails(changePasswordData(TOKEN, OLD_PASSWORD, "new-password ")).getCode());
+
+        verifyPasswordNotChanged(manager);
+    }
+
+    @Test
+    public void testGetSessionChangePasswordIsNotAllowed() {
+        permitPasswordChange(false);
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 42);
+
+        JsonException get = assertThrows(JsonException.class,
+                () -> service.doGet(JSON.SESSION_CHANGE_PASSWORD, null, mapper.createObjectNode(), request));
+        JsonException list = assertThrows(JsonException.class,
+                () -> service.doGetList(JSON.SESSION_CHANGE_PASSWORD, mapper.createObjectNode(), request));
+        JsonException put = assertThrows(JsonException.class, () -> service.doPut(JSON.SESSION_CHANGE_PASSWORD, "",
+                changePasswordData(TOKEN, OLD_PASSWORD, NEW_PASSWORD), request));
+
+        assertEquals(HttpServletResponse.SC_METHOD_NOT_ALLOWED, get.getCode());
+        assertEquals(HttpServletResponse.SC_METHOD_NOT_ALLOWED, list.getCode());
+        assertEquals(HttpServletResponse.SC_METHOD_NOT_ALLOWED, put.getCode());
+    }
+
+    @Test
+    public void testSessionChangePasswordSchemas() throws JsonException {
+        validateData(JSON.SESSION_CHANGE_PASSWORD, changePasswordData(TOKEN, "", ""), false);
+        ObjectNode noToken = changePasswordData(TOKEN, OLD_PASSWORD, NEW_PASSWORD);
+        noToken.remove(JSON.TOKEN);
+        ObjectNode noNew = changePasswordData(TOKEN, OLD_PASSWORD, NEW_PASSWORD);
+        noNew.remove(JSON.NEW_PASSWORD);
+        ObjectNode extra = changePasswordData(TOKEN, OLD_PASSWORD, NEW_PASSWORD);
+        extra.put("password", NEW_PASSWORD);
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.POST, 0);
+        for (ObjectNode invalid : new ObjectNode[]{noToken, noNew, extra}) {
+            assertThrows(JsonException.class, () -> InstanceManager.getDefault(JsonSchemaServiceCache.class)
+                    .validateData(JSON.SESSION_CHANGE_PASSWORD, invalid, false, request));
+            JUnitAppender.assertWarnMessageStartingWith("JSON Validation Error");
+        }
+        // a server message with a field is not valid: the server never sends a password
+        assertThrows(JsonException.class, () -> InstanceManager.getDefault(JsonSchemaServiceCache.class)
+                .validateData(JSON.SESSION_CHANGE_PASSWORD, mapper.createObjectNode().put(JSON.NEW_PASSWORD, "x"), true,
+                        request));
+        JUnitAppender.assertWarnMessageStartingWith("JSON Validation Error");
+    }
+
+    @Test
+    public void testPostSessionChangePasswordWithTheDefaultPermissionManager(@TempDir File preferences)
+            throws Exception {
+        // the permission manager saves its settings in the preferences directory
+        String previous = System.getProperty("jmri.prefsdir");
+        System.setProperty("jmri.prefsdir", preferences.getAbsolutePath());
+        try {
+            jmri.PermissionManager manager = (jmri.PermissionManager) new jmri.jmrit.permission.PermissionInstanceInitializer()
+                    .getDefault(jmri.PermissionManager.class);
+            InstanceManager.setDefault(jmri.PermissionManager.class, manager);
+            // a new user: the default admin user is shared by all tests
+            manager.addUser("operator", OLD_PASSWORD);
+            manager.setEnabled(true);
+            StringBuilder session = new StringBuilder();
+            assertTrue(manager.remoteLogin(session, locale, "operator", OLD_PASSWORD));
+            String token = session.toString();
+
+            JsonNode result = service.doPost(JSON.SESSION_CHANGE_PASSWORD, null,
+                    changePasswordData(token, OLD_PASSWORD, NEW_PASSWORD), new JsonRequest(locale, JSON.V5, JSON.POST, 42));
+
+            validate(result);
+            assertFalse(manager.remoteLogin(new StringBuilder(), locale, "operator", OLD_PASSWORD), "The old password is gone");
+            assertTrue(manager.remoteLogin(new StringBuilder(), locale, "operator", NEW_PASSWORD));
+            assertTrue(new File(preferences, ".permissions.xml").isFile(), "The settings are saved");
+            JsonException ex = postChangePasswordFails(changePasswordData(token, OLD_PASSWORD, "other-password"));
+            assertEquals(HttpServletResponse.SC_BAD_REQUEST, ex.getCode(), "The old password is not valid any more");
+            JUnitAppender.assertWarnMessage("The old password of user operator is wrong");
+        } finally {
+            if (previous == null) {
+                System.clearProperty("jmri.prefsdir");
+            } else {
+                System.setProperty("jmri.prefsdir", previous);
+            }
+        }
+    }
+
     private ObjectNode connectionData() {
         ObjectNode data = mapper.createObjectNode();
         data.put(JSON.MFG, DIGITRAX);
@@ -983,6 +1261,8 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
         public void removeUser(String username) {}
         @Override
         public void changePassword(String newPassword, String oldPassword) {}
+        @Override
+        public boolean remoteChangePassword(String sessionId, String newPassword, String oldPassword) { return false; }
         @Override
         public boolean login(String username, String password) { return false; }
         @Override

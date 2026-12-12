@@ -264,6 +264,21 @@ public class DefaultPermissionManager implements PermissionManager {
 
     @Override
     public synchronized void storePermissionSettings() {
+        try {
+            storePermissionSettingsOrThrow();
+        } catch (IOException ex) {
+            // storePermissionSettingsOrThrow() logged the error
+        }
+    }
+
+    /**
+     * Save the permission settings. Unlike {@link #storePermissionSettings()},
+     * this method tells the caller if the save failed. The method logs the
+     * error before it throws the exception.
+     *
+     * @throws IOException if the settings are not saved
+     */
+    synchronized void storePermissionSettingsOrThrow() throws IOException {
         File file = getSettingsFile();
 
         try {
@@ -338,8 +353,10 @@ public class DefaultPermissionManager implements PermissionManager {
 
         } catch (java.io.FileNotFoundException ex3) {
             log.error("FileNotFound error writing file: {}", file);
+            throw ex3;
         } catch (java.io.IOException ex2) {
             log.error("IO error writing file: {}", file);
+            throw ex2;
         }
     }
 
@@ -390,6 +407,49 @@ public class DefaultPermissionManager implements PermissionManager {
         if (_currentUser.changePassword(newPassword,  oldPassword)) {
             storePermissionSettings();
         }
+    }
+
+    @Override
+    public synchronized boolean remoteChangePassword(String sessionId, String newPassword, String oldPassword) {
+        DefaultUser user = (sessionId == null || sessionId.isBlank()) ? null : _remoteUsers.get(sessionId);
+        if (!_permissionsEnabled || user == null || newPassword == null || oldPassword == null) {
+            return false;
+        }
+        // the user of a session can be removed or replaced after the login
+        if (_users.get(user.getUserName()) != user) {
+            _remoteUsers.remove(sessionId);
+            return false;
+        }
+        if (!user.hasAtLeastPermission(PermissionsSystemAdmin.PERMISSION_EDIT_OWN_PASSWORD,
+                BooleanPermission.BooleanValue.TRUE)) {
+            log.warn("User {} does not have the permission to change its own password", user.getUserName());
+            return false;
+        }
+        if (newPassword.isBlank() && !_allowEmptyPasswords) {
+            return false;
+        }
+        if (!user.checkPassword(oldPassword)) {
+            log.warn("The old password of user {} is wrong", user.getUserName());
+            return false;
+        }
+        // the seed does not change, only the hash of the password
+        String previousPasswordHash = user.getPassword();
+        user.replacePassword(newPassword);
+        try {
+            storePermissionSettingsOrThrow();
+        } catch (IOException ex) {
+            user.setPasswordSHA256(previousPasswordHash);
+            throw new UncheckedIOException("The permission settings are not saved", ex);
+        } catch (RuntimeException ex) {
+            user.setPasswordSHA256(previousPasswordHash);
+            log.error("The permission settings are not saved. The password of user {} is not changed.",
+                    user.getUserName(), ex);
+            throw new IllegalStateException("The permission settings are not saved", ex);
+        }
+        // a session that knew the old password must not stay logged in
+        _remoteUsers.entrySet().removeIf(entry -> entry.getValue() == user && !entry.getKey().equals(sessionId));
+        log.info("User {} changed its own password", user.getUserName());
+        return true;
     }
 
     @edu.umd.cs.findbugs.annotations.SuppressFBWarnings( value="SLF4J_FORMAT_SHOULD_BE_CONST",

@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
+import jmri.jmrit.roster.DecoderMomentumUnits;
 import jmri.jmrit.roster.Roster;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.util.FileUtil;
@@ -84,6 +85,55 @@ public class SpeedUtilTest {
         // with no momentum CVs, getMomentumTime allows its minimum of 2 ms per step
         assertThat(su.getMomentumTime(0.0f, incr)).isEqualTo(2.0f, within(0.01f));
         assertThat(su.getMomentumTime(incr, 0.0f)).isEqualTo(2.0f, within(0.01f));
+    }
+
+    @Test
+    public void testMomentumTimePerStepInMakersUnits() {
+        float incr = 1.0f / 126;
+        // NMRA S-9.2.2 as before
+        assertThat(SpeedUtil.getMomentumTimePerStep(40, incr, DecoderMomentumUnits.NMRA_SECONDS_PER_UNIT))
+                .isEqualTo(SpeedUtil.getMomentumTimePerStep(40, incr));
+        // ESU: 40 x 0.25 s = 10 s from stop to full speed, over 126 steps
+        assertThat(SpeedUtil.getMomentumTimePerStep(40, incr, DecoderMomentumUnits.ESU_SECONDS_PER_UNIT))
+                .isEqualTo(79);
+    }
+
+    @Test
+    public void testMomentumByDecoderIsOptIn() throws IOException {
+        RosterEntry re = makeRosterEntry("esuMomentum",
+                "<CVvalue name=\"3\" value=\"40\"/>"
+                + "<CVvalue name=\"4\" value=\"40\"/>");
+        re.setDecoderFamily("ESU LokSound 5");
+        re.setDecoderModel("LokSound 5");
+        WarrantPreferences prefs = WarrantPreferences.getDefault();
+        assertThat(prefs.getMomentumByDecoder()).withFailMessage("off by default").isFalse();
+
+        // off: NMRA S-9.2.2 units, as before
+        SpeedUtil su = new SpeedUtil();
+        assertThat(su.setRosterId(re.getId())).withFailMessage("roster entry found").isTrue();
+        su.getMergeProfile();
+        float incr = su.getThrottleSpeedStepIncrement();
+        assertThat(su.getMomentumTime(incr, 0.0f))
+                .isEqualTo(SpeedUtil.getMomentumTimePerStep(40, incr), within(0.5f));
+
+        // on: ESU's units, about 3.6 times less
+        prefs.setMomentumByDecoder(true);
+        su = new SpeedUtil();
+        su.setRosterId(re.getId());
+        su.getMergeProfile();
+        assertThat(su.getMomentumTime(incr, 0.0f))
+                .isEqualTo(SpeedUtil.getMomentumTimePerStep(40, incr, DecoderMomentumUnits.ESU_SECONDS_PER_UNIT),
+                        within(0.5f));
+
+        // on, but another decoder: NMRA S-9.2.2 units
+        re.setDecoderFamily("Tsunami2 Diesel");
+        re.setDecoderModel("TSU-2200");
+        su = new SpeedUtil();
+        su.setRosterId(re.getId());
+        su.getMergeProfile();
+        assertThat(su.getMomentumTime(incr, 0.0f))
+                .isEqualTo(SpeedUtil.getMomentumTimePerStep(40, incr), within(0.5f));
+        prefs.setMomentumByDecoder(false);
     }
 
     private static org.assertj.core.data.Offset<Float> within(float offset) {

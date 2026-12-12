@@ -199,6 +199,17 @@ public class DefaultUser implements User {
             }
         }
 
+        replacePassword(newPassword);
+    }
+
+    /**
+     * Replace the password without a permission check.
+     * The caller must do the permission checks and must check the old
+     * password.
+     *
+     * @param newPassword the new password
+     */
+    void replacePassword(String newPassword) {
         try {
             this._passwordSHA256 = getPasswordSHA256(newPassword);
         } catch (NoSuchAlgorithmException e) {

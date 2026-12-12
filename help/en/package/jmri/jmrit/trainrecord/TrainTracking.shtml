@@ -111,6 +111,35 @@
       <p>Train tracking can't see a train lifted off the track or put back by hand. Tell it
       where the train is with <strong>Train here</strong> in the Block dialog.</p>
 
+      <h2 id="trainPositions">Train Positions</h2>
+
+      <p><span class="since">since 5.19.2</span><strong>Tools &gt; Train Tracking &gt; Train
+      Positions</strong> lists every train, where
+      it is recorded, and whether that is confirmed, with any Blocks occupied that no train
+      explains. Once it has been opened, the trains are kept at the end of the session and
+      restored in the next, where they were, to be confirmed here one at a time or with
+      <strong>Confirm All</strong>. To open it every time JMRI starts, add <strong>Open Train
+      Positions</strong> in <strong>Preferences &gt; Start Up</strong>. It is advice only:
+      Active Trains start as usual.</p>
+
+      <p>The trains are kept in <code>trainrecords.xml</code>, in the <code>traintracking</code>
+      folder of the profile's user files (<strong>Help &gt; File Locations</strong> shows
+      where), where train tracking keeps its data apart from the rest. They are not in the panel
+      file, so nothing needs storing to keep them.</p>
+
+      <p><strong>Trains are kept only in a session in which Train Positions has been
+      opened</strong>, by hand or by its Start Up action. Then the file is read when it opens,
+      and written when JMRI stops: what was entered or learned for each train, and where it was.
+      In a session in which Train Positions isn't opened, the file is neither read nor written:
+      trains are not restored, and trains made or changed in that session are not kept when JMRI
+      stops. The file is left as the last session that opened Train Positions wrote it. To have
+      trains kept every session, add <strong>Open Train Positions</strong> in
+      <strong>Preferences &gt; Start Up</strong>.</p>
+
+      <p>A train is put back once all of its Blocks are there, whichever order the panel file
+      and the Start Up action run in. To move a layout to another computer, copy the user files,
+      as for Operations and the roster.</p>
+
       <h2 id="blockDialog">The Block dialog</h2>
 
       <p>On a Layout Editor panel in operating mode, right-click a Block's track and choose
@@ -120,6 +149,17 @@
       says how each train came to be there, and why train tracking is less than sure of it if
       it is, and <strong>History</strong> lists the last 20
       things that happened in the Block.</p>
+
+      <h2 id="logixng">LogixNG</h2>
+
+      <p><span class="since">since 5.19.2</span>LogixNG has a <strong>Train tracking</strong>
+      expression, true when a Block holds a
+      train, holds the train named, holds a train that needs checking, is occupied by no train
+      train tracking knows, or has a detector not trusted; and a <strong>Train tracking</strong>
+      action, which says the train named is in a Block, confirms the trains in it, says no train
+      is in it, or stops or starts trusting its detector. See the <a href=
+      "../../../../html/tools/logixng/reference/chapter6.shtml#item_train_tracking">expression</a>
+      and the <a href="../../../../html/tools/logixng/reference/chapter5.shtml#item_train_tracking">action</a>.</p>
 
       <h2 id="measurements">Measurements</h2>
 
@@ -164,8 +204,36 @@
       <p>Only detectors are measured from. A Block whose occupancy sensor is an internal
       sensor, set by a script, Logix or LogixNG rather than by hardware on the layout, is
       followed but not measured. With simulated trains, where there is no layout hardware, the
-      window says that what it lists was measured from simulated trains. Nothing uses the
-      measurements yet.</p>
+      window says that what it lists was measured from simulated trains. Train tracking's
+      advice (below) uses the measurements.</p>
+
+      <h2 id="advice">Advice</h2>
+
+      <p><span class="since">since 5.19.2</span><strong>Tools &gt; Train Tracking &gt;
+      Advice</strong> lists advice on the layout's set-up,
+      from patterns seen at least three times as trains ran this session: a detector that stops
+      seeing trains that are there; a Block crossed much faster or slower than the trains' speed
+      profiles say (its length may be wrong); a Block occupied when no train could have entered
+      it (its sensor may be wired to another Block, or swapped with a neighbour's); trains that
+      can't be told apart entering a Block; trains often reaching a Block through two or more
+      Blocks without detection; and a train whose measured length differs from one measurement
+      to the next. <strong>Show Me</strong> opens the Block dialog; <strong>Dismiss</strong>
+      removes the advice until the pattern is seen three more times. It is only advice: nothing
+      changes on the layout. To turn it off, use <strong>Preferences &gt; Messages &gt; Train
+      Tracking Advice</strong>.</p>
+
+      <h2 id="diagnostics">Diagnostics</h2>
+
+      <p><span class="since">since 5.19.2</span><strong>Tools &gt; Train Tracking &gt;
+      Diagnostics</strong> shows a trace of every change
+      train tracking makes, with its reason, as it makes it. <strong>Record...</strong> writes every
+      Block sensor change and speed command to a file until <strong>Stop Recording</strong> is
+      pressed. <strong>Replay...</strong> plays a recording back, at the speed it was recorded,
+      onto internal sensors only, so nothing on a layout changes: use it with a copy of the panel
+      file whose Block sensors are internal, as the layout simulator does, to see again what
+      train tracking made of a session. <strong>Save Diagnostics...</strong> writes everything
+      train tracking knows (each train, its trail, speed commands and history, the warnings,
+      measurements and advice) to a text file, to attach to a question or a report.</p>
 
       <h2 id="blockTable">The Block Table</h2>
 

@@ -141,9 +141,14 @@ public class WarningDialogTest {
             return t;
         });
         JUnitUtil.waitFor(() -> !warnings.getWarnings().isEmpty(), "warning: " + r.getConfidence());
-        JUnitUtil.waitFor(() -> JmriJFrame.getFrame(Bundle.getMessage("WarningDialogTitle")) != null,
-                "the stalled train's window opened by itself");
-        WarningDialog d = (WarningDialog) JmriJFrame.getFrame(Bundle.getMessage("WarningDialogTitle"));
+        // A JmriJFrame joins the frame list in its constructor, before WarningDialog's own constructor has set its
+        // warning, so wait until the window is shown (after construction) and read it on the GUI thread, which opened it
+        JUnitUtil.waitFor(() -> {
+            JmriJFrame f = JmriJFrame.getFrame(Bundle.getMessage("WarningDialogTitle"));
+            return f != null && f.isVisible();
+        }, "the stalled train's window opened by itself");
+        WarningDialog d = ThreadingUtil.runOnGUIwithReturn(
+                () -> (WarningDialog) JmriJFrame.getFrame(Bundle.getMessage("WarningDialogTitle")));
         assertEquals(Warning.Kind.STALLED, d.getWarning().getKind());
         assertSame(d, ThreadingUtil.runOnGUIwithReturn(() -> WarningDialog.open(d.getWarning())), "the same window");
 

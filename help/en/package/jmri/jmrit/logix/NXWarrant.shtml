@@ -250,6 +250,15 @@
       acceleration and deceleration adjustments, are not used: a warrant can't tell whether the
       address it drives is a consist address, or what adjustment the decoders in a consist apply.
       Leave CV23 and CV24 at 0, or a warrant's speed changes won't match the decoder's.</p>
+
+      <p id="momentumByDecoder">CV3 and CV4 are read as NMRA S-9.2.2 defines them: each unit is
+      0.896 seconds from stop to full speed. Some decoders use other units: ESU's LokPilot V4.0,
+      LokSound V4.0, LokSound Select, LokPilot 5 and LokSound 5 take 0.25 seconds per unit, so a
+      warrant expects about 3.6 times as much momentum as they have. Check <strong>Read momentum
+      CVs in the decoder maker's units</strong> in the Warrants preferences to read them as the
+      maker defines them. This is used only when a warrant drives its roster entry's own address,
+      as the locomotives in a consist may have different decoders. Unchecked, the default, every
+      decoder is read as NMRA S-9.2.2 says. <span class="since">since 5.19.2</span></p>
       <a href="images/WarrantsPrefs.png"><img src="images/WarrantsPrefs.png" class="floatRight"
       width="629" height="428" alt="Warrants Preferences pane in in JMRI 4.10"></a>
       <h2 id="prefs">Warrant Preferences</h2>

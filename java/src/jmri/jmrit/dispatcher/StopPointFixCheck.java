@@ -27,6 +27,14 @@ import org.openide.util.lookup.ServiceProvider;
  * be. A stop point with a stopping sensor for its direction is not checked:
  * the sensor is where the train stops.
  * <p>
+ * It also reports a stop point a train may stop either side of a boundary
+ * into a Block with a detector: one on the boundary, or one short of the
+ * next such Block in the Section by no more than the stop can be out
+ * ({@link #SPEED_SPREAD} of the distance reckoned). Such a train may run into
+ * that Block, so the Block shows occupied, or not, from one stop to the
+ * next. Positions here are those Dispatcher works with: the head of a train
+ * is where a detector first sees it, at the start of the Block.
+ * <p>
  * How far is too far is a scale distance, {@value #NEAR_ENOUGH_SCALE_MM}
  * scale millimetres, worked out for the layout's scale (Warrants' layout
  * scale, as Dispatcher's set-up check keeps it): 100 mm in HO, about 200 mm
@@ -60,6 +68,12 @@ public class StopPointFixCheck implements SetUpCheck {
 
     /** The part of the distance reckoned a stop may be out by: 2%. */
     static final float SPEED_SPREAD = 0.02f;
+
+    /**
+     * How close, in millimetres, a stop point past a boundary is to it to be
+     * on it: half a millimetre, closer than any train can be stopped to.
+     */
+    static final float ON_BOUNDARY_MM = 0.5f;
 
     /** {@inheritDoc} */
     @Override
@@ -95,9 +109,20 @@ public class StopPointFixCheck implements SetUpCheck {
         float into = 0; // how far the start of each Block is from where trains enter the Section
         Block seenAt = null;
         float seenMm = 0;
+        Block ahead = null; // the first Block with a detector that starts past the stop point
+        float aheadMm = 0;
         for (Block b : blocks) {
             if (into > stopMm) {
-                break;
+                if (b.getSensor() != null && !b.getIsGhost()) {
+                    ahead = b;
+                    aheadMm = into;
+                    break;
+                }
+                if (!(b.getLengthMm() > 0)) {
+                    break; // where the Blocks beyond start can't be told
+                }
+                into += b.getLengthMm();
+                continue;
             }
             if (!(b.getLengthMm() > 0)) {
                 return; // nothing can be placed by distance: the Section's own validation says so
@@ -120,6 +145,14 @@ public class StopPointFixCheck implements SetUpCheck {
             found.add(new Finding(Kind.STOP_POINT_FAR_FROM_FIX, s, List.<NamedBean>of(seenAt),
                     Bundle.getMessage("CheckStopPointFarFromFix", s.getDisplayName(), dir, mm(distance),
                             seenAt.getDisplayName(), mm(distance * SPEED_SPREAD), mm(nearEnough))));
+        }
+        if (distance < ON_BOUNDARY_MM) {
+            found.add(new Finding(Kind.STOP_POINT_SHORT_OF_BLOCK, s, List.<NamedBean>of(seenAt),
+                    Bundle.getMessage("CheckStopPointOnBoundary", s.getDisplayName(), dir, seenAt.getDisplayName())));
+        } else if (ahead != null && aheadMm - stopMm <= distance * SPEED_SPREAD) {
+            found.add(new Finding(Kind.STOP_POINT_SHORT_OF_BLOCK, s, List.<NamedBean>of(ahead),
+                    Bundle.getMessage("CheckStopPointShortOfBlock", s.getDisplayName(), dir, mm(aheadMm - stopMm),
+                            ahead.getDisplayName(), mm(distance * SPEED_SPREAD))));
         }
     }
 

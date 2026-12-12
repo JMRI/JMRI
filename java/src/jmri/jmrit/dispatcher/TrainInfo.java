@@ -397,6 +397,77 @@ public class TrainInfo {
         return useSpeedProfile;
     }
 
+    /**
+     * @param b true to stop by distance with the decoder's own momentum, where
+     *          the train's speed profile has a measured braking
+     */
+    public void setMomentumBraking(boolean b) {
+        momentumBraking = b;
+    }
+
+    /**
+     * @return true to stop by distance with the decoder's own momentum
+     */
+    public boolean getMomentumBraking() {
+        return momentumBraking;
+    }
+
+    private boolean momentumBraking = false;
+
+    /**
+     * @param b true to reckon how far the head is into its Block, so that a
+     *          train stopped part way along a Block starts from there when it
+     *          next stops by distance
+     */
+    public void setReckonInBlock(boolean b) {
+        reckonInBlock = b;
+    }
+
+    /**
+     * @return true to reckon how far the head is into its Block
+     */
+    public boolean getReckonInBlock() {
+        return reckonInBlock;
+    }
+
+    private boolean reckonInBlock = false;
+
+    /**
+     * @param b true to allow for the start delay kept in the train's speed
+     *          profile: after a start from rest, hold the train's first speed
+     *          step, and its reckoning, until the delay has passed
+     */
+    public void setAllowStartDelay(boolean b) {
+        allowStartDelay = b;
+    }
+
+    /**
+     * @return true to allow for the speed profile's start delay
+     */
+    public boolean getAllowStartDelay() {
+        return allowStartDelay;
+    }
+
+    private boolean allowStartDelay = false;
+
+    /**
+     * @param s function numbers to turn off when the train is set running,
+     *          such as "9, 10"; empty for none
+     */
+    public void setFunctionsOffAtStart(String s) {
+        functionsOffAtStart = s == null ? "" : s.trim();
+    }
+
+    /**
+     * @return function numbers to turn off when the train is set running;
+     *         empty for none
+     */
+    public String getFunctionsOffAtStart() {
+        return functionsOffAtStart;
+    }
+
+    private String functionsOffAtStart = "";
+
     public void setStopBySpeedProfile(boolean b) {
         stopBySpeedProfile = b;
     }

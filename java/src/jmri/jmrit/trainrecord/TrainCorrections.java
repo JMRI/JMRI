@@ -45,6 +45,20 @@ public final class TrainCorrections {
     }
 
     /**
+     * The train is where it is recorded: as sure as if just seen, with the
+     * operator as the reason.
+     *
+     * @param record the train's record, placed
+     * @since 5.19.2
+     */
+    @InvokeOnLayoutThread
+    public static void confirm(@Nonnull TrainRecord record) {
+        if (record.isPlaced()) {
+            record.place(record.getBlocks(), record.isFrontKnown(), Reason.Rule.PLACED_BY_OPERATOR);
+        }
+    }
+
+    /**
      * No train is in this Block: every train recorded there is taken out of
      * it, and one that was only there is taken off the layout.
      *
