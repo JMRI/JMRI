@@ -381,7 +381,7 @@ final class TrainState {
                     && ((LayoutEntry) s.passage.entry).isDeck()) {
                 // on a turntable or traverser deck: wholly on it, it goes where the deck goes; partly
                 // on it, the deck moving derails it
-                Passage now = ((LayoutEntry) s.passage.entry).aboard().follow();
+                Passage now = ((LayoutEntry) s.passage.entry).aboard(s.passage).follow();
                 boolean wholly = r >= s.start && position <= s.end;
                 if (now.route.sameAs(s.passage.route)) {
                     if (wholly) {

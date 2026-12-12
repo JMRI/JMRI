@@ -342,7 +342,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
                 return;
             }
         }
-        TrackSnapshot fresh = TrackSnapshot.take(new ArrayList<>(outputs), new ArrayList<>(reporterOutputs));
+        TrackSnapshot fresh = TrackSnapshot.take(new ArrayList<>(outputs), new ArrayList<>(reporterOutputs), models.bridgeEnds());
         TrackSnapshot old;
         synchronized (this) {
             if (trains.isEmpty()) {
@@ -363,10 +363,10 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
      * @param placing the placement, run under this layout's lock
      */
     private void withFreshSnapshot(Runnable placing) {
-        TrackSnapshot fresh = TrackSnapshot.take(new ArrayList<>(outputs), new ArrayList<>(reporterOutputs));
+        TrackSnapshot fresh = TrackSnapshot.take(new ArrayList<>(outputs), new ArrayList<>(reporterOutputs), models.bridgeEnds());
         if (givePointsPositions(fresh)) {
             fresh.dispose();
-            fresh = TrackSnapshot.take(new ArrayList<>(outputs), new ArrayList<>(reporterOutputs));
+            fresh = TrackSnapshot.take(new ArrayList<>(outputs), new ArrayList<>(reporterOutputs), models.bridgeEnds());
         }
         TrackSnapshot old;
         synchronized (this) {

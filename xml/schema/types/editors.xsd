@@ -2253,6 +2253,15 @@
       <xs:attribute name="xcen" type="xs:float" use="required"></xs:attribute>
       <xs:attribute name="ycen" type="xs:float" use="required"></xs:attribute>
       <xs:attribute name="turnoutControlled" type="yesNoType"></xs:attribute>
+      <xs:attribute name="bridgeTurn" use="optional" default="LONG_END_TO_RAY">
+        <xs:annotation><xs:documentation>Added 5.19.3: which end of the bridge goes to the selected ray</xs:documentation></xs:annotation>
+        <xs:simpleType>
+          <xs:restriction base="xs:token">
+            <xs:enumeration value="LONG_END_TO_RAY"/>
+            <xs:enumeration value="SHORTER_WAY"/>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:attribute>
       <xs:attribute name="dispatcherManaged" type="yesNoType" use="optional"></xs:attribute>
       <xs:attribute name="exitmast" type="xs:string" use="optional"></xs:attribute>
       <xs:attribute name="buffermast" type="xs:string" use="optional"></xs:attribute>
