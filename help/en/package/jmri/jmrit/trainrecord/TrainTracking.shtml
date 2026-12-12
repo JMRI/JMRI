@@ -241,7 +241,7 @@
       <p>When a replay ends, everything is left as it ended, so you can see where the trains
       finished and what train tracking made of it. <strong>Return to Start</strong> stops the
       replay, if it is still running, and puts back the state the recording started with,
-      with its trains where they started, ready to replay again. A recording made before 5.19.2
+      with its trains where they started, ready to replay again. A recording made before 5.19.3
       has no starting state, so there is nothing to return to.</p>
 
       <h2 id="blockTable">The Block Table</h2>

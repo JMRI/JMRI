@@ -643,7 +643,7 @@ public final class TrainTrackingRecording {
      *                       (one made before version 2), or sets sensors,
      *                       turnouts or reporters that don't exist or may not
      *                       be set
-     * @since 5.19.2
+     * @since 5.19.3
      */
     @InvokeOnAnyThread
     public static void returnToStart(@Nonnull File file) throws IOException, JmriException {

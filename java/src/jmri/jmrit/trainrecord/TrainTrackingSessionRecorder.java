@@ -37,7 +37,7 @@ import org.openide.util.lookup.ServiceProvider;
  * Diagnostics (see {@link TrainTrackingRecording}).
  *
  * @author Keith Bruce Copyright (C) 2026
- * @since 5.19.2
+ * @since 5.19.3
  */
 @ServiceProvider(service = PreferencesManager.class)
 public class TrainTrackingSessionRecorder extends AbstractPreferencesManager {

@@ -75,7 +75,7 @@ public class TrainTrackingPreferences extends AbstractPreferencesManager {
     /**
      * The name of the property and preference for recording each session.
      *
-     * @since 5.19.2
+     * @since 5.19.3
      */
     public static final String RECORD_SESSIONS = "recordSessions"; // NOI18N
 
@@ -155,7 +155,7 @@ public class TrainTrackingPreferences extends AbstractPreferencesManager {
     /**
      * @return true if what train tracking is told is recorded in every
      *         session
-     * @since 5.19.2
+     * @since 5.19.3
      */
     public boolean isRecordSessions() {
         return recordSessions;
@@ -164,7 +164,7 @@ public class TrainTrackingPreferences extends AbstractPreferencesManager {
     /**
      * @param record true to record what train tracking is told in every
      *               session, from now on
-     * @since 5.19.2
+     * @since 5.19.3
      */
     public void setRecordSessions(boolean record) {
         boolean old = recordSessions;
