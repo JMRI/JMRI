@@ -449,10 +449,11 @@ public class GhostBlockScenarioTest {
     @Test
     public void testTrainTurnsBackThroughTheGhost() throws IOException, NamedBean.BadNameException {
         s.block("West").setIsGhost(true);
-        Section approach = s.section("Line3-4", null, "Line3", "Line4");
+        Section approach = s.section("Line3", "Line2", "Line3");
+        Section line4 = s.section("Line4", "Line3", "Line4");
         Section west = s.section("West", "Line4", "West");
         Section main = s.section("Main", "West", "Main");
-        Transit t = s.transit("Into Main and back", approach, west, main);
+        Transit t = s.transit("Into Main and back", approach, line4, west, main);
         VirtualTrain train = s.place("Short", SimulationTestLayouts.Loco.DIESEL, 150, "Line3", "Line2", 850);
         TrainInfo info = s.trainInfo(t, SimulationTestLayouts.Loco.DIESEL, 150, "Line3", "Main");
         info.setReverseAtEnd(true);
@@ -465,6 +466,11 @@ public class GhostBlockScenarioTest {
         s.waitFor(() -> at.isTransitReversed(), "reversed at the end of its Transit");
         s.waitFor(() -> SimulationTestUtil.truth(train).getBlocks().contains(s.block("Line4")),
                 "back through the ghost into Line4");
+        s.waitFor(() -> at.getAutoActiveTrain().getCurrentAllocatedSection() != null
+                && at.getAutoActiveTrain().getCurrentAllocatedSection().getSection() == line4,
+                "Dispatcher follows the train into Line4's Section");
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Line3"),
+                "on to the start of its Transit");
         s.waitForStop(at, train);
         assertTrue(indexOf(s.events(), "Main unoccupied") >= 0, "it left Main: " + s.events());
         assertTrue(at.getStatus() != ActiveTrain.STOPPED, "not stopped by Dispatcher as lost: " + s.events());

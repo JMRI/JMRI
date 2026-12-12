@@ -1050,6 +1050,7 @@ public class AutoActiveTrain implements ThrottleListener {
             return;
         }
         if (as.getSection().getOccupancy() == Section.OCCUPIED) {
+            enteredUnseen(as);
             // Section changed to OCCUPIED - process if expected next Section
             if (as.getSection() == _nextSection) {
                 setNewCurrentSection(as);
@@ -1580,6 +1581,32 @@ public class AutoActiveTrain implements ThrottleListener {
         // the direction it is allocated in: the Section may have been released since the Block changed
         ix = (as.getDirection() == Section.REVERSE) ? ix - 1 : ix + 1;
         return (ix >= 0 && ix < blocks.size()) ? blocks.get(ix) : null;
+    }
+
+    /**
+     * A train coming back through a Section it still holds, after reversing,
+     * finds that Section occupied already, by its own tail or by a ghost
+     * Block held for it, so its going occupied is never seen. When the
+     * Section after it goes occupied, the train has gone through it: make it
+     * the current Section first, so the train's current Section keeps up.
+     *
+     * @param as the allocated Section that has gone occupied
+     */
+    private void enteredUnseen(AllocatedSection as) {
+        if (_nextSection == null || as.getSection() == _nextSection) {
+            return;
+        }
+        for (AllocatedSection skipped : _activeTrain.getAllocatedSectionList()) {
+            if (skipped.getSection() == _nextSection) {
+                if (skipped.getSection().getOccupancy() == Section.OCCUPIED
+                        && skipped.getNextSection() == as.getSection()) {
+                    log.debug("{}: Section {} was occupied already as the train came into it",
+                            _activeTrain.getTrainName(), skipped.getSection().getDisplayName(USERSYS));
+                    setNewCurrentSection(skipped);
+                }
+                return;
+            }
+        }
     }
 
     private void setNewCurrentSection(AllocatedSection as) {
