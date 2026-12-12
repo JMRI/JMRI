@@ -12,7 +12,9 @@ import java.awt.geom.PathIterator;
 import java.awt.geom.Point2D;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -27,6 +29,7 @@ import jmri.InstanceManager;
 import jmri.TrainRecord;
 import jmri.TrainRecordManager;
 import jmri.UserPreferencesManager;
+import jmri.util.MathUtil;
 import jmri.util.ThreadingUtil;
 
 /**
@@ -35,6 +38,8 @@ import jmri.util.ThreadingUtil;
  * is sure of it and dashed, and fainter, where it is not, with an arrowhead
  * at its front and its name. When JMRI doesn't know which end is the front,
  * or which way the train faces, a "?" is shown instead of the arrowhead.
+ * Hidden track is not drawn on, as Layout Editor itself doesn't draw it
+ * outside edit mode; it still counts in working out which Blocks meet.
  * <p>
  * Off unless chosen; kept for each panel in the user's preferences.
  * <p>
@@ -61,6 +66,14 @@ class TrainFootprints {
     private TrainRecordManager listeningTo = null;
     private final Set<TrainRecord> recordsListenedTo = new HashSet<>();
     private boolean redrawPending = false;
+    /**
+     * The choices of how often to redraw the panel while a train drawn is
+     * moving within its Block, in milliseconds: 0, the default, redraws only
+     * when a train changes Block, as before.
+     */
+    static final int[] MOVING_REDRAW_CHOICES = {0, 500, 1000, 2000};
+    private javax.swing.Timer movingRedraw = null;
+    private boolean moving = false;
 
     TrainFootprints(@Nonnull LayoutEditor editor) {
         this.editor = editor;
@@ -92,6 +105,59 @@ class TrainFootprints {
      */
     void dispose() {
         listen(null);
+        keepRedrawing(false);
+    }
+
+    private String getMovingRedrawRef() {
+        return "RedrawMovingTrains__" + editor.getWindowFrameRef();
+    }
+
+    /**
+     * @param ms how often to redraw the panel while a train drawn is moving
+     *           within its Block, in milliseconds; 0 to redraw only when a
+     *           train changes Block
+     */
+    void setMovingRedrawMs(int ms) {
+        InstanceManager.getOptionalDefault(UserPreferencesManager.class)
+                .ifPresent(p -> p.setProperty(TrainFootprints.class.getName(), getMovingRedrawRef(),
+                        Integer.toString(Math.max(0, ms))));
+        if (movingRedraw != null) {
+            movingRedraw.stop();
+            movingRedraw = null;
+        }
+        editor.redrawPanel();
+    }
+
+    /**
+     * @return how often the panel is redrawn while a train drawn is moving
+     *         within its Block, in milliseconds; 0, the default, if only when
+     *         a train changes Block
+     */
+    int getMovingRedrawMs() {
+        Object value = InstanceManager.getOptionalDefault(UserPreferencesManager.class)
+                .map(p -> p.getProperty(TrainFootprints.class.getName(), getMovingRedrawRef())).orElse(null);
+        if (value == null) {
+            return 0;
+        }
+        try {
+            return Math.max(0, Integer.parseInt(value.toString().trim()));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    private void keepRedrawing(boolean trainMoving) {
+        int ms = trainMoving ? getMovingRedrawMs() : 0;
+        boolean on = ms > 0;
+        if (on && movingRedraw == null) {
+            movingRedraw = new javax.swing.Timer(ms, e -> editor.redrawPanel());
+            movingRedraw.setRepeats(false); // each redraw starts the next only while a train still moves
+            movingRedraw.start();
+        } else if (on && !movingRedraw.isRunning()) {
+            movingRedraw.restart();
+        } else if (!on && movingRedraw != null) {
+            movingRedraw.stop();
+        }
     }
 
     private void listen(@CheckForNull TrainRecordManager manager) {
@@ -137,6 +203,15 @@ class TrainFootprints {
      * @param g2 where to draw
      */
     void paint(@Nonnull Graphics2D g2) {
+        moving = false;
+        try {
+            paintTrains(g2);
+        } finally {
+            keepRedrawing(moving);
+        }
+    }
+
+    private void paintTrains(Graphics2D g2) {
         if (!isShown()) {
             listen(null);
             return;
@@ -168,31 +243,42 @@ class TrainFootprints {
 
     private void paint(Graphics2D g2, TrainRecord r, Color colour, Track track) {
         List<Block> blocks = r.getBlocks();
-        Set<Block> footprint = new HashSet<>(blocks);
+        Block behind = behind(r, blocks);
+        Set<Leg> route = track.route(blocks, behind);
         TrainRecord.Confidence confidence = r.getConfidence();
         boolean sure = confidence == TrainRecord.Confidence.CONFIRMED;
         float width = lineWidth();
+        Front front = r.isFrontKnown() ? track.front(blocks, behind) : null;
 
-        // the track it is in
+        // the train, its length back from its front along the way it is set; or, where that can't be worked out,
+        // the way set through its Blocks
         int alpha = sure ? 190 : confidence == TrainRecord.Confidence.LOST ? 70 : 130;
         g2.setColor(new Color(colour.getRed(), colour.getGreen(), colour.getBlue(), alpha));
         g2.setStroke(sure
                 ? new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND)
                 : new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10f,
                         new float[]{width * 1.5f, width}, 0f));
-        boolean drawn = false;
-        for (Leg leg : track.legs) {
-            if (footprint.contains(leg.block)) {
-                g2.draw(leg.shape);
-                drawn = true;
+        Body body = front == null ? null : track.body(front, route, blocks, r.getPlacingLength(), frontBackMm(r, blocks));
+        Point2D nameAt;
+        if (body != null) {
+            g2.draw(body.path);
+            front = body.front;
+            nameAt = body.middle;
+        } else {
+            boolean drawn = false;
+            for (Leg leg : track.legs) {
+                if (!leg.hidden && route.contains(leg)) {
+                    g2.draw(leg.shape);
+                    drawn = true;
+                }
             }
-        }
-        if (!drawn) {
-            return; // not on this panel
+            if (!drawn) {
+                return; // not on this panel
+            }
+            nameAt = track.middle(blocks.get(0), route);
         }
 
-        // its front, and the way it faces
-        Front front = r.isFrontKnown() ? track.front(blocks, behind(r, blocks)) : null;
+        // its front, and the way it faces, and its name
         String name = r.getName();
         if (!sure && confidence != null) {
             name = Bundle.getMessage("TrainFootprintUnsure", name,
@@ -205,13 +291,38 @@ class TrainFootprints {
         } else {
             name = Bundle.getMessage("TrainFootprintDirectionUnknown", name);
         }
-        // its name above the middle of its front Block's track
-        Point2D at = track.middle(blocks.get(0));
-        if (at == null) {
+        if (nameAt == null) {
             return;
         }
         int textWidth = g2.getFontMetrics().stringWidth(name);
-        g2.drawString(name, (float) (at.getX() - textWidth / 2.0), (float) (at.getY() - width));
+        g2.drawString(name, (float) (nameAt.getX() - textWidth / 2.0), (float) (nameAt.getY() - width));
+    }
+
+    /**
+     * How far short of the far end of the way set through its front Block a
+     * train's front is, from train tracking's estimate of how far it has gone
+     * into that Block: the middle of the estimate.
+     *
+     * @return the distance in millimetres, or 0 if there is no estimate
+     */
+    private double frontBackMm(TrainRecord r, List<Block> blocks) {
+        jmri.BasicRosterEntry lead = r.getFirstRosterEntry();
+        jmri.jmrit.trainrecord.TrainPositionEstimator.Momentum momentum =
+                lead instanceof jmri.jmrit.roster.RosterEntry
+                        ? jmri.jmrit.trainrecord.TrainPositionEstimator.Momentum.fromRoster(
+                                (jmri.jmrit.roster.RosterEntry) lead)
+                        : jmri.jmrit.trainrecord.TrainPositionEstimator.Momentum.NONE;
+        jmri.jmrit.trainrecord.TrainPositionEstimate e =
+                jmri.jmrit.trainrecord.TrainPositionEstimator.estimate(r, momentum, System.nanoTime());
+        Block first = blocks.get(0);
+        if (e == null || e.getBlock() != first || e.getEnd() != TrainRecord.End.FRONT || first.getLengthMm() <= 0) {
+            return 0;
+        }
+        if (e.getMaxSpeed() > 0 && !e.isLimitedByBlock()) {
+            moving = true;
+        }
+        double gone = (e.getMinMm() + e.getMaxMm()) / 2;
+        return Math.max(0, first.getLengthMm() - gone);
     }
 
     private float lineWidth() {
@@ -254,7 +365,9 @@ class TrainFootprints {
     }
 
     /**
-     * A piece of drawn track in one Block.
+     * A piece of track in one Block. A hidden piece is not drawn on, but
+     * still joins the Blocks at its ends. A leg of a turnout that is set the
+     * other way is drawn, but a train's front is not put on it.
      */
     static final class Leg {
 
@@ -262,12 +375,55 @@ class TrainFootprints {
         final Block block;
         final Point2D end1;
         final Point2D end2;
+        final boolean hidden;
+        final boolean set;
 
-        Leg(Shape shape, Block block, Point2D end1, Point2D end2) {
+        Leg(Shape shape, Block block, Point2D end1, Point2D end2, boolean hidden, boolean set) {
             this.shape = shape;
             this.block = block;
             this.end1 = end1;
             this.end2 = end2;
+            this.hidden = hidden;
+            this.set = set;
+        }
+
+        /** True if a train's front may be put on this leg. */
+        boolean frontMayBeHere() {
+            return !hidden && set;
+        }
+    }
+
+    /**
+     * A train drawn to its length: the line along the track it takes up,
+     * where its front is, and the middle, for its name.
+     */
+    static final class Body {
+
+        final Path2D path;
+        final Front front;
+        final Point2D middle;
+
+        Body(Path2D path, Front front, Point2D middle) {
+            this.path = path;
+            this.front = front;
+            this.middle = middle;
+        }
+    }
+
+    /**
+     * A point on the way a train is on, with the Block of the leg that
+     * reaches it, and whether that leg is hidden.
+     */
+    static final class Step {
+
+        final Point2D at;
+        final Block block;
+        final boolean hidden;
+
+        Step(Point2D at, @CheckForNull Block block, boolean hidden) {
+            this.at = at;
+            this.block = block;
+            this.hidden = hidden;
         }
     }
 
@@ -303,36 +459,97 @@ class TrainFootprints {
                     TrackSegmentView ts = (TrackSegmentView) v;
                     add(ts.getCentreLine(), ts.getLayoutBlock(),
                             editor.getCoords(ts.getConnect1(), ts.getType1()),
-                            editor.getCoords(ts.getConnect2(), ts.getType2()));
+                            editor.getCoords(ts.getConnect2(), ts.getType2()), ts.isHidden(), true);
+                } else if (v instanceof LayoutTurnoutView && ((LayoutTurnoutView) v).isTurnoutTypeXover()) {
+                    crossover((LayoutTurnoutView) v);
                 } else if (v instanceof LayoutTurnoutView) {
                     LayoutTurnoutView t = (LayoutTurnoutView) v;
                     Point2D c = t.getCoordsCenter();
-                    leg(c, t.getCoordsA(), t.getLayoutBlock());
-                    leg(c, t.getCoordsB(), t.getLayoutBlockB());
-                    leg(c, t.getCoordsC(), t.getLayoutBlockC());
+                    // of a plain turnout set one way or the other, only the leg it is set for leads on from A
+                    int state = t.getState();
+                    boolean known = t.isTurnoutTypeTurnout()
+                            && (state == jmri.Turnout.CLOSED || state == jmri.Turnout.THROWN);
+                    boolean continuing = state == t.getContinuingSense();
+                    leg(c, t.getCoordsA(), t.getLayoutBlock(), t.isHidden(), true);
+                    leg(c, t.getCoordsB(), t.getLayoutBlockB(), t.isHidden(), !known || continuing);
+                    leg(c, t.getCoordsC(), t.getLayoutBlockC(), t.isHidden(), !known || !continuing);
                     if (t.hasEnteringDoubleTrack() || t.isTurnoutTypeSlip()) {
-                        leg(c, t.getCoordsD(), t.getLayoutBlockD());
+                        leg(c, t.getCoordsD(), t.getLayoutBlockD(), t.isHidden(), true);
                     }
                 } else if (v instanceof LevelXingView) {
                     LevelXingView x = (LevelXingView) v;
                     add(new Line2D.Double(x.getCoordsA(), x.getCoordsC()), x.getLayoutBlockAC(),
-                            x.getCoordsA(), x.getCoordsC());
+                            x.getCoordsA(), x.getCoordsC(), x.isHidden(), true);
                     add(new Line2D.Double(x.getCoordsB(), x.getCoordsD()), x.getLayoutBlockBD(),
-                            x.getCoordsB(), x.getCoordsD());
+                            x.getCoordsB(), x.getCoordsD(), x.isHidden(), true);
                 }
             }
         }
 
-        private void leg(Point2D from, Point2D to, LayoutBlock lb) {
-            add(new Line2D.Double(from, to), lb, from, to);
+        /**
+         * A crossover's track, as Layout Editor draws it: closed, straight
+         * along each running line (A to B, C to D); thrown, across from one
+         * line to the other through the centre (A to C on a right-hand or
+         * double crossover, B to D on a left-hand or double one). Each piece
+         * is in the Block of the end it leads from, and is set where the
+         * crossover's known state takes that way; with its state not known,
+         * every way is.
+         */
+        private void crossover(LayoutTurnoutView t) {
+            int state = t.getState();
+            boolean known = state == jmri.Turnout.CLOSED || state == jmri.Turnout.THROWN;
+            boolean closed = !known || state == t.getContinuingSense();
+            boolean thrown = !known || state != t.getContinuingSense();
+            boolean hidden = t.isHidden();
+            Point2D pA = t.getCoordsA();
+            Point2D pB = t.getCoordsB();
+            Point2D pC = t.getCoordsC();
+            Point2D pD = t.getCoordsD();
+            Point2D pM = t.getCoordsCenter();
+            Point2D pABM = MathUtil.midPoint(pA, pB);
+            Point2D pCDM = MathUtil.midPoint(pC, pD);
+            LayoutTurnout.TurnoutType type = t.getTurnoutType();
+            if (type == LayoutTurnout.TurnoutType.DOUBLE_XOVER) {
+                // each end runs a little way in before the line it is on and the way across part
+                Point2D pAM = MathUtil.lerp(pA, pABM, 5.0 / 8.0);
+                Point2D pBM = MathUtil.lerp(pB, pABM, 5.0 / 8.0);
+                Point2D pCM = MathUtil.lerp(pC, pCDM, 5.0 / 8.0);
+                Point2D pDM = MathUtil.lerp(pD, pCDM, 5.0 / 8.0);
+                leg(pA, pAM, t.getLayoutBlock(), hidden, true);
+                leg(pAM, pABM, t.getLayoutBlock(), hidden, closed);
+                leg(pB, pBM, t.getLayoutBlockB(), hidden, true);
+                leg(pBM, pABM, t.getLayoutBlockB(), hidden, closed);
+                leg(pC, pCM, t.getLayoutBlockC(), hidden, true);
+                leg(pCM, pCDM, t.getLayoutBlockC(), hidden, closed);
+                leg(pD, pDM, t.getLayoutBlockD(), hidden, true);
+                leg(pDM, pCDM, t.getLayoutBlockD(), hidden, closed);
+                // the two ways across cross at the centre, as at a diamond: neither joins the other there, so each
+                // is one piece, in the Block of the end it leaves from on the A-B line
+                leg(pAM, pCM, t.getLayoutBlock(), hidden, thrown);
+                leg(pBM, pDM, t.getLayoutBlockB(), hidden, thrown);
+            } else {
+                boolean right = type == LayoutTurnout.TurnoutType.RH_XOVER;
+                // the ends the way across leaves from (A and C, or B and D) run in to the middle of their line
+                leg(pA, pABM, t.getLayoutBlock(), hidden, right || closed);
+                leg(pABM, pB, t.getLayoutBlockB(), hidden, !right || closed);
+                leg(pC, pCDM, t.getLayoutBlockC(), hidden, right || closed);
+                leg(pCDM, pD, t.getLayoutBlockD(), hidden, !right || closed);
+                leg(pABM, pM, right ? t.getLayoutBlock() : t.getLayoutBlockB(), hidden, thrown);
+                leg(pCDM, pM, right ? t.getLayoutBlockC() : t.getLayoutBlockD(), hidden, thrown);
+            }
         }
 
-        private void add(Shape shape, @CheckForNull LayoutBlock lb, Point2D end1, Point2D end2) {
+        private void leg(Point2D from, Point2D to, LayoutBlock lb, boolean hidden, boolean set) {
+            add(new Line2D.Double(from, to), lb, from, to, hidden, set);
+        }
+
+        private void add(Shape shape, @CheckForNull LayoutBlock lb, Point2D end1, Point2D end2, boolean hidden,
+                boolean set) {
             Block block = lb == null ? null : lb.getBlock();
             if (block == null) {
                 return;
             }
-            legs.add(new Leg(shape, block, end1, end2));
+            legs.add(new Leg(shape, block, end1, end2, hidden, set));
             blocksAt.computeIfAbsent(key(end1), k -> new HashSet<>()).add(block);
             blocksAt.computeIfAbsent(key(end2), k -> new HashSet<>()).add(block);
         }
@@ -348,15 +565,27 @@ class TrainFootprints {
 
         /**
          * @param block a Block
-         * @return the middle of its drawn track, or null if it has none
+         * @return the middle of its drawn track (not hidden), or null if it
+         *         has none
          */
         @CheckForNull
         Point2D middle(Block block) {
+            return middle(block, new HashSet<>(legs));
+        }
+
+        /**
+         * @param block a Block
+         * @param among the legs to take
+         * @return the middle of those of its legs that are drawn, or null if
+         *         it has none
+         */
+        @CheckForNull
+        Point2D middle(Block block, Set<Leg> among) {
             double x = 0;
             double y = 0;
             int n = 0;
             for (Leg leg : legs) {
-                if (leg.block == block) {
+                if (leg.block == block && !leg.hidden && among.contains(leg)) {
                     x += leg.end1.getX() + leg.end2.getX();
                     y += leg.end1.getY() + leg.end2.getY();
                     n += 2;
@@ -366,9 +595,278 @@ class TrainFootprints {
         }
 
         /**
-         * Find a train's front: where its front Block meets a Block it is not
-         * in, the farthest such place from the Block behind; or, at the end of
-         * the track, the farthest end of the front Block.
+         * The track a train is on: in each of its Blocks, the way through
+         * that Block that is set, by the legs its turnouts are set for. In a
+         * Block between two of its Blocks, the way from one to the other;
+         * in its front or rear Block, the way on from where it is joined to
+         * the next of its Blocks; in a Block it alone is in, the way on from
+         * where it came in. Where none of that can be found, as for a
+         * train whose way in isn't known, all the Block's track that is set.
+         *
+         * @param blocks the train's Blocks, front first
+         * @param behind the Block behind its front Block, or null if not
+         *               known
+         * @return the legs it is on
+         */
+        Set<Leg> route(List<Block> blocks, @CheckForNull Block behind) {
+            Set<Leg> route = new HashSet<>();
+            for (int i = 0; i < blocks.size(); i++) {
+                Block b = blocks.get(i);
+                Block ahead = i > 0 ? blocks.get(i - 1) : null;
+                Block back = i + 1 < blocks.size() ? blocks.get(i + 1) : (i == 0 ? behind : null);
+                List<Leg> own = new ArrayList<>();
+                for (Leg leg : legs) {
+                    if (leg.block == b && leg.set) {
+                        own.add(leg);
+                    }
+                }
+                Set<Long> fromBack = meeting(own, back);
+                Set<Long> fromAhead = meeting(own, ahead);
+                Set<Leg> way = null;
+                if (!fromBack.isEmpty() && !fromAhead.isEmpty()) {
+                    way = between(own, fromBack, fromAhead);
+                } else if (!fromBack.isEmpty()) {
+                    way = reachable(own, fromBack);
+                } else if (!fromAhead.isEmpty()) {
+                    way = reachable(own, fromAhead);
+                }
+                route.addAll(way == null || way.isEmpty() ? own : way);
+            }
+            return route;
+        }
+
+        // the ends of these legs where they meet another Block
+        private Set<Long> meeting(List<Leg> own, @CheckForNull Block other) {
+            Set<Long> keys = new HashSet<>();
+            if (other == null) {
+                return keys;
+            }
+            for (Leg leg : own) {
+                for (Point2D p : new Point2D[]{leg.end1, leg.end2}) {
+                    if (blocksAt(p).contains(other)) {
+                        keys.add(key(p));
+                    }
+                }
+            }
+            return keys;
+        }
+
+        // the legs that can be reached from these ends, one leg joined to the next at an end
+        private static Set<Leg> reachable(List<Leg> own, Set<Long> from) {
+            Set<Leg> found = new HashSet<>();
+            Set<Long> seen = new HashSet<>(from);
+            ArrayDeque<Long> todo = new ArrayDeque<>(from);
+            while (!todo.isEmpty()) {
+                long at = todo.poll();
+                for (Leg leg : own) {
+                    long k1 = key(leg.end1);
+                    long k2 = key(leg.end2);
+                    if ((k1 == at || k2 == at) && found.add(leg)) {
+                        long other = k1 == at ? k2 : k1;
+                        if (seen.add(other)) {
+                            todo.add(other);
+                        }
+                    }
+                }
+            }
+            return found;
+        }
+
+        // the legs of the shortest way from one set of ends to the other, or none if they aren't joined
+        private static Set<Leg> between(List<Leg> own, Set<Long> from, Set<Long> to) {
+            Map<Long, Leg> cameBy = new HashMap<>();
+            Map<Long, Long> cameFrom = new HashMap<>();
+            Set<Long> seen = new HashSet<>(from);
+            ArrayDeque<Long> todo = new ArrayDeque<>(from);
+            Long reached = null;
+            while (!todo.isEmpty()) {
+                long at = todo.poll();
+                if (to.contains(at) && !from.contains(at)) {
+                    reached = at;
+                    break;
+                }
+                for (Leg leg : own) {
+                    long k1 = key(leg.end1);
+                    long k2 = key(leg.end2);
+                    if (k1 != at && k2 != at) {
+                        continue;
+                    }
+                    long other = k1 == at ? k2 : k1;
+                    if (seen.add(other)) {
+                        cameBy.put(other, leg);
+                        cameFrom.put(other, at);
+                        todo.add(other);
+                    }
+                }
+            }
+            Set<Leg> way = new HashSet<>();
+            for (Long k = reached; k != null && cameBy.containsKey(k); k = cameFrom.get(k)) {
+                way.add(cameBy.get(k));
+            }
+            return way;
+        }
+
+        /**
+         * A train drawn to its length: from its front, set back from the far
+         * end of the way set through its front Block by how far short of it
+         * the front is, back along the way it is on for its length. Each
+         * Block's drawn track is scaled by that Block's length.
+         *
+         * @param front     the far end of the way set through its front Block
+         * @param route     the way it is on (see {@link #route})
+         * @param blocks    its Blocks, front first
+         * @param lengthMm  its length, or null if not known
+         * @param backMm    how far short of that end its front is
+         * @return the train drawn, or null if its length or the lengths of
+         *         its Blocks aren't known, so it can't be drawn to length
+         */
+        @CheckForNull
+        Body body(Front front, Set<Leg> route, List<Block> blocks, @CheckForNull Double lengthMm, double backMm) {
+            if (lengthMm == null || lengthMm <= 0) {
+                return null;
+            }
+            List<Step> chain = chain(front.at, route);
+            if (chain.size() < 2) {
+                return null;
+            }
+            // millimetres per pixel of each Block's drawn way
+            Map<Block, Double> px = new HashMap<>();
+            for (int i = 1; i < chain.size(); i++) {
+                px.merge(chain.get(i).block, chain.get(i - 1).at.distance(chain.get(i).at), Double::sum);
+            }
+            Map<Block, Double> mmPerPx = new HashMap<>();
+            for (Map.Entry<Block, Double> e : px.entrySet()) {
+                float mm = e.getKey().getLengthMm();
+                if (mm > 0 && e.getValue() > 0) {
+                    mmPerPx.put(e.getKey(), mm / e.getValue());
+                }
+            }
+            if (!mmPerPx.containsKey(blocks.get(0))) {
+                return null; // its front Block's length isn't known
+            }
+            double fallback = mmPerPx.get(blocks.get(0));
+            double fromMm = backMm;
+            double toMm = backMm + lengthMm;
+            Path2D.Double path = new Path2D.Double();
+            boolean penDown = false;
+            double mm = 0;
+            Point2D frontAt = null;
+            double dx = 0;
+            double dy = 0;
+            Point2D middle = null;
+            double middleMm = (fromMm + toMm) / 2;
+            for (int i = 1; i < chain.size() && mm < toMm; i++) {
+                Point2D a = chain.get(i - 1).at;
+                Point2D b = chain.get(i).at;
+                double segPx = a.distance(b);
+                if (segPx <= 0) {
+                    continue;
+                }
+                double segMm = segPx * mmPerPx.getOrDefault(chain.get(i).block, fallback);
+                double s0 = Math.max(fromMm, mm);
+                double s1 = Math.min(toMm, mm + segMm);
+                if (s1 > s0) {
+                    Point2D p0 = along(a, b, (s0 - mm) / segMm);
+                    Point2D p1 = along(a, b, (s1 - mm) / segMm);
+                    if (frontAt == null) {
+                        frontAt = p0;
+                        dx = (a.getX() - b.getX()) / segPx; // the front faces back up the chain
+                        dy = (a.getY() - b.getY()) / segPx;
+                    }
+                    if (middle == null && middleMm >= s0 && middleMm <= s1) {
+                        middle = along(a, b, (middleMm - mm) / segMm);
+                    }
+                    if (chain.get(i).hidden) {
+                        penDown = false;
+                    } else {
+                        if (!penDown) {
+                            path.moveTo(p0.getX(), p0.getY());
+                            penDown = true;
+                        }
+                        path.lineTo(p1.getX(), p1.getY());
+                    }
+                }
+                mm += segMm;
+            }
+            if (frontAt == null) {
+                return null;
+            }
+            return new Body(path, new Front(frontAt, dx, dy), middle != null ? middle : frontAt);
+        }
+
+        private static Point2D along(Point2D a, Point2D b, double f) {
+            return new Point2D.Double(a.getX() + (b.getX() - a.getX()) * f, a.getY() + (b.getY() - a.getY()) * f);
+        }
+
+        /**
+         * The way a train is on as one line of points, from its front end
+         * back: each leg taken in turn from where the last one ended, those
+         * of the Block it is in first.
+         */
+        List<Step> chain(Point2D from, Set<Leg> route) {
+            List<Step> chain = new ArrayList<>();
+            chain.add(new Step(from, null, false));
+            Set<Leg> used = new HashSet<>();
+            long at = key(from);
+            Block in = null;
+            Point2D here = from;
+            Point2D before = null;
+            while (true) {
+                // where pieces meet, the train runs on along the one that turns least, as track does; of those, in
+                // the Block it is in
+                Leg next = null;
+                double nextTurn = Double.MAX_VALUE;
+                for (Leg leg : legs) {
+                    if (!route.contains(leg) || used.contains(leg)
+                            || (key(leg.end1) != at && key(leg.end2) != at)) {
+                        continue;
+                    }
+                    double turn = before == null ? 0 : turn(before, here, key(leg.end1) == at ? leg.end2 : leg.end1);
+                    if (next == null || turn < nextTurn - 1e-6
+                            || (Math.abs(turn - nextTurn) <= 1e-6 && leg.block == in && next.block != in)) {
+                        next = leg;
+                        nextTurn = turn;
+                    }
+                }
+                if (next == null) {
+                    break;
+                }
+                used.add(next);
+                List<Point2D> points = flatten(next.shape);
+                if (points.isEmpty()) {
+                    break;
+                }
+                boolean forwards = key(next.end1) == at;
+                Point2D start = forwards ? next.end1 : next.end2;
+                if (points.get(0).distance(start) > points.get(points.size() - 1).distance(start)) {
+                    Collections.reverse(points); // walk the shape from where the last leg ended
+                }
+                for (Point2D p : points) {
+                    chain.add(new Step(p, next.block, next.hidden));
+                }
+                in = next.block;
+                at = forwards ? key(next.end2) : key(next.end1);
+                here = points.get(points.size() - 1);
+                before = points.size() > 1 ? points.get(points.size() - 2) : start;
+            }
+            return chain;
+        }
+
+        // how far, in radians, a way from a through b turns to go on to c
+        private static double turn(Point2D a, Point2D b, Point2D c) {
+            double in = Math.atan2(b.getY() - a.getY(), b.getX() - a.getX());
+            double out = Math.atan2(c.getY() - b.getY(), c.getX() - b.getX());
+            double d = Math.abs(out - in) % (2 * Math.PI);
+            return d > Math.PI ? 2 * Math.PI - d : d;
+        }
+
+        /**
+         * Find a train's front: where its front Block's drawn track meets a
+         * Block it is not in, the farthest such place from the Block behind;
+         * or, at the end of the track, the farthest end of the front Block's
+         * drawn track. Hidden track joins Blocks but is not drawn, so the
+         * front is never put on it; nor on a leg of a turnout set the other
+         * way.
          *
          * @param blocks the train's Blocks, front first
          * @param behind the Block behind the front Block, or null if not
@@ -381,12 +879,15 @@ class TrainFootprints {
                 return null;
             }
             Block first = blocks.get(0);
+            Set<Leg> route = route(blocks, behind);
             Point2D from = null;
             List<Point2D> ends = new ArrayList<>();
             for (Leg leg : legs) {
                 if (leg.block == first) {
                     for (Point2D p : new Point2D[]{leg.end1, leg.end2}) {
-                        ends.add(p);
+                        if (leg.frontMayBeHere() && route.contains(leg)) {
+                            ends.add(p);
+                        }
                         if (from == null && blocksAt(p).contains(behind)) {
                             from = p;
                         }
@@ -421,7 +922,7 @@ class TrainFootprints {
         // the way the track runs at the end of the front Block's piece that ends there
         private Front facing(Block first, Point2D at) {
             for (Leg leg : legs) {
-                if (leg.block != first) {
+                if (leg.block != first || !leg.frontMayBeHere()) {
                     continue;
                 }
                 boolean atEnd1 = key(leg.end1) == key(at);

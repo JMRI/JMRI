@@ -58,6 +58,31 @@ public class TrainFootprintsTest {
         b2 = blocks[1];
     }
 
+    // A straight line at y 100 from x 100 to 400: B2 from 100 to 200, then B1 from 200 to 400, its last piece
+    // (300 to 400) hidden, as track in a tunnel or behind scenery.
+    private void blockEndingInHiddenTrack() {
+        PositionablePoint[] p = new PositionablePoint[4];
+        for (int i = 0; i < 4; i++) {
+            p[i] = new PositionablePoint("A" + i, PositionablePoint.PointType.ANCHOR, le);
+            le.addLayoutTrack(p[i], new PositionablePointView(p[i], new Point2D.Double(100.0 + 100 * i, 100.0), le));
+        }
+        LayoutBlockManager lbm = InstanceManager.getDefault(LayoutBlockManager.class);
+        LayoutBlock lb2 = java.util.Objects.requireNonNull(lbm.createNewLayoutBlock("ILB2", "B2"));
+        lb2.initializeLayoutBlock();
+        LayoutBlock lb1 = java.util.Objects.requireNonNull(lbm.createNewLayoutBlock("ILB1", "B1"));
+        lb1.initializeLayoutBlock();
+        for (int i = 0; i < 3; i++) {
+            TrackSegment ts = new TrackSegment("T" + i, p[i], HitPointType.POS_POINT, p[i + 1],
+                    HitPointType.POS_POINT, true, le);
+            TrackSegmentView v = new TrackSegmentView(ts, le);
+            le.addLayoutTrack(ts, v);
+            ts.setLayoutBlock(i == 0 ? lb2 : lb1);
+            v.setHidden(i == 2);
+        }
+        b1 = lb1.getBlock();
+        b2 = lb2.getBlock();
+    }
+
     private TrainRecord train(String name, List<Block> blocks) {
         return ThreadingUtil.runOnGUIwithReturn(() -> {
             TrainRecord r = InstanceManager.getDefault(TrainRecordManager.class).newRecord(name);
@@ -134,6 +159,146 @@ public class TrainFootprintsTest {
     }
 
     @Test
+    public void testNotDrawnOnHiddenTrack() {
+        blockEndingInHiddenTrack();
+        le.getTrainFootprints().setShown(true);
+        train("Mail", List.of(b1, b2));
+
+        BufferedImage image = draw();
+        assertTrue(drawnAt(image, 150, 100), "drawn in B2");
+        assertTrue(drawnAt(image, 270, 100), "drawn on B1's track that is shown");
+        assertFalse(drawnAt(image, 330, 100), "not on B1's hidden track");
+        assertFalse(drawnAt(image, 380, 100), "nor at its far end");
+    }
+
+    @Test
+    public void testFrontIsNotPutOnHiddenTrack() {
+        blockEndingInHiddenTrack();
+        TrainFootprints.Track track = ThreadingUtil.runOnGUIwithReturn(() -> new TrainFootprints.Track(le));
+
+        // front in B1, B2 behind: B1's track ends in hidden track, so the front is the end of the track shown
+        TrainFootprints.Front front = track.front(List.of(b1, b2), b2);
+        assertNotNull(front);
+        assertEquals(300.0, front.at.getX(), 0.01, "where the hidden track starts, not its far end");
+        assertEquals(1.0, front.dx, 0.001);
+        // the name goes over the middle of the track shown
+        Point2D middle = track.middle(b1);
+        assertNotNull(middle);
+        assertEquals(250.0, middle.getX(), 0.01);
+    }
+
+    @Test
+    public void testFrontIsOnTheLegTheTurnoutIsSetFor() {
+        // a turnout in Block TA, its throat A joined to Block TB: a train in TA with TB behind has its front at the end
+        // of the leg the turnout is set for
+        jmri.util.JUnitUtil.initInternalTurnoutManager();
+        jmri.Turnout it = InstanceManager.turnoutManagerInstance().provideTurnout("IT1");
+        LayoutRHTurnout t = new LayoutRHTurnout("TO1", le);
+        LayoutRHTurnoutView v = new LayoutRHTurnoutView(t, new Point2D.Double(200.0, 100.0), 0.0, 1.0, 1.0, le);
+        le.addLayoutTrack(t, v);
+        t.setTurnout("IT1");
+        PositionablePoint p = new PositionablePoint("A9", PositionablePoint.PointType.ANCHOR, le);
+        le.addLayoutTrack(p, new PositionablePointView(p, new Point2D.Double(50.0, 100.0), le));
+        TrackSegment ts = new TrackSegment("T9", p, HitPointType.POS_POINT, t, HitPointType.TURNOUT_A, true, le);
+        le.addLayoutTrack(ts, new TrackSegmentView(ts, le));
+        t.setConnectA(ts, HitPointType.TRACK);
+        LayoutBlockManager lbm = InstanceManager.getDefault(LayoutBlockManager.class);
+        LayoutBlock ta = java.util.Objects.requireNonNull(lbm.createNewLayoutBlock("ILB21", "TA"));
+        ta.initializeLayoutBlock();
+        LayoutBlock tb = java.util.Objects.requireNonNull(lbm.createNewLayoutBlock("ILB22", "TB"));
+        tb.initializeLayoutBlock();
+        t.setLayoutBlockByName("TA");
+        ts.setLayoutBlock(tb);
+        Block a = ta.getBlock();
+        Block b = tb.getBlock();
+
+        it.setCommandedState(jmri.Turnout.THROWN);
+        TrainFootprints.Front front = ThreadingUtil.runOnGUIwithReturn(
+                () -> new TrainFootprints.Track(le).front(List.of(a, b), b));
+        assertNotNull(front);
+        assertEquals(v.getCoordsC(), front.at, "thrown: at the end of the diverging leg");
+
+        it.setCommandedState(jmri.Turnout.CLOSED);
+        front = ThreadingUtil.runOnGUIwithReturn(() -> new TrainFootprints.Track(le).front(List.of(a, b), b));
+        assertNotNull(front);
+        assertEquals(v.getCoordsB(), front.at, "closed: at the end of the continuing leg");
+    }
+
+    @Test
+    public void testDrawnOnlyAlongTheLegTheTurnoutIsSetFor() {
+        jmri.util.JUnitUtil.initInternalTurnoutManager();
+        jmri.Turnout it = InstanceManager.turnoutManagerInstance().provideTurnout("IT1");
+        LayoutRHTurnout t = new LayoutRHTurnout("TO1", le);
+        LayoutRHTurnoutView v = new LayoutRHTurnoutView(t, new Point2D.Double(200.0, 100.0), 0.0, 1.0, 1.0, le);
+        le.addLayoutTrack(t, v);
+        t.setTurnout("IT1");
+        PositionablePoint p = new PositionablePoint("A9", PositionablePoint.PointType.ANCHOR, le);
+        le.addLayoutTrack(p, new PositionablePointView(p, new Point2D.Double(50.0, 100.0), le));
+        TrackSegment ts = new TrackSegment("T9", p, HitPointType.POS_POINT, t, HitPointType.TURNOUT_A, true, le);
+        le.addLayoutTrack(ts, new TrackSegmentView(ts, le));
+        t.setConnectA(ts, HitPointType.TRACK);
+        LayoutBlockManager lbm = InstanceManager.getDefault(LayoutBlockManager.class);
+        LayoutBlock ta = java.util.Objects.requireNonNull(lbm.createNewLayoutBlock("ILB21", "TA"));
+        ta.initializeLayoutBlock();
+        LayoutBlock tb = java.util.Objects.requireNonNull(lbm.createNewLayoutBlock("ILB22", "TB"));
+        tb.initializeLayoutBlock();
+        t.setLayoutBlockByName("TA");
+        ts.setLayoutBlock(tb);
+        le.getTrainFootprints().setShown(true);
+        train("Mail", List.of(ta.getBlock(), tb.getBlock()));
+        Point2D c = v.getCoordsCenter();
+        // well along each leg, clear of where the legs run close together at the points and of the train's name
+        Point2D onB = new Point2D.Double(c.getX() + (v.getCoordsB().getX() - c.getX()) * 0.85,
+                c.getY() + (v.getCoordsB().getY() - c.getY()) * 0.85);
+        Point2D onC = new Point2D.Double(c.getX() + (v.getCoordsC().getX() - c.getX()) * 0.85,
+                c.getY() + (v.getCoordsC().getY() - c.getY()) * 0.85);
+
+        it.setCommandedState(jmri.Turnout.THROWN);
+        BufferedImage image = draw();
+        assertTrue(drawnAt(image, (int) onC.getX(), (int) onC.getY()), "thrown: drawn along the diverging leg");
+        assertFalse(drawnAt(image, (int) onB.getX(), (int) onB.getY()), "and not along the continuing one");
+
+        it.setCommandedState(jmri.Turnout.CLOSED);
+        image = draw();
+        assertTrue(drawnAt(image, (int) onB.getX(), (int) onB.getY()), "closed: drawn along the continuing leg");
+        assertFalse(drawnAt(image, (int) onC.getX(), (int) onC.getY()), "and not along the diverging one");
+    }
+
+    @Test
+    public void testDrawnToItsLength() {
+        threeBlocksInALine();
+        b1.setLength(1000f); // 100 pixels: 10 mm a pixel
+        b2.setLength(1000f);
+        le.getTrainFootprints().setShown(true);
+        TrainRecord r = train("Mail", List.of(b2, b1));
+
+        BufferedImage image = draw();
+        assertTrue(drawnAt(image, 150, 100), "with no length known, drawn through B1");
+        assertTrue(drawnAt(image, 250, 100), "and B2");
+
+        ThreadingUtil.runOnLayout(() -> r.setLength(TrainRecord.LengthSource.ENTERED, 600.0));
+        image = draw();
+        assertTrue(drawnAt(image, 260, 100), "600 mm back from its front at x 300: drawn in B2");
+        assertTrue(drawnAt(image, 245, 100), "as far as x 240");
+        assertFalse(drawnAt(image, 225, 100), "and no further back");
+        assertFalse(drawnAt(image, 150, 100), "not in B1, which its length doesn't reach");
+
+        ThreadingUtil.runOnLayout(() -> r.setLength(TrainRecord.LengthSource.ENTERED, 1500.0));
+        image = draw();
+        assertTrue(drawnAt(image, 160, 100), "1500 mm: back into B1 as far as x 150");
+        assertFalse(drawnAt(image, 135, 100), "and no further");
+    }
+
+    @Test
+    public void testRedrawMovingTrainsIsChosen() {
+        assertEquals(0, le.getTrainFootprints().getMovingRedrawMs(), "only on Block changes unless chosen");
+        le.getTrainFootprints().setMovingRedrawMs(500);
+        assertEquals(500, le.getTrainFootprints().getMovingRedrawMs(), "the choice is kept");
+        le.getTrainFootprints().setMovingRedrawMs(0);
+        assertEquals(0, le.getTrainFootprints().getMovingRedrawMs(), "and can be undone");
+    }
+
+    @Test
     public void testCrossoverLegsAreInTheirOwnBlocks() {
         LayoutTurnout t = new LayoutRHXOver("TO1", le);
         LayoutTurnoutView v = new LayoutRHXOverView((LayoutRHXOver) t, new Point2D.Double(200.0, 100.0), 0.0, 1.0, 1.0, le);
@@ -147,10 +312,48 @@ public class TrainFootprintsTest {
         t.setLayoutBlockCByName("TC");
 
         TrainFootprints.Track track = ThreadingUtil.runOnGUIwithReturn(() -> new TrainFootprints.Track(le));
-        assertEquals(4, track.legs.size(), "a leg to each of A, B, C and D");
-        assertEquals(1, track.legs.stream().filter(l -> l.block == c.getBlock()).count(), "C's leg in its own Block");
-        assertEquals(v.getCoordsC(), track.legs.stream().filter(l -> l.block == c.getBlock()).findFirst()
-                .orElseThrow().end2);
+        assertEquals(6, track.legs.size(), "A and C to the middle of their lines, on to B and D, and the way across");
+        assertEquals(2, track.legs.stream().filter(l -> l.block == c.getBlock()).count(),
+                "C's piece of its line and its half of the way across, in its own Block");
+        assertTrue(track.legs.stream().anyMatch(l -> l.block == c.getBlock() && l.end1.equals(v.getCoordsC())));
+    }
+
+    @Test
+    public void testDrawnStraightThroughACrossoverSetClosed() {
+        jmri.util.JUnitUtil.initInternalTurnoutManager();
+        jmri.Turnout it = InstanceManager.turnoutManagerInstance().provideTurnout("IT1");
+        LayoutRHXOver t = new LayoutRHXOver("TO1", le);
+        LayoutRHXOverView v = new LayoutRHXOverView(t, new Point2D.Double(200.0, 100.0), 0.0, 1.0, 1.0, le);
+        le.addLayoutTrack(t, v);
+        t.setTurnout("IT1");
+        LayoutBlockManager lbm = InstanceManager.getDefault(LayoutBlockManager.class);
+        LayoutBlock x = java.util.Objects.requireNonNull(lbm.createNewLayoutBlock("ILB31", "TX"));
+        x.initializeLayoutBlock();
+        t.setLayoutBlockByName("TX");
+        le.getTrainFootprints().setShown(true);
+        train("Mail", List.of(x.getBlock()));
+        Point2D a = v.getCoordsA();
+        Point2D b = v.getCoordsB();
+        Point2D m = v.getCoordsCenter();
+        // on the A-B line, a quarter of the way from A and from B; and part way across, towards the middle
+        Point2D onLineA = new Point2D.Double(a.getX() + (b.getX() - a.getX()) * 0.25,
+                a.getY() + (b.getY() - a.getY()) * 0.25);
+        Point2D onLineB = new Point2D.Double(a.getX() + (b.getX() - a.getX()) * 0.75,
+                a.getY() + (b.getY() - a.getY()) * 0.75);
+        Point2D abm = new Point2D.Double((a.getX() + b.getX()) / 2, (a.getY() + b.getY()) / 2);
+        Point2D across = new Point2D.Double(abm.getX() + (m.getX() - abm.getX()) * 0.6,
+                abm.getY() + (m.getY() - abm.getY()) * 0.6);
+
+        it.setCommandedState(jmri.Turnout.CLOSED);
+        BufferedImage image = draw();
+        assertTrue(drawnAt(image, (int) onLineA.getX(), (int) onLineA.getY()), "closed: drawn along the A-B line");
+        assertTrue(drawnAt(image, (int) onLineB.getX(), (int) onLineB.getY()), "all the way to B");
+        assertFalse(drawnAt(image, (int) across.getX(), (int) across.getY()), "and not across to the other line");
+
+        it.setCommandedState(jmri.Turnout.THROWN);
+        image = draw();
+        assertTrue(drawnAt(image, (int) across.getX(), (int) across.getY()), "thrown: drawn across");
+        assertFalse(drawnAt(image, (int) onLineB.getX(), (int) onLineB.getY()), "and not on to B");
     }
 
     @BeforeEach
