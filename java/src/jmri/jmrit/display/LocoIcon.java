@@ -97,8 +97,12 @@ public class LocoIcon extends PositionableLabel {
             _nextDockY += DOCK_Y_OFFSET;
             if (_nextDockY >= DOCK_Y_MAX) {
                 // start another column
-                _nextDockY = DOCK_Y_OFFSET/2;
-                _nextDockX = DOCK_X_OFFSET;
+                if (_nextDockY % DOCK_Y_OFFSET == 0) { // offset every other row)
+                    _nextDockY = DOCK_Y_OFFSET/2;
+                } else {
+                    _nextDockY = 0;
+                }
+                _nextDockX += DOCK_X_OFFSET;
             } 
         }
     }
