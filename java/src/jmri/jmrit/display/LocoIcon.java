@@ -46,7 +46,8 @@ public class LocoIcon extends PositionableLabel {
     public static final Color COLOR_BLUE = new Color(40, 140, 255);
 
     private int _dockX = 0;
-    private int _dockY = 0;
+    private int _dockY = 0;    
+    
     private Color _locoColor;
 
     public LocoIcon(Editor editor) {
@@ -55,6 +56,9 @@ public class LocoIcon extends PositionableLabel {
                 "resources/icons/markers/loco-white.gif"), editor);
         _locoColor = Color.WHITE;
         setDisplayLevel(Editor.MARKERS);
+        
+        setDefaultDockPosition();
+           
         setShowToolTip(false);
         //setEditable(false);
         _text = true; //Markers are an icon with text
@@ -77,6 +81,32 @@ public class LocoIcon extends PositionableLabel {
         });
     }
 
+    private static int _nextDockX = 0;
+    private static int _nextDockY = 0;    
+    private static final int DOCK_Y_OFFSET = 20; // row offset
+    private static final int DOCK_Y_MAX = 600;   // max height of rows
+    private static final int DOCK_X_OFFSET = 50; // column offset
+    private static final Object defaultDockLock = new Object(); // only for locking in setDefaultDockPosition
+    
+    private final void setDefaultDockPosition() {
+        // intended to only be called from ctor
+        synchronized (defaultDockLock) {
+            // find next default dock location
+            _dockX = _nextDockX;
+            _dockY = _nextDockY;
+            _nextDockY += DOCK_Y_OFFSET;
+            if (_nextDockY >= DOCK_Y_MAX) {
+                // start another column
+                if (_nextDockY % DOCK_Y_OFFSET == 0) { // offset every other row)
+                    _nextDockY = DOCK_Y_OFFSET/2;
+                } else {
+                    _nextDockY = 0;
+                }
+                _nextDockX += DOCK_X_OFFSET;
+            } 
+        }
+    }
+    
     @Override
     public Positionable deepClone() {
         LocoIcon pos = new LocoIcon(_editor);
