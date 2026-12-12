@@ -279,6 +279,29 @@ public class TrainRecordWatcherTest {
         assertEquals(Confidence.ESTIMATED, r.getConfidence());
     }
 
+    /**
+     * A Head and Tail train: detection sees its loco and a marker at its rear.
+     * A Block between them shows empty while only the undetected middle of the
+     * train is over it, as when the train crosses a Block shorter than the
+     * gap: not a drop-out.
+     */
+    @Test
+    public void testGapUnderAHeadAndTailTrainIsNotADropout() {
+        Block[] b = line("A", "B", "C");
+        TrainRecord r = manager.newRecord("T1");
+        r.setDetection(TrainRecord.Detection.HEAD_AND_TAIL);
+        place(r, true, b[2], b[1], b[0]);
+        clear(b[1]);
+        assertEquals(List.of(b[2], b[1], b[0]), r.getBlocks(), "B is kept");
+        assertEquals(Confidence.CONFIRMED, r.getConfidence(), "only its undetected middle is over B");
+        for (TrainRecord.Reason reason : r.getHistory()) {
+            assertNotEquals(TrainRecord.Reason.Rule.KEPT_AFTER_DROPOUT, reason.getRule());
+        }
+
+        clear(b[0]); // its tail marker leaves A, so the train has left A; B, now at its rear, is left with it
+        assertEquals(Confidence.CONFIRMED, r.getConfidence());
+    }
+
     @Test
     public void testPathSetAgainstNotFollowed() {
         Block a = block("A");
