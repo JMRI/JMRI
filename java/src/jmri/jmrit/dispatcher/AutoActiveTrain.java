@@ -1242,7 +1242,18 @@ public class AutoActiveTrain implements ThrottleListener {
                     setStopNow();
                 }
             } else {
-                if (b == _currentBlock && _nextBlock == null) {
+                if (b == _currentBlock && _previousBlock != null && _previousBlock.getState() == Block.OCCUPIED
+                        && _activeTrain.getBlockList().contains(_previousBlock)) {
+                    // the train's head is in the Block behind: the one that emptied was only still showing
+                    // occupied, its detector slow to clear, when the train was reckoned to be in it, as when
+                    // it reversed and its head was found by walking the occupied Blocks
+                    log.debug("{}: Block {} emptied with the train standing; its head is in {}",
+                            _activeTrain.getTrainName(), b.getDisplayName(USERSYS), _previousBlock.getDisplayName(USERSYS));
+                    _nextBlock = b;
+                    _currentBlock = _previousBlock;
+                    _previousBlock = null;
+                    _activeTrain.setNextBlock(_currentBlock, _nextBlock);
+                } else if (b == _currentBlock && _nextBlock == null) {
                     log.warn("{}:current block has gone inactive, disappeared leaving block[{}]",
                             _activeTrain.getActiveTrainName(),b.getDisplayName());
                     saveSpeedAndDirection();
