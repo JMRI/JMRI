@@ -29,6 +29,7 @@ import jmri.InstanceManager;
 import jmri.TrainRecord;
 import jmri.TrainRecordManager;
 import jmri.UserPreferencesManager;
+import jmri.util.MathUtil;
 import jmri.util.ThreadingUtil;
 
 /**
@@ -459,6 +460,8 @@ class TrainFootprints {
                     add(ts.getCentreLine(), ts.getLayoutBlock(),
                             editor.getCoords(ts.getConnect1(), ts.getType1()),
                             editor.getCoords(ts.getConnect2(), ts.getType2()), ts.isHidden(), true);
+                } else if (v instanceof LayoutTurnoutView && ((LayoutTurnoutView) v).isTurnoutTypeXover()) {
+                    crossover((LayoutTurnoutView) v);
                 } else if (v instanceof LayoutTurnoutView) {
                     LayoutTurnoutView t = (LayoutTurnoutView) v;
                     Point2D c = t.getCoordsCenter();
@@ -480,6 +483,59 @@ class TrainFootprints {
                     add(new Line2D.Double(x.getCoordsB(), x.getCoordsD()), x.getLayoutBlockBD(),
                             x.getCoordsB(), x.getCoordsD(), x.isHidden(), true);
                 }
+            }
+        }
+
+        /**
+         * A crossover's track, as Layout Editor draws it: closed, straight
+         * along each running line (A to B, C to D); thrown, across from one
+         * line to the other through the centre (A to C on a right-hand or
+         * double crossover, B to D on a left-hand or double one). Each piece
+         * is in the Block of the end it leads from, and is set where the
+         * crossover's known state takes that way; with its state not known,
+         * every way is.
+         */
+        private void crossover(LayoutTurnoutView t) {
+            int state = t.getState();
+            boolean known = state == jmri.Turnout.CLOSED || state == jmri.Turnout.THROWN;
+            boolean closed = !known || state == t.getContinuingSense();
+            boolean thrown = !known || state != t.getContinuingSense();
+            boolean hidden = t.isHidden();
+            Point2D pA = t.getCoordsA();
+            Point2D pB = t.getCoordsB();
+            Point2D pC = t.getCoordsC();
+            Point2D pD = t.getCoordsD();
+            Point2D pM = t.getCoordsCenter();
+            Point2D pABM = MathUtil.midPoint(pA, pB);
+            Point2D pCDM = MathUtil.midPoint(pC, pD);
+            LayoutTurnout.TurnoutType type = t.getTurnoutType();
+            if (type == LayoutTurnout.TurnoutType.DOUBLE_XOVER) {
+                // each end runs a little way in before the line it is on and the way across part
+                Point2D pAM = MathUtil.lerp(pA, pABM, 5.0 / 8.0);
+                Point2D pBM = MathUtil.lerp(pB, pABM, 5.0 / 8.0);
+                Point2D pCM = MathUtil.lerp(pC, pCDM, 5.0 / 8.0);
+                Point2D pDM = MathUtil.lerp(pD, pCDM, 5.0 / 8.0);
+                leg(pA, pAM, t.getLayoutBlock(), hidden, true);
+                leg(pAM, pABM, t.getLayoutBlock(), hidden, closed);
+                leg(pB, pBM, t.getLayoutBlockB(), hidden, true);
+                leg(pBM, pABM, t.getLayoutBlockB(), hidden, closed);
+                leg(pC, pCM, t.getLayoutBlockC(), hidden, true);
+                leg(pCM, pCDM, t.getLayoutBlockC(), hidden, closed);
+                leg(pD, pDM, t.getLayoutBlockD(), hidden, true);
+                leg(pDM, pCDM, t.getLayoutBlockD(), hidden, closed);
+                // the two ways across cross at the centre, as at a diamond: neither joins the other there, so each
+                // is one piece, in the Block of the end it leaves from on the A-B line
+                leg(pAM, pCM, t.getLayoutBlock(), hidden, thrown);
+                leg(pBM, pDM, t.getLayoutBlockB(), hidden, thrown);
+            } else {
+                boolean right = type == LayoutTurnout.TurnoutType.RH_XOVER;
+                // the ends the way across leaves from (A and C, or B and D) run in to the middle of their line
+                leg(pA, pABM, t.getLayoutBlock(), hidden, right || closed);
+                leg(pABM, pB, t.getLayoutBlockB(), hidden, !right || closed);
+                leg(pC, pCDM, t.getLayoutBlockC(), hidden, right || closed);
+                leg(pCDM, pD, t.getLayoutBlockD(), hidden, !right || closed);
+                leg(pABM, pM, right ? t.getLayoutBlock() : t.getLayoutBlockB(), hidden, thrown);
+                leg(pCDM, pM, right ? t.getLayoutBlockC() : t.getLayoutBlockD(), hidden, thrown);
             }
         }
 
@@ -753,15 +809,23 @@ class TrainFootprints {
             Set<Leg> used = new HashSet<>();
             long at = key(from);
             Block in = null;
+            Point2D here = from;
+            Point2D before = null;
             while (true) {
+                // where pieces meet, the train runs on along the one that turns least, as track does; of those, in
+                // the Block it is in
                 Leg next = null;
+                double nextTurn = Double.MAX_VALUE;
                 for (Leg leg : legs) {
                     if (!route.contains(leg) || used.contains(leg)
                             || (key(leg.end1) != at && key(leg.end2) != at)) {
                         continue;
                     }
-                    if (next == null || (leg.block == in && next.block != in)) {
+                    double turn = before == null ? 0 : turn(before, here, key(leg.end1) == at ? leg.end2 : leg.end1);
+                    if (next == null || turn < nextTurn - 1e-6
+                            || (Math.abs(turn - nextTurn) <= 1e-6 && leg.block == in && next.block != in)) {
                         next = leg;
+                        nextTurn = turn;
                     }
                 }
                 if (next == null) {
@@ -782,8 +846,18 @@ class TrainFootprints {
                 }
                 in = next.block;
                 at = forwards ? key(next.end2) : key(next.end1);
+                here = points.get(points.size() - 1);
+                before = points.size() > 1 ? points.get(points.size() - 2) : start;
             }
             return chain;
+        }
+
+        // how far, in radians, a way from a through b turns to go on to c
+        private static double turn(Point2D a, Point2D b, Point2D c) {
+            double in = Math.atan2(b.getY() - a.getY(), b.getX() - a.getX());
+            double out = Math.atan2(c.getY() - b.getY(), c.getX() - b.getX());
+            double d = Math.abs(out - in) % (2 * Math.PI);
+            return d > Math.PI ? 2 * Math.PI - d : d;
         }
 
         /**

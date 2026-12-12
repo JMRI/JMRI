@@ -312,10 +312,48 @@ public class TrainFootprintsTest {
         t.setLayoutBlockCByName("TC");
 
         TrainFootprints.Track track = ThreadingUtil.runOnGUIwithReturn(() -> new TrainFootprints.Track(le));
-        assertEquals(4, track.legs.size(), "a leg to each of A, B, C and D");
-        assertEquals(1, track.legs.stream().filter(l -> l.block == c.getBlock()).count(), "C's leg in its own Block");
-        assertEquals(v.getCoordsC(), track.legs.stream().filter(l -> l.block == c.getBlock()).findFirst()
-                .orElseThrow().end2);
+        assertEquals(6, track.legs.size(), "A and C to the middle of their lines, on to B and D, and the way across");
+        assertEquals(2, track.legs.stream().filter(l -> l.block == c.getBlock()).count(),
+                "C's piece of its line and its half of the way across, in its own Block");
+        assertTrue(track.legs.stream().anyMatch(l -> l.block == c.getBlock() && l.end1.equals(v.getCoordsC())));
+    }
+
+    @Test
+    public void testDrawnStraightThroughACrossoverSetClosed() {
+        jmri.util.JUnitUtil.initInternalTurnoutManager();
+        jmri.Turnout it = InstanceManager.turnoutManagerInstance().provideTurnout("IT1");
+        LayoutRHXOver t = new LayoutRHXOver("TO1", le);
+        LayoutRHXOverView v = new LayoutRHXOverView(t, new Point2D.Double(200.0, 100.0), 0.0, 1.0, 1.0, le);
+        le.addLayoutTrack(t, v);
+        t.setTurnout("IT1");
+        LayoutBlockManager lbm = InstanceManager.getDefault(LayoutBlockManager.class);
+        LayoutBlock x = java.util.Objects.requireNonNull(lbm.createNewLayoutBlock("ILB31", "TX"));
+        x.initializeLayoutBlock();
+        t.setLayoutBlockByName("TX");
+        le.getTrainFootprints().setShown(true);
+        train("Mail", List.of(x.getBlock()));
+        Point2D a = v.getCoordsA();
+        Point2D b = v.getCoordsB();
+        Point2D m = v.getCoordsCenter();
+        // on the A-B line, a quarter of the way from A and from B; and part way across, towards the middle
+        Point2D onLineA = new Point2D.Double(a.getX() + (b.getX() - a.getX()) * 0.25,
+                a.getY() + (b.getY() - a.getY()) * 0.25);
+        Point2D onLineB = new Point2D.Double(a.getX() + (b.getX() - a.getX()) * 0.75,
+                a.getY() + (b.getY() - a.getY()) * 0.75);
+        Point2D abm = new Point2D.Double((a.getX() + b.getX()) / 2, (a.getY() + b.getY()) / 2);
+        Point2D across = new Point2D.Double(abm.getX() + (m.getX() - abm.getX()) * 0.6,
+                abm.getY() + (m.getY() - abm.getY()) * 0.6);
+
+        it.setCommandedState(jmri.Turnout.CLOSED);
+        BufferedImage image = draw();
+        assertTrue(drawnAt(image, (int) onLineA.getX(), (int) onLineA.getY()), "closed: drawn along the A-B line");
+        assertTrue(drawnAt(image, (int) onLineB.getX(), (int) onLineB.getY()), "all the way to B");
+        assertFalse(drawnAt(image, (int) across.getX(), (int) across.getY()), "and not across to the other line");
+
+        it.setCommandedState(jmri.Turnout.THROWN);
+        image = draw();
+        assertTrue(drawnAt(image, (int) across.getX(), (int) across.getY()), "thrown: drawn across");
+        assertFalse(drawnAt(image, (int) onLineB.getX(), (int) onLineB.getY()), "and not on to B");
     }
 
     @BeforeEach
