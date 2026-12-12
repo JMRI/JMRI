@@ -1,14 +1,20 @@
 package jmri.jmrit.trainrecord.swing;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
 import java.awt.FlowLayout;
+import java.awt.Font;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import javax.annotation.Nonnull;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -30,6 +36,9 @@ import jmri.util.JmriJFrame;
  * Block or sensor it is about and saying what is wrong in the user's terms.
  * The checks run when the window opens and again on Check Again; they only
  * read, and nothing is changed.
+ * <p>
+ * Findings the user hides are kept hidden between sessions, until what they
+ * say changes; Show Hidden lists them again, greyed, to be shown again.
  *
  * @author Keith Bruce Copyright (C) 2026
  * @since 5.19.1
@@ -39,6 +48,10 @@ public class SetUpChecksFrame extends JmriJFrame {
     private final FindingsModel model = new FindingsModel();
     private final JTable table = new JTable(model);
     private final JLabel summary = new JLabel();
+    private final JCheckBox showHidden = new JCheckBox(Bundle.getMessage("SetUpChecksShowHidden", 0));
+    private final JButton hide = new JButton(Bundle.getMessage("SetUpChecksHide"));
+    private final JButton unhide = new JButton(Bundle.getMessage("SetUpChecksUnhide"));
+    private HiddenFindings hidden;
 
     /**
      * The menu item that opens the window.
@@ -90,12 +103,21 @@ public class SetUpChecksFrame extends JmriJFrame {
         table.setAutoCreateRowSorter(true);
         table.getColumnModel().getColumn(0).setPreferredWidth(150);
         table.getColumnModel().getColumn(1).setPreferredWidth(650);
+        table.getColumnModel().getColumn(0).setCellRenderer(new HiddenGreyRenderer());
         table.getColumnModel().getColumn(1).setCellRenderer(new WholeTextRenderer());
         JButton again = new JButton(Bundle.getMessage("SetUpChecksAgain"));
         again.addActionListener(e -> check());
+        hide.setToolTipText(Bundle.getMessage("SetUpChecksHideToolTip"));
+        hide.addActionListener(e -> setSelectedHidden(true));
+        unhide.addActionListener(e -> setSelectedHidden(false));
+        showHidden.addActionListener(e -> check());
+        table.getSelectionModel().addListSelectionListener(e -> enableButtons());
         JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT));
         top.add(summary);
         JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        bottom.add(showHidden);
+        bottom.add(hide);
+        bottom.add(unhide);
         bottom.add(again);
         JPanel p = new JPanel(new BorderLayout());
         p.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
@@ -111,11 +133,72 @@ public class SetUpChecksFrame extends JmriJFrame {
      */
     @InvokeOnGuiThread
     public void check() {
-        List<Finding> found = TrainTrackingChecks.run();
-        model.setFindings(found);
-        summary.setText(found.isEmpty()
+        if (hidden == null) {
+            hidden = new HiddenFindings();
+        }
+        List<Finding> listed = new ArrayList<>();
+        Set<Finding> hiddenListed = new HashSet<>();
+        int shown = 0;
+        int hiddenCount = 0;
+        for (Finding f : TrainTrackingChecks.run()) {
+            if (hidden.isHidden(f)) {
+                hiddenCount++;
+                if (showHidden.isSelected()) {
+                    listed.add(f);
+                    hiddenListed.add(f);
+                }
+            } else {
+                shown++;
+                listed.add(f);
+            }
+        }
+        model.setFindings(listed, hiddenListed);
+        String text = shown == 0
                 ? Bundle.getMessage("SetUpChecksNone")
-                : Bundle.getMessage("SetUpChecksFound", found.size()));
+                : Bundle.getMessage("SetUpChecksFound", shown);
+        if (hiddenCount > 0) {
+            text = text + " " + Bundle.getMessage("SetUpChecksHiddenCount", hiddenCount);
+        }
+        summary.setText(text);
+        showHidden.setText(Bundle.getMessage("SetUpChecksShowHidden", hiddenCount));
+        enableButtons();
+    }
+
+    /**
+     * Hide the selected findings, or show them again, and list what is left.
+     *
+     * @param hide true to hide them, false to show them again
+     */
+    @InvokeOnGuiThread
+    void setSelectedHidden(boolean hide) {
+        List<Finding> selected = new ArrayList<>();
+        for (int row : table.getSelectedRows()) {
+            selected.add(model.getFinding(table.convertRowIndexToModel(row)));
+        }
+        hidden.setHidden(selected, hide);
+        check();
+    }
+
+    private void enableButtons() {
+        boolean anyShown = false;
+        boolean anyHidden = false;
+        for (int row : table.getSelectedRows()) {
+            if (model.isHidden(table.convertRowIndexToModel(row))) {
+                anyHidden = true;
+            } else {
+                anyShown = true;
+            }
+        }
+        hide.setEnabled(anyShown);
+        unhide.setEnabled(anyHidden);
+        unhide.setVisible(showHidden.isSelected());
+    }
+
+    /**
+     * @return the Show Hidden check box, for tests
+     */
+    JCheckBox getShowHidden() {
+        return showHidden;
     }
 
     /**
@@ -143,9 +226,30 @@ public class SetUpChecksFrame extends JmriJFrame {
     }
 
     /**
+     * Greys a hidden finding's row, when hidden findings are listed.
+     */
+    private class HiddenGreyRenderer extends DefaultTableCellRenderer {
+
+        @Override
+        public Component getTableCellRendererComponent(JTable t, Object value, boolean isSelected,
+                boolean hasFocus, int row, int column) {
+            Component c = super.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, column);
+            if (model.isHidden(t.convertRowIndexToModel(row))) {
+                c.setFont(c.getFont().deriveFont(Font.ITALIC));
+                if (!isSelected) {
+                    c.setForeground(Color.GRAY);
+                }
+            } else if (!isSelected) {
+                c.setForeground(t.getForeground());
+            }
+            return c;
+        }
+    }
+
+    /**
      * Shows the whole of a long finding as the cell's tool tip.
      */
-    private static final class WholeTextRenderer extends DefaultTableCellRenderer {
+    private final class WholeTextRenderer extends HiddenGreyRenderer {
 
         @Override
         protected void setValue(Object value) {
@@ -157,10 +261,20 @@ public class SetUpChecksFrame extends JmriJFrame {
     private static final class FindingsModel extends AbstractTableModel {
 
         private List<Finding> findings = new ArrayList<>();
+        private Set<Finding> hiddenFindings = new HashSet<>();
 
-        void setFindings(@Nonnull List<Finding> findings) {
+        void setFindings(@Nonnull List<Finding> findings, @Nonnull Set<Finding> hiddenFindings) {
             this.findings = new ArrayList<>(findings);
+            this.hiddenFindings = new HashSet<>(hiddenFindings);
             fireTableDataChanged();
+        }
+
+        Finding getFinding(int row) {
+            return findings.get(row);
+        }
+
+        boolean isHidden(int row) {
+            return hiddenFindings.contains(findings.get(row));
         }
 
         @Override
