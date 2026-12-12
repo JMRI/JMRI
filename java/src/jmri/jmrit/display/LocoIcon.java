@@ -84,7 +84,7 @@ public class LocoIcon extends PositionableLabel {
     private static int _nextDockX = 0;
     private static int _nextDockY = 0;    
     private static final int DOCK_Y_OFFSET = 20; // row offset
-    private static final int DOCK_Y_MAX = 100;   // max height of rows
+    private static final int DOCK_Y_MAX = 600;   // max height of rows
     private static final int DOCK_X_OFFSET = 50; // column offset
     private static final Object defaultDockLock = new Object(); // only for locking in setDefaultDockPosition
     
