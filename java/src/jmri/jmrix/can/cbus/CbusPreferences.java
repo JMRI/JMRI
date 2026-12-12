@@ -244,7 +244,7 @@ public class CbusPreferences extends PreferencesBean {
      * WRACK, which VLCB deprecates. Off by default.
      *
      * @return true to use the VLCB protocol with VLCB nodes
-     * @since 5.19.2
+     * @since 5.19.3
      */
     public boolean getUseVlcbProtocol() {
         return _useVlcbProtocol;
@@ -254,7 +254,7 @@ public class CbusPreferences extends PreferencesBean {
      * Set whether the Node Manager uses the VLCB protocol with VLCB nodes.
      *
      * @param newVal true to use the VLCB protocol with VLCB nodes
-     * @since 5.19.2
+     * @since 5.19.3
      */
     public void setUseVlcbProtocol(boolean newVal) {
         _useVlcbProtocol = newVal;
