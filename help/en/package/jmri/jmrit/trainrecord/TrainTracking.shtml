@@ -214,7 +214,7 @@
       sensor it is about and saying what is wrong. The checks run when the window opens and
       again on <strong>Check Again</strong>; they only read, and nothing is changed.</p>
 
-      <p><span class="since">since 5.19.2</span>Some findings are advice only. To stop
+      <p><span class="since">since 5.19.3</span>Some findings are advice only. To stop
       seeing one, select it and press <strong>Hide</strong>. It stays hidden in later
       sessions, until what it says changes: a stop point moved further from a detector, for
       example, is shown again. The line above the list says how many are hidden. Check

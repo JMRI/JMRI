@@ -26,7 +26,7 @@ import jmri.util.FileUtil;
  * is a new finding and is shown again.
  *
  * @author Keith Bruce Copyright (C) 2026
- * @since 5.19.2
+ * @since 5.19.3
  */
 final class HiddenFindings {
 
