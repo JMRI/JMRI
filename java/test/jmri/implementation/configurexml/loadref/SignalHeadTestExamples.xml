@@ -264,9 +264,6 @@
     <internalGenerator>yes</internalGenerator>
     <synchronize>no</synchronize>
     <correctHardware>no</correctHardware>
-    <use12HourDisplay>no</use12HourDisplay>
-    <showStopButton>no</showStopButton>
-    <startClockOption>0</startClockOption>
   </timebase>
   <filehistory>
     <operation>

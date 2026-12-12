@@ -90,9 +90,6 @@ This file is created by jmri.jmrit.logixng.actions.WebRequestTest
     <internalGenerator>yes</internalGenerator>
     <synchronize>no</synchronize>
     <correctHardware>no</correctHardware>
-    <use12HourDisplay>no</use12HourDisplay>
-    <showStopButton>no</showStopButton>
-    <startClockOption>0</startClockOption>
   </timebase>
   <LogixNGs class="jmri.jmrit.logixng.implementation.configurexml.DefaultLogixNGManagerXml">
     <Thread>

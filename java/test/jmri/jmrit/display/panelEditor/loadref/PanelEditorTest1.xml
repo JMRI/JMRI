@@ -57,9 +57,6 @@
     <internalGenerator>yes</internalGenerator>
     <synchronize>no</synchronize>
     <correctHardware>no</correctHardware>
-    <use12HourDisplay>no</use12HourDisplay>
-    <showStopButton>no</showStopButton>
-    <startClockOption>0</startClockOption>
   </timebase>
   <paneleditor class="jmri.jmrit.display.panelEditor.configurexml.PanelEditorXml" name="Layer Name Test" x="40" y="40" height="226" width="204" editable="no" positionable="yes" showtooltips="yes" controlling="yes" hide="yes" panelmenu="no" scrollable="both">
     <positionablelabel x="35" y="100" level="3" forcecontroloff="false" hidden="no" positionable="true" showtooltip="true" editable="false" icon="yes" class="jmri.jmrit.display.configurexml.PositionableLabelXml">

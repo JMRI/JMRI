@@ -5213,9 +5213,6 @@
     <internalGenerator>yes</internalGenerator>
     <synchronize>no</synchronize>
     <correctHardware>no</correctHardware>
-    <use12HourDisplay>no</use12HourDisplay>
-    <showStopButton>no</showStopButton>
-    <startClockOption>0</startClockOption>
   </timebase>
   <LayoutEditor class="jmri.jmrit.display.layoutEditor.configurexml.LayoutEditorXml" name="Dewitt Yard" x="0" y="23" windowheight="844" windowwidth="1439" panelheight="489" panelwidth="1333" sliders="no" scrollable="none" editable="no" positionable="yes" controlling="yes" animating="yes" showhelpbar="no" drawgrid="no" snaponadd="no" snaponmove="no" antialiasing="yes" turnoutcircles="no" tooltipsnotedit="no" tooltipsinedit="yes" mainlinetrackwidth="2" xscale="1.0" yscale="1.0" sidetrackwidth="2" defaulttrackcolor="yellow" defaultoccupiedtrackcolor="black" defaultalternativetrackcolor="yellow" defaulttextcolor="yellow" turnoutcirclecolor="black" turnoutcirclesize="2" turnoutdrawunselectedleg="yes" turnoutbx="20.0" turnoutcx="20.0" turnoutwid="10.0" xoverlong="30.0" xoverhwid="10.0" xovershort="10.0" autoblkgenerate="no" redBackground="64" greenBackground="64" blueBackground="64" gridSize="10" gridSize2nd="10" openDispatcher="no" useDirectTurnoutControl="no">
     <layoutTrackDrawingOptions name="Dewitt Yard" class="jmri.jmrit.display.layoutEditor.configurexml.LayoutTrackDrawingOptionsXml">

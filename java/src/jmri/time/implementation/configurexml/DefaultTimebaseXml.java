@@ -6,17 +6,16 @@ import jmri.Timebase;
 import org.jdom2.Element;
 
 /**
- * Store and load the Setup Fast Clock settings of a DefaultTimebase.
+ * Store and load the hardware clock settings of a DefaultTimebase.
  * <p>
- * The settings are the hardware clock options and the display options. They
- * do not belong to one time provider. The time providers store their own
- * data, and the internal clock stores the start options.
+ * The time providers store their own data, and the internal clock stores the
+ * start options. {@link jmri.time.TimePreferences} has the display options.
  * <p>
  * The file uses the jmri.time words: the generator is the clock that the
  * others follow. The Timebase methods still say master: internalGenerator
  * stores getInternalMaster(), and generatorName stores getMasterName().
  * <p>
- * Older panel files store these settings as attributes of the timebase
+ * Older panel files store all of these settings as attributes of the timebase
  * element. {@link jmri.jmrit.simpleclock.configurexml.SimpleTimebaseXml}
  * loads them.
  */
@@ -35,9 +34,6 @@ public class DefaultTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
         }
         element.addContent(new Element("synchronize").addContent(yesNo(clock.getSynchronize())));
         element.addContent(new Element("correctHardware").addContent(yesNo(clock.getCorrectHardware())));
-        element.addContent(new Element("use12HourDisplay").addContent(yesNo(clock.use12HourDisplay())));
-        element.addContent(new Element("showStopButton").addContent(yesNo(clock.getShowStopButton())));
-        element.addContent(new Element("startClockOption").addContent(Integer.toString(clock.getStartClockOption())));
 
         return element;
     }
@@ -49,7 +45,6 @@ public class DefaultTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
      */
     @Override
     public boolean load(Element shared, Element perNode) {
-        boolean result = true;
         Timebase clock = InstanceManager.getDefault(Timebase.class);
 
         String text = shared.getChildTextTrim("internalGenerator");
@@ -68,28 +63,14 @@ public class DefaultTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
         if (text != null) {
             clock.setCorrectHardware(isYes(text), false);
         }
-        text = shared.getChildTextTrim("use12HourDisplay");
-        if (text != null) {
-            clock.set12HourDisplay(isYes(text), false);
-        }
-        text = shared.getChildTextTrim("showStopButton");
-        if (text != null) {
-            clock.setShowStopButton(isYes(text));
-        }
 
-        text = shared.getChildTextTrim("startClockOption");
-        if (text != null) {
-            try {
-                clock.setStartClockOption(Integer.parseInt(text));
-                clock.initializeClock();
-            } catch (NumberFormatException e) {
-                log.error("Start clock option is not a number: {}", text);
-                result = false;
-            }
+        // the window is a preference, so a second panel file must not open it again
+        if (!clock.getIsInitialized()) {
+            clock.initializeClock();
         }
 
         clock.initializeHardwareClock();
-        return result;
+        return true;
     }
 
     @Override
@@ -105,5 +86,5 @@ public class DefaultTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
         return "yes".equals(text);
     }
 
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(DefaultTimebaseXml.class);
+//    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(DefaultTimebaseXml.class);
 }

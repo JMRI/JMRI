@@ -44,9 +44,6 @@
         <xs:element name="generatorName" type="xs:string" minOccurs="0" maxOccurs="1"/>
         <xs:element name="synchronize" type="yesNoType" minOccurs="0" maxOccurs="1"/>
         <xs:element name="correctHardware" type="yesNoType" minOccurs="0" maxOccurs="1"/>
-        <xs:element name="use12HourDisplay" type="yesNoType" minOccurs="0" maxOccurs="1"/>
-        <xs:element name="showStopButton" type="yesNoType" minOccurs="0" maxOccurs="1"/>
-        <xs:element name="startClockOption" type="xs:nonNegativeInteger" minOccurs="0" maxOccurs="1"/>
       </xs:sequence>
       <xs:attribute name="class" type="classType" use="required"/>
       <xs:attribute name="time" type="xs:string"/>

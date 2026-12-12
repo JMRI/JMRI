@@ -59,9 +59,6 @@
     <internalGenerator>yes</internalGenerator>
     <synchronize>no</synchronize>
     <correctHardware>no</correctHardware>
-    <use12HourDisplay>no</use12HourDisplay>
-    <showStopButton>no</showStopButton>
-    <startClockOption>0</startClockOption>
   </timebase>
   <filehistory/>
   <!--Written by JMRI version 4.7.4ish+jake+20170508T0603Z+R3cb853fe70 on Sun May 07 23:03:34 PDT 2017 $Id$-->

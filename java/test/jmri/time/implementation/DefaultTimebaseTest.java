@@ -20,6 +20,7 @@ import jmri.jmrix.internal.InternalSystemConnectionMemo;
 import jmri.managers.DefaultInstanceInitializer;
 import jmri.time.EventRecorder;
 import jmri.time.RateSetter;
+import jmri.time.TimePreferences;
 import jmri.time.TimeProvider;
 import jmri.time.TimeProviderManager;
 import jmri.time.implementation.configurexml.DefaultTimebaseXml;
@@ -197,8 +198,6 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
         clock.setInternalMaster(false, false);
         clock.setSynchronize(true, false);
         clock.setCorrectHardware(true, false);
-        clock.set12HourDisplay(true, false);
-        clock.setShowStopButton(true);
         Element providerElement = new InternalTimeProviderXml().store(internalClock());
         Element element = new DefaultTimebaseXml().store(clock);
 
@@ -210,8 +209,6 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
         clock.setInternalMaster(true, false);
         clock.setSynchronize(false, false);
         clock.setCorrectHardware(false, false);
-        clock.set12HourDisplay(false, false);
-        clock.setShowStopButton(false);
         clock.userSetRate(1.0);
 
         assertTrue(new InternalTimeProviderXml().load(providerElement, null), "clock loaded");
@@ -228,8 +225,35 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
         assertEquals(hardware.getHardwareClockName(), clock.getMasterName(), "master name");
         assertTrue(clock.getSynchronize(), "synchronize");
         assertTrue(clock.getCorrectHardware(), "correct hardware");
-        assertTrue(clock.use12HourDisplay(), "12-hour display");
-        assertTrue(clock.getShowStopButton(), "stop button");
+    }
+
+    @Test
+    public void testOldFileSetsTheDisplayPreferences() {
+        Element old = new Element("timebase");
+        old.setAttribute("class", "jmri.jmrit.simpleclock.configurexml.SimpleTimebaseXml");
+        old.setAttribute("display", "yes");
+        old.setAttribute("showbutton", "yes");
+        assertTrue(new SimpleTimebaseXml().load(old, null), "old format loaded");
+        TimePreferences preferences = InstanceManager.getDefault(TimePreferences.class);
+        assertTrue(preferences.isUse12HourDisplay(), "12-hour display");
+        assertTrue(preferences.isShowStopButton(), "stop button");
+    }
+
+    @Test
+    public void testClockWindowOpensOnlyForTheFirstPanelFile() {
+        int[] opened = {0};
+        Timebase counting = new DefaultTimebase(InstanceManager.getDefault(InternalSystemConnectionMemo.class)) {
+            @Override
+            public void initializeClock() {
+                opened[0]++;
+            }
+        };
+        InstanceManager.setDefault(Timebase.class, counting);
+        Element element = new DefaultTimebaseXml().store(counting);
+        new DefaultTimebaseXml().load(element, null);
+        new DefaultTimebaseXml().load(element, null);
+        counting.dispose();
+        assertEquals(1, opened[0], "windows opened");
     }
 
     @Test

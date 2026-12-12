@@ -9,6 +9,7 @@ import java.util.*;
 
 import jmri.*;
 import jmri.jmrix.internal.InternalSystemConnectionMemo;
+import jmri.profile.ProfileManager;
 import jmri.time.*;
 
 /**
@@ -47,10 +48,7 @@ public class DefaultTimebase extends AbstractTimebase {
     private ClockControl hardwareTimeSource = null; // ClockControl instance of hardware time source
     private boolean synchronizeWithHardware = false; // true indicates need to synchronize
     private boolean correctHardware = false; // true indicates hardware correction requested
-    private boolean display12HourClock = false; // true if 12-hour clock display is requested
-    private int startClockOption = NONE; // request start of a clock at start up
     private boolean notInitialized = true; // true before initialization received from start up
-    private boolean showStopButton = false; // true indicates start up with start/stop button displayed
 
     private java.text.SimpleDateFormat timeStorageFormat = null;
 
@@ -359,8 +357,9 @@ public class DefaultTimebase extends AbstractTimebase {
     @Override
     @InvokeOnGuiThread
     public void set12HourDisplay(boolean display, boolean update) {
-        if (display != display12HourClock) {
-            display12HourClock = display;
+        if (getPreferences().isUse12HourDisplay() != display) {
+            getPreferences().setUse12HourDisplay(display);
+            savePreferences();
             if (update) {
                 // Note if there are multiple hardware clocks, this should be a loop over all hardware clocks
                 InstanceManager.getDefault(ClockControl.class).initializeHardwareClock(
@@ -371,7 +370,7 @@ public class DefaultTimebase extends AbstractTimebase {
 
     @Override
     public boolean use12HourDisplay() {
-        return display12HourClock;
+        return getPreferences().isUse12HourDisplay();
     }
 
     @Override
@@ -397,15 +396,16 @@ public class DefaultTimebase extends AbstractTimebase {
     @Override
     @InvokeOnGuiThread
     public void setShowStopButton(boolean displayed) {
-        if (showStopButton != displayed) {
-            showStopButton = displayed;
+        if (getPreferences().isShowStopButton() != displayed) {
+            getPreferences().setShowStopButton(displayed);
+            savePreferences();
             firePropertyChange("config", 0, 1); // inform listeners that the clock config has changed
         }
     }
 
     @Override
     public boolean getShowStopButton() {
-        return showStopButton;
+        return getPreferences().isShowStopButton();
     }
 
     @Override
@@ -474,21 +474,31 @@ public class DefaultTimebase extends AbstractTimebase {
     @Override
     @InvokeOnGuiThread
     public void setStartClockOption(int option) {
-        if (startClockOption != option) {
-            startClockOption = option;
+        if (getPreferences().getStartClockOption() != option) {
+            getPreferences().setStartClockOption(option);
+            savePreferences();
             firePropertyChange("config", 0, 1); // inform listeners that the clock config has changed
         }
     }
 
     @Override
     public int getStartClockOption() {
-        return startClockOption;
+        return getPreferences().getStartClockOption();
+    }
+
+    // not a field: JMRI can replace the object when it reads the profile
+    private TimePreferences getPreferences() {
+        return InstanceManager.getDefault(TimePreferences.class);
+    }
+
+    private void savePreferences() {
+        getPreferences().savePreferences(ProfileManager.getDefault().getActiveProfile());
     }
 
     @Override
     @InvokeOnGuiThread
     public void initializeClock() {
-        switch (startClockOption) {
+        switch (getStartClockOption()) {
             case NIXIE_CLOCK:
                 jmri.jmrit.nixieclock.NixieClockFrame f = new jmri.jmrit.nixieclock.NixieClockFrame();
                 f.setVisible(true);
@@ -506,7 +516,7 @@ public class DefaultTimebase extends AbstractTimebase {
                 p.setVisible(true);
                 break;
             default:
-                log.debug("initializeClock() called with invalid startClockOption: {}", startClockOption);
+                log.debug("initializeClock() called with invalid startClockOption: {}", getStartClockOption());
         }
     }
 
