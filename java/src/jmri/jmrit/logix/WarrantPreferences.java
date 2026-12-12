@@ -624,7 +624,7 @@ public class WarrantPreferences extends AbstractPreferencesManager {
      *
      * @return true to refuse such blocks; false, the default, to allocate
      *         blocks without looking at other systems, as before
-     * @since 5.19.2
+     * @since 5.19.3
      */
     public boolean getKeepOffDispatcherTrack() {
         return _keepOffDispatcherTrack;
@@ -635,7 +635,7 @@ public class WarrantPreferences extends AbstractPreferencesManager {
      * holds.
      *
      * @param set true to refuse such blocks
-     * @since 5.19.2
+     * @since 5.19.3
      */
     public void setKeepOffDispatcherTrack(boolean set) {
         _keepOffDispatcherTrack = set;
@@ -646,7 +646,7 @@ public class WarrantPreferences extends AbstractPreferencesManager {
      * holds.
      *
      * @return true to refuse such blocks; false, the default, as before
-     * @since 5.19.2
+     * @since 5.19.3
      */
     public boolean getKeepOffEntryExitRoutes() {
         return _keepOffEntryExitRoutes;
@@ -656,7 +656,7 @@ public class WarrantPreferences extends AbstractPreferencesManager {
      * Set whether a warrant is refused a block an Entry/Exit route holds.
      *
      * @param set true to refuse such blocks
-     * @since 5.19.2
+     * @since 5.19.3
      */
     public void setKeepOffEntryExitRoutes(boolean set) {
         _keepOffEntryExitRoutes = set;
@@ -667,7 +667,7 @@ public class WarrantPreferences extends AbstractPreferencesManager {
      * own, such as one driven by hand, is about to enter.
      *
      * @return true to refuse such blocks; false, the default, as before
-     * @since 5.19.2
+     * @since 5.19.3
      */
     public boolean getKeepOffTrackAheadOfTrains() {
         return _keepOffTrackAheadOfTrains;
@@ -678,7 +678,7 @@ public class WarrantPreferences extends AbstractPreferencesManager {
      * to enter.
      *
      * @param set true to refuse such blocks
-     * @since 5.19.2
+     * @since 5.19.3
      */
     public void setKeepOffTrackAheadOfTrains(boolean set) {
         _keepOffTrackAheadOfTrains = set;

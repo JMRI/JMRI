@@ -39,7 +39,7 @@ import jmri.TrainRecordManager;
  * told the Block was let go of, so a system waiting for it looks again.
  *
  * @author Keith Bruce Copyright (C) 2026
- * @since 5.19.2
+ * @since 5.19.3
  */
 public class TrainHoldsBlockAhead implements BlockHolders.Source, InstanceManagerAutoDefault {
 

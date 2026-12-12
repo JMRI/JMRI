@@ -29,7 +29,7 @@ import javax.annotation.Nonnull;
  * with the same user name.
  *
  * @author Keith Bruce Copyright (C) 2026
- * @since 5.19.2
+ * @since 5.19.3
  */
 public class BlockHolders implements InstanceManagerAutoDefault {
 

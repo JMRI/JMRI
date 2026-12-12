@@ -213,7 +213,7 @@ public class EntryExitPairs extends VetoableChangeSupport implements Manager<Des
      *
      * @param keepOff true to refuse such routes; false, the default, to set
      *                routes without looking at other systems, as before
-     * @since 5.19.2
+     * @since 5.19.3
      */
     public void setKeepOffHeldTrack(boolean keepOff) {
         keepOffHeldTrack = keepOff;
@@ -228,7 +228,7 @@ public class EntryExitPairs extends VetoableChangeSupport implements Manager<Des
      *
      * @return true if such routes are refused; false, the default, if routes
      *         are set without looking at other systems
-     * @since 5.19.2
+     * @since 5.19.3
      */
     public boolean isKeepOffHeldTrack() {
         return keepOffHeldTrack;
