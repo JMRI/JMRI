@@ -37,8 +37,8 @@ public interface CurrentTimeProviderHandler extends VetoableChangeListener {
 
     /**
      * Fired when the current time provider can no longer be current, or is
-     * deleted, and the handler changes to the internal clock. The old value is
-     * the lost time provider; the new value is the internal clock.
+     * deleted, and the handler changes to the internal time provider. The old
+     * value is the lost time provider; the new value is the internal one.
      */
     String PROPERTY_CHANGE_CURRENT_TIME_PROVIDER_LOST = "currentTimeProviderLost";
 

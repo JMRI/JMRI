@@ -104,12 +104,12 @@ public class MrcLikeTimeProviderScaffold extends AbstractTimeProvider implements
 
     @Override
     public ZonedDateTime getStartTime() {
-        throw new UnsupportedOperationException("This clock has no start time");
+        throw new UnsupportedOperationException("This time provider has no start time");
     }
 
     @Override
     public void setStartTime(ZonedDateTime time) {
-        throw new UnsupportedOperationException("This clock has no start time");
+        throw new UnsupportedOperationException("This time provider has no start time");
     }
 
     @Override
@@ -119,7 +119,7 @@ public class MrcLikeTimeProviderScaffold extends AbstractTimeProvider implements
 
     @Override
     public void setSetStartTime(boolean set) {
-        throw new UnsupportedOperationException("This clock has no start time");
+        throw new UnsupportedOperationException("This time provider has no start time");
     }
 
 }

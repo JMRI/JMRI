@@ -16,7 +16,7 @@ import jmri.util.TimerUtil;
 public class InternalTimeProvider extends AbstractTimeProvider
         implements TimeSetter, RunSetter {
 
-    /** The name, without the system prefix, of the internal clock that JMRI creates. */
+    /** The name, without the system prefix, of the default internal time provider. */
     public static final String DEFAULT_NAME = "InternalTimeProvider";
 
     private static final int _100_MILLISECONDS = 100;
@@ -334,7 +334,7 @@ public class InternalTimeProvider extends AbstractTimeProvider
 
     /**
      * Get the run state at start.
-     * @return true to start the clock, false to stop it
+     * @return true to start the time provider, false to stop it
      */
     public boolean getStartRun() {
         return _startRun;
@@ -342,7 +342,7 @@ public class InternalTimeProvider extends AbstractTimeProvider
 
     /**
      * Set the run state at start.
-     * @param run true to start the clock, false to stop it
+     * @param run true to start the time provider, false to stop it
      */
     public void setStartRun(boolean run) {
         _startRun = run;
@@ -350,7 +350,7 @@ public class InternalTimeProvider extends AbstractTimeProvider
 
     /**
      * Is the run state set when the panel file is loaded?
-     * If not, the clock keeps the run state that it had when it was stored.
+     * If not, the time provider keeps the run state that it had when it was stored.
      * @return true if the run state is set at start, false otherwise
      */
     public boolean isSetStartRun() {
@@ -385,7 +385,7 @@ public class InternalTimeProvider extends AbstractTimeProvider
 
     /**
      * Is the rate set when the panel file is loaded?
-     * If not, the clock keeps the rate that it had when it was stored.
+     * If not, the time provider keeps the rate that it had when it was stored.
      * @return true if the rate is set at start, false otherwise
      */
     public boolean isSetStartRate() {

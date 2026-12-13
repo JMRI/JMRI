@@ -178,7 +178,7 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
     @Test
     public void testStoreKeepsSetupFastClockOptions(@TempDir File dir) throws IOException {
         JUnitUtil.initConfigureManager();
-        // the internal clock stores the start options; its manager was made before the configure manager
+        // the internal time provider stores the start options; its manager was made before the configure manager
         InstanceManager.getDefault(ConfigureManager.class).registerConfig(
                 InstanceManager.getDefault(InternalSystemConnectionMemo.class).getTimeProviderManager(), jmri.Manager.TIMEPROVIDERS);
         // the Timebase JMRI builds at startup, as a panel file store sees it
@@ -198,7 +198,7 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
         clock.setInternalMaster(false, false);
         clock.setSynchronize(true, false);
         clock.setCorrectHardware(true, false);
-        Element providerElement = new InternalTimeProviderXml().store(internalClock());
+        Element providerElement = new InternalTimeProviderXml().store(internalTimeProvider());
         Element element = new DefaultTimebaseXml().store(clock);
 
         // set every option back, so the load must restore each one
@@ -211,7 +211,7 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
         clock.setCorrectHardware(false, false);
         clock.userSetRate(1.0);
 
-        assertTrue(new InternalTimeProviderXml().load(providerElement, null), "clock loaded");
+        assertTrue(new InternalTimeProviderXml().load(providerElement, null), "time provider loaded");
         assertTrue(new DefaultTimebaseXml().load(element, null), "loaded");
         assertEquals(Timebase.ClockInitialRunState.DO_STOP, clock.getClockInitialRunState(), "initial run state");
         assertFalse(clock.getRun(), "stopped at start");
@@ -269,7 +269,7 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
     @Test
     public void testStartTimeNotAppliedWhenNotSetAtStart() throws Exception {
         clock.setStartSetTime(false, at(6, 30));
-        Element element = new InternalTimeProviderXml().store(internalClock());
+        Element element = new InternalTimeProviderXml().store(internalTimeProvider());
         clock.setTime(at(9, 0));
         clock.setRun(false);
         assertTrue(new InternalTimeProviderXml().load(element, null), "loaded");
@@ -281,7 +281,7 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
     public void testKeepsSetTimeOptionWithoutStartTime() throws Exception {
         // the Exclude Timebase preference stores no start time
         clock.setStartSetTime(true, at(6, 30));
-        Element element = new InternalTimeProviderXml().store(internalClock());
+        Element element = new InternalTimeProviderXml().store(internalTimeProvider());
         element.removeChild("startTime");
         clock.setStartSetTime(false, at(6, 30));
         assertTrue(new InternalTimeProviderXml().load(element, null), "loaded");
@@ -313,7 +313,7 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
     public void testOutOfRangeStartRateIsSkipped() throws Exception {
         clock.setSetRateAtStart(true);
         clock.setStartRate(2.0);
-        Element element = new InternalTimeProviderXml().store(internalClock());
+        Element element = new InternalTimeProviderXml().store(internalTimeProvider());
         element.getChild("startRate").setText("-3.0");
         assertTrue(new InternalTimeProviderXml().load(element, null), "a bad start rate does not fail the load");
         JUnitAppender.assertErrorMessageStartsWith("Stored start rate -3.0 is outside");
@@ -339,7 +339,7 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
         assertFalse(clock.getRun(), "stored running state kept");
     }
 
-    private InternalTimeProvider internalClock() {
+    private InternalTimeProvider internalTimeProvider() {
         return (InternalTimeProvider) InstanceManager.getDefault(TimeProviderManager.class).getCurrentTimeProvider();
     }
 

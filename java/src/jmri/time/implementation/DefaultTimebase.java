@@ -379,20 +379,20 @@ public class DefaultTimebase extends AbstractTimebase {
     @InvokeOnGuiThread
     public void setClockInitialRunState(ClockInitialRunState state) {
         if (getClockInitialRunState() != state) {
-            InternalTimeProvider clock = getInternalClock();
-            clock.setSetStartRun(state != ClockInitialRunState.DO_NOTHING);
-            clock.setStartRun(state != ClockInitialRunState.DO_STOP);
+            InternalTimeProvider timeProvider = getInternalTimeProvider();
+            timeProvider.setSetStartRun(state != ClockInitialRunState.DO_NOTHING);
+            timeProvider.setStartRun(state != ClockInitialRunState.DO_STOP);
             firePropertyChange("config", 0, 1); // inform listeners that the clock config has changed
         }
     }
 
     @Override
     public ClockInitialRunState getClockInitialRunState() {
-        InternalTimeProvider clock = getInternalClock();
-        if (!clock.isSetStartRun()) {
+        InternalTimeProvider timeProvider = getInternalTimeProvider();
+        if (!timeProvider.isSetStartRun()) {
             return ClockInitialRunState.DO_NOTHING;
         }
-        return clock.getStartRun() ? ClockInitialRunState.DO_START : ClockInitialRunState.DO_STOP;
+        return timeProvider.getStartRun() ? ClockInitialRunState.DO_START : ClockInitialRunState.DO_STOP;
     }
 
     @Override
@@ -413,64 +413,64 @@ public class DefaultTimebase extends AbstractTimebase {
     @Override
     @InvokeOnGuiThread
     public void setStartSetTime(boolean set, Date time) {
-        InternalTimeProvider clock = getInternalClock();
+        InternalTimeProvider timeProvider = getInternalTimeProvider();
         ZonedDateTime startTime = ZonedDateTime.ofInstant(time.toInstant(), ZoneId.systemDefault());
-        if (clock.isSetStartTime() != set || !clock.getStartTime().toInstant().equals(startTime.toInstant())) {
-            clock.setSetStartTime(set);
-            clock.setStartTime(startTime);
+        if (timeProvider.isSetStartTime() != set || !timeProvider.getStartTime().toInstant().equals(startTime.toInstant())) {
+            timeProvider.setSetStartTime(set);
+            timeProvider.setStartTime(startTime);
             firePropertyChange("config", 0, 1); // inform listeners that the clock config has changed
         }
     }
 
     @Override
     public boolean getStartSetTime() {
-        return getInternalClock().isSetStartTime();
+        return getInternalTimeProvider().isSetStartTime();
     }
 
     @Override
     @InvokeOnGuiThread
     public void setStartRate(double factor) {
-        InternalTimeProvider clock = getInternalClock();
-        if (Math.abs(clock.getStartRate() - factor) > 0.0001) { //avoid possible float precision errors
-            clock.setStartRate(factor);
+        InternalTimeProvider timeProvider = getInternalTimeProvider();
+        if (Math.abs(timeProvider.getStartRate() - factor) > 0.0001) { //avoid possible float precision errors
+            timeProvider.setStartRate(factor);
             firePropertyChange("config", 0, 1); // inform listeners that the clock config has changed
         }
     }
 
     @Override
     public double getStartRate() {
-        return getInternalClock().getStartRate();
+        return getInternalTimeProvider().getStartRate();
     }
 
     @Override
     @InvokeOnGuiThread
     public void setSetRateAtStart(boolean set) {
-        InternalTimeProvider clock = getInternalClock();
-        if (clock.isSetStartRate() != set) {
-            clock.setSetStartRate(set);
+        InternalTimeProvider timeProvider = getInternalTimeProvider();
+        if (timeProvider.isSetStartRate() != set) {
+            timeProvider.setSetStartRate(set);
             firePropertyChange("config", 0, 1); // inform listeners that the clock config has changed
         }
     }
 
     @Override
     public boolean getSetRateAtStart() {
-        return getInternalClock().isSetStartRate();
+        return getInternalTimeProvider().isSetStartRate();
     }
 
     @Override
     public Date getStartTime() {
-        return Date.from(getInternalClock().getStartTime().toInstant());
+        return Date.from(getInternalTimeProvider().getStartTime().toInstant());
     }
 
-    // the Setup Fast Clock start options belong to the internal clock
-    private InternalTimeProvider getInternalClock() {
+    // the Setup Fast Clock start options belong to the internal time provider
+    private InternalTimeProvider getInternalTimeProvider() {
         TimeProviderManager manager = InstanceManager.getDefault(TimeProviderManager.class);
         String name = memo.getSystemPrefix() + manager.typeLetter() + InternalTimeProvider.DEFAULT_NAME;
-        TimeProvider clock = manager.getBySystemName(name);
-        if (!(clock instanceof InternalTimeProvider)) {
-            throw new IllegalStateException("The internal clock " + name + " does not exist");
+        TimeProvider timeProvider = manager.getBySystemName(name);
+        if (!(timeProvider instanceof InternalTimeProvider)) {
+            throw new IllegalStateException("The internal time provider " + name + " does not exist");
         }
-        return (InternalTimeProvider) clock;
+        return (InternalTimeProvider) timeProvider;
     }
 
     @Override
@@ -488,7 +488,7 @@ public class DefaultTimebase extends AbstractTimebase {
         return getPreferences().getStartClockOption();
     }
 
-    // not a field: JMRI can replace the object when it reads the profile
+    // not a field: the object can be replaced when the profile is read
     private TimePreferences getPreferences() {
         return InstanceManager.getDefault(TimePreferences.class);
     }

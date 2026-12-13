@@ -16,7 +16,7 @@ import org.openide.util.lookup.ServiceProvider;
 /**
  * The fast clock preferences, kept with the profile.
  * <p>
- * These settings are about how JMRI shows the time. They do not belong to one
+ * These settings are about how the time is shown. They do not belong to one
  * time provider, so the panel file does not store them.
  *
  * @since 5.19.2
@@ -102,7 +102,7 @@ public class TimePreferences extends AbstractPreferencesManager implements Insta
     }
 
     /**
-     * Get the clock window that opens one time, when JMRI loads a panel file.
+     * Get the clock window that opens one time, when a panel file loads.
      *
      * @return the window, for example {@link Timebase#NIXIE_CLOCK}, or
      *         {@link Timebase#NONE}
@@ -112,7 +112,7 @@ public class TimePreferences extends AbstractPreferencesManager implements Insta
     }
 
     /**
-     * Set the clock window that opens one time, when JMRI loads a panel file.
+     * Set the clock window that opens one time, when a panel file loads.
      *
      * @param option the window, for example {@link Timebase#NIXIE_CLOCK}, or
      *               {@link Timebase#NONE}

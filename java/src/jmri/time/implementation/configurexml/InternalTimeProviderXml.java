@@ -36,7 +36,7 @@ public class InternalTimeProviderXml extends jmri.managers.configurexml.Abstract
         ChangeableDoubleRateXml.store(p.getRate(), element);
 
         // The time is not stored. Without the option to set the time at
-        // start, the clock starts at the computer time, as with
+        // start, the time provider starts at the computer time, as with
         // SimpleTimebase, and the panel file does not change at each store.
         element.addContent(new Element("setStartRun").addContent(p.isSetStartRun() ? "yes" : "no"));
         element.addContent(new Element("startRun").addContent(p.getStartRun() ? "yes" : "no"));
@@ -59,7 +59,7 @@ public class InternalTimeProviderXml extends jmri.managers.configurexml.Abstract
 
         if (tp == null) {
             InternalTimeProvider newTimeProvider = new InternalTimeProvider(sys, uname).init();
-            // a new fast clock runs, as the internal clock that the manager makes does
+            // start it, as the manager does with the internal time provider that it makes
             newTimeProvider.start();
             InstanceManager.getDefault(TimeProviderManager.class).register(newTimeProvider);
             tp = newTimeProvider;

@@ -25,7 +25,7 @@ public interface TimeSetter {
     /**
      * Set the time of the time provider.
      * The time provider sets the fields that it has, and ignores the others.
-     * For example, a clock with only hours and minutes ignores the date.
+     * For example, a time provider with only hours and minutes ignores the date.
      * @param time the time
      * @throws IllegalStateException if canSetTime() returns false
      */

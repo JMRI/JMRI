@@ -8,11 +8,12 @@ import org.jdom2.Element;
 /**
  * Store and load the hardware clock settings of a DefaultTimebase.
  * <p>
- * The time providers store their own data, and the internal clock stores the
- * start options. {@link jmri.time.TimePreferences} has the display options.
+ * The time providers store their own data, and the internal time
+ * provider stores the start options. {@link jmri.time.TimePreferences} has the
+ * display options.
  * <p>
- * The file uses the jmri.time words: the generator is the clock that the
- * others follow. The Timebase methods still say master: internalGenerator
+ * The file uses the jmri.time words: the generator is the time provider that
+ * the others follow. The Timebase methods still say master: internalGenerator
  * stores getInternalMaster(), and generatorName stores getMasterName().
  * <p>
  * Older panel files store all of these settings as attributes of the timebase
@@ -40,7 +41,7 @@ public class DefaultTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
 
     /**
      * Load the settings, then open the clock window and start the hardware
-     * clocks. The internal clock loads before this and applies the start
+     * clocks. The internal time provider loads before this and applies the start
      * options.
      */
     @Override
