@@ -21,6 +21,7 @@
         <li><a href="#sensor">Sensor</a></li>
         <li><a href="#reporter">Reporter</a></li>
         <li><a href="#physicaldetails">Physical Details</a></li>
+        <li><a href="#track">Track</a></li>
         <li><a href="#usage">Usage</a></li>
         <li><a href="#properties">Properties</a></li>
       </ul>
@@ -233,6 +234,35 @@
           <p>A selected neighbor is stored in the <strong>Properties</strong> tab.</p>
         </dd>
       </dl>
+
+      <h2 id="track"><span class="since">since 5.19.3</span>Track</h2>
+
+      <p>Whether this Block's track has power, and whether it has a track error. Nothing in JMRI
+      acts on these unless you choose a feature that does; train tracking can use them, for
+      example to treat a Block without power as not known, rather than empty.</p>
+
+      <dl>
+        <dt>Power Sensor</dt>
+
+        <dd>A sensor that is Active while this Block's track has power, such as the trip output of a
+        power district or circuit breaker, or a section switch on a DC cab control layout. Leave it
+        empty for a Block whose power is the layout's track power: then the Block has power when
+        every connection reports track power on, and has none while any reports it off or idle.
+        After the layout's track power comes on, JMRI waits one second for detection to settle
+        before it counts as on. For a power sensor, set the sensor's own Delay to Active for
+        that.</dd>
+
+        <dt>Inverted</dt>
+
+        <dd>Check this if the sensor is Active while the track has <em>no</em> power.</dd>
+
+        <dt>Error Sensor</dt>
+
+        <dd>A sensor that is Active while this Block has a track error, from a short circuit or
+        derailment detector, as an OBlock's error sensor is.</dd>
+      </dl>
+
+      <p>The power and error sensors are stored in the <strong>Properties</strong> tab.</p>
 
       <h2 id="usage">Usage</h2>
 
