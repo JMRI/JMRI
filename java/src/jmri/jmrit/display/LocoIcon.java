@@ -96,8 +96,8 @@ public class LocoIcon extends PositionableLabel {
             _dockY = _nextDockY;
             _nextDockY += DOCK_Y_OFFSET;
             if (_nextDockY >= DOCK_Y_MAX) {
-                // start another column
-                if (_nextDockY % DOCK_Y_OFFSET == 0) { // offset every other row)
+                // start another column - every other one is vertically offset by half an icon
+                if (_nextDockY % DOCK_Y_OFFSET == 0) {
                     _nextDockY = DOCK_Y_OFFSET/2;
                 } else {
                     _nextDockY = 0;
