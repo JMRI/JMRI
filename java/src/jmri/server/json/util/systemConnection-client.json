@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/util/systemConnection-client.json",
     "title": "jmri-json-systemConnection-client-message",
     "type": "object",
     "description": "Schema data object in message from client to JMRI for type \"systemConnection\". A put creates a connection, a post changes it and a delete removes it.",

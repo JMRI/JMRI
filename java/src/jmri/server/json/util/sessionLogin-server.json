@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/util/sessionLogin-server.json",
     "title": "jmri-json-sessionLogin-server-message",
     "type": "object",
     "description": "Schema data object in message from server to client for type \"sessionLogin\"",

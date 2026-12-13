@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/util/sessionLogout-server.json",
     "title": "jmri-json-sessionLogout-server-message",
     "type": "object",
     "description": "Schema data object in message from server to client for type \"sessionLogout\"",

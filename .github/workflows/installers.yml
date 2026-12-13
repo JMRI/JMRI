@@ -286,6 +286,33 @@ jobs:
         fi
         rm -f "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/cert.p12"
 
+  # branch builds only: starts Upload Installers for this run. A dispatch is needed because a run
+  # that GITHUB_TOKEN started (Master Installers, Nightly Installers) starts no workflow_run.
+  upload:
+    name: Start jmri.org upload
+    # waits for draft-release (official builds only) so the upload doesn't wait out the draft release; it is
+    # skipped on other builds, which then start the upload as soon as macos-sign ends
+    needs: [linux-windows, macos-sign, draft-release]
+    if: >-
+      !cancelled() && github.repository == 'JMRI/JMRI' && needs.linux-windows.outputs.pr == ''
+      && needs.linux-windows.result == 'success' && needs.macos-sign.result == 'success'
+      && needs.draft-release.result != 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      DISPATCH_REF: ${{ github.event.repository.default_branch }}
+      BRANCH: ${{ needs.linux-windows.outputs.branch }}
+      RUN_ID: ${{ github.run_id }}
+    steps:
+    - name: Dispatch the upload
+      # a failed dispatch must not fail a good build: Nightly Installers finds builds that were not uploaded
+      continue-on-error: true
+      run: gh workflow run installers-upload.yml -R "$REPO" --ref "$DISPATCH_REF" -f run-id="$RUN_ID" -f branch="$BRANCH"
+
   # release branches only: leaves a draft release for a maintainer to check and publish
   draft-release:
     name: Draft GitHub release

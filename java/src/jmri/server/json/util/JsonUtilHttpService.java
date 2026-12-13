@@ -15,7 +15,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-import java.io.IOException;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1288,87 +1287,77 @@ public class JsonUtilHttpService extends JsonHttpService {
     @Override
     public JsonNode doSchema(String type, boolean server, JsonRequest request) throws JsonException {
         int id = request.id;
-        try {
-            switch (type) {
-                case JSON.CONFIG_PROFILE:
-                case JSON.CONFIG_PROFILES:
-                    return doSchema(type,
-                            server,
-                            "jmri/server/json/util/configProfile-server.json",
-                            "jmri/server/json/util/configProfile-client.json",
-                            id);
-                case JSON.NETWORK_SERVICE:
-                case JSON.NETWORK_SERVICES:
-                    return doSchema(type,
-                            server,
-                            "jmri/server/json/util/networkService-server.json",
-                            "jmri/server/json/util/networkService-client.json",
-                            id);
-                case JSON.PANEL:
-                case JSON.PANELS:
-                    return doSchema(type,
-                            server,
-                            "jmri/server/json/util/panel-server.json",
-                            "jmri/server/json/util/panel-client.json",
-                            id);
-                case JSON.SYSTEM_CONNECTION:
-                case JSON.SYSTEM_CONNECTIONS:
-                    return doSchema(type,
-                            server,
-                            "jmri/server/json/util/systemConnection-server.json",
-                            "jmri/server/json/util/systemConnection-client.json",
-                            id);
-                case JSON.CONNECTION_TYPE:
-                case JSON.CONNECTION_TYPES:
-                    return doSchema(type,
-                            server,
-                            "jmri/server/json/util/connectionType-server.json",
-                            "jmri/server/json/util/connectionType-client.json",
-                            id);
-                case JsonException.ERROR:
-                case JSON.LIST:
-                case JSON.PONG:
-                    if (server) {
-                        return doSchema(type, server,
-                                this.mapper.readTree(this.getClass().getClassLoader()
-                                        .getResourceAsStream(RESOURCE_PATH + type + "-server.json")),
-                                id);
-                    } else {
-                        throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
-                                Bundle.getMessage(request.locale, "NotAClientType", type), id);
-                    }
-                case JSON.LOCALE:
-                case JSON.PING:
-                    if (!server) {
-                        return doSchema(type, server,
-                                this.mapper.readTree(this.getClass().getClassLoader()
-                                        .getResourceAsStream(RESOURCE_PATH + type + "-client.json")),
-                                id);
-                    } else {
-                        throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
-                                Bundle.getMessage(request.locale, "NotAServerType", type), id);
-                    }
-                case JSON.GOODBYE:
-                case JSON.HELLO:
-                case JSON.METADATA:
-                case JSON.NODE:
-                case JSON.RAILROAD:
-                case JSON.VERSION:
-                case JSON.SESSION_LOGIN:
-                case JSON.SESSION_LOGOUT:
-                case JSON.SESSION_CHANGE_PASSWORD:
-                case JSON.RESTART:
-                    return doSchema(type,
-                            server,
-                            RESOURCE_PATH + type + "-server.json",
-                            RESOURCE_PATH + type + "-client.json",
-                            id);
-                default:
-                    throw new JsonException(HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
-                            Bundle.getMessage(request.locale, JsonException.ERROR_UNKNOWN_TYPE, type), id);
-            }
-        } catch (IOException ex) {
-            throw new JsonException(500, ex, id);
+        switch (type) {
+            case JSON.CONFIG_PROFILE:
+            case JSON.CONFIG_PROFILES:
+                return doSchema(type,
+                        server,
+                        "jmri/server/json/util/configProfile-server.json",
+                        "jmri/server/json/util/configProfile-client.json",
+                        id);
+            case JSON.NETWORK_SERVICE:
+            case JSON.NETWORK_SERVICES:
+                return doSchema(type,
+                        server,
+                        "jmri/server/json/util/networkService-server.json",
+                        "jmri/server/json/util/networkService-client.json",
+                        id);
+            case JSON.PANEL:
+            case JSON.PANELS:
+                return doSchema(type,
+                        server,
+                        "jmri/server/json/util/panel-server.json",
+                        "jmri/server/json/util/panel-client.json",
+                        id);
+            case JSON.SYSTEM_CONNECTION:
+            case JSON.SYSTEM_CONNECTIONS:
+                return doSchema(type,
+                        server,
+                        "jmri/server/json/util/systemConnection-server.json",
+                        "jmri/server/json/util/systemConnection-client.json",
+                        id);
+            case JSON.CONNECTION_TYPE:
+            case JSON.CONNECTION_TYPES:
+                return doSchema(type,
+                        server,
+                        "jmri/server/json/util/connectionType-server.json",
+                        "jmri/server/json/util/connectionType-client.json",
+                        id);
+            case JsonException.ERROR:
+            case JSON.LIST:
+            case JSON.PONG:
+                if (server) {
+                    return doSchema(type, server, readSchema(RESOURCE_PATH + type + "-server.json", id), id);
+                } else {
+                    throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
+                            Bundle.getMessage(request.locale, "NotAClientType", type), id);
+                }
+            case JSON.LOCALE:
+            case JSON.PING:
+                if (!server) {
+                    return doSchema(type, server, readSchema(RESOURCE_PATH + type + "-client.json", id), id);
+                } else {
+                    throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
+                            Bundle.getMessage(request.locale, "NotAServerType", type), id);
+                }
+            case JSON.GOODBYE:
+            case JSON.HELLO:
+            case JSON.METADATA:
+            case JSON.NODE:
+            case JSON.RAILROAD:
+            case JSON.VERSION:
+            case JSON.SESSION_LOGIN:
+            case JSON.SESSION_LOGOUT:
+            case JSON.SESSION_CHANGE_PASSWORD:
+            case JSON.RESTART:
+                return doSchema(type,
+                        server,
+                        RESOURCE_PATH + type + "-server.json",
+                        RESOURCE_PATH + type + "-client.json",
+                        id);
+            default:
+                throw new JsonException(HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+                        Bundle.getMessage(request.locale, JsonException.ERROR_UNKNOWN_TYPE, type), id);
         }
     }
 }

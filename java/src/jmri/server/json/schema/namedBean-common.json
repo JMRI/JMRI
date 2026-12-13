@@ -1,0 +1,23 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/schema/namedBean-common.json",
+    "title": "jmri-json-namedBean-common",
+    "description": "Definitions shared by the schemas for NamedBeans. This is not the schema for a message.",
+    "$defs": {
+        "namedBeanProperties": {
+            "type": "array",
+            "description": "NamedBean properties; each item has a single key, the property name, with the value as a string or null",
+            "items": {
+                "type": "object",
+                "minProperties": 1,
+                "maxProperties": 1,
+                "additionalProperties": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            }
+        }
+    }
+}

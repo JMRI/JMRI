@@ -1,7 +1,9 @@
 package jmri.server.json.schema;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.networknt.schema.JsonSchema;
 
 import java.util.Locale;
 import java.util.Set;
@@ -10,6 +12,7 @@ import jmri.server.json.JSON;
 import jmri.server.json.JsonException;
 import jmri.server.json.JsonHttpService;
 import jmri.server.json.JsonRequest;
+import jmri.server.json.operations.JsonOperations;
 import jmri.server.json.sensor.JsonSensor;
 import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
@@ -17,7 +20,9 @@ import jmri.util.JUnitUtil;
 import org.junit.jupiter.api.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Randall Wood Copyright 2018
@@ -74,6 +79,64 @@ public class JsonSchemaServiceCacheTest {
         JUnitAppender.assertWarnMessageStartsWith("Errors validating");
         JUnitAppender.assertWarnMessageStartsWith("JSON Validation Error");
         JUnitAppender.assertWarnMessageStartsWith("JSON Validation Error");
+    }
+
+    /**
+     * The sensor schema refers to the shared NamedBean properties definition;
+     * the rules in that definition are applied.
+     */
+    @Test
+    public void testSharedNamedBeanProperties() throws JsonException {
+        JsonSchemaServiceCache instance = new JsonSchemaServiceCache();
+        ObjectMapper mapper = new ObjectMapper();
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 0);
+        JsonSchema schema = instance.getServerSchema(JsonSensor.SENSOR, request);
+        ObjectNode sensor = mapper.createObjectNode();
+        sensor.putArray(JSON.PROPERTIES).addObject().put("color", "red");
+        assertFalse(hasErrorAt(schema, sensor, "$.properties"), "property with one key");
+        sensor.putArray(JSON.PROPERTIES).addObject().put("color", "red").put("size", "large");
+        assertTrue(hasErrorAt(schema, sensor, "$.properties"), "property with two keys");
+        sensor.putArray(JSON.PROPERTIES).addObject().put("count", 1);
+        assertTrue(hasErrorAt(schema, sensor, "$.properties"), "property with a value that is not a string");
+    }
+
+    /**
+     * A client names a location by its Operations ids; the short form of a
+     * location that the server sends is accepted as it is.
+     */
+    @Test
+    public void testClientLocationReference() throws JsonException {
+        JsonSchemaServiceCache instance = new JsonSchemaServiceCache();
+        ObjectMapper mapper = new ObjectMapper();
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 0);
+        for (String type : new String[] {JsonOperations.CAR, JsonOperations.ENGINE}) {
+            JsonSchema schema = instance.getClientSchema(type, request);
+            ObjectNode move = mapper.createObjectNode();
+            ObjectNode location = move.putObject(JSON.LOCATION);
+            location.put(JSON.NAME, "20").putObject(JSON.TRACK).put(JSON.NAME, "30");
+            assertFalse(hasErrorAt(schema, move, "$.location"), type + " moved to a location and track");
+
+            // what the server sends for a location can be sent back
+            location.put(JSON.USERNAME, "North End").putNull(JSON.ROUTE);
+            assertFalse(hasErrorAt(schema, move, "$.location"), type + " moved to the short form of a location");
+
+            assertFalse(hasErrorAt(schema, mapper.createObjectNode().putNull(JSON.LOCATION), "$.location"),
+                    type + " removed from its location");
+            ObjectNode nullTrack = mapper.createObjectNode();
+            nullTrack.putObject(JSON.LOCATION).put(JSON.NAME, "20").putNull(JSON.TRACK);
+            assertFalse(hasErrorAt(schema, nullTrack, "$.location"), type + " moved to a location with a null track");
+            assertTrue(hasErrorAt(schema, mapper.createObjectNode().set(JSON.LOCATION, mapper.createObjectNode()),
+                    "$.location"), type + " moved to a location with no name");
+            ObjectNode noTrackName = mapper.createObjectNode();
+            noTrackName.putObject(JSON.DESTINATION).put(JSON.NAME, "20").putObject(JSON.TRACK);
+            assertTrue(hasErrorAt(schema, noTrackName, "$.destination"), type + " sent to a track with no name");
+            assertTrue(hasErrorAt(schema, mapper.createObjectNode().put(JSON.LOCATION, "20"), "$.location"),
+                    type + " moved to a location that is not an object");
+        }
+    }
+
+    private static boolean hasErrorAt(JsonSchema schema, JsonNode node, String path) {
+        return schema.validate(node).stream().anyMatch(error -> error.getMessage().contains(path));
     }
 
     private void testService(JsonHttpService service, String type) {
