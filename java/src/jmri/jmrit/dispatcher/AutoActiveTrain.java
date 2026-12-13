@@ -1085,6 +1085,17 @@ public class AutoActiveTrain implements ThrottleListener {
             log.debug("{}: handleBlockStateChange to OCCUPIED section {}, block {}, length {}", _activeTrain.getTrainName(),
                     as.getSection().getDisplayName(USERSYS),
                     b.getDisplayName(USERSYS), getBlockLength(b));
+            if (b != _nextBlock && _nextBlock != null && _currentBlock != null
+                    && GhostHold.isHeld(_nextBlock) && _nextBlock.getState() == Block.OCCUPIED
+                    && b == blockAfterGhost(_nextBlock)) {
+                // the ghost Block ahead was held for this train, so showed occupied already: it went through it
+                log.debug("{}: went through ghost Block {}, held for it, into {}", _activeTrain.getTrainName(),
+                        _nextBlock.getDisplayName(USERSYS), b.getDisplayName(USERSYS));
+                _activeTrain.setCurrentBlock(_currentBlock, _nextBlock);
+                _previousBlock = _currentBlock;
+                _currentBlock = _nextBlock;
+                _nextBlock = b;
+            }
             if (b == _nextBlock || _nextBlock == null) {
                 _activeTrain.setCurrentBlock(_currentBlock, b);
                 _currentBlock = b;
@@ -2774,6 +2785,8 @@ public class AutoActiveTrain implements ThrottleListener {
                     } else {
                         // then active train is delayed
                         _activeTrain.setTransitReversed(false);
+                        // a ghost Block held for this train coming back: it goes out through it again
+                        GhostHold.turnBack(_activeTrain.getBlockList());
                         _activeTrain.resetAllAllocatedSections();
                         _previousBlock = null;
                         _nextBlock = getNextBlock(_currentBlock,_currentAllocatedSection);

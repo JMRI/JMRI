@@ -479,6 +479,85 @@ public class GhostBlockScenarioTest {
     }
 
     /**
+     * As {@link #testTrainTurnsBackThroughTheGhost}, but the train waits
+     * before it goes back, as at a turntable road: its restart after reversing
+     * is held by a sensor.
+     */
+    @Test
+    public void testTrainWaitsThenTurnsBackThroughTheGhost() throws IOException, NamedBean.BadNameException,
+            jmri.JmriException {
+        s.block("West").setIsGhost(true);
+        Section approach = s.section("Line3", "Line2", "Line3");
+        Section line4 = s.section("Line4", "Line3", "Line4");
+        Section west = s.section("West", "Line4", "West");
+        Section main = s.section("Main", "West", "Main");
+        Transit t = s.transit("Into Main and back", approach, line4, west, main);
+        VirtualTrain train = s.place("Short", SimulationTestLayouts.Loco.DIESEL, 150, "Line3", "Line2", 850);
+        TrainInfo info = s.trainInfo(t, SimulationTestLayouts.Loco.DIESEL, 150, "Line3", "Main");
+        info.setReverseAtEnd(true);
+        info.setUseSpeedProfile(true);
+        info.setStopBySpeedProfile(true);
+        info.setStopBySpeedProfileAdjust(0.8f);
+        jmri.Sensor go = jmri.InstanceManager.sensorManagerInstance().provideSensor("IS_GO_BACK");
+        go.setKnownState(jmri.Sensor.INACTIVE);
+        info.setReverseDelayedRestart(ActiveTrain.SENSORDELAY);
+        info.setReverseRestartSensorName("IS_GO_BACK");
+        info.setReverseResetRestartSensor(false);
+        ActiveTrain at = s.run(info);
+
+        s.waitFor(() -> at.isTransitReversed(), "reversed at the end of its Transit");
+        s.waitForStop(at, train);
+        assertEquals(Block.OCCUPIED, s.block("West").getState(), "the ghost is held while the train waits");
+        go.setKnownState(jmri.Sensor.ACTIVE);
+        s.waitFor(() -> SimulationTestUtil.truth(train).getBlocks().contains(s.block("Line4")),
+                "back through the ghost into Line4");
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Line3"),
+                "on to the start of its Transit");
+        s.waitForStop(at, train);
+        assertTrue(at.getStatus() != ActiveTrain.STOPPED, "not stopped by Dispatcher as lost: " + s.events());
+    }
+
+    /**
+     * A back-and-forth train whose Transit starts just past a ghost Block, as
+     * a turntable road: it goes out through the ghost, reverses at the end,
+     * comes back through the ghost to the start, waits there, and goes out
+     * through the ghost again. The ghost, held for it coming back, stays
+     * occupied while it goes out: before, it was cleared as the train left
+     * the start for it, so the train seemed to disappear and was stopped.
+     */
+    @Test
+    public void testTrainGoesOutAgainThroughTheGhostFromTheStart() throws IOException, NamedBean.BadNameException,
+            jmri.JmriException {
+        s.block("East").setIsGhost(true);
+        Section main = s.section("Main", "West", "Main");
+        Section east = s.section("East", "Main", "East");
+        Section line1 = s.section("Line1", "East", "Line1");
+        Transit t = s.transit("Out of Main and back", main, east, line1);
+        VirtualTrain train = s.place("Short", SimulationTestLayouts.Loco.DIESEL, 150, "Main", "West", 1100);
+        TrainInfo info = s.trainInfo(t, SimulationTestLayouts.Loco.DIESEL, 150, "Main", "Line1");
+        info.setReverseAtEnd(true);
+        info.setResetWhenDone(true);
+        info.setUseSpeedProfile(true);
+        info.setStopBySpeedProfile(true);
+        info.setStopBySpeedProfileAdjust(0.8f);
+        jmri.Sensor go = jmri.InstanceManager.sensorManagerInstance().provideSensor("IS_GO_AGAIN");
+        go.setKnownState(jmri.Sensor.INACTIVE);
+        info.setDelayedRestart(ActiveTrain.SENSORDELAY);
+        info.setRestartSensorName("IS_GO_AGAIN");
+        info.setResetRestartSensor(false);
+        ActiveTrain at = s.run(info);
+
+        s.waitFor(() -> at.isTransitReversed(), "reversed at the end of its Transit");
+        s.waitFor(() -> !at.isTransitReversed(), "back at the start of its Transit");
+        s.waitForStop(at, train);
+        assertEquals(Block.OCCUPIED, s.block("East").getState(), "the ghost is held while the train waits");
+        go.setKnownState(jmri.Sensor.ACTIVE);
+        s.waitFor(() -> SimulationTestUtil.truth(train).getBlocks().contains(s.block("Line1")),
+                "out through the ghost into Line1 again");
+        assertTrue(at.getStatus() != ActiveTrain.STOPPED, "not stopped by Dispatcher as lost: " + s.events());
+    }
+
+    /**
      * A dark Block (no sensor at all) where the ghost would be, without the
      * Dark Blocks option: as before, the Block is undetected, so its
      * Section's occupancy is not known, and the train is stopped.
