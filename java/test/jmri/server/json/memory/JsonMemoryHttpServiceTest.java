@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.NullNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import java.io.IOException;
+
 import jmri.IdTag;
 import jmri.IdTagManager;
 import jmri.InstanceManager;
@@ -215,6 +217,30 @@ public class JsonMemoryHttpServiceTest extends JsonNamedBeanHttpServiceTestBase<
             JsonNode data = service.doGet(JsonMemory.MEMORY, "IM1", NullNode.getInstance(), request).path(JSON.DATA);
             service.doPost(JsonMemory.MEMORY, "IM1", data, request);
             assertSame(value, memory.getValue(), "sent back unchanged");
+        }
+    }
+
+    /**
+     * An object or array that is not a complete idTag, reporter or roster
+     * entry message is an error, and does not change the value.
+     */
+    @Test
+    public void testDoPostMalformedValue() throws IOException {
+        Memory memory = InstanceManager.getDefault(MemoryManager.class).provideMemory("IM1");
+        memory.setValue("text");
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.POST, 42);
+        for (String value : new String[]{"{}", "[]", "[1]",
+                "{\"type\":\"turnout\",\"data\":{\"name\":\"IT1\"}}",
+                "{\"type\":\"reporter\"}",
+                "{\"type\":\"reporter\",\"data\":{}}",
+                "{\"type\":\"idTag\",\"data\":{\"name\":null}}",
+                "{\"type\":\"rosterEntry\",\"data\":{\"name\":3}}"}) {
+            ObjectNode message = mapper.createObjectNode().put(JSON.NAME, "IM1");
+            message.set(JSON.VALUE, mapper.readTree(value));
+            JsonException ex = assertThrows(JsonException.class,
+                    () -> service.doPost(JsonMemory.MEMORY, "IM1", message, request), value);
+            assertEquals(400, ex.getCode(), value);
+            assertEquals("text", memory.getValue(), value);
         }
     }
 

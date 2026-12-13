@@ -267,6 +267,24 @@ public class JsonOblockHttpServiceTest extends JsonNamedBeanHttpServiceTestBase<
         assertEquals("Train 0", warrant.getTrainName());
     }
 
+    /**
+     * A PUT for an OBlock that exists follows the same train name rules as a POST.
+     */
+    @Test
+    public void testDoPutTrainExisting() {
+        OBlock oblock1 = InstanceManager.getDefault(OBlockManager.class).provideOBlock("OB1");
+        Warrant warrant = new Warrant("IW1", "Warrant 1");
+        warrant.setTrainName("Train 0");
+        assertNull(oblock1.allocate(warrant));
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.PUT, 42);
+        JsonNode unchanged = mapper.createObjectNode().put(JSON.NAME, "OB1").put(JsonOblock.TRAIN, "Train 0");
+        assertDoesNotThrow(() -> service.doPut(JsonOblock.OBLOCK, "OB1", unchanged, request));
+        assertEquals("Train 0", warrant.getTrainName());
+        JsonNode message = mapper.createObjectNode().put(JSON.NAME, "OB1").put(JsonOblock.TRAIN, "Train 1");
+        assertDoesNotThrow(() -> service.doPut(JsonOblock.OBLOCK, "OB1", message, request));
+        assertEquals("Train 1", warrant.getTrainName());
+    }
+
     @Test
     public void testDoPut() throws IOException, JsonException {
         OBlockManager manager = InstanceManager.getDefault(OBlockManager.class);

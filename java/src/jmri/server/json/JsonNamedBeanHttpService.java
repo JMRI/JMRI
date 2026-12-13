@@ -84,6 +84,10 @@ public abstract class JsonNamedBeanHttpService<T extends NamedBean> extends Json
     @Override
     public JsonNode doPut(@Nonnull String type, @Nonnull String name, @Nonnull JsonNode data, @Nonnull JsonRequest request)
             throws JsonException {
+        if (getManager().getNamedBean(name) == null) {
+            // check before the bean is created; doPost checks a bean that exists
+            checkData(null, data, name, type, request);
+        }
         try {
             getProvidingManager().provide(name);
         } catch (IllegalArgumentException ex) {
@@ -159,6 +163,38 @@ public abstract class JsonNamedBeanHttpService<T extends NamedBean> extends Json
         } catch (IllegalArgumentException ex) {
             throw new JsonException(HttpServletResponse.SC_BAD_REQUEST, Bundle.getMessage(request.locale, "ErrorInvalidSystemName", name, type), request.id);
         }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @Nonnull
+    protected T postNamedBean(T bean, @Nonnull JsonNode data, @Nonnull String name, @Nonnull String type,
+            @Nonnull JsonRequest request) throws JsonException {
+        // check before the user name or comment changes; a missing bean is still a 404
+        if (bean != null) {
+            checkData(bean, data, name, type, request);
+        }
+        return super.postNamedBean(bean, data, name, type, request);
+    }
+
+    /**
+     * Check the data sent by a client before a bean is created or changed.
+     * <p>
+     * Override to reject a message that must not create or change anything.
+     * This implementation accepts all data.
+     *
+     * @param bean    the bean to change, or null if it does not exist yet
+     * @param data    data describing the requested object
+     * @param name    the name of the requested object
+     * @param type    the type of the requested object
+     * @param request the JSON request
+     * @throws JsonException if the data is not valid
+     */
+    protected void checkData(@CheckForNull T bean, @Nonnull JsonNode data, @Nonnull String name, @Nonnull String type,
+            @Nonnull JsonRequest request) throws JsonException {
+        // nothing to check by default
     }
 
     /**
@@ -263,7 +299,8 @@ public abstract class JsonNamedBeanHttpService<T extends NamedBean> extends Json
      * @return the value to set, which is current if the client sent back what
      *         the server sends for it
      * @throws JsonException if value is an object for an item that does not
-     *                       exist, or is not an idTag, reporter or roster entry
+     *                       exist, or is not an idTag, reporter or roster
+     *                       entry with a name
      */
     @CheckForNull
     protected final Object decodeValue(@Nonnull JsonNode value, @CheckForNull Object current, @Nonnull String type,
@@ -278,7 +315,11 @@ public abstract class JsonNamedBeanHttpService<T extends NamedBean> extends Json
             return current != null && !sentAsObject && text.equals(current.toString()) ? current : text;
         }
         String valueType = value.path(JSON.TYPE).asText();
-        String valueName = value.path(JSON.DATA).path(JSON.NAME).asText();
+        JsonNode nameNode = value.path(JSON.DATA).path(JSON.NAME);
+        if (!nameNode.isTextual()) {
+            throw invalidValueException(value, type, request);
+        }
+        String valueName = nameNode.asText();
         Object item;
         // the bean can hold an idTag or reporter that was deleted from its manager
         switch (valueType) {
@@ -298,13 +339,17 @@ public abstract class JsonNamedBeanHttpService<T extends NamedBean> extends Json
                 item = Roster.getDefault().getEntryForId(valueName);
                 break;
             default:
-                throw new JsonException(HttpServletResponse.SC_BAD_REQUEST, Bundle.getMessage(request.locale,
-                        JsonException.ERROR_BAD_PROPERTY_VALUE, value, JSON.VALUE, type), request.id);
+                throw invalidValueException(value, type, request);
         }
         if (item == null) {
             throw new JsonException(HttpServletResponse.SC_NOT_FOUND,
                     Bundle.getMessage(request.locale, JsonException.ERROR_NOT_FOUND, valueType, valueName), request.id);
         }
         return item;
+    }
+
+    private JsonException invalidValueException(JsonNode value, String type, JsonRequest request) {
+        return new JsonException(HttpServletResponse.SC_BAD_REQUEST, Bundle.getMessage(request.locale,
+                JsonException.ERROR_BAD_PROPERTY_VALUE, value, JSON.VALUE, type), request.id);
     }
 }

@@ -418,6 +418,30 @@ public class JsonBlockHttpServiceTest extends JsonNamedBeanHttpServiceTestBase<B
     }
 
     /**
+     * An object or array that is not a complete idTag, reporter or roster
+     * entry message is an error, and does not change the value.
+     */
+    @Test
+    public void testDoPostMalformedValue() throws IOException {
+        Block block = InstanceManager.getDefault(BlockManager.class).provideBlock("IB1");
+        block.setValue("text");
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.POST, 42);
+        for (String value : new String[]{"{}", "[]", "[1]",
+                "{\"type\":\"turnout\",\"data\":{\"name\":\"IT1\"}}",
+                "{\"type\":\"reporter\"}",
+                "{\"type\":\"reporter\",\"data\":{}}",
+                "{\"type\":\"idTag\",\"data\":{\"name\":null}}",
+                "{\"type\":\"rosterEntry\",\"data\":{\"name\":3}}"}) {
+            ObjectNode message = mapper.createObjectNode().put(JSON.NAME, "IB1");
+            message.set(JSON.VALUE, mapper.readTree(value));
+            JsonException ex = assertThrows(JsonException.class,
+                    () -> service.doPost(JsonBlock.BLOCK, "IB1", message, request), value);
+            assertEquals(400, ex.getCode(), value);
+            assertEquals("text", block.getValue(), value);
+        }
+    }
+
+    /**
      * A message with an invalid value does not create or change a block.
      */
     @Test
