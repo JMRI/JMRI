@@ -64,11 +64,7 @@ public class DefaultTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
             clock.setCorrectHardware(isYes(text), false);
         }
 
-        // the window is a preference, so a second panel file must not open it again
-        if (!clock.getIsInitialized()) {
-            clock.initializeClock();
-        }
-
+        clock.initializeClock();
         clock.initializeHardwareClock();
         return true;
     }

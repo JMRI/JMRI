@@ -49,6 +49,7 @@ public class DefaultTimebase extends AbstractTimebase {
     private boolean synchronizeWithHardware = false; // true indicates need to synchronize
     private boolean correctHardware = false; // true indicates hardware correction requested
     private boolean notInitialized = true; // true before initialization received from start up
+    private boolean clockWindowOpened = false; // true after the start up clock window opened
 
     private java.text.SimpleDateFormat timeStorageFormat = null;
 
@@ -365,6 +366,7 @@ public class DefaultTimebase extends AbstractTimebase {
                 InstanceManager.getDefault(ClockControl.class).initializeHardwareClock(
                 userGetRate(), getTime(), false);
             }
+            firePropertyChange("config", 0, 1); // inform listeners that the clock config has changed
         }
     }
 
@@ -495,10 +497,25 @@ public class DefaultTimebase extends AbstractTimebase {
         getPreferences().savePreferences(ProfileManager.getDefault().getActiveProfile());
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Each panel file load calls this method. The window is a preference, so
+     * it opens only one time.
+     */
     @Override
     @InvokeOnGuiThread
     public void initializeClock() {
-        switch (getStartClockOption()) {
+        if (!clockWindowOpened && getStartClockOption() != NONE) {
+            clockWindowOpened = true;
+            openClockWindow(getStartClockOption());
+        }
+    }
+
+    // package-private so tests can count the windows without a display
+    @InvokeOnGuiThread
+    void openClockWindow(int option) {
+        switch (option) {
             case NIXIE_CLOCK:
                 jmri.jmrit.nixieclock.NixieClockFrame f = new jmri.jmrit.nixieclock.NixieClockFrame();
                 f.setVisible(true);
@@ -516,7 +533,7 @@ public class DefaultTimebase extends AbstractTimebase {
                 p.setVisible(true);
                 break;
             default:
-                log.debug("initializeClock() called with invalid startClockOption: {}", getStartClockOption());
+                log.debug("initializeClock() called with invalid startClockOption: {}", option);
         }
     }
 

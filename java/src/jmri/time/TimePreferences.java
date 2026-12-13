@@ -24,9 +24,12 @@ import org.openide.util.lookup.ServiceProvider;
 @ServiceProvider(service = PreferencesManager.class)
 public class TimePreferences extends AbstractPreferencesManager implements InstanceManagerAutoDefault {
 
-    private static final String USE_12_HOUR_DISPLAY = "use12HourDisplay"; // NOI18N
-    private static final String SHOW_STOP_BUTTON = "showStopButton"; // NOI18N
-    private static final String START_CLOCK_OPTION = "startClockOption"; // NOI18N
+    /** The name of the 12-hour display property and preference. */
+    public static final String USE_12_HOUR_DISPLAY = "use12HourDisplay"; // NOI18N
+    /** The name of the Run/Pause button property and preference. */
+    public static final String SHOW_STOP_BUTTON = "showStopButton"; // NOI18N
+    /** The name of the clock window property and preference. */
+    public static final String START_CLOCK_OPTION = "startClockOption"; // NOI18N
 
     private boolean use12HourDisplay = false;
     private boolean showStopButton = false;
@@ -73,7 +76,9 @@ public class TimePreferences extends AbstractPreferencesManager implements Insta
      * @param use true for a 12-hour display, false for a 24-hour display
      */
     public void setUse12HourDisplay(boolean use) {
+        boolean old = use12HourDisplay;
         use12HourDisplay = use;
+        firePropertyChange(USE_12_HOUR_DISPLAY, old, use);
     }
 
     /**
@@ -91,11 +96,13 @@ public class TimePreferences extends AbstractPreferencesManager implements Insta
      * @param show true to show the button
      */
     public void setShowStopButton(boolean show) {
+        boolean old = showStopButton;
         showStopButton = show;
+        firePropertyChange(SHOW_STOP_BUTTON, old, show);
     }
 
     /**
-     * Get the clock window that opens when JMRI loads the first panel file.
+     * Get the clock window that opens one time, when JMRI loads a panel file.
      *
      * @return the window, for example {@link Timebase#NIXIE_CLOCK}, or
      *         {@link Timebase#NONE}
@@ -105,13 +112,15 @@ public class TimePreferences extends AbstractPreferencesManager implements Insta
     }
 
     /**
-     * Set the clock window that opens when JMRI loads the first panel file.
+     * Set the clock window that opens one time, when JMRI loads a panel file.
      *
      * @param option the window, for example {@link Timebase#NIXIE_CLOCK}, or
      *               {@link Timebase#NONE}
      */
     public void setStartClockOption(int option) {
+        int old = startClockOption;
         startClockOption = option;
+        firePropertyChange(START_CLOCK_OPTION, old, option);
     }
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(TimePreferences.class);

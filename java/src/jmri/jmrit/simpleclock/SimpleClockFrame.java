@@ -532,6 +532,7 @@ public class SimpleClockFrame extends JmriJFrame implements PropertyChangeListen
      */
     private void displayChanged(ActionEvent e) {
         clock.set12HourDisplay(displayCheckBox.isSelected(), true);
+        changed = true;
     }
 
     /**
@@ -613,6 +614,7 @@ public class SimpleClockFrame extends JmriJFrame implements PropertyChangeListen
      */
     private void showStopButtonChanged(ActionEvent e) {
         clock.setShowStopButton(displayStartStopButton.isSelected());
+        changed = true;
     }
 
     /**
@@ -683,6 +685,7 @@ public class SimpleClockFrame extends JmriJFrame implements PropertyChangeListen
                 break;
         }
         clock.setStartClockOption(sel);
+        changed = true;
     }
 
     /**
@@ -793,6 +796,9 @@ public class SimpleClockFrame extends JmriJFrame implements PropertyChangeListen
                 }
                 if (correctCheckBox != null) {
                     correctCheckBox.setSelected(clock.getCorrectHardware());
+                }
+                if (displayCheckBox != null) {
+                    displayCheckBox.setSelected(clock.use12HourDisplay());
                 }
                 break;
             default:

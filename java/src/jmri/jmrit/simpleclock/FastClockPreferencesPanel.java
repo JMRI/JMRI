@@ -57,6 +57,14 @@ public class FastClockPreferencesPanel extends JPanel implements PreferencesPane
         setStartClockOption(preferences().getStartClockOption());
         showStopButtonBox.setSelected(preferences().isShowStopButton());
         use12HourDisplayBox.setSelected(preferences().isUse12HourDisplay());
+
+        // Setup Fast Clock and old panel files also change these preferences
+        preferences().addPropertyChangeListener(TimePreferences.START_CLOCK_OPTION,
+                evt -> setStartClockOption((Integer) evt.getNewValue()));
+        preferences().addPropertyChangeListener(TimePreferences.SHOW_STOP_BUTTON,
+                evt -> setShowStopButton((Boolean) evt.getNewValue()));
+        preferences().addPropertyChangeListener(TimePreferences.USE_12_HOUR_DISPLAY,
+                evt -> setUse12HourDisplay((Boolean) evt.getNewValue()));
     }
 
     private static TimePreferences preferences() {
@@ -79,7 +87,7 @@ public class FastClockPreferencesPanel extends JPanel implements PreferencesPane
         return showStopButtonBox.isSelected();
     }
 
-    void setShowStopButton(boolean show) {
+    final void setShowStopButton(boolean show) {
         showStopButtonBox.setSelected(show);
     }
 
@@ -87,7 +95,7 @@ public class FastClockPreferencesPanel extends JPanel implements PreferencesPane
         return use12HourDisplayBox.isSelected();
     }
 
-    void setUse12HourDisplay(boolean use) {
+    final void setUse12HourDisplay(boolean use) {
         use12HourDisplayBox.setSelected(use);
     }
 

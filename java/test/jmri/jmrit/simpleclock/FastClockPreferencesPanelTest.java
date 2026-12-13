@@ -42,6 +42,19 @@ public class FastClockPreferencesPanelTest extends PreferencesPanelTestBase<Fast
     }
 
     @Test
+    public void testFollowsChangesFromSetupFastClock() {
+        ThreadingUtil.runOnGUI(() -> {
+            preferences.setStartClockOption(Timebase.NIXIE_CLOCK);
+            preferences.setShowStopButton(true);
+            preferences.setUse12HourDisplay(true);
+        });
+        assertEquals(Timebase.NIXIE_CLOCK, prefsPanel.getStartClockOption());
+        assertTrue(prefsPanel.isShowStopButton());
+        assertTrue(prefsPanel.isUse12HourDisplay());
+        assertFalse(prefsPanel.isDirty(), "a later save must not restore the old values");
+    }
+
+    @Test
     public void testChangesAreSaved() throws InitializationException {
         ThreadingUtil.runOnGUI(() -> {
             prefsPanel.setStartClockOption(Timebase.PRAGOTRON_CLOCK);

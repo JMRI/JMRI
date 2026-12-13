@@ -240,20 +240,30 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
     }
 
     @Test
-    public void testClockWindowOpensOnlyForTheFirstPanelFile() {
-        int[] opened = {0};
+    public void testClockWindowOpensOneTime() {
+        List<Integer> opened = new ArrayList<>();
         Timebase counting = new DefaultTimebase(InstanceManager.getDefault(InternalSystemConnectionMemo.class)) {
             @Override
-            public void initializeClock() {
-                opened[0]++;
+            void openClockWindow(int option) {
+                opened.add(option);
             }
         };
         InstanceManager.setDefault(Timebase.class, counting);
+        counting.setStartClockOption(Timebase.NIXIE_CLOCK);
+        counting.initializeHardwareClock(); // Setup Fast Clock does this before a panel file loads
         Element element = new DefaultTimebaseXml().store(counting);
         new DefaultTimebaseXml().load(element, null);
         new DefaultTimebaseXml().load(element, null);
         counting.dispose();
-        assertEquals(1, opened[0], "windows opened");
+        assertEquals(List.of(Timebase.NIXIE_CLOCK), opened, "windows opened");
+    }
+
+    @Test
+    public void test12HourDisplayFiresConfigEvent() {
+        List<String> events = new ArrayList<>();
+        clock.addPropertyChangeListener("config", e -> events.add(e.getPropertyName()));
+        clock.set12HourDisplay(true, false);
+        assertEquals(1, events.size(), "config events");
     }
 
     @Test
