@@ -332,18 +332,25 @@ class TrainFootprints {
 
     /**
      * @return the Block behind the front Block: the next of the train's
-     *         Blocks, else the one it entered its only Block from; null if
-     *         not known
+     *         Blocks, else the one it entered its only Block from; else, for
+     *         an only Block it was not seen to enter, as one with no
+     *         detector, the Block it went on into from there and has left
+     *         since: it came back from that one; null if not known
      */
     @CheckForNull
-    private static Block behind(TrainRecord r, List<Block> blocks) {
+    static Block behind(TrainRecord r, List<Block> blocks) {
         if (blocks.size() > 1) {
             return blocks.get(1);
         }
+        Block only = blocks.get(0);
         List<TrainRecord.TrailEntry> trail = r.getTrail();
         for (int i = trail.size() - 1; i >= 0; i--) {
-            if (trail.get(i).getBlock() == blocks.get(0)) {
-                return trail.get(i).getFrom();
+            TrainRecord.TrailEntry e = trail.get(i);
+            if (e.getBlock() == only) {
+                return e.getFrom();
+            }
+            if (e.getFrom() == only) {
+                return e.getBlock();
             }
         }
         return null;

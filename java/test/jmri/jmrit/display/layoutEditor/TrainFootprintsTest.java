@@ -264,6 +264,64 @@ public class TrainFootprintsTest {
         assertFalse(drawnAt(image, (int) onC.getX(), (int) onC.getY()), "and not along the diverging one");
     }
 
+    /**
+     * A train left only in a Block it was not seen to enter, such as a ghost
+     * Block it backed into from the Block it had gone on to, as from a
+     * turntable road: the Block it came from is the one it went on into from
+     * there, so it is drawn only the way set from there, with its front, and
+     * not along every way set through the Block.
+     */
+    @Test
+    public void testATrainBackInABlockWithNoDetectorIsDrawnTheWaySetFromWhereItCameBack() {
+        jmri.util.JUnitUtil.initInternalTurnoutManager();
+        jmri.Turnout it1 = InstanceManager.turnoutManagerInstance().provideTurnout("IT1");
+        jmri.Turnout it2 = InstanceManager.turnoutManagerInstance().provideTurnout("IT2");
+        // in Block TA: turnout TO1 joined at its throat to Block TB, and TO2, a turnout to other roads, not on
+        // the way from TB
+        LayoutRHTurnout t = new LayoutRHTurnout("TO1", le);
+        LayoutRHTurnoutView v = new LayoutRHTurnoutView(t, new Point2D.Double(200.0, 100.0), 0.0, 1.0, 1.0, le);
+        le.addLayoutTrack(t, v);
+        t.setTurnout("IT1");
+        LayoutRHTurnout t2 = new LayoutRHTurnout("TO2", le);
+        LayoutRHTurnoutView v2 = new LayoutRHTurnoutView(t2, new Point2D.Double(200.0, 160.0), 0.0, 1.0, 1.0, le);
+        le.addLayoutTrack(t2, v2);
+        t2.setTurnout("IT2");
+        PositionablePoint p = new PositionablePoint("A9", PositionablePoint.PointType.ANCHOR, le);
+        le.addLayoutTrack(p, new PositionablePointView(p, new Point2D.Double(50.0, 100.0), le));
+        TrackSegment ts = new TrackSegment("T9", p, HitPointType.POS_POINT, t, HitPointType.TURNOUT_A, true, le);
+        le.addLayoutTrack(ts, new TrackSegmentView(ts, le));
+        t.setConnectA(ts, HitPointType.TRACK);
+        LayoutBlockManager lbm = InstanceManager.getDefault(LayoutBlockManager.class);
+        LayoutBlock ta = java.util.Objects.requireNonNull(lbm.createNewLayoutBlock("ILB21", "TA"));
+        ta.initializeLayoutBlock();
+        LayoutBlock tb = java.util.Objects.requireNonNull(lbm.createNewLayoutBlock("ILB22", "TB"));
+        tb.initializeLayoutBlock();
+        t.setLayoutBlockByName("TA");
+        t2.setLayoutBlockByName("TA");
+        ts.setLayoutBlock(tb);
+        Block a = ta.getBlock();
+        Block b = tb.getBlock();
+        it1.setCommandedState(jmri.Turnout.CLOSED);
+        it2.setCommandedState(jmri.Turnout.CLOSED);
+
+        // it went from TA on into TB, its last trail entry, and came back: now only in TA
+        TrainRecord r = org.mockito.Mockito.mock(TrainRecord.class);
+        org.mockito.Mockito.when(r.getTrail()).thenReturn(List.of(
+                new TrainRecord.TrailEntry(b, a, TrainRecord.End.FRONT, 0L, java.time.Instant.now())));
+        Block behind = TrainFootprints.behind(r, List.of(a));
+        assertEquals(b, behind, "it came back from TB");
+
+        TrainFootprints.Track track = ThreadingUtil.runOnGUIwithReturn(() -> new TrainFootprints.Track(le));
+        java.util.Set<TrainFootprints.Leg> route = track.route(List.of(a), behind);
+        assertTrue(route.stream().anyMatch(l -> l.end2.equals(v.getCoordsB()) || l.end1.equals(v.getCoordsB())),
+                "along TO1's continuing leg");
+        assertTrue(route.stream().noneMatch(l -> l.end2.equals(v2.getCoordsB()) || l.end1.equals(v2.getCoordsB())
+                || l.end2.equals(v2.getCoordsA()) || l.end1.equals(v2.getCoordsA())), "not along TO2: " + route.size());
+        TrainFootprints.Front front = track.front(List.of(a), behind);
+        assertNotNull(front, "its front is known");
+        assertEquals(v.getCoordsB(), front.at, "at the far end of the way set from TB");
+    }
+
     @Test
     public void testDrawnToItsLength() {
         threeBlocksInALine();
