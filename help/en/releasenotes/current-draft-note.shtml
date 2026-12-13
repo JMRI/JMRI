@@ -510,7 +510,7 @@
     <h3>OperationsPro</h3>
         <a id="Operations" name="Operations"></a>
         <ul>
-            <li></li>
+            <li>Minor improvement to the tool "Modify Locations Quick Service". You can now select a single track.</li>
         </ul>
 
    <h3>Panel Editor</h3>

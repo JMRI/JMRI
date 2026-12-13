@@ -113,6 +113,14 @@ public class LocationsByQuickServiceFrame extends OperationsFrame implements jav
                         cbt.setSelected(cb.isSelected());
                 }
             }
+        } else if (cb.isSelected() && trackCheckBoxList.contains(cb)) {
+            log.debug("Checkbox track {}", cb.getText());
+            String[] id = cb.getName().split(Location.LOC_TRACK_REGIX);
+            for (JCheckBox cbl : new ArrayList<>(locationCheckBoxList)) {
+                if (cbl.getName().equals(id[0])) {
+                    cbl.setSelected(true);
+                }
+            }
         }
     }
 
@@ -184,6 +192,7 @@ public class LocationsByQuickServiceFrame extends OperationsFrame implements jav
                 track.addPropertyChangeListener(this);
                 JCheckBox cbt = new JCheckBox(track.getName());
                 cbt.setName(track.getId());
+                addCheckBoxAction(cbt);
                 trackCheckBoxList.add(cbt);
                 cbt.setSelected(track.isQuickServiceEnabled());
                 addItemLeft(pLocations, cbt, 1, x++);
