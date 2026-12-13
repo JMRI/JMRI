@@ -261,8 +261,16 @@ class TrainFootprints {
         Body body = front == null ? null : track.body(front, route, blocks, r.getPlacingLength(), frontBackMm(r, blocks));
         Point2D nameAt;
         if (body != null) {
-            g2.draw(body.path);
             front = body.front;
+            // the arrowhead is drawn in the train's own shade: keep the line out from under it, so the two don't
+            // overlap and show darker
+            Shape oldClip = g2.getClip();
+            java.awt.geom.Area clip = new java.awt.geom.Area(oldClip != null ? oldClip
+                    : new java.awt.Rectangle(-100000, -100000, 200000, 200000));
+            clip.subtract(new java.awt.geom.Area(arrowHead(front, width)));
+            g2.setClip(clip);
+            g2.draw(body.path);
+            g2.setClip(oldClip);
             nameAt = body.middle;
         } else {
             boolean drawn = false;
@@ -284,11 +292,12 @@ class TrainFootprints {
             name = Bundle.getMessage("TrainFootprintUnsure", name,
                     Bundle.getMessage("TrainFootprint" + confidence.name()));
         }
-        g2.setColor(colour);
         g2.setFont(g2.getFont().deriveFont(Font.BOLD, 12f));
         if (front != null) {
-            drawArrowHead(g2, front, width);
-        } else {
+            g2.fill(arrowHead(front, width)); // in the train's own shade, so it reads as the end of the train
+        }
+        g2.setColor(colour);
+        if (front == null) {
             name = Bundle.getMessage("TrainFootprintDirectionUnknown", name);
         }
         if (nameAt == null) {
@@ -356,9 +365,9 @@ class TrainFootprints {
         return null;
     }
 
-    private static void drawArrowHead(Graphics2D g2, Front front, float width) {
-        double length = width * 2.5;
-        double half = width * 1.3;
+    private static Shape arrowHead(Front front, float width) {
+        double length = width * 1.5;
+        double half = width * 0.8;
         double tipX = front.at.getX();
         double tipY = front.at.getY();
         double baseX = tipX - front.dx * length;
@@ -368,7 +377,7 @@ class TrainFootprints {
         head.lineTo(baseX - front.dy * half, baseY + front.dx * half);
         head.lineTo(baseX + front.dy * half, baseY - front.dx * half);
         head.closePath();
-        g2.fill(head);
+        return head;
     }
 
     /**
@@ -467,6 +476,8 @@ class TrainFootprints {
                     add(ts.getCentreLine(), ts.getLayoutBlock(),
                             editor.getCoords(ts.getConnect1(), ts.getType1()),
                             editor.getCoords(ts.getConnect2(), ts.getType2()), ts.isHidden(), true);
+                } else if (v instanceof LayoutSlipView) {
+                    slip((LayoutSlipView) v);
                 } else if (v instanceof LayoutTurnoutView && ((LayoutTurnoutView) v).isTurnoutTypeXover()) {
                     crossover((LayoutTurnoutView) v);
                 } else if (v instanceof LayoutTurnoutView) {
@@ -490,6 +501,33 @@ class TrainFootprints {
                     add(new Line2D.Double(x.getCoordsB(), x.getCoordsD()), x.getLayoutBlockBD(),
                             x.getCoordsB(), x.getCoordsD(), x.isHidden(), true);
                 }
+            }
+        }
+
+        /**
+         * A slip's track, as the ways a train can take through it: A to C, A
+         * to D, B to D and, on a double slip, B to C, each one piece from end
+         * to end, set where the slip's known state takes that way; with its
+         * state not known, every way is. A and B are on the same side, as are
+         * C and D, so a train can't go from one to the other: drawn as legs
+         * from the centre, a train could be drawn turning back from A onto B,
+         * the line beside it.
+         */
+        private void slip(LayoutSlipView t) {
+            int state = t.getSlipState();
+            boolean known = state == LayoutTurnout.STATE_AC || state == LayoutTurnout.STATE_AD
+                    || state == LayoutTurnout.STATE_BC || state == LayoutTurnout.STATE_BD;
+            boolean hidden = t.isHidden();
+            LayoutBlock lb = t.getLayoutBlock();
+            Point2D pA = t.getCoordsA();
+            Point2D pB = t.getCoordsB();
+            Point2D pC = t.getCoordsC();
+            Point2D pD = t.getCoordsD();
+            leg(pA, pC, lb, hidden, !known || state == LayoutTurnout.STATE_AC);
+            leg(pA, pD, lb, hidden, !known || state == LayoutTurnout.STATE_AD);
+            leg(pB, pD, lb, hidden, !known || state == LayoutTurnout.STATE_BD);
+            if (t.getTurnoutType() == LayoutTurnout.TurnoutType.DOUBLE_SLIP) {
+                leg(pB, pC, lb, hidden, !known || state == LayoutTurnout.STATE_BC);
             }
         }
 

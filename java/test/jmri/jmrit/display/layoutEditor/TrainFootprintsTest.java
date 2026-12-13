@@ -271,6 +271,42 @@ public class TrainFootprintsTest {
      * there, so it is drawn only the way set from there, with its front, and
      * not along every way set through the Block.
      */
+    /**
+     * A double slip's A and B ends are side by side, so a train can't go from
+     * one to the other. Drawn as legs from its centre, a train coming in at A
+     * could be drawn turning back out at B, onto the line beside it: the ways
+     * through it are drawn instead, set as its state says.
+     */
+    @Test
+    public void testASlipIsDrawnOnlyTheWaysThroughIt() {
+        LayoutDoubleSlip slip = new LayoutDoubleSlip("SL1", le);
+        LayoutDoubleSlipView v = new LayoutDoubleSlipView(slip, new Point2D.Double(200.0, 100.0), 0.0, le);
+        le.addLayoutTrack(slip, v);
+        LayoutBlockManager lbm = InstanceManager.getDefault(LayoutBlockManager.class);
+        LayoutBlock sb = java.util.Objects.requireNonNull(lbm.createNewLayoutBlock("ILB31", "SB"));
+        sb.initializeLayoutBlock();
+        slip.setLayoutBlockByName("SB");
+        Block block = sb.getBlock();
+
+        slip.currentState = LayoutTurnout.STATE_AD;
+        TrainFootprints.Track track = ThreadingUtil.runOnGUIwithReturn(() -> new TrainFootprints.Track(le));
+        java.util.List<TrainFootprints.Leg> legs = track.legs.stream().filter(l -> l.block == block)
+                .collect(java.util.stream.Collectors.toList());
+        assertEquals(4, legs.size(), "the four ways through a double slip");
+        for (TrainFootprints.Leg l : legs) {
+            boolean ab = (l.end1.equals(v.getCoordsA()) || l.end1.equals(v.getCoordsB()))
+                    && (l.end2.equals(v.getCoordsA()) || l.end2.equals(v.getCoordsB()));
+            assertFalse(ab, "no way from A to B");
+            boolean ad = l.end1.equals(v.getCoordsA()) && l.end2.equals(v.getCoordsD());
+            assertEquals(ad, l.set, "only A to D is set, as the slip is");
+        }
+
+        slip.currentState = LayoutTurnout.UNKNOWN;
+        TrainFootprints.Track unknown = ThreadingUtil.runOnGUIwithReturn(() -> new TrainFootprints.Track(le));
+        assertTrue(unknown.legs.stream().filter(l -> l.block == block).allMatch(l -> l.set),
+                "with its state not known, every way through");
+    }
+
     @Test
     public void testATrainBackInABlockWithNoDetectorIsDrawnTheWaySetFromWhereItCameBack() {
         jmri.util.JUnitUtil.initInternalTurnoutManager();
