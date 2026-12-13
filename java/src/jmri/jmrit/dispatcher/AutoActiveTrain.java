@@ -2753,6 +2753,8 @@ public class AutoActiveTrain implements ThrottleListener {
                         _activeTrain.getReverseRestartSensor(),_activeTrain.getResetReverseRestartSensor());
                 _activeTrain.setTransitReversed(true);
                 // a ghost Block held for this train going the other way: it comes back through it
+                log.debug("{}: reverses at the end of its Transit; its route {}", _activeTrain.getTrainName(),
+                        _activeTrain.getBlockList());
                 GhostHold.turnBack(_activeTrain.getBlockList());
                 _activeTrain.reverseAllAllocatedSections();
                 setEngineDirection();
@@ -2786,6 +2788,8 @@ public class AutoActiveTrain implements ThrottleListener {
                         // then active train is delayed
                         _activeTrain.setTransitReversed(false);
                         // a ghost Block held for this train coming back: it goes out through it again
+                        log.debug("{}: back at the start of its Transit; its route {}", _activeTrain.getTrainName(),
+                                _activeTrain.getBlockList());
                         GhostHold.turnBack(_activeTrain.getBlockList());
                         _activeTrain.resetAllAllocatedSections();
                         _previousBlock = null;
@@ -3607,9 +3611,11 @@ public class AutoActiveTrain implements ThrottleListener {
 
         /**
          * A train reverses: each ghost Block of its route that is held for it
-         * going the other way, with the train in the Block after it, is now
-         * watched the other way round, and stays occupied while the train
-         * comes back through it.
+         * is now watched from the side the train is on, the Block next to the
+         * ghost on its route that it occupies, and stays occupied while the
+         * train comes back through it. The side is found from the layout as
+         * it is now, not from what the hold saw going the other way, which
+         * may not be complete when the train reverses.
          *
          * @param route the Blocks of the train's allocated Sections
          */
@@ -3619,30 +3625,52 @@ public class AutoActiveTrain implements ThrottleListener {
                 holds = new ArrayList<>(HELD.values());
             }
             for (GhostHold h : holds) {
-                if (h.untilClear && h.after != null && route.contains(h.ghost)
-                        && h.after.getState() == Block.OCCUPIED) {
-                    log.debug("Ghost Block {} turned round: from {} to {}", h.ghost.getDisplayName(),
-                            h.after.getDisplayName(), h.before.getDisplayName());
-                    h.turnBack(h.before);
-                } else {
-                    log.debug("Ghost Block {} not turned round: untilClear {}, before {}, after {} {}, on the route {}",
-                            h.ghost.getDisplayName(), h.untilClear, h.before.getDisplayName(),
-                            h.after == null ? "none" : h.after.getDisplayName(),
-                            h.after == null ? "" : h.after.getState(), route.contains(h.ghost));
+                if (!h.untilClear || !route.contains(h.ghost)) {
+                    log.debug("Ghost Block {} not turned round: until clear {}, on the route {}",
+                            h.ghost.getDisplayName(), h.untilClear, route.contains(h.ghost));
+                    continue;
                 }
+                Block trainSide = null;
+                Block otherSide = null;
+                for (Path p : h.ghost.getPaths()) {
+                    Block n = p.getBlock();
+                    if (n == null || n == h.ghost || !route.contains(n)) {
+                        continue;
+                    }
+                    if (trainSide == null && n.getState() == Block.OCCUPIED) {
+                        trainSide = n;
+                    } else if (otherSide == null) {
+                        otherSide = n;
+                    }
+                }
+                if (trainSide == null) {
+                    log.debug("Ghost Block {} not turned round: the train is in no Block next to it on its route"
+                            + " (before {}, after {})", h.ghost.getDisplayName(), h.before.getDisplayName(),
+                            h.after == null ? "none" : h.after.getDisplayName());
+                    continue;
+                }
+                if (otherSide == null && h.before != trainSide && h.before != h.ghost) {
+                    otherSide = h.before;
+                }
+                log.debug("Ghost Block {} turned round: was from {} to {}; now from {} to {}", h.ghost.getDisplayName(),
+                        h.before.getDisplayName(), h.after == null ? "none" : h.after.getDisplayName(),
+                        trainSide.getDisplayName(), otherSide == null ? "not known" : otherSide.getDisplayName());
+                h.watch(trainSide, otherSide);
             }
         }
 
         /**
-         * The train has turned back into the ghost from the Block it went on
-         * to: watch it going the other way, keeping the ghost occupied.
+         * Watch the ghost from these Blocks, the train coming from the first.
          *
-         * @param newAfter the Block the train goes into now, if known
+         * @param newBefore the Block the train is in, next to the ghost
+         * @param newAfter  the Block it goes into after the ghost, if known
          */
-        private void turnBack(@CheckForNull Block newAfter) {
+        private void watch(Block newBefore, @CheckForNull Block newAfter) {
             before.removePropertyChangeListener(this);
-            after.removePropertyChangeListener(this);
-            before = after;
+            if (after != null) {
+                after.removePropertyChangeListener(this);
+            }
+            before = newBefore;
             after = newAfter;
             afterEntered = false;
             before.addPropertyChangeListener(this);
@@ -3667,6 +3695,10 @@ public class AutoActiveTrain implements ThrottleListener {
             if (!"state".equals(e.getPropertyName())) {
                 return;
             }
+            log.debug("Ghost Block {}: {} now {}; from {} ({}) to {} ({}), entered after {}", ghost.getDisplayName(),
+                    e.getSource() instanceof Block ? ((Block) e.getSource()).getDisplayName() : e.getSource(),
+                    e.getNewValue(), before.getDisplayName(), before.getState(),
+                    after == null ? "none" : after.getDisplayName(), after == null ? "" : after.getState(), afterEntered);
             if (!untilClear) {
                 if (before.getState() == Block.UNOCCUPIED) {
                     end(); // a ghost of no length: the train is past it

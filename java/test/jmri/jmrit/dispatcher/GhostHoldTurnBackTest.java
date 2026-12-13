@@ -3,6 +3,7 @@ package jmri.jmrit.dispatcher;
 import jmri.Block;
 import jmri.InstanceManager;
 import jmri.JmriException;
+import jmri.Path;
 import jmri.Sensor;
 import jmri.SensorManager;
 import jmri.util.JUnitUtil;
@@ -90,6 +91,9 @@ public class GhostHoldTurnBackTest {
         ghost.setSensor("IS1606");
         ghost.setLength(254.0f);
         ghost.setIsGhost(true);
+        // the ghost joins the yard and the table, as on the layout
+        ghost.addPath(new Path(yard, Path.EAST, Path.WEST));
+        ghost.addPath(new Path(table, Path.WEST, Path.EAST));
         set(yard, Block.UNOCCUPIED);
         set(table, Block.UNOCCUPIED);
     }

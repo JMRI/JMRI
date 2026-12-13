@@ -508,6 +508,8 @@ public class GhostBlockScenarioTest {
         s.waitFor(() -> at.isTransitReversed(), "reversed at the end of its Transit");
         s.waitForStop(at, train);
         assertEquals(Block.OCCUPIED, s.block("West").getState(), "the ghost is held while the train waits");
+        // its restart is set up once it has stopped: wait for that, so the sensor going active is seen
+        s.waitFor(() -> at.getStatus() == ActiveTrain.READY, "waiting to restart");
         go.setKnownState(jmri.Sensor.ACTIVE);
         s.waitFor(() -> SimulationTestUtil.truth(train).getBlocks().contains(s.block("Line4")),
                 "back through the ghost into Line4");
@@ -551,6 +553,8 @@ public class GhostBlockScenarioTest {
         s.waitFor(() -> !at.isTransitReversed(), "back at the start of its Transit");
         s.waitForStop(at, train);
         assertEquals(Block.OCCUPIED, s.block("East").getState(), "the ghost is held while the train waits");
+        // its restart is set up once it has stopped: wait for that, so the sensor going active is seen
+        s.waitFor(() -> at.getStatus() == ActiveTrain.READY, "waiting to restart");
         go.setKnownState(jmri.Sensor.ACTIVE);
         s.waitFor(() -> SimulationTestUtil.truth(train).getBlocks().contains(s.block("Line1")),
                 "out through the ghost into Line1 again");
