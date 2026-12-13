@@ -140,8 +140,8 @@ public class DefaultInstanceInitializer extends AbstractInstanceInitializer {
 
         if (type == Timebase.class) {
             Timebase timebase = new jmri.time.implementation.DefaultTimebase(memo);
-//            Timebase timebase = new SimpleTimebase(memo);
-//            InstanceManager.getOptionalDefault(ConfigureManager.class).ifPresent(cm -> cm.registerConfig(timebase, Manager.TIMEBASE));
+            // DefaultTimebaseXml stores the Setup Fast Clock settings
+            InstanceManager.getOptionalDefault(ConfigureManager.class).ifPresent(cm -> cm.registerConfig(timebase, Manager.TIMEBASE));
             return timebase;
         }
 

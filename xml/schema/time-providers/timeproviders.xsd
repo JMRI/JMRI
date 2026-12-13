@@ -28,8 +28,8 @@
             "
         >
 
-  <xs:include schemaLocation="http://jmri.org/xml/schema/time-providers/computer-time-provider-5.15.1.xsd"/>
-  <xs:include schemaLocation="http://jmri.org/xml/schema/time-providers/internal-time-provider-5.15.1.xsd"/>
+  <xs:include schemaLocation="http://jmri.org/xml/schema/time-providers/computer-time-provider-5.19.2.xsd"/>
+  <xs:include schemaLocation="http://jmri.org/xml/schema/time-providers/internal-time-provider-5.19.2.xsd"/>
 
     <xs:complexType name="TimeProvidersType">
       <xs:annotation>
@@ -68,23 +68,6 @@
 -->            
       </xs:sequence>
       <xs:attribute name="class" type="classType" use="required"/>
-<!--      
-      <xs:attribute name="time" type="xs:string"/>
-      <xs:attribute name="rate" type="xs:float"/>
-      <xs:attribute name="startrate" type="xs:float"/>
-      <xs:attribute name="run" type="yesNoType"/>
-      <xs:attribute name="master" type="yesNoType"/>
-      <xs:attribute name="mastername" type="xs:string"/>
-      <xs:attribute name="sync" type="yesNoType"/>
-      <xs:attribute name="correct" type="yesNoType"/>
-      <xs:attribute name="display" type="yesNoType"/>
-      <xs:attribute name="showbutton" type="yesNoType"/>
-      <xs:attribute name="startstopped" type="yesNoType"/>
-      <xs:attribute name="startrunning" type="yesNoType"/>
-      <xs:attribute name="startsettime" type="yesNoType"/>
-      <xs:attribute name="startsetrate" type="yesNoType"/>
-      <xs:attribute name="startclockoption" type="xs:nonNegativeInteger"/>
--->
     </xs:complexType>
 
 </xs:schema>

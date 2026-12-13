@@ -29,7 +29,7 @@ public interface Rate {
     String getRateString();
 
     /**
-     * Get the lowest rate this clock accepts.
+     * Get the lowest allowed rate.
      * @return the lowest rate; the default is the same as SimpleTimebase
      */
     @InvokeOnGuiThread
@@ -38,7 +38,7 @@ public interface Rate {
     }
 
     /**
-     * Get the highest rate this clock accepts.
+     * Get the highest allowed rate.
      * @return the highest rate; the default is the same as SimpleTimebase
      */
     @InvokeOnGuiThread
@@ -47,7 +47,7 @@ public interface Rate {
     }
 
     /**
-     * Check a rate against this clock's limits.
+     * Check if a rate is allowed.
      * @param rate the rate to check
      * @return true if the rate is from getMinimumRate() to getMaximumRate()
      */

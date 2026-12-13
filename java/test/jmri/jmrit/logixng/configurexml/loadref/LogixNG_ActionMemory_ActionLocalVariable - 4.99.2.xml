@@ -12,7 +12,12 @@
       <systemName>IUInternalTimeProvider</systemName>
       <isRunning>yes</isRunning>
       <rate>1.0</rate>
-      <zonedDateTime>2021-12-02T00:00Z[Etc/GMT]</zonedDateTime>
+      <setStartRun>yes</setStartRun>
+      <startRun>yes</startRun>
+      <setStartRate>yes</setStartRate>
+      <startRate>1.0</startRate>
+      <setStartTime>no</setStartTime>
+      <startTime>2022-02-11T11:07:37Z[Etc/GMT]</startTime>
     </InternalTimeProvider>
     <ComputerTimeProvider class="jmri.time.implementation.configurexml.ComputerTimeProviderXml">
       <systemName>IUSystemClock</systemName>
@@ -55,6 +60,11 @@
       <systemName>MVCBUSVoltageMeter</systemName>
     </meter>
   </meters>
+  <timebase class="jmri.time.implementation.configurexml.DefaultTimebaseXml">
+    <internalGenerator>yes</internalGenerator>
+    <synchronize>no</synchronize>
+    <correctHardware>no</correctHardware>
+  </timebase>
   <LogixNGs class="jmri.jmrit.logixng.implementation.configurexml.DefaultLogixNGManagerXml">
     <Thread>
       <id>0</id>

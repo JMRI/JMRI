@@ -138,4 +138,30 @@ public class LccLikeTimeProviderScaffold extends AbstractTimeProvider implements
         return true;
     }
 
+    @Override
+    public boolean hasStartTime() {
+        // the hardware has the time at start
+        return false;
+    }
+
+    @Override
+    public ZonedDateTime getStartTime() {
+        throw new UnsupportedOperationException("This time provider has no start time");
+    }
+
+    @Override
+    public void setStartTime(ZonedDateTime time) {
+        throw new UnsupportedOperationException("This time provider has no start time");
+    }
+
+    @Override
+    public boolean isSetStartTime() {
+        return false;
+    }
+
+    @Override
+    public void setSetStartTime(boolean set) {
+        throw new UnsupportedOperationException("This time provider has no start time");
+    }
+
 }

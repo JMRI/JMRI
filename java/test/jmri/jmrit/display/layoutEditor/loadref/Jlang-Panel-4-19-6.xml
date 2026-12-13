@@ -12,7 +12,12 @@
       <systemName>IUInternalTimeProvider</systemName>
       <isRunning>yes</isRunning>
       <rate>1.0</rate>
-      <zonedDateTime>2021-12-02T00:00Z[Etc/GMT]</zonedDateTime>
+      <setStartRun>yes</setStartRun>
+      <startRun>yes</startRun>
+      <setStartRate>yes</setStartRate>
+      <startRate>1.0</startRate>
+      <setStartTime>no</setStartTime>
+      <startTime>2013-12-29T20:29:43Z[Etc/GMT]</startTime>
     </InternalTimeProvider>
     <ComputerTimeProvider class="jmri.time.implementation.configurexml.ComputerTimeProviderXml">
       <systemName>IUSystemClock</systemName>
@@ -5204,6 +5209,11 @@
       <conditionalStateVariable operator="4" negated="no" type="1" systemName="Reset" dataString="" num1="0" num2="0" triggersCalc="yes" />
     </conditional>
   </conditionals>
+  <timebase class="jmri.time.implementation.configurexml.DefaultTimebaseXml">
+    <internalGenerator>yes</internalGenerator>
+    <synchronize>no</synchronize>
+    <correctHardware>no</correctHardware>
+  </timebase>
   <LayoutEditor class="jmri.jmrit.display.layoutEditor.configurexml.LayoutEditorXml" name="Dewitt Yard" x="0" y="23" windowheight="844" windowwidth="1439" panelheight="489" panelwidth="1333" sliders="no" scrollable="none" editable="no" positionable="yes" controlling="yes" animating="yes" showhelpbar="no" drawgrid="no" snaponadd="no" snaponmove="no" antialiasing="yes" turnoutcircles="no" tooltipsnotedit="no" tooltipsinedit="yes" mainlinetrackwidth="2" xscale="1.0" yscale="1.0" sidetrackwidth="2" defaulttrackcolor="yellow" defaultoccupiedtrackcolor="black" defaultalternativetrackcolor="yellow" defaulttextcolor="yellow" turnoutcirclecolor="black" turnoutcirclesize="2" turnoutdrawunselectedleg="yes" turnoutbx="20.0" turnoutcx="20.0" turnoutwid="10.0" xoverlong="30.0" xoverhwid="10.0" xovershort="10.0" autoblkgenerate="no" redBackground="64" greenBackground="64" blueBackground="64" gridSize="10" gridSize2nd="10" openDispatcher="no" useDirectTurnoutControl="no">
     <layoutTrackDrawingOptions name="Dewitt Yard" class="jmri.jmrit.display.layoutEditor.configurexml.LayoutTrackDrawingOptionsXml">
       <mainBallastColor>#A0A0A0</mainBallastColor>

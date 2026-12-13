@@ -25,7 +25,7 @@ public interface RunSetter {
 
     /**
      * Can this time provider be started and stopped?
-     * @return true if the clock can be started and stopped, false otherwise
+     * @return true if the time provider can be started and stopped, false otherwise
      */
     boolean canSetRun();
 

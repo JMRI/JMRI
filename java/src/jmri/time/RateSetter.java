@@ -4,7 +4,7 @@ package jmri.time;
  * Set the rate of the time provider.
  * <p>
  * A time provider that hands out a RateSetter from {@link TimeProvider#getRate()}
- * should catch up its time before the rate changes, so the clock doesn't jump.
+ * should catch up its time before the rate changes, so the time doesn't jump.
  * A rate object on its own has no event to fire, so its two setters do the same.
  *
  * @author Daniel Bergqvist (C) 2025

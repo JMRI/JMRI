@@ -12,7 +12,12 @@
       <systemName>IUInternalTimeProvider</systemName>
       <isRunning>yes</isRunning>
       <rate>1.0</rate>
-      <zonedDateTime>2021-12-02T00:00Z[Etc/GMT]</zonedDateTime>
+      <setStartRun>yes</setStartRun>
+      <startRun>yes</startRun>
+      <setStartRate>yes</setStartRate>
+      <startRate>1.0</startRate>
+      <setStartTime>no</setStartTime>
+      <startTime>2008-02-13T16:43:46Z[Etc/GMT]</startTime>
     </InternalTimeProvider>
     <ComputerTimeProvider class="jmri.time.implementation.configurexml.ComputerTimeProviderXml">
       <systemName>IUSystemClock</systemName>
@@ -1983,6 +1988,11 @@
       <conditionalAction option="1" type="1" systemName=" " data="0" delay="0" string="0" />
     </conditional>
   </conditionals>
+  <timebase class="jmri.time.implementation.configurexml.DefaultTimebaseXml">
+    <internalGenerator>yes</internalGenerator>
+    <synchronize>no</synchronize>
+    <correctHardware>no</correctHardware>
+  </timebase>
   <filehistory>
     <operation>
       <type>Load OK</type>

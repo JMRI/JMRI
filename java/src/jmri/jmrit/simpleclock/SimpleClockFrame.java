@@ -797,6 +797,9 @@ public class SimpleClockFrame extends JmriJFrame implements PropertyChangeListen
                 if (correctCheckBox != null) {
                     correctCheckBox.setSelected(clock.getCorrectHardware());
                 }
+                if (displayCheckBox != null) {
+                    displayCheckBox.setSelected(clock.use12HourDisplay());
+                }
                 break;
             default:
                 // ignore all other properties

@@ -1257,6 +1257,11 @@
                         clock can't do it (for example the computer clock).
                         Scripts that set the fast clock may need to catch
                         it.</li>
+                    <li>The 12-hour display, the Run/Pause button and the
+                        clock window that opens at start up are now in
+                        Preferences &gt; Fast Clock, not in the panel file.
+                        An older panel file sets these preferences when it
+                        loads.</li>
                 </ul></li>
             <li>Tools &gt; Train Tracking &gt; Measurements lists, for each Block
                 and way through it, how many times trains have crossed it this

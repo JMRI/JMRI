@@ -16,7 +16,7 @@ import jmri.util.TimerUtil;
 public class InternalTimeProvider extends AbstractTimeProvider
         implements TimeSetter, RunSetter {
 
-    /** The name, without the system prefix, of the internal clock that JMRI creates. */
+    /** The name, without the system prefix, of the default internal time provider. */
     public static final String DEFAULT_NAME = "InternalTimeProvider";
 
     private static final int _100_MILLISECONDS = 100;
@@ -61,6 +61,14 @@ public class InternalTimeProvider extends AbstractTimeProvider
     private final Object _lock = new Object();
     private boolean _isTimerTaskStarted;
     private TimerTask _scheduledTask = null;
+    // the start options have the SimpleTimebase defaults
+    private ZonedDateTime _startTime = ZonedDateTime.now();
+    private boolean _setStartTime = false;
+    private boolean _startRun = true;
+    private boolean _setStartRun = true;
+    private double _startRate;
+    private boolean _hasStartRate = false;
+    private boolean _setStartRate = true;
 
 
     private TimerTask getTimerTask() {
@@ -297,6 +305,99 @@ public class InternalTimeProvider extends AbstractTimeProvider
     public boolean isSettable(ChronoField field) {
         // it can set all the fields that it has
         return true;
+    }
+
+    @Override
+    public boolean hasStartTime() {
+        return true;
+    }
+
+    @Override
+    public ZonedDateTime getStartTime() {
+        return _startTime;
+    }
+
+    @Override
+    public void setStartTime(ZonedDateTime time) {
+        _startTime = time;
+    }
+
+    @Override
+    public boolean isSetStartTime() {
+        return _setStartTime;
+    }
+
+    @Override
+    public void setSetStartTime(boolean set) {
+        _setStartTime = set;
+    }
+
+    /**
+     * Get the run state at start.
+     * @return true to start the time provider, false to stop it
+     */
+    public boolean getStartRun() {
+        return _startRun;
+    }
+
+    /**
+     * Set the run state at start.
+     * @param run true to start the time provider, false to stop it
+     */
+    public void setStartRun(boolean run) {
+        _startRun = run;
+    }
+
+    /**
+     * Is the run state set when the panel file is loaded?
+     * If not, the time provider keeps the run state that it had when it was stored.
+     * @return true if the run state is set at start, false otherwise
+     */
+    public boolean isSetStartRun() {
+        return _setStartRun;
+    }
+
+    /**
+     * Set if the run state is set when the panel file is loaded.
+     * @param set true to set the run state at start, false otherwise
+     */
+    public void setSetStartRun(boolean set) {
+        _setStartRun = set;
+    }
+
+    /**
+     * Get the rate at start.
+     * Until a start rate is set, the start rate is the rate, as with SimpleTimebase.
+     * @return the rate at start
+     */
+    public double getStartRate() {
+        return _hasStartRate ? _startRate : _rate.getRate();
+    }
+
+    /**
+     * Set the rate at start.
+     * @param rate the rate at start
+     */
+    public void setStartRate(double rate) {
+        _startRate = rate;
+        _hasStartRate = true;
+    }
+
+    /**
+     * Is the rate set when the panel file is loaded?
+     * If not, the time provider keeps the rate that it had when it was stored.
+     * @return true if the rate is set at start, false otherwise
+     */
+    public boolean isSetStartRate() {
+        return _setStartRate;
+    }
+
+    /**
+     * Set if the rate is set when the panel file is loaded.
+     * @param set true to set the rate at start, false otherwise
+     */
+    public void setSetStartRate(boolean set) {
+        _setStartRate = set;
     }
 
 }

@@ -38,7 +38,7 @@ public class ComputerTimeProviderXml extends jmri.managers.configurexml.Abstract
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class).getBySystemName(sys);
 
         if (tp == null) {
-            tp = new ComputerTimeProvider(sys);
+            tp = new ComputerTimeProvider(sys).init();
             InstanceManager.getDefault(TimeProviderManager.class).register(tp);
         }
 

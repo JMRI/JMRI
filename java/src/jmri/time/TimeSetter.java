@@ -25,7 +25,7 @@ public interface TimeSetter {
     /**
      * Set the time of the time provider.
      * The time provider sets the fields that it has, and ignores the others.
-     * For example, a clock with only hours and minutes ignores the date.
+     * For example, a time provider with only hours and minutes ignores the date.
      * @param time the time
      * @throws IllegalStateException if canSetTime() returns false
      */
@@ -44,5 +44,38 @@ public interface TimeSetter {
      * @return true if the time provider can set the field, false otherwise
      */
     boolean isSettable(ChronoField field);
+
+    /**
+     * Can this time provider have a start time?
+     * @return true if the time provider has a start time, false otherwise
+     */
+    boolean hasStartTime();
+
+    /**
+     * Get the start time.
+     * @return the start time
+     * @throws UnsupportedOperationException if hasStartTime() returns false
+     */
+    ZonedDateTime getStartTime() throws UnsupportedOperationException;
+
+    /**
+     * Set the start time.
+     * @param time the start time
+     * @throws UnsupportedOperationException if hasStartTime() returns false
+     */
+    void setStartTime(ZonedDateTime time) throws UnsupportedOperationException;
+
+    /**
+     * Is the time set to the start time when the panel file is loaded?
+     * @return true if the time is set at start, false otherwise
+     */
+    boolean isSetStartTime();
+
+    /**
+     * Set if the time is set to the start time when the panel file is loaded.
+     * @param set true to set the time at start, false otherwise
+     * @throws UnsupportedOperationException if hasStartTime() returns false
+     */
+    void setSetStartTime(boolean set) throws UnsupportedOperationException;
 
 }

@@ -407,9 +407,10 @@ public class LoadAndStoreTestBase {
         }
 
         try {
-            clock.setTime(
-                new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.S").parse("2021-12-02 00:00:00.0")
-            );
+            java.util.Date testTime = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.S").parse("2021-12-02 00:00:00.0");
+            clock.setTime(testTime);
+            // the start time is stored too; a file without a timebase element keeps this one
+            clock.setStartSetTime(false, testTime);
         } catch (ParseException e) {
             log.warn("Unexpected Exception in test clock setup", e);
         }

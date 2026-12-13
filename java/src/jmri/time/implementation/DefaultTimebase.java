@@ -3,10 +3,13 @@ package jmri.time.implementation;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.*;
 
 import jmri.*;
 import jmri.jmrix.internal.InternalSystemConnectionMemo;
+import jmri.profile.ProfileManager;
 import jmri.time.*;
 
 /**
@@ -33,10 +36,6 @@ public class DefaultTimebase extends AbstractTimebase {
     private double hardwareFactor = 1.0; // this is the rate factor for the hardware clock
     //  The above is necessary to support hardware clock Time Sources that fiddle with mFactor to
     //      synchronize, instead of sending over a new time to synchronize.
-    private double startupFactor = 1.0; // this is the rate requested at startup
-    private boolean startSetRate = true; // if true, the hardware rate will be set to
-    private boolean haveStartupFactor = false; // true if startup factor was ever set.
-    // startupFactor at startup.
 
 //    private Date startAtTime;
 //    private Date setTimeValue;
@@ -49,14 +48,8 @@ public class DefaultTimebase extends AbstractTimebase {
     private ClockControl hardwareTimeSource = null; // ClockControl instance of hardware time source
     private boolean synchronizeWithHardware = false; // true indicates need to synchronize
     private boolean correctHardware = false; // true indicates hardware correction requested
-    private boolean display12HourClock = false; // true if 12-hour clock display is requested
-    private ClockInitialRunState initialState = ClockInitialRunState.DO_START; // what to do with the clock running state at startup
-    private boolean startSetTime = false; // true indicates set fast clock to specified time at
-    //start up requested
-    private Date startTime = new Date(); // specified time for setting fast clock at start up
-    private int startClockOption = NONE; // request start of a clock at start up
     private boolean notInitialized = true; // true before initialization received from start up
-    private boolean showStopButton = false; // true indicates start up with start/stop button displayed
+    private boolean clockWindowOpened = false; // true after the start up clock window opened
 
     private java.text.SimpleDateFormat timeStorageFormat = null;
 
@@ -365,120 +358,164 @@ public class DefaultTimebase extends AbstractTimebase {
     @Override
     @InvokeOnGuiThread
     public void set12HourDisplay(boolean display, boolean update) {
-        if (display != display12HourClock) {
-            display12HourClock = display;
+        if (getPreferences().isUse12HourDisplay() != display) {
+            getPreferences().setUse12HourDisplay(display);
+            savePreferences();
             if (update) {
                 // Note if there are multiple hardware clocks, this should be a loop over all hardware clocks
                 InstanceManager.getDefault(ClockControl.class).initializeHardwareClock(
                 userGetRate(), getTime(), false);
             }
+            firePropertyChange("config", 0, 1); // inform listeners that the clock config has changed
         }
     }
 
     @Override
     public boolean use12HourDisplay() {
-        return display12HourClock;
+        return getPreferences().isUse12HourDisplay();
     }
 
     @Override
     @InvokeOnGuiThread
     public void setClockInitialRunState(ClockInitialRunState state) {
-        if (initialState != state) {
-            initialState = state;
+        if (getClockInitialRunState() != state) {
+            InternalTimeProvider timeProvider = getInternalTimeProvider();
+            timeProvider.setSetStartRun(state != ClockInitialRunState.DO_NOTHING);
+            timeProvider.setStartRun(state != ClockInitialRunState.DO_STOP);
             firePropertyChange("config", 0, 1); // inform listeners that the clock config has changed
         }
     }
 
     @Override
     public ClockInitialRunState getClockInitialRunState() {
-        return initialState;
+        InternalTimeProvider timeProvider = getInternalTimeProvider();
+        if (!timeProvider.isSetStartRun()) {
+            return ClockInitialRunState.DO_NOTHING;
+        }
+        return timeProvider.getStartRun() ? ClockInitialRunState.DO_START : ClockInitialRunState.DO_STOP;
     }
 
     @Override
     @InvokeOnGuiThread
     public void setShowStopButton(boolean displayed) {
-        if (showStopButton != displayed) {
-            showStopButton = displayed;
+        if (getPreferences().isShowStopButton() != displayed) {
+            getPreferences().setShowStopButton(displayed);
+            savePreferences();
             firePropertyChange("config", 0, 1); // inform listeners that the clock config has changed
         }
     }
 
     @Override
     public boolean getShowStopButton() {
-        return showStopButton;
+        return getPreferences().isShowStopButton();
     }
 
     @Override
     @InvokeOnGuiThread
     public void setStartSetTime(boolean set, Date time) {
-        if (startSetTime!=set || !startTime.equals(time)) {
-            startSetTime = set;
-            startTime = new Date(time.getTime());
+        InternalTimeProvider timeProvider = getInternalTimeProvider();
+        ZonedDateTime startTime = ZonedDateTime.ofInstant(time.toInstant(), ZoneId.systemDefault());
+        if (timeProvider.isSetStartTime() != set || !timeProvider.getStartTime().toInstant().equals(startTime.toInstant())) {
+            timeProvider.setSetStartTime(set);
+            timeProvider.setStartTime(startTime);
             firePropertyChange("config", 0, 1); // inform listeners that the clock config has changed
         }
     }
 
     @Override
     public boolean getStartSetTime() {
-        return startSetTime;
+        return getInternalTimeProvider().isSetStartTime();
     }
 
     @Override
     @InvokeOnGuiThread
     public void setStartRate(double factor) {
-        if (Math.abs(startupFactor - factor) > 0.0001) { //avoid possible float precision errors
-            startupFactor = factor;
-            haveStartupFactor = true;
+        InternalTimeProvider timeProvider = getInternalTimeProvider();
+        if (Math.abs(timeProvider.getStartRate() - factor) > 0.0001) { //avoid possible float precision errors
+            timeProvider.setStartRate(factor);
             firePropertyChange("config", 0, 1); // inform listeners that the clock config has changed
         }
     }
 
     @Override
     public double getStartRate() {
-        if (haveStartupFactor) {
-            return startupFactor;
-        } else {
-            return userGetRate();
-        }
+        return getInternalTimeProvider().getStartRate();
     }
 
     @Override
     @InvokeOnGuiThread
     public void setSetRateAtStart(boolean set) {
-        if (startSetRate != set) {
-            startSetRate = set;
+        InternalTimeProvider timeProvider = getInternalTimeProvider();
+        if (timeProvider.isSetStartRate() != set) {
+            timeProvider.setSetStartRate(set);
             firePropertyChange("config", 0, 1); // inform listeners that the clock config has changed
         }
     }
 
     @Override
     public boolean getSetRateAtStart() {
-        return startSetRate;
+        return getInternalTimeProvider().isSetStartRate();
     }
 
     @Override
     public Date getStartTime() {
-        return new Date(startTime.getTime());
+        return Date.from(getInternalTimeProvider().getStartTime().toInstant());
+    }
+
+    // the Setup Fast Clock start options belong to the internal time provider
+    private InternalTimeProvider getInternalTimeProvider() {
+        TimeProviderManager manager = InstanceManager.getDefault(TimeProviderManager.class);
+        String name = memo.getSystemPrefix() + manager.typeLetter() + InternalTimeProvider.DEFAULT_NAME;
+        TimeProvider timeProvider = manager.getBySystemName(name);
+        if (!(timeProvider instanceof InternalTimeProvider)) {
+            throw new IllegalStateException("The internal time provider " + name + " does not exist");
+        }
+        return (InternalTimeProvider) timeProvider;
     }
 
     @Override
     @InvokeOnGuiThread
     public void setStartClockOption(int option) {
-        if (startClockOption != option) {
-            startClockOption = option;
+        if (getPreferences().getStartClockOption() != option) {
+            getPreferences().setStartClockOption(option);
+            savePreferences();
             firePropertyChange("config", 0, 1); // inform listeners that the clock config has changed
         }
     }
 
     @Override
     public int getStartClockOption() {
-        return startClockOption;
+        return getPreferences().getStartClockOption();
     }
 
+    // not a field: the object can be replaced when the profile is read
+    private TimePreferences getPreferences() {
+        return InstanceManager.getDefault(TimePreferences.class);
+    }
+
+    private void savePreferences() {
+        getPreferences().savePreferences(ProfileManager.getDefault().getActiveProfile());
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Each panel file load calls this method. The window is a preference, so
+     * it opens only one time.
+     */
     @Override
     @InvokeOnGuiThread
     public void initializeClock() {
-        switch (startClockOption) {
+        if (!clockWindowOpened && getStartClockOption() != NONE) {
+            clockWindowOpened = true;
+            openClockWindow(getStartClockOption());
+        }
+    }
+
+    // package-private so tests can count the windows without a display
+    @InvokeOnGuiThread
+    void openClockWindow(int option) {
+        switch (option) {
             case NIXIE_CLOCK:
                 jmri.jmrit.nixieclock.NixieClockFrame f = new jmri.jmrit.nixieclock.NixieClockFrame();
                 f.setVisible(true);
@@ -496,14 +533,15 @@ public class DefaultTimebase extends AbstractTimebase {
                 p.setVisible(true);
                 break;
             default:
-                log.debug("initializeClock() called with invalid startClockOption: {}", startClockOption);
+                log.debug("initializeClock() called with invalid startClockOption: {}", option);
         }
     }
 
     @Override
     @InvokeOnGuiThread
     public void initializeHardwareClock() {
-        boolean startStopped = (initialState == ClockInitialRunState.DO_STOP);
+        boolean startStopped = (getClockInitialRunState() == ClockInitialRunState.DO_STOP);
+        boolean startSetTime = getStartSetTime();
         if (synchronizeWithHardware || correctHardware) {
             if (startStopped) {
                 InstanceManager.getList(ClockControl.class).forEach( cc ->
