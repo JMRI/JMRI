@@ -1739,7 +1739,7 @@ public class AutoActiveTrain implements ThrottleListener {
                 _activeTrain.setStatus(ActiveTrain.STOPPED);
             } else if (!GhostHold.isHeld(_nextBlock)) {
                 new GhostHold(_nextBlock, _currentBlock, blockAfterGhost(_nextBlock),
-                        holdUntilClear(_nextBlock)).start();
+                        holdUntilClear(_nextBlock), _activeTrain).start();
             }
         }
     }
@@ -3570,6 +3570,9 @@ public class AutoActiveTrain implements ThrottleListener {
         private Block before;
         private Block after;
         private final boolean untilClear;
+        // the train it is held for; null if not known, when any train in the Block after it counts
+        @CheckForNull
+        private final ActiveTrain train;
         private boolean afterEntered = false;
 
         /**
@@ -3603,10 +3606,35 @@ public class AutoActiveTrain implements ThrottleListener {
          *                   false to clear it when the Block before empties
          */
         GhostHold(Block ghost, Block before, @CheckForNull Block after, boolean untilClear) {
+            this(ghost, before, after, untilClear, null);
+        }
+
+        /**
+         * @param ghost      the ghost or dark Block
+         * @param before     the Block the train comes from
+         * @param after      the Block the train goes into after it, if known
+         * @param untilClear true to hold it until the train is clear of it;
+         *                   false to clear it when the Block before empties
+         * @param train      the train it is held for: the Block after it
+         *                   counts as entered only while it is on that
+         *                   train's route, not when another train goes into
+         *                   it
+         */
+        GhostHold(Block ghost, Block before, @CheckForNull Block after, boolean untilClear,
+                @CheckForNull ActiveTrain train) {
             this.ghost = ghost;
             this.before = before;
             this.after = untilClear ? after : null;
             this.untilClear = untilClear;
+            this.train = train;
+        }
+
+        /**
+         * @return true if a Block is on the route of the train the ghost is
+         *         held for, or that train is not known
+         */
+        private boolean onTrainsRoute(Block b) {
+            return train == null || train.getBlockList().contains(b);
         }
 
         /**
@@ -3709,7 +3737,7 @@ public class AutoActiveTrain implements ThrottleListener {
                 // not known when the ghost was set: the neighbour the train's front is in
                 for (Path p : ghost.getPaths()) {
                     Block n = p.getBlock();
-                    if (n != null && n != before && n.getState() == Block.OCCUPIED) {
+                    if (n != null && n != before && n.getState() == Block.OCCUPIED && onTrainsRoute(n)) {
                         after = n;
                         after.addPropertyChangeListener(this);
                         log.debug("Ghost Block {}: the Block after it is {}", ghost.getDisplayName(), n.getDisplayName());
@@ -3722,7 +3750,13 @@ public class AutoActiveTrain implements ThrottleListener {
                 }
             }
             if (after != null && after.getState() == Block.OCCUPIED) {
-                afterEntered = true;
+                ActiveTrain t = train;
+                if (t != null && !t.getBlockList().contains(after)) {
+                    log.debug("Ghost Block {}: {} is occupied, but not on {}'s route: another train",
+                            ghost.getDisplayName(), after.getDisplayName(), t.getTrainName());
+                } else {
+                    afterEntered = true;
+                }
             }
             if (before.getState() == Block.UNOCCUPIED && afterEntered
                     && after.getState() == Block.UNOCCUPIED) {

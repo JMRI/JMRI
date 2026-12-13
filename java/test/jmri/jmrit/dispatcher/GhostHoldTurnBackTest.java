@@ -56,6 +56,40 @@ public class GhostHoldTurnBackTest {
         Assertions.assertFalse(AutoActiveTrain.GhostHold.isHeld(ghost));
     }
 
+    /**
+     * The train stands on the table after reversing; another train goes into
+     * and out of the yard beyond the ghost; then the train leaves the table
+     * for the ghost. The other train in the yard is not this one going
+     * through the ghost, so the ghost stays held.
+     */
+    @Test
+    public void testAnotherTrainInTheBlockAfterDoesNotReleaseTheGhost() throws JmriException {
+        ActiveTrain at = org.mockito.Mockito.mock(ActiveTrain.class);
+        org.mockito.Mockito.when(at.getTrainName()).thenReturn("Goods");
+        java.util.List<Block> route = new java.util.ArrayList<>(java.util.List.of(yard, ghost, table));
+        org.mockito.Mockito.when(at.getBlockList()).thenAnswer(i -> new java.util.ArrayList<>(route));
+        set(yard, Block.OCCUPIED);
+        new AutoActiveTrain.GhostHold(ghost, yard, table, true, at).start();
+        set(table, Block.OCCUPIED);
+        set(yard, Block.UNOCCUPIED);
+        // past the yard, its Section released; it stops on the table and reverses
+        route.remove(yard);
+        AutoActiveTrain.GhostHold.turnBack(java.util.List.of(ghost, table));
+
+        // another train goes into the yard and out again, while this one stands on the table
+        set(yard, Block.OCCUPIED);
+        set(yard, Block.UNOCCUPIED);
+        // this train leaves the table for the ghost
+        set(table, Block.UNOCCUPIED);
+        Assertions.assertEquals(Sensor.ACTIVE, ghostSensor.getKnownState(), "still held: the train is on the ghost");
+
+        // its route back into the yard allocated, it goes into the yard and on out of it
+        route.add(yard);
+        set(yard, Block.OCCUPIED);
+        set(yard, Block.UNOCCUPIED);
+        Assertions.assertEquals(Sensor.INACTIVE, ghostSensor.getKnownState(), "the train has gone through it");
+    }
+
     @Test
     public void testGoingOnThroughStillClearsTheGhost() throws JmriException {
         set(yard, Block.OCCUPIED);
