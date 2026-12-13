@@ -224,7 +224,7 @@
           one. See <a href="BlockTable.shtml">the Block Table help</a>.</p>
         </dd>
 
-        <dt id="exit"><span class="since">since 5.19.2</span>Trains Can Leave onto Undetected
+        <dt id="exit"><span class="since">since 5.19.3</span>Trains Can Leave onto Undetected
         Track</dt>
         <dd>
           <p>Whether trains can leave this Block onto track that isn't a Block, such as a fiddle

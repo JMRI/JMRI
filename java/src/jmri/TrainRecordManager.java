@@ -223,7 +223,7 @@ public interface TrainRecordManager extends PropertyChangeProvider {
      * @param record the train's record, placed in that Block alone, or not
      *               placed
      * @param block  the Block it left
-     * @since 5.19.2
+     * @since 5.19.3
      */
     @InvokeOnLayoutThread
     default void reportLeftDetectedTrack(@Nonnull TrainRecord record, @Nonnull Block block) {

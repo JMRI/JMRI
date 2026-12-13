@@ -36,7 +36,7 @@ import org.openide.util.lookup.ServiceProvider;
  * crossover or a slip, or the Block ends.
  *
  * @author Keith Bruce Copyright (C) 2026
- * @since 5.19.2
+ * @since 5.19.3
  */
 @ServiceProvider(service = BlockExits.Finder.class)
 public class LayoutEditorBlockExits implements BlockExits.Finder {

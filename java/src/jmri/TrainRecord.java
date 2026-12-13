@@ -712,7 +712,7 @@ public interface TrainRecord extends PropertyChangeProvider {
      *
      * @return the Block, or null if the train is placed or the last thing in
      *         its history is not leaving that way
-     * @since 5.19.2
+     * @since 5.19.3
      */
     @CheckForNull
     default Block getLeftDetectedTrackAt() {
@@ -930,7 +930,7 @@ public interface TrainRecord extends PropertyChangeProvider {
              * surely passed the end of the Block towards the exit, and the
              * Block then went empty. It is no longer placed.
              *
-             * @since 5.19.2
+             * @since 5.19.3
              */
             LEFT_ONTO_UNDETECTED,
             /** A Block it is in went unoccupied, but it can't have left it. */

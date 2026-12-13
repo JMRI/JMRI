@@ -30,7 +30,7 @@ import jmri.Turnout;
  * draws track with no Block. With no property, the panels decide.
  *
  * @author Keith Bruce Copyright (C) 2026
- * @since 5.19.2
+ * @since 5.19.3
  */
 public final class BlockExits {
 

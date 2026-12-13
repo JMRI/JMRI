@@ -197,7 +197,7 @@
       Where none is known, a generous default for the layout's scale is used (4 m at full size,
       about 46 mm in HO), so a missing value holds a little more track, never less.</p>
 
-      <h2 id="leaving"><span class="since">since 5.19.2</span>Leaving detected track</h2>
+      <h2 id="leaving"><span class="since">since 5.19.3</span>Leaving detected track</h2>
 
       <p>Where a Block's track goes on into track that isn't a Block, such as a fiddle yard or a
       siding with no detection, a train can leave detected track. Train tracking finds these
