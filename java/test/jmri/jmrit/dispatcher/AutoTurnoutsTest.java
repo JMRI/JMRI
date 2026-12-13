@@ -85,6 +85,22 @@ public class AutoTurnoutsTest {
     }
 
     @Test
+    public void testUntrustedTurnoutAlreadySetUnderATrainIsNotCommanded() throws jmri.JmriException {
+        // Trust Known Turnouts off, Section free, a train standing in the turnout's Block, as one that ran on past
+        // the end of the Section before can be: as needed already, it is ready and is not commanded again
+        prepare(Turnout.THROWN, true);
+        block.setState(Block.OCCUPIED);
+        assertTrue(checkOrSet(false, true), "turnout already as needed");
+        verify(turnout, never()).setCommandedState(anyInt());
+
+        // set the other way, it can't be set under the train
+        prepare(Turnout.CLOSED, true);
+        block.setState(Block.OCCUPIED);
+        assertFalse(checkOrSet(false, true), "turnout that can't be set");
+        verify(turnout, never()).setCommandedState(anyInt());
+    }
+
+    @Test
     public void testTrustedTurnoutAlreadySetIsLeftAlone() {
         prepare(Turnout.THROWN, false);
         assertTrue(checkOrSet(true, true), "turnout already as needed");

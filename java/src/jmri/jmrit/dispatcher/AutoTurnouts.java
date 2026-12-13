@@ -372,6 +372,13 @@ public class AutoTurnouts {
             }
             return asNeeded;
         }
+        if (asNeeded && s.getState() == Section.FREE && b.getState() == Block.OCCUPIED) {
+            // a train is standing on it, as one that ran on past the end of the Section before can be: it is not
+            // commanded again under the train
+            log.debug("{}: turnout {} already {}, its Block occupied: not commanded again", at.getTrainName(),
+                    to.getDisplayName(USERSYS), (setting == Turnout.CLOSED ? closedText : thrownText));
+            return true;
+        }
         if (!checkTurnoutsCanBeSet(layoutTurnout, setting, s, b, at)) {
             return false;
         }
