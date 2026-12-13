@@ -3621,7 +3621,14 @@ public class AutoActiveTrain implements ThrottleListener {
             for (GhostHold h : holds) {
                 if (h.untilClear && h.after != null && route.contains(h.ghost)
                         && h.after.getState() == Block.OCCUPIED) {
+                    log.debug("Ghost Block {} turned round: from {} to {}", h.ghost.getDisplayName(),
+                            h.after.getDisplayName(), h.before.getDisplayName());
                     h.turnBack(h.before);
+                } else {
+                    log.debug("Ghost Block {} not turned round: untilClear {}, before {}, after {} {}, on the route {}",
+                            h.ghost.getDisplayName(), h.untilClear, h.before.getDisplayName(),
+                            h.after == null ? "none" : h.after.getDisplayName(),
+                            h.after == null ? "" : h.after.getState(), route.contains(h.ghost));
                 }
             }
         }
@@ -3645,6 +3652,8 @@ public class AutoActiveTrain implements ThrottleListener {
         }
 
         void start() {
+            log.debug("Ghost Block {} held: from {} to {}, until clear {}", ghost.getDisplayName(),
+                    before.getDisplayName(), after == null ? "not known" : after.getDisplayName(), untilClear);
             HELD.put(ghost, this);
             before.addPropertyChangeListener(this);
             if (after != null) {
@@ -3671,6 +3680,7 @@ public class AutoActiveTrain implements ThrottleListener {
                     if (n != null && n != before && n.getState() == Block.OCCUPIED) {
                         after = n;
                         after.addPropertyChangeListener(this);
+                        log.debug("Ghost Block {}: the Block after it is {}", ghost.getDisplayName(), n.getDisplayName());
                         break;
                     }
                 }
@@ -3689,6 +3699,8 @@ public class AutoActiveTrain implements ThrottleListener {
         }
 
         private void end() {
+            log.debug("Ghost Block {} released: from {} to {}", ghost.getDisplayName(), before.getDisplayName(),
+                    after == null ? "none" : after.getDisplayName());
             before.removePropertyChangeListener(this);
             if (after != null) {
                 after.removePropertyChangeListener(this);
