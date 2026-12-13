@@ -38,9 +38,11 @@ import jmri.LocoSpeedSource;
  * throttle reads them. A speed or direction command for a slot not in use is
  * reported too, since something is driving that loco.
  * <p>
- * It only listens; it sends nothing. JMRI reads every slot when the
- * connection starts, so the slots in use then become known; until a slot is
- * known, a command for it is ignored. A loco linked into a command station
+ * It only listens; it sends nothing. A slot becomes known when its data is
+ * read or written on LocoNet, as when a throttle takes a loco, or when JMRI
+ * reads slots (one at a time as it needs them, or all of them from Slot
+ * Monitor). Until a slot is known, a command for it is ignored, and
+ * {@link #hearsEveryCab(LocoAddress)} says no. A loco linked into a command station
  * consist is driven through the consist's top slot, and is reported under
  * that slot's address.
  * <p>
@@ -59,6 +61,11 @@ public class LnLocoSpeedSource implements LocoSpeedSource, LocoNetListener, Disp
         DccLocoAddress address;
         float speed;
         boolean forward;
+        /**
+         * Whether the slot is in use (its status LOCO_IN_USE) and its loco
+         * has been reported as driven from it; when the slot stops being in
+         * use, or is given to another address, the loco is reported released.
+         */
         boolean held;
 
         Known(int number) {
@@ -66,7 +73,11 @@ public class LnLocoSpeedSource implements LocoSpeedSource, LocoNetListener, Disp
         }
     }
 
-    /** A report to make once the lock is released. */
+    /**
+     * A report to listeners, worked out while synchronized on this source and
+     * made after leaving the synchronized method, so that no listener is
+     * called while this source's monitor is held.
+     */
     private static final class Report {
 
         final DccLocoAddress address;
