@@ -182,15 +182,15 @@ public class LayoutBlock extends AbstractNamedBean implements PropertyChangeList
      */
     public void initializeLayoutBlock() {
         // get/create a Block object corresponding to this LayoutBlock
-        block = null;   // assume failure (pessimist!)
+        BlockManager bm = InstanceManager.getDefault(BlockManager.class);
+        Block candidate = null;
         String userName = getUserName();
         if ((userName != null) && !userName.isEmpty()) {
-            block = InstanceManager.getDefault(BlockManager.class).getByUserName(userName);
+            candidate = bm.getByUserName(userName);
         }
 
-        if (block == null) {
+        if (candidate == null) {
             // Not found, create a new Block
-            BlockManager bm = InstanceManager.getDefault(BlockManager.class);
             String s;
             while (true) {
                 if (jmriblknum > 50000) {
@@ -200,15 +200,14 @@ public class LayoutBlock extends AbstractNamedBean implements PropertyChangeList
                 jmriblknum++;
 
                 // Find an unused system name
-                block = bm.getBySystemName(s);
-                if (block != null) {
+                if (bm.getBySystemName(s) != null) {
                     log.debug("System name is already used: {}", s);
                     continue;
                 }
 
                 // Create a new block.  User name is null to prevent user name checking.
-                block = bm.createNewBlock(s, null);
-                if (block == null) {
+                candidate = bm.createNewBlock(s, null);
+                if (candidate == null) {
                     log.debug("Null block returned: {}", s);
                     continue;
                 }
@@ -221,13 +220,15 @@ public class LayoutBlock extends AbstractNamedBean implements PropertyChangeList
                 }
                 log.debug("Registration failed: {}", s);
             }
-            block.setUserName(getUserName());
+            candidate.setUserName(userName);
         }
 
-        // attach a listener for changes in the Block
-        mBlockListener = this::handleBlockChange;
-        block.addPropertyChangeListener(mBlockListener,
-                getUserName(), "Layout Block:" + getUserName());
+        if (block != candidate || mBlockListener == null) {
+            deactivateBlock();
+            block = candidate;
+            mBlockListener = this::handleBlockChange;
+            block.addPropertyChangeListener(mBlockListener, userName, "Layout Block:" + userName);
+        }
         if (occupancyNamedSensor != null) {
             block.setNamedSensor(occupancyNamedSensor);
         }
