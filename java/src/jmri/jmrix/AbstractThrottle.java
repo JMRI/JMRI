@@ -119,6 +119,53 @@ abstract public class AbstractThrottle extends PropertyChangeSupport implements 
         adapterMemo = memo;
         FUNCTION_BOOLEAN_ARRAY = new boolean[totalFunctions];
         FUNCTION_MOMENTARY_BOOLEAN_ARRAY = new boolean[totalFunctions];
+        synchronized (LIVE) {
+            LIVE.add(this);
+        }
+    }
+
+    /**
+     * Every throttle made, held weakly, so that a speed limit set or lifted for
+     * a locomotive can be applied at once to its throttles.
+     */
+    private static final java.util.Set<AbstractThrottle> LIVE =
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    /**
+     * Send again the speed last requested of every throttle of a locomotive,
+     * limited as the {@link jmri.ThrottleSpeedLimiter} now says: called when
+     * its limit has been set or lifted, so a locomotive already running above
+     * a new limit is slowed to it, and one whose limit is lifted goes back to
+     * the speed requested. A throttle stopped, or not active, is left alone.
+     *
+     * @param address the locomotive's address
+     * @since 5.19.3
+     */
+    public static void reapplySpeedLimits(@Nonnull LocoAddress address) {
+        java.util.List<AbstractThrottle> throttles = new java.util.ArrayList<>();
+        synchronized (LIVE) {
+            for (AbstractThrottle t : LIVE) {
+                if (t.active && address.equals(t.getLocoAddress())) {
+                    throttles.add(t);
+                }
+            }
+        }
+        for (AbstractThrottle t : throttles) {
+            t.reapplySpeedLimit();
+        }
+    }
+
+    /**
+     * Send again the speed last requested, limited as the
+     * {@link jmri.ThrottleSpeedLimiter} now says, if it was a speed above 0.
+     *
+     * @since 5.19.3
+     */
+    protected final void reapplySpeedLimit() {
+        float requested = requestedSpeed;
+        if (requested > 0) {
+            sendSpeedSetting(applySpeedLimit(requested), false, false);
+        }
     }
 
     /**
