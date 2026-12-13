@@ -33,7 +33,7 @@
                 "string",
                 "null"
             ],
-            "description": "If present, sets the reporter to have last seen the idTag"
+            "description": "If present, sets the reporter to have last seen the idTag, and sets the time to now, even if the reporter is the same; null clears the reporter and the time"
         },
         "state": {
             "type": "integer",

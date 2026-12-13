@@ -193,9 +193,11 @@ public class JsonNamedBeanHttpServiceTest extends JsonNamedBeanHttpServiceTestBa
     }
 
     /**
-     * What the server sends for a NamedBean is a valid message from a client,
-     * and changes nothing if sent back. The properties that the client schema
-     * marks as read only are ignored, whatever their value.
+     * What the server sends for a NamedBean is a valid message from a client.
+     * The properties that the client schema marks as read only are ignored,
+     * whatever their value. The other properties set what they always set: the
+     * reporter of an idTag is a new sighting, and the state of a route that is
+     * active sets the route again.
      */
     @Test
     public void testReadOnlyPropertiesAreIgnored() throws Exception {

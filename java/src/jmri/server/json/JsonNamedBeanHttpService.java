@@ -280,11 +280,18 @@ public abstract class JsonNamedBeanHttpService<T extends NamedBean> extends Json
         String valueType = value.path(JSON.TYPE).asText();
         String valueName = value.path(JSON.DATA).path(JSON.NAME).asText();
         Object item;
+        // the bean can hold an idTag or reporter that was deleted from its manager
         switch (valueType) {
             case JsonIdTag.IDTAG:
+                if (current instanceof IdTag && ((IdTag) current).getSystemName().equals(valueName)) {
+                    return current;
+                }
                 item = InstanceManager.getDefault(IdTagManager.class).getBySystemName(valueName);
                 break;
             case JsonReporter.REPORTER:
+                if (current instanceof Reporter && ((Reporter) current).getSystemName().equals(valueName)) {
+                    return current;
+                }
                 item = InstanceManager.getDefault(ReporterManager.class).getBySystemName(valueName);
                 break;
             case JsonRoster.ROSTER_ENTRY:

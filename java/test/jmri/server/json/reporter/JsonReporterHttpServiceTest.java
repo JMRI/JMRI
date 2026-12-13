@@ -10,6 +10,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.NullNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import jmri.IdTag;
+import jmri.IdTagManager;
 import jmri.InstanceManager;
 import jmri.JmriException;
 import jmri.Reporter;
@@ -30,6 +32,7 @@ import org.junit.jupiter.api.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
@@ -118,6 +121,25 @@ public class JsonReporterHttpServiceTest extends JsonNamedBeanHttpServiceTestBas
             service.doPost(REPORTER, "JR1", messageEx, new JsonRequest(locale, JSON.V5, JSON.GET, 42));
         }, "Expected exception not thrown ");
         assertEquals( 404, ex.getCode(), "Not found thrown");
+    }
+
+    /**
+     * A report that is an idTag is kept when the client sends back what the
+     * server sent.
+     */
+    @Test
+    public void testDoPostIdTagReport() throws JsonException {
+        JUnitUtil.initIdTagManager();
+        Reporter reporter = InstanceManager.getDefault(ReporterManager.class).provideReporter("IR1");
+        IdTag idTag = InstanceManager.getDefault(IdTagManager.class).provideIdTag("ID1");
+        reporter.setReport(idTag);
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.POST, 42);
+        ObjectNode data = service.doGet(REPORTER, "IR1", NullNode.getInstance(), request).path(JSON.DATA).deepCopy();
+        service.doPost(REPORTER, "IR1", data, request);
+        assertSame(idTag, reporter.getCurrentReport(), "current report is kept");
+        assertSame(idTag, reporter.getLastReport(), "last report is kept");
+        service.doPost(REPORTER, "IR1", data.put(JsonReporter.REPORT, "other"), request);
+        assertEquals("other", reporter.getCurrentReport(), "a different report is set");
     }
 
     @Test

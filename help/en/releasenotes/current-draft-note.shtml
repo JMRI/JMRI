@@ -649,6 +649,8 @@
             <li>JSON server: a client can now set the value of a memory or a
                 block to an ID tag, reporter or roster entry. Before, the value
                 was lost when a client sent back what it got from the server.
+                A reporter also keeps its ID tag when a client sends back the
+                report.
                 A client can also send back the train of an OBlock when the
                 train does not change. Before, the server could reject it.</li>
         </ul>

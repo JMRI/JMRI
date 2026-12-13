@@ -10,6 +10,7 @@ import static jmri.server.json.reporter.JsonReporter.REPORTER;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import javax.annotation.Nonnull;
 import javax.servlet.http.HttpServletResponse;
 
 import jmri.BasicRosterEntry;
@@ -66,7 +67,29 @@ public class JsonMemoryHttpService extends JsonNamedBeanHttpService<Memory> {
     }
 
     @Override
-    public ObjectNode doPost(Memory memory, String name, String type, JsonNode data, JsonRequest request)
+    public JsonNode doPut(String type, String name, JsonNode data, JsonRequest request) throws JsonException {
+        // check before the base class creates the memory
+        checkValue(getManager().getNamedBean(name), data, type, request);
+        return super.doPut(type, name, data, request);
+    }
+
+    @Nonnull
+    @Override
+    protected Memory postNamedBean(Memory bean, JsonNode data, String name, String type, JsonRequest request) throws JsonException {
+        // check before the base class changes the user name or comment; a missing memory is still a 404
+        if (bean != null) {
+            checkValue(bean, data, type, request);
+        }
+        return super.postNamedBean(bean, data, name, type, request);
+    }
+
+    private void checkValue(Memory memory, JsonNode data, String type, JsonRequest request) throws JsonException {
+        // throws JsonException if the value is not valid
+        decodeValue(data.path(VALUE), memory != null ? memory.getValue() : null, type, request);
+    }
+
+    @Override
+    public ObjectNode doPost(Memory memory,String name, String type, JsonNode data, JsonRequest request)
             throws JsonException {
         if (!data.path(VALUE).isMissingNode()) {
             memory.setValue(decodeValue(data.path(VALUE), memory.getValue(), type, request));

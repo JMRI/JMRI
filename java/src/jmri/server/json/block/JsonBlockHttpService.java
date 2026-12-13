@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import javax.annotation.Nonnull;
 import javax.servlet.http.HttpServletResponse;
 
 import jmri.BasicRosterEntry;
@@ -102,7 +103,29 @@ public class JsonBlockHttpService extends JsonNamedBeanHttpService<Block> {
     }
 
     @Override
-    public ObjectNode doPost(Block block, String name, String type, JsonNode data, JsonRequest request)
+    public JsonNode doPut(String type, String name, JsonNode data, JsonRequest request) throws JsonException {
+        // check before the base class creates the block
+        checkValue(getManager().getNamedBean(name), data, type, request);
+        return super.doPut(type, name, data, request);
+    }
+
+    @Nonnull
+    @Override
+    protected Block postNamedBean(Block bean, JsonNode data, String name, String type, JsonRequest request) throws JsonException {
+        // check before the base class changes the user name or comment; a missing block is still a 404
+        if (bean != null) {
+            checkValue(bean, data, type, request);
+        }
+        return super.postNamedBean(bean, data, name, type, request);
+    }
+
+    private void checkValue(Block block, JsonNode data, String type, JsonRequest request) throws JsonException {
+        // throws JsonException if the value is not valid
+        decodeValue(data.path(JSON.VALUE), block != null ? block.getValue() : null, type, request);
+    }
+
+    @Override
+    public ObjectNode doPost(Block block,String name, String type, JsonNode data, JsonRequest request)
             throws JsonException {
         if (!data.path(JSON.VALUE).isMissingNode()) {
             block.setValue(decodeValue(data.path(JSON.VALUE), block.getValue(), type, request));
@@ -154,7 +177,7 @@ public class JsonBlockHttpService extends JsonNamedBeanHttpService<Block> {
                 }
             }
         }
-        String text = data.findPath(JSON.SPEED).asText(block.getBlockSpeed());
+        String text = data.path(JSON.SPEED).asText(block.getBlockSpeed());
         try {
             block.setBlockSpeed(text);
         } catch (JmriException ex) {

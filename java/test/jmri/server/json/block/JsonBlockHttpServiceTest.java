@@ -24,6 +24,7 @@ import jmri.server.json.JSON;
 import jmri.server.json.JsonException;
 import jmri.server.json.JsonNamedBeanHttpServiceTestBase;
 import jmri.server.json.JsonRequest;
+import jmri.server.json.idtag.JsonIdTag;
 import jmri.server.json.reporter.JsonReporter;
 import jmri.server.json.roster.JsonRoster;
 import jmri.server.json.sensor.JsonSensor;
@@ -414,5 +415,39 @@ public class JsonBlockHttpServiceTest extends JsonNamedBeanHttpServiceTestBase<B
         ex = assertThrows(JsonException.class, () -> service.doPost(JsonBlock.BLOCK, "IB1", invalid, request));
         assertEquals(400, ex.getCode());
         assertEquals("text", block.getValue(), "value is not changed by an invalid message");
+    }
+
+    /**
+     * A message with an invalid value does not create or change a block.
+     */
+    @Test
+    public void testInvalidValueChangesNothing() {
+        BlockManager manager = InstanceManager.getDefault(BlockManager.class);
+        Block block = manager.provideBlock("IB1");
+        ObjectNode message = mapper.createObjectNode().put(JSON.USERNAME, "new name").put(JSON.COMMENT, "new comment");
+        message.putObject(JSON.VALUE).put(JSON.TYPE, JsonIdTag.IDTAG).putObject(JSON.DATA).put(JSON.NAME, "ID99");
+        JsonException ex = assertThrows(JsonException.class, () -> service.doPost(JsonBlock.BLOCK, "IB1",
+                message, new JsonRequest(locale, JSON.V5, JSON.POST, 42)));
+        assertEquals(404, ex.getCode());
+        assertNull(block.getUserName(), "user name is not changed");
+        assertNull(block.getComment(), "comment is not changed");
+        ex = assertThrows(JsonException.class, () -> service.doPut(JsonBlock.BLOCK, "IB2",
+                message, new JsonRequest(locale, JSON.V5, JSON.PUT, 42)));
+        assertEquals(404, ex.getCode());
+        assertNull(manager.getBySystemName("IB2"), "block is not created");
+    }
+
+    /**
+     * Only the speed of the block itself sets the speed, not a NamedBean
+     * property with the same name.
+     */
+    @Test
+    public void testDoPostNestedSpeed() throws JsonException {
+        Block block = InstanceManager.getDefault(BlockManager.class).provideBlock("IB1");
+        String speed = block.getBlockSpeed();
+        ObjectNode message = mapper.createObjectNode().put(JSON.NAME, "IB1");
+        message.putArray(JSON.PROPERTIES).addObject().put(JSON.SPEED, "50");
+        service.doPost(JsonBlock.BLOCK, "IB1", message, new JsonRequest(locale, JSON.V5, JSON.POST, 42));
+        assertEquals(speed, block.getBlockSpeed());
     }
 }

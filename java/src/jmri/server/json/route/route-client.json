@@ -30,7 +30,7 @@
         },
         "state": {
             "type": "integer",
-            "description": "If present, 2 (active) or 8 (toggle) sets the route; 0 and 4 do nothing",
+            "description": "If present, 2 (active) or 8 (toggle) sets the route, even if the route already has that state; 0 and 4 do nothing. To change only other properties, do not send state",
             "enum": [
                 0,
                 2,
