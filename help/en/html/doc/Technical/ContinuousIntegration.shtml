@@ -200,13 +200,20 @@
       (for example, #16071) as the ref.</p>
 
       <p>Everything is built on Linux in one step (ant packages-ci), including the macOS folder.
-      Only the signing step runs on a Mac, since GitHub's macOS runners are often hard to get.</p>
+      Only the macOS signing step runs on a Mac, since GitHub's macOS runners are often hard to
+      get. The Windows signing step runs on Windows.</p>
 
       <p>The macOS disk image is signed and notarized by scripts/macos-sign-dmg.sh, and checked by
       scripts/macos-verify-dmg.sh. Those scripts always come from the workflow's own commit, not
       from the branch being built. Without a signing certificate (for example, in a fork) the
       workflow still runs, but gives the disk image an ad-hoc signature and skips notarization,
       so the result won't pass Gatekeeper.</p>
+
+      <p>The Windows installer is signed with
+      <a href="https://learn.microsoft.com/azure/artifact-signing/overview">Azure Artifact Signing</a>.
+      Microsoft keeps the signing key, and the workflow logs in to Azure with a short-lived GitHub
+      token, so there is no key or password to store. The certificate profile must be of the
+      "Public Trust" type, because Windows doesn't trust the "Private Trust" type.</p>
 
       <p>Signing uses the "installer-signing" environment in the JMRI/JMRI repository settings,
       which should be limited to protected branches. It holds:</p>
@@ -218,9 +225,22 @@
             used for notarization</li>
           <li>APPLE_API_KEY_ID (variable) - that API key's ID</li>
           <li>APPLE_API_ISSUER_ID (variable) - the team's issuer ID</li>
+          <li>AZURE_CLIENT_ID (secret) - the ID of the Azure app registration that the workflow
+            logs in as, for example <code>11111111-2222-3333-4444-555555555555</code></li>
+          <li>AZURE_TENANT_ID (secret) - the ID of the Azure directory that contains it, in the same
+            format</li>
+          <li>AZURE_SUBSCRIPTION_ID (secret) - the ID of the Azure subscription, in the same
+            format</li>
+          <li>AZURE_SIGNING_ENDPOINT (variable) - the endpoint URL for the region of the signing
+            account, for example <code>https://eus.codesigning.azure.net/</code> for East US</li>
+          <li>AZURE_SIGNING_ACCOUNT (variable) - the name given to the signing account when it was
+            created, for example <code>jmri-signing</code></li>
+          <li>AZURE_CERTIFICATE_PROFILE (variable) - the name given to the certificate profile when it
+            was created, for example <code>jmri-public-trust</code></li>
         </ul>
-      <p>In JMRI/JMRI the workflow fails if any of these are missing. The finished installers are
-      attached to the workflow run as artifacts.</p>
+      <p>In JMRI/JMRI the workflow fails if any of the macOS ones are missing. If any of the Azure
+      ones are missing, it shows a warning and the Windows installer isn't signed. The finished
+      installers are attached to the workflow run as artifacts.</p>
 
       <h2 id="independent">Independent Checks with Jenkins</h2>
       <p>JMRI uses the <a href="https://www.jenkins.io/">Jenkins</a> continuous integration engine for
