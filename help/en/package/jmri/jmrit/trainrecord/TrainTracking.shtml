@@ -204,24 +204,25 @@
 
       <h3 id="recording">Recording and replaying a session</h3>
 
-      <p><strong>Record...</strong> writes what train tracking is told to a file until
-      <strong>Stop Recording</strong> is pressed: first the state when it started (each Block
-      sensor, turnout and Block reporter, the track power, each Block's value, and the trains
-      placed, with their locos' addresses), then each change of a Block sensor (timed when its
-      connection received it), turnout, Block reporter or track power, and each speed command.
-      Blocks and turnouts loaded after the recording starts are recorded from then on.</p>
+      <p><span class="since">since 5.19.2</span><strong>Record...</strong> writes what train
+      tracking is told to a file until <strong>Stop Recording</strong> is pressed: first the state
+      when it started (each Block sensor, turnout and Block reporter, the track power, each Block's
+      value, and the trains placed, with their locos' addresses), then each change of a Block sensor
+      (timed when its connection received it), turnout, Block reporter or track power, and each
+      speed command. Blocks and turnouts loaded after the recording starts are recorded from then
+      on. Before 5.19.3 only the changes of Block sensors and the speed commands were recorded.</p>
 
-      <p>To have every session recorded, so that when something goes wrong what led up to it is
-      already on file, turn on <strong>Preferences &gt; Train Tracking &gt; Record what train
-      tracking is told in every session</strong>. Each session is then recorded from start-up to
-      a file of its own in the <code>traintracking/recordings</code> folder of the profile's
-      user files, named for when it started; the 10 most recent are kept. It is off unless
-      chosen.</p>
+      <p><span class="since">since 5.19.3</span>To have every session recorded, so that when
+      something goes wrong what led up to it is already on file, turn on <strong>Preferences &gt;
+      Train Tracking &gt; Record what train tracking is told in every session</strong>. Each session
+      is then recorded from start-up to a file of its own in the
+      <code>traintracking/recordings</code> folder of the profile's user files, named for when it
+      started; the 10 most recent are kept. It is off unless chosen.</p>
 
-      <p><strong>Replay...</strong> sets the state the recording started with, places its
-      trains, then plays it back at the speed it was recorded. A Block sensor's changes are
-      replayed as its connection would give them, so the sensor's own debounce settings act on
-      them as they did. So that nothing on a layout changes:</p>
+      <p><span class="since">since 5.19.3</span><strong>Replay...</strong> sets the state the
+      recording started with, places its trains, then plays it back at the speed it was recorded. A
+      Block sensor's changes are replayed as its connection would give them, so the sensor's own
+      debounce settings act on them as they did. So that nothing on a layout changes:</p>
 
       <ul>
         <li>in a profile whose connections are all simulators (such as CAN Simulation or the
