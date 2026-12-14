@@ -2696,11 +2696,20 @@ $(document).ready(function() {
             layoutBlock: function(name, value, data) {
                 setBlockColor(name, data.blockColor);
             },
-            panelDisplayOptions: function(name, value) {
+            panelDisplayOptions: function(name, value, data) {
                 if (name === $gPanel.name) {
-                    // The XML contains the authoritative display options and
-                    // the existing renderer rebuilds the panel from that XML.
-                    location.reload(false);
+                    if (value === "visibilityChanged") {
+                        $.each($gWidgets, function(id, widget) {
+                            if (widget.webObjectId === data.objectId) {
+                                $("#" + id).toggleClass("hidden", data.hidden);
+                                $("#" + id + "-overlay").toggleClass("hidden", data.hidden);
+                            }
+                        });
+                    } else {
+                        // The XML contains the authoritative display options and
+                        // the existing renderer rebuilds the panel from that XML.
+                        location.reload(false);
+                    }
                 }
             },
             memory: function(name, value, data) {
