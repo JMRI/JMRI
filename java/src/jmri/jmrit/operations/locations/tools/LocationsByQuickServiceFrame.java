@@ -55,10 +55,6 @@ public class LocationsByQuickServiceFrame extends OperationsFrame implements jav
         getContentPane().setLayout(new BoxLayout(getContentPane(), BoxLayout.Y_AXIS));
 
         // Set up the panels
-        JPanel pCarType = new JPanel();
-        pCarType.setLayout(new GridBagLayout());
-        pCarType.setBorder(BorderFactory.createTitledBorder(Bundle.getMessage("Type")));
-
         pLocations = new JPanel();
         pLocations.setLayout(new GridBagLayout());
         JScrollPane locationPane = new JScrollPane(pLocations);
@@ -74,7 +70,6 @@ public class LocationsByQuickServiceFrame extends OperationsFrame implements jav
         addItem(pButtons, setButton, 1, 0);
         addItem(pButtons, saveButton, 2, 0);
 
-        getContentPane().add(pCarType);
         getContentPane().add(locationPane);
         getContentPane().add(pButtons);
 
