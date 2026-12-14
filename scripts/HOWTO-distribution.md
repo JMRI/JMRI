@@ -423,7 +423,7 @@ If you're developing any additional (post-5.19.2) changes that you want in the J
 
 - Leave "Use workflow from" on master (only master can get to the signing secrets). Put `release-5.19.2` in the "What to build" box (a production release branch has two numbers, like `release-5.18`) and click "Run workflow". A `release-` branch always gets an official build. It stops within seconds if the branch name and the version in `release.properties` don't match
 
-- Wait for it to finish (about 20 minutes). The run is called "Official installers for release-5.19.2". Its "Verify signatures" step checks the macOS signing and notarization, so a green run means signing worked
+- Wait for it to finish (about 20 minutes). The run is called "Official installers for release-5.19.2". A green run means the macOS signing and notarization worked. If the Windows installer isn't signed, the run page shows a warning
 
 - The installers are under "Artifacts" at the bottom of the run page. The run also leaves a draft release `v5.19.2` on the [releases page](https://github.com/JMRI/JMRI/releases), which only people with write access can see. Building again replaces the draft
 
@@ -808,7 +808,7 @@ git push github
 
 ## Local-build Alternative
 
-If you can't use Jenkins for the actual build, you can create the files locally. This will make the Windows and Linux installs correctly, but will leave the macOS installer unsigned.
+If you can't use Jenkins for the actual build, you can create the files locally. This will make the installers correctly, but will leave the Windows and macOS ones unsigned.
 
 If you have a Developer ID Application certificate in your keychain, you can sign the macOS installer yourself with `scripts/macos-sign-dmg.sh` (run it with no arguments for usage). It takes either the unsigned disk image or the `dist/MacOSX` folder from `ant dist-macosx`. It also notarizes when `NOTARY_KEY_PATH`, `NOTARY_KEY_ID` and `NOTARY_ISSUER` are set to an App Store Connect API key. Passing `-` as the identity gives an ad-hoc signature, which is handy for testing but won't pass Gatekeeper. `scripts/macos-verify-dmg.sh` checks the result. The "Build Installers" GitHub Actions workflow uses the same scripts.
 
