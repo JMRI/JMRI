@@ -447,6 +447,18 @@ BrandingText "${APP} - ${COPYRIGHT}"
 OutFile "${RELEASEDIR}/${PNAME}.exe"
 
 ; -------------------------------------------------------------------------
+; - Uninstaller signing, used only by the GitHub build (needs NSIS 3.08)
+; - The first pass saves the uninstaller so that it can be signed. The
+; - second pass puts the signed copy in the installer.
+; -------------------------------------------------------------------------
+!ifdef SAVE_UNINSTALLER
+  !uninstfinalize 'cp "%1" "${SAVE_UNINSTALLER}"' = 0
+!endif
+!ifdef SIGNED_UNINSTALLER
+  !uninstfinalize 'cp "${SIGNED_UNINSTALLER}" "%1"' = 0
+!endif
+
+; -------------------------------------------------------------------------
 ; - Interface Settings
 ; -------------------------------------------------------------------------
 !ifdef ICON
