@@ -195,11 +195,13 @@ jobs:
       group: macos-signing-${{ needs.build.outputs.branch }}
       cancel-in-progress: ${{ needs.build.outputs.pr != '' }}
     env:
+      # PR builds are for testing, and don't need to pass Gatekeeper, so they aren't signed or notarized
+      SIGN: ${{ needs.build.outputs.pr == '' }}
       HAS_SIGNING_CERT: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 != '' }}
       HAS_NOTARY_KEY: ${{ secrets.APPLE_API_KEY_P8 != '' && vars.APPLE_API_KEY_ID != '' && vars.APPLE_API_ISSUER_ID != '' }}
     steps:
     - name: Check signing setup
-      if: github.repository == 'JMRI/JMRI'
+      if: github.repository == 'JMRI/JMRI' && env.SIGN == 'true'
       run: |
         if [ "$HAS_SIGNING_CERT" != true ] || [ "$HAS_NOTARY_KEY" != true ]; then
           echo "::error::Signing secrets or variables are missing from the installer-signing environment"
@@ -219,7 +221,7 @@ jobs:
         path: ${{ runner.temp }}/macos-unsigned
 
     - name: Set up signing keychain
-      if: env.HAS_SIGNING_CERT == 'true'
+      if: env.SIGN == 'true' && env.HAS_SIGNING_CERT == 'true'
       env:
         MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
         MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
@@ -248,7 +250,7 @@ jobs:
         echo "SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
 
     - name: Set up notary key
-      if: env.HAS_SIGNING_CERT == 'true' && env.HAS_NOTARY_KEY == 'true'
+      if: env.SIGN == 'true' && env.HAS_SIGNING_CERT == 'true' && env.HAS_NOTARY_KEY == 'true'
       env:
         APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
         APPLE_API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
@@ -274,7 +276,7 @@ jobs:
           output="dist/release/JMRI.$version.dmg"
           scripts/macos-sign-dmg.sh "$folder" "$output" "$SIGNING_IDENTITY" "$SIGNING_KEYCHAIN"
         else
-          echo "::notice::No signing certificate available, so the disk image gets an ad-hoc signature and isn't notarized"
+          echo "::notice::This disk image gets an ad-hoc signature and isn't notarized, so it won't pass Gatekeeper"
           output="dist/release/JMRI.$version+unsigned.dmg"
           scripts/macos-sign-dmg.sh "$folder" "$RUNNER_TEMP/JMRI.$version.dmg" -
           mv "$RUNNER_TEMP/JMRI.$version.dmg" "$output"
@@ -327,9 +329,18 @@ jobs:
       name: Check signing setup
       id: setup
       shell: bash
+      env:
+        PR: ${{ needs.build.outputs.pr }}
+        REPO: ${{ github.repository }}
       run: |
-        if [ "$HAS_AZURE_LOGIN" = true ] && [ "$HAS_AZURE_SIGNING" = true ]; then
+        if [ -n "$PR" ]; then
+          # PR builds are for testing, and don't need to pass SmartScreen, so they aren't signed
+          echo "::notice::PR builds aren't signed"
+        elif [ "$HAS_AZURE_LOGIN" = true ] && [ "$HAS_AZURE_SIGNING" = true ]; then
           echo "sign=true" >> "$GITHUB_OUTPUT"
+        elif [ "$REPO" = JMRI/JMRI ]; then
+          echo "::error::Azure secrets or variables are missing from the installer-signing environment"
+          exit 1
         else
           echo "::warning::Azure secrets or variables are missing from the installer-signing environment, so the Windows files aren't signed"
         fi

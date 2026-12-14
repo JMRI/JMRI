@@ -423,7 +423,7 @@ If you're developing any additional (post-5.19.2) changes that you want in the J
 
 - Leave "Use workflow from" on master (only master can get to the signing secrets). Put `release-5.19.2` in the "What to build" box (a production release branch has two numbers, like `release-5.18`) and click "Run workflow". A `release-` branch always gets an official build. It stops within seconds if the branch name and the version in `release.properties` don't match
 
-- Wait for it to finish (about 20 minutes). The run is called "Official installers for release-5.19.2". A green run means the macOS signing and notarization worked. If the Windows installer isn't signed, the run page shows a warning
+- Wait for it to finish (about 20 minutes). The run is called "Official installers for release-5.19.2". A green run means the macOS and Windows signing worked, because the run fails if either one can't sign
 
 - The installers are under "Artifacts" at the bottom of the run page. The run also leaves a draft release `v5.19.2` on the [releases page](https://github.com/JMRI/JMRI/releases), which only people with write access can see. Building again replaces the draft
 
