@@ -2705,9 +2705,14 @@ $(document).ready(function() {
                                 $("#" + id + "-overlay").toggleClass("hidden", data.hidden);
                             }
                         });
+                    } else if (value === "displayOptionsChanged") {
+                        // This is the case for any (other than visibility)
+                        // graphical options changing.
+                        // The XML contains the complete authoritative display options and
+                        // the existing renderer rebuilds the entire panel from that XML.
+                        location.reload(false);
                     } else {
-                        // The XML contains the authoritative display options and
-                        // the existing renderer rebuilds the panel from that XML.
+                        console.log("Unexpected value in panelDisplayOptions");
                         location.reload(false);
                     }
                 }
