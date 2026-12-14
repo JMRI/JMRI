@@ -74,10 +74,9 @@ public class StopPointFixCheckTest {
         assertEquals(Kind.STOP_POINT_FAR_FROM_FIX, found.get(0).getKind());
         assertSame(s, found.get(0).getSubject());
         assertEquals(List.of(road), found.get(0).getRelated());
-        assertEquals("Section \"Platform 1\"'s forward stop point is 900 mm past the start of Block \"Road\", where"
-                + " a train's front is last seen before it, so a train stopping there by distance may stop up to about"
-                + " 18 mm short of it or past it. A train whose rear is detected and whose length is known may be"
-                + " placed nearer, as its rear leaves a Block, and stop closer.",
+        assertEquals("Section \"Platform 1\"'s forward stop point is 900 mm past the start of Block \"Road\", the"
+                + " last place a train is seen before it, so a train stopping there by distance may stop up to 18 mm"
+                + " either side of it.",
                 found.get(0).getMessage());
 
         // the dark Block beyond doesn't help a stop point before it
@@ -239,10 +238,9 @@ public class StopPointFixCheckTest {
         assertEquals(200, StopPointFixCheck.nearEnoughMm(), 0.5);
         assertTrue(check(s, Section.FORWARD).isEmpty(), "150 mm is near enough in O");
         s.setStopPointMm(Section.FORWARD, 250);
-        assertEquals("Section \"Platform 1\"'s forward stop point is 250 mm past the start of Block \"Road\", where "
-                + "a train's front is last seen before it, so a train stopping there by distance may stop up to about "
-                + "5 mm short of it or past it. A train whose rear is detected and whose length is known may be "
-                + "placed nearer, as its rear leaves a Block, and stop closer.",
+        assertEquals("Section \"Platform 1\"'s forward stop point is 250 mm past the start of Block \"Road\", the "
+                + "last place a train is seen before it, so a train stopping there by distance may stop up to 5 mm "
+                + "either side of it.",
                 check(s, Section.FORWARD).get(0).getMessage());
 
         map.setLayoutScale(160f);
