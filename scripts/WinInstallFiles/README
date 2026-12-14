@@ -38,9 +38,9 @@ in Git is not signed.
 
 2. Which NSIS version was used?
 
-This executable was generated using NSIS version 3.09 with the "Special build" 
-called "Large strings".  This was downloaded from nsis.sourceforge.io in early 
-December, 2023.
+This executable was generated using NSIS version 3.12 with the "Special build"
+called "Large strings".  This was downloaded from nsis.sourceforge.io in
+December, 2026.
 
 For more on this, see the discussion in GitHub Issue #15449
 https://github.com/JMRI/JMRI/pull/15449
