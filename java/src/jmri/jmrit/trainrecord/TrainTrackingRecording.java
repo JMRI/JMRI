@@ -611,6 +611,59 @@ public final class TrainTrackingRecording {
     @Nonnull
     @InvokeOnAnyThread
     public static Thread replay(@Nonnull File file, double speed) throws IOException, JmriException {
+        return replay(file, speed, null);
+    }
+
+    /**
+     * How long a recording takes to replay as recorded: from its first
+     * change to its last. The time before the first change, when nothing
+     * happened, is not replayed.
+     *
+     * @param file the recording
+     * @return the time in ms; 0 if it has no changes
+     * @throws IOException   if it can't be read
+     * @throws JmriException if it isn't a recording
+     */
+    @InvokeOnAnyThread
+    public static long duration(@Nonnull File file) throws IOException, JmriException {
+        List<Event> events = read(file);
+        return events.isEmpty() ? 0 : events.get(events.size() - 1).millis - firstChange(events);
+    }
+
+    /*
+     * When the first change was recorded, in ms from the start of the recording: the first event that is not
+     * part of the starting state.
+     */
+    private static long firstChange(List<Event> events) {
+        for (Event e : events) {
+            if (!STATE.equals(e.kind) && !TRAIN.equals(e.kind)) {
+                return e.millis;
+            }
+        }
+        return events.isEmpty() ? 0 : events.get(events.size() - 1).millis;
+    }
+
+    /**
+     * Replay a recording: onto internal sensors, turnouts and reporters only,
+     * unless the profile is fully simulated. The first change is replayed at
+     * once, not after the time the recording ran before it.
+     *
+     * @param file     the recording
+     * @param speed    how much faster than recorded: 1 for as recorded, 0 for
+     *                 with no waiting between events
+     * @param whenDone run, on the replaying thread, when the replay ends:
+     *                 given true if every event was replayed, false if it was
+     *                 stopped; may be null
+     * @return the thread replaying it, already started; interrupt it to stop
+     * @throws IOException   if it can't be read
+     * @throws JmriException if it isn't a recording, or sets sensors,
+     *                       turnouts or reporters that don't exist or may not
+     *                       be set
+     */
+    @Nonnull
+    @InvokeOnAnyThread
+    public static Thread replay(@Nonnull File file, double speed,
+            @CheckForNull java.util.function.Consumer<Boolean> whenDone) throws IOException, JmriException {
         List<Event> events = read(file);
         List<String> bad = ThreadingUtil.runOnGUIwithReturn(() -> notReplayable(events));
         boolean power = isFullySimulated();
@@ -621,9 +674,13 @@ public final class TrainTrackingRecording {
         ReplaySource source = new ReplaySource();
         ThreadingUtil.runOnLayout(() -> InstanceManager.store(source, LocoSpeedSource.class));
         Thread t = ThreadingUtil.newThread(() -> {
+            boolean all = false;
             try {
-                play(events, speed, source, power);
+                all = play(events, speed, source, power);
             } finally {
+                if (whenDone != null) {
+                    whenDone.accept(all);
+                }
                 ThreadingUtil.runOnLayoutEventually(() -> InstanceManager.deregister(source, LocoSpeedSource.class));
             }
         }, "Train tracking replay"); // NOI18N
@@ -677,25 +734,27 @@ public final class TrainTrackingRecording {
         });
     }
 
-    private static void play(List<Event> events, double speed, ReplaySource source, boolean power) {
+    private static boolean play(List<Event> events, double speed, ReplaySource source, boolean power) {
         long start = System.nanoTime();
+        long first = firstChange(events);
         for (Event e : events) {
             if (speed > 0) {
-                long due = start + (long) (e.millis * 1_000_000 / speed);
+                long due = start + (long) (Math.max(0, e.millis - first) * 1_000_000 / speed);
                 long wait = due - System.nanoTime();
                 if (wait > 0) {
                     try {
                         Thread.sleep(wait / 1_000_000, (int) (wait % 1_000_000));
                     } catch (InterruptedException ex) {
                         Thread.currentThread().interrupt();
-                        return;
+                        return false;
                     }
                 }
             } else if (Thread.currentThread().isInterrupted()) {
-                return;
+                return false;
             }
             ThreadingUtil.runOnLayout(() -> apply(e, source, power));
         }
+        return true;
     }
 
     private static void apply(Event e, ReplaySource source, boolean power) {

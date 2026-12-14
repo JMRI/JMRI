@@ -228,10 +228,12 @@ public class DiagnosticsFrame extends JmriJFrame {
             if (replaying != null) {
                 replaying.interrupt(); // one replay at a time
             }
-            replaying = TrainTrackingRecording.replay(file, 1);
+            long seconds = Math.round(TrainTrackingRecording.duration(file) / 1000.0);
+            replaying = TrainTrackingRecording.replay(file, 1, all -> ThreadingUtil.runOnGUIEventually(() -> traceLine(
+                    Bundle.getMessage(all ? "DiagnosticsReplayed" : "DiagnosticsReplayStopped", file.getName()))));
             replayed = file;
             toStart.setEnabled(true);
-            traceLine(Bundle.getMessage("DiagnosticsReplaying", file.getPath()));
+            traceLine(Bundle.getMessage("DiagnosticsReplaying", file.getPath(), seconds));
         } catch (IOException | JmriException ex) {
             error(ex.getMessage());
         }

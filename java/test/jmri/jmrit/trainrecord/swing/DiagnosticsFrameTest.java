@@ -104,7 +104,10 @@ public class DiagnosticsFrameTest {
         new JButtonOperator(f, Bundle.getMessage("DiagnosticsReplay")).doClick();
         JUnitUtil.waitFor(() -> !r.isAlive(), "recording chosen to replay");
         JUnitUtil.waitFor(() -> sm.provideSensor("IS1").getKnownState() == Sensor.ACTIVE, "replayed");
-        assertTrue(frame.getTrace().contains(Bundle.getMessage("DiagnosticsReplaying", recording.getPath())));
+        assertTrue(frame.getTrace().contains(Bundle.getMessage("DiagnosticsReplaying", recording.getPath(), 0)),
+                frame.getTrace());
+        JUnitUtil.waitFor(() -> frame.getTrace().contains(Bundle.getMessage("DiagnosticsReplayed",
+                recording.getName())), "the trace says when the replay has finished");
 
         // Return to Start puts the sensor back as the recording started
         assertTrue(frame.getReturnToStart().isEnabled(), "a recording replayed");

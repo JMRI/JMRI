@@ -228,6 +228,42 @@ public class TrainTrackingRecordingTest {
     }
 
     @Test
+    public void testReplayStartsAtTheFirstChange() throws IOException, JmriException, InterruptedException {
+        SensorManager sm = InstanceManager.getDefault(SensorManager.class);
+        ThreadingUtil.runOnGUI(() -> sm.provideSensor("IS1").setCommandedState(Sensor.INACTIVE));
+        // a minute passed between starting the recording and the first change; the second came 200 ms after it
+        File file = new File(dir, "late-start.txt");
+        Files.write(file.toPath(), List.of(TrainTrackingRecording.HEADER,
+                "0\tstate\tsensor\tIS1\tINACTIVE", "60000\traw\tIS1\tACTIVE", "60200\traw\tIS1\tINACTIVE"),
+                StandardCharsets.UTF_8);
+        assertEquals(200, TrainTrackingRecording.duration(file), "from the first change to the last");
+
+        java.util.concurrent.atomic.AtomicReference<Boolean> done = new java.util.concurrent.atomic.AtomicReference<>();
+        long before = System.nanoTime();
+        Thread t = TrainTrackingRecording.replay(file, 1, done::set);
+        t.join(10_000);
+        long took = (System.nanoTime() - before) / 1_000_000;
+        assertFalse(t.isAlive(), "replayed without waiting out the minute before the first change");
+        assertTrue(took >= 200, "the changes keep their spacing: " + took + " ms");
+        assertEquals(Boolean.TRUE, done.get(), "told that every event was replayed");
+    }
+
+    @Test
+    public void testReplayStoppedSaysSo() throws IOException, JmriException, InterruptedException {
+        File file = new File(dir, "long.txt");
+        Files.write(file.toPath(), List.of(TrainTrackingRecording.HEADER,
+                "0\tstate\tsensor\tIS1\tINACTIVE", "100\traw\tIS1\tACTIVE", "600100\traw\tIS1\tINACTIVE"),
+                StandardCharsets.UTF_8);
+        ThreadingUtil.runOnGUI(() -> InstanceManager.getDefault(SensorManager.class).provideSensor("IS1"));
+        java.util.concurrent.atomic.AtomicReference<Boolean> done = new java.util.concurrent.atomic.AtomicReference<>();
+        Thread t = TrainTrackingRecording.replay(file, 1, done::set);
+        t.interrupt();
+        t.join(10_000);
+        assertFalse(t.isAlive(), "stopped");
+        assertEquals(Boolean.FALSE, done.get(), "told that it was stopped");
+    }
+
+    @Test
     public void testReplaySpeedCommandsAtTheRecordedPace() throws IOException, JmriException, InterruptedException {
         jmri.jmrit.roster.RosterEntry loco = new jmri.jmrit.roster.RosterEntry();
         loco.setId("Class 37");

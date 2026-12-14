@@ -197,10 +197,18 @@
 
       <p><span class="since">since 5.19.2</span><strong>Tools &gt; Train Tracking &gt;
       Diagnostics</strong> shows a trace of every change
-      train tracking makes, with its reason, as it makes it. <strong>Save Diagnostics...</strong>
-      writes everything train tracking knows (each train, its trail, speed commands and history,
-      the warnings, measurements and advice) to a text file, to attach to a question or a
-      report.</p>
+      train tracking makes, with its reason, as it makes it. Its buttons are <strong>Clear</strong>
+      (empty the trace), <strong>Record...</strong>, <strong>Replay...</strong> and <strong>Return
+      to Start</strong> (see <a href="#recording">Recording and replaying a session</a>), and
+      <strong>Save Diagnostics...</strong>.</p>
+
+      <h3 id="saveDiagnostics">Save Diagnostics</h3>
+
+      <p><span class="since">since 5.19.2</span><strong>Save Diagnostics...</strong> asks for a
+      file and writes to it, as text, everything train tracking knows at that moment: each train,
+      where it is, its trail (the Blocks it has been in, with times), its speed commands and its
+      history, then the warnings, measurements and advice. Nothing is changed. Attach the file to a
+      question or a report; the trace window says where it was saved.</p>
 
       <h3 id="recording">Recording and replaying a session</h3>
 
@@ -220,7 +228,10 @@
       started; the 10 most recent are kept. It is off unless chosen.</p>
 
       <p><span class="since">since 5.19.3</span><strong>Replay...</strong> sets the state the
-      recording started with, places its trains, then plays it back at the speed it was recorded. A
+      recording started with, places its trains, then plays it back at the speed it was recorded.
+      The first change is played at once: the time the recording ran before anything happened is
+      left out. The trace says how long the replay takes, from its first change to its last, and
+      says when it has finished. A
       Block sensor's changes are replayed as its connection would give them, so the sensor's own
       debounce settings act on them as they did. So that nothing on a layout changes:</p>
 
