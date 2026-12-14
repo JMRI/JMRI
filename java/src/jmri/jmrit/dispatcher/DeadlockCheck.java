@@ -508,8 +508,9 @@ public class DeadlockCheck {
     /*
      * A search for the same kind of cycle as the quick try, but one that goes
      * back when it is stuck: depth first, from the trains as they are, trying
-     * first each time the moves of the train furthest behind as a part of its
-     * lap. It shows the trains can keep running when it comes back to an
+     * first the moves of a train that ends, which is then out of the way, then
+     * those of the looping train furthest behind as a part of its lap. It
+     * shows the trains can keep running when it comes back to an
      * arrangement on the way it has taken with every looping train having moved
      * since and every other train at its end, or reaches an arrangement where
      * every train has ended. Each arrangement is entered once, and at most as
@@ -598,14 +599,21 @@ public class DeadlockCheck {
         }
     }
 
-    /* The moves on from an arrangement, those of the train furthest behind as a part of its lap first. */
+    /* The moves on from an arrangement: those of trains that end first, then of the train furthest behind as a part of its lap. */
     private List<TrainMove> nextMoves(List<Route> routes, Frame f) {
         List<Integer> order = new ArrayList<>();
         for (int t = 0; t < routes.size(); t++) {
             order.add(t);
         }
-        order.sort((a, b) -> Long.compare((long) f.moved[a] * routes.get(b).size(),
-                (long) f.moved[b] * routes.get(a).size()));
+        order.sort((a, b) -> {
+            boolean la = routes.get(a).isLooping();
+            boolean lb = routes.get(b).isLooping();
+            if (la != lb) {
+                return la ? 1 : -1;   // a train that ends first: once at its end it is out of the way
+            }
+            return Long.compare((long) f.moved[a] * routes.get(b).size(),
+                (long) f.moved[b] * routes.get(a).size());
+        });
         List<TrainMove> next = new ArrayList<>();
         for (int t : order) {
             Route r = routes.get(t);
