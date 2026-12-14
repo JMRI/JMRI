@@ -909,6 +909,38 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         registry.placementChanged(this);
     }
 
+    /**
+     * The train, taken to have left a Block onto track that isn't a Block,
+     * has been seen soon after in a Block joined to it by a set way, with no
+     * other train to explain it: the detector there was slow. It is placed
+     * there, its front first. Called by the {@link TrainRecordWatcher}.
+     *
+     * @param left  the Block it was taken to have left; nothing happens if
+     *              the train is placed, or last left somewhere else
+     * @param block the Block it was seen in
+     * @since 5.19.3
+     */
+    @InvokeOnLayoutThread
+    void backFromUndetected(@Nonnull Block left, @Nonnull Block block) {
+        if (disposed || !blocks.isEmpty() || getLeftDetectedTrackAt() != left) {
+            return;
+        }
+        long now = System.nanoTime();
+        Instant time = Instant.now();
+        Reason reason = new Reason(Reason.Rule.BACK_FROM_UNDETECTED, block, left, block.getSensor(), List.of(), time);
+        List<Block> old = getBlocks();
+        blocks.add(block);
+        identifiedByValue = false;
+        trail.clear();
+        addToTrail(new TrailEntry(block, left, null, now, time));
+        blockReasons.clear();
+        blockReasons.put(block, reason);
+        setDirection(true, null);
+        setConfidence(Confidence.CONFIRMED, reason);   // kept in the history there
+        firePropertyChange(PROPERTY_BLOCKS, old, getBlocks());
+        registry.placementChanged(this);
+    }
+
     private static final Set<Reason.Rule> PLACING_OR_MOVING = EnumSet.of(Reason.Rule.PLACED,
             Reason.Rule.PLACED_BY_VALUE, Reason.Rule.PLACED_BY_DISPATCHER, Reason.Rule.PLACED_BY_OPERATOR,
             Reason.Rule.UNPLACED,

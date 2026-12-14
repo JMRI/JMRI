@@ -261,7 +261,10 @@ public final class BlockExits {
      * again in any detected Block but this one, so it is as gone as one that
      * left by an exit of this Block. Dark Blocks with a set way on into a
      * detected Block don't count: a train is followed through them. The
-     * Block's property set to say no train can leave it is obeyed here too.
+     * Block's property set to say no train can leave it is obeyed here too;
+     * set to say it has an exit no panel shows, it counts only while no way
+     * set on from the Block leads to a Block with a detector, where the train
+     * may have gone and been seen late.
      *
      * @param block    the Block
      * @param cameFrom the Block the train came from, or null if not known;
@@ -270,10 +273,43 @@ public final class BlockExits {
      *         undetected track
      */
     public static boolean canLeave(@Nonnull Block block, @CheckForNull Block cameFrom) {
-        if (Boolean.FALSE.equals(getSetting(block))) {
+        Boolean setting = getSetting(block);
+        if (Boolean.FALSE.equals(setting)) {
             return false; // set to say no train can leave this Block onto undetected track
         }
+        if (Boolean.TRUE.equals(setting) && found(block).isEmpty() && setWayToDetected(block, cameFrom)) {
+            // set to say it has an exit, which no panel shows, but the way set on from it leads to a Block that
+            // would see the train: it may have gone there, seen late, so it isn't taken to have left
+            return false;
+        }
         return canLeave(block) || intoDarkBlocksOnly(block, cameFrom);
+    }
+
+    /**
+     * Whether the way set on from a Block, not back towards where a train
+     * came from, leads to a Block with a detector, directly or through Blocks
+     * without one.
+     */
+    private static boolean setWayToDetected(@Nonnull Block block, @CheckForNull Block cameFrom) {
+        Set<Block> seen = new HashSet<>();
+        seen.add(block);
+        Deque<Block> toDo = new ArrayDeque<>();
+        toDo.add(block);
+        while (!toDo.isEmpty()) {
+            Block b = toDo.remove();
+            for (Path p : b.getPaths()) {
+                Block next = p.getBlock();
+                if (next == null || seen.contains(next) || (b == block && next == cameFrom) || !b.isPathSet(p)) {
+                    continue;
+                }
+                if (!isDark(next)) {
+                    return true;
+                }
+                seen.add(next);
+                toDo.add(next);
+            }
+        }
+        return false;
     }
 
     /**

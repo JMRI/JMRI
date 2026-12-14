@@ -120,6 +120,8 @@ public class LeavingDetectedTrackTest {
         ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.INACTIVE));
         JUnitUtil.waitFor(() -> r.getConfidence() == Confidence.ESTIMATED, "B went empty");
         ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 14 * S));
+        assertTrue(r.isPlaced(), "not yet: a slow detector beyond B may still report it");
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + (14 + TrainTrackingWarnings.LEAVE_WAIT_SECONDS) * S));
         assertFalse(r.isPlaced(), "left detected track");
         assertEquals(TrainRecord.Reason.Rule.LEFT_ONTO_UNDETECTED, r.getHistory().get(0).getRule());
         assertSame(b, r.getHistory().get(0).getBlock(), "where it left");
@@ -153,6 +155,7 @@ public class LeavingDetectedTrackTest {
         ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.INACTIVE));
         JUnitUtil.waitFor(() -> r.getConfidence() == Confidence.ESTIMATED, "B went empty");
         ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 14 * S));
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + (14 + TrainTrackingWarnings.LEAVE_WAIT_SECONDS) * S));
         assertFalse(r.isPlaced(), "left detected track");
         assertSame(b, r.getHistory().get(0).getBlock(), "where it left: the last Block it was seen in");
         assertTrue(warnings.getWarnings().isEmpty(), "no warning");
@@ -307,6 +310,132 @@ public class LeavingDetectedTrackTest {
             manager.reportLeftDetectedTrack(r, y);
         });
         assertEquals(List.of(x, y), r.getBlocks(), "still placed in both");
+    }
+
+    /**
+     * B empties with the train past its end towards its exit: it has left
+     * only once B has been found empty for {@link
+     * TrainTrackingWarnings#LEAVE_WAIT_SECONDS}, not at once, so that a slow
+     * detector on the next Block can report first.
+     */
+    @Test
+    public void testLeavesOnlyAfterTheWait() {
+        TrainRecord r = shunterEntersB();
+        BlockExits.setSetting(b, Boolean.TRUE);
+        TrainTrackingWarnings warnings = InstanceManager.getDefault(TrainTrackingWarnings.class);
+        SensorManager sm = InstanceManager.getDefault(SensorManager.class);
+        long entered = r.getTrail().get(r.getTrail().size() - 1).getTimeNanos();
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS1").setCommandedState(Sensor.INACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().equals(List.of(b)), "the rear left A");
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.INACTIVE));
+        JUnitUtil.waitFor(() -> r.getConfidence() == Confidence.ESTIMATED, "B went empty");
+
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 14 * S));
+        assertTrue(r.isPlaced(), "first found empty: the wait starts");
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 14 * S
+                + TrainTrackingWarnings.LEAVE_WAIT_SECONDS * S - 1));
+        assertTrue(r.isPlaced(), "still within the wait");
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 14 * S
+                + TrainTrackingWarnings.LEAVE_WAIT_SECONDS * S));
+        assertFalse(r.isPlaced(), "left once the wait is over");
+    }
+
+    /**
+     * The way from B into dark D, which has an exit, is set by a turnout.
+     * Whether the train can have left is judged by the turnout as it was when
+     * B emptied: set towards D then, it has left, though the turnout was
+     * changed afterwards; set away then, it hasn't, though it was changed
+     * towards D afterwards.
+     */
+    @Test
+    public void testJudgedByTheWaySetWhenTheBlockEmptied() {
+        assertTrue(leftWithTurnoutChangedAfter(Turnout.THROWN, Turnout.CLOSED), "set towards D when B emptied");
+    }
+
+    /** As {@link #testJudgedByTheWaySetWhenTheBlockEmptied}, the other way. */
+    @Test
+    public void testNotLeftWhereTheWayWasSetAwayWhenTheBlockEmptied() {
+        assertFalse(leftWithTurnoutChangedAfter(Turnout.CLOSED, Turnout.THROWN), "set away from D when B emptied");
+    }
+
+    private boolean leftWithTurnoutChangedAfter(int whenEmptied, int after) {
+        TrainRecord r = shunterEntersB();
+        Block d = new Block("IB3", "D");
+        d.setLength(600);
+        BlockExits.setSetting(d, Boolean.TRUE);
+        Turnout t = InstanceManager.getDefault(jmri.TurnoutManager.class).provideTurnout("IT1");
+        Path toD = new Path(d, 0, 0);
+        toD.addSetting(new jmri.BeanSetting(t, "IT1", Turnout.THROWN));
+        b.addPath(toD);
+        d.addPath(new Path(b, 0, 0));
+        InstanceManager.getDefault(jmri.BlockManager.class).register(d);
+        ThreadingUtil.runOnLayout(() -> t.setCommandedState(whenEmptied));
+
+        TrainTrackingWarnings warnings = InstanceManager.getDefault(TrainTrackingWarnings.class);
+        SensorManager sm = InstanceManager.getDefault(SensorManager.class);
+        long entered = r.getTrail().get(r.getTrail().size() - 1).getTimeNanos();
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS1").setCommandedState(Sensor.INACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().equals(List.of(b)), "the rear left A");
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.INACTIVE));
+        JUnitUtil.waitFor(() -> r.getConfidence() == Confidence.ESTIMATED, "B went empty");
+        JUnitUtil.waitFor(() -> b.getState() == Block.UNOCCUPIED, "B shows empty");
+        JUnitUtil.waitFor(100); // the note of the way set, made on the layout thread after the change
+        ThreadingUtil.runOnLayout(() -> t.setCommandedState(after));
+
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 14 * S));
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + (14 + TrainTrackingWarnings.LEAVE_WAIT_SECONDS) * S));
+        return !r.isPlaced();
+    }
+
+    /**
+     * B set to Yes, with no exit a panel shows: a train leaving B the way set
+     * on into detected C may have gone there and been seen late, so it isn't
+     * taken to have left; with no set way on into a detected Block, it is.
+     */
+    @Test
+    public void testYesCountsOnlyWithNoSetWayToADetectedBlock() {
+        Block x = new Block("IB9", "X");
+        Block from = new Block("IB8", "From");
+        Block c = new Block("IB7", "C");
+        c.setSensor("IS7");
+        InstanceManager.getDefault(SensorManager.class).provideSensor("IS7");
+        x.addPath(new Path(from, 0, 0));
+        BlockExits.setSetting(x, Boolean.TRUE);
+        assertTrue(BlockExits.canLeave(x, from), "no way on into a detected Block");
+        x.addPath(new Path(c, 0, 0));
+        assertFalse(BlockExits.canLeave(x, from), "the way set on leads into detected C");
+        assertTrue(BlockExits.canLeave(x), "the Block's own setting is unchanged");
+    }
+
+    /**
+     * Taken to have left B, the train is seen soon after in C, joined to B by
+     * a set way, with no other train to explain it: C's detector was slow,
+     * and the train is put back, in C.
+     */
+    @Test
+    public void testPutBackWhenSeenLateNextDoor() {
+        TrainRecord r = shunterEntersB();
+        BlockExits.setSetting(b, Boolean.TRUE);
+        Block c = new Block("IB7", "C");
+        c.setSensor("IS7");
+        SensorManager sm = InstanceManager.getDefault(SensorManager.class);
+        sm.provideSensor("IS7");
+        InstanceManager.getDefault(jmri.BlockManager.class).register(c);
+        TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS1").setCommandedState(Sensor.INACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().equals(List.of(b)), "the rear left A");
+        ThreadingUtil.runOnLayout(() -> {
+            sm.provideSensor("IS2").setCommandedState(Sensor.INACTIVE);
+            manager.reportLeftDetectedTrack(r, b);
+        });
+        assertFalse(r.isPlaced(), "taken to have left B");
+        b.addPath(new Path(c, 0, 0));   // the way from B into C, set
+        c.addPath(new Path(b, 0, 0));
+
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS7").setCommandedState(Sensor.ACTIVE));
+        JUnitUtil.waitFor(r::isPlaced, "put back");
+        assertEquals(List.of(c), r.getBlocks(), "in C");
+        assertEquals(TrainRecord.Reason.Rule.BACK_FROM_UNDETECTED, r.getHistory().get(0).getRule());
     }
 
     private Block a;

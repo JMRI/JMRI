@@ -933,6 +933,15 @@ public interface TrainRecord extends PropertyChangeProvider {
              * @since 5.19.3
              */
             LEFT_ONTO_UNDETECTED,
+            /**
+             * Taken to have left onto track that isn't a Block, then seen
+             * soon after in a Block joined by a set way to the Block it left,
+             * with no other train to explain it: the detector there was
+             * slow, and the train is placed there.
+             *
+             * @since 5.19.3
+             */
+            BACK_FROM_UNDETECTED,
             /** A Block it is in went unoccupied, but it can't have left it. */
             KEPT_AFTER_DROPOUT,
             /** None of its Blocks with a detector shows it. */
