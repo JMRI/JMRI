@@ -212,8 +212,11 @@
       <p>The Windows installer is signed with
       <a href="https://learn.microsoft.com/azure/artifact-signing/overview">Azure Artifact Signing</a>.
       Microsoft keeps the signing key, and the workflow logs in to Azure with a short-lived GitHub
-      token, so there is no key or password to store. The certificate profile must be of the
-      "Public Trust" type, because Windows doesn't trust the "Private Trust" type.</p>
+      token, so there is no key or password to store. Azure accepts the login only if the app
+      registration has a federated credential with the subject
+      <code>repo:JMRI@13712710/JMRI@42789514:environment:installer-signing</code>. The certificate
+      profile must be of the "Public Trust" type, because Windows doesn't trust the "Private Trust"
+      type.</p>
 
       <p>Signing uses the "installer-signing" environment in the JMRI/JMRI repository settings,
       which should be limited to protected branches. It holds:</p>
