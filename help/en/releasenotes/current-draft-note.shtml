@@ -640,7 +640,11 @@
    <h3>Web Server</h3>
         <a id="server" name="server"></a>
         <ul>
-            <li></li>
+            <li>The hidden status of text labels is now reflected on web clients</li>
+            <li>JMRI's web server now instructs the web clients to check 
+                their cached versions of CSS and JavaScript files.  
+                This avoids the need to manually refresh web browser caches 
+                when JMRI's web support is updated.</li>
         </ul>
 
     <h3>Where Used</h3>
