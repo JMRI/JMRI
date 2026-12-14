@@ -35,6 +35,16 @@ final class TrackModels {
     /** Real lengths that differ from the Blocks' own, set as faults. */
     private final Map<Block, Double> trueLengths = new ConcurrentHashMap<>();
     private volatile TrackSnapshot snapshot = TrackSnapshot.empty();
+    /** Which way round turntables' bridges are. */
+    private final BridgeEnds bridgeEnds = new BridgeEnds();
+
+    /**
+     * @return which way round the turntables' bridges are, kept through new
+     *         snapshots
+     */
+    BridgeEnds bridgeEnds() {
+        return bridgeEnds;
+    }
 
     /**
      * @return the layout's configuration as last copied

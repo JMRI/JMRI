@@ -307,6 +307,15 @@ public class DefaultTrainRecordManager extends PropertyChangeSupport implements 
         }
     }
 
+    /** {@inheritDoc} */
+    @Override
+    @InvokeOnLayoutThread
+    public void reportLeftDetectedTrack(@Nonnull TrainRecord record, @Nonnull Block block) {
+        if (record instanceof DefaultTrainRecord && records.contains(record)) {
+            ((DefaultTrainRecord) record).leftDetectedTrack(block);
+        }
+    }
+
     private void historyChanged(java.beans.PropertyChangeEvent e) {
         if (!(e.getSource() instanceof TrainRecord) || !(e.getNewValue() instanceof TrainRecord.Reason)) {
             return;
