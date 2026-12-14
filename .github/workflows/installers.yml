@@ -484,6 +484,7 @@ jobs:
     steps:
     - uses: actions/download-artifact@v8
       with:
+        pattern: '{build-info,installer-*,properties-zip}'
         path: ${{ runner.temp }}/build
     - name: Create or replace draft release
       run: |
