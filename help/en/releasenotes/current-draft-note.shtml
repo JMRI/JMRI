@@ -645,6 +645,8 @@
                 their cached versions of CSS and JavaScript files.  
                 This avoids the need to manually refresh web browser caches 
                 when JMRI's web support is updated.</li>
+            <li>Layout Editor turnouts and end bumpers are now drawn in the 
+                web client in the same proportions as on the Layout Editor panel.</li>
         </ul>
 
     <h3>Where Used</h3>
