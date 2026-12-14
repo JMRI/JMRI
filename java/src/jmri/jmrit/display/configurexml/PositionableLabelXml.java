@@ -52,12 +52,8 @@ public class PositionableLabelXml extends AbstractXmlAdapter {
             if (p.getUnRotatedText() != null) {
                 element.setAttribute("text", p.getUnRotatedText());
             }
+            storeTextInfo(p, element);
         }
-
-        // Store text formatting even when the label is currently displaying an
-        // icon. Some PositionableLabel subclasses can switch between text and
-        // icon modes and need to retain the formatting for when text is shown.
-        storeTextInfo(p, element);
 
         if (p.isIcon() && p.getIcon() != null) {
             element.setAttribute("icon", "yes");
