@@ -115,6 +115,11 @@
           most, they are given only track that doesn't make it wait longer. A train coming the
           other way, for example, is held where the waiting train can get past it.</p>
 
+          <p><span class="since">since 5.19.4</span>A train whose allocation method is <strong>Safe
+          Sections</strong> is given track only from one Section marked safe to the next, or to the end
+          of its Transit, as without Prevent Deadlock: the other Sections it could stop in don't count
+          for it.</p>
+
           <p>When a train is started where the Active Trains can't all run their Transits, for
           example two trains booked head on over a single line with nowhere to pass, a warning
           naming the trains is written to the System Console. Terminate one of them, or change

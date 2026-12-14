@@ -36,10 +36,11 @@ import org.slf4j.LoggerFactory;
  * without the trains being able to end up waiting for each other for good.
  * <p>
  * A train is given track from one standing place on its Transit to the next,
- * all or nothing. A standing place is a Section it can stop in
- * ({@link AutoActiveTrain#canStopIn}), the end of its Transit and the place it
- * turns back, and for a train allocated by safe Sections, a Section marked safe
- * in its Transit; a train driven by hand can stop anywhere. The first Section of the run is allocated at once and the rest
+ * all or nothing. A standing place is the end of its Transit and the place it
+ * turns back; for a train allocated by Safe Sections, a Section marked safe in
+ * its Transit; and for any other, a Section it can stop in
+ * ({@link AutoActiveTrain#canStopIn}). A train driven by hand can stop
+ * anywhere. The first Section of the run is allocated at once and the rest
  * are reserved for the train, and allocated as it asks for them.
  * <p>
  * A run is given only if, with it given, {@link DeadlockCheck} finds a way for
@@ -646,7 +647,7 @@ class DeadlockAvoidance {
         if (!resets) {
             looping = followChain(at, transit, steps);
         }
-        if (!hasPlace(steps, looping)) {
+        if (!bySafeSections(at) && !hasPlace(steps, looping)) {
             // a train that can stop nowhere on its route has nowhere better: every Section counts
             List<List<Option>> all = new ArrayList<>();
             for (List<Option> step : steps) {
@@ -663,6 +664,15 @@ class DeadlockAvoidance {
                         + " has no stopping sensor for it, so it is given track a Section at a time",
                         at.getTrainName());
             }
+        }
+        if (looping && !reverses && bySafeSections(at)) {
+            // it is given track only as far as the end of its Transit, which is its first Section again, before
+            // its next lap is looked at
+            List<Option> lapEnd = new ArrayList<>();
+            for (Option o : steps.get(0)) {
+                lapEnd.add(new Option(o.getSection(), o.getDirection(), true));
+            }
+            steps.set(0, lapEnd);
         }
         long length = at.getMaxTrainLengthMM();
         return new Route(at.getTrainName(), steps, looping, length);
@@ -796,8 +806,17 @@ class DeadlockAvoidance {
         if (!at.getAutoRun() || at.getMode() == ActiveTrain.MANUAL || aat == null) {
             return true;    // a driver can stop anywhere
         }
+        if (bySafeSections(at)) {
+            // Dispatcher gives such a train track only from one Safe Section to the next, and the layout's
+            // signals are set out for that: it never stands anywhere else, though it could stop there
+            return false;
+        }
         // not only once its mode is automatic: it isn't until the train has its throttle, and it is given track before
         return aat.canStopIn(ts.getSection(), dir);
+    }
+
+    private static boolean bySafeSections(ActiveTrain at) {
+        return at.getAllocateMethod() == ActiveTrain.ALLOCATE_BY_SAFE_SECTIONS;
     }
 
     /**
