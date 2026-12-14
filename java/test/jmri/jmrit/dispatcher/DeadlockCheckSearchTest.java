@@ -191,6 +191,28 @@ public class DeadlockCheckSearchTest {
         assertEquals(Result.SAFE, new DeadlockCheck(Collections.emptyList(), 50000).check(sevenTrains()));
     }
 
+    @Test
+    public void testAMoveAlongTheRoundFoundIsKnownToBeSafe() {
+        Map<Route, Position> start = sevenTrains();
+        DeadlockCheck.ArrangementCache cache = new DeadlockCheck.ArrangementCache();
+        assertEquals(Result.SAFE, new DeadlockCheck(Collections.emptyList(), 50000).check(start, cache));
+        // the round is searched from the first train that can move (E1 first, as it ends, then the others in
+        // turn): one move on, the trains are known to keep running from what that check found, so even a limit
+        // of one arrangement is enough
+        DeadlockCheck one = new DeadlockCheck(Collections.emptyList(), 1);
+        Map<Route, Position> after = null;
+        for (Route r : start.keySet()) {
+            List<DeadlockCheck.Move> moves = one.moves(r, start.get(r), start);
+            if (!moves.isEmpty()) {
+                after = new LinkedHashMap<>(start);
+                after.put(r, moves.get(0).getTo());
+                break;
+            }
+        }
+        Assertions.assertNotNull(after, "a train can move");
+        assertEquals(Result.SAFE, one.check(after, cache));
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

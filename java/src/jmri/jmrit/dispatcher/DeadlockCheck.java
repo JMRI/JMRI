@@ -422,7 +422,7 @@ public class DeadlockCheck {
         if (answer != null) {
             return answer ? Result.SAFE : Result.UNSAFE;
         }
-        if (keepsRunningInTurn(routes, start) || findsRound(routes, start)) {
+        if (keepsRunningInTurn(routes, start) || findsRound(routes, start, cache, group)) {
             cache.put(firstKey, true);
             return Result.SAFE;
         }
@@ -518,13 +518,13 @@ public class DeadlockCheck {
      * full search decides, as before. So no answer changes; only "safe" can come
      * sooner, which is the answer that lets a train go.
      */
-    private boolean findsRound(List<Route> routes, Map<Route, Position> start) {
+    private boolean findsRound(List<Route> routes, Map<Route, Position> start, ArrangementCache cache, Object group) {
         int n = routes.size();
         Map<List<Object>, Frame> onPath = new HashMap<>();
         Set<List<Object>> entered = new HashSet<>();
         Deque<Frame> path = new ArrayDeque<>();
         Map<Route, Position> first = normalised(routes, start);
-        Frame root = new Frame(first, key(routes, first), new int[n]);
+        Frame root = new Frame(first, key(routes, first, group), new int[n]);
         onPath.put(root.key, root);
         entered.add(root.key);
         path.push(root);
@@ -533,7 +533,7 @@ public class DeadlockCheck {
             if (f.next == null) {
                 f.next = nextMoves(routes, f);
                 if (f.next.isEmpty() && allEnded(routes, f.state)) {
-                    return true;
+                    return found(path, cache);
                 }
             }
             if (f.tried >= f.next.size()) {
@@ -542,13 +542,20 @@ public class DeadlockCheck {
                 f.next = null;
                 continue;
             }
-            Frame g = f.after(routes, f.next.get(f.tried++));
+            Frame g = f.after(routes, f.next.get(f.tried++), group);
             Frame before = onPath.get(g.key);
             if (before != null) {
                 if (everyTrainMoved(routes, g.state, before.moved, g.moved)) {
-                    return true;
+                    return found(path, cache);
                 }
                 continue;
+            }
+            Boolean known = cache.get(g.key);
+            if (known != null) {
+                if (known) {
+                    return found(path, cache);  // from there the trains are known to keep running
+                }
+                continue;   // known not to
             }
             if (!entered.add(g.key)) {
                 continue;
@@ -560,6 +567,18 @@ public class DeadlockCheck {
             path.push(g);
         }
         return false;
+    }
+
+    /*
+     * The trains can keep running from every arrangement on the way found, the
+     * same way: note them all, so that a later check, after the trains have
+     * moved along it, finds the answer at once.
+     */
+    private static boolean found(Deque<Frame> path, ArrangementCache cache) {
+        for (Frame f : path) {
+            cache.put(f.key, true);
+        }
+        return true;
     }
 
     /* One arrangement on the way the search has taken: how far each train has moved to reach it, and the moves on from it. */
@@ -577,14 +596,14 @@ public class DeadlockCheck {
         }
 
         /* The arrangement after one of the moves on from this one, made only when it is tried. */
-        Frame after(List<Route> routes, TrainMove tm) {
+        Frame after(List<Route> routes, TrainMove tm, Object group) {
             Route r = routes.get(tm.train);
             Position p = state.get(r);
             Map<Route, Position> s = new LinkedHashMap<>(state);
             s.put(r, normalised(r, tm.move.getTo()));
             int[] m = moved.clone();
             m[tm.train] += tm.move.getTo().getProgress() - p.getProgress();   // steps along the route
-            return new Frame(s, key(routes, s), m);
+            return new Frame(s, key(routes, s, group), m);
         }
     }
 
