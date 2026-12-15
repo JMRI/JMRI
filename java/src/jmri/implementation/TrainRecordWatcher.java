@@ -1071,8 +1071,8 @@ public class TrainRecordWatcher {
                         Reason.Rule.ENTERED_UNEXPLAINED_BEYOND);
                 beforeAmbiguity.remove(r);
                 r.left(block, Reason.Rule.LEFT);
-            } else if (blocks.size() > 1 && detectedOnlyInPlaces(r) && endsSeen(blocks)) {
-                // detection sees this train only in places, such as its loco and a marker at its rear, and still
+            } else if (blocks.size() > 1 && mayHaveUndetectedMiddle(r) && endsSeen(blocks)) {
+                // detection may see this train only in places, such as its loco and a marker at its rear, and still
                 // sees both its ends: a Block between them is expected to show empty while only the undetected
                 // middle of the train is over it, so it is kept, and nothing is lost
                 continue;
@@ -1240,24 +1240,15 @@ public class TrainRecordWatcher {
     }
 
     /**
-     * Is the train shorter than a Block? Then it can't be in the Blocks on
-     * both sides of it at once.
-     *
-     * @param r     a train's record
-     * @param block one of its Blocks
-     * @return true if the train's length and the Block's are both known, and
-     *         the train's longest length is less than the Block's
-     */
-    /**
-     * Does detection see this train only in places, not the whole of it, as
-     * with Head Only, Head and Tail, or markers of its own?
+     * May part of this train's middle be undetected? It may with Head Only,
+     * Head and Tail, or markers of its own, and for a train nothing has said
+     * how it is detected, such as one driven only from a throttle.
      *
      * @param r a train's record
-     * @return true if some part of it is not detected
+     * @return false if detection is known to see the whole of it
      */
-    private static boolean detectedOnlyInPlaces(DefaultTrainRecord r) {
-        List<TrainRecord.DetectionMarker> markers = r.getMarkers();
-        return markers.stream()
+    private static boolean mayHaveUndetectedMiddle(DefaultTrainRecord r) {
+        return !r.isDetectionSet() || r.getMarkers().stream()
                 .noneMatch(m -> m.getPlacement() == TrainRecord.DetectionMarker.Placement.WHOLE_TRAIN);
     }
 
@@ -1275,6 +1266,15 @@ public class TrainRecordWatcher {
                 && detector(last) != null && last.getState() == Block.OCCUPIED;
     }
 
+    /**
+     * Is the train shorter than a Block? Then it can't be in the Blocks on
+     * both sides of it at once.
+     *
+     * @param r     a train's record
+     * @param block one of its Blocks
+     * @return true if the train's length and the Block's are both known, and
+     *         the train's longest length is less than the Block's
+     */
     private static boolean shorterThan(DefaultTrainRecord r, Block block) {
         Double length = r.getHoldingLength();
         float blockLength = block.getLengthMm();

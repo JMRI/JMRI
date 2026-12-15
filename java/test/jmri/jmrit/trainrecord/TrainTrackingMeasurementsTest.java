@@ -286,6 +286,7 @@ public class TrainTrackingMeasurementsTest {
         join(b, c);
         ThreadingUtil.runOnLayout(() -> {
             sm.provideSensor("IS1").setCommandedState(Sensor.ACTIVE);
+            r.setDetection(TrainRecord.Detection.ENTIRE_TRAIN);
             r.place(List.of(a), true);
         });
         ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.ACTIVE));

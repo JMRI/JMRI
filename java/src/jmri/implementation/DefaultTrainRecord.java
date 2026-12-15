@@ -97,6 +97,7 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
     private final Set<IdTag> idTags = new LinkedHashSet<>();
     private List<TrainComponent> components = Collections.singletonList(new TrainComponent(null, null));
     private Detection detection = Detection.ENTIRE_TRAIN;
+    private boolean detectionSet = false;
     private List<DetectionMarker> customMarkers = null;
     private final Map<LengthSource, Double> lengths = new EnumMap<>(LengthSource.class);
     private boolean measuredConsistent = false;
@@ -322,6 +323,12 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
 
     /** {@inheritDoc} */
     @Override
+    public boolean isDetectionSet() {
+        return detectionSet;
+    }
+
+    /** {@inheritDoc} */
+    @Override
     @InvokeOnLayoutThread
     public void setDetection(@Nonnull Detection detection) {
         Objects.requireNonNull(detection, "detection");
@@ -329,6 +336,7 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         if (detection == Detection.CUSTOM) {
             throw new IllegalArgumentException("set a custom list of markers with setCustomMarkers");
         }
+        detectionSet = true;
         if (detection == this.detection) {
             return;
         }
@@ -353,6 +361,7 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
                 throw new IllegalArgumentException("a whole-train marker is only for Entire Train");
             }
         }
+        detectionSet = true;
         List<DetectionMarker> list = Collections.unmodifiableList(new ArrayList<>(markers));
         if (detection == Detection.CUSTOM && list.equals(customMarkers)) {
             return;

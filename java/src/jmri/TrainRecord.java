@@ -214,6 +214,18 @@ public interface TrainRecord extends PropertyChangeProvider {
     Detection getDetection();
 
     /**
+     * Has anything said how this train is detected? A train Dispatcher has
+     * never run, such as one driven only from a throttle, has Entire Train
+     * until something does, which then says nothing about the train.
+     *
+     * @return true if its detection or detection markers have been set
+     * @since 5.19.3
+     */
+    default boolean isDetectionSet() {
+        return true;
+    }
+
+    /**
      * Set how the train is detected, as one of the three standard settings.
      * Any custom list of detection markers is forgotten.
      *

@@ -92,6 +92,25 @@ public class TrainRecordsFileTest {
         assertEquals(List.of(b, a), again.getBlocks());
     }
 
+    /**
+     * A train nothing has said how it is detected, such as one driven only
+     * from a throttle, is still so when read back; one set to Entire Train
+     * is still set.
+     */
+    @Test
+    public void testDetectionNotSetIsKept() {
+        TrainRecord notSet = manager.newRecord("T1");
+        TrainRecord entire = manager.newRecord("T2");
+        ThreadingUtil.runOnLayout(() -> entire.setDetection(TrainRecord.Detection.ENTIRE_TRAIN));
+        assertFalse(notSet.isDetectionSet());
+        assertTrue(entire.isDetectionSet());
+        storeAndForget(notSet, entire);
+
+        load();
+        assertFalse(Objects.requireNonNull(manager.getByName("T1"), "T1").isDetectionSet());
+        assertTrue(Objects.requireNonNull(manager.getByName("T2"), "T2").isDetectionSet());
+    }
+
     @Test
     public void testHeldUntilItsBlocksAreThere() {
         Block a = block("A");
