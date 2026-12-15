@@ -258,7 +258,14 @@ class TrainFootprints {
                 ? new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND)
                 : new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10f,
                         new float[]{width * 1.5f, width}, 0f));
-        Body body = front == null ? null : track.body(front, route, blocks, r.getPlacingLength(), frontBackMm(r, blocks));
+        Body body = null;
+        if (front != null) {
+            Double length = r.getPlacingLength();
+            Double back = frontBackMm(r, blocks);
+            if (length != null || back != null) {
+                body = track.body(front, route, blocks, length, back == null ? 0 : back);
+            }
+        }
         Point2D nameAt;
         if (body != null) {
             front = body.front;
@@ -312,9 +319,10 @@ class TrainFootprints {
      * train's front is, from train tracking's estimate of how far it has gone
      * into that Block: the middle of the estimate.
      *
-     * @return the distance in millimetres, or 0 if there is no estimate
+     * @return the distance in millimetres, or null if there is no estimate
      */
-    private double frontBackMm(TrainRecord r, List<Block> blocks) {
+    @CheckForNull
+    private Double frontBackMm(TrainRecord r, List<Block> blocks) {
         jmri.BasicRosterEntry lead = r.getFirstRosterEntry();
         jmri.jmrit.trainrecord.TrainPositionEstimator.Momentum momentum =
                 lead instanceof jmri.jmrit.roster.RosterEntry
@@ -325,7 +333,7 @@ class TrainFootprints {
                 jmri.jmrit.trainrecord.TrainPositionEstimator.estimate(r, momentum, System.nanoTime());
         Block first = blocks.get(0);
         if (e == null || e.getBlock() != first || e.getEnd() != TrainRecord.End.FRONT || first.getLengthMm() <= 0) {
-            return 0;
+            return null;
         }
         if (e.getMaxSpeed() > 0 && !e.isLimitedByBlock()) {
             moving = true;
@@ -754,20 +762,23 @@ class TrainFootprints {
         /**
          * A train drawn to its length: from its front, set back from the far
          * end of the way set through its front Block by how far short of it
-         * the front is, back along the way it is on for its length. Each
-         * Block's drawn track is scaled by that Block's length.
+         * the front is, back along the way it is on for its length, or to the
+         * end of that way if its length isn't known. Each Block's drawn track
+         * is scaled by that Block's length. Hidden track in a Block that has
+         * other track takes none of it: it joins the ends of track drawn in
+         * rows, so a train goes straight from one end to the other.
          *
          * @param front     the far end of the way set through its front Block
          * @param route     the way it is on (see {@link #route})
          * @param blocks    its Blocks, front first
          * @param lengthMm  its length, or null if not known
          * @param backMm    how far short of that end its front is
-         * @return the train drawn, or null if its length or the lengths of
-         *         its Blocks aren't known, so it can't be drawn to length
+         * @return the train drawn, or null if its front Block's length isn't
+         *         known, so it can't be drawn to length
          */
         @CheckForNull
         Body body(Front front, Set<Leg> route, List<Block> blocks, @CheckForNull Double lengthMm, double backMm) {
-            if (lengthMm == null || lengthMm <= 0) {
+            if (lengthMm != null && lengthMm <= 0) {
                 return null;
             }
             List<Step> chain = chain(front.at, route);
@@ -775,9 +786,17 @@ class TrainFootprints {
                 return null;
             }
             // millimetres per pixel of each Block's drawn way
+            Set<Block> shown = new HashSet<>(); // the Blocks with track that isn't hidden
+            for (int i = 1; i < chain.size(); i++) {
+                if (!chain.get(i).hidden && chain.get(i - 1).at.distance(chain.get(i).at) > 0) {
+                    shown.add(chain.get(i).block);
+                }
+            }
             Map<Block, Double> px = new HashMap<>();
             for (int i = 1; i < chain.size(); i++) {
-                px.merge(chain.get(i).block, chain.get(i - 1).at.distance(chain.get(i).at), Double::sum);
+                if (!chain.get(i).hidden || !shown.contains(chain.get(i).block)) {
+                    px.merge(chain.get(i).block, chain.get(i - 1).at.distance(chain.get(i).at), Double::sum);
+                }
             }
             Map<Block, Double> mmPerPx = new HashMap<>();
             for (Map.Entry<Block, Double> e : px.entrySet()) {
@@ -790,8 +809,15 @@ class TrainFootprints {
                 return null; // its front Block's length isn't known
             }
             double fallback = mmPerPx.get(blocks.get(0));
+            double wayMm = 0;
+            for (int i = 1; i < chain.size(); i++) {
+                if (!chain.get(i).hidden || !shown.contains(chain.get(i).block)) {
+                    wayMm += chain.get(i - 1).at.distance(chain.get(i).at)
+                            * mmPerPx.getOrDefault(chain.get(i).block, fallback);
+                }
+            }
             double fromMm = backMm;
-            double toMm = backMm + lengthMm;
+            double toMm = lengthMm == null ? wayMm : Math.min(wayMm, backMm + lengthMm);
             Path2D.Double path = new Path2D.Double();
             boolean penDown = false;
             double mm = 0;
@@ -805,6 +831,10 @@ class TrainFootprints {
                 Point2D b = chain.get(i).at;
                 double segPx = a.distance(b);
                 if (segPx <= 0) {
+                    continue;
+                }
+                if (chain.get(i).hidden && shown.contains(chain.get(i).block)) {
+                    penDown = false; // it only joins the track at its ends
                     continue;
                 }
                 double segMm = segPx * mmPerPx.getOrDefault(chain.get(i).block, fallback);

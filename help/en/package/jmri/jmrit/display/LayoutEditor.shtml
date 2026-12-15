@@ -702,8 +702,11 @@
         it is on, in a colour of its own, with its name above it: along the way its turnouts are
         set, and not on hidden track. When its length and its Blocks' lengths are known, it is drawn
         to its length, back from its front; its front is where train tracking estimates it to be
-        within its Block, or otherwise at the far end of its front Block. Without them, it is drawn
-        through its Blocks. The track is drawn
+        within its Block, or otherwise at the far end of its front Block. A train driven from a
+        throttle usually has no length known: it is drawn from where its front is estimated to be
+        back through the rest of its Blocks, or through all of them if there is no estimate. Hidden
+        track that joins the ends of other track in a Block takes none of the Block's length, so a
+        train goes straight across it. The track is drawn
         solid where JMRI is sure of where the train is, and dashed and fainter where it isn't, with
         a word saying why (estimated, may be another train, stalled or lost). An arrowhead marks the
         train's front, pointing the way it faces; when JMRI doesn't know which way the train faces,

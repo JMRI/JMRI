@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -381,6 +383,96 @@ public class TrainFootprintsTest {
         image = draw();
         assertTrue(drawnAt(image, 160, 100), "1500 mm: back into B1 as far as x 150");
         assertFalse(drawnAt(image, 135, 100), "and no further");
+    }
+
+    @Test
+    public void testHiddenTrackThatJoinsTakesNoLength() {
+        // B2 (x 100 to 400) has a hidden middle piece, joining the ends of track drawn in rows
+        Block[] b = new Block[1];
+        PositionablePoint[] p = new PositionablePoint[4];
+        LayoutBlock lb = java.util.Objects.requireNonNull(
+                InstanceManager.getDefault(LayoutBlockManager.class).createNewLayoutBlock("ILB2", "B2"));
+        lb.initializeLayoutBlock();
+        for (int i = 0; i < 4; i++) {
+            p[i] = new PositionablePoint("A" + i, PositionablePoint.PointType.ANCHOR, le);
+            le.addLayoutTrack(p[i], new PositionablePointView(p[i], new Point2D.Double(100.0 + 100 * i, 100.0), le));
+        }
+        TrackSegmentView[] views = new TrackSegmentView[3];
+        for (int i = 0; i < 3; i++) {
+            TrackSegment ts = new TrackSegment("T" + i, p[i], HitPointType.POS_POINT, p[i + 1],
+                    HitPointType.POS_POINT, true, le);
+            views[i] = new TrackSegmentView(ts, le);
+            le.addLayoutTrack(ts, views[i]);
+            ts.setLayoutBlock(lb);
+        }
+        views[1].setHidden(true);
+        b[0] = lb.getBlock();
+        b[0].setLength(1000f); // over the 200 pixels shown: 5 mm a pixel
+        Point2D end = new Point2D.Double(400.0, 100.0);
+        TrainFootprints.Front front = new TrainFootprints.Front(end, 1, 0);
+
+        TrainFootprints.Track track = new TrainFootprints.Track(le);
+        TrainFootprints.Body body = track.body(front, new java.util.HashSet<>(track.legs), List.of(b[0]), 200.0, 600);
+        assertNotNull(body);
+        assertEquals(180.0, body.front.at.getX(), 0.01, "600 mm back: 500 to x 300, then 100 beyond the hidden track");
+        assertEquals(140.0, body.path.getBounds2D().getMinX(), 0.01, "200 mm long");
+        body = track.body(front, new java.util.HashSet<>(track.legs), List.of(b[0]), 200.0, 400);
+        assertNotNull(body);
+        assertEquals(320.0, body.front.at.getX(), 0.01, "short of the hidden track");
+        assertEquals(180.0, body.path.getBounds2D().getMinX(), 0.01, "its rear still on the other side: none is lost");
+
+        for (TrackSegmentView v : views) {
+            v.setHidden(true);
+        }
+        track = new TrainFootprints.Track(le);
+        body = track.body(front, new java.util.HashSet<>(track.legs), List.of(b[0]), 200.0, 300);
+        assertNotNull(body);
+        assertEquals(310.0, body.front.at.getX(), 0.01, "a Block all hidden keeps its length: 1000 mm over 300 pixels");
+    }
+
+    @Test
+    public void testATrainOfUnknownLengthIsDrawnBackFromItsFront() {
+        // driven by a throttle, with no length known, into B2, which is so long that it has hardly started along it
+        threeBlocksInALine();
+        b1.setLength(1000f);
+        b2.setLength(1_000_000f);
+        jmri.jmrit.roster.RosterEntry entry = new jmri.jmrit.roster.RosterEntry();
+        entry.setId("Mail");
+        entry.setDccAddress("7");
+        jmri.jmrit.roster.RosterSpeedProfile profile = new jmri.jmrit.roster.RosterSpeedProfile(entry);
+        profile.setSpeed(1000, 400, 400);
+        profile.setSpeed(500, 200, 200);
+        entry.setSpeedProfile(profile);
+        TrainRecord r = mock(TrainRecord.class);
+        long now = System.nanoTime();
+        when(r.getName()).thenReturn("Mail");
+        when(r.isPlaced()).thenReturn(true);
+        when(r.isFrontKnown()).thenReturn(true);
+        when(r.getBlocks()).thenReturn(List.of(b2, b1));
+        when(r.getConfidence()).thenReturn(TrainRecord.Confidence.CONFIRMED);
+        when(r.getPlacingLength()).thenReturn(null);
+        when(r.getLeadingEnd()).thenReturn(TrainRecord.End.FRONT);
+        when(r.getFirstRosterEntry()).thenReturn(entry);
+        when(r.getRosterEntries()).thenReturn(List.of(entry));
+        when(r.getTrainComponents()).thenReturn(List.of(new TrainRecord.TrainComponent(null, null)));
+        when(r.getDetection()).thenReturn(TrainRecord.Detection.ENTIRE_TRAIN);
+        when(r.getMarkers()).thenReturn(
+                TrainRecord.DetectionMarker.forDetection(TrainRecord.Detection.ENTIRE_TRAIN));
+        when(r.getTrail()).thenReturn(List.of(new TrainRecord.TrailEntry(b2, b1, TrainRecord.End.FRONT, now,
+                java.time.Instant.now())));
+        when(r.getCommands(entry.getDccLocoAddress())).thenReturn(List.of(new TrainRecord.SpeedCommand(
+                entry.getDccLocoAddress(), 0.5f, true, false, now - 1_000_000L, java.time.Instant.now())));
+        TrainRecordManager manager = mock(TrainRecordManager.class);
+        when(manager.getRecords()).thenReturn(List.of(r));
+        InstanceManager.setDefault(TrainRecordManager.class, manager);
+        le.getTrainFootprints().setShown(true);
+
+        BufferedImage image = draw();
+        assertTrue(drawnAt(image, 150, 100), "through B1, behind its front: where its rear is isn't known");
+        assertFalse(drawnAt(image, 250, 100), "not ahead of its front, which is just into B2");
+        when(r.getTrail()).thenReturn(List.of());
+        image = draw();
+        assertTrue(drawnAt(image, 250, 100), "with no estimate of where its front is, through both its Blocks");
     }
 
     @Test
