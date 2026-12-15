@@ -8,6 +8,8 @@ import java.io.IOException;
 
 import jmri.Block;
 import jmri.BlockManager;
+import jmri.IdTag;
+import jmri.IdTagManager;
 import jmri.InstanceManager;
 import jmri.JmriException;
 import jmri.Reporter;
@@ -22,6 +24,7 @@ import jmri.server.json.JSON;
 import jmri.server.json.JsonException;
 import jmri.server.json.JsonNamedBeanHttpServiceTestBase;
 import jmri.server.json.JsonRequest;
+import jmri.server.json.idtag.JsonIdTag;
 import jmri.server.json.reporter.JsonReporter;
 import jmri.server.json.roster.JsonRoster;
 import jmri.server.json.sensor.JsonSensor;
@@ -32,9 +35,9 @@ import org.junit.jupiter.api.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
@@ -56,7 +59,7 @@ public class JsonBlockHttpServiceTest extends JsonNamedBeanHttpServiceTestBase<B
     @AfterEach
     @Override
     public void tearDown() throws Exception {
-        JUnitUtil.deregisterBlockManagerShutdownTask();
+        JUnitUtil.clearShutDownManager();
         super.tearDown();
     }
 
@@ -374,4 +377,101 @@ public class JsonBlockHttpServiceTest extends JsonNamedBeanHttpServiceTestBase<B
         testDoSchema(JsonBlock.BLOCK, JsonBlock.BLOCKS);
     }
 
+    /**
+     * A value that is an idTag, reporter or roster entry is kept when the
+     * client sends back what the server sent, and a client can set one.
+     */
+    @Test
+    public void testDoPostObjectValue() throws JsonException {
+        JUnitUtil.initConfigureManager();
+        JUnitUtil.initRosterConfigManager();
+        InstanceManager.getDefault(RosterConfigManager.class).setRoster(ProfileManager.getDefault().getActiveProfile(),
+                new Roster("java/test/jmri/server/json/roster/data/roster.xml"));
+        RosterEntry entry = Roster.getDefault().getEntryForId("testEntry1");
+        assertNotNull(entry);
+        IdTag idTag = InstanceManager.getDefault(IdTagManager.class).provideIdTag("ID1");
+        Reporter reporter = InstanceManager.getDefault(ReporterManager.class).provideReporter("IR1");
+        Block block = InstanceManager.getDefault(BlockManager.class).provideBlock("IB1");
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.POST, 42);
+        for (Object value : new Object[]{entry, idTag, reporter, Integer.valueOf(3), "text"}) {
+            block.setValue(value);
+            JsonNode data = service.doGet(JsonBlock.BLOCK, "IB1", NullNode.getInstance(), request).path(JSON.DATA);
+            validateData(JsonBlock.BLOCK, data, false);
+            service.doPost(JsonBlock.BLOCK, "IB1", data, request);
+            assertSame(value, block.getValue(), "sent back unchanged");
+            if (data.path(JSON.VALUE).isObject()) {
+                block.setValue("other");
+                service.doPost(JsonBlock.BLOCK, "IB1", data, request);
+                assertSame(value, block.getValue(), "set by the client");
+            }
+        }
+        // an item that does not exist, and an object that is not a message for one of these types
+        ObjectNode missing = mapper.createObjectNode().put(JSON.NAME, "IB1");
+        missing.putObject(JSON.VALUE).put(JSON.TYPE, JsonRoster.ROSTER_ENTRY).putObject(JSON.DATA).put(JSON.NAME, "none");
+        JsonException ex = assertThrows(JsonException.class, () -> service.doPost(JsonBlock.BLOCK, "IB1", missing, request));
+        assertEquals(404, ex.getCode());
+        ObjectNode invalid = mapper.createObjectNode().put(JSON.NAME, "IB1");
+        invalid.putObject(JSON.VALUE).put("notAMessage", true);
+        ex = assertThrows(JsonException.class, () -> service.doPost(JsonBlock.BLOCK, "IB1", invalid, request));
+        assertEquals(400, ex.getCode());
+        assertEquals("text", block.getValue(), "value is not changed by an invalid message");
+    }
+
+    /**
+     * An object or array that is not a complete idTag, reporter or roster
+     * entry message is an error, and does not change the value.
+     */
+    @Test
+    public void testDoPostMalformedValue() throws IOException {
+        Block block = InstanceManager.getDefault(BlockManager.class).provideBlock("IB1");
+        block.setValue("text");
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.POST, 42);
+        for (String value : new String[]{"{}", "[]", "[1]",
+                "{\"type\":\"turnout\",\"data\":{\"name\":\"IT1\"}}",
+                "{\"type\":\"reporter\"}",
+                "{\"type\":\"reporter\",\"data\":{}}",
+                "{\"type\":\"idTag\",\"data\":{\"name\":null}}",
+                "{\"type\":\"rosterEntry\",\"data\":{\"name\":3}}"}) {
+            ObjectNode message = mapper.createObjectNode().put(JSON.NAME, "IB1");
+            message.set(JSON.VALUE, mapper.readTree(value));
+            JsonException ex = assertThrows(JsonException.class,
+                    () -> service.doPost(JsonBlock.BLOCK, "IB1", message, request), value);
+            assertEquals(400, ex.getCode(), value);
+            assertEquals("text", block.getValue(), value);
+        }
+    }
+
+    /**
+     * A message with an invalid value does not create or change a block.
+     */
+    @Test
+    public void testInvalidValueChangesNothing() {
+        BlockManager manager = InstanceManager.getDefault(BlockManager.class);
+        Block block = manager.provideBlock("IB1");
+        ObjectNode message = mapper.createObjectNode().put(JSON.USERNAME, "new name").put(JSON.COMMENT, "new comment");
+        message.putObject(JSON.VALUE).put(JSON.TYPE, JsonIdTag.IDTAG).putObject(JSON.DATA).put(JSON.NAME, "ID99");
+        JsonException ex = assertThrows(JsonException.class, () -> service.doPost(JsonBlock.BLOCK, "IB1",
+                message, new JsonRequest(locale, JSON.V5, JSON.POST, 42)));
+        assertEquals(404, ex.getCode());
+        assertNull(block.getUserName(), "user name is not changed");
+        assertNull(block.getComment(), "comment is not changed");
+        ex = assertThrows(JsonException.class, () -> service.doPut(JsonBlock.BLOCK, "IB2",
+                message, new JsonRequest(locale, JSON.V5, JSON.PUT, 42)));
+        assertEquals(404, ex.getCode());
+        assertNull(manager.getBySystemName("IB2"), "block is not created");
+    }
+
+    /**
+     * Only the speed of the block itself sets the speed, not a NamedBean
+     * property with the same name.
+     */
+    @Test
+    public void testDoPostNestedSpeed() throws JsonException {
+        Block block = InstanceManager.getDefault(BlockManager.class).provideBlock("IB1");
+        String speed = block.getBlockSpeed();
+        ObjectNode message = mapper.createObjectNode().put(JSON.NAME, "IB1");
+        message.putArray(JSON.PROPERTIES).addObject().put(JSON.SPEED, "50");
+        service.doPost(JsonBlock.BLOCK, "IB1", message, new JsonRequest(locale, JSON.V5, JSON.POST, 42));
+        assertEquals(speed, block.getBlockSpeed());
+    }
 }
