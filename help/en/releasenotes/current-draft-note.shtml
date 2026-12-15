@@ -510,7 +510,7 @@
     <h3>OperationsPro</h3>
         <a id="Operations" name="Operations"></a>
         <ul>
-            <li></li>
+            <li>Minor improvement to the tool "Modify Locations Quick Service". You can now select a single track.</li>
         </ul>
 
    <h3>Panel Editor</h3>
@@ -647,6 +647,23 @@
                 when JMRI's web support is updated.</li>
             <li>Layout Editor turnouts and end bumpers are now drawn in the 
                 web client in the same proportions as on the Layout Editor panel.</li>
+            <li>JSON server: in the JSON schemas for sensors, turnouts,
+                memories, blocks and the other named items, messages from a
+                client can now include the properties that only the server
+                sets. The server ignores them, and the schemas mark them as
+                read only. The user name can now be null, which has no effect.
+                The schemas for messages from the server now say what a memory
+                or block value contains when it is an ID tag, reporter or
+                roster entry.</li>
+            <li>JSON server: a client can now set the value of a memory or a
+                block to an ID tag, reporter or roster entry. Before, the value
+                was lost when a client sent back what it got from the server.
+                A value that is any other object, or an array, is now an
+                error. Before, the server changed it to empty text.
+                A reporter also keeps its ID tag when a client sends back the
+                report.
+                A client can also send back the train of an OBlock when the
+                train does not change. Before, the server could reject it.</li>
         </ul>
 
     <h3>Where Used</h3>
@@ -676,6 +693,9 @@
     <h3>Miscellaneous</h3>
         <a id="Misc" name="Misc"></a>
         <ul>
-            <li></li>
+            <li>Fixed a problem that sometimes made the Windows installer close without a message at
+                the end of the installation.</li>
+            <li>On Windows, the messages about a missing or old Java version are clearer, and they
+                show where to get help to install Java.</li>
         </ul>
 

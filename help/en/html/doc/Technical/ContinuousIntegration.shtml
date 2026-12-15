@@ -241,9 +241,10 @@
           <li>AZURE_CERTIFICATE_PROFILE (variable) - the name given to the certificate profile when it
             was created, for example <code>jmri-public-trust</code></li>
         </ul>
-      <p>In JMRI/JMRI the workflow fails if any of the macOS ones are missing. If any of the Azure
-      ones are missing, it shows a warning and the Windows installer isn't signed. The finished
-      installers are attached to the workflow run as artifacts.</p>
+      <p>In JMRI/JMRI the workflow fails if any of these are missing. In a fork, missing macOS ones
+      give an ad-hoc signed disk image, and missing Azure ones show a warning and leave the
+      Windows files unsigned. Builds of a PR are never signed or notarized, since they're only for
+      testing. The finished installers are attached to the workflow run as artifacts.</p>
 
       <h2 id="independent">Independent Checks with Jenkins</h2>
       <p>JMRI uses the <a href="https://www.jenkins.io/">Jenkins</a> continuous integration engine for

@@ -3,15 +3,18 @@
     "$id": "https://jmri.org/json/schema/v5/signalhead/signalHead-client.json",
     "title": "jmri-json-signalHead-client-message",
     "type": "object",
-    "description": "Schema data object in message from client to JMRI for type \"signalHead\"",
+    "description": "Schema data object in message from client to JMRI for type \"signalHead\". Properties that are marked readOnly are sent by the server and are ignored if a client sends them. Validation does not reject them.",
     "properties": {
         "name": {
             "type": "string",
             "description": "System name of the signalHead"
         },
         "userName": {
-            "type": "string",
-            "description": "If present, set the user name of the signalHead"
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "If present, set the user name of the signalHead; null has no effect"
         },
         "comment": {
             "type": [
@@ -19,6 +22,11 @@
                 "null"
             ],
             "description": "If present, set the comment for the signalHead; null clears it"
+        },
+        "properties": {
+            "description": "NamedBean properties of the signalHead",
+            "$ref": "../schema/namedBean-common.json#/$defs/namedBeanProperties",
+            "readOnly": true
         },
         "state": {
             "type": "integer",
@@ -31,6 +39,16 @@
         "held": {
             "type": "boolean",
             "description": "If present, set whether the signalHead is held"
+        },
+        "appearance": {
+            "type": "integer",
+            "description": "The current appearance",
+            "readOnly": true
+        },
+        "appearanceName": {
+            "type": "string",
+            "description": "The name of the current appearance",
+            "readOnly": true
         }
     },
     "additionalProperties": false,
