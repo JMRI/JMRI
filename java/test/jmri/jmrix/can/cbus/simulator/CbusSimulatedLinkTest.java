@@ -82,7 +82,8 @@ public class CbusSimulatedLinkTest {
         link.towardsLayout(m, second::incrementAndGet);
         clock.runDue();
         assertEquals(0, first.get() + second.get(), "not before it has come through");
-        clock.advanceTo(clock.now() + 10 * MS);
+        // the frame was sent at the real time, which has moved on since this clock was made
+        clock.advanceTo(System.nanoTime() + 10 * MS);
         JUnitUtil.waitFor(() -> first.get() == 1 && second.get() == 1, "both modules handle it");
         assertEquals(1, link.getLink().getMedium().getCarried(), "on the bus once");
     }
