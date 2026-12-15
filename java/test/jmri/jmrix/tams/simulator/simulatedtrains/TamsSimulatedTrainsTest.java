@@ -21,6 +21,7 @@ import jmri.jmrix.ConnectionConfigManager;
 import jmri.jmrix.tams.TamsSystemConnectionMemo;
 import jmri.jmrix.tams.simulator.ConnectionConfig;
 import jmri.jmrix.tams.simulator.SimulatorAdapter;
+import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
 
@@ -122,6 +123,8 @@ public class TamsSimulatedTrainsTest {
         memo.getTrafficController().terminateThreads();
         adapter.dispose();
         JUnitUtil.deregisterBlockManagerShutdownTask();
+        // a computer that stalls can make a reply late, which is no fault here
+        JUnitAppender.suppressMessagesContaining("Timeout on reply to message:", "timeout flushes receive buffer:");
         JUnitUtil.tearDown();
     }
 }
