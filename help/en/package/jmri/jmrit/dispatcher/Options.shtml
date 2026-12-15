@@ -146,10 +146,11 @@
           <p><span class="since">since 5.19.3</span>Check <strong>Keep Off Track Ahead of Moving Trains</strong> on a layout where trains
           driven by hand share track with Dispatcher's. A Section is then not allocated while a
           moving train that Dispatcher isn't running is about to enter one of its Blocks. A train is
-          known from its train record: it must be placed, with its front known, and its locos'
+          known from its train record: it must be placed, and its locos'
           last speed, from any throttle JMRI sees, must be above 0. The Block it is about to enter is
-          each Block joined to its front Block by a Path that is set, other than the one it came
-          from. With Auto Allocate the request waits and is tried again when the train stops or
+          each Block joined by a Path that is set to the Block at the end of the train that leads,
+          whichever way it is driven. Where train tracking doesn't know which end leads, as for a
+          train just placed, the Blocks beyond both ends are kept off. With Auto Allocate the request waits and is tried again when the train stops or
           moves on. Unchecked, the default, Dispatcher doesn't look at other trains' movements.</p>
         </li>
 
