@@ -100,7 +100,8 @@
           trains each holding half of a single line. A train is given track from one place it can
           stop to the next, all at once or not at all: a Section it can stop in (by its stopping
           sensor, its speed profile, or because it is long enough to hold the train), a Section
-          marked safe in its Transit, or the end of its Transit. And it is given that track only if,
+          marked safe in its Transit if the train is allocated to safe Sections, or the end of its
+          Transit. And it is given that track only if,
           with it given, every Active Train can still run its Transit, round again or to its end.
           A train waiting for track gains one step of priority for each minute it waits, so that
           trains of higher priority go first but no train waits for ever.</p>
