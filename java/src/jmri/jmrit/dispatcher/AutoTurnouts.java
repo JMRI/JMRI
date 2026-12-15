@@ -375,6 +375,9 @@ public class AutoTurnouts {
         if (!checkTurnoutsCanBeSet(layoutTurnout, setting, s, b, at)) {
             return false;
         }
+        if (!lockAllows(to, setting, at)) {
+            return false;
+        }
         log.debug("{}: turnout {} commanded to {}", at.getTrainName(), to.getDisplayName(USERSYS),
                 (setting == Turnout.CLOSED ? closedText : thrownText));
         if (useTurnoutConnectionDelay) {
@@ -465,7 +468,7 @@ public class AutoTurnouts {
             if (to == null || to.getKnownState() == needed) {
                 continue;
             }
-            if (set && checkTurnoutsCanBeSet(tes.getObject(), needed, s, curBlock, at)) {
+            if (set && checkTurnoutsCanBeSet(tes.getObject(), needed, s, curBlock, at) && lockAllows(to, needed, at)) {
                 log.debug("{}: turnout {} in starting Block commanded to {}", at.getTrainName(), to.getDisplayName(USERSYS),
                         (needed == Turnout.CLOSED ? closedText : thrownText));
                 if (useTurnoutConnectionDelay) {
@@ -486,6 +489,32 @@ public class AutoTurnouts {
             ok = false;
         }
         return ok;
+    }
+
+    // the turnouts of allocated Sections, locked for their trains
+    private final TurnoutHolds holds = new TurnoutHolds();
+
+    TurnoutHolds getHolds() {
+        return holds;
+    }
+
+    /**
+     * Check that no lock stops a turnout being set for a train, and ready it to
+     * be set. If something else has it locked the other way, the command would
+     * be refused and the train sent over a turnout set against it; so the
+     * Section is not allocated, and is tried again when the lock changes.
+     */
+    private boolean lockAllows(Turnout to, int setting, ActiveTrain at) {
+        if (holds.canSet(to, setting, at)) {
+            holds.aboutToSet(to, setting, at);
+            return true;
+        }
+        at.setWaitingFor(Bundle.getMessage("WaitingForTurnout", to.getDisplayName()));
+        if (retryWhenChanged(to, at)) {
+            log.info("{}: waits for turnout {}, locked the other way by {}", at.getTrainName(), to.getDisplayName(),
+                    to.getLockHolders());
+        }
+        return false;
     }
 
     // turnouts trains are waiting for, and the trains waiting for each
@@ -509,6 +538,7 @@ public class AutoTurnouts {
                 trains = new java.util.HashSet<>();
                 awaitedTurnouts.put(to, trains);
                 to.addPropertyChangeListener("KnownState", awaitedTurnoutListener);
+                to.addPropertyChangeListener(Turnout.PROPERTY_LOCK_HOLDERS, awaitedTurnoutListener);
             }
             return trains.add(at);
         }
@@ -542,6 +572,7 @@ public class AutoTurnouts {
         synchronized (awaitedTurnouts) {
             trains = awaitedTurnouts.remove(to);
             to.removePropertyChangeListener("KnownState", awaitedTurnoutListener);
+            to.removePropertyChangeListener(Turnout.PROPERTY_LOCK_HOLDERS, awaitedTurnoutListener);
         }
         if (trains == null) {
             return;
