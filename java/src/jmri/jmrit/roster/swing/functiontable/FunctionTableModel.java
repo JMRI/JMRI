@@ -3,10 +3,13 @@ package jmri.jmrit.roster.swing.functiontable;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.StringJoiner;
 
 import javax.swing.table.AbstractTableModel;
 
+import jmri.jmrit.roster.FunctionRole;
 import jmri.jmrit.roster.Roster;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.jmrit.roster.RosterFunctionEntry;
@@ -48,10 +51,11 @@ public class FunctionTableModel extends AbstractTableModel implements PropertyCh
     public static final int COL_ON = 3; // icon on
     public static final int COL_VI = 4; // Visibility
     public static final int COL_SH = 5; // isShuntingFunction
-    public static final int COL_LA = 6; // label
-    public static final int NBCOL = 8;
-    public static final int NBVISCOL = 7;   
-    public static final int COL_DO = 7; // Display Order, not diplayed, but used to manage the drag'n drop order of the rows
+    public static final int COL_RO = 6; // roles, other than shunting
+    public static final int COL_LA = 7; // label
+    public static final int NBCOL = 9;
+    public static final int NBVISCOL = 8;   
+    public static final int COL_DO = 8; // Display Order, not diplayed, but used to manage the drag'n drop order of the rows
 
     private static final String[] columnNames = new String[NBCOL];
     private static final Class<?>[] columnClass = new Class<?>[NBCOL];
@@ -75,6 +79,7 @@ public class FunctionTableModel extends AbstractTableModel implements PropertyCh
         columnNames[COL_OF]=Bundle.getMessage("FunctionButtonImageOff");
         columnNames[COL_ON]=Bundle.getMessage("FunctionButtonImageOn");
         columnNames[COL_SH]=Bundle.getMessage("FunctionButtonShunterFn");
+        columnNames[COL_RO]=Bundle.getMessage("FunctionButtonRoles");
         columnNames[COL_LA]=Bundle.getMessage("FunctionButtonLabel");
 
         columnClass[COL_FN]=Integer.class;
@@ -84,6 +89,7 @@ public class FunctionTableModel extends AbstractTableModel implements PropertyCh
         columnClass[COL_OF]=String.class; 
         columnClass[COL_ON]=String.class; 
         columnClass[COL_SH]=Boolean.class;
+        columnClass[COL_RO]=String.class;
         columnClass[COL_LA]=String.class;                
     
         rosterEntry = new RosterEntry(re, re.getId()+"FunctionTableModelWIP");
@@ -331,6 +337,8 @@ public class FunctionTableModel extends AbstractTableModel implements PropertyCh
                 return rosterEntry.getFunctionSelectedImage(fn) != null ? rosterEntry.getFunctionSelectedImage(fn) : "";
             case COL_SH:
                 return ("F" + fn).equals(rosterEntry.getShuntingFunction());
+            case COL_RO:
+                return getRolesText(fn);
             case COL_LA:
                 return rosterEntry.getFunctionLabel(fn);                
             default:
@@ -344,7 +352,9 @@ public class FunctionTableModel extends AbstractTableModel implements PropertyCh
     {
          // FN Number is not editable, display order managed by drag'n drop, 
          // images cells are not editable because they are handled by EditableResizableImagePanel
-        if (columnIndex == COL_FN || columnIndex == COL_DO || columnIndex == COL_ON || columnIndex == COL_OF) {
+        // roles are chosen from a menu (FunctionTableMouseListener)
+        if (columnIndex == COL_FN || columnIndex == COL_DO || columnIndex == COL_ON || columnIndex == COL_OF
+                || columnIndex == COL_RO) {
             return false;
         }
         return true;
@@ -381,6 +391,9 @@ public class FunctionTableModel extends AbstractTableModel implements PropertyCh
                     }
                 }
                 fireTableDataChanged(); // force refresh all lines                                
+                break;
+            case COL_RO:
+                // chosen from a menu: see setRole
                 break;
             case COL_LA:
                 rosterEntry.setFunctionLabel(fn, (String) value);
@@ -470,6 +483,42 @@ public class FunctionTableModel extends AbstractTableModel implements PropertyCh
         }
         log.warn("setLockable(): no row index for fn {}", fn);
         fireTableDataChanged();        
+    }
+
+    /**
+     * Get the roles of a function, as shown in the roles column: all but
+     * shunting, which has a column of its own.
+     *
+     * @param fn the function number
+     * @return the roles' names, separated by commas; empty if none
+     */
+    public String getRolesText(int fn) {
+        StringJoiner names = new StringJoiner(", ");
+        for (FunctionRole role : rosterEntry.getFunctionRoles(fn)) {
+            if (role != FunctionRole.SHUNTING) {
+                names.add(role.toString());
+            }
+        }
+        return names.toString();
+    }
+
+    /**
+     * Give a function a role, or take it away.
+     *
+     * @param fn   the function number
+     * @param role the role
+     * @param has  true to give the function the role, false to take it away
+     */
+    public void setRole(int fn, FunctionRole role, boolean has) {
+        EnumSet<FunctionRole> roles = EnumSet.noneOf(FunctionRole.class);
+        roles.addAll(rosterEntry.getFunctionRoles(fn));
+        if (has) {
+            roles.add(role);
+        } else {
+            roles.remove(role);
+        }
+        rosterEntry.setFunctionRoles(fn, roles);
+        fireTableDataChanged(); // the shunting role moves between rows
     }
 
     /** 
