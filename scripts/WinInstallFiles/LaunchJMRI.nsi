@@ -388,7 +388,7 @@ Section "Main"
         ${VersionCompare} "$R1" "${JRE_VER}" $0
         StrCpy $UseDefJava "1"
         IntCmp $0 2 JRESearchC 0 JRESearchC
-        DetailPrint "Useing default java"
+        DetailPrint "Using default java"
         goto DisableAltLauncher
   JRESearchC:
         ; -- loop over javasoft keys looking for our version or greater
@@ -444,7 +444,7 @@ Section "Main"
 
   JreNotFound:
     DetailPrint "Java not found!"
-    MessageBox MB_OK|MB_ICONSTOP "Java not found  in jre, default or registry$\n$\rTry installing or using mklink jre {path to java version ${JRE_VER}"
+    MessageBox MB_OK|MB_ICONSTOP "JMRI needs Java ${JRE_VER} or later, but it was not found on this computer.$\n$\nFor help to install Java, see https://jmri.org/java"
     Goto Exit
 
   JreFound:
