@@ -182,8 +182,21 @@
       <h2 id="installers">Installer Builds</h2>
 
       <p>The "Build Installers" GitHub Actions workflow (.github/workflows/installers.yml) builds
-      the Linux, Windows and macOS installers for a branch. It doesn't run on PRs by itself; it's
-      started by hand from the Actions tab or with a PR comment (below), and can be given a branch, tag or commit to build.</p>
+      the Linux, Windows and macOS installers. It builds these:</p>
+        <ul>
+          <li><strong>master</strong> - Each merge to master starts a build. The installers go to
+            <a href="https://www.jmri.org/packages-github/master/">packages-github/master</a> on
+            jmri.org. These are sometimes referred to as "development builds". If several PRs merge
+            during a build, only the newest merge is built next. A nightly job builds master if the
+            newest commit has no build yet.</li>
+          <li><strong>A PR</strong> - A PR comment starts the build (see below). It doesn't run on
+            PRs by itself.</li>
+          <li><strong>A release</strong> - A maintainer starts the build by hand from the
+            <a href="https://github.com/JMRI/JMRI/actions/workflows/installers.yml">Actions tab</a>
+            with the name of the release branch. The build uploads the installers to jmri.org and
+            makes a draft GitHub release. The steps are in <a href=
+            "https://github.com/JMRI/JMRI/blob/master/scripts/HOWTO-distribution.md">HOWTO-distribution.md</a>.</li>
+        </ul>
 
       <p>To build the installers for a PR, add a comment to the PR that contains only
       <code>/build-installers</code>. The "PR Commands" workflow (.github/workflows/pr-commands.yml)
@@ -249,8 +262,8 @@
       <h2 id="independent">Independent Checks with Jenkins</h2>
       <p>JMRI uses the <a href="https://www.jenkins.io/">Jenkins</a> continuous integration engine for
       integration and test builds. This includes keeping our <a href="WebSite.shtml">website</a>
-      up to date as changes are committed, building installer packages from development builds, and
-      building final releases.</p>
+      up to date as changes are committed. Jenkins can also build the installers, but that is now
+      only a fallback for the <a href="#installers">GitHub Actions builds</a>.</p>
 
       <p><strong>
         Our Jenkins server is being rebuilt.  The Jenkins links
@@ -270,7 +283,6 @@
           showing status of the builds done after every series of commits. Successful builds are
           followed by building installers via the <a href=
           "https://builds.jmri.org/jenkins/job/development/job/packages">Packages</a> job.
-          These are sometimes referred to as "development builds".
         </li>
 
         <li id="jacoco">
