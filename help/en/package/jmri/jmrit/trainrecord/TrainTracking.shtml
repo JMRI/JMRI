@@ -207,6 +207,21 @@
       window says that what it lists was measured from simulated trains. Train tracking's
       advice (below) uses the measurements.</p>
 
+      <h2 id="setupchecks">Set-up Checks</h2>
+
+      <p><strong>Tools &gt; Train Tracking &gt; Set-up Checks</strong> lists set-up problems
+      that make following trains less sure: one row for each, naming the train, Block or
+      sensor it is about and saying what is wrong. The checks run when the window opens and
+      again on <strong>Check Again</strong>; they only read, and nothing is changed.</p>
+
+      <p><span class="since">since 5.19.3</span>Some findings are advice only. To stop
+      seeing one, select it and press <strong>Hide</strong>. It stays hidden in later
+      sessions, until what it says changes: a stop point moved further from a detector, for
+      example, is shown again. The line above the list says how many are hidden. Check
+      <strong>Show Hidden (n)</strong> to list them, greyed; select one and press <strong>Show
+      Again</strong> to show it as before. Hidden findings are kept in
+      <code>traintracking/hidden-set-up-checks.txt</code> in the profile's user files.</p>
+
       <h2 id="advice">Advice</h2>
 
       <p><span class="since">since 5.19.2</span><strong>Tools &gt; Train Tracking &gt;
