@@ -6,7 +6,7 @@
 #   REPO=JMRI/JMRI PR=16045 COMMENTER=someone COMMENT_ID=0 COMMENT_BODY=/rerun-failed \
 #     DRY_RUN=1 FAKE_ROLE=triage bash .github/scripts/pr-commands.sh
 
-# /rerun-failed reruns only these test workflows
+# /rerun-failed reruns only these workflows (the tests and the static analysis)
 RERUN_WORKFLOWS='[".github/workflows/headless-test.yml",
   ".github/workflows/windows-test.yml",
   ".github/workflows/windows-java25-test.yml",
