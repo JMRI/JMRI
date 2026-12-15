@@ -3,20 +3,27 @@ package jmri.jmrit.trainrecord;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
 
 import jmri.BasicRosterEntry;
 import jmri.Block;
+import jmri.BlockManager;
 import jmri.Disposable;
 import jmri.InstanceManager;
 import jmri.InstanceManagerAutoDefault;
+import jmri.InstanceManagerAutoInitialize;
 import jmri.LocoAddress;
 import jmri.TrainRecord;
 import jmri.TrainRecord.Reason;
@@ -24,7 +31,13 @@ import jmri.TrainRecord.TrailEntry;
 import jmri.TrainRecordManager;
 import jmri.beans.PropertyChangeSupport;
 import jmri.jmrit.roster.RosterEntry;
+import jmri.Sensor;
 import jmri.jmrit.roster.RosterSpeedProfile;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
  * What train tracking measures as trains run, for each Block and each way
@@ -39,6 +52,13 @@ import jmri.jmrit.roster.RosterSpeedProfile;
  * give its average speed. Where the train's lead loco has a speed profile
  * and its speed command didn't change during the crossing, the speed the
  * profile gives for that command is kept too, so the two can be compared.
+ * <p>
+ * A train's entry into a Block is only measured from when its time is the
+ * time the train got there. Where train tracking worked out only later that
+ * a train had entered a Block, it took the time it worked that out (see
+ * {@link jmri.TrainRecord.Reason.Rule#ENTERED_UNEXPLAINED} and
+ * {@link jmri.TrainRecord.Reason.Rule#ENTERED_UNEXPLAINED_BEYOND}): no crossing or boundary is
+ * measured from that entry.
  * <p>
  * Only detectors are measured from (see {@link TrainTrackingDetectors}): a
  * crossing needs one on the Block crossed and on the Block left for, and a
@@ -69,12 +89,25 @@ import jmri.jmrit.roster.RosterSpeedProfile;
  * {@link Arrivals}), this says how far that train's speed model can be
  * trusted.
  * <p>
+ * The fitted offsets are differences between two detectors. Joined up,
+ * they give each detector's delay relative to the others, and given one
+ * detector's own delay (an anchor, see {@link #setDetectorDelay}), every
+ * other's outright (see {@link #getDetectorDelays()}).
+ * <p>
+ * What is measured is kept between sessions, per profile (see
+ * {@link TrainTrackingMeasurementsStore}). A figure is kept against the
+ * system names of its Blocks and of their sensors. It comes back when its
+ * Blocks are loaded with the same sensors, and is dropped where a Block's
+ * sensor is now another one (a new detector, or one on another connection),
+ * since the figure was that detector's.
+ * <p>
  * It only measures: nothing uses the measurements yet.
  *
  * @author Keith Bruce Copyright (C) 2026
  * @since 5.19.2
  */
-public class TrainTrackingMeasurements extends PropertyChangeSupport implements InstanceManagerAutoDefault, Disposable {
+public class TrainTrackingMeasurements extends PropertyChangeSupport
+        implements InstanceManagerAutoDefault, InstanceManagerAutoInitialize, Disposable {
 
     /** Property name for a new measurement; the new value is the {@link Measurement}. */
     public static final String PROPERTY_MEASUREMENT = "measurement"; // NOI18N
@@ -86,6 +119,12 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
     private final Map<TrainRecord, Arrivals> arrivals = new LinkedHashMap<>();
     /** The Block each train was last not seen in, until it is seen again or does something else. */
     private final Map<TrainRecord, Block> notSeenIn = new HashMap<>();
+    /** Trail entries whose time was guessed: not measured from. Trail entries are only equal to themselves. */
+    private final Set<TrailEntry> guessed = Collections.newSetFromMap(new WeakHashMap<>());
+    /** Detectors whose own delay in reporting a train arriving is known some other way, in seconds. */
+    private final Map<Block, Double> anchors = new LinkedHashMap<>();
+    /** Figures from an earlier session whose Blocks haven't been loaded yet, as stored. */
+    private final List<ObjectNode> pending = new ArrayList<>();
     private final PropertyChangeListener managerListener = this::managerChanged;
     private final PropertyChangeListener recordListener = this::recordChanged;
 
@@ -106,6 +145,17 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
         manager.addPropertyChangeListener(TrainRecordManager.PROPERTY_RECORDS, managerListener);
         for (TrainRecord r : manager.getRecords()) {
             listenTo(r);
+        }
+    }
+
+    /**
+     * Made as the default: kept between sessions from now on, where the
+     * profile's store has started (see {@link TrainTrackingMeasurementsStore}).
+     */
+    @Override
+    public void initialize() {
+        for (TrainTrackingMeasurementsStore store : InstanceManager.getList(TrainTrackingMeasurementsStore.class)) {
+            store.measurementsMade();
         }
     }
 
@@ -177,6 +227,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
     }
 
     private void droppedOut(@CheckForNull Block b) {
+        bindPending();
         if (b != null && TrainTrackingDetectors.isDetector(b)) {
             dropOuts.merge(b, 1, Integer::sum);
             firePropertyChange(PROPERTY_MEASUREMENT, null, null);
@@ -188,6 +239,12 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
      * came from at that Block's other boundary, it has crossed that Block.
      */
     private void entered(TrainRecord r, TrailEntry now) {
+        // the record sets the Block's reason before it tells of the trail entry
+        Reason why = r.getReason(now.getBlock());
+        if (why != null && isGuessedTime(why.getRule())) {
+            guessed.add(now);
+            return;
+        }
         Block crossed = now.getFrom();
         if (crossed == null || now.getEnd() == null) {
             return;
@@ -205,7 +262,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
             }
         }
         Block from = before == null ? null : before.getFrom();
-        if (before == null || from == null || from == now.getBlock()) {
+        if (before == null || from == null || from == now.getBlock() || guessed.contains(before)) {
             return;
         }
         measure(r, crossed, from, now.getBlock(), before.getTimeNanos(), now.getTimeNanos());
@@ -230,6 +287,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
         if (!TrainTrackingDetectors.isDetector(crossed) || !TrainTrackingDetectors.isDetector(to)) {
             return null; // one of the two moments wasn't a detector's
         }
+        bindPending();
         double seconds = (toNanos - fromNanos) / 1e9;
         double length = crossed.getRouteLengthMm(from, to);
         if (seconds <= 0 || length <= 0) {
@@ -257,7 +315,8 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
      *                  {@link System#nanoTime()} scale
      * @return the boundary's measurement, or null if nothing could be
      *         measured: the leading end wasn't seen to cross out of the
-     *         Block, one of the two Blocks has no detector, the train's
+     *         Block, or was only taken later to have crossed, one of the
+     *         two Blocks has no detector, the train's
      *         detected length isn't known, or its speed can't be had from
      *         a steady command and its profile
      */
@@ -272,7 +331,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
                 break;
             }
         }
-        if (crossing == null) {
+        if (crossing == null || guessed.contains(crossing)) {
             return null;
         }
         Block ahead = crossing.getBlock();
@@ -288,6 +347,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
         if (speed == null) {
             return null;
         }
+        bindPending();
         Boundary m = boundaries.computeIfAbsent(new Key(null, behind, ahead), k -> new Boundary(k.from, k.to));
         m.add(passNanos / 1e9 - detected / speed);
         firePropertyChange(PROPERTY_MEASUREMENT, null, m);
@@ -372,6 +432,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
      */
     @Nonnull
     public List<Measurement> getMeasurements() {
+        bindPending();
         return new ArrayList<>(measurements.values());
     }
 
@@ -381,6 +442,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
      */
     @Nonnull
     public List<Measurement> getMeasurements(@Nonnull Block block) {
+        bindPending();
         List<Measurement> list = new ArrayList<>();
         for (Measurement m : measurements.values()) {
             if (m.getBlock() == block) {
@@ -397,6 +459,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
      */
     @Nonnull
     public List<Boundary> getBoundaries() {
+        bindPending();
         return new ArrayList<>(boundaries.values());
     }
 
@@ -425,6 +488,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
      * @return how many times its detector has dropped out under a train
      */
     public int getDropOuts(@Nonnull Block block) {
+        bindPending();
         return dropOuts.getOrDefault(block, 0);
     }
 
@@ -434,7 +498,66 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
      */
     @Nonnull
     public List<Block> getDropOutBlocks() {
+        bindPending();
         return new ArrayList<>(dropOuts.keySet());
+    }
+
+    /**
+     * Give a detector's own delay in reporting a train arriving, found some
+     * other way than by crossings: entered by the user, or timed against a
+     * source with its own timing. It anchors the delays of every detector
+     * joined to it by ways through measured (see {@link DetectorDelays}).
+     *
+     * @param block   the Block whose detector it is
+     * @param seconds the delay, 0 or more
+     * @throws IllegalArgumentException if the delay is negative or not a
+     *                                  number
+     * @since 5.19.3
+     */
+    public void setDetectorDelay(@Nonnull Block block, double seconds) {
+        Objects.requireNonNull(block, "block");
+        if (!(seconds >= 0) || Double.isInfinite(seconds)) {
+            throw new IllegalArgumentException("a detector's delay must be 0 or more seconds: " + seconds);
+        }
+        bindPending();
+        anchors.put(block, seconds);
+        firePropertyChange(PROPERTY_MEASUREMENT, null, null);
+    }
+
+    /**
+     * Forget a detector's own delay given with {@link #setDetectorDelay}.
+     *
+     * @param block the Block whose detector it is
+     * @since 5.19.3
+     */
+    public void clearDetectorDelay(@Nonnull Block block) {
+        bindPending();
+        if (anchors.remove(block) != null) {
+            firePropertyChange(PROPERTY_MEASUREMENT, null, null);
+        }
+    }
+
+    /**
+     * @return the detectors whose own delay has been given, and the delay in
+     *         seconds; a copy
+     * @since 5.19.3
+     */
+    @Nonnull
+    public Map<Block, Double> getGivenDetectorDelays() {
+        bindPending();
+        return new LinkedHashMap<>(anchors);
+    }
+
+    /**
+     * Each detector's delay in reporting a train arriving, from the fitted
+     * offsets and any delays given.
+     *
+     * @return the delays, as measured now
+     * @since 5.19.3
+     */
+    @Nonnull
+    public DetectorDelays getDetectorDelays() {
+        return new DetectorDelays(getMeasurements(), anchors);
     }
 
     /** {@inheritDoc} */
@@ -450,6 +573,228 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
         boundaries.clear();
         arrivals.clear();
         notSeenIn.clear();
+        guessed.clear();
+        anchors.clear();
+        pending.clear();
+    }
+
+    // Kept between sessions: see TrainTrackingMeasurementsStore
+
+    /** The version of the stored form written. */
+    static final int STORED_VERSION = 1;
+
+    private static final String KIND = "kind"; // NOI18N
+    private static final String CROSSING = "crossing"; // NOI18N
+    private static final String BOUNDARY = "boundary"; // NOI18N
+    private static final String DROP_OUTS = "dropOuts"; // NOI18N
+    private static final String GIVEN_DELAY = "givenDelay"; // NOI18N
+    private static final String BLOCK = "block"; // NOI18N
+    private static final String FROM = "from"; // NOI18N
+    private static final String TO = "to"; // NOI18N
+    private static final String SENSORS = "sensors"; // NOI18N
+
+    /**
+     * Everything measured, and every figure from an earlier session whose
+     * Blocks haven't been loaded in this one, in the stored form.
+     *
+     * @return the figures
+     */
+    @Nonnull
+    ObjectNode toStored() {
+        bindPending();
+        JsonNodeFactory f = JsonNodeFactory.instance;
+        ObjectNode root = f.objectNode();
+        root.put("version", STORED_VERSION); // NOI18N
+        ArrayNode list = root.putArray("figures"); // NOI18N
+        for (Measurement m : measurements.values()) {
+            ObjectNode n = named(list, CROSSING, m.block, m.from, m.to, m.block, m.to);
+            if (n != null) {
+                m.store(n);
+            }
+        }
+        for (Boundary b : boundaries.values()) {
+            ObjectNode n = named(list, BOUNDARY, null, b.behind, b.ahead, b.behind, b.ahead);
+            if (n != null) {
+                b.store(n);
+            }
+        }
+        for (Map.Entry<Block, Integer> e : dropOuts.entrySet()) {
+            ObjectNode n = named(list, DROP_OUTS, e.getKey(), null, null, e.getKey());
+            if (n != null) {
+                n.put("count", e.getValue()); // NOI18N
+            }
+        }
+        for (Map.Entry<Block, Double> e : anchors.entrySet()) {
+            ObjectNode n = named(list, GIVEN_DELAY, e.getKey(), null, null, e.getKey());
+            if (n != null) {
+                n.put("seconds", e.getValue()); // NOI18N
+            }
+        }
+        for (ObjectNode n : pending) {
+            list.add(n.deepCopy());
+        }
+        return root;
+    }
+
+    /**
+     * A stored figure's names: its Blocks', and the sensors of the Blocks
+     * whose detectors it measures.
+     *
+     * @return the figure, added to the list, or null if one of those Blocks
+     *         has no sensor now
+     */
+    @CheckForNull
+    private static ObjectNode named(ArrayNode list, String kind, @CheckForNull Block block, @CheckForNull Block from,
+            @CheckForNull Block to, Block... detectors) {
+        ObjectNode n = JsonNodeFactory.instance.objectNode();
+        n.put(KIND, kind);
+        if (block != null) {
+            n.put(BLOCK, block.getSystemName());
+        }
+        if (from != null) {
+            n.put(FROM, from.getSystemName());
+        }
+        if (to != null) {
+            n.put(TO, to.getSystemName());
+        }
+        ObjectNode sensors = n.putObject(SENSORS);
+        for (Block d : detectors) {
+            Sensor s = d.getSensor();
+            if (s == null) {
+                return null;
+            }
+            sensors.put(d.getSystemName(), s.getSystemName());
+        }
+        list.add(n);
+        return n;
+    }
+
+    /**
+     * Take back what was measured in an earlier session. Figures whose Blocks
+     * are loaded with the same sensors join this session's; those whose
+     * Blocks aren't loaded yet join them when they are; those whose Block now
+     * has another sensor are dropped.
+     *
+     * @param root the figures, as {@link #toStored()} gave them
+     * @throws IllegalArgumentException if they aren't in a stored form this
+     *                                  version can read
+     */
+    void restore(@Nonnull JsonNode root) {
+        int version = root.path("version").asInt(-1); // NOI18N
+        if (version != STORED_VERSION) {
+            throw new IllegalArgumentException("not a stored form this version can read: version " + version);
+        }
+        for (JsonNode n : root.path("figures")) { // NOI18N
+            if (n instanceof ObjectNode) {
+                pending.add((ObjectNode) n.deepCopy());
+            }
+        }
+        bindPending();
+    }
+
+    /** What became of a stored figure when its Blocks were looked for. */
+    private enum Binding {
+        /** its Blocks are loaded with the same sensors */
+        BOUND,
+        /** a Block isn't loaded yet, or has no sensor yet */
+        WAIT,
+        /** a Block has another sensor now, or the figure can't be read */
+        DROP
+    }
+
+    private void bindPending() {
+        if (pending.isEmpty()) {
+            return;
+        }
+        BlockManager bm = InstanceManager.getNullableDefault(BlockManager.class);
+        if (bm == null) {
+            return;
+        }
+        boolean changed = false;
+        for (Iterator<ObjectNode> i = pending.iterator(); i.hasNext();) {
+            ObjectNode n = i.next();
+            Binding b = bind(n, bm);
+            if (b == Binding.BOUND) {
+                changed = true;
+            } else if (b == Binding.DROP) {
+                log.debug("Train tracking dropped a stored measurement whose Block has another sensor now: {}", n);
+            }
+            if (b != Binding.WAIT) {
+                i.remove();
+            }
+        }
+        if (changed) {
+            firePropertyChange(PROPERTY_MEASUREMENT, null, null);
+        }
+    }
+
+    private Binding bind(ObjectNode n, BlockManager bm) {
+        // every detector it measures must be loaded with the sensor it had
+        for (Map.Entry<String, JsonNode> e : n.path(SENSORS).properties()) {
+            Block d = bm.getBySystemName(e.getKey());
+            Sensor s = d == null ? null : d.getSensor();
+            if (s == null) {
+                return Binding.WAIT;
+            }
+            if (!s.getSystemName().equals(e.getValue().asText())) {
+                return Binding.DROP;
+            }
+        }
+        Block block = block(n, BLOCK, bm);
+        Block from = block(n, FROM, bm);
+        Block to = block(n, TO, bm);
+        switch (n.path(KIND).asText()) {
+            case CROSSING:
+                if (block == null || from == null || to == null) {
+                    return n.has(BLOCK) && n.has(FROM) && n.has(TO) ? Binding.WAIT : Binding.DROP;
+                }
+                measurements.computeIfAbsent(new Key(block, from, to), k -> new Measurement(block, from, to))
+                        .restore(n);
+                return Binding.BOUND;
+            case BOUNDARY:
+                if (from == null || to == null) {
+                    return n.has(FROM) && n.has(TO) ? Binding.WAIT : Binding.DROP;
+                }
+                boundaries.computeIfAbsent(new Key(null, from, to), k -> new Boundary(from, to)).restore(n);
+                return Binding.BOUND;
+            case DROP_OUTS:
+                if (block == null) {
+                    return n.has(BLOCK) ? Binding.WAIT : Binding.DROP;
+                }
+                dropOuts.merge(block, Math.max(0, n.path("count").asInt()), Integer::sum); // NOI18N
+                return Binding.BOUND;
+            case GIVEN_DELAY:
+                if (block == null) {
+                    return n.has(BLOCK) ? Binding.WAIT : Binding.DROP;
+                }
+                double seconds = n.path("seconds").asDouble(-1); // NOI18N
+                if (seconds < 0 || Double.isInfinite(seconds)) {
+                    return Binding.DROP;
+                }
+                anchors.putIfAbsent(block, seconds); // one given in this session stands
+                return Binding.BOUND;
+            default:
+                return Binding.DROP;
+        }
+    }
+
+    @CheckForNull
+    private static Block block(ObjectNode n, String field, BlockManager bm) {
+        JsonNode name = n.get(field);
+        return name == null ? null : bm.getBySystemName(name.asText());
+    }
+
+    /** The rules by which a train is taken to have entered a Block some time after it did. */
+    private static final Set<Reason.Rule> GUESSED_TIME = Collections.unmodifiableSet(
+            EnumSet.of(Reason.Rule.ENTERED_UNEXPLAINED, Reason.Rule.ENTERED_UNEXPLAINED_BEYOND));
+
+    /**
+     * @param rule why a train was taken to have entered a Block
+     * @return true if the time it was taken to have entered is when that was
+     *         worked out, not when it got there
+     */
+    static boolean isGuessedTime(@CheckForNull Reason.Rule rule) {
+        return rule != null && GUESSED_TIME.contains(rule);
     }
 
     /** How close, in millimetres, the two ends of an overhang's range are for it to count as known. */
@@ -536,6 +881,37 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
                 sumXY += x * seconds;
                 minX = Math.min(minX, x);
                 maxX = Math.max(maxX, x);
+            }
+        }
+
+        void store(ObjectNode n) {
+            n.put("crossings", crossings).put("speedSum", speedSum).put("compared", compared) // NOI18N
+                    .put("ratioSum", ratioSum).put("sumX", sumX).put("sumY", sumY).put("sumXX", sumXX) // NOI18N
+                    .put("sumXY", sumXY).put("minX", minX).put("maxX", maxX); // NOI18N
+        }
+
+        /**
+         * Add crossings measured in an earlier session.
+         *
+         * @param n the crossings, as {@link #store} gave them
+         */
+        void restore(JsonNode n) {
+            int c = n.path("crossings").asInt(); // NOI18N
+            int k = n.path("compared").asInt(); // NOI18N
+            if (c <= 0 || k < 0 || k > c) {
+                return;
+            }
+            crossings += c;
+            speedSum += n.path("speedSum").asDouble(); // NOI18N
+            if (k > 0) {
+                compared += k;
+                ratioSum += n.path("ratioSum").asDouble(); // NOI18N
+                sumX += n.path("sumX").asDouble(); // NOI18N
+                sumY += n.path("sumY").asDouble(); // NOI18N
+                sumXX += n.path("sumXX").asDouble(); // NOI18N
+                sumXY += n.path("sumXY").asDouble(); // NOI18N
+                minX = Math.min(minX, n.path("minX").asDouble(Double.MAX_VALUE)); // NOI18N
+                maxX = Math.max(maxX, n.path("maxX").asDouble(0)); // NOI18N
             }
         }
 
@@ -693,6 +1069,25 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
             sumSquares += seconds * seconds;
         }
 
+        void store(ObjectNode n) {
+            n.put("count", count).put("sum", sum).put("sumSquares", sumSquares); // NOI18N
+        }
+
+        /**
+         * Add measurements made in an earlier session.
+         *
+         * @param n the measurements, as {@link #store} gave them
+         */
+        void restore(JsonNode n) {
+            int c = n.path("count").asInt(); // NOI18N
+            if (c <= 0) {
+                return;
+            }
+            count += c;
+            sum += n.path("sum").asDouble(); // NOI18N
+            sumSquares += n.path("sumSquares").asDouble(); // NOI18N
+        }
+
         /**
          * @return the Block left, whose going empty is timed
          */
@@ -798,4 +1193,6 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport implements 
             return spread(count, sum, sumSquares);
         }
     }
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(TrainTrackingMeasurements.class);
 }
