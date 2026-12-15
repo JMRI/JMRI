@@ -1,0 +1,86 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/operations/rollingStock-common.json",
+    "title": "jmri-json-rollingStock-common",
+    "description": "Definitions shared by the \"car\" and \"engine\" schemas. This is not the schema for a message.",
+    "$defs": {
+        "rollingStockLocation": {
+            "type": "object",
+            "description": "Short form of a location, used in car and engine messages",
+            "properties": {
+                "userName": {
+                    "type": "string",
+                    "description": "Operations name for location"
+                },
+                "name": {
+                    "type": "string",
+                    "description": "Operations id for location"
+                },
+                "route": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Operations id of the matching route location in the train's route, or null if there is none"
+                },
+                "track": {
+                    "$ref": "#/$defs/rollingStockTrack"
+                }
+            },
+            "additionalProperties": false,
+            "required": [
+                "userName",
+                "name",
+                "route"
+            ]
+        },
+        "rollingStockTrack": {
+            "type": "object",
+            "description": "Short form of a track, used in car and engine messages",
+            "properties": {
+                "userName": {
+                    "type": "string",
+                    "description": "Operations name for track"
+                },
+                "name": {
+                    "type": "string",
+                    "description": "Operations id for track"
+                }
+            },
+            "additionalProperties": false,
+            "required": [
+                "userName",
+                "name"
+            ]
+        },
+        "rollingStockLocationReference": {
+            "type": "object",
+            "description": "A location, and optionally a track at it, as a client names it when moving a car or an engine. The server uses only the Operations ids, so the short form of a location that the server sends can be sent back as it is.",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "description": "Operations id for location"
+                },
+                "track": {
+                    "type": [
+                        "object",
+                        "null"
+                    ],
+                    "description": "The track at the location; if it is null or left out the car or engine is not placed on a track",
+                    "properties": {
+                        "name": {
+                            "type": "string",
+                            "description": "Operations id for track"
+                        }
+                    },
+                    "required": [
+                        "name"
+                    ]
+                }
+            },
+            "required": [
+                "name"
+            ]
+        }
+    }
+}

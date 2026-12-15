@@ -228,14 +228,16 @@ public class TrainRecordWatcher {
 
     /**
      * A record was placed, unplaced or removed: listen to the sensors while
-     * any record is placed, and forget anything pending for a record no
-     * longer placed.
+     * any record is placed, or has left onto track that isn't a Block and may
+     * be seen late, and forget anything pending for a record no longer
+     * placed.
      */
     @InvokeOnLayoutThread
     public void placementChanged() {
         boolean any = false;
         for (DefaultTrainRecord r : records.get()) {
-            if (r.isPlaced() && !r.isDisposed()) {
+            // a train taken to have left onto track that isn't a Block may yet be seen late next door
+            if (!r.isDisposed() && (r.isPlaced() || r.getLeftDetectedTrackAt() != null)) {
                 any = true;
                 break;
             }
@@ -328,6 +330,14 @@ public class TrainRecordWatcher {
         }
         if (candidates.isEmpty()) {
             candidates = throughDarkBlocks(block, timeNanos, time);
+            if (candidates.isEmpty() && keptBeyond(block, timeNanos, false) == null) {
+                DefaultTrainRecord back = leftJustBefore(block, time);
+                if (back != null) {
+                    // taken to have left onto track that isn't a Block, but seen here: it came this way, late
+                    back.backFromUndetected(Objects.requireNonNull(back.getLeftDetectedTrackAt(), "left"), block);
+                    return;
+                }
+            }
         } else {
             // a train reaching the Block through Blocks with no detector may have come in as well as one next to it,
             // as when one train stands or pulls away beside the Block while another comes towards it through a dark
@@ -1342,6 +1352,43 @@ public class TrainRecordWatcher {
                 return;
             }
         }
+    }
+
+    /**
+     * How long, in seconds, after a train is taken to have left onto track
+     * that isn't a Block, a Block joined to where it left by a set way may go
+     * occupied and be taken to be that train, seen late.
+     *
+     * @since 5.19.3
+     */
+    static final int LATE_EVIDENCE_SECONDS = 10;
+
+    /**
+     * The one train, not placed, taken to have left onto track that isn't a
+     * Block within {@link #LATE_EVIDENCE_SECONDS} of the time given, from a
+     * Block joined to this one by a set way: if there is only one.
+     */
+    @CheckForNull
+    private DefaultTrainRecord leftJustBefore(@Nonnull Block block, @Nonnull Instant time) {
+        DefaultTrainRecord found = null;
+        for (DefaultTrainRecord r : records.get()) {
+            if (r.isPlaced() || r.isDisposed()) {
+                continue;
+            }
+            Block left = r.getLeftDetectedTrackAt();
+            if (left == null || left == block || !joinedBySetPath(left, block)) {
+                continue;
+            }
+            java.time.Duration since = java.time.Duration.between(r.getHistory().get(0).getTime(), time);
+            if (since.isNegative() || since.getSeconds() >= LATE_EVIDENCE_SECONDS) {
+                continue;
+            }
+            if (found != null) {
+                return null; // more than one: not for tracking to choose
+            }
+            found = r;
+        }
+        return found;
     }
 
     /**

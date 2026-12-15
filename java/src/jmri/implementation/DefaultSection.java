@@ -158,6 +158,9 @@ public class DefaultSection extends AbstractNamedBean implements Section {
             firePropertyChange(PROPERTY_STATE, old, mState);
             if (state == Section.FREE) {
                 setAllocatedTo(null);
+                if (old != Section.FREE && InstanceManager.containsDefault(jmri.BlockHolders.class)) {
+                    InstanceManager.getDefault(jmri.BlockHolders.class).released(getBlockList());
+                }
             }
             // update the forward/reverse blocking sensors as needed
             Sensor fbSensor = getForwardBlockingSensor();

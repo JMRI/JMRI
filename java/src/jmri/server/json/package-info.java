@@ -13,6 +13,13 @@
  * protocol. Messages generally contain {@code type}, {@code data}, and
  * {@code method} properties.
  * <p>
+ * Each schema has an {@code $id} that names it, for example
+ * {@code https://jmri.org/json/schema/v5/sensor/sensor-server.json}. The
+ * {@code $id} is a name only and JMRI does not serve a schema at that URL. A
+ * schema that JMRI sends includes, in its {@code $defs}, every other schema
+ * that it refers to, so a client can validate a message with that schema
+ * alone.
+ * <p>
  * The data object types supported in a running JMRI instance for both RESTful
  * and socket interfaces can be listed at <a href=
  * "http://localhost:12080/json/v5/type">http://my-jmri-server:12080/json/<em>version</em>/type</a>

@@ -14,7 +14,6 @@ import jmri.server.json.JsonNamedBeanHttpService;
 import jmri.server.json.JsonRequest;
 import jmri.server.json.sensor.JsonSensor;
 
-import javax.annotation.Nonnull;
 import javax.servlet.http.HttpServletResponse;
 
 import static jmri.server.json.oblock.JsonOblock.OBLOCK;
@@ -61,26 +60,21 @@ public class JsonOblockHttpService extends JsonNamedBeanHttpService<OBlock> {
         return root;
     }
 
-    @Override
-    public JsonNode doPut(String type, String name, JsonNode data, JsonRequest request) throws JsonException {
-        // check before the base class creates the OBlock; a new OBlock has no warrant
-        checkTrain(null, data, type, name, request);
-        return super.doPut(type, name, data, request);
-    }
-
-    @Nonnull
-    @Override
-    protected OBlock postNamedBean(OBlock bean, JsonNode data, String name, String type, JsonRequest request) throws JsonException {
-        // check before the base class changes the user name or comment; a missing OBlock is still a 404
-        if (bean != null) {
-            checkTrain(bean.getWarrant(), data, type, name, request);
+    // a client can send back the train name it got from the server; an empty name is the same as null
+    private boolean changesTrain(Warrant warrant, JsonNode data) {
+        JsonNode train = data.path(JsonOblock.TRAIN);
+        if (train.isMissingNode()) {
+            return false;
         }
-        return super.postNamedBean(bean, data, name, type, request);
+        String current = warrant != null ? warrant.getTrainName() : null;
+        return !(train.isNull() ? "" : train.asText()).equals(current != null ? current : "");
     }
 
-    private void checkTrain(Warrant warrant, JsonNode data, String type, String name, JsonRequest request) throws JsonException {
-        // the train name belongs to the warrant and can't change while it runs
-        if (!data.path(JsonOblock.TRAIN).isMissingNode() && (warrant == null || warrant.getRunMode() != Warrant.MODE_NONE)) {
+    @Override
+    protected void checkData(OBlock oblock, JsonNode data, String name, String type, JsonRequest request) throws JsonException {
+        // the train name belongs to the warrant and can't change while it runs; a new OBlock has no warrant
+        Warrant warrant = oblock != null ? oblock.getWarrant() : null;
+        if (changesTrain(warrant, data) && (warrant == null || warrant.getRunMode() != Warrant.MODE_NONE)) {
             throw new JsonException(400, Bundle.getMessage(request.locale, "ErrorInvalidProperty", JsonOblock.TRAIN, type, name), request.id);
         }
     }
@@ -139,7 +133,7 @@ public class JsonOblockHttpService extends JsonNamedBeanHttpService<OBlock> {
                 }
             }
         }
-        if (warrant != null && !data.path(JsonOblock.TRAIN).isMissingNode()) {
+        if (warrant != null && changesTrain(warrant, data)) {
             warrant.setTrainName(data.path(JsonOblock.TRAIN).isNull() ? "" : data.path(JsonOblock.TRAIN).asText());
         }
         // TODO add Train, Warrant

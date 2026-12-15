@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -219,6 +220,9 @@ public class JsonOblockHttpServiceTest extends JsonNamedBeanHttpServiceTestBase<
                 () -> service.doPut(JsonOblock.OBLOCK, "OB2", message2, new JsonRequest(locale, JSON.V5, JSON.PUT, 42)));
         assertEquals(400, ex.getCode());
         assertNull(manager.getOBlock("OB2"));
+        // null is what the server sends for an OBlock with no warrant, so it changes nothing
+        JsonNode unchanged = mapper.createObjectNode().put(JSON.NAME, "OB1").putNull(JsonOblock.TRAIN);
+        assertDoesNotThrow(() -> service.doPost(JsonOblock.OBLOCK, "OB1", unchanged, new JsonRequest(locale, JSON.V5, JSON.POST, 42)));
     }
 
     @Test
@@ -249,12 +253,36 @@ public class JsonOblockHttpServiceTest extends JsonNamedBeanHttpServiceTestBase<
                 return MODE_RUN;
             }
         };
+        warrant.setTrainName("Train 0");
         assertNull(oblock1.allocate(warrant));
         JsonNode message = mapper.createObjectNode().put(JSON.NAME, "OB1").put(JsonOblock.TRAIN, "Train 1");
         JsonException ex = assertThrows(JsonException.class,
                 () -> service.doPost(JsonOblock.OBLOCK, "OB1", message, new JsonRequest(locale, JSON.V5, JSON.POST, 42)));
         assertEquals(400, ex.getCode());
         assertEquals("Property train is invalid for oblock OB1.", ex.getMessage());
+        assertEquals("Train 0", warrant.getTrainName());
+        // the same name can be sent back
+        JsonNode unchanged = mapper.createObjectNode().put(JSON.NAME, "OB1").put(JsonOblock.TRAIN, "Train 0");
+        assertDoesNotThrow(() -> service.doPost(JsonOblock.OBLOCK, "OB1", unchanged, new JsonRequest(locale, JSON.V5, JSON.POST, 42)));
+        assertEquals("Train 0", warrant.getTrainName());
+    }
+
+    /**
+     * A PUT for an OBlock that exists follows the same train name rules as a POST.
+     */
+    @Test
+    public void testDoPutTrainExisting() {
+        OBlock oblock1 = InstanceManager.getDefault(OBlockManager.class).provideOBlock("OB1");
+        Warrant warrant = new Warrant("IW1", "Warrant 1");
+        warrant.setTrainName("Train 0");
+        assertNull(oblock1.allocate(warrant));
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.PUT, 42);
+        JsonNode unchanged = mapper.createObjectNode().put(JSON.NAME, "OB1").put(JsonOblock.TRAIN, "Train 0");
+        assertDoesNotThrow(() -> service.doPut(JsonOblock.OBLOCK, "OB1", unchanged, request));
+        assertEquals("Train 0", warrant.getTrainName());
+        JsonNode message = mapper.createObjectNode().put(JSON.NAME, "OB1").put(JsonOblock.TRAIN, "Train 1");
+        assertDoesNotThrow(() -> service.doPut(JsonOblock.OBLOCK, "OB1", message, request));
+        assertEquals("Train 1", warrant.getTrainName());
     }
 
     @Test

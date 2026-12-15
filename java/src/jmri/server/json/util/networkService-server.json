@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/util/networkService-server.json",
     "title": "jmri-json-networkService-server-message",
     "type": "object",
     "description": "Data portion of message from JMRI to client for type \"networkService\"; may contain additional service-specific properties",

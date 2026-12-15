@@ -1,16 +1,5 @@
 
     <!-- contains new warnings for the release under development -->
-    <li>Train tracking no longer places a train from a value a Block passed
-        along from a neighbour as it went occupied, since that value can be
-        another train's. Values set on a Block (by you, Dispatcher, a script or
-        a reporter) are used as before. To keep the old behaviour, check Tools
-        &gt; Train Tracking &gt; Place Trains from Values Blocks Pass
-        Along.</li>
-    <li>A turnout lock now holds on every system, not only on NCE: JMRI
-        refuses its own commands to move a locked turnout until it is unlocked,
-        and logs a warning naming what holds the lock. A Route, Logix, LogixNG
-        or script that locks a turnout and later moves it without unlocking it
-        first now leaves the turnout where it is.</li>
     <li>
     </li>
     <li>
