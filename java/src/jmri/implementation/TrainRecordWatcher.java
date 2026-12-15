@@ -315,7 +315,7 @@ public class TrainRecordWatcher {
             List<Block> fromFirst = joinedBySetPath(first, block) ? List.of() : null;
             List<Block> fromLast = last != first && joinedBySetPath(last, block) ? List.of() : null;
             if (fromFirst != null || fromLast != null) {
-                candidates.add(new Candidate(r, fromFirst, fromLast, timeNanos, time));
+                candidates.add(new Candidate(r, block, fromFirst, fromLast, timeNanos, time));
             }
         }
         if (kept != null) {
@@ -387,7 +387,8 @@ public class TrainRecordWatcher {
             Map.Entry<DefaultTrainRecord, Block> k = Objects.requireNonNull(keptBeyond(block, timeNanos, false), "kept");
             DefaultTrainRecord r = k.getKey();
             Block left = r.getBlocks().get(0);
-            r.enteredPastUnseen(k.getValue(), block, true, timeNanos, time, Reason.Rule.ENTERED_UNEXPLAINED_BEYOND);
+            r.enteredPastUnseen(k.getValue(), block, !isAtRearOfOneBlock(r, k.getValue()), timeNanos, time,
+                    Reason.Rule.ENTERED_UNEXPLAINED_BEYOND);
             beforeAmbiguity.remove(r);
             r.left(left, Reason.Rule.LEFT);
         } else {
@@ -601,6 +602,33 @@ public class TrainRecordWatcher {
     }
 
     /**
+     * Which end of a train in one Block is next to a Block beside it. Both
+     * its ends are in the Block it is in, so it is told by where it came in:
+     * the Block it came from is at the end that trailed then, and any other
+     * at the end that led.
+     *
+     * @param r    a train in one Block
+     * @param next a Block joined to that one
+     * @return true if its rear is next to it; false if its front is, or it
+     *         hasn't been seen to move since it was placed
+     */
+    private static boolean isAtRearOfOneBlock(@Nonnull TrainRecord r, @Nonnull Block next) {
+        if (!r.isFrontKnown() || r.getLeadingEnd() == null) {
+            return false;
+        }
+        TrainRecord.TrailEntry into = null;
+        for (TrainRecord.TrailEntry e : r.getTrail()) {
+            if (e.getBlock() == r.getBlocks().get(0)) {
+                into = e;
+            }
+        }
+        if (into == null) {
+            return false;
+        }
+        return (into.getEnd() == TrainRecord.End.REAR) != (into.getFrom() == next);
+    }
+
+    /**
      * @param r     a train
      * @param since a moment
      * @param until a later moment
@@ -736,7 +764,7 @@ public class TrainRecordWatcher {
             List<Block> fromFirst = darkRoute(first, block, blocks);
             List<Block> fromLast = last != first ? darkRoute(last, block, blocks) : null;
             if (fromFirst != null || fromLast != null) {
-                candidates.add(new Candidate(r, fromFirst, fromLast, timeNanos, time));
+                candidates.add(new Candidate(r, block, fromFirst, fromLast, timeNanos, time));
             }
         }
         return candidates;
@@ -830,11 +858,7 @@ public class TrainRecordWatcher {
         // left showing occupied for a moment, say), and it hasn't reversed, so the same end still leads
         TrainRecord.End leading = c.record.getLeadingEnd();
         boolean behind = leading != null && Boolean.TRUE.equals(isBehind(c, block, c.timeNanos));
-        if (behind && c.record.getBlocks().size() == 1) {
-            atFirst = leading == TrainRecord.End.REAR; // a train in one Block: at its trailing end
-        }
-        List<Block> through = c.record.getBlocks().size() == 1 ? c.through(true) : c.through(atFirst);
-        c.record.entered(through, block, atFirst, c.timeNanos, c.time, settled);
+        c.record.entered(c.through(atFirst), block, atFirst, c.timeNanos, c.time, settled);
         if (behind) {
             c.record.keepLeadingEnd(leading);
         }
@@ -1067,7 +1091,8 @@ public class TrainRecordWatcher {
                 Block ahead = Objects.requireNonNull(unexplainedAhead(r, block), "ahead");
                 unexplained.remove(ahead);
                 placer.unexplained(ahead, false);
-                r.entered(List.of(), ahead, true, System.nanoTime(), Instant.now(), Reason.Rule.ENTERED_UNEXPLAINED);
+                r.entered(List.of(), ahead, !isAtRearOfOneBlock(r, ahead), System.nanoTime(), Instant.now(),
+                        Reason.Rule.ENTERED_UNEXPLAINED);
                 beforeAmbiguity.remove(r);
                 r.left(block, Reason.Rule.LEFT);
             } else if (blocks.size() == 1 && unexplainedBeyond(r, block) != null) {
@@ -1077,8 +1102,8 @@ public class TrainRecordWatcher {
                 Block ahead = beyond.getValue();
                 unexplained.remove(ahead);
                 placer.unexplained(ahead, false);
-                r.enteredPastUnseen(beyond.getKey(), ahead, true, System.nanoTime(), Instant.now(),
-                        Reason.Rule.ENTERED_UNEXPLAINED_BEYOND);
+                r.enteredPastUnseen(beyond.getKey(), ahead, !isAtRearOfOneBlock(r, beyond.getKey()),
+                        System.nanoTime(), Instant.now(), Reason.Rule.ENTERED_UNEXPLAINED_BEYOND);
                 beforeAmbiguity.remove(r);
                 r.left(block, Reason.Rule.LEFT);
             } else if (r.getConfidence() == Confidence.CONFIRMED
@@ -1416,20 +1441,25 @@ public class TrainRecordWatcher {
 
         /**
          * @param record    the train
+         * @param block     the Block entered
          * @param fromFirst the dark Blocks between the first of its Blocks
          *                  and the Block entered (empty if next to it), or
-         *                  null if it can't have entered from there
-         * @param fromLast  the same from the last of its Blocks
+         *                  null if it can't have entered from there; for a
+         *                  train in one Block, from that Block
+         * @param fromLast  the same from the last of its Blocks, if it is in
+         *                  more than one
          * @param timeNanos when
          * @param time      when, as a wall-clock time
          */
-        Candidate(DefaultTrainRecord record, @CheckForNull List<Block> fromFirst, @CheckForNull List<Block> fromLast,
-                long timeNanos, Instant time) {
+        Candidate(DefaultTrainRecord record, Block block, @CheckForNull List<Block> fromFirst,
+                @CheckForNull List<Block> fromLast, long timeNanos, Instant time) {
             this.record = record;
-            this.atFirst = fromFirst != null;
-            this.atLast = fromLast != null;
-            this.fromFirst = fromFirst;
-            this.fromLast = fromLast;
+            boolean atRear = fromFirst != null && record.getBlocks().size() == 1
+                    && isAtRearOfOneBlock(record, fromFirst.isEmpty() ? block : fromFirst.get(0));
+            this.fromFirst = atRear ? null : fromFirst;
+            this.fromLast = atRear ? fromFirst : fromLast;
+            this.atFirst = this.fromFirst != null;
+            this.atLast = this.fromLast != null;
             this.timeNanos = timeNanos;
             this.time = time;
         }
