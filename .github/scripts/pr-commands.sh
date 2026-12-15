@@ -102,7 +102,7 @@ rerun_failed::reply() {
     if [ -n "$reruns" ]; then
         printf '@%s I reran the failed jobs in these test runs:\n\n%s' "$commenter" "$reruns"
     else
-        printf '@%s I found no failed test runs to rerun on commit %s.\n' "$commenter" "${sha:0:9}"
+        printf '@%s I found no failed test or static analysis runs to rerun on commit %s.\n' "$commenter" "${sha:0:9}"
     fi
     if [ -n "$skips" ]; then
         printf '\nI did not rerun these test runs:\n\n%s' "$skips"
