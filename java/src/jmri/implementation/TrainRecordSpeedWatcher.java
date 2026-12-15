@@ -2,9 +2,11 @@ package jmri.implementation;
 
 import java.beans.PropertyChangeListener;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -84,6 +86,7 @@ public final class TrainRecordSpeedWatcher implements LocoSpeedSource.Listener {
                     i.remove();
                 }
             }
+            askSpeedsNow();
         } else {
             if (watchingInstances) {
                 InstanceManager.removePropertyChangeListener(
@@ -96,6 +99,28 @@ public final class TrainRecordSpeedWatcher implements LocoSpeedSource.Listener {
                 s.removeLocoSpeedListener(this);
             }
             attached.clear();
+        }
+    }
+
+    /**
+     * Ask the sources for the speed now in force of each loco no command has
+     * been heard for: it may have been running before its train's record was
+     * made, and is otherwise heard of only when its speed next changes.
+     */
+    private void askSpeedsNow() {
+        Set<LocoAddress> unheard = new LinkedHashSet<>();
+        for (DefaultTrainRecord r : records.get()) {
+            for (LocoAddress a : r.getLocoAddresses()) {
+                if (!r.isDisposed() && r.getLastCommand(a) == null) {
+                    unheard.add(a);
+                }
+            }
+        }
+        List<LocoSpeedSource> asked = new ArrayList<>(attached); // telling a record may change them
+        for (LocoAddress a : unheard) {
+            for (LocoSpeedSource s : asked) {
+                s.reportSpeedNow(a, this);
+            }
         }
     }
 
