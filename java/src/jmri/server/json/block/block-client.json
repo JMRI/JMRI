@@ -3,15 +3,18 @@
     "$id": "https://jmri.org/json/schema/v5/block/block-client.json",
     "title": "jmri-json-block-client-message",
     "type": "object",
-    "description": "Schema data object in message from client to JMRI for type \"block\"",
+    "description": "Schema data object in message from client to JMRI for type \"block\". Properties that are marked readOnly are sent by the server and are ignored if a client sends them. Validation does not reject them.",
     "properties": {
         "name": {
             "type": "string",
             "description": "System name of the block"
         },
         "userName": {
-            "type": "string",
-            "description": "If present, set the user name of the block"
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "If present, set the user name of the block; null has no effect"
         },
         "comment": {
             "type": [
@@ -20,12 +23,14 @@
             ],
             "description": "If present, set the comment for the block; null removes it"
         },
+        "properties": {
+            "description": "NamedBean properties of the block",
+            "$ref": "../schema/namedBean-common.json#/$defs/namedBeanProperties",
+            "readOnly": true
+        },
         "value": {
-            "type": [
-                "string",
-                "null"
-            ],
-            "description": "If present, sets the value of the block, usually the train in it; null clears it"
+            "description": "If present, sets the value of the block, usually the train in it: text, or an object to set an idTag, reporter or roster entry; null clears it",
+            "$ref": "../schema/namedBean-common.json#/$defs/namedBeanValue"
         },
         "state": {
             "type": "integer",
@@ -77,6 +82,25 @@
         "permissive": {
             "type": "boolean",
             "description": "true if block allows a train to enter it while occupied; false otherwise"
+        },
+        "allocatedValue": {
+            "description": "The train the block is allocated to, for example by Dispatcher, which may not have reached it yet or may have left it: a roster entry, idTag or Reporter as an object, other values as text, or null if the block is not allocated or no value was given",
+            "$ref": "../schema/namedBean-common.json#/$defs/namedBeanValue",
+            "readOnly": true
+        },
+        "speedLimit": {
+            "type": "number",
+            "description": "The maximum allowed speed for the block",
+            "readOnly": true
+        },
+        "denied": {
+            "type": "array",
+            "description": "List of names of blocks that trains cannot enter this block from",
+            "items": {
+                "type": "string",
+                "description": "Name of a block that trains cannot enter this block from"
+            },
+            "readOnly": true
         },
         "forceDelete": {
             "type": "string",

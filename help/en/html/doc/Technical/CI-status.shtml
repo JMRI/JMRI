@@ -25,7 +25,44 @@
       <table>
         <tr>
           <td style="text-align: right">
-            <a href="https://builds.jmri.org/jenkins/job/development/">Development</a>:
+            <a href="https://github.com/JMRI/JMRI/actions">GitHub tests</a>:
+          </td>
+          <td>
+            <a href="https://github.com/JMRI/JMRI/actions/workflows/headless-test.yml"><img src=
+            "https://github.com/JMRI/JMRI/actions/workflows/headless-test.yml/badge.svg?branch=master"
+            title="Headless CI Tests" alt="Headless CI Tests"></a>
+            <a href="https://github.com/JMRI/JMRI/actions/workflows/windows-test.yml"><img src=
+            "https://github.com/JMRI/JMRI/actions/workflows/windows-test.yml/badge.svg?branch=master"
+            title="Windows CI Tests" alt="Windows CI Tests"></a>
+            <br>
+            <a href="https://github.com/JMRI/JMRI/actions/workflows/static-analysis.yml"><img src=
+            "https://github.com/JMRI/JMRI/actions/workflows/static-analysis.yml/badge.svg?branch=master"
+            title="Static Analysis" alt="Static Analysis"></a>
+            <a href="https://github.com/JMRI/JMRI/actions/workflows/run-separate.yml"><img src=
+            "https://github.com/JMRI/JMRI/actions/workflows/run-separate.yml/badge.svg?branch=master"
+            title="Separate Tests" alt="Separate Tests"></a>
+          </td>
+        </tr>
+
+        <tr>
+          <td style="text-align: right">
+            <a href="ContinuousIntegration.shtml#installers">Installers</a>:
+          </td>
+          <td>
+            <a href="https://github.com/JMRI/JMRI/actions/workflows/installers.yml"><img src=
+            "https://github.com/JMRI/JMRI/actions/workflows/installers.yml/badge.svg?branch=master"
+            title="Build Installers" alt="Build Installers"></a>
+            <a href="https://github.com/JMRI/JMRI/actions/workflows/installers-upload.yml"><img src=
+            "https://github.com/JMRI/JMRI/actions/workflows/installers-upload.yml/badge.svg?branch=master"
+            title="Upload Installers" alt="Upload Installers"></a>
+            <br>
+            <a href="https://www.jmri.org/packages-github/master/">Latest development build</a>
+          </td>
+        </tr>
+
+        <tr>
+          <td style="text-align: right">
+            <a href="https://builds.jmri.org/jenkins/job/development/">Jenkins development</a>:
           </td>
           <td>
             <a href='https://builds.jmri.org/jenkins/job/development/job/builds/'><img src=
@@ -101,20 +138,6 @@
             'https://coveralls.io/github/JMRI/JMRI?branch=master'><img src=
             'https://coveralls.io/repos/github/JMRI/JMRI/badge.svg?branch=master' title=
             "Coveralls`" alt=""></a>
-          </td>
-        </tr>
-
-        <tr>
-          <td style="text-align: right">
-            <a href="https://github.com/JMRI/JMRI">GitHub:</a>
-          </td>
-          <td>
-            <a href=
-            "https://github.com/JMRI/JMRI/actions?query=workflow%3A%22Windows+CI+Tests%22"><img src="https://github.com/JMRI/JMRI/workflows/Windows%20CI%20Tests/badge.svg"
-            title="Windows CI Tests" alt=""></a> <a href=
-            "https://github.com/JMRI/JMRI/actions?query=workflow%3A%22Static+Analysis%22"><img src=
-            "https://github.com/JMRI/JMRI/workflows/Static%20Analysis/badge.svg" title=
-            "Static Analysis" alt=""></a>
           </td>
         </tr>
       </table>
