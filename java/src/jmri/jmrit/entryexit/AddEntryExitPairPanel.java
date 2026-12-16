@@ -681,6 +681,7 @@ public class AddEntryExitPairPanel extends jmri.util.swing.JmriPanel {
     JCheckBox quietFail = new JCheckBox(Bundle.getMessage("QuietFail"));  // NOI18N
     JCheckBox enableDoubleClick = new JCheckBox(Bundle.getMessage("EnableDoubleClick"));  // NOI18N
     JCheckBox dispatcherUse = new JCheckBox(Bundle.getMessage("DispatcherInt"));  // NOI18N
+    JCheckBox keepOffHeldTrack = new JCheckBox(Bundle.getMessage("KeepOffHeldTrack"));  // NOI18N
 
     JComboBox<String> settingTrackColorBox = new JComboBox<>();
 
@@ -791,6 +792,12 @@ public class AddEntryExitPairPanel extends jmri.util.swing.JmriPanel {
             dispatcherUse.setSelected(nxPairs.getDispatcherIntegration());
             optionsPane.add(p7);
 
+            JPanel p8 = new JPanel();
+            p8.add(keepOffHeldTrack);
+            keepOffHeldTrack.setToolTipText(Bundle.getMessage("KeepOffHeldTrackHint"));
+            keepOffHeldTrack.setSelected(nxPairs.isKeepOffHeldTrack());
+            optionsPane.add(p8);
+
             JButton ok = new JButton(Bundle.getMessage("ButtonOK"));  // NOI18N
             optionsPane.add(ok);
             ok.addActionListener((ActionEvent e1) -> {
@@ -821,6 +828,7 @@ public class AddEntryExitPairPanel extends jmri.util.swing.JmriPanel {
         nxPairs.setQuietFail(quietFail.isSelected());
         nxPairs.setEnableDoubleClick(enableDoubleClick.isSelected());
         nxPairs.setDispatcherIntegration(dispatcherUse.isSelected());
+        nxPairs.setKeepOffHeldTrack(keepOffHeldTrack.isSelected());
 
         String memoryName = memoryComboBox.getSelectedItemDisplayName();
         nxPairs.setMemoryOption((memoryName == null) ? "" : memoryName);

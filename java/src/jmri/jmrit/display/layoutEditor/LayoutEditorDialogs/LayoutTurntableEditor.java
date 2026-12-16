@@ -65,6 +65,10 @@ public class LayoutTurntableEditor extends LayoutTrackEditor {
     private boolean editLayoutTurntableOpen = false;
     private boolean editLayoutTurntableNeedsRedraw = false;
 
+    private JPanel bridgeTurnPanel;
+    private final JComboBox<LayoutTurntable.BridgeTurn> bridgeTurnComboBox
+            = new JComboBox<>(LayoutTurntable.BridgeTurn.values());
+
     private JRadioButton doNotPlaceIcons;
     private JRadioButton placeIconsLeft;
     private JRadioButton placeIconsRight;
@@ -161,6 +165,16 @@ public class LayoutTurntableEditor extends LayoutTrackEditor {
             panel3.add(editLayoutTurntableDccControlledCheckBox = new JCheckBox(Bundle.getMessage("TurntableDCCControlled")));  // NOI18N
             headerPane.add(panel3);
 
+            // which end of the bridge goes to the selected ray: for turnout controlled turntables
+            bridgeTurnPanel = new JPanel();
+            bridgeTurnPanel.setLayout(new FlowLayout());
+            JLabel bridgeTurnLabel = new JLabel(Bundle.getMessage("TurntableBridgeTurnLabel"));  // NOI18N
+            bridgeTurnPanel.add(bridgeTurnLabel);
+            bridgeTurnLabel.setLabelFor(bridgeTurnComboBox);
+            bridgeTurnComboBox.setToolTipText(Bundle.getMessage("TurntableBridgeTurnHint"));  // NOI18N
+            bridgeTurnPanel.add(bridgeTurnComboBox);
+            headerPane.add(bridgeTurnPanel);
+
             JPanel panel4 = new JPanel();
             panel4.setLayout(new FlowLayout());
             panel4.add(editLayoutTurntableUseSignalMastsCheckBox = new JCheckBox(Bundle.getMessage("TurntableUseSignalMasts"))); // NOI18N
@@ -216,8 +230,11 @@ public class LayoutTurntableEditor extends LayoutTrackEditor {
 
         editLayoutTurntableDccControlledCheckBox.setSelected(layoutTurntable.isTurnoutControlled());
         editLayoutTurntableUseSignalMastsCheckBox.setSelected(layoutTurntable.isDispatcherManaged());
+        bridgeTurnComboBox.setSelectedItem(layoutTurntable.getBridgeTurn());
+        bridgeTurnPanel.setVisible(layoutTurntable.isTurnoutControlled());
         editLayoutTurntableDccControlledCheckBox.addActionListener((ActionEvent e) -> {
             layoutTurntable.setTurnoutControlled(editLayoutTurntableDccControlledCheckBox.isSelected());
+            bridgeTurnPanel.setVisible(layoutTurntable.isTurnoutControlled());
 
             for (Component comp : editLayoutTurntableRayPanel.getComponents()) {
                 if (comp instanceof TurntableRayPanel) {
@@ -476,6 +493,11 @@ public class LayoutTurntableEditor extends LayoutTrackEditor {
         }
 
         layoutTurntable.setMainline(editLayoutTurntableMainlineComboBox.getSelectedIndex() == 0);
+
+        LayoutTurntable.BridgeTurn turn = bridgeTurnComboBox.getItemAt(bridgeTurnComboBox.getSelectedIndex());
+        if (turn != null) {
+            layoutTurntable.setBridgeTurn(turn);
+        }
 
         layoutTurntable.setDispatcherManaged(editLayoutTurntableUseSignalMastsCheckBox.isSelected());
         if (editLayoutTurntableUseSignalMastsCheckBox.isSelected()) {

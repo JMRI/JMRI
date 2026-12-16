@@ -12,6 +12,8 @@ import jmri.server.json.JSON;
 import jmri.server.json.JsonException;
 import jmri.server.json.JsonHttpService;
 import jmri.server.json.JsonRequest;
+import jmri.server.json.idtag.JsonIdTag;
+import jmri.server.json.memory.JsonMemory;
 import jmri.server.json.operations.JsonOperations;
 import jmri.server.json.sensor.JsonSensor;
 import jmri.util.JUnitAppender;
@@ -98,6 +100,30 @@ public class JsonSchemaServiceCacheTest {
         assertTrue(hasErrorAt(schema, sensor, "$.properties"), "property with two keys");
         sensor.putArray(JSON.PROPERTIES).addObject().put("count", 1);
         assertTrue(hasErrorAt(schema, sensor, "$.properties"), "property with a value that is not a string");
+    }
+
+    /**
+     * The value of a memory is text, null, or a complete message for an idTag,
+     * reporter or roster entry.
+     */
+    @Test
+    public void testSharedNamedBeanValue() throws JsonException {
+        JsonSchemaServiceCache instance = new JsonSchemaServiceCache();
+        ObjectMapper mapper = new ObjectMapper();
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 0);
+        JsonSchema memory = instance.getServerSchema(JsonMemory.MEMORY, request);
+        assertFalse(hasErrorAt(memory, mapper.createObjectNode().put(JSON.VALUE, "text"), "$.value"), "text");
+        assertFalse(hasErrorAt(memory, mapper.createObjectNode().putNull(JSON.VALUE), "$.value"), "null");
+        ObjectNode notAMessage = mapper.createObjectNode();
+        notAMessage.putObject(JSON.VALUE).put("notAMessage", true);
+        assertTrue(hasErrorAt(memory, notAMessage, "$.value"), "an object that is not a message");
+        ObjectNode wrongType = mapper.createObjectNode();
+        wrongType.putObject(JSON.VALUE).put(JSON.TYPE, JsonSensor.SENSOR).putObject(JSON.DATA);
+        assertTrue(hasErrorAt(memory, wrongType, "$.value"), "a message for another type");
+        ObjectNode badIdTag = mapper.createObjectNode();
+        badIdTag.putObject(JSON.VALUE).put(JSON.TYPE, JsonIdTag.IDTAG).putObject(JSON.DATA)
+                .put("notAnIdTagProperty", true);
+        assertTrue(hasErrorAt(memory, badIdTag, "$.value"), "an idTag message with data that is not valid");
     }
 
     /**
