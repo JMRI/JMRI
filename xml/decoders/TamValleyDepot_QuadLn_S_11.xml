@@ -12,7 +12,7 @@
 <!-- FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License  -->
 <!-- for more details.                                                      -->
 <decoder-config xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd" showEmptyPanes="no">
-    <version author="robin@n3ix.com" version="3.04.0" lastUpdated="20240924"/>
+    <version author="robin@n3ix.com" version="3.06.0" lastUpdated="20261210"/>
     <decoder>
         <family name="Quad-LN_S" mfg="Tam Valley Depot" type="stationary" comment="The Quad-LN_S is programmed in OPs mode except for the device address.">
             <model model="Quad-LN_S_v1" comment="4 or 8 Servo Driver with Signaling and Detection options" lowVersionID="6"/>
@@ -46,6 +46,12 @@
             </variable>
             <variable item="Long Address" CV="17" default="11000" comment="Range 1-16383">
                 <longAddressVal/>
+            </variable>
+            <variable item="No CS" CV="12" mask="XXXXXVXX" default="0">
+                <enumVal>
+                    <enumChoice choice="Disable"/>
+                    <enumChoice choice="Enable"/>
+                </enumVal>
             </variable>
 
            
@@ -175,10 +181,10 @@
                             <enumChoice choice="Local and LocoNet"/>
                         </enumVal>
                     </variable>
-                    <variable item="CV7 Interrogate" CV="12" mask="VXXXXXXX" default="0">
+                    <variable item="CV7 Special Use" CV="12" mask="VXXXXXXX" default="0">
                         <enumVal>
-                            <enumChoice choice="Ignore"/>
-                            <enumChoice choice="Respond"/>
+                            <enumChoice choice="Disable"/>
+                            <enumChoice choice="Enable"/>
                         </enumVal>
                     </variable>
                     <variables>
@@ -217,19 +223,59 @@
                                     <enumChoice choice="Sensor Report"/>
                                 </enumVal>
                             </variable>
-                        </variables>
-                        <variables>
-                            <qualifier>
-                                <variableref>Version</variableref>
-                                <relation>ge</relation>
-                                <value>52</value>
-                            </qualifier>
-                            <variable item="Soft Start" CV="24" mask="XXXVXXXX" default="1">
-                                <enumVal>
-                                    <enumChoice choice="Disable Soft Start"/>
-                                    <enumChoice choice="Enable Soft Start"/>
-                                </enumVal>
-                            </variable>
+                            <variables>
+                                <qualifier>
+                                    <variableref>Version</variableref>
+                                    <relation>ge</relation>
+                                    <value>52</value>
+                                </qualifier>
+                                <variable item="Soft Start" CV="24" mask="XXXVXXXX" default="1">
+                                    <enumVal>
+                                        <enumChoice choice="Disable Soft Start"/>
+                                        <enumChoice choice="Enable Soft Start"/>
+                                    </enumVal>
+                                </variable>
+                                <variables>
+                                    <qualifier>
+                                        <variableref>Version</variableref>
+                                        <relation>ge</relation>
+                                        <value>53</value>
+                                    </qualifier>
+                                    <variable item="Semaphore Effect Type" CV="24" mask="XVXXXXXX" default="0">
+                                        <enumVal>
+                                            <enumChoice choice="Bounce"/>
+                                            <enumChoice choice="Snap"/>
+                                        </enumVal>
+                                    </variable>
+                                    <variable item="Semaphore Effect Scale Factor" CV="24" mask="VXXXXXXX" default="0">
+                                        <enumVal>
+                                            <enumChoice choice="Small"/>
+                                            <enumChoice choice="Large"/>
+                                        </enumVal>
+                                    </variable>
+                                    <variable item="Semaphore Effect Speed" CV="24" mask="XXVXXXXX" default="0">
+                                        <qualifier>
+                                            <variableref>Semaphore Effect Type</variableref>
+                                            <relation>eq</relation>
+                                            <value>0</value>
+                                        </qualifier>
+                                        <enumVal>
+                                            <enumChoice choice="Slow"/>
+                                            <enumChoice choice="Fast"/>
+                                        </enumVal>
+                                    </variable>
+                                    <variable item="One Choice Enum Effect Type" CV="1" mask="XXXXXXXX">
+                                        <qualifier>
+                                            <variableref>Semaphore Effect Type</variableref>
+                                            <relation>ne</relation>
+                                            <value>0</value>
+                                        </qualifier>
+                                        <enumVal>
+                                            <enumChoice choice="" />
+                                        </enumVal>
+                                    </variable>
+                                </variables>
+                            </variables>
                         </variables>
                     </variables>
                 </variables>
@@ -241,12 +287,6 @@
                     </enumVal>
                 </variable>
 
-                <variable item="No CS" CV="12" mask="XXXXXVXX" default="0">
-                    <enumVal>
-                        <enumChoice choice="Disable"/>
-                        <enumChoice choice="Enable"/>
-                    </enumVal>
-                </variable>
                 <variable item="Route Delay" CV="12" mask="XXVVXXXX" default="0">
                     <enumVal>
                         <enumChoice choice="1 Sec"/>
@@ -357,6 +397,11 @@
                         <splitVal offset="1" min="1" max="2045" /> 
                     </variable>
                     <variable item="MAIN Input Start Address" CV="51,52" mask="VVVVVVVV XXXXVVVV" default="0">
+                        <qualifier>
+                            <variableref>ServoMain</variableref>
+                            <relation>eq</relation>
+                            <value>0</value>
+                        </qualifier>
                         <splitVal offset="1" min="1" max="4093" />
                     </variable>
                     <variable item="AUX Input Start Address" CV="53,54" mask="VVVVVVVV XXXXVVVV" default="0">
@@ -389,7 +434,17 @@
                 </enumVal>
             </variable>
          
-        <!-- the .xsl file will insert here -->
+             <variable item="One Choice Enum v35" CV="1" mask="XXXXXXXX">
+                <qualifier>
+                    <variableref>Version</variableref>
+                    <relation>ge</relation>
+                    <value>53</value>
+                </qualifier>
+                <enumVal>
+                    <enumChoice choice="" />
+                </enumVal>
+            </variable>
+       <!-- the .xsl file will insert here -->
         
         </variables>
 
@@ -542,8 +597,8 @@
                     <display item="Disable Interrogate" format="checkbox" tooltip="Ignore Stationary Decoder Interrogation messages">
                         <label>Disable Statonary Interrogate</label>
                     </display>
-                    <display item="CV7 Interrogate" format="checkbox" tooltip="Treat a write to CV7 as an Interrogate">
-                        <label>Enable CV7 Interrogate</label>
+                    <display item="CV7 Special Use" format="checkbox" tooltip="Enables Special Functions when writing to CV7">
+                        <label>Enable CV7 Special Use</label>
                     </display>
                     <display item="Refresh Servos" format="checkbox" tooltip="Periodically send a pulse to all servos whether moving or not">
                         <label>Refresh Servos</label>
@@ -564,6 +619,32 @@
                         <label>Report DCC Change</label>
                     </display>
                     <label label=" "/>
+                </column>
+                <column>
+                    <label label="           "/>
+                </column>
+                <column>
+                    <label label=" "/>
+                    <display item="One Choice Enum v35" format="onradiobutton" layout="right" >
+                        <label>SEMAPHORE EFFECTS</label>
+                    </display>
+                    <display item="Semaphore Effect Type" format="radiobuttons" tooltip="Choose between Semaphore Bounce or Snap effect">
+                        <label>Type</label>
+                    </display>
+                    <label label=" "/>
+                    <display item="Semaphore Effect Scale Factor" format="radiobuttons" tooltip="Choose movement size">
+                        <label>Movement Size</label>
+                    </display>
+                    <label label=" "/>
+                    <display item="Semaphore Effect Speed" format="radiobuttons" tooltip="Choose bounce speed">
+                        <label>Speed</label>
+                    </display>
+                    <display item="One Choice Enum Effect Type" format="onradiobutton" layout="right">
+                        <label>&lt;html&gt;&lt;/html&gt;</label>
+                    </display>
+                    <display item="One Choice Enum Effect Type" format="onradiobutton" layout="right">
+                        <label>&lt;html&gt;&lt;/html&gt;</label>
+                    </display>
                 </column>
             </row>
             <row>
@@ -710,27 +791,53 @@
                         <group include="Quad-LN_S_v3">
                             <qualifier>
                                 <variableref>Major Version</variableref>
-                                <relation>le</relation>
-                                <value>2</value>
+                                <relation>lt</relation>
+                                <value>3</value>
                             </qualifier>
                             <label>
-                                <text>FIRMWARE VERSION 3.0 OR LATER IS REQUIRED TO USE THE Quad-LN_S_v3 TEMPLATE.</text>
+                                <text>FIRMWARE VERSION 3.x IS REQUIRED TO USE THE Quad-LN_S_v3 TEMPLATE.</text>
                             </label>
                             <label>
                                 <text>DO A READ SHEET.  IF THIS MESSAGE IS STILL PRESENT THEN USE THE Quad-LN_S_v1 TEMPLATE OR UPDATE YOUR FIRMWARE.</text>
+                            </label>
+                        </group>
+                        <group include="Quad-LN_S_v3">
+                            <qualifier>
+                                <variableref>Major Version</variableref>
+                                <relation>ge</relation>
+                                <value>4</value>
+                            </qualifier>
+                            <label>
+                                <text>FIRMWARE VERSION 4.x or LATER REQUIRES USE OF THE Quad-LN_S_v4 TEMPLATE.</text>
+                            </label>
+                            <label>
+                                <text>DO A READ SHEET.  IF THIS MESSAGE IS STILL PRESENT THEN USE THE Quad-LN_S_v4 TEMPLATE.</text>
+                            </label>
+                        </group>
+                        <group include="Quad-LN_S_v1">
+                            <qualifier>
+                                 <variableref>Major Version</variableref>
+                                 <relation>eq</relation>
+                                 <value>3</value>
+                            </qualifier>
+                            <label>
+                                <text>FIRMWARE VERSION 3.x REQUIRES USE OF THE Quad-LN_S_v3 TEMPLATE.</text>
+                            </label>
+                            <label>
+                                <text>DO A READ SHEET.  IF THIS MESSAGE IS STILL PRESENT THEN USE THE Quad-LN_S_v3 TEMPLATE.</text>
                             </label>
                         </group>
                         <group include="Quad-LN_S_v1">
                             <qualifier>
                                  <variableref>Major Version</variableref>
                                  <relation>ge</relation>
-                                 <value>3</value>
+                                 <value>4</value>
                             </qualifier>
                             <label>
-                                <text>FIRMWARE VERSION 3.0 REQUIRES USE OF THE Quad-LN_S_v3 TEMPLATE.</text>
+                                <text>FIRMWARE VERSION 4.x REQUIRES USE OF THE Quad-LN_S_v4 TEMPLATE.</text>
                             </label>
                             <label>
-                                <text>DO A READ SHEET.  IF THIS MESSAGE IS STILL PRESENT THEN USE THE Quad-LN_S_v3 TEMPLATE.</text>
+                                <text>DO A READ SHEET.  IF THIS MESSAGE IS STILL PRESENT THEN USE THE Quad-LN_S_v4 TEMPLATE.</text>
                             </label>
                         </group>
                         <group include="Quad-LN_S_v1">
@@ -749,7 +856,7 @@
                     </group>
                     <label label=" "/>
                     <label>
-                        <text>Decoder Template File Version: 3.04.0</text>
+                        <text>Decoder Template File Version: 3.05.0</text>
                     </label>
                     <label>
                         <text>Decoder Transform File Version: x.xx.x</text>

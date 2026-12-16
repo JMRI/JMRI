@@ -45,6 +45,12 @@
         <li><strong>Sensor Delay Adjust (milli secs)</strong> - The elapsed time can be reduced to
         compensate for sensor delays.</li>
 
+        <li><strong>Time-out for Each Sensor (secs)</strong><span class="since">since 5.19.3</span> -
+        If the loco does not reach the next sensor, or clear the timed section sensor, within this
+        many seconds, it is stopped and the profile or test ends; the speeds measured so far are
+        kept. Allow for the slowest step: the time to cross the timed section at that speed, and
+        to reach it from the start. Leave it empty to wait for ever, as before.</li>
+
         <li><strong>Create Sensors if Not Defined</strong> - Normally a PanelPro layout data xml
         file is loaded which includes the three occupancy sensors. If the three sensors have been
         defined with only system names and the preferences have been saved using
@@ -125,6 +131,13 @@
       how many steps to increment/decrement to the next sampling step. When a starting step is larger than 4
       be sure to place the loco in a position that will allow it to achieve full speed before
       reaching the block sensor.</p>
+
+      <p><span class="since">since 5.19.3</span>When a profile ends, any speed that is no
+      faster than the speed at a lower setting in the same direction is listed in the status
+      line, as a setting and direction, for example <em>5.6% forward</em>. Such a speed may come
+      from the loco slipping, stalling or being held back, dirty track, or a sensor reporting
+      late. Check those steps, and profile them again with <strong>Profile Start Step</strong>
+      and <strong>Profile End Step</strong> if needed.</p>
 
       <h3 id="repeats">Repeating the lowest steps</h3>
 

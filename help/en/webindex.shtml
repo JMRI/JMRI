@@ -2282,6 +2282,11 @@
             </li>
              
             <li>
+                <a href="html/web/InternetAccess.shtml">Web Access from the Internet </a>
+                <ul></ul>
+            </li>
+             
+            <li>
                 <a href="html/web/index.shtml">Web Access to JMRI </a>
                 <ul></ul>
             </li>

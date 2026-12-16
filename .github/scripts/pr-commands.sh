@@ -6,12 +6,14 @@
 #   REPO=JMRI/JMRI PR=16045 COMMENTER=someone COMMENT_ID=0 COMMENT_BODY=/rerun-failed \
 #     DRY_RUN=1 FAKE_ROLE=triage bash .github/scripts/pr-commands.sh
 
-# /rerun-failed reruns only these test workflows
+# /rerun-failed reruns only these workflows (the tests and the static analysis)
 RERUN_WORKFLOWS='[".github/workflows/headless-test.yml",
   ".github/workflows/windows-test.yml",
   ".github/workflows/windows-java25-test.yml",
   ".github/workflows/run-separate.yml",
-  ".github/workflows/run-separate-LinkedWarrantTest.yml"]'
+  ".github/workflows/run-separate-LinkedWarrantTest.yml",
+  ".github/workflows/static-analysis.yml",
+  ".github/workflows/static-analysis-25.yml"]'
 
 # /build-installers uses these required checks if it cannot read them from the branch rules
 INSTALLER_FALLBACK_CHECKS='["build", "tsc"]'
@@ -100,7 +102,7 @@ rerun_failed::reply() {
     if [ -n "$reruns" ]; then
         printf '@%s I reran the failed jobs in these test runs:\n\n%s' "$commenter" "$reruns"
     else
-        printf '@%s I found no failed test runs to rerun on commit %s.\n' "$commenter" "${sha:0:9}"
+        printf '@%s I found no failed test or static analysis runs to rerun on commit %s.\n' "$commenter" "${sha:0:9}"
     fi
     if [ -n "$skips" ]; then
         printf '\nI did not rerun these test runs:\n\n%s' "$skips"

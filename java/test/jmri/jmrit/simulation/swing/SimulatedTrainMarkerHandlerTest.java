@@ -17,6 +17,7 @@ import javax.swing.JPopupMenu;
 import jmri.Block;
 import jmri.InstanceManager;
 import jmri.Sensor;
+import jmri.TrainRecord;
 import jmri.jmrit.display.LocoIcon;
 import jmri.jmrit.display.TrackMarkerDropHandler;
 import jmri.jmrit.roster.RosterEntry;
@@ -52,6 +53,7 @@ public class SimulatedTrainMarkerHandlerTest {
     private SimulationTestLayout layout;
     private SimulatedTrainMarkerHandler handler;
     private final AtomicInteger told = new AtomicInteger();
+    private TrackMarkerDropHandler.TrainDetails details;
 
     private static Sensor sensor(Block b) {
         return java.util.Objects.requireNonNull(b.getSensor(), "the Block's sensor");
@@ -78,7 +80,10 @@ public class SimulatedTrainMarkerHandlerTest {
 
     private void drop(LocoIcon marker, Block block, Thread pressing) {
         ThreadingUtil.runOnGUI(() -> handler.markerDropped(marker, block, layout.getEditor(),
-                TrackMarkerDropHandler.Usual.TRAIN_TRACKING, told::incrementAndGet));
+                TrackMarkerDropHandler.Usual.TRAIN_TRACKING, train -> {
+                    told.incrementAndGet();
+                    details = train;
+                }));
         JUnitUtil.waitFor(() -> !pressing.isAlive(), "dialogs answered");
     }
 
@@ -106,6 +111,8 @@ public class SimulatedTrainMarkerHandlerTest {
     public void testOkPlacesTheTrainAndTellsTrainTracking() {
         drop(marker("3 Mail"), layout.block("Platform1"), press("OK"));
         assertEquals(1, told.get(), "train tracking told once");
+        assertEquals(TrainRecord.Detection.ENTIRE_TRAIN, details.getDetection(), "as the window offers");
+        assertEquals(PlaceTrainModel.DEFAULT_LENGTH_MM, details.getLengthMm(), 0.001);
         assertEquals(List.of(layout.block("Platform1")),
                 SimulationTestUtil.truth(java.util.Objects.requireNonNull(PlaceTrainModel.placedTrain("3 Mail"))).getBlocks());
     }

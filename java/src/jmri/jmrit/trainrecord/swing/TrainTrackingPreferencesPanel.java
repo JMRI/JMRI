@@ -1,6 +1,7 @@
 package jmri.jmrit.trainrecord.swing;
 
 import javax.swing.BoxLayout;
+import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -31,6 +32,8 @@ public class TrainTrackingPreferencesPanel extends JPanel implements Preferences
             TrainTrackingPreferences.DEFAULT_ARRIVAL_ALLOWANCE, TrainTrackingPreferences.MIN_ARRIVAL_ALLOWANCE,
             TrainTrackingPreferences.MAX_ARRIVAL_ALLOWANCE, 0.1));
 
+    private final JCheckBox recordSessions = new JCheckBox(Bundle.getMessage("PreferencesRecordSessions"));
+
     /** Make the tab, showing the preferences as they are. */
     public TrainTrackingPreferencesPanel() {
         setLayout(new BoxLayout(this, BoxLayout.PAGE_AXIS));
@@ -57,7 +60,13 @@ public class TrainTrackingPreferencesPanel extends JPanel implements Preferences
         arrivalAllowance.setToolTipText(tip2);
         add(row2);
 
+        recordSessions.setToolTipText(Bundle.getMessage("PreferencesRecordSessionsToolTip"));
+        JPanel row3 = new JPanel(new WrapLayout(WrapLayout.LEFT));
+        row3.add(recordSessions);
+        add(row3);
+
         stoppingTime.setValue(preferences().getStoppingTime());
+        recordSessions.setSelected(preferences().isRecordSessions());
         arrivalAllowance.setValue(preferences().getArrivalAllowance());
     }
 
@@ -91,6 +100,20 @@ public class TrainTrackingPreferencesPanel extends JPanel implements Preferences
      */
     void setArrivalAllowance(double allowance) {
         arrivalAllowance.setValue(allowance);
+    }
+
+    /**
+     * @return true if recording every session is shown chosen
+     */
+    boolean isRecordSessions() {
+        return recordSessions.isSelected();
+    }
+
+    /**
+     * @param record true to show recording every session chosen
+     */
+    void setRecordSessions(boolean record) {
+        recordSessions.setSelected(record);
     }
 
     /** {@inheritDoc} */
@@ -141,6 +164,7 @@ public class TrainTrackingPreferencesPanel extends JPanel implements Preferences
         TrainTrackingPreferences p = preferences();
         p.setStoppingTime(getStoppingTime());
         p.setArrivalAllowance(getArrivalAllowance());
+        p.setRecordSessions(isRecordSessions());
         p.savePreferences(ProfileManager.getDefault().getActiveProfile());
     }
 
@@ -149,7 +173,8 @@ public class TrainTrackingPreferencesPanel extends JPanel implements Preferences
     public boolean isDirty() {
         TrainTrackingPreferences p = preferences();
         return getStoppingTime() != p.getStoppingTime()
-                || Double.compare(getArrivalAllowance(), p.getArrivalAllowance()) != 0;
+                || Double.compare(getArrivalAllowance(), p.getArrivalAllowance()) != 0
+                || isRecordSessions() != p.isRecordSessions();
     }
 
     /** {@inheritDoc} */

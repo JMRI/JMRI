@@ -540,6 +540,14 @@ public abstract class Editor extends JmriJFrameWithPermissions
         }
     }
 
+    /** Notify web clients that one positionable object's visibility changed. */
+    public void notifyWebPanelObjectVisibilityChanged(Positionable positionable) {
+        if (this instanceof jmri.jmrit.display.panelEditor.PanelEditor
+                || this instanceof jmri.jmrit.display.controlPanelEditor.ControlPanelEditor) {
+            firePropertyChange("webPanelObjectVisibility", null, positionable);
+        }
+    }
+
     /**
      * Get scale for TargetPane drawing.
      *

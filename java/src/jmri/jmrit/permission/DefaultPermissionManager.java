@@ -2,6 +2,7 @@ package jmri.jmrit.permission;
 
 import java.awt.GraphicsEnvironment;
 import java.io.*;
+import java.security.SecureRandom;
 import java.util.*;
 
 import jmri.*;
@@ -27,6 +28,11 @@ public class DefaultPermissionManager implements PermissionManager {
                     null, 50, "REMOTE_GUEST", new Role[]{DefaultRole.ROLE_REMOTE_GUEST});
 
     private static final String DEFAULT_ADMIN_PASSWORD = "jmri";
+
+    /** The number of random bytes in the ID of a remote session. */
+    private static final int SESSION_ID_BYTES = 16;
+
+    private static final SecureRandom SESSION_ID_RANDOM = new SecureRandom();
 
     private static final DefaultUser USER_ADMIN =
             new DefaultUser(Bundle.getMessage("PermissionManager_User_Admin").toLowerCase(),
@@ -489,13 +495,27 @@ public class DefaultPermissionManager implements PermissionManager {
             if (newUser == null || !newUser.checkPassword(password)) {
                 return false;
             }
-            if (sessionId.length() == 0) {
-                sessionId.append(DefaultUser.getRandomString(10));
-            }
+            // Never keep the ID of the caller: somebody else may know it or may have chosen it.
+            _remoteUsers.remove(sessionId.toString());
+            sessionId.setLength(0);
+            sessionId.append(createSessionId());
             _remoteUsers.put(sessionId.toString(), newUser);
         }
         // notifyLoginListeners(true);
         return true;
+    }
+
+    /**
+     * Create an ID for a remote session. The ID cannot be predicted from
+     * earlier IDs. It has only letters, digits, '-' and '_', so it can be used
+     * in a cookie and in JSON as it is.
+     *
+     * @return the new ID
+     */
+    private static String createSessionId() {
+        byte[] bytes = new byte[SESSION_ID_BYTES];
+        SESSION_ID_RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     @Override

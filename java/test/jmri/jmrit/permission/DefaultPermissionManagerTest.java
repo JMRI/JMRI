@@ -11,7 +11,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Tests for DefaultPermissionManager session management.
@@ -25,6 +27,9 @@ public class DefaultPermissionManagerTest {
             "The permissions settings file did not load. The permission system is off."
                     + " JMRI did not change the setting and did not write the file."
                     + " Repair or remove the file, then start JMRI again.";
+
+    /** 128 random bits in the URL-safe Base64 alphabet, without padding. */
+    private static final String SESSION_ID_FORMAT = "[A-Za-z0-9_-]{22}";
 
     private DefaultPermissionManager manager;
 
@@ -43,7 +48,8 @@ public class DefaultPermissionManagerTest {
         assertTrue(result, "Remote login should succeed with valid credentials");
         assertNotNull(sessionId.toString(), "Session ID should not be null");
         assertFalse(sessionId.toString().isBlank(), "Session ID should not be empty or whitespace-only");
-        assertEquals(10, sessionId.length(), "Session ID should be 10 characters long");
+        assertTrue(sessionId.toString().matches(SESSION_ID_FORMAT),
+                "Session ID should be 22 URL-safe characters: " + sessionId);
     }
 
     /**
@@ -210,7 +216,24 @@ public class DefaultPermissionManagerTest {
     }
 
     /**
-     * Test that pre-existing session ID in StringBuilder is used.
+     * Test that no session ID is given twice, and that every one has the same format.
+     */
+    @Test
+    public void testSessionIdsDoNotRepeat() throws Exception {
+        manager.addUser("testuser", "testpass");
+
+        Set<String> sessionIds = new HashSet<>();
+        for (int i = 0; i < 10_000; i++) {
+            StringBuilder sessionId = new StringBuilder();
+            assertTrue(manager.remoteLogin(sessionId, Locale.getDefault(), "testuser", "testpass"));
+            assertTrue(sessionId.toString().matches(SESSION_ID_FORMAT), "Session ID format: " + sessionId);
+            assertTrue(sessionIds.add(sessionId.toString()), "Session ID should not repeat: " + sessionId);
+        }
+    }
+
+    /**
+     * Test that a login does not keep a session ID that the caller passes in. Someone else may have chosen that ID
+     * (session fixation), so it must not become the ID of a logged in session.
      */
     @Test
     public void testRemoteLoginWithPreExistingSessionId() throws Exception {
@@ -221,10 +244,48 @@ public class DefaultPermissionManagerTest {
         boolean result = manager.remoteLogin(sessionId, Locale.getDefault(), "testuser", "testpass");
 
         assertTrue(result, "Remote login should succeed");
-        assertEquals("my-custom-session-id", sessionId.toString(),
-                "Pre-existing session ID should be preserved");
-        assertTrue(manager.isRemotelyLoggedIn("my-custom-session-id"),
-                "Pre-existing session ID should be registered");
+        assertTrue(sessionId.toString().matches(SESSION_ID_FORMAT),
+                "Pre-existing session ID should be replaced by a new one: " + sessionId);
+        assertTrue(manager.isRemotelyLoggedIn(sessionId.toString()),
+                "New session ID should be registered");
+        assertFalse(manager.isRemotelyLoggedIn("my-custom-session-id"),
+                "Pre-existing session ID should not be registered");
+    }
+
+    /**
+     * Test that a login with the ID of a logged in session ends that session and no other.
+     */
+    @Test
+    public void testRemoteLoginAgainEndsOldSession() throws Exception {
+        manager.addUser("testuser", "testpass");
+        StringBuilder otherSessionId = new StringBuilder();
+        manager.remoteLogin(otherSessionId, Locale.getDefault(), "testuser", "testpass");
+        StringBuilder sessionId = new StringBuilder();
+        manager.remoteLogin(sessionId, Locale.getDefault(), "testuser", "testpass");
+        String oldSessionId = sessionId.toString();
+
+        assertTrue(manager.remoteLogin(sessionId, Locale.getDefault(), "testuser", "testpass"));
+
+        assertNotEquals(oldSessionId, sessionId.toString(), "A new login should give a new session ID");
+        assertTrue(manager.isRemotelyLoggedIn(sessionId.toString()), "The new session should exist");
+        assertFalse(manager.isRemotelyLoggedIn(oldSessionId), "The old session should be removed");
+        assertTrue(manager.isRemotelyLoggedIn(otherSessionId.toString()), "The other session should still exist");
+    }
+
+    /**
+     * Test that a failed login changes neither the session ID of the caller nor its session.
+     */
+    @Test
+    public void testFailedRemoteLoginKeepsSession() throws Exception {
+        manager.addUser("testuser", "testpass");
+        StringBuilder sessionId = new StringBuilder();
+        manager.remoteLogin(sessionId, Locale.getDefault(), "testuser", "testpass");
+        String oldSessionId = sessionId.toString();
+
+        assertFalse(manager.remoteLogin(sessionId, Locale.getDefault(), "testuser", "wrongpass"));
+
+        assertEquals(oldSessionId, sessionId.toString(), "The session ID should not change");
+        assertTrue(manager.isRemotelyLoggedIn(oldSessionId), "The session should still exist");
     }
 
     /**
