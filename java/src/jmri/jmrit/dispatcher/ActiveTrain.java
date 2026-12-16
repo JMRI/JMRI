@@ -1153,14 +1153,23 @@ public class ActiveTrain implements PropertyChangeProvider {
      * train's route goes round a loop to where its own tail is, is not one:
      * the train waits for its tail to leave it.
      *
+     * <p>
+     * Only once the train has turned round: it runs the way its Sections
+     * are now allocated. Allocation turns round as soon as the last Section
+     * of the way it was going is allocated, while the train may still be on
+     * its way there, holding the Sections ahead of it; those are not behind
+     * it to go back through. The train turns round when it stops there, at
+     * the end of its Transit or back at its start.
+     *
      * @param s   the Section asked for
      * @param seq its sequence number in the Transit
      * @return the train's allocation of it at that sequence number, if the
-     *         Section is the train's next and the train has held it since
-     *         before it turned round; otherwise null
+     *         Section is the train's next, the train has held it since
+     *         before it turned round, and has turned round; otherwise null
      */
     AllocatedSection getAllocationToGoBackThrough(Section s, int seq) {
-        if (s == null || s != mNextSectionToAllocate || seq != mNextSectionSeqNumber) {
+        if (s == null || s != mNextSectionToAllocate || seq != mNextSectionSeqNumber
+                || mTransitReversed != mAllocationReversed) {
             return null;
         }
         synchronized (sectionStateLock) {
