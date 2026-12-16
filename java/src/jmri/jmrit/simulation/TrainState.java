@@ -3,6 +3,7 @@ package jmri.jmrit.simulation;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -95,6 +96,12 @@ final class TrainState {
      * main since. Changed only under the layout's lock.
      */
     final SimulatedLoco[] locos;
+    /**
+     * For each loco, the consist the consist managers last put it in, or
+     * null: what {@link #consistsRead} applied, so it can be taken off again.
+     * Changed only under the layout's lock.
+     */
+    final ConsistFollower.Member[] fromConsists;
     final long placedNanos;
     /** The front position. */
     double position;
@@ -143,6 +150,7 @@ final class TrainState {
         decoders = new DecoderModel[n];
         latched = new SimulatedSpeedSource.Command[n];
         locos = train.getLocos().toArray(new SimulatedLoco[n]);
+        fromConsists = new ConsistFollower.Member[n];
         for (int i = 0; i < n; i++) {
             decoders[i] = DecoderModel.of(locos[i], train.isAdjustmentAppliedOutsideConsist());
         }
@@ -174,6 +182,7 @@ final class TrainState {
         this.decoders = unpowered ? new DecoderModel[0] : whole.decoders;
         this.latched = unpowered ? new SimulatedSpeedSource.Command[0] : whole.latched;
         this.locos = unpowered ? new SimulatedLoco[0] : whole.locos;
+        this.fromConsists = unpowered ? new ConsistFollower.Member[0] : whole.fromConsists;
         this.position = whole.position - from;
         this.speed = whole.speed;
         this.spans.addAll(whole.spans);
@@ -199,8 +208,8 @@ final class TrainState {
             return 0.0;
         }
         boolean forward = c.isForward();
-        if (loco.isInConsist() && (loco.getCv19() & 0x80) != 0) {
-            forward = !forward; // S-9.2.1: bit 7 of CV19 reverses the loco within the consist
+        if (loco.isReversedInConsist()) {
+            forward = !forward; // S-9.2.1: bit 7 of CV19 reverses the loco within the consist; a command station consist the same
         }
         return forward ? c.getSetting() : -c.getSetting();
     }
@@ -315,6 +324,41 @@ final class TrainState {
             }
         }
         return taken;
+    }
+
+    /**
+     * The consists as the consist managers now have them: each loco in one
+     * takes it, as its decoder would (an advanced consist's CV19), or as its
+     * command station sends to it; a loco taken out is put back.
+     *
+     * @param members each loco in a consist, by its own address
+     * @return true if a loco changed
+     */
+    boolean consistsRead(Map<DccLocoAddress, ConsistFollower.Member> members) {
+        boolean changed = false;
+        for (int i = 0; i < locos.length; i++) {
+            ConsistFollower.Member now = members.get(locos[i].getAddress());
+            ConsistFollower.Member was = fromConsists[i];
+            if (Objects.equals(now, was)) {
+                continue;
+            }
+            SimulatedLoco loco = locos[i];
+            if (was != null) {
+                if (!was.advanced) {
+                    loco = loco.withCommandStationConsist(null, false);
+                } else if (now == null || !now.advanced) {
+                    loco = loco.withCv(19, 0); // as the consist's removal writes it
+                }
+            }
+            if (now != null) {
+                loco = now.advanced ? loco.withCv(19, now.cv19()) : loco.withCommandStationConsist(now.consist, now.reversed);
+            }
+            fromConsists[i] = now;
+            locos[i] = loco;
+            decoders[i] = DecoderModel.of(loco, train.isAdjustmentAppliedOutsideConsist()).from(decoders[i]);
+            changed = true;
+        }
+        return changed;
     }
 
     boolean idle(SimulatedLayout layout) {

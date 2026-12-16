@@ -82,6 +82,20 @@ public class SimulatedLocoTest {
         assertThrows(IllegalArgumentException.class, () -> l.withCv(19, 256));
     }
 
+    @Test
+    public void testCommandStationConsist() {
+        SimulatedLoco l = SimulatedLoco.builder(new DccLocoAddress(3, false)).consist(0, 5, 5).build();
+        DccLocoAddress consist = new DccLocoAddress(1234, true);
+        SimulatedLoco in = l.withCommandStationConsist(consist, true);
+        assertEquals(consist, in.getRespondingAddress(), "a long consist address, which CV19 can't hold");
+        assertTrue(in.isReversedInConsist());
+        assertFalse(in.isInConsist(), "its decoder isn't consisted, so CV23 and CV24 don't apply");
+        SimulatedLoco out = in.withCommandStationConsist(null, true);
+        assertEquals(new DccLocoAddress(3, false), out.getRespondingAddress());
+        assertFalse(out.isReversedInConsist());
+        assertEquals(10 | 0x80, l.withCv(19, 10 | 0x80).withCommandStationConsist(null, false).getCv19());
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

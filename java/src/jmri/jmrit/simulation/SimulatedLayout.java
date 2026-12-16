@@ -182,6 +182,15 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
      * outside the source's call, by whichever thread moves the trains next.
      */
     private final AtomicBoolean rewatch = new AtomicBoolean(false);
+    /** The consists JMRI has made, followed from the first placement on. */
+    private final ConsistFollower consistFollower = new ConsistFollower(this::consistsRead);
+    private boolean followingConsists;
+    /**
+     * Each loco in a consist, by its own address, as last read. Replaced
+     * whole, never changed, so a read sees one reading.
+     */
+    @Nonnull
+    private volatile Map<DccLocoAddress, ConsistFollower.Member> consistMembers = Map.of();
     private final PropertyChangeListener connectionListener = this::connectionsChanged;
 
     /**
@@ -421,6 +430,29 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         wake();
     }
 
+    /**
+     * The consists, as the consist managers now have them: each placed loco
+     * in one follows it, and one taken out obeys its own address again.
+     */
+    private void consistsRead(Map<DccLocoAddress, ConsistFollower.Member> members) {
+        synchronized (this) {
+            consistMembers = Map.copyOf(members);
+            Set<DccLocoAddress> before = respondingAddresses();
+            boolean changed = false;
+            for (TrainState t : trains.values()) {
+                changed |= t.consistsRead(consistMembers);
+            }
+            if (!changed) {
+                return;
+            }
+            log.debug("Consists now {}", consistMembers);
+            if (!respondingAddresses().equals(before)) {
+                rewatch.set(true);
+            }
+        }
+        wake();
+    }
+
     /** Tell the sources again which addresses are obeyed, if a CV write changed them. */
     private void rewatchIfNeeded() {
         if (rewatch.getAndSet(false)) {
@@ -595,6 +627,11 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
             }
         }
         watchConnections();
+        if (!followingConsists) {
+            followingConsists = true;
+            consistFollower.start();
+        }
+        t.consistsRead(consistMembers);
         trains.put(train, t);
         // the detected stretches already in Blocks
         List<Event> events = new ArrayList<>();
@@ -701,6 +738,12 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
     @InvokeOnAnyThread
     public void dispose() {
         removeAll();
+        synchronized (this) {
+            if (followingConsists) {
+                followingConsists = false;
+                consistFollower.stop();
+            }
+        }
         synchronized (watching) {
             for (SimulatedSpeedSource s : sources) {
                 s.removeCommandListener(commandListener);

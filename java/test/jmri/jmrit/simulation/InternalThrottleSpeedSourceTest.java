@@ -423,6 +423,109 @@ public class InternalThrottleSpeedSourceTest {
         consist.dispose();
     }
 
+    @Test
+    public void testConsistByCommandStationPacketsMovesTrain() {
+        // an advanced consist sent as packets by a command station, as CBUS and DCC++ make one: no CV write is seen
+        Block[] b = SimulationTestUtil.line(500, "A", "B", "C");
+        VirtualTrain t = SimulationTestUtil.train("T", 3, 200, 250);
+        SimulationTestUtil.place(t, b[1], b[0], 300);
+        jmri.CommandStation station = new jmri.CommandStation() {
+            @Override
+            public boolean sendPacket(byte[] packet, int repeats) {
+                return true;
+            }
+
+            @Override
+            public String getUserName() {
+                return "Station";
+            }
+
+            @Override
+            public String getSystemPrefix() {
+                return "S";
+            }
+        };
+        InstanceManager.setDefault(jmri.jmrit.consisttool.ConsistPreferencesManager.class,
+                new jmri.jmrit.consisttool.ConsistPreferencesManager());
+        // stored after the train is placed, as the Internal connection makes its own when the Consist Tool asks
+        jmri.ConsistManager manager = new jmri.implementation.NmraConsistManager(station);
+        InstanceManager.store(manager, jmri.ConsistManager.class);
+        jmri.util.ThreadingUtil.runOnGUI(() ->
+                manager.getConsist(new DccLocoAddress(10, false)).add(new DccLocoAddress(3, false), true));
+        SimulationTestUtil.throttle(10).setSpeedSetting(0.5f);
+        SimulationTestUtil.waitForFrontIn(t, b[2]);
+    }
+
+    @Test
+    public void testCommandStationConsistFollowedAndLeft() {
+        // a consist the command station keeps, as LocoNet's: the loco's decoder is not consisted
+        StationConsistManager manager = new StationConsistManager();
+        InstanceManager.store(manager, jmri.ConsistManager.class);
+        Block[] b = SimulationTestUtil.line(500, "A", "B", "C", "D");
+        VirtualTrain t = SimulationTestUtil.train("T", 3, 200, 250);
+        SimulationTestUtil.place(t, b[1], b[0], 300);
+        jmri.Consist consist = jmri.util.ThreadingUtil.runOnGUIwithReturn(
+                () -> manager.getConsist(new DccLocoAddress(20, false)));
+        jmri.util.ThreadingUtil.runOnGUI(() -> consist.add(new DccLocoAddress(3, false), false));
+        DccThrottle onConsist = SimulationTestUtil.throttle(20);
+        onConsist.setIsForward(false);
+        onConsist.setSpeedSetting(0.5f);
+        SimulationTestUtil.waitForFrontIn(t, b[2]); // reversed in the consist: it runs forward
+        onConsist.setSpeedSetting(0.0f);
+        jmri.util.ThreadingUtil.runOnGUI(() -> consist.remove(new DccLocoAddress(3, false)));
+        SimulationTestUtil.throttle(3).setSpeedSetting(0.5f);
+        SimulationTestUtil.waitForFrontIn(t, b[3]); // out of the consist, it obeys its own address again
+    }
+
+    /** Consists kept by a command station, as LocoNet's are: the decoders aren't told. */
+    private static final class StationConsistManager extends jmri.implementation.AbstractConsistManager {
+
+        @Override
+        protected jmri.Consist addConsist(jmri.LocoAddress address) {
+            jmri.Consist c = new StationConsist((DccLocoAddress) address);
+            consistTable.put(address, c);
+            notifyConsistListChanged();
+            return c;
+        }
+
+        @Override
+        public boolean isCommandStationConsistPossible() {
+            return true;
+        }
+
+        @Override
+        public boolean csConsistNeedsSeperateAddress() {
+            return false;
+        }
+    }
+
+    private static final class StationConsist extends jmri.implementation.DccConsist {
+
+        StationConsist(DccLocoAddress address) {
+            super(address, null);
+            consistType = CS_CONSIST;
+        }
+
+        @Override
+        public void add(DccLocoAddress address, boolean directionNormal) {
+            consistList.add(address);
+            consistDir.put(address, directionNormal);
+            notifyConsistListeners(address, jmri.ConsistListener.OPERATION_SUCCESS);
+        }
+
+        @Override
+        public boolean getLocoDirection(DccLocoAddress address) {
+            return consistDir.getOrDefault(address, true);
+        }
+
+        @Override
+        public void remove(DccLocoAddress address) {
+            consistList.remove(address);
+            consistDir.remove(address);
+            notifyConsistListeners(address, jmri.ConsistListener.OPERATION_SUCCESS);
+        }
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();
