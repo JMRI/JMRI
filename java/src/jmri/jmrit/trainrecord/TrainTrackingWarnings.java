@@ -23,7 +23,6 @@ import jmri.TrainRecord.SpeedCommand;
 import jmri.TrainRecordManager;
 import jmri.beans.PropertyChangeSupport;
 import jmri.implementation.TrainTrackingPreferences;
-import jmri.jmrit.roster.RosterEntry;
 import jmri.util.ThreadingUtil;
 
 /**
@@ -100,6 +99,7 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
     private final List<Warning> warnings = new ArrayList<>();
     private final Map<TrainRecord, Long> pastEndSince = new HashMap<>();
     private final Map<TrainRecord, Emptied> emptied = new HashMap<>();
+    private final RosterMomentum momentum = new RosterMomentum();
     private final PropertyChangeListener managerListener = this::managerChanged;
     private final PropertyChangeListener recordListener = this::recordChanged;
     private final javax.swing.Timer timer = new javax.swing.Timer(1000, e -> checkOverdue(System.nanoTime()));
@@ -292,7 +292,8 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
                 emptied.remove(r);
                 continue;
             }
-            TrainPositionEstimate e = TrainPositionEstimator.estimateDetected(r, momentumOf(r), nowNanos);
+            TrainPositionEstimate e = TrainPositionEstimator.estimateDetected(r, momentum.of(r.getFirstRosterEntry()),
+                    nowNanos);
             List<TrainRecord.TrailEntry> trail = r.getTrail();
             double length = e == null || trail.isEmpty() ? 0
                     : TrainPositionEstimator.lengthOn(e.getBlock(), trail.get(trail.size() - 1).getFrom());
@@ -397,12 +398,6 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
         return lead == null ? null : r.getLastCommand(lead);
     }
 
-    private static TrainPositionEstimator.Momentum momentumOf(TrainRecord r) {
-        jmri.BasicRosterEntry entry = r.getFirstRosterEntry();
-        return entry instanceof RosterEntry ? TrainPositionEstimator.Momentum.fromRoster((RosterEntry) entry)
-                : TrainPositionEstimator.Momentum.NONE;
-    }
-
     /** {@inheritDoc} */
     @Override
     public void dispose() {
@@ -416,6 +411,7 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
         }
         warnings.clear();
         pastEndSince.clear();
+        momentum.clear();
     }
 
     /**
