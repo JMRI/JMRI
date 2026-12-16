@@ -148,8 +148,9 @@
             <li>The comment must contain only the command, with no other text.
             <li>Use a normal comment in the PR conversation. Review comments and edited comments do
                 not start the command.
-            <li>The command reruns only the test workflows above (Windows CI, headless and separate
-                tests), and only for the latest commit of the PR.
+            <li>The command reruns only the test and static analysis workflows above (Windows CI,
+                headless and separate tests, and static analysis), and only for the latest commit of
+                the PR.
             <li>The command reruns each run one time only. A new commit starts new runs, so you can
                 use the command again.
             <li>A rerun runs the whole failed job again, not only the tests that failed.
