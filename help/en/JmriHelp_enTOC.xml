@@ -985,6 +985,8 @@
 
   </tocitem>
  </tocitem>
- <tocitem text="Web Access to JMRI " target="html.web.index"/>
+ <tocitem text="Web Access to JMRI " target="html.web.index">
+  <tocitem text="Web Access from the Internet " target="html.web.InternetAccess"/>
+ </tocitem>
 
 </toc>
