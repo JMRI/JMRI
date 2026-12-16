@@ -675,9 +675,9 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
         }
         throttlesPanel.remove((ThrottleFrame)tf);
         throttleFrames.remove(tf);
-        throttlesLayout.invalidateLayout(throttlesPanel);
-        updateGUI();
+        throttlesLayout.invalidateLayout(throttlesPanel);        
         updateCurentThrottleFrame();
+        updateGUI();
         pcs.firePropertyChange("ThrottleFrameRemoved", tf, getCurentThrottleController());
     }
 

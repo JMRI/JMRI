@@ -527,6 +527,10 @@ public class ThrottleFrame extends JDesktopPane implements ComponentListener, Th
 
     @Override
     public void componentShown(ComponentEvent e) {
+        if (! this.isVisible()) {
+            log.debug("ThrottleFrame.componentShown() called while not visible, ignoring"); // seen on Linux JVM 21
+            return;
+        }
         throttleWindow.setCurrentThrottleFrame(this);
         if (willSwitch) {
             setEditMode(this.throttleWindow.isEditMode());
