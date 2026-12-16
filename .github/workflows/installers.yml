@@ -28,6 +28,7 @@ jobs:
       branch: ${{ steps.target.outputs.branch }}
       pr: ${{ steps.target.outputs.pr }}
       official: ${{ steps.target.outputs.official }}
+      too-old: ${{ steps.too-old.outputs.too-old }}
     steps:
     # catch mistakes in the form within seconds, not after a 15 minute build
     - name: Work out what to build
@@ -88,6 +89,16 @@ jobs:
       with:
         ref: ${{ steps.target.outputs.checkout }}
         persist-credentials: false
+    # the steps below need these parts of the branch, so fail now and not after a 15 minute build
+    - name: Check that the branch has what this workflow needs
+      id: too-old
+      run: |
+        if ! grep -q 'name="packages-ci"' build.xml \
+            || ! grep -q 'SAVE_UNINSTALLER' scripts/WinInstallFiles/InstallJMRI.nsi; then
+          echo "too-old=true" >> "$GITHUB_OUTPUT"
+          echo "::error::This branch is older than the installer workflow. Merge master into this branch, then build again."
+          exit 1
+        fi
     - name: Set up JDK 11
       uses: actions/setup-java@v6
       with:
@@ -546,6 +557,7 @@ jobs:
       PR: ${{ needs.build.outputs.pr }}
       COMMIT: ${{ inputs.commit }}
       BUILD_RESULT: ${{ needs.build.result }}
+      TOO_OLD: ${{ needs.build.outputs.too-old }}
       MACOS_RESULT: ${{ needs.macos-sign.result }}
       WINDOWS_RESULT: ${{ needs.windows-sign.result }}
       RUN_ID: ${{ github.run_id }}
@@ -556,6 +568,12 @@ jobs:
         at=${COMMIT:+ (${COMMIT:0:9})}
         if [ "$BUILD_RESULT" = cancelled ] || [ "$MACOS_RESULT" = cancelled ] || [ "$WINDOWS_RESULT" = cancelled ]; then
           echo "Cancelled, most likely by a newer build of this PR, so no comment"
+          exit 0
+        fi
+        if [ "$TOO_OLD" = true ]; then
+          gh pr comment "$PR" -R "$REPO" --body "Installer build for PR #$PR$at failed: $RUN_URL
+
+        This branch is older than the installer workflow. Merge master into this branch, then build again."
           exit 0
         fi
         if [ "$BUILD_RESULT" != success ] || [ "$MACOS_RESULT" != success ] || [ "$WINDOWS_RESULT" != success ]; then
