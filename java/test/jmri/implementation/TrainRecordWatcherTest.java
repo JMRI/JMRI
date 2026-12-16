@@ -277,6 +277,7 @@ public class TrainRecordWatcherTest {
         sa.setSensorDebounceGoingInActiveTimer(60_000);
         sa.setUseDefaultTimerSettings(false);
         TrainRecord r = manager.newRecord("T1");
+        r.setDetection(TrainRecord.Detection.ENTIRE_TRAIN);
         place(r, true, b[0]);
         occupy(b[1]);
         occupy(b[2]);
@@ -289,10 +290,51 @@ public class TrainRecordWatcherTest {
     public void testGapKept() {
         Block[] b = line("A", "B", "C");
         TrainRecord r = manager.newRecord("T1");
+        r.setDetection(TrainRecord.Detection.ENTIRE_TRAIN);
         place(r, true, b[2], b[1], b[0]);
         clear(b[1]);
         assertEquals(List.of(b[2], b[1], b[0]), r.getBlocks(), "a Block between others is kept");
         assertEquals(Confidence.ESTIMATED, r.getConfidence());
+    }
+
+    /**
+     * Nothing has said how a train driven only from a throttle is detected:
+     * a Block between its ends that shows empty may only have its undetected
+     * middle over it, so it is not taken as a drop-out while both ends are
+     * seen.
+     */
+    @Test
+    public void testGapUnderATrainWhoseDetectionIsNotSet() {
+        Block[] b = line("A", "B", "C");
+        TrainRecord r = manager.newRecord("T1");
+        assertFalse(r.isDetectionSet());
+        place(r, true, b[2], b[1], b[0]);
+        clear(b[1]);
+        assertEquals(List.of(b[2], b[1], b[0]), r.getBlocks(), "B is kept");
+        assertEquals(Confidence.CONFIRMED, r.getConfidence(), "its middle may not be detected");
+    }
+
+    /**
+     * A Head and Tail train: detection sees its loco and a marker at its rear.
+     * A Block between them shows empty while only the undetected middle of the
+     * train is over it, as when the train crosses a Block shorter than the
+     * gap: not a drop-out.
+     */
+    @Test
+    public void testGapUnderAHeadAndTailTrainIsNotADropout() {
+        Block[] b = line("A", "B", "C");
+        TrainRecord r = manager.newRecord("T1");
+        r.setDetection(TrainRecord.Detection.HEAD_AND_TAIL);
+        place(r, true, b[2], b[1], b[0]);
+        clear(b[1]);
+        assertEquals(List.of(b[2], b[1], b[0]), r.getBlocks(), "B is kept");
+        assertEquals(Confidence.CONFIRMED, r.getConfidence(), "only its undetected middle is over B");
+        for (TrainRecord.Reason reason : r.getHistory()) {
+            assertNotEquals(TrainRecord.Reason.Rule.KEPT_AFTER_DROPOUT, reason.getRule());
+        }
+
+        clear(b[0]); // its tail marker leaves A, so the train has left A; B, now at its rear, is left with it
+        assertEquals(Confidence.CONFIRMED, r.getConfidence());
     }
 
     @Test
@@ -828,6 +870,7 @@ public class TrainRecordWatcherTest {
         }
         TrainRecord r = train("T1", 3, 0.4f, nanos);
         ThreadingUtil.runOnLayout(() -> r.setLength(TrainRecord.LengthSource.ENTERED, 900.0));
+        r.setDetection(TrainRecord.Detection.ENTIRE_TRAIN);
         place(r, true, b[0]);
         occupy(b[1]);
         occupy(b[2]);
@@ -1112,6 +1155,7 @@ public class TrainRecordWatcherTest {
             x.setLength(600);
         }
         TrainRecord r = train("T1", 3, 0.4f, nanos);
+        r.setDetection(TrainRecord.Detection.ENTIRE_TRAIN);
         place(r, true, b[0]);
         occupy(b[1]);
         occupy(b[2]);

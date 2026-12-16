@@ -3939,11 +3939,11 @@ public final class LayoutEditor extends PanelEditor implements MouseWheelListene
         for (TrackMarkerDropHandler handler : java.util.ServiceLoader.load(TrackMarkerDropHandler.class)) {
             if (handler.isActive()) {
                 handler.markerDropped(marker, block, this, TrackMarkerDropHandler.Usual.TRAIN_TRACKING,
-                        () -> markerTrainIsIn(marker, block));
+                        train -> markerTrainIsIn(marker, block, train));
                 return;
             }
         }
-        markerTrainIsIn(marker, block);
+        markerTrainIsIn(marker, block, null);
     }
 
     /**
@@ -3951,8 +3951,10 @@ public final class LayoutEditor extends PanelEditor implements MouseWheelListene
      *
      * @param marker the marker
      * @param block  the Block
+     * @param train  what else is known of the train, or null
      */
-    private void markerTrainIsIn(@Nonnull LocoIcon marker, @Nonnull jmri.Block block) {
+    private void markerTrainIsIn(@Nonnull LocoIcon marker, @Nonnull jmri.Block block,
+            @CheckForNull TrackMarkerDropHandler.TrainDetails train) {
         String name = marker.getText();
         if (name == null || name.isEmpty()) {
             name = marker.getUnRotatedText();
@@ -3972,6 +3974,12 @@ public final class LayoutEditor extends PanelEditor implements MouseWheelListene
         jmri.util.ThreadingUtil.runOnLayout(() -> {
             jmri.TrainRecord r = jmri.jmrit.trainrecord.TrainCorrections.recordForMarker(marker.getRosterEntry(), text);
             if (r != null) {
+                if (train != null && train.getDetection() != null) {
+                    r.setDetection(train.getDetection());
+                }
+                if (train != null && train.getLengthMm() != null) {
+                    r.setLength(jmri.TrainRecord.LengthSource.ENTERED, train.getLengthMm());
+                }
                 jmri.jmrit.trainrecord.TrainCorrections.trainIsHere(r, block);
             }
         });

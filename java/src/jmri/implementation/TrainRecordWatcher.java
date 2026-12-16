@@ -1112,6 +1112,11 @@ public class TrainRecordWatcher {
                         Reason.Rule.ENTERED_UNEXPLAINED_BEYOND);
                 beforeAmbiguity.remove(r);
                 r.left(block, Reason.Rule.LEFT);
+            } else if (blocks.size() > 1 && mayHaveUndetectedMiddle(r) && endsSeen(blocks)) {
+                // detection may see this train only in places, such as its loco and a marker at its rear, and still
+                // sees both its ends: a Block between them is expected to show empty while only the undetected
+                // middle of the train is over it, so it is kept, and nothing is lost
+                continue;
             } else if (r.getConfidence() == Confidence.CONFIRMED
                     && (blocks.size() > 1 || darkNeighbours(block, blocks).isEmpty())) {
                 // it can't have left; from its only Block it may have gone on into a dark Block, and is just not seen
@@ -1273,6 +1278,33 @@ public class TrainRecordWatcher {
             }
         }
         return false;
+    }
+
+    /**
+     * May part of this train's middle be undetected? It may with Head Only,
+     * Head and Tail, or markers of its own, and for a train nothing has said
+     * how it is detected, such as one driven only from a throttle.
+     *
+     * @param r a train's record
+     * @return false if detection is known to see the whole of it
+     */
+    private static boolean mayHaveUndetectedMiddle(DefaultTrainRecord r) {
+        return !r.isDetectionSet() || r.getMarkers().stream()
+                .noneMatch(m -> m.getPlacement() == TrainRecord.DetectionMarker.Placement.WHOLE_TRAIN);
+    }
+
+    /**
+     * Do the Blocks at both ends of a train have detectors that show them
+     * occupied?
+     *
+     * @param blocks a train's Blocks, more than one
+     * @return true if both end Blocks are detected and show occupied
+     */
+    private boolean endsSeen(List<Block> blocks) {
+        Block first = blocks.get(0);
+        Block last = blocks.get(blocks.size() - 1);
+        return detector(first) != null && first.getState() == Block.OCCUPIED
+                && detector(last) != null && last.getState() == Block.OCCUPIED;
     }
 
     /**

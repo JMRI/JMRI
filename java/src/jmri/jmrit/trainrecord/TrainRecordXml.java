@@ -66,7 +66,9 @@ final class TrainRecordXml {
     static Element store(@Nonnull TrainRecord r) {
         Element e = new Element(TRAIN_RECORD);
         e.setAttribute(NAME, r.getName());
-        e.setAttribute(DETECTION, r.getDetection().name());
+        if (r.isDetectionSet()) {
+            e.setAttribute(DETECTION, r.getDetection().name());
+        }
         Double entered = r.getLength(LengthSource.ENTERED);
         if (entered != null) {
             e.setAttribute(ENTERED_LENGTH, Double.toString(entered));
@@ -191,7 +193,7 @@ final class TrainRecordXml {
         }
         if (detection == Detection.CUSTOM) {
             r.setCustomMarkers(markers);
-        } else {
+        } else if (e.getAttribute(DETECTION) != null) {
             r.setDetection(detection);
         }
         if (entered != null) {

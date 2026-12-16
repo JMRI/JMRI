@@ -150,8 +150,8 @@
 
         <li><strong>Also tell train tracking it is here</strong>: ticked, the drop also tells
         <a href="../../../package/jmri/jmrit/trainrecord/TrainTracking.shtml">train tracking</a>
-        where the train is, as a dropped marker does on a real layout. Unticked, train tracking is
-        left to find the train from its detectors.</li>
+        where the train is, as a dropped marker does on a real layout, with its length and how it
+        is detected. Unticked, train tracking is left to find the train from its detectors.</li>
       </ul>
 
       <p>If the train can't be placed there, the window says why and asks again. Dropping the
