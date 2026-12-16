@@ -159,11 +159,13 @@
       in the table. 'Drag and Drop' and 'Copy and Paste' are implemented to provide easy ways to
       move text from table to table.</p>
 
-      <h3 id="import">Importing Blocks</h3>
+      <h3 id="import"><span class="since">since 5.19.3</span>Importing Blocks</h3>
 
       <p>If your track is drawn in Layout Editor, you don't need to enter it again to use Warrants.
       Choose <strong>Import Blocks as Occupancy Blocks</strong> in the <strong>Options</strong>
-      menu. It makes an OBlock for each Block, with the Block's sensor, length and other settings, a
+      menu: with the tabbed tables, the Options menu of the Tables window while Occupancy Blocks
+      is selected in its list; with the desktop, the Options menu of the Occupancy Block, Portal,
+      Path frame. It makes an OBlock for each Block, with the Block's sensor, length and other settings, a
       Portal between each pair of neighbours, and an OPath for each way a train can go through the
       Block, with the turnouts it needs.</p>
 
@@ -351,6 +353,19 @@
       This menu has the standard menu items for saving configuration files and panels.
       <h3>The Edit menu</h3>
       This menu has the standard menu items for Cut, Copy and Paste.
+      <h3>The Options menu</h3>
+      <span class="since">since 5.19.3</span>With the tabbed tables, this menu is also in the Tables
+      window while Occupancy Blocks is selected.
+      <ul>
+        <li><strong>Suppress Warnings and Error Messages</strong> or <strong>Show Warnings and
+        Error Messages</strong>: whether you are warned about entries that don't fit.</li>
+
+        <li><strong><a href="#import">Import Blocks as Occupancy Blocks</a></strong>: makes
+        Occupancy Blocks, Portals and OPaths from your Blocks.</li>
+
+        <li><strong>Set all Length in Centimeters</strong> or <strong>Set all Length in
+        Inches</strong>: the units the tables show lengths in.</li>
+      </ul>
       <h3>The Tables menu</h3>
       This menu has items to open the tables in the Occupancy Block, Portal, Path frame:
       <ul>
