@@ -298,7 +298,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
                 k -> new Measurement(k.block, k.from, k.to));
         m.add(seconds, length, profile);
         if (profile != null) {
-            arrivals.computeIfAbsent(r, Arrivals::new).add(length / profile, seconds);
+            arrivals.computeIfAbsent(r, Arrivals::new).add(crossed, length / profile, seconds);
         }
         firePropertyChange(PROPERTY_MEASUREMENT, null, m);
         return m;
@@ -1141,6 +1141,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         private int count = 0;
         private double sum = 0;
         private double sumSquares = 0;
+        private final Map<Block, double[]> byBlock = new LinkedHashMap<>(); // how many, and their lateness summed
 
         Arrivals(TrainRecord record) {
             this.record = record;
@@ -1149,11 +1150,15 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         /**
          * One crossing.
          *
+         * @param crossed   the Block crossed
          * @param predicted the time the profile gives, in seconds
          * @param actual    the time it took, in seconds
          */
-        void add(double predicted, double actual) {
+        void add(@Nonnull Block crossed, double predicted, double actual) {
             double late = actual / predicted - 1;
+            double[] block = byBlock.computeIfAbsent(crossed, b -> new double[2]);
+            block[0]++;
+            block[1] += late;
             count++;
             sum += late;
             sumSquares += late * late;
@@ -1181,6 +1186,37 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
          */
         public double getLate() {
             return count == 0 ? 0 : sum / count;
+        }
+
+        /**
+         * @return the Blocks crossed, in the order first crossed; a copy
+         * @since 5.19.3
+         */
+        @Nonnull
+        public List<Block> getBlocks() {
+            return new ArrayList<>(byBlock.keySet());
+        }
+
+        /**
+         * @param block a Block
+         * @return how many of the crossings compared were of that Block
+         * @since 5.19.3
+         */
+        public int getCount(@Nonnull Block block) {
+            double[] b = byBlock.get(block);
+            return b == null ? 0 : (int) b[0];
+        }
+
+        /**
+         * @param block a Block
+         * @return how late the train arrived on average after crossing that
+         *         Block, as a fraction of the time predicted; 0 if it hasn't
+         *         crossed it
+         * @since 5.19.3
+         */
+        public double getLate(@Nonnull Block block) {
+            double[] b = byBlock.get(block);
+            return b == null ? 0 : b[1] / b[0];
         }
 
         /**
