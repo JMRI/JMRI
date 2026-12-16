@@ -693,6 +693,7 @@
     <h3>Miscellaneous</h3>
         <a id="Misc" name="Misc"></a>
         <ul>
+            <li>Something is changed!!!</li>
             <li>Fixed a problem that sometimes made the Windows installer close without a message at
                 the end of the installation.</li>
             <li>On Windows, the messages about a missing or old Java version are clearer, and they
