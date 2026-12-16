@@ -5,7 +5,6 @@ import java.awt.event.*;
 import java.beans.PropertyVetoException;
 import java.text.MessageFormat;
 import java.util.HashMap;
-import java.util.List;
 import java.util.SortedSet;
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
@@ -20,7 +19,6 @@ import jmri.*;
 import jmri.jmrit.logix.OBlock;
 import jmri.jmrit.logix.OBlockManager;
 import jmri.jmrit.logix.OPath;
-import jmri.jmrit.logix.Portal;
 import jmri.jmrit.logix.PortalManager;
 import jmri.jmrit.logix.WarrantTableAction;
 import jmri.swing.NamedBeanComboBox;
@@ -66,7 +64,6 @@ public class TableFrames implements InternalFrameListener, Disposable {
     protected static final String SET_CLOSED = jmri.InstanceManager.turnoutManagerInstance().getClosedText();
     protected static final String SET_THROWN = jmri.InstanceManager.turnoutManagerInstance().getThrownText();
     private static String oblockPrefix;
-    private static final String PORTAL_PREFIX = "IP";
     private String _title;
 
     private JTable _oBlockTable;
@@ -347,12 +344,10 @@ public class TableFrames implements InternalFrameListener, Disposable {
     /**
      * Convert a copy of your current JMRI Blocks to OBlocks and connect them with Portals and Paths.
      * Accessed from the Options menu.
-     * @throws IllegalArgumentException exception
      */
-    protected void importBlocks() throws IllegalArgumentException {
+    protected void importBlocks() {
         Manager<Block> bm = InstanceManager.getDefault(jmri.BlockManager.class);
         OBlockManager obm = InstanceManager.getDefault(OBlockManager.class);
-        PortalManager pom = InstanceManager.getDefault(PortalManager.class);
         SortedSet<Block> blkList = bm.getNamedBeanSet();
         // don't return an element if there are no Blocks to include
         if (blkList.isEmpty()) {
@@ -374,109 +369,12 @@ public class TableFrames implements InternalFrameListener, Disposable {
                 }
             }
         }
-        for (Block b : blkList) {
-            try {
-                // read Block properties
-                String sName = b.getSystemName();
-                String uName = b.getUserName();
-                String blockNumber = sName.substring(sName.startsWith("IB:AUTO:") ? 8 : 3);
-                String oBlockName = oblockPrefix() + blockNumber;
-                String sensor = "";
-                Sensor s = b.getSensor();
-                if (s != null) {
-                    sensor = s.getDisplayName();
-                }
-                float length = b.getLengthMm(); // length is stored in Mm in OBlock.setLength(float)
-                int curve = b.getCurvature();
-                List<Path> blockPaths = b.getPaths();
-                String toBlockName;
-                Portal port = null;
-                int n = 0;
-                Portal prevPortal = null;
-
-                log.debug("start creating OBlock {} from Block {}", oBlockName, sName);
-                if ((uName != null) && (obm.getOBlock(uName) != null)) {
-                    log.warn("an OBlock with this user name already exists, replacing {}", uName);
-                }
-                // create the OBlock by systemName
-                OBlock oBlock = obm.provideOBlock(oBlockName);
-                oBlock.setUserName(uName);
-                if (!sensor.isEmpty()) {
-                    oBlock.setSensor(sensor);
-                }
-                oBlock.setMetricUnits(true); // length always stored in Mm in Block, so copy that for OBlock
-                oBlock.setLength(length);
-                oBlock.setCurvature(curve);
-
-                for (Path pa : blockPaths) {
-                    log.debug("Start loop: Path {} on Block {}", n, oBlockName);
-                    String toBlockNumber = pa.getBlock().getSystemName().substring(sName.startsWith("IB:AUTO:") ? 8 : 3);
-                    toBlockName = oblockPrefix() + toBlockNumber;
-                    String portalName = PORTAL_PREFIX + toBlockNumber + "-" + blockNumber; // reversed name for new Portal
-                    port = pom.getPortal(portalName);
-                    if (port == null) {
-                        portalName = PORTAL_PREFIX + blockNumber + "-" + toBlockNumber; // normal name for new Portal
-                        log.debug("new Portal {} on block {}, path #{}", portalName, toBlockName, n);
-                        port = pom.providePortal(portalName); // normally, will create a new Portal
-                        port.setFromBlock(oBlock, false);
-                        port.setToBlock(obm.provideOBlock(toBlockName), false); // create one if required
-                    } else {
-                        log.debug("duplicate Portal {} on block {}, path #{}", portalName, toBlockName, n);
-                        // Portal port already set
-                    }
-                    oBlock.addPortal(port);
-
-                    // create OPath from this Path
-                    OPath opa = new OPath(oBlock, "IP" + n++); // only needs to be unique within oBlock
-                    opa.setLength(oBlock.getLengthMm()); // simple assumption, works for default OBlock/OPath
-                    log.debug("new OPath #{} - {} on OBlock {}", n, opa.getName(), opa.getBlock().getDisplayName());
-                    oBlock.addPath(opa); // checks for duplicates, will add OPath to any Portals on oBlock as well
-                    log.debug("number of paths: {}", oBlock.getPaths().size());
-
-                    // set _fromPortal and _toPortal for each OPath in OBlock
-                    if (opa.getFromPortal() == null) {
-                        opa.setFromPortal(port);
-                    }
-                    for (BeanSetting bs : pa.getSettings()) {
-                        opa.addSetting(bs);
-                    }
-                    if ((opa.getToPortal() == null) && (prevPortal != null)) {
-                        opa.setToPortal(prevPortal);
-                        // leaves ToPortal in previously (first) created OPath n-1 empty
-                    }
-                    prevPortal = port; // remember the new portal for use as ToPortal in opposing OPath
-                    // user must remove nonsense manually unless...
-                }
-                // we use the last FromPortal as ToPortal in OPath P0
-                OPath p0 = oBlock.getPathByName("IP0");
-                if ((p0 != null) && (n > 1) && (p0.getToPortal() == null)) {
-                    p0.setToPortal(port);
-                }
-            } catch (IllegalArgumentException iae) {
-                log.error("Could not convert Block {} to OBlock. {}",
-                    b.getDisplayName(NamedBean.DisplayOptions.USERNAME_SYSTEMNAME), iae.getMessage());
-            }
-            // finished setting up 1 OBlock
-        }
-        // add recursive Path elements to FromBlock/ToBlock
-        SortedSet<OBlock> oblkList = obm.getNamedBeanSet();
-        for (OBlock oblk : oblkList) {
-            for (Portal po : oblk.getPortals()) {
-                OBlock oob = obm.getByUserName(po.getFromBlockName());
-                if (oob !=null) {
-                    oob.addPortal(po);
-                }
-                oob = obm.getByUserName(po.getToBlockName());
-                if (oob !=null) {
-                    oob.addPortal(po);
-                }
-            }
-        }
+        int imported = new OBlocksFromBlocks().importAll();
         // storing and reloading will add in these items
         WarrantTableAction.getDefault().errorCheck();
         if (_showWarnings) {
             JmriJOptionPane.showMessageDialog(null,
-                    Bundle.getMessage("ImportBlockComplete", blkList.size(), oblkList.size()),
+                    Bundle.getMessage("ImportBlockComplete", imported, obm.getObjectCount()),
                     Bundle.getMessage("MessageTitle"),
                     JmriJOptionPane.INFORMATION_MESSAGE); // standard JOptionPane can't be found in Jemmy log4J
         }

@@ -159,6 +159,30 @@
       in the table. 'Drag and Drop' and 'Copy and Paste' are implemented to provide easy ways to
       move text from table to table.</p>
 
+      <h3 id="import">Importing Blocks</h3>
+
+      <p>If your track is drawn in Layout Editor, you don't need to enter it again to use Warrants.
+      Choose <strong>Import Blocks as Occupancy Blocks</strong> in the <strong>Options</strong>
+      menu. It makes an OBlock for each Block, with the Block's sensor, length and other settings, a
+      Portal between each pair of neighbours, and an OPath for each way a train can go through the
+      Block, with the turnouts it needs.</p>
+
+      <ul>
+        <li>The ways through a Block are Layout Editor's own where <strong>Layout Block
+        routing</strong> is on. JMRI offers to turn it on when you use a feature that needs it,
+        such as Signal Mast Logic. Without it they are worked out from the Block's Paths, and a
+        Block with several turnouts or a slip may be given a way that isn't there, so check its
+        OPaths.</li>
+
+        <li>A turntable or traverser gets a separate OPath for each road, as a train can't run
+        straight from one to another.</li>
+
+        <li>Signals aren't copied. Enter them in the Signal Table.</li>
+
+        <li>Import again after changing the panel to add what is new. Portals and OPaths already
+        there are kept, so delete any that no longer match the track.</li>
+      </ul>
+
       <h3>Columns in the Occupancy Block Table</h3>
       Each Occupancy Block on your layout should be entered as a row in this table, listing:
       <ul>
