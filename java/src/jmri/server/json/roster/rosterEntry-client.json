@@ -13,6 +13,11 @@
             "type": "string",
             "description": "If present, set the DCC address of the rosterEntry"
         },
+        "isLongAddress": {
+            "type": "boolean",
+            "description": "true if the DCC address of the rosterEntry is a long address",
+            "readOnly": true
+        },
         "road": {
             "type": "string",
             "description": "If present, set the owning railroad of the rosterEntry"
@@ -28,6 +33,16 @@
         "model": {
             "type": "string",
             "description": "If present, set the model of the device in the rosterEntry"
+        },
+        "decoderModel": {
+            "type": "string",
+            "description": "Model of the decoder controlling the rosterEntry",
+            "readOnly": true
+        },
+        "decoderFamily": {
+            "type": "string",
+            "description": "Family of the decoder controlling the rosterEntry",
+            "readOnly": true
         },
         "maxSpeedPct": {
             "type": "integer",
@@ -49,12 +64,36 @@
             ],
             "description": "If present, set the owner of the device in the rosterEntry; null clears it, which resets it to the default owner if one is set"
         },
+        "dateModified": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The date this rosterEntry was last modified in ISO 8601 format",
+            "readOnly": true
+        },
         "comment": {
             "type": [
                 "string",
                 "null"
             ],
             "description": "If present, set the comment for the rosterEntry; null clears it"
+        },
+        "icon": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "URL of icon for the rosterEntry",
+            "readOnly": true
+        },
+        "image": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "URL of image for the rosterEntry",
+            "readOnly": true
         },
         "functionKeys": {
             "type": "array",
@@ -77,6 +116,22 @@
                     "lockable": {
                         "type": "boolean",
                         "description": "\"false\" if key is momentary, \"true\" otherwise"
+                    },
+                    "icon": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "URL of icon for function key when not selected or pressed",
+                        "readOnly": true
+                    },
+                    "selectedIcon": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "URL of icon for function key when selected or pressed",
+                        "readOnly": true
                     }
                 },
                 "additionalProperties": false,
@@ -84,6 +139,15 @@
                     "name"
                 ]
             }
+        },
+        "rosterGroups": {
+            "type": "array",
+            "description": "rosterGroups this rosterEntry is in",
+            "items": {
+                "type": "string",
+                "description": "Name of the rosterGroup"
+            },
+            "readOnly": true
         },
         "attributes": {
             "type": "array",
