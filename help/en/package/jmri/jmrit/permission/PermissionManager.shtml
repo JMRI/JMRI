@@ -25,6 +25,7 @@
         <li><a href="#defaultpermissions">Default permissions</a></li>
         <li><a href="#lockedout">I have locked myself out! What do I do?</a></li>
         <li><a href="#securingpreferences">Securing the preferences</a></li>
+        <li><a href="#internet">Web access from the Internet</a></li>
         <li><a href="#connectionfailure">Connection failure during startup of JMRI</a></li>
         <li><a href="#panelproshutdown">Permission failure during PanelPro shutdown</a></li>
       </ul>
@@ -157,6 +158,12 @@ sudo chmod 644 ~/.jmri/.permissions.xml
       <p>On Linux the .permissions.xml file can deleted even when write access is denied.  To prevent
       this, the <strong>.jmri</strong> parent directory also needs to be protected.  However, doing
       so can result in JMRI errors.</p>
+
+      <h2 id="internet"><span class="since">since 5.19.3</span>Web access from the Internet</h2>
+
+      <p>If people can reach JMRI's web server from the Internet, put a reverse proxy in front of it,
+      as <a href="../../../../html/web/InternetAccess.shtml">JMRI Web Access from the Internet</a>
+      explains, so passwords are not sent in plain text and password guessing is slowed down.</p>
 
       <h2 id="connectionfailure">Connection failure during startup of JMRI</h2>
 

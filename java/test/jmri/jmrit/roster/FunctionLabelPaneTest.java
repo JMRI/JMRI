@@ -62,6 +62,23 @@ public class FunctionLabelPaneTest {
 
     }
 
+    @Test
+    public void testRolesChangedAndUpdated() {
+        FunctionLabelPane p = new FunctionLabelPane(rOld);
+        Assert.assertFalse("initially unchanged", p.guiChanged(rOld));
+
+        rOld.setFunctionRoles(9, java.util.EnumSet.of(FunctionRole.DRIVE_HOLD));
+        Assert.assertTrue("a role given in the entry is a change", p.guiChanged(rOld));
+
+        RosterEntry copy = new RosterEntry(rOld, "copy");
+        copy.setFunctionRoles(9, java.util.EnumSet.noneOf(FunctionRole.class));
+        p.updateFromEntry(rOld);
+        Assert.assertFalse("shown as in the entry", p.guiChanged(rOld));
+        p.update(copy);
+        Assert.assertEquals("the pane's roles are written back", java.util.EnumSet.of(FunctionRole.DRIVE_HOLD),
+                copy.getFunctionRoles(9));
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

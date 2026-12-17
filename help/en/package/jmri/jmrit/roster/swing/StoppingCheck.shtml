@@ -35,6 +35,11 @@
         distance (CV27 bit 7, CV254, CV255) and Zimo's distance controlled stopping (CV140,
         CV141);</li>
 
+        <li><span class="since">since 5.19.3</span> the roles given to its functions in the
+        <a href="../../../../../manual/DecoderPro3/Adv_FunctionLabel.shtml">Function Labels</a>, such
+        as Brake or Drive hold, and, for a Zimo decoder whose brake key is a function (CV309), a
+        warning if that function has no Brake role;</li>
+
         <li>whether the locomotive has a speed profile, which automatic stopping by distance
         needs;</li>
 

@@ -2649,7 +2649,14 @@
              
             <li>
                 <a href="html/web/index.shtml">Web Access to JMRI </a>
-                <ul></ul>
+                <ul>
+                      
+                    <li>
+                        <a href="html/web/InternetAccess.shtml">Web Access from the Internet </a>
+                        <ul></ul>
+                    </li>
+                     
+                </ul>
             </li>
             
         </ul>

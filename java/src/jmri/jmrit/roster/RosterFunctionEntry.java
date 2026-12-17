@@ -1,5 +1,11 @@
 package jmri.jmrit.roster;
 
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.Set;
+
+import javax.annotation.Nonnull;
+
 /**
  * An object to store all decoder function informations in one place.
  * 
@@ -25,6 +31,7 @@ public class RosterFunctionEntry {
     private String selectedImage;
     private boolean lockable;
     private boolean visible;
+    private final EnumSet<FunctionRole> roles = EnumSet.noneOf(FunctionRole.class);
 
     public RosterFunctionEntry(int n) {
         fn = n;
@@ -46,10 +53,12 @@ public class RosterFunctionEntry {
 
     public RosterFunctionEntry(RosterFunctionEntry pEntry) {
         this( pEntry.fn, pEntry.label, pEntry.image, pEntry.selectedImage, pEntry.lockable, pEntry.visible);
+        roles.addAll(pEntry.roles);
     }
 
     public RosterFunctionEntry(int fn, RosterFunctionEntry pEntry) {
         this( fn, pEntry.label, pEntry.image, pEntry.selectedImage, pEntry.lockable, pEntry.visible);
+        roles.addAll(pEntry.roles);
     }
 
     public int getFunctionNumber() {
@@ -96,6 +105,31 @@ public class RosterFunctionEntry {
         this.visible = visible;
     }
 
+    /**
+     * Get the roles of this function, other than {@link FunctionRole#SHUNTING},
+     * which the roster entry keeps as its shunting function.
+     *
+     * @return the roles, empty if none
+     * @since 5.19.3
+     */
+    @Nonnull
+    public Set<FunctionRole> getRoles() {
+        return Collections.unmodifiableSet(EnumSet.copyOf(roles));
+    }
+
+    /**
+     * Set the roles of this function. {@link FunctionRole#SHUNTING} is left
+     * out: the roster entry keeps it as its shunting function.
+     *
+     * @param newRoles the roles; empty for none
+     * @since 5.19.3
+     */
+    public void setRoles(@Nonnull Set<FunctionRole> newRoles) {
+        roles.clear();
+        roles.addAll(newRoles);
+        roles.remove(FunctionRole.SHUNTING);
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -111,7 +145,8 @@ public class RosterFunctionEntry {
             (image == null ? r.image == null : image.equals(r.image)) &&
             (selectedImage == null ? r.selectedImage == null : selectedImage.equals(r.selectedImage)) &&
             (lockable == r.lockable) &&
-            (visible == r.visible)
+            (visible == r.visible) &&
+            roles.equals(r.roles)
         );
     }
 
@@ -124,6 +159,7 @@ public class RosterFunctionEntry {
         hash = 31 * hash + (selectedImage == null ? 0 : selectedImage.hashCode());
         hash = 31 * hash + (lockable ? 1 : 0);
         hash = 31 * hash + (visible ? 1 : 0);
+        hash = 31 * hash + roles.hashCode();
         return hash;
     }
 

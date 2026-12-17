@@ -16,10 +16,12 @@ import java.util.function.Supplier;
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
 
+import jmri.BeanSetting;
 import jmri.Block;
 import jmri.BlockManager;
 import jmri.InstanceManager;
 import jmri.InvokeOnLayoutThread;
+import jmri.NamedBean;
 import jmri.Path;
 import jmri.Sensor;
 import jmri.TrainRecord;
@@ -97,6 +99,7 @@ public class TrainRecordWatcher {
     private final Set<Block> unexplained = new HashSet<>();
     private final PropertyChangeListener blockManagerListener = this::blockManagerChanged;
     private final PropertyChangeListener instanceManagerListener = this::instanceManagerChanged;
+    private TurnoutTimes turnoutTimes;
     private BlockManager blockManager = null;
     private boolean sensorsWatched = false;
 
@@ -183,6 +186,7 @@ public class TrainRecordWatcher {
         InstanceManager.addPropertyChangeListener(InstanceManager.getDefaultsPropertyName(BlockManager.class),
                 instanceManagerListener);
         useBlockManager(InstanceManager.getDefault(BlockManager.class));
+        turnoutTimes = new TurnoutTimes();
         placementChanged();
     }
 
@@ -194,6 +198,10 @@ public class TrainRecordWatcher {
         InstanceManager.removePropertyChangeListener(InstanceManager.getDefaultsPropertyName(BlockManager.class),
                 instanceManagerListener);
         useBlockManager(null);
+        if (turnoutTimes != null) {
+            turnoutTimes.dispose();
+            turnoutTimes = null;
+        }
         ambiguous.clear();
         unexplained.clear();
         beforeAmbiguity.clear();
@@ -335,8 +343,8 @@ public class TrainRecordWatcher {
             }
             Block first = blocks.get(0);
             Block last = blocks.get(blocks.size() - 1);
-            List<Block> fromFirst = joinedBySetPath(first, block) ? List.of() : null;
-            List<Block> fromLast = last != first && joinedBySetPath(last, block) ? List.of() : null;
+            List<Block> fromFirst = joinedBySetPathAt(first, block, timeNanos) ? List.of() : null;
+            List<Block> fromLast = last != first && joinedBySetPathAt(last, block, timeNanos) ? List.of() : null;
             if (fromFirst != null || fromLast != null) {
                 candidates.add(new Candidate(r, fromFirst, fromLast, timeNanos, time));
             }
@@ -1104,6 +1112,11 @@ public class TrainRecordWatcher {
                         Reason.Rule.ENTERED_UNEXPLAINED_BEYOND);
                 beforeAmbiguity.remove(r);
                 r.left(block, Reason.Rule.LEFT);
+            } else if (blocks.size() > 1 && mayHaveUndetectedMiddle(r) && endsSeen(blocks)) {
+                // detection may see this train only in places, such as its loco and a marker at its rear, and still
+                // sees both its ends: a Block between them is expected to show empty while only the undetected
+                // middle of the train is over it, so it is kept, and nothing is lost
+                continue;
             } else if (r.getConfidence() == Confidence.CONFIRMED
                     && (blocks.size() > 1 || darkNeighbours(block, blocks).isEmpty())) {
                 // it can't have left; from its only Block it may have gone on into a dark Block, and is just not seen
@@ -1268,6 +1281,33 @@ public class TrainRecordWatcher {
     }
 
     /**
+     * May part of this train's middle be undetected? It may with Head Only,
+     * Head and Tail, or markers of its own, and for a train nothing has said
+     * how it is detected, such as one driven only from a throttle.
+     *
+     * @param r a train's record
+     * @return false if detection is known to see the whole of it
+     */
+    private static boolean mayHaveUndetectedMiddle(DefaultTrainRecord r) {
+        return !r.isDetectionSet() || r.getMarkers().stream()
+                .noneMatch(m -> m.getPlacement() == TrainRecord.DetectionMarker.Placement.WHOLE_TRAIN);
+    }
+
+    /**
+     * Do the Blocks at both ends of a train have detectors that show them
+     * occupied?
+     *
+     * @param blocks a train's Blocks, more than one
+     * @return true if both end Blocks are detected and show occupied
+     */
+    private boolean endsSeen(List<Block> blocks) {
+        Block first = blocks.get(0);
+        Block last = blocks.get(blocks.size() - 1);
+        return detector(first) != null && first.getState() == Block.OCCUPIED
+                && detector(last) != null && last.getState() == Block.OCCUPIED;
+    }
+
+    /**
      * Is the train shorter than a Block? Then it can't be in the Blocks on
      * both sides of it at once.
      *
@@ -1422,6 +1462,86 @@ public class TrainRecordWatcher {
      */
     static boolean joinedBySetPath(@Nonnull Block from, @Nonnull Block to) {
         return from.isJoinedBySetPath(to);
+    }
+
+    /**
+     * Whether a train could have passed between two Blocks at a time: as the
+     * turnouts lie now, or as they lay then, by when each last really moved
+     * (see {@link TurnoutTimes}). A turnout moved since, as when Dispatcher
+     * sets the points for the next train as soon as one has passed, leaves
+     * the way it was set then; one moving then leaves either. This only adds
+     * ways, never takes one away, so no train is left out that the turnouts
+     * as they lie now would let in.
+     *
+     * @param from      a Block
+     * @param to        another
+     * @param timeNanos when, on the {@link System#nanoTime()} scale
+     * @return true if a train could have passed between them then
+     */
+    private boolean joinedBySetPathAt(@Nonnull Block from, @Nonnull Block to, long timeNanos) {
+        if (joinedBySetPath(from, to)) {
+            return true;
+        }
+        if (turnoutTimes == null) {
+            return false;
+        }
+        boolean any = false;
+        for (Path p : from.getPaths()) {
+            if (p.getBlock() == to) {
+                if (setAt(p, timeNanos) && backMayBeSetAt(from, to, timeNanos)) {
+                    return true;
+                }
+                any = true;
+            }
+        }
+        if (any) {
+            return false;
+        }
+        for (Path back : to.getPaths()) {
+            if (back.getBlock() == from && mayBeSetAt(back, timeNanos)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // as Block.isPathSet: each of the path's settings held then, or its turnout was moving
+    private boolean setAt(Path p, long timeNanos) {
+        for (BeanSetting s : p.getSettings()) {
+            int at = turnoutTimes.stateAt(s.getBean(), timeNanos);
+            if (at == TurnoutTimes.AS_NOW ? s.getBean().getState() != s.getSetting()
+                    : at != TurnoutTimes.MOVING && at != s.getSetting()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // as Block.isPathSet's check of the neighbour's paths back: one of them may have been set then, or there are none
+    private boolean backMayBeSetAt(Block from, Block to, long timeNanos) {
+        boolean anyBack = false;
+        for (Path back : to.getPaths()) {
+            if (back.getBlock() == from) {
+                if (mayBeSetAt(back, timeNanos)) {
+                    return true;
+                }
+                anyBack = true;
+            }
+        }
+        return !anyBack;
+    }
+
+    // as Block.mayBeSet: no setting known to have been against the path then
+    private boolean mayBeSetAt(Path p, long timeNanos) {
+        for (BeanSetting s : p.getSettings()) {
+            int at = turnoutTimes.stateAt(s.getBean(), timeNanos);
+            int state = at == TurnoutTimes.AS_NOW ? s.getBean().getState() : at;
+            if (state != TurnoutTimes.MOVING && state != NamedBean.UNKNOWN && state != NamedBean.INCONSISTENT
+                    && state != s.getSetting()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
