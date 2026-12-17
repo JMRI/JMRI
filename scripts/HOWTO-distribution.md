@@ -123,7 +123,7 @@ This is the next release in the 5.18 cycle. It's intended to be created from the
 
 ## Update Content (Test Release Only)
 
-- Disable the [Jenkins Packages job](https://builds.jmri.org/jenkins/job/development/job/packages/) to prevent any hybrid development releases
+- If the [Jenkins Packages job](https://builds.jmri.org/jenkins/job/development/job/packages/) is still in use, disable it to prevent any hybrid development releases
 
 - Go to the master branch on your local repository. Pull back from the main JMRI/JMRI repository to make sure you're up to date.
 ```
@@ -419,6 +419,8 @@ If you're developing any additional (post-5.19.2) changes that you want in the J
 
 ## Build Files with GitHub Actions
 
+This is the normal way to build a release. If GitHub Actions is not available, use "Build Files with Jenkins" below, or the "Local-build Alternative" section near the bottom.
+
 - Go to [Build Installers](https://github.com/JMRI/JMRI/actions/workflows/installers.yml) and click "Run workflow"
 
 - Leave "Use workflow from" on master (only master can get to the signing secrets). Put `release-5.19.2` in the "What to build" box (a production release branch has two numbers, like `release-5.18`) and click "Run workflow". A `release-` branch always gets an official build. It stops within seconds if the branch name and the version in `release.properties` don't match
@@ -427,15 +429,19 @@ If you're developing any additional (post-5.19.2) changes that you want in the J
 
 - The installers are under "Artifacts" at the bottom of the run page. The run also leaves a draft release `v5.19.2` on the [releases page](https://github.com/JMRI/JMRI/releases), which only people with write access can see. Building again replaces the draft
 
-(Jenkins still works too, as below, until the Jenkins installer jobs are turned off)
+- The run also uploads the installers to `https://www.jmri.org/packages-github/release-5.19.2/`, where everyone can get them for testing
+
+### Builds of other branches
+
+You don't need these for a release.
 
 Each merge to master starts a master build ([Master Installers](https://github.com/JMRI/JMRI/actions/workflows/installers-merge.yml)), and the build uploads to jmri.org when it finishes. A cap of 20 builds a day keeps notarizations under Apple's limit. Once a night at 07:17 UTC, [Nightly Installers](https://github.com/JMRI/JMRI/actions/workflows/installers-schedule.yml) builds the master tip if it has no build yet. It stops retrying a commit after two failed builds. It also uploads any build whose upload failed.
 
 `pre-release-X` branches are not built automatically. To build one, or a commit that was given up on, use "Run workflow" on the [Installers page](https://github.com/JMRI/JMRI/actions/workflows/installers.yml).
 
-## Build Files with Jenkins
+## Build Files with Jenkins (fallback)
 
-(If you can't build with Jenkins, see the "Local Build Alternative" section near the bottom)
+Skip this section if you built the files with GitHub Actions. It works only until the Jenkins installer jobs are turned off.
 
 - Log in to the [Jenkins CI engine](https://builds.jmri.org/jenkins/job/TestReleases/) "Test Releases" section
 
@@ -489,17 +495,15 @@ This should be done on a machine with only one display.
 Recommended content:
 
 ```
-First JMRI 5.19.2 files are available in the usual way at:
-
-https://builds.jmri.org/jenkins/job/testreleases/job/5.19.2/
+First JMRI 5.19.2 files are available at:
 
 https://www.jmri.org/packages-github/release-5.19.2/
-
-The Jenkins machine is currently getting a heavy load of web-spider requests, and you may get errors accessing that page.  I'm sorry about that, but I don't know what else to do about it. Please try again in that case.
 
 Feedback appreciated! I would like to release this later today or tomorrow morning if the files are OK on macOS, Windows and Linux.
 
 ```
+
+If the files were built with Jenkins, give this link instead: `https://builds.jmri.org/jenkins/job/testreleases/job/5.19.2/`
 
 - *Wait for some replies about all three platforms before proceeding*
 
@@ -541,7 +545,7 @@ If you want to add something to release-5.19.2 and _not_ include other additions
 
 - If needed, remake the decoder index and helpfile meta data
 
-- Rerun the [Jenkins job]() to recreate the executables.
+- Run [Build Installers](https://github.com/JMRI/JMRI/actions/workflows/installers.yml) for `release-5.19.2` again to recreate the installers and replace the draft release. (If you built with Jenkins, rerun the [Jenkins job](https://builds.jmri.org/jenkins/job/testreleases/job/5.19.2/) instead.)
 
 ====================================================================================
 
@@ -576,17 +580,21 @@ git checkout master
 
 ## Format file-release information
 
-Note: Before the next step will work, you may have to go to CloudFlare.com, sign on via GitHub, and then go to jmri.org -> Security -> Security rules -> disable “Jenkins under attack mode” via the three-dots menu at the right. If you can’t do that, download the three files manually to a `release/` directory and then run the script. Make sure the Linux file is a .tgz, and hasn't been auto-expanded to a .tar.
+If the files were built with GitHub Actions, download the installers from the draft release to a `release/` directory (about 630MB). This needs the [GitHub CLI](https://cli.github.com), signed in to an account with write access:
+```
+rm -rf release
+gh release download v5.19.2 -R JMRI/JMRI -D release -p 'JMRI.*'
+```
+The first line removes the files of any earlier build. `releasesummary` needs exactly one of each installer.
 
-Run a script to download the created files, create checksums and create text for release notes, etc
+You can also download the three files from the draft release page and put them in `release/`. Make sure the Linux file is a .tgz, and hasn't been auto-expanded to a .tar.
+
+If the files were built with Jenkins, the script below downloads them. Before that will work, you may have to go to CloudFlare.com, sign on via GitHub, and then go to jmri.org -> Security -> Security rules -> disable “Jenkins under attack mode” via the three-dots menu at the right. If the download fails, get the files from the [Jenkins job](https://builds.jmri.org/jenkins/job/testreleases/job/5.19.2/) and put them in `release/`.
+
+Run a script to create checksums and create text for release notes, etc. It uses the files in `release/` if they are there:
 ```
 ./scripts/releasesummary 5.19.2
 ```
-(This attempts a large ~630MB download.  If it fails, [download the files](https://builds.jmri.org/jenkins/job/testreleases/job/5.19.2/) individually     
-
-    https://builds.jmri.org/jenkins/job/testreleases/job/5.19.2/
-
-and put them in a `release/` directory in your working directory, then repeat the command)
 
 This will print a bunch of text in several sections. Edit that into the website/releaselist, release note files and GitHub info below in this file.
 
@@ -600,9 +608,9 @@ ${EDITOR} ../website/releaselist ../website/releasenotes/jmri5.19.2.shtml script
 
 Note: Once a GitHub Release is created it is *not* possible to change it to refer to different contents. *Once this step is done, you need to move on to the next release number.*
 
-If the files were built with GitHub Actions, you can skip the download, upload and checksum steps below:
+If the files were built with GitHub Actions, do only this step and then the last one:
 
-- Open the draft release `v5.19.2` on the [releases page](https://github.com/JMRI/JMRI/releases). It has the tested installers and a checksum table, plus `properties.5.19.2.zip`, and its last line names the build it came from. Edit Check that's the build that was tested and edit the title line, then click "Publish release"
+- Open the draft release `v5.19.2` on the [releases page](https://github.com/JMRI/JMRI/releases) and click the edit (pencil) button. The draft has the installers, `properties.5.19.2.zip` and a checksum table, and its last line names the build it came from. Check that this is the build that was tested. Change the title to "Test Release 5.19.2" or "Production Release 5.18", then click "Publish release"
 
 Otherwise, with Jenkins files:
 
@@ -643,7 +651,9 @@ File | SHA256 checksum
 
 - Click "Publish Release"
 
-- Reenable the [Jenkins Packages job](https://builds.jmri.org/jenkins/job/development/job/packages/) to restart creation of development releases
+For all releases:
+
+- If you disabled the [Jenkins Packages job](https://builds.jmri.org/jenkins/job/development/job/packages/) at the start, reenable it to restart creation of development releases
 
 ====================================================================================
 
@@ -808,7 +818,7 @@ git push github
 
 ## Local-build Alternative
 
-If you can't use Jenkins for the actual build, you can create the files locally. This will make the installers correctly, but will leave the Windows and macOS ones unsigned.
+If you can't use GitHub Actions or Jenkins for the actual build, you can create the files locally. This will make the installers correctly, but will leave the Windows and macOS ones unsigned.
 
 If you have a Developer ID Application certificate in your keychain, you can sign the macOS installer yourself with `scripts/macos-sign-dmg.sh` (run it with no arguments for usage). It takes either the unsigned disk image or the `dist/MacOSX` folder from `ant dist-macosx`. It also notarizes when `NOTARY_KEY_PATH`, `NOTARY_KEY_ID` and `NOTARY_ISSUER` are set to an App Store Connect API key. Passing `-` as the identity gives an ad-hoc signature, which is handy for testing but won't pass Gatekeeper. `scripts/macos-verify-dmg.sh` checks the result. The "Build Installers" GitHub Actions workflow uses the same scripts.
 

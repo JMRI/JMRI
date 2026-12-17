@@ -1,8 +1,13 @@
 package jmri.jmrit.roster.swing.functiontable;
 
+import java.awt.Point;
+
+import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JTable;
 
+import jmri.jmrit.roster.FunctionRole;
 import jmri.util.swing.EditableResizableImagePanel;
 import jmri.util.swing.JmriMouseEvent;
 import jmri.util.swing.JmriMouseListener;
@@ -40,6 +45,9 @@ public class FunctionTableMouseListener implements JmriMouseListener {
 
     @Override
     public void mouseClicked(JmriMouseEvent e) {
+        if (showRolesMenu(e)) {
+            return;
+        }
         // Handle mouse click event
         EditableResizableImagePanel cmp = getEditableResizableImagePanelAt(e.getX(), e.getY());
         if (cmp != null) {
@@ -82,6 +90,37 @@ public class FunctionTableMouseListener implements JmriMouseListener {
         if (cmp != null) {
             cmp.getMyMouseAdapter().mouseExited(e);
         }   
+    }
+
+    /**
+     * Show the menu of roles when the roles column is clicked: a tick box for
+     * each role, shunting apart, which has a column of its own.
+     *
+     * @param e the click
+     * @return true if the click was in the roles column
+     */
+    private boolean showRolesMenu(JmriMouseEvent e) {
+        Point p = new Point(e.getX(), e.getY());
+        int row = functionsTable.rowAtPoint(p);
+        int column = functionsTable.columnAtPoint(p);
+        if (row == -1 || column == -1
+                || functionsTable.convertColumnIndexToModel(column) != FunctionTableModel.COL_RO) {
+            return false;
+        }
+        FunctionTableModel model = (FunctionTableModel) functionsTable.getModel();
+        int fn = model.getFnForRow(functionsTable.convertRowIndexToModel(row));
+        JPopupMenu menu = new JPopupMenu();
+        for (FunctionRole role : FunctionRole.values()) {
+            if (role == FunctionRole.SHUNTING) {
+                continue;
+            }
+            JCheckBoxMenuItem item = new JCheckBoxMenuItem(role.toString(),
+                    model.getRosterEntry().getFunctionRoles(fn).contains(role));
+            item.addActionListener(a -> model.setRole(fn, role, item.isSelected()));
+            menu.add(item);
+        }
+        menu.show(functionsTable, e.getX(), e.getY());
+        return true;
     }
 
     public static EditableResizableImagePanel getEditableResizableImagePanelAt(JTable t, int x, int y) {

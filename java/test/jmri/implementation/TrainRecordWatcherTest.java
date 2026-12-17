@@ -133,6 +133,22 @@ public class TrainRecordWatcherTest {
     }
 
     @Test
+    public void testBlocksLoadedWithNoticesSilenced() {
+        // a panel file loads its Blocks with the BlockManager's notice of each new Block silenced, then sends one
+        // notice that the list changed: train tracking, started before, follows those Blocks too
+        BlockManager bm = InstanceManager.getDefault(BlockManager.class);
+        bm.setPropertyChangesSilenced(jmri.Manager.PROPERTY_BEANS, true);
+        Block[] b = line("A", "B", "C");
+        bm.setPropertyChangesSilenced(jmri.Manager.PROPERTY_BEANS, false);
+        TrainRecord r = manager.newRecord("T1");
+        place(r, true, b[0]);
+        occupy(b[1]);
+        assertEquals(List.of(b[1], b[0]), r.getBlocks(), "it entered B");
+        clear(b[0]);
+        assertEquals(List.of(b[1]), r.getBlocks(), "and left A");
+    }
+
+    @Test
     public void testFrontLearnedFromFirstMove() {
         Block[] b = line("A", "B", "C", "D");
         TrainRecord r = manager.newRecord("T1");
@@ -261,6 +277,7 @@ public class TrainRecordWatcherTest {
         sa.setSensorDebounceGoingInActiveTimer(60_000);
         sa.setUseDefaultTimerSettings(false);
         TrainRecord r = manager.newRecord("T1");
+        r.setDetection(TrainRecord.Detection.ENTIRE_TRAIN);
         place(r, true, b[0]);
         occupy(b[1]);
         occupy(b[2]);
@@ -273,10 +290,51 @@ public class TrainRecordWatcherTest {
     public void testGapKept() {
         Block[] b = line("A", "B", "C");
         TrainRecord r = manager.newRecord("T1");
+        r.setDetection(TrainRecord.Detection.ENTIRE_TRAIN);
         place(r, true, b[2], b[1], b[0]);
         clear(b[1]);
         assertEquals(List.of(b[2], b[1], b[0]), r.getBlocks(), "a Block between others is kept");
         assertEquals(Confidence.ESTIMATED, r.getConfidence());
+    }
+
+    /**
+     * Nothing has said how a train driven only from a throttle is detected:
+     * a Block between its ends that shows empty may only have its undetected
+     * middle over it, so it is not taken as a drop-out while both ends are
+     * seen.
+     */
+    @Test
+    public void testGapUnderATrainWhoseDetectionIsNotSet() {
+        Block[] b = line("A", "B", "C");
+        TrainRecord r = manager.newRecord("T1");
+        assertFalse(r.isDetectionSet());
+        place(r, true, b[2], b[1], b[0]);
+        clear(b[1]);
+        assertEquals(List.of(b[2], b[1], b[0]), r.getBlocks(), "B is kept");
+        assertEquals(Confidence.CONFIRMED, r.getConfidence(), "its middle may not be detected");
+    }
+
+    /**
+     * A Head and Tail train: detection sees its loco and a marker at its rear.
+     * A Block between them shows empty while only the undetected middle of the
+     * train is over it, as when the train crosses a Block shorter than the
+     * gap: not a drop-out.
+     */
+    @Test
+    public void testGapUnderAHeadAndTailTrainIsNotADropout() {
+        Block[] b = line("A", "B", "C");
+        TrainRecord r = manager.newRecord("T1");
+        r.setDetection(TrainRecord.Detection.HEAD_AND_TAIL);
+        place(r, true, b[2], b[1], b[0]);
+        clear(b[1]);
+        assertEquals(List.of(b[2], b[1], b[0]), r.getBlocks(), "B is kept");
+        assertEquals(Confidence.CONFIRMED, r.getConfidence(), "only its undetected middle is over B");
+        for (TrainRecord.Reason reason : r.getHistory()) {
+            assertNotEquals(TrainRecord.Reason.Rule.KEPT_AFTER_DROPOUT, reason.getRule());
+        }
+
+        clear(b[0]); // its tail marker leaves A, so the train has left A; B, now at its rear, is left with it
+        assertEquals(Confidence.CONFIRMED, r.getConfidence());
     }
 
     @Test
@@ -298,6 +356,34 @@ public class TrainRecordWatcherTest {
         assertEquals(List.of(a), r.getBlocks(), "points set for B: C isn't entered from A");
         occupy(b);
         assertEquals(List.of(b, a), r.getBlocks());
+    }
+
+    /**
+     * The points are set for the next train just after this one has passed
+     * them, before its Block change is handled, as Dispatcher does: the train
+     * is followed by the way they lay when it got there.
+     */
+    @Test
+    public void testEntryJudgedByThePointsAsTheyLayWhenTheTrainGotThere() {
+        Block a = block("A");
+        Block b = block("B");
+        Block c = block("C");
+        Turnout t = InstanceManager.getDefault(TurnoutManager.class).provideTurnout("IT1");
+        ThreadingUtil.runOnLayout(() -> t.setCommandedState(Turnout.CLOSED));
+        Path ab = new Path(b, 0, 0);
+        ab.addSetting(new BeanSetting(t, Turnout.CLOSED));
+        a.addPath(ab);
+        Path ac = new Path(c, 0, 0);
+        ac.addSetting(new BeanSetting(t, Turnout.THROWN));
+        a.addPath(ac);
+        TrainRecord r = manager.newRecord("T1");
+        place(r, true, a);
+
+        long reached = System.nanoTime(); // B's detector sees the train
+        ThreadingUtil.runOnLayout(() -> t.setCommandedState(Turnout.THROWN)); // then the points move for C
+        ThreadingUtil.runOnLayout(() -> ((AbstractSensor) sensor(b)).setOwnState(Sensor.ACTIVE, reached));
+        assertEquals(List.of(b, a), r.getBlocks(), "entered B: the points were set for B when it got there");
+        assertEquals(Confidence.CONFIRMED, r.getConfidence());
     }
 
     @Test
@@ -784,6 +870,7 @@ public class TrainRecordWatcherTest {
         }
         TrainRecord r = train("T1", 3, 0.4f, nanos);
         ThreadingUtil.runOnLayout(() -> r.setLength(TrainRecord.LengthSource.ENTERED, 900.0));
+        r.setDetection(TrainRecord.Detection.ENTIRE_TRAIN);
         place(r, true, b[0]);
         occupy(b[1]);
         occupy(b[2]);
@@ -1068,6 +1155,7 @@ public class TrainRecordWatcherTest {
             x.setLength(600);
         }
         TrainRecord r = train("T1", 3, 0.4f, nanos);
+        r.setDetection(TrainRecord.Detection.ENTIRE_TRAIN);
         place(r, true, b[0]);
         occupy(b[1]);
         occupy(b[2]);

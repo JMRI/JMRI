@@ -535,6 +535,13 @@
           when the train is set running. Sound decoders have functions that stop the loco moving
           while they are on, such as ESU's drive hold and independent brake, and a train left with
           one on doesn't move when Dispatcher starts it. Empty, no functions are changed.</p>
+
+          <p><span class="since">since 5.19.3</span> When a loco is chosen from the roster and
+          this is empty, it is filled in with the functions that the loco's
+          <a href="../../../../manual/DecoderPro3/Adv_FunctionLabel.shtml">Function Labels</a> give
+          the Momentum off, Brake or Drive hold role, and the options are shown so you see them.
+          Choosing another loco replaces them; numbers you typed are kept, and a saved train keeps
+          its own.</p>
         </li>
 
         <li>

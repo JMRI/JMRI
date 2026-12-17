@@ -869,6 +869,8 @@
   <indexitem text="When Warrant Speeds Are Modified " target="package.jmri.jmrit.logix.SpeedChanges"/>
 
  </indexitem>
+ <indexitem text="Web Access from the Internet " target="html.web.InternetAccess"/>
+
  <indexitem text="Web Access to JMRI " target="html.web.index"/>
 
  <indexitem text="Where Used " target="package.jmri.jmrit.whereused.WhereUsed"/>

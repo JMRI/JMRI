@@ -98,6 +98,14 @@ public class RosterEntry extends ArbitraryBean implements RosterObject, BasicRos
     public static final String ATTRIBUTE_DELETED = "attributeDeleted"; // NOI18N
     public static final String MAX_SPEED = "maxSpeed"; // NOI18N
     public static final String SHUNTING_FUNCTION = "IsShuntingOn"; // NOI18N
+    /**
+     * Property name prefix for the roles of a function, followed by its number.
+     *
+     * @since 5.19.3
+     */
+    public static final String FUNCTION_ROLES = "functionRoles"; // NOI18N
+    /** XML attribute of a function label holding its roles. */
+    static final String FUNCTION_ROLES_ATTRIBUTE = "roles"; // NOI18N
     public static final String SPEED_PROFILE = "speedprofile"; // NOI18N
     public static final String SOUND_LABEL = "soundlabel"; // NOI18N
     public static final String ATTRIBUTE_OPERATING_DURATION = "OperatingDuration"; // NOI18N
@@ -1113,6 +1121,10 @@ public class RosterEntry extends ArbitraryBean implements RosterObject, BasicRos
                     if (visible != null){
                         this.setFunctionVisible(num, "true".equals(visible));
                     }
+                    String roles = fn.getAttributeValue(FUNCTION_ROLES_ATTRIBUTE);
+                    if (roles != null) {
+                        this.setFunctionRoles(num, rolesFromString(roles));
+                    }
                     Attribute a;
                     if ((a = fn.getAttribute("functionImage")) != null && !a.getValue().isEmpty()) {
                         try {
@@ -1277,6 +1289,103 @@ public class RosterEntry extends ArbitraryBean implements RosterObject, BasicRos
             ret[n] = getFunctionEntry(n);
         }
         return ret;
+    }
+
+    /**
+     * Set the roles of a function. {@link FunctionRole#SHUNTING} makes the
+     * function the shunting function, in place of any other; leaving it out
+     * clears the shunting function if it was this one.
+     *
+     * @param fn    function number, starting with 0
+     * @param roles the roles; empty for none
+     * @since 5.19.3
+     */
+    public void setFunctionRoles(int fn, @Nonnull Set<FunctionRole> roles) {
+        Set<FunctionRole> old = getFunctionRoles(fn);
+        if (old.equals(roles) || !checkAndCreateFunctionEntry(fn)) {
+            return;
+        }
+        functionEntries.get(fn).setRoles(roles);
+        String shunting = "F" + fn;
+        if (roles.contains(FunctionRole.SHUNTING)) {
+            setShuntingFunction(shunting);
+        } else if (shunting.equals(getShuntingFunction())) {
+            setShuntingFunction("");
+        }
+        firePropertyChange(RosterEntry.FUNCTION_ROLES + fn, old, getFunctionRoles(fn));
+    }
+
+    /**
+     * Get the roles of a function, {@link FunctionRole#SHUNTING} included if it
+     * is the shunting function.
+     *
+     * @param fn function number, starting with 0
+     * @return the roles, empty if none
+     * @since 5.19.3
+     */
+    @Nonnull
+    public Set<FunctionRole> getFunctionRoles(int fn) {
+        EnumSet<FunctionRole> roles = EnumSet.noneOf(FunctionRole.class);
+        if (functionEntries != null && functionEntries.get(fn) != null) {
+            roles.addAll(functionEntries.get(fn).getRoles());
+        }
+        if (("F" + fn).equals(getShuntingFunction())) {
+            roles.add(FunctionRole.SHUNTING);
+        }
+        return Collections.unmodifiableSet(roles);
+    }
+
+    /**
+     * Get the functions that have a role.
+     *
+     * @param role the role
+     * @return the function numbers, lowest first; empty if none
+     * @since 5.19.3
+     */
+    @Nonnull
+    public List<Integer> getFunctionsWithRole(@Nonnull FunctionRole role) {
+        List<Integer> fns = new ArrayList<>();
+        for (int fn = 0; fn <= getMaxFnNumAsInt(); fn++) {
+            if (getFunctionRoles(fn).contains(role)) {
+                fns.add(fn);
+            }
+        }
+        return fns;
+    }
+
+    /**
+     * The roles as kept in the roster file: their names, separated by spaces.
+     */
+    static String rolesToString(Set<FunctionRole> roles) {
+        StringJoiner names = new StringJoiner(" ");
+        for (FunctionRole role : roles) {
+            names.add(role.name());
+        }
+        return names.toString();
+    }
+
+    /**
+     * The roles from the roster file. A name this version does not know, as
+     * from a newer one, is left out rather than taken for another role.
+     */
+    static Set<FunctionRole> rolesFromString(String names) {
+        EnumSet<FunctionRole> roles = EnumSet.noneOf(FunctionRole.class);
+        for (String name : names.trim().split("\\s+")) {
+            if (name.isEmpty()) {
+                continue;
+            }
+            boolean known = false;
+            for (FunctionRole role : FunctionRole.values()) {
+                if (role.name().equals(name)) {
+                    roles.add(role);
+                    known = true;
+                }
+            }
+            if (!known) {
+                log.warn("Function role {} is not known to this version of JMRI, so it is left out", name);
+            }
+        }
+        return roles;
     }
 
     /**
@@ -1653,7 +1762,11 @@ public class RosterEntry extends ArbitraryBean implements RosterObject, BasicRos
 
             // loop to copy non-null elements
             functionEntries.forEach((key, value) -> {
-                if (value != null && value.getLabel() != null && !value.getLabel().isEmpty()) {
+                if (value == null) {
+                    return;
+                }
+                boolean hasLabel = value.getLabel() != null && !value.getLabel().isEmpty();
+                if (hasLabel || !value.getRoles().isEmpty()) {
                     Element fne = new Element(RosterEntry.FUNCTION_LABEL);
                     fne.setAttribute("num", "" + key);
                     fne.setAttribute("lockable", getFunctionLockable(key) ? "true" : "false");
@@ -1662,7 +1775,10 @@ public class RosterEntry extends ArbitraryBean implements RosterObject, BasicRos
                             (getFunctionImage(key) != null) ? FileUtil.getPortableFilename(getFunctionImage(key)) : "");
                     fne.setAttribute("functionImageSelected", (getFunctionSelectedImage(key) != null)
                             ? FileUtil.getPortableFilename(getFunctionSelectedImage(key)) : "");
-                    fne.addContent(value.getLabel());
+                    if (!value.getRoles().isEmpty()) {
+                        fne.setAttribute(FUNCTION_ROLES_ATTRIBUTE, rolesToString(value.getRoles()));
+                    }
+                    fne.addContent(hasLabel ? value.getLabel() : "");
                     s.addContent(fne);
                 }
             });

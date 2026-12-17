@@ -366,7 +366,7 @@
 
         <h4>Tam Valley Depot</h4>
             <ul>
-                <li></li>
+            <li>Update the QuadLN_S decoder template to support new features in firmware V3.6.</li>
             </ul>
 
         <h4>TAMS</h4>
@@ -640,6 +640,13 @@
    <h3>Web Server</h3>
         <a id="server" name="server"></a>
         <ul>
+            <li>The hidden status of text labels is now reflected on web clients</li>
+            <li>JMRI's web server now instructs the web clients to check 
+                their cached versions of CSS and JavaScript files.  
+                This avoids the need to manually refresh web browser caches 
+                when JMRI's web support is updated.</li>
+            <li>Layout Editor turnouts and end bumpers are now drawn in the 
+                web client in the same proportions as on the Layout Editor panel.</li>
             <li>JSON server: in the JSON schemas for sensors, turnouts,
                 memories, blocks and the other named items, messages from a
                 client can now include the properties that only the server
