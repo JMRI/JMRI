@@ -214,6 +214,9 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
                         String s = (options.getAttribute("fullramptime")).getValue();
                         dispatcher.setFullRampTime(Integer.parseInt(s));
                     }
+                    if (options.getAttribute("holdturnouts") != null) {
+                        dispatcher.setHoldTurnouts(options.getAttribute("holdturnouts").getValue().equals("yes"));
+                    }
                     if (options.getAttribute("holdtrainswhilepoweroff") != null) {
                         dispatcher.setHoldTrainsWhilePowerOff(
                                 options.getAttribute("holdtrainswhilepoweroff").getValue().equals("yes"));
@@ -370,6 +373,7 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
         options.setAttribute("usedarkblocks", "" + (dispatcher.getUseDarkBlocks() ? "yes" : "no"));
         options.setAttribute("minthrottleinterval", "" + (dispatcher.getMinThrottleInterval()));
         options.setAttribute("fullramptime", "" + (dispatcher.getFullRampTime()));
+        options.setAttribute("holdturnouts", "" + (dispatcher.getHoldTurnouts() ? "yes" : "no"));
         if (dispatcher.getHoldTrainsWhilePowerOff()) {
             options.setAttribute("holdtrainswhilepoweroff", "yes");
             options.setAttribute("powerresumedelay", "" + dispatcher.getPowerResumeDelay());

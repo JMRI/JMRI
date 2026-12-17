@@ -192,6 +192,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             autoAllocate.setAbort();
         }
         _powerOffHold.dispose();
+        autoTurnouts.getHolds().releaseAll();
     }
 
     // set when disposed: a task the allocation thread was already running then
@@ -2555,6 +2556,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         }
 
         as = allocateSection(at, s, ar.getSectionSeqNumber(), nextSection, nextSectionSeqNo, ar.getSectionDirection(), expectedTurnOutStates);
+        autoTurnouts.getHolds().hold(as, expectedTurnOutStates);
 
         if (intermediateSections.size() > 1 && mastHeldAtSection != s) {
             Section tmpcur = nextSection;
@@ -3334,6 +3336,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         // setting the Section free runs its listeners, so do it on the layout thread
         onLayoutThread(() -> {
             as.getActiveTrain().releaseAllocatedSection(as);
+            autoTurnouts.getHolds().release(as);
             as.dispose();
         });
         if (allocatedSectionTableModel != null) {
@@ -3835,6 +3838,18 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
     protected void setFullRampTime(int set) {
         _FullRampTime = set;
+    }
+
+    /**
+     * @return true if the turnouts of allocated Sections are locked for their
+     *         trains until the Sections are released
+     */
+    protected boolean getHoldTurnouts() {
+        return autoTurnouts.getHolds().isEnabled();
+    }
+
+    protected void setHoldTurnouts(boolean set) {
+        autoTurnouts.getHolds().setEnabled(set);
     }
 
     /**

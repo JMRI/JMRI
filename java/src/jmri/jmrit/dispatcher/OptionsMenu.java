@@ -135,6 +135,7 @@ public class OptionsMenu extends JMenu {
     JCheckBox openDispatcherWithPanel = new JCheckBox(Bundle.getMessage("OpenDispatcherWithPanelBox"));
     JSpinner minThrottleIntervalSpinner = new JSpinner(new SpinnerNumberModel(100, 20, 1000, 1));
     JSpinner fullRampTimeSpinner = new JSpinner(new SpinnerNumberModel(5000, 1000, 20000, 1));
+    JCheckBox holdTurnoutsCheckBox = new JCheckBox(Bundle.getMessage("HoldTurnouts"));
     JCheckBox holdTrainsWhilePowerOffCheckBox = new JCheckBox(Bundle.getMessage("HoldTrainsWhilePowerOff"));
     JSpinner powerResumeDelaySpinner = new JSpinner(new SpinnerNumberModel(5, 0, 300, 1));
     JCheckBox trustKnownTurnoutsCheckBox = new JCheckBox(Bundle.getMessage("trustKnownTurnouts"));
@@ -351,6 +352,12 @@ public class OptionsMenu extends JMenu {
             p17.add(new JLabel(Bundle.getMessage("LabelMilliseconds")));
             optionsPane.add(p17);
 
+            JPanel p17t = new JPanel();
+            p17t.setLayout(new FlowLayout());
+            holdTurnoutsCheckBox.setToolTipText(Bundle.getMessage("HoldTurnoutsHint"));
+            p17t.add(holdTurnoutsCheckBox);
+            optionsPane.add(p17t);
+
             JPanel p17a = new JPanel();
             p17a.setLayout(new FlowLayout());
             holdTrainsWhilePowerOffCheckBox.setToolTipText(Bundle.getMessage("HoldTrainsWhilePowerOffHint"));
@@ -438,6 +445,7 @@ public class OptionsMenu extends JMenu {
         scaleFeet.setSelected(!dispatcher.getUseScaleMeters());
         minThrottleIntervalSpinner.setValue(dispatcher.getMinThrottleInterval());
         fullRampTimeSpinner.setValue(dispatcher.getFullRampTime());
+        holdTurnoutsCheckBox.setSelected(dispatcher.getHoldTurnouts());
         holdTrainsWhilePowerOffCheckBox.setSelected(dispatcher.getHoldTrainsWhilePowerOff());
         powerResumeDelaySpinner.setValue(dispatcher.getPowerResumeDelay());
 
@@ -506,6 +514,7 @@ public class OptionsMenu extends JMenu {
         dispatcher.setMinThrottleInterval((int) minThrottleIntervalSpinner.getValue());
         dispatcher.setFullRampTime((int) fullRampTimeSpinner.getValue());
         dispatcher.setPowerResumeDelay((int) powerResumeDelaySpinner.getValue());
+        dispatcher.setHoldTurnouts(holdTurnoutsCheckBox.isSelected());
         dispatcher.setHoldTrainsWhilePowerOff(holdTrainsWhilePowerOffCheckBox.isSelected());
 
         for (LayoutEditor panel : layoutEditorList) {
