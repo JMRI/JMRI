@@ -1163,11 +1163,12 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
         assertEquals("Changed LocoNet", result.path(JSON.DATA).path(JSON.NAME).asText());
         assertEquals("1250", result.path(JSON.DATA).path(JSON.PARAMETERS).path(1).path(JSON.VALUE).asText());
 
-        // the data of a post, sent back with a token, is a valid post that changes nothing
+        // the data of a post, sent back with a token, is a valid post that is a get
         ObjectNode postBack = result.path(JSON.DATA).deepCopy();
         postBack.put(JSON.TOKEN, TOKEN);
         validateData(JSON.SYSTEM_CONNECTION, postBack, false);
-        assertEquals(result, service.doPost(JSON.SYSTEM_CONNECTION, "Changed LocoNet", postBack, request));
+        assertEquals(service.doGet(JSON.SYSTEM_CONNECTION, "Changed LocoNet", postBack, request),
+                service.doPost(JSON.SYSTEM_CONNECTION, "Changed LocoNet", postBack, request));
 
         // invalid requests
         change.put(JSON.MFG, "Other");
@@ -1210,6 +1211,27 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
         assertEquals(HttpServletResponse.SC_NOT_FOUND, ex.getCode());
         // removing a missing connection is not an error
         service.doDelete(JSON.SYSTEM_CONNECTION, "Changed LocoNet", change, request);
+    }
+
+    @Test
+    public void testPostSystemConnectionWithoutChange() throws JsonException {
+        JUnitUtil.initConfigureManager();
+        permitRemoteConfiguration();
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.POST, 42);
+        ObjectNode internal = service.getSystemConnection("Internal", request).path(JSON.DATA).deepCopy();
+        internal.put(JSON.TOKEN, TOKEN);
+        validateData(JSON.SYSTEM_CONNECTION, internal, false);
+        assertEquals(service.doGet(JSON.SYSTEM_CONNECTION, "Internal", internal, request),
+                service.doPost(JSON.SYSTEM_CONNECTION, "Internal", internal, request));
+
+        // null and the current name are not changes
+        ObjectNode nulls = mapper.createObjectNode().put(JSON.TOKEN, TOKEN).put(JSON.USERNAME, "Internal");
+        nulls.putNull(JSON.PREFIX);
+        validateData(JSON.SYSTEM_CONNECTION, nulls, false);
+        service.doPost(JSON.SYSTEM_CONNECTION, "Internal", nulls, request);
+        service.doPost(JSON.SYSTEM_CONNECTION, "Internal", mapper.createObjectNode().put(JSON.TOKEN, TOKEN)
+                .set(JSON.VALUES, mapper.createObjectNode()), request);
+        assertFalse(service.getRestart(request).path(JSON.DATA).path(JSON.RESTART_REQUIRED).asBoolean());
     }
 
     @Test

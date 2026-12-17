@@ -195,7 +195,7 @@ public class JsonUtilHttpService extends JsonHttpService {
                 return this.postSessionChangePassword(data, request);
             case JSON.SYSTEM_CONNECTION:
             case JSON.SYSTEM_CONNECTIONS:
-                if (data.has(JSON.USERNAME) || data.has(JSON.PREFIX) || data.has(JSON.VALUES)) {
+                if (this.isSystemConnectionChange(name, data, request)) {
                     return this.postSystemConnection(name, data, request);
                 }
                 if (data.has(JSON.TOKEN)) {
@@ -758,6 +758,42 @@ public class JsonUtilHttpService extends JsonHttpService {
     private static final Set<String> SYSTEM_CONNECTION_FIELDS = Set.of(JSON.NAME, JSON.USERNAME, JSON.PREFIX,
             JSON.MFG, JSON.CONNECTION_TYPE, JSON.VALUES, JSON.TOKEN,
             JSON.DESCRIPTION, JSON.PARAMETERS, JSON.RESTART_REQUIRED);
+
+    /**
+     * Check if a post on a system connection changes it. A null field and a
+     * field with the current value are not changes, so a client can send back
+     * the data of a get without a save and without a restart.
+     *
+     * @param name    the connection name
+     * @param data    the request data
+     * @param request the JSON request
+     * @return true if the post changes the connection
+     */
+    private boolean isSystemConnectionChange(@CheckForNull String name, @Nonnull JsonNode data,
+            @Nonnull JsonRequest request) {
+        JsonNode values = data.path(JSON.VALUES);
+        if (!values.isMissingNode() && !values.isNull() && !(values.isObject() && values.isEmpty())) {
+            return true;
+        }
+        JsonNode userName = data.path(JSON.USERNAME);
+        if (!userName.isMissingNode() && !userName.isNull() && !userName.asText().equals(name)) {
+            return true;
+        }
+        JsonNode prefix = data.path(JSON.PREFIX);
+        if (prefix.isMissingNode() || prefix.isNull()) {
+            return false;
+        }
+        if (name == null) {
+            return true;
+        }
+        try {
+            String current = getSystemConnection(name, data, request).path(JSON.DATA).path(JSON.PREFIX).asText(null);
+            return !prefix.isTextual() || !prefix.asText().equals(current);
+        } catch (JsonException ex) {
+            // the change gives the error for a connection that does not exist
+            return true;
+        }
+    }
 
     /**
      * Create a system connection and save it to the active profile.
