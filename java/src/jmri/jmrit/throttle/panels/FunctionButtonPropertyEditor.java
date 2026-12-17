@@ -209,7 +209,7 @@ public final class FunctionButtonPropertyEditor extends JDialog {
     private void saveProperties() {
         if (isDataValid()) {
             button.setButtonLabel(textField.getText());
-            button.setIsLockable(lockableCheckBox.isSelected());
+            button.setIsLockable(lockableCheckBox.isSelected(), true);
             button.setIdentity(Integer.parseInt(idField.getText()));
             String name = button.getFont().getName();
             button.setFont(new Font(name,
@@ -219,7 +219,6 @@ public final class FunctionButtonPropertyEditor extends JDialog {
             button.setDisplay(visibleCheckBox.isSelected());
             button.setIconPath(_imageFilePath.getImagePath());
             button.setSelectedIconPath(_imagePressedFilePath.getImagePath());
-            button.setDirty(true);
             button.updateLnF();
         }
     }

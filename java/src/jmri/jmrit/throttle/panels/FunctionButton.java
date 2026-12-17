@@ -190,15 +190,18 @@ public class FunctionButton extends JToggleButton {
      * @param isLockable True if the a clicking and releasing the button changes
      *                   the function state. False if the state is changed back
      *                   when the button is released
+     * @param updateThrottle Should it also update the funtion state on the throttle (if any) associated with this button.
      */
-    public void setIsLockable(boolean isLockable) {
+    public void setIsLockable(boolean isLockable, boolean updateThrottle) {
         _model.setLockable(isLockable);
-        if (isDirty()) {
+        if (updateThrottle) {
             for (int i = 0; i < listeners.size(); i++) {
                 listeners.get(i).notifyFunctionLockableChanged(identity, isLockable);
             }
         }
     }
+
+
 
     /**
      * Get the locking state of the function.
@@ -229,23 +232,6 @@ public class FunctionButton extends JToggleButton {
      */
     public boolean getDisplay() {
         return isDisplayed;
-    }
-
-    /**
-     * Set Function Button Dirty.
-     *
-     * @param dirty True when button has been modified by user, else false.
-     */
-    public void setDirty(boolean dirty) {
-        this.dirty = dirty;
-    }
-
-    /**
-     * Get if Button is Dirty.
-     * @return true when function button has been modified by user.
-     */
-    public boolean isDirty() {
-        return dirty;
     }
 
     /**
@@ -481,7 +467,7 @@ public class FunctionButton extends JToggleButton {
         try {
             this.setIdentity(e.getAttribute("id").getIntValue());
             this.setText(e.getAttribute("text").getValue());
-            this.setIsLockable(e.getAttribute("isLockable").getBooleanValue());
+            this.setIsLockable(e.getAttribute("isLockable").getBooleanValue(),  true);
             this.setDisplay(e.getAttribute("isVisible").getBooleanValue());
             if (e.getAttribute("fontSize") != null) {
                 this.setFont(new Font("Monospaced", Font.PLAIN, e.getAttribute("fontSize").getIntValue()));
