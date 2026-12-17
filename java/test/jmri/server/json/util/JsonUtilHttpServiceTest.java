@@ -387,6 +387,7 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
         Editor editor = new SwitchboardEditor("test");
         ObjectNode result = service.getPanel(editor, JSON.XML, 42);
         validate(result);
+        validateData(JSON.PANEL, result.path(JSON.DATA), false);
         JUnitUtil.dispose(editor.getTargetFrame());
         JUnitUtil.dispose(editor);
     }
@@ -1064,6 +1065,28 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
         assertEquals(HttpServletResponse.SC_NOT_FOUND, ex.getCode());
     }
 
+    /**
+     * What the server sends for each of these types is a valid message from a
+     * client. The properties that only the server sets are read only.
+     *
+     * @throws JsonException if unexpected exception occurs
+     */
+    @Test
+    public void testServerDataIsValidClientMessage() throws JsonException {
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 42);
+        validateData(JSON.METADATA, service.getMetadata(locale, Metadata.JMRIVERSION, 42).path(JSON.DATA), false);
+        validateData(JSON.NODE, service.getNode(request).path(JSON.DATA), false);
+        validateData(JSON.RAILROAD, service.getRailroad(request).path(JSON.DATA), false);
+        validateData(JSON.SYSTEM_CONNECTION, service.getSystemConnection("Internal", request).path(JSON.DATA), false);
+        for (JsonNode profile : service.getConfigProfiles(request)) {
+            validateData(JSON.CONFIG_PROFILE, profile.path(JSON.DATA), false);
+        }
+        permitRemoteConfiguration();
+        ObjectNode token = mapper.createObjectNode().put(JSON.TOKEN, TOKEN);
+        validateData(JSON.CONNECTION_TYPE,
+                service.doGet(JSON.CONNECTION_TYPE, TCP, token, request).path(JSON.DATA), false);
+    }
+
     @Test
     public void testConfigurationNeedsPermission() {
         JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.PUT, 42);
@@ -1139,6 +1162,12 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
         validate(result);
         assertEquals("Changed LocoNet", result.path(JSON.DATA).path(JSON.NAME).asText());
         assertEquals("1250", result.path(JSON.DATA).path(JSON.PARAMETERS).path(1).path(JSON.VALUE).asText());
+
+        // the data of a post, sent back with a token, is a valid post that changes nothing
+        ObjectNode postBack = result.path(JSON.DATA).deepCopy();
+        postBack.put(JSON.TOKEN, TOKEN);
+        validateData(JSON.SYSTEM_CONNECTION, postBack, false);
+        assertEquals(result, service.doPost(JSON.SYSTEM_CONNECTION, "Changed LocoNet", postBack, request));
 
         // invalid requests
         change.put(JSON.MFG, "Other");

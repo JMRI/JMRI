@@ -749,9 +749,15 @@ public class JsonUtilHttpService extends JsonHttpService {
         return getRestart(request);
     }
 
-    /** The fields of a put or post on a system connection. */
+    /**
+     * The fields of a put or post on a system connection. The service ignores
+     * the read-only fields {@value JSON#DESCRIPTION}, {@value JSON#PARAMETERS}
+     * and {@value JSON#RESTART_REQUIRED}, so a client can send back the data
+     * of a get.
+     */
     private static final Set<String> SYSTEM_CONNECTION_FIELDS = Set.of(JSON.NAME, JSON.USERNAME, JSON.PREFIX,
-            JSON.MFG, JSON.CONNECTION_TYPE, JSON.VALUES, JSON.TOKEN);
+            JSON.MFG, JSON.CONNECTION_TYPE, JSON.VALUES, JSON.TOKEN,
+            JSON.DESCRIPTION, JSON.PARAMETERS, JSON.RESTART_REQUIRED);
 
     /**
      * Create a system connection and save it to the active profile.
