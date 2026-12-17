@@ -228,6 +228,42 @@ public class DestinationPoints extends jmri.implementation.AbstractNamedBean {
 
     Object lastSeenActiveBlockObject;
 
+    /**
+     * The Blocks this route holds now: the Blocks of an active route that the
+     * train has not yet passed.
+     *
+     * @return the Blocks; empty if the route is not active
+     */
+    synchronized List<jmri.Block> getHeldBlocks() {
+        List<jmri.Block> list = new ArrayList<>();
+        if (activeEntryExit && routeDetails != null) {
+            for (LayoutBlock lb : routeDetails) {
+                if (lb.getBlock() != null) {
+                    list.add(lb.getBlock());
+                }
+            }
+        }
+        return list;
+    }
+
+    /**
+     * Tell other systems that this route no longer holds these Blocks, so a
+     * system waiting for them looks again. Done later on the layout thread.
+     */
+    private void trackReleased(List<LayoutBlock> blocks) {
+        if (!InstanceManager.containsDefault(jmri.BlockHolders.class)) {
+            return;
+        }
+        List<jmri.Block> list = new ArrayList<>();
+        for (LayoutBlock lb : blocks) {
+            if (lb != null && lb.getBlock() != null) {
+                list.add(lb.getBlock());
+            }
+        }
+        jmri.util.ThreadingUtil.runOnLayoutEventually(
+                () -> InstanceManager.getDefault(jmri.BlockHolders.class).released(list));
+    }
+
     synchronized void removeBlockFromRoute(LayoutBlock lBlock) {
 
         if (routeDetails != null) {
@@ -255,11 +291,13 @@ public class DestinationPoints extends jmri.implementation.AbstractNamedBean {
                         tbr.getBlock().removePropertyChangeListener(propertyBlockListener);
                         tbr.setUseExtraColor(false);
                         routeDetails.remove(0);
+                        trackReleased(List.of(tbr));
                     }
                 }
             }
             if (routeDetails.contains(lBlock)) {
                 routeDetails.remove(lBlock);
+                trackReleased(List.of(lBlock));
                 setRouteFrom(false);
                 src.pd.setNXButtonState(EntryExitPairs.NXBUTTONINACTIVE);
                 if (sml != null && getEntryExitType() == EntryExitPairs.FULLINTERLOCK) {
@@ -283,6 +321,7 @@ public class DestinationPoints extends jmri.implementation.AbstractNamedBean {
             if ((routeDetails.size() == 1) && (routeDetails.contains(destination))) {
                 routeDetails.get(0).getBlock().removePropertyChangeListener(propertyBlockListener);  // was set against block sensor
                 routeDetails.remove(destination);
+                trackReleased(List.of(destination));
             }
         }
         lastSeenActiveBlockObject = lBlock.getBlock().getValue();
@@ -1103,6 +1142,9 @@ public class DestinationPoints extends jmri.implementation.AbstractNamedBean {
         setRouteFrom(false);
         setRouteTo(false);
         synchronized (this) {
+            if (routeDetails != null) {
+                trackReleased(new ArrayList<>(routeDetails));
+            }
             routeDetails = null;
             lastSeenActiveBlockObject = null;
         }
@@ -1314,6 +1356,17 @@ public class DestinationPoints extends jmri.implementation.AbstractNamedBean {
                         return;
                     }
                     pathToUse = pathList.get(0);
+                }
+                jmri.BlockHolders.Holding held = manager.heldElsewhere(pathToUse.getListOfBlocks());
+                if (held != null) {
+                    String msg = Bundle.getMessage("RouteHeldElsewhere", getDisplayName(), held.getDescription());
+                    log.info(msg);
+                    if (showMessage && !manager.isQuietFail()) {
+                        JmriJOptionPane.showMessageDialog(null, msg);
+                    }
+                    src.pd.setNXButtonState(EntryExitPairs.NXBUTTONINACTIVE);
+                    point.setNXButtonState(EntryExitPairs.NXBUTTONINACTIVE);
+                    return;
                 }
                 startlBlock = pathToUse.getStartBlock();
                 protectLBlock = pathToUse.getProtectingBlock();

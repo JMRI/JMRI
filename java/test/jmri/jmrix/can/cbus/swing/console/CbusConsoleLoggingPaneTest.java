@@ -3,6 +3,7 @@ package jmri.jmrix.can.cbus.swing.console;
 import jmri.jmrix.can.CanSystemConnectionMemo;
 import jmri.jmrix.can.TrafficControllerScaffold;
 import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
 
 import org.junit.jupiter.api.*;
 
@@ -17,8 +18,9 @@ public class CbusConsoleLoggingPaneTest  {
 
     @Test
     public void testCbusConsoleLoggingPaneCtor() {
-        // for now, just makes sure there isn't an exception.
-        CbusConsoleLoggingPane t = new CbusConsoleLoggingPane(mainConsolePane);
+        // for now, just makes sure there isn't an exception; made on the GUI thread, as its file chooser fills its
+        // list of files there
+        CbusConsoleLoggingPane t = ThreadingUtil.runOnGUIwithReturn(() -> new CbusConsoleLoggingPane(mainConsolePane));
         Assertions.assertNotNull(t);
         
     }
@@ -34,7 +36,7 @@ public class CbusConsoleLoggingPaneTest  {
         tc = new TrafficControllerScaffold();
         memo.setTrafficController(tc);
         mainConsolePane = new CbusConsolePane();
-        mainConsolePane.initComponents(memo,false);
+        ThreadingUtil.runOnGUI(() -> mainConsolePane.initComponents(memo,false));
     }
 
     @AfterEach

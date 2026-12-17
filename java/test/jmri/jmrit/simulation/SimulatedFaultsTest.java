@@ -149,7 +149,7 @@ public class SimulatedFaultsTest {
         assertEquals(t, d.get(0).getTrain());
         assertEquals(1.0, (d.get(0).getStartNanos() - t0) / 1e9, TIME_MARGIN);
         assertEquals(2.0, (d.get(0).getEndNanos() - t0) / 1e9, TIME_MARGIN);
-        assertEquals(List.of("drop-out in B from 100.0 to 200.0 mm from A"), layout.getTruth().getFaults());
+        assertEquals(List.of("Drop-out in \"B\" from 100 to 200 mm from A"), layout.getTruth().getFaults());
     }
 
     @Test
@@ -222,7 +222,7 @@ public class SimulatedFaultsTest {
         t0 = layout.now();
         layout.getFaults().phantom(b[3]);
         assertTimes(List.of(0.0), times(b[3], Sensor.ACTIVE), "D shows occupied with no train");
-        assertEquals(List.of("phantom occupancy in D"), layout.getTruth().getFaults());
+        assertEquals(List.of("Phantom occupancy in \"D\""), layout.getTruth().getFaults());
         layout.getFaults().clearPhantom(b[3]);
         assertTimes(List.of(0.0), times(b[3], Sensor.INACTIVE), "and empty again");
         layout.getFaults().phantom(b[3]);
@@ -285,7 +285,7 @@ public class SimulatedFaultsTest {
         layout.runFor(1.0);
         assertFalse(truthOf(t).isStalled());
         assertEquals(200.0, truthOf(t).getFrontPositionMm(), 1e-6, "obeys its loco again");
-        assertEquals(List.of("train T stalled"), layout.getTruth().getFaults());
+        assertEquals(List.of("Train \"T\" stalled"), layout.getTruth().getFaults());
     }
 
     @Test

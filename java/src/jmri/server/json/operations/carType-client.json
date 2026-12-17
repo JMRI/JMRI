@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/operations/carType-client.json",
     "title": "jmri-json-carType-client-message",
     "type": "object",
     "description": "Schema data object in message from client to JMRI for operations type \"carType\"",
@@ -11,6 +12,10 @@
         "rename": {
             "type": "string",
             "description": "New name for the car type being requested"
+        },
+        "forceDelete": {
+            "type": "string",
+            "description": "Token from an earlier 409 delete conflict error; send it with a delete to delete the car type anyway"
         }
     },
     "additionalProperties": false,

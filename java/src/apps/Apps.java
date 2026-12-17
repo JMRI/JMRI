@@ -805,19 +805,27 @@ public class Apps extends JPanel implements PropertyChangeListener, WindowListen
      * This name will be used for reading and writing the preferences. It need
      * not exist when the program first starts up. This name may be proceeded
      * with <em>config=</em> and may not contain the equals sign (=).
+     * <p>
+     * This application ignores the arguments <code>/enable_permissions</code>
+     * and <code>/disable_permissions</code>, in any case, and logs a warning.
+     * The file name is the first argument after them.
      *
      * @param def  Default value if no other is provided
      * @param args Argument array from the main routine
      */
     protected static void setConfigFilename(String def, String[] args) {
+        // this application does not accept the arguments that turn the permission system on or off
+        PermissionArguments.warnIgnored(args);
         // skip if org.jmri.Apps.configFilename is set
         if (System.getProperty("org.jmri.Apps.configFilename") != null) {
             return;
         }
         // save the configuration filename if present on the command line
-        if (args.length >= 1 && args[0] != null && !args[0].contains("=")) {
-            def = args[0];
-            log.debug("Config file was specified as: {}", args[0]);
+        // A permission argument is not a configuration file name
+        String first = PermissionArguments.firstNonPermissionArgument(args);
+        if (first != null && !first.contains("=")) {
+            def = first;
+            log.debug("Config file was specified as: {}", first);
         }
         for (String arg : args) {
             String[] split = arg.split("=", 2);

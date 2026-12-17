@@ -99,6 +99,18 @@ public class DefaultConditionalExecute {
         }
     }
 
+    /**
+     * The one holder of the turnout locks every Logix sets, so a Logix can
+     * unlock a turnout another Logix locked, as before, but not a lock held
+     * by a Route, a Signal Mast Logic, LogixNG or the Turnout Table.
+     */
+    static final Object LOGIX_LOCK_HOLDER = new Object() {
+        @Override
+        public String toString() {
+            return Bundle.getMessage("LockHolderLogix");
+        }
+    };
+
     void lockTurnout(@Nonnull ConditionalAction action, Turnout tl, @Nonnull Reference<Integer> actionCount,
             @Nonnull List<String> errorList) {
         if (tl == null) {
@@ -106,16 +118,17 @@ public class DefaultConditionalExecute {
         } else {
             int act = action.getActionData();
             if (act == Route.TOGGLE) {
-                if (tl.isLocked()) {
+                // toggle the lock Logix holds; locks of others stay as they are
+                if (tl.isLockedBy(LOGIX_LOCK_HOLDER)) {
                     act = Turnout.UNLOCKED;
                 } else {
                     act = Turnout.LOCKED;
                 }
             }
             if (act == Turnout.LOCKED) {
-                tl.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
+                tl.setLocked(LOGIX_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
             } else if (act == Turnout.UNLOCKED) {
-                tl.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+                tl.setLocked(LOGIX_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
             }
             increaseCounter(actionCount);
         }

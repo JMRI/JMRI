@@ -47,6 +47,7 @@ public class DigitalFactory implements DigitalExpressionFactory {
                                 new AbstractMap.SimpleEntry<>(LogixNG_Category.ITEM, ExpressionSignalHead.class),
                                 new AbstractMap.SimpleEntry<>(LogixNG_Category.ITEM, ExpressionSignalMast.class),
                                 new AbstractMap.SimpleEntry<>(LogixNG_Category.ITEM, ExpressionTransit.class),
+                                new AbstractMap.SimpleEntry<>(LogixNG_Category.ITEM, ExpressionTrainTracking.class),
                                 new AbstractMap.SimpleEntry<>(LogixNG_Category.ITEM, ExpressionTurnout.class),
                                 new AbstractMap.SimpleEntry<>(LogixNG_Category.ITEM, ExpressionWarrant.class),
                                 new AbstractMap.SimpleEntry<>(LogixNG_Category.OTHER, False.class),

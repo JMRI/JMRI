@@ -141,7 +141,13 @@ public class LoadAndStoreTest extends jmri.configurexml.LoadAndStoreTestBase {
                 if (SystemType.isMacOSX()) {
                     findAndComparePngFiles(name, inFile, outFile, index, "macos");
                 } else if (SystemType.isWindows()) {
-                    findAndComparePngFiles(name, inFile, outFile, index, "windows");
+                    if (isWindowsReferenceScreen()) {
+                        findAndComparePngFiles(name, inFile, outFile, index, "windows");
+                    } else {
+                        // a panel's window, and so its picture, depends on the screen size
+                        log.info("Skipping comparison of LayoutEditor graphics: the Windows references were made"
+                                + " on a 1600x1200 screen at 100% scale, this screen is {}", describeScreen());
+                    }
                 } else if (SystemType.isLinux()) {
                     if (Boolean.getBoolean("jmri.migrationtests")) {
                         findAndComparePngFiles(name, inFile, outFile, index, "linux");
@@ -155,6 +161,28 @@ public class LoadAndStoreTest extends jmri.configurexml.LoadAndStoreTestBase {
                 }
             }
         }
+    }
+
+    /**
+     * Whether this screen is like the one the Windows reference pictures were
+     * made on: 1600x1200 at 100% scale, as set in JMRI's Windows CI workflows
+     * (see loadref/windows/README.txt). A panel's window is sized to fit the
+     * screen, so on another screen the pictures differ.
+     *
+     * @return true if the screen is 1600x1200 at 100% scale
+     */
+    private static boolean isWindowsReferenceScreen() {
+        java.awt.GraphicsConfiguration gc = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .getDefaultScreenDevice().getDefaultConfiguration();
+        java.awt.Rectangle bounds = gc.getBounds();
+        return bounds.width == 1600 && bounds.height == 1200 && gc.getDefaultTransform().getScaleX() == 1.0;
+    }
+
+    private static String describeScreen() {
+        java.awt.GraphicsConfiguration gc = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .getDefaultScreenDevice().getDefaultConfiguration();
+        java.awt.Rectangle bounds = gc.getBounds();
+        return bounds.width + "x" + bounds.height + " at " + Math.round(gc.getDefaultTransform().getScaleX() * 100) + "%";
     }
 
     protected void findAndComparePngFiles(String name, File inFile, File outFile, int index, String subdir) throws IOException {

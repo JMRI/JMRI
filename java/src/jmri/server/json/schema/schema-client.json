@@ -1,23 +1,22 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/schema/schema-client.json",
     "title": "jmri-json-schema-client-message",
     "type": "object",
     "description": "Data in a \"schema\" request from a client",
     "properties": {
         "name": {
             "type": "string",
-            "description": "Type to get schemas for, such as \"sensor\""
+            "description": "Type to get schemas for, such as \"sensor\"; \"json\" if left out"
         },
         "server": {
             "type": "boolean",
-            "description": "true for the schema of messages JMRI sends, false for messages clients send; if left out, both are returned"
+            "description": "true for the schema of messages JMRI sends, false for messages clients send; if server and client are both left out, both are returned"
+        },
+        "client": {
+            "type": "boolean",
+            "description": "true for the schema of messages clients send, false for messages JMRI sends; if server and client are both true, both are returned"
         }
     },
-    "oneOf": [
-        {
-            "required": [
-                "name"
-            ]
-        }
-    ]
+    "additionalProperties": false
 }

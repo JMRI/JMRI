@@ -238,7 +238,9 @@ public class MakePacket {
                 /* Need to add some code to cope with stradling '1's to stop
                  backtrack from failure */
                 if (currentBufferIndex + 4 > inputBitStream.length) {
-                    serialStream[treeIndex] = BITS_11111;
+                    // the last few bits are ones (no pattern ends in a 0 there): send 11111, the extra ones
+                    // after the packet end bit being harmless
+                    serialStream[treeIndex++] = BITS_11111;
                     currentBufferIndex = inputBitStream.length;
                 } else {
                     while (treeIndex > 0) {

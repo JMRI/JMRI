@@ -2,6 +2,7 @@ package jmri.jmrit.permission;
 
 import java.awt.GraphicsEnvironment;
 import java.io.*;
+import java.security.SecureRandom;
 import java.util.*;
 
 import jmri.*;
@@ -26,9 +27,16 @@ public class DefaultPermissionManager implements PermissionManager {
             new DefaultUser(Bundle.getMessage("PermissionManager_Remote_User_Guest"),
                     null, 50, "REMOTE_GUEST", new Role[]{DefaultRole.ROLE_REMOTE_GUEST});
 
+    private static final String DEFAULT_ADMIN_PASSWORD = "jmri";
+
+    /** The number of random bytes in the ID of a remote session. */
+    private static final int SESSION_ID_BYTES = 16;
+
+    private static final SecureRandom SESSION_ID_RANDOM = new SecureRandom();
+
     private static final DefaultUser USER_ADMIN =
             new DefaultUser(Bundle.getMessage("PermissionManager_User_Admin").toLowerCase(),
-                    "jmri", 100, "ADMIN", new Role[]{DefaultRole.ROLE_ADMIN, DefaultRole.ROLE_STANDARD_USER});
+                    DEFAULT_ADMIN_PASSWORD, 100, "ADMIN", new Role[]{DefaultRole.ROLE_ADMIN, DefaultRole.ROLE_STANDARD_USER});
 
     private final Map<String, DefaultRole> _roles = new HashMap<>();
     private final Map<String, DefaultUser> _users = new HashMap<>();
@@ -40,6 +48,7 @@ public class DefaultPermissionManager implements PermissionManager {
 
     private boolean _permissionsEnabled = false;
     private boolean _allowEmptyPasswords = false;
+    private boolean _settingsLoadFailed = false;
     private User _currentUser = USER_GUEST;
 
 
@@ -50,6 +59,7 @@ public class DefaultPermissionManager implements PermissionManager {
     DefaultPermissionManager(DefaultPermissionManager source) {
         _permissionsEnabled = source._permissionsEnabled;
         _allowEmptyPasswords = source._allowEmptyPasswords;
+        _settingsLoadFailed = source._settingsLoadFailed;
         _owners.addAll(source._owners);
         _permissions.addAll(source._permissions);
         _permissionClassNames.putAll(source._permissionClassNames);
@@ -130,8 +140,33 @@ public class DefaultPermissionManager implements PermissionManager {
         return null;
     }
 
+    /**
+     * Get the settings file of the permission system.
+     *
+     * @return the file .permissions.xml in the JMRI settings directory
+     */
+    private static File getSettingsFile() {
+        return new File(FileUtil.getPreferencesPath() + ".permissions.xml");
+    }
+
+    /**
+     * Test if JMRI cannot write the settings file. JMRI cannot write the file
+     * if the file exists and is not writable. JMRI also cannot write the file
+     * if the file does not exist and its directory is not writable.
+     *
+     * @return true if the settings file is write protected
+     */
+    private static boolean isSettingsFileWriteProtected() {
+        java.nio.file.Path path = getSettingsFile().toPath();
+        if (java.nio.file.Files.exists(path)) {
+            return !java.nio.file.Files.isWritable(path);
+        }
+        java.nio.file.Path directory = path.toAbsolutePath().getParent();
+        return directory == null || !java.nio.file.Files.isWritable(directory);
+    }
+
     private void loadPermissionSettings() {
-        File file = new File(FileUtil.getPreferencesPath() + ".permissions.xml");
+        File file = getSettingsFile();
 
         log.info("Permission file: {}", file.getAbsolutePath());
 
@@ -225,6 +260,7 @@ public class DefaultPermissionManager implements PermissionManager {
                 }
 
             } catch (JDOMException | IOException ex) {
+                _settingsLoadFailed = true;
                 log.error("Exception during loading of permissions", ex);
             }
         } else {
@@ -234,7 +270,22 @@ public class DefaultPermissionManager implements PermissionManager {
 
     @Override
     public synchronized void storePermissionSettings() {
-        File file = new File(FileUtil.getPreferencesPath() + ".permissions.xml");
+        try {
+            storePermissionSettingsOrThrow();
+        } catch (IOException ex) {
+            // storePermissionSettingsOrThrow() logged the error
+        }
+    }
+
+    /**
+     * Save the permission settings. Unlike {@link #storePermissionSettings()},
+     * this method tells the caller if the save failed. The method logs the
+     * error before it throws the exception.
+     *
+     * @throws IOException if the settings are not saved
+     */
+    synchronized void storePermissionSettingsOrThrow() throws IOException {
+        File file = getSettingsFile();
 
         try {
             // Document doc = newDocument(root, dtdLocation+"layout-config-"+dtdVersion+".dtd");
@@ -308,8 +359,10 @@ public class DefaultPermissionManager implements PermissionManager {
 
         } catch (java.io.FileNotFoundException ex3) {
             log.error("FileNotFound error writing file: {}", file);
+            throw ex3;
         } catch (java.io.IOException ex2) {
             log.error("IO error writing file: {}", file);
+            throw ex2;
         }
     }
 
@@ -362,6 +415,49 @@ public class DefaultPermissionManager implements PermissionManager {
         }
     }
 
+    @Override
+    public synchronized boolean remoteChangePassword(String sessionId, String newPassword, String oldPassword) {
+        DefaultUser user = (sessionId == null || sessionId.isBlank()) ? null : _remoteUsers.get(sessionId);
+        if (!_permissionsEnabled || user == null || newPassword == null || oldPassword == null) {
+            return false;
+        }
+        // the user of a session can be removed or replaced after the login
+        if (_users.get(user.getUserName()) != user) {
+            _remoteUsers.remove(sessionId);
+            return false;
+        }
+        if (!user.hasAtLeastPermission(PermissionsSystemAdmin.PERMISSION_EDIT_OWN_PASSWORD,
+                BooleanPermission.BooleanValue.TRUE)) {
+            log.warn("User {} does not have the permission to change its own password", user.getUserName());
+            return false;
+        }
+        if (newPassword.isBlank() && !_allowEmptyPasswords) {
+            return false;
+        }
+        if (!user.checkPassword(oldPassword)) {
+            log.warn("The old password of user {} is wrong", user.getUserName());
+            return false;
+        }
+        // the seed does not change, only the hash of the password
+        String previousPasswordHash = user.getPassword();
+        user.replacePassword(newPassword);
+        try {
+            storePermissionSettingsOrThrow();
+        } catch (IOException ex) {
+            user.setPasswordSHA256(previousPasswordHash);
+            throw new UncheckedIOException("The permission settings are not saved", ex);
+        } catch (RuntimeException ex) {
+            user.setPasswordSHA256(previousPasswordHash);
+            log.error("The permission settings are not saved. The password of user {} is not changed.",
+                    user.getUserName(), ex);
+            throw new IllegalStateException("The permission settings are not saved", ex);
+        }
+        // a session that knew the old password must not stay logged in
+        _remoteUsers.entrySet().removeIf(entry -> entry.getValue() == user && !entry.getKey().equals(sessionId));
+        log.info("User {} changed its own password", user.getUserName());
+        return true;
+    }
+
     @edu.umd.cs.findbugs.annotations.SuppressFBWarnings( value="SLF4J_FORMAT_SHOULD_BE_CONST",
         justification="The text is from an exception")
     @Override
@@ -399,13 +495,27 @@ public class DefaultPermissionManager implements PermissionManager {
             if (newUser == null || !newUser.checkPassword(password)) {
                 return false;
             }
-            if (sessionId.length() == 0) {
-                sessionId.append(DefaultUser.getRandomString(10));
-            }
+            // Never keep the ID of the caller: somebody else may know it or may have chosen it.
+            _remoteUsers.remove(sessionId.toString());
+            sessionId.setLength(0);
+            sessionId.append(createSessionId());
             _remoteUsers.put(sessionId.toString(), newUser);
         }
         // notifyLoginListeners(true);
         return true;
+    }
+
+    /**
+     * Create an ID for a remote session. The ID cannot be predicted from
+     * earlier IDs. It has only letters, digits, '-' and '_', so it can be used
+     * in a cookie and in JSON as it is.
+     *
+     * @return the new ID
+     */
+    private static String createSessionId() {
+        byte[] bytes = new byte[SESSION_ID_BYTES];
+        SESSION_ID_RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     @Override
@@ -501,6 +611,65 @@ public class DefaultPermissionManager implements PermissionManager {
             return;
         }
         _permissionsEnabled = enabled;
+    }
+
+    /**
+     * Turn the permission system on or off and store the settings.
+     * <p>
+     * This method does not check the permission of the current user. The method
+     * {@link #setEnabled(boolean)} cannot turn the permission system off before
+     * a user logs in. A startup argument has no user. Use this method only for
+     * a startup argument. This method does not change a settings file that JMRI
+     * cannot write, so it gives no access that the file system does not give.
+     * <p>
+     * If the permission system already has the requested setting, this method
+     * does not write the settings file.
+     * <p>
+     * If the settings file exists but JMRI could not read it, this method logs
+     * an error and does nothing. The error tells the actual state of the
+     * permission system. A write would replace the file, with all its users and
+     * roles, by the default settings.
+     * <p>
+     * If JMRI cannot write the settings file, this method logs a warning and
+     * does nothing, also when the permission system already has the requested
+     * setting. The file is write protected if it exists and is not writable, or
+     * if it does not exist and its directory is not writable. The warning tells
+     * the actual state of the permission system.
+     *
+     * @param enabled true to turn the permission system on, false to turn it off
+     * @return true if the permission system has the requested setting, false
+     *         if the settings file could not be read or is write protected, and
+     *         nothing changed
+     */
+    public synchronized boolean setEnabledAndStore(boolean enabled) {
+        if (_settingsLoadFailed) {
+            log.error("The permissions settings file did not load. The permission system is {}."
+                    + " JMRI did not change the setting and did not write the file."
+                    + " Repair or remove the file, then start JMRI again.",
+                    _permissionsEnabled ? "on" : "off");
+            return false;
+        }
+        if (isSettingsFileWriteProtected()) {
+            log.warn("The permission system is {}. JMRI did not change the setting,"
+                    + " because the settings file {} is write protected.",
+                    _permissionsEnabled ? "on" : "off", getSettingsFile().getAbsolutePath());
+            return false;
+        }
+        if (_permissionsEnabled != enabled) {
+            _permissionsEnabled = enabled;
+            storePermissionSettings();
+        }
+        return true;
+    }
+
+    /**
+     * Test if the administrator user still has the default password.
+     *
+     * @return true if the password of the administrator is the default password
+     */
+    public synchronized boolean isAdminPasswordDefault() {
+        DefaultUser admin = getSystemUser(USER_ADMIN.getSystemUsername());
+        return admin != null && admin.checkPassword(DEFAULT_ADMIN_PASSWORD);
     }
 
     @Override

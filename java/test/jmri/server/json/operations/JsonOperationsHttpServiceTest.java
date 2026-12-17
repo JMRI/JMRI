@@ -13,9 +13,12 @@ import jmri.jmrit.operations.locations.*;
 import jmri.jmrit.operations.rollingstock.cars.*;
 import jmri.jmrit.operations.rollingstock.engines.Engine;
 import jmri.jmrit.operations.rollingstock.engines.EngineManager;
+import jmri.jmrit.operations.trains.Train;
+import jmri.jmrit.operations.trains.TrainManager;
 import jmri.server.json.*;
 import jmri.server.json.consist.JsonConsist;
 import jmri.server.json.reporter.JsonReporter;
+import jmri.server.json.schema.JsonSchemaServiceCache;
 import jmri.util.*;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -920,6 +923,8 @@ public class JsonOperationsHttpServiceTest extends JsonHttpServiceTestBase<JsonO
         assertEquals( 409, ex.getCode());
         assertTrue(ex.getAdditionalData().path(JSON.FORCE_DELETE).isTextual());
         assertTrue( Arrays.asList(manager.getNames()).contains("Caboose"));
+        validateData(JsonOperations.CAR_TYPE, mapper.createObjectNode().put(JSON.NAME, "Caboose")
+                .put(JSON.FORCE_DELETE, ex.getAdditionalData().path(JSON.FORCE_DELETE).asText()), false);
         service.doDelete(JsonOperations.CAR_TYPE, "Caboose", ex.getAdditionalData(),
                 new JsonRequest(locale, JSON.V5, JSON.DELETE, 0));
         assertFalse( Arrays.asList(manager.getNames()).contains("Caboose"));
@@ -1016,8 +1021,121 @@ public class JsonOperationsHttpServiceTest extends JsonHttpServiceTestBase<JsonO
 
         assertNotNull(deleteToken);
         ObjectNode data = service.getObjectMapper().createObjectNode().put(JSON.FORCE_DELETE, deleteToken);
+        validateData(JsonOperations.KERNEL, data.deepCopy().put(JSON.NAME, "test1"), false);
         service.doDelete(JsonOperations.KERNEL, "test1", data, new JsonRequest(locale, JSON.V5, JSON.GET, 42));
         assertNull(c1.getKernel());
+    }
+
+    @Test
+    public void testTrain() throws JsonException {
+        JUnitUtil.initRosterConfigManager();
+        Train train = InstanceManager.getDefault(TrainManager.class).getTrainByName("STF");
+        Engine engine = InstanceManager.getDefault(EngineManager.class).getByRoadAndNumber("PC", "5016");
+        Car car = InstanceManager.getDefault(CarManager.class).getByRoadAndNumber("CP", "C10099");
+        engine.setTrain(train);
+        car.setTrain(train);
+        train.setLeadEngine(engine);
+        JsonNode result = service.doGet(JsonOperations.TRAIN, train.getId(), NullNode.getInstance(),
+                new JsonRequest(locale, JSON.V5, JSON.GET, 42));
+        validate(result);
+        JsonNode data = result.path(JSON.DATA);
+        assertEquals(engine.toString(), data.path(JsonOperations.LEAD_ENGINE).asText());
+        JsonNode locations = data.path(JSON.LOCATIONS);
+        assertEquals(3, locations.size());
+        assertEquals("North End Staging", locations.path(0).path(JSON.LOCATION).path(JSON.USERNAME).asText());
+        assertTrue(locations.path(0).path(JSON.TRAIN_DIRECTION).isTextual());
+        assertTrue(locations.path(0).path(JSON.EXPECTED_ARRIVAL).isTextual());
+        assertEquals(1, data.path(JSON.ENGINES).size());
+        data.path(JSON.ENGINES).forEach(node -> validateData(JsonOperations.ENGINE, node));
+        assertEquals(1, data.path(JsonOperations.CARS).size());
+        data.path(JsonOperations.CARS).forEach(node -> validateData(JsonOperations.CAR, node));
+    }
+
+    /**
+     * The properties that the client schemas mark as read only are the ones
+     * that the service ignores, and what the server sends can be sent back to
+     * it.
+     */
+    @Test
+    public void testReadOnlyPropertiesAreIgnored() throws JsonException {
+        JUnitUtil.initRosterConfigManager();
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 42);
+        Car car = InstanceManager.getDefault(CarManager.class).getByRoadAndNumber("CP", "C10099");
+        Engine engine = InstanceManager.getDefault(EngineManager.class).getByRoadAndNumber("PC", "5016");
+        String[][] rollingStock = {{JsonOperations.CAR, car.getId()}, {JsonOperations.ENGINE, engine.getId()}};
+        for (String[] rs : rollingStock) {
+            String type = rs[0];
+            String id = rs[1];
+            JsonNode before = service.doGet(type, id, NullNode.getInstance(), request).path(JSON.DATA).deepCopy();
+
+            // what the server sends is a valid message from a client, and changes nothing if sent back,
+            // except that a destination can't be null, since the service looks the location up
+            ObjectNode echo = before.deepCopy();
+            assertTrue(echo.path(JSON.DESTINATION).isNull(), type + " has no destination");
+            echo.remove(JSON.DESTINATION);
+            validateData(type, echo, false);
+            service.doPost(type, id, echo, request);
+            assertEquals(before, service.doGet(type, id, NullNode.getInstance(), request).path(JSON.DATA), type);
+            assertThrows(JsonException.class, () -> service.doPost(type, id, before, request),
+                    type + " with a null destination");
+
+            // a property that is read only is ignored, whatever its value (in an otherwise unchanged message,
+            // since the service resets some properties, such as weightTons, that are not in a message)
+            JsonNode properties = service.doSchema(type, false, request).path(JSON.DATA).path(JSON.SCHEMA)
+                    .path("properties");
+            int readOnly = 0;
+            Iterable<String> names = properties::fieldNames;
+            for (String property : names) {
+                if (properties.path(property).path("readOnly").asBoolean()) {
+                    readOnly++;
+                    ObjectNode data = echo.deepCopy().put(property, "ignored by the service");
+                    service.doPost(type, id, data, request);
+                    assertEquals(before, service.doGet(type, id, NullNode.getInstance(), request).path(JSON.DATA),
+                            type + " " + property + " is read only");
+                }
+            }
+            assertTrue(readOnly > 0, type + " has read only properties");
+        }
+    }
+
+    @Test
+    public void testTrainRejectsMalformedCarAndEngine() throws JsonException {
+        JUnitUtil.initRosterConfigManager();
+        Train train = InstanceManager.getDefault(TrainManager.class).getTrainByName("STF");
+        Engine engine = InstanceManager.getDefault(EngineManager.class).getByRoadAndNumber("PC", "5016");
+        Car car = InstanceManager.getDefault(CarManager.class).getByRoadAndNumber("CP", "C10099");
+        engine.setTrain(train);
+        car.setTrain(train);
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 42);
+        JsonNode result = service.doGet(JsonOperations.TRAIN, train.getId(), NullNode.getInstance(), request);
+        validate(result);
+        JsonSchemaServiceCache cache = InstanceManager.getDefault(JsonSchemaServiceCache.class);
+
+        // the cars and engines in a train are checked against their own schemas
+        ObjectNode wrongType = result.deepCopy();
+        ((ObjectNode) wrongType.path(JSON.DATA).path(JsonOperations.CARS).get(0)).put(JSON.LENGTH, "long");
+        assertThrows(JsonException.class, () -> cache.validateMessage(wrongType, true, request),
+                "car with a property of the wrong type");
+        // one warning for the message, and one for the single error in it
+        assertEquals(2, JUnitAppender.clearBacklog());
+
+        ObjectNode extra = result.deepCopy();
+        ((ObjectNode) extra.path(JSON.DATA).path(JSON.ENGINES).get(0)).put("notAnEngineProperty", true);
+        assertThrows(JsonException.class, () -> cache.validateMessage(extra, true, request),
+                "engine with a property that is not in the engine schema");
+        // one warning for the message, and one for the single error in it
+        assertEquals(2, JUnitAppender.clearBacklog());
+
+        // ...including the objects within them that come from the shared definitions
+        ObjectNode shared = result.deepCopy();
+        ((ObjectNode) shared.path(JSON.DATA).path(JsonOperations.CARS).get(0).path(JSON.LOCATION))
+                .put("notALocationProperty", true);
+        assertThrows(JsonException.class, () -> cache.validateMessage(shared, true, request),
+                "car location with a property that is not in the shared location definition");
+        // one warning for the message, and three for the errors in it: the location is
+        // in a oneOf, so the validator reports the oneOf, the extra property, and that
+        // the location is not null
+        assertEquals(4, JUnitAppender.clearBacklog());
     }
 
     @Test

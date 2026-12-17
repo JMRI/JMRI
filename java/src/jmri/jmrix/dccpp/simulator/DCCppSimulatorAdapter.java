@@ -59,7 +59,8 @@ public class DCCppSimulatorAdapter extends DCCppSimulatorPortController implemen
     // CV value, ignoring CVs[0].
     private final int[] CVs = new int[DCCppConstants.MAX_DIRECT_CV + 1];
 
-    private java.util.TimerTask keepAliveTimer; // Timer used to periodically
+    private java.util.TimerTask keepAliveTimer; // Timer used to periodically, guarded by this
+    private boolean disposed = false; // once disposed, no heartbeat is started; guarded by this
     private static final long keepAliveTimeoutValue = 30000; // Interval
     //keep track of recreation command, including state, for each turnout and output
     private LinkedHashMap<Integer,String> turnouts = new LinkedHashMap<Integer, String>();
@@ -148,28 +149,43 @@ public class DCCppSimulatorAdapter extends DCCppSimulatorPortController implemen
     }
 
     /**
-     * Set up the keepAliveTimer, and start it.
+     * Set up the keepAliveTimer, and start it: a new heartbeat each time, in
+     * place of any before it, since a TimerTask that has been scheduled or
+     * cancelled can't be scheduled again. None is started once the adapter
+     * is disposed, as when a connection is closed while its thread starts.
      */
-    private void keepAliveTimer() {
-        if (keepAliveTimer == null) {
-            keepAliveTimer = new java.util.TimerTask(){
-                @Override
-                public void run() {
-                    // When the timer times out, send a heartbeat (status request on DCC-EX, max num slots request on DCC-EX
-                    DCCppTrafficController tc = DCCppSimulatorAdapter.this.getSystemConnectionMemo().getDCCppTrafficController();
-                    DCCppCommandStation cs = tc.getCommandStation();
-                    if (cs.isMaxNumSlotsMsgSupported()) {
-                        tc.sendDCCppMessage(jmri.jmrix.dccpp.DCCppMessage.makeCSMaxNumSlotsMsg(), null);
-                    } else {
-                        tc.sendDCCppMessage(jmri.jmrix.dccpp.DCCppMessage.makeCSStatusMsg(), null);
-                    }
-
-                }
-            };
-        } else {
+    synchronized void keepAliveTimer() {
+        if (keepAliveTimer != null) {
             keepAliveTimer.cancel();
+            keepAliveTimer = null;
         }
+        if (disposed) {
+            return;
+        }
+        keepAliveTimer = new java.util.TimerTask(){
+            @Override
+            public void run() {
+                // When the timer times out, send a heartbeat (status request on DCC-EX, max num slots request on DCC-EX
+                DCCppTrafficController tc = DCCppSimulatorAdapter.this.getSystemConnectionMemo().getDCCppTrafficController();
+                DCCppCommandStation cs = tc.getCommandStation();
+                if (cs.isMaxNumSlotsMsgSupported()) {
+                    tc.sendDCCppMessage(jmri.jmrix.dccpp.DCCppMessage.makeCSMaxNumSlotsMsg(), null);
+                } else {
+                    tc.sendDCCppMessage(jmri.jmrix.dccpp.DCCppMessage.makeCSStatusMsg(), null);
+                }
+
+            }
+        };
         jmri.util.TimerUtil.schedule(keepAliveTimer, keepAliveTimeoutValue, keepAliveTimeoutValue);
+    }
+
+    /**
+     * Whether a heartbeat is running.
+     *
+     * @return true if it is
+     */
+    synchronized boolean isKeepAliveRunning() {
+        return keepAliveTimer != null;
     }
 
 
@@ -181,8 +197,12 @@ public class DCCppSimulatorAdapter extends DCCppSimulatorPortController implemen
      */
     @Override
     public void dispose() {
-        if (keepAliveTimer != null) {
-            keepAliveTimer.cancel();
+        synchronized (this) {
+            disposed = true;
+            if (keepAliveTimer != null) {
+                keepAliveTimer.cancel();
+                keepAliveTimer = null;
+            }
         }
         super.dispose();
     }

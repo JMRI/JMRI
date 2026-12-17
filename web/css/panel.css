@@ -38,11 +38,8 @@ body {
     white-space: nowrap;
 }
 
-.positionablelabel.text.hidden,
-.sensoricon.hidden,
-.signalheadicon.hidden,
-.beanswitch.hidden {
-    display: none;
+.hidden {
+    display: none !important;
 }
 
 .locoicon, .trainicon {

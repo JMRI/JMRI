@@ -64,6 +64,18 @@ public class Z21SimulatorConnectionConfig extends jmri.jmrix.roco.z21.Connection
 
     /**
      * {@inheritDoc}
+     * <p>
+     * The Z21 Simulator has no layout behind it.
+     *
+     * @return true
+     */
+    @Override
+    public boolean isSimulator() {
+        return true;
+    }
+
+    /**
+     * {@inheritDoc}
      */
     @Override
     protected void setInstance() {

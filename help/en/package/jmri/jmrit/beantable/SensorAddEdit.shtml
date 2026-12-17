@@ -108,6 +108,17 @@
       <p>This tab lets you set whether your hardware has a puul-up or pull-down resistor installed
       over the Sensor input.</p>
 
+      <h3 id="trackposition"><span class="since">since 5.19.2</span>Position on the Track</h3>
+
+      <p>For a sensor that sees a train at one point rather than across a whole Block, such as a
+      stopping sensor, a light beam or a reed switch: the <strong>Block</strong> it is in, the
+      neighbouring Block whose end of that Block its distance is <strong>Measured From</strong> (or
+      the end of the track), and the <strong>Distance</strong>, in the units chosen for Block
+      lengths. It is saved with the sensor in the panel file. <a href=
+      "../../../../html/tools/simulatedtrains/index.shtml">Simulated trains</a> set the sensor active
+      while any part of a train is over that point. A Block's own occupancy sensor needs no
+      position; choose no Block to take a position away.</p>
+
       <h3 id="usage">Usage</h3>
 
       <p>This is an information field, showing where you have the Sensor displayed on a Panel.</p>

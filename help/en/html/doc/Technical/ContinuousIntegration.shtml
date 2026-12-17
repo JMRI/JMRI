@@ -136,6 +136,27 @@
                 can get a look at the PR.
         </ul>
 
+      <h3 id="rerun">Rerunning failed tests</h3>
+      <p>Some tests fail at random. These failures are intermittent. If a test run fails on your PR,
+      first read the failure in the test log. If you think that the failure is intermittent, add a
+      comment to the PR that contains only <code>/rerun-failed</code>. The "PR Commands" workflow
+      (.github/workflows/pr-commands.yml) then reruns the failed jobs and replies with links to the
+      runs.</p>
+        <ul>
+            <li>Only the PR author and people with triage access or higher to the repository can use
+                the command.
+            <li>The comment must contain only the command, with no other text.
+            <li>Use a normal comment in the PR conversation. Review comments and edited comments do
+                not start the command.
+            <li>The command reruns only the test and static analysis workflows above (Windows CI,
+                headless and separate tests, and static analysis), and only for the latest commit of
+                the PR.
+            <li>The command reruns each run one time only. A new commit starts new runs, so you can
+                use the command again.
+            <li>A rerun runs the whole failed job again, not only the tests that failed.
+        </ul>
+      <p>When a test run fails on a PR, its summary page also shows these instructions.</p>
+
       <h2 id="optional">Optional Checks</h2>
 
       <p>We also run advisory checks on every pull request (PR). Although we don't require that they
@@ -162,17 +183,54 @@
       <h2 id="installers">Installer Builds</h2>
 
       <p>The "Build Installers" GitHub Actions workflow (.github/workflows/installers.yml) builds
-      the Linux, Windows and macOS installers for a branch. It doesn't run on PRs; it's started by
-      hand from the Actions tab, and can be given a branch, tag or commit to build.</p>
+      the Linux, Windows and macOS installers. It builds these:</p>
+        <ul>
+          <li><strong>master</strong> - Each merge to master starts a build. The installers go to
+            <a href="https://www.jmri.org/packages-github/master/">packages-github/master</a> on
+            jmri.org. These are sometimes referred to as "development builds". If several PRs merge
+            during a build, only the newest merge is built next. A nightly job builds master if the
+            newest commit has no build yet.</li>
+          <li><strong>A PR</strong> - A PR comment starts the build (see below). It doesn't run on
+            PRs by itself.</li>
+          <li><strong>A release</strong> - A maintainer starts the build by hand from the
+            <a href="https://github.com/JMRI/JMRI/actions/workflows/installers.yml">Actions tab</a>
+            with the name of the release branch. The build uploads the installers to jmri.org and
+            makes a draft GitHub release. The steps are in <a href=
+            "https://github.com/JMRI/JMRI/blob/master/scripts/HOWTO-distribution.md">HOWTO-distribution.md</a>.</li>
+        </ul>
+
+      <p>To build the installers for a PR, add a comment to the PR that contains only
+      <code>/build-installers</code>. The "PR Commands" workflow (.github/workflows/pr-commands.yml)
+      then starts "Build Installers" for the latest commit of the PR, and replies with a link to
+      the run. When the build is done, the workflow adds a comment with the download links. Only
+      people with write access or higher to the repository can use the command, because the build
+      signs the PR code with the JMRI signing certificate. These installers are for
+      testing only. They are not uploaded to jmri.org.</p>
+
+      <p>The command builds only when all of the checks that master's branch rules require have
+      passed on the PR commit. If a required check failed or is still running, it replies with
+      the names of those checks and does not build. It does not wait for running checks, so add
+      the comment again when they pass, or start "Build Installers" by hand with the PR number
+      (for example, #16071) as the ref.</p>
 
       <p>Everything is built on Linux in one step (ant packages-ci), including the macOS folder.
-      Only the signing step runs on a Mac, since GitHub's macOS runners are often hard to get.</p>
+      Only the macOS signing step runs on a Mac, since GitHub's macOS runners are often hard to
+      get. The Windows signing step runs on Windows.</p>
 
       <p>The macOS disk image is signed and notarized by scripts/macos-sign-dmg.sh, and checked by
       scripts/macos-verify-dmg.sh. Those scripts always come from the workflow's own commit, not
       from the branch being built. Without a signing certificate (for example, in a fork) the
       workflow still runs, but gives the disk image an ad-hoc signature and skips notarization,
       so the result won't pass Gatekeeper.</p>
+
+      <p>The Windows installer is signed with
+      <a href="https://learn.microsoft.com/azure/artifact-signing/overview">Azure Artifact Signing</a>.
+      Microsoft keeps the signing key, and the workflow logs in to Azure with a short-lived GitHub
+      token, so there is no key or password to store. Azure accepts the login only if the app
+      registration has a federated credential with the subject
+      <code>repo:JMRI@13712710/JMRI@42789514:environment:installer-signing</code>. The certificate
+      profile must be of the "Public Trust" type, because Windows doesn't trust the "Private Trust"
+      type.</p>
 
       <p>Signing uses the "installer-signing" environment in the JMRI/JMRI repository settings,
       which should be limited to protected branches. It holds:</p>
@@ -184,15 +242,29 @@
             used for notarization</li>
           <li>APPLE_API_KEY_ID (variable) - that API key's ID</li>
           <li>APPLE_API_ISSUER_ID (variable) - the team's issuer ID</li>
+          <li>AZURE_CLIENT_ID (secret) - the ID of the Azure app registration that the workflow
+            logs in as, for example <code>11111111-2222-3333-4444-555555555555</code></li>
+          <li>AZURE_TENANT_ID (secret) - the ID of the Azure directory that contains it, in the same
+            format</li>
+          <li>AZURE_SUBSCRIPTION_ID (secret) - the ID of the Azure subscription, in the same
+            format</li>
+          <li>AZURE_SIGNING_ENDPOINT (variable) - the endpoint URL for the region of the signing
+            account, for example <code>https://eus.codesigning.azure.net/</code> for East US</li>
+          <li>AZURE_SIGNING_ACCOUNT (variable) - the name given to the signing account when it was
+            created, for example <code>jmri-signing</code></li>
+          <li>AZURE_CERTIFICATE_PROFILE (variable) - the name given to the certificate profile when it
+            was created, for example <code>jmri-public-trust</code></li>
         </ul>
-      <p>In JMRI/JMRI the workflow fails if any of these are missing. The finished installers are
-      attached to the workflow run as artifacts.</p>
+      <p>In JMRI/JMRI the workflow fails if any of these are missing. In a fork, missing macOS ones
+      give an ad-hoc signed disk image, and missing Azure ones show a warning and leave the
+      Windows files unsigned. Builds of a PR are never signed or notarized, since they're only for
+      testing. The finished installers are attached to the workflow run as artifacts.</p>
 
       <h2 id="independent">Independent Checks with Jenkins</h2>
       <p>JMRI uses the <a href="https://www.jenkins.io/">Jenkins</a> continuous integration engine for
       integration and test builds. This includes keeping our <a href="WebSite.shtml">website</a>
-      up to date as changes are committed, building installer packages from development builds, and
-      building final releases.</p>
+      up to date as changes are committed. Jenkins can also build the installers, but that is now
+      only a fallback for the <a href="#installers">GitHub Actions builds</a>.</p>
 
       <p><strong>
         Our Jenkins server is being rebuilt.  The Jenkins links
@@ -212,7 +284,6 @@
           showing status of the builds done after every series of commits. Successful builds are
           followed by building installers via the <a href=
           "https://builds.jmri.org/jenkins/job/development/job/packages">Packages</a> job.
-          These are sometimes referred to as "development builds".
         </li>
 
         <li id="jacoco">

@@ -51,6 +51,8 @@
     <xs:attribute type="xs:integer" name="trackSliderMinInterval"/>
     <xs:attribute type="xs:string" name="switchSliderOnFunction"/>
     <xs:attribute type="xs:string" name="hideSpeedStep"/>
+    <xs:attribute type="xs:decimal" name="momentumAccel"/>
+    <xs:attribute type="xs:decimal" name="momentumDecel"/>
   </xs:complexType>
 
   <xs:complexType name="FunctionButtonType">

@@ -67,6 +67,9 @@
 
         <li>James Anderson, who provided GraalVM support scripts.</li>
 
+        <li>Alix Anneraud, <!-- AlixANNERAUD -->
+        who worked on the JSON support.
+        
         <li>Kevin Appleby, who provided a script to do serial transfers from the Light table</li>
 
         <li>Daniel Applebaum, <!-- danapple -->

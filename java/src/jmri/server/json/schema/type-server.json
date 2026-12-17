@@ -1,12 +1,13 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/schema/type-server.json",
     "title": "jmri-json-type-server-message",
     "type": "object",
     "description": "Data portion of message from JMRI to client for type \"type\"",
     "properties": {
         "name": {
             "type": "string",
-            "description": "Name of type for which schema was requested"
+            "description": "Name of the type"
         },
         "client": {
             "type": "boolean",

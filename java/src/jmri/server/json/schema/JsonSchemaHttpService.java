@@ -37,7 +37,7 @@ public class JsonSchemaHttpService extends JsonHttpService {
         if (data.path(JSON.CLIENT).isBoolean()) {
             if (server == null) {
                 server = !data.path(JSON.CLIENT).asBoolean();
-            } else if (Boolean.TRUE.equals(server)) {
+            } else if (Boolean.TRUE.equals(server) && data.path(JSON.CLIENT).asBoolean()) {
                 server = null; // server and client are true
             }
         }

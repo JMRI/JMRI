@@ -1,16 +1,14 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/schema/type-client.json",
     "title": "jmri-json-type-client-message",
     "type": "object",
     "description": "Schema data object in message from client to JMRI for type \"type\"",
     "properties": {
         "name": {
             "type": "string",
-            "description": "Name of type for which schema was requested"
+            "description": "Name of the type to look up; \"json\" if not present"
         }
     },
-    "additionalProperties": false,
-    "required": [
-        "name"
-    ]
+    "additionalProperties": false
 }

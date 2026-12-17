@@ -212,6 +212,13 @@ public class JsonSchemaSocketServiceTest {
             "Returned schema is \"json\"");
         assertFalse( message.get(1).path(JSON.DATA).path(JSON.SERVER).asBoolean(),
             "Returned schema is for client");
+        // GET with NAME, SERVER==true, and CLIENT==false returns the server schema
+        instance.onMessage(type, mapper.readTree("{\"name\":\"schema\", \"server\":true, \"client\":false}"),
+                    new JsonRequest(locale, JSON.V5, JSON.GET, 0));
+        message = connection.getMessage();
+        assertNotNull( message, "Message is not null");
+        assertTrue( message.isObject(), "Returned one schema");
+        assertTrue( message.path(JSON.DATA).path(JSON.SERVER).asBoolean(), "Returned schema is for server");
     }
 
     /**

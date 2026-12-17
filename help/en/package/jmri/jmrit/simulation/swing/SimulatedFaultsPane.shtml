@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>JMRI: Simulated Layout Faults</title>
+  <meta name="author" content="Keith Bruce">
+  <meta name="keywords" content="JMRI help simulated trains simulator faults drop-out phantom occupancy stall breakaway Block length">
+  <!--#include virtual="/help/en/parts/Style.shtml" -->
+</head>
+<body>
+  <!--#include virtual="/help/en/parts/Header.shtml" -->
+
+  <div id="mBody">
+    <div id="mainContent" class="no-sidebar">
+      <h1>JMRI: Simulated Layout Faults</h1>
+
+      <p><span class="since">since 5.19.2</span><strong>Tools &rArr; Simulated Layout Faults</strong>
+      sets faults on the layout <a href="../../../../../html/tools/simulatedtrains/index.shtml">simulated
+      trains</a> run on, so you can see how Dispatcher, Warrants, train tracking, your logic and
+      scripts cope with what goes wrong on a real layout. Nothing is set unless you set it. The
+      faults set are listed at the foot of the window; <strong>Clear All</strong> clears them.
+      A stalled or derailed train stays so until it is started again or re-railed.</p>
+
+      <p>A fault that can't be set at that moment says why, and nothing is set. Lengths are in the
+      units chosen for Block lengths in the Block Table, as when placing a train.</p>
+
+      <h2 id="realLength">Real Length</h2>
+
+      <p>Trains cross the Block in the length given, not in the length JMRI has for it, as when a
+      Block's length was measured or entered wrongly. Train tracking's measurements and
+      <a href="../../trainrecord/TrainTracking.shtml">set-up checks</a> can then show the Block's
+      length as doubtful. Set it before any train is placed.</p>
+
+      <h2 id="dropOuts">Drop-outs</h2>
+
+      <p>A stretch of a Block where its detector doesn't see a train's front, as on dirty track:
+      the Block's sensor shows empty there unless something else in the Block is seen. The
+      stretch is measured from the end of the Block next to the neighbour chosen in
+      <strong>Measured from</strong>, or from the end of the track.</p>
+
+      <p>Or drop-outs at random: each Block a train enters may have one, of the length given, at a
+      random place in it. The same seed gives the same drop-outs for the same runs.</p>
+
+      <h2 id="phantom">Phantom</h2>
+
+      <p>The Block's sensor shows occupied with no train there, until cleared. A train must be
+      placed somewhere first; removing the last train clears it.</p>
+
+      <h2 id="swap">Swapped Sensors</h2>
+
+      <p>Each of two Blocks' sensors shows what is in the other, as if wired to the wrong Block.
+      Set it before any train is placed.</p>
+
+      <h2 id="stallPoint">Stall Point</h2>
+
+      <p>A train stalls when its front reaches the point given, as on a dead frog.</p>
+
+      <h2 id="train">Train</h2>
+
+      <p>Choose a placed train. <strong>Stall</strong> stops it at once whatever its locos are told,
+      until <strong>Start Again</strong>. <strong>Re-rail</strong> puts a derailed train back on the
+      track where it is. <strong>Part</strong> splits it at a coupling the distance given from its
+      front: the front keeps the locos and runs on as the same train, and the rear becomes
+      unpowered stock that coasts to a stand.</p>
+
+      <!--#include virtual="/help/en/parts/Footer.shtml" -->
+    </div><!-- closes #mainContent-->
+  </div><!-- closes #mBody-->
+  <script src="/js/help.js"></script>
+</body>
+</html>

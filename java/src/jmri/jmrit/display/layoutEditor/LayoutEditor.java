@@ -413,8 +413,8 @@ public final class LayoutEditor extends PanelEditor implements MouseWheelListene
         super.setDefaultToolTip(new ToolTip(null, 0, 0, new Font("SansSerif", Font.PLAIN, 12),
                 Color.black, new Color(215, 225, 255), Color.black, null));
 
-        // measure trains as they run while panels are open
-        InstanceManager.getDefault(jmri.jmrit.trainrecord.TrainTrackingMeasurements.class);
+        // measure trains as they run, and advise, while panels are open
+        InstanceManager.getDefault(jmri.jmrit.trainrecord.TrainTrackingAdvice.class);
 
         // setup help bar
         helpBar.setLayout(new BoxLayout(helpBar, BoxLayout.PAGE_AXIS));
@@ -1177,11 +1177,33 @@ public final class LayoutEditor extends PanelEditor implements MouseWheelListene
         optionMenu.add(showTrainsCheckBoxMenuItem);
         showTrainsCheckBoxMenuItem.addActionListener((ActionEvent event) ->
                 getTrainFootprints().setShown(showTrainsCheckBoxMenuItem.isSelected()));
-        // the choice is kept under the panel's title, known only once the panel is loaded
+        // add "Redraw Moving Trains": how often, while a train drawn moves within its Block
+        JMenu redrawMovingMenu = new JMenu(Bundle.getMessage("RedrawMovingTrains"));
+        redrawMovingMenu.setToolTipText(Bundle.getMessage("RedrawMovingTrainsToolTip"));
+        optionMenu.add(redrawMovingMenu);
+        ButtonGroup redrawMovingGroup = new ButtonGroup();
+        Map<Integer, JRadioButtonMenuItem> redrawMovingItems = new HashMap<>();
+        for (int ms : TrainFootprints.MOVING_REDRAW_CHOICES) {
+            JRadioButtonMenuItem item = new JRadioButtonMenuItem(ms == 0
+                    ? Bundle.getMessage("RedrawMovingTrainsOnBlockChange")
+                    : Bundle.getMessage("RedrawMovingTrainsEvery", ms / 1000.0));
+            item.addActionListener((ActionEvent event) -> getTrainFootprints().setMovingRedrawMs(ms));
+            redrawMovingGroup.add(item);
+            redrawMovingMenu.add(item);
+            redrawMovingItems.put(ms, item);
+        }
+        // the choices are kept under the panel's title, known only once the panel is loaded
         optionMenu.addMenuListener(new javax.swing.event.MenuListener() {
             @Override
             public void menuSelected(javax.swing.event.MenuEvent e) {
                 showTrainsCheckBoxMenuItem.setSelected(getTrainFootprints().isShown());
+                redrawMovingMenu.setEnabled(getTrainFootprints().isShown());
+                JRadioButtonMenuItem chosen = redrawMovingItems.get(getTrainFootprints().getMovingRedrawMs());
+                if (chosen != null) {
+                    chosen.setSelected(true);
+                } else {
+                    redrawMovingGroup.clearSelection();
+                }
             }
 
             @Override
@@ -3917,11 +3939,11 @@ public final class LayoutEditor extends PanelEditor implements MouseWheelListene
         for (TrackMarkerDropHandler handler : java.util.ServiceLoader.load(TrackMarkerDropHandler.class)) {
             if (handler.isActive()) {
                 handler.markerDropped(marker, block, this, TrackMarkerDropHandler.Usual.TRAIN_TRACKING,
-                        () -> markerTrainIsIn(marker, block));
+                        train -> markerTrainIsIn(marker, block, train));
                 return;
             }
         }
-        markerTrainIsIn(marker, block);
+        markerTrainIsIn(marker, block, null);
     }
 
     /**
@@ -3929,8 +3951,10 @@ public final class LayoutEditor extends PanelEditor implements MouseWheelListene
      *
      * @param marker the marker
      * @param block  the Block
+     * @param train  what else is known of the train, or null
      */
-    private void markerTrainIsIn(@Nonnull LocoIcon marker, @Nonnull jmri.Block block) {
+    private void markerTrainIsIn(@Nonnull LocoIcon marker, @Nonnull jmri.Block block,
+            @CheckForNull TrackMarkerDropHandler.TrainDetails train) {
         String name = marker.getText();
         if (name == null || name.isEmpty()) {
             name = marker.getUnRotatedText();
@@ -3950,6 +3974,12 @@ public final class LayoutEditor extends PanelEditor implements MouseWheelListene
         jmri.util.ThreadingUtil.runOnLayout(() -> {
             jmri.TrainRecord r = jmri.jmrit.trainrecord.TrainCorrections.recordForMarker(marker.getRosterEntry(), text);
             if (r != null) {
+                if (train != null && train.getDetection() != null) {
+                    r.setDetection(train.getDetection());
+                }
+                if (train != null && train.getLengthMm() != null) {
+                    r.setLength(jmri.TrainRecord.LengthSource.ENTERED, train.getLengthMm());
+                }
                 jmri.jmrit.trainrecord.TrainCorrections.trainIsHere(r, block);
             }
         });

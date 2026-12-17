@@ -82,29 +82,35 @@ public class LayoutTurntableEditorTest extends LayoutTrackEditorTest {
         jtxt = new JTextFieldOperator((JTextField) rayAngleLabelOperator.getLabelFor());
         jtxt.setText("30");
 
+        // How the bridge turns, shown once DCC controlled
+        JComboBoxOperator bridgeTurnCbo = new JComboBoxOperator((JComboBox<?>) new JLabelOperator(
+                jFrameOperator, Bundle.getMessage("TurntableBridgeTurnLabel")).getLabelFor());
+        bridgeTurnCbo.setSelectedItem(LayoutTurntable.BridgeTurn.SHORTER_WAY);
+
         // Set ray turnouts
         //TODO: fix hardcoded index
         // Index 0 is Block Name
         // Index 1 is Mainline (newly added)
-        // Index 2 starts the ray turnouts
-        JComboBoxOperator turnout_cbo = new JComboBoxOperator(jFrameOperator, 2);
-        JComboBoxOperator state_cbo = new JComboBoxOperator(jFrameOperator, 3);
+        // Index 2 is how the bridge turns
+        // Index 3 starts the ray turnouts
+        JComboBoxOperator turnout_cbo = new JComboBoxOperator(jFrameOperator, 3);
+        JComboBoxOperator state_cbo = new JComboBoxOperator(jFrameOperator, 4);
 
         turnout_cbo.selectItem(1); //TODO: fix hardcoded index
         state_cbo.selectItem(0); //TODO: fix hardcoded index
 
-        turnout_cbo = new JComboBoxOperator(jFrameOperator, 4);
-        state_cbo = new JComboBoxOperator(jFrameOperator, 5);
+        turnout_cbo = new JComboBoxOperator(jFrameOperator, 5);
+        state_cbo = new JComboBoxOperator(jFrameOperator, 6);
         turnout_cbo.selectItem(1); //TODO: fix hardcoded index
         state_cbo.selectItem(1); //TODO: fix hardcoded index
 
-        turnout_cbo = new JComboBoxOperator(jFrameOperator, 6);
-        state_cbo = new JComboBoxOperator(jFrameOperator, 7);
+        turnout_cbo = new JComboBoxOperator(jFrameOperator, 7);
+        state_cbo = new JComboBoxOperator(jFrameOperator, 8);
         turnout_cbo.selectItem(2); //TODO: fix hardcoded index
         state_cbo.selectItem(0); //TODO: fix hardcoded index
 
-        turnout_cbo = new JComboBoxOperator(jFrameOperator, 8);
-        state_cbo = new JComboBoxOperator(jFrameOperator, 9);
+        turnout_cbo = new JComboBoxOperator(jFrameOperator, 9);
+        state_cbo = new JComboBoxOperator(jFrameOperator, 10);
         turnout_cbo.selectItem(2); //TODO: fix hardcoded index
         state_cbo.selectItem(1); //TODO: fix hardcoded index
 
@@ -131,6 +137,8 @@ public class LayoutTurntableEditorTest extends LayoutTrackEditorTest {
 
         new JButtonOperator(jFrameOperator, Bundle.getMessage("ButtonDone")).doClick();
         jFrameOperator.waitClosed();    // make sure the dialog actually closed
+        Assertions.assertEquals(LayoutTurntable.BridgeTurn.SHORTER_WAY, layoutTurntableView.getTurntable().getBridgeTurn(),
+                "how the bridge turns, set on Done");
 
         //jmri.util.JUnitAppender.assertErrorMessage("provideLayoutBlock: no name given and not assigning auto block names");
     }
