@@ -463,15 +463,16 @@ jobs:
         retention-days: ${{ needs.build.outputs.pr && 30 || '' }}
         if-no-files-found: error
 
-  # branch builds only: starts Upload Installers for this run. A dispatch is needed because a run
-  # that GITHUB_TOKEN started (Master Installers, Nightly Installers) starts no workflow_run.
+  # starts Upload Installers for this run, which copies it to jmri.org (a PR's build to its own folder).
+  # A dispatch is needed because a run that GITHUB_TOKEN started (Master Installers, Nightly
+  # Installers) starts no workflow_run.
   upload:
     name: Start jmri.org upload
     # waits for draft-release (official builds only) so the upload doesn't wait out the draft release; it is
     # skipped on other builds, which then start the upload as soon as the signing jobs end
     needs: [build, macos-sign, windows-sign, draft-release]
     if: >-
-      !cancelled() && github.repository == 'JMRI/JMRI' && needs.build.outputs.pr == ''
+      !cancelled() && github.repository == 'JMRI/JMRI'
       && needs.build.result == 'success' && needs.macos-sign.result == 'success'
       && needs.windows-sign.result == 'success' && needs.draft-release.result != 'failure'
     runs-on: ubuntu-latest
@@ -588,4 +589,4 @@ jobs:
         - Windows: $(link installer-windows)
         - Linux: $(link installer-linux)
 
-        Available until $(date -u -d "$expires" '+%b %-d, %Y'). You need to be signed in to GitHub to download. For testing only, not published to jmri.org."
+        Available until $(date -u -d "$expires" '+%b %-d, %Y'). You need to be signed in to GitHub to download these; a copy for everyone goes to jmri.org, and its link follows when it is there. For testing only."
