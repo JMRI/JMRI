@@ -56,7 +56,6 @@ public class FunctionButton extends JToggleButton {
     private final ArrayList<FunctionListener> listeners;
     private int identity; // F0, F1, etc
     private boolean isDisplayed = true;
-    private boolean dirty = false;
     private boolean isImageOK = false;
     private boolean isSelectedImageOK = false;
     private String buttonLabel;
