@@ -33,9 +33,9 @@ import org.slf4j.LoggerFactory;
  * <p>
  * A train is given track from one standing place on its Transit to the next,
  * all or nothing. A standing place is a Section it can stop in
- * ({@link AutoActiveTrain#canStopIn}), a Section marked safe in its Transit, the
- * end of its Transit and the place it turns back; a train driven by hand can
- * stop anywhere. The first Section of the run is allocated at once and the rest
+ * ({@link AutoActiveTrain#canStopIn}), the end of its Transit and the place it
+ * turns back, and for a train allocated by safe Sections, a Section marked safe
+ * in its Transit; a train driven by hand can stop anywhere. The first Section of the run is allocated at once and the rest
  * are reserved for the train, and allocated as it asks for them.
  * <p>
  * A run is given only if, with it given, {@link DeadlockCheck} finds a way for
@@ -582,13 +582,16 @@ class DeadlockAvoidance {
     }
 
     private static boolean isPlace(ActiveTrain at, TransitSection ts, int dir) {
-        if (ts.isSafe()) {
+        if (ts.isSafe() && at.getAllocateMethod() == ActiveTrain.ALLOCATE_BY_SAFE_SECTIONS) {
+            // the mark is for trains allocated this way only. On other trains' Transits it says nothing about
+            // where they can stop: one told to wait in a Section too short for it would run on out of it
             return true;
         }
         AutoActiveTrain aat = at.getAutoActiveTrain();
-        if (at.getMode() != ActiveTrain.AUTOMATIC || aat == null) {
+        if (!at.getAutoRun() || at.getMode() == ActiveTrain.MANUAL || aat == null) {
             return true;    // a driver can stop anywhere
         }
+        // not only once its mode is automatic: it isn't until the train has its throttle, and it is given track before
         return aat.canStopIn(ts.getSection(), dir);
     }
 
