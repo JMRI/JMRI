@@ -319,6 +319,14 @@ public class LayoutBlockManager extends AbstractManager<LayoutBlock> implements 
     private int badBeanErrors = 0;
 
     /**
+     * Is track joined to a turnout in a Block? Not if nothing is joined there,
+     * as where one leg of the turnout isn't drawn.
+     */
+    private static boolean isInBlock(@CheckForNull LayoutTrack joined, @CheckForNull String blockName) {
+        return joined instanceof TrackSegment && ((TrackSegment) joined).getBlockName().equals(blockName);
+    }
+
+    /**
      * Get the Signal Head facing into a specified Block from a specified
      * protected Block.
      * <p>
@@ -513,9 +521,9 @@ public class LayoutBlockManager extends AbstractManager<LayoutBlock> implements 
                         return lt.getSignalHead(LayoutTurnout.Geometry.POINTA1);
                     } else {
                         //check if track segments at B or C are in protected block (block 2)
-                        if (((TrackSegment) (lt.getConnectB())).getBlockName().equals(protectedBlock.getUserName())) {
+                        if (isInBlock(lt.getConnectB(), protectedBlock.getUserName())) {
                             //track segment connected at B matches block 2, check C
-                            if (!(((TrackSegment) lt.getConnectC()).getBlockName().equals(protectedBlock.getUserName()))) {
+                            if (!isInBlock(lt.getConnectC(), protectedBlock.getUserName())) {
                                 //track segment connected at C is not in block2, return continuing signal head at A
                                 if (lt.getContinuingSense() == Turnout.CLOSED) {
                                     return lt.getSignalHead(LayoutTurnout.Geometry.POINTA1);
@@ -543,7 +551,7 @@ public class LayoutBlockManager extends AbstractManager<LayoutBlock> implements 
                         }
 
                         //track segment connected at B is not in block 2
-                        if ((((TrackSegment) lt.getConnectC()).getBlockName().equals(protectedBlock.getUserName()))) {
+                        if (isInBlock(lt.getConnectC(), protectedBlock.getUserName())) {
                             //track segment connected at C is in block 2, return diverging signal head
                             if (lt.getContinuingSense() == Turnout.CLOSED) {
                                 return lt.getSignalHead(LayoutTurnout.Geometry.POINTA2);
@@ -568,9 +576,9 @@ public class LayoutBlockManager extends AbstractManager<LayoutBlock> implements 
                     }
                 } else {
                     //check if track segments at B or C are in facing block (block 1)
-                    if (((TrackSegment) (lt.getConnectB())).getBlockName().equals(facingBlock.getUserName())) {
+                    if (isInBlock(lt.getConnectB(), facingBlock.getUserName())) {
                         //track segment connected at B matches block 1, check C
-                        if (!(((TrackSegment) lt.getConnectC()).getBlockName().equals(facingBlock.getDisplayName()))) {
+                        if (!isInBlock(lt.getConnectC(), facingBlock.getDisplayName())) {
                             //track segment connected at C is not in block 2, return signal head at continuing end
                             return lt.getSignalHead(LayoutTurnout.Geometry.POINTB1);
                         } else {
@@ -599,7 +607,7 @@ public class LayoutBlockManager extends AbstractManager<LayoutBlock> implements 
                     }
 
                     //track segment connected at B is not in block 1
-                    if (((TrackSegment) lt.getConnectC()).getBlockName().equals(facingBlock.getUserName())) {
+                    if (isInBlock(lt.getConnectC(), facingBlock.getUserName())) {
                         //track segment connected at C is in block 1, return diverging signal head, check for second head
                         if (lt.getSignalHead(LayoutTurnout.Geometry.POINTC2) == null) {
                             return lt.getSignalHead(LayoutTurnout.Geometry.POINTC1);
@@ -690,9 +698,9 @@ public class LayoutBlockManager extends AbstractManager<LayoutBlock> implements 
                     }
 
                     //check if track segments at A or D are in protected block (block 2)
-                    if (((TrackSegment) (lt.getConnectA())).getBlockName().equals(protectedBlock.getUserName())) {
+                    if (isInBlock(lt.getConnectA(), protectedBlock.getUserName())) {
                         //track segment connected at A matches block 2, check D
-                        if (!(((TrackSegment) lt.getConnectD()).getBlockName().equals(protectedBlock.getUserName()))) {
+                        if (!isInBlock(lt.getConnectD(), protectedBlock.getUserName())) {
                             //track segment connected at D is not in block2, return continuing signal head at B
                             return lt.getSignalHead(LayoutTurnout.Geometry.POINTB1);
                         } else {
@@ -718,7 +726,7 @@ public class LayoutBlockManager extends AbstractManager<LayoutBlock> implements 
                     }
 
                     //track segment connected at A is not in block 2
-                    if ((((TrackSegment) lt.getConnectD()).getBlockName().equals(protectedBlock.getUserName()))) { //track segment
+                    if (isInBlock(lt.getConnectD(), protectedBlock.getUserName())) { //track segment
                         //connected at D
                         //is in block 2,
                         //return
@@ -737,9 +745,9 @@ public class LayoutBlockManager extends AbstractManager<LayoutBlock> implements 
                     }
                 } else {
                     //check if track segments at A or D are in facing block (block 1)
-                    if (((TrackSegment) (lt.getConnectA())).getBlockName().equals(facingBlock.getUserName())) {
+                    if (isInBlock(lt.getConnectA(), facingBlock.getUserName())) {
                         //track segment connected at A matches block 1, check D
-                        if (!(((TrackSegment) lt.getConnectD()).getBlockName().equals(facingBlock.getUserName()))) {
+                        if (!isInBlock(lt.getConnectD(), facingBlock.getUserName())) {
                             //track segment connected at D is not in block 2, return signal head at continuing end
                             return lt.getSignalHead(LayoutTurnout.Geometry.POINTA1);
                         } else {
@@ -767,7 +775,7 @@ public class LayoutBlockManager extends AbstractManager<LayoutBlock> implements 
                     }
 
                     //track segment connected at A is not in block 1
-                    if (((TrackSegment) lt.getConnectD()).getBlockName().equals(facingBlock.getUserName())) {
+                    if (isInBlock(lt.getConnectD(), facingBlock.getUserName())) {
                         //track segment connected at D is in block 1, return diverging signal head, check for second head
                         if (lt.getSignalHead(LayoutTurnout.Geometry.POINTD2) == null) {
                             return lt.getSignalHead(LayoutTurnout.Geometry.POINTD1);
@@ -880,9 +888,9 @@ public class LayoutBlockManager extends AbstractManager<LayoutBlock> implements 
                     }
 
                     //check if track segments at A or D are in protected block (block 2)
-                    if (((TrackSegment) (lt.getConnectA())).getBlockName().equals(protectedBlock.getUserName())) {
+                    if (isInBlock(lt.getConnectA(), protectedBlock.getUserName())) {
                         //track segment connected at A matches block 2, check D
-                        if (!(((TrackSegment) lt.getConnectD()).getBlockName().equals(protectedBlock.getUserName()))) {
+                        if (!isInBlock(lt.getConnectD(), protectedBlock.getUserName())) {
                             //track segment connected at D is not in block2, return diverging signal head at C
                             return lt.getSignalHead(LayoutTurnout.Geometry.POINTC2);
                         } else {
@@ -908,7 +916,7 @@ public class LayoutBlockManager extends AbstractManager<LayoutBlock> implements 
                     }
 
                     //track segment connected at A is not in block 2
-                    if ((((TrackSegment) lt.getConnectD()).getBlockName().equals(protectedBlock.getUserName()))) {
+                    if (isInBlock(lt.getConnectD(), protectedBlock.getUserName())) {
                         //track segment connected at D is in block 2, return continuing signal head
                         return lt.getSignalHead(LayoutTurnout.Geometry.POINTC1);
                     } else {
@@ -922,9 +930,9 @@ public class LayoutBlockManager extends AbstractManager<LayoutBlock> implements 
                     }
                 } else {
                     //check if track segments at D or A are in facing block (block 1)
-                    if (((TrackSegment) (lt.getConnectD())).getBlockName().equals(facingBlock.getUserName())) {
+                    if (isInBlock(lt.getConnectD(), facingBlock.getUserName())) {
                         //track segment connected at D matches block 1, check A
-                        if (!(((TrackSegment) lt.getConnectA()).getBlockName().equals(facingBlock.getUserName()))) {
+                        if (!isInBlock(lt.getConnectA(), facingBlock.getUserName())) {
                             //track segment connected at A is not in block 2, return signal head at continuing end
                             return lt.getSignalHead(LayoutTurnout.Geometry.POINTD1);
                         } else {
@@ -952,7 +960,7 @@ public class LayoutBlockManager extends AbstractManager<LayoutBlock> implements 
                     }
 
                     //track segment connected at D is not in block 1
-                    if (((TrackSegment) lt.getConnectA()).getBlockName().equals(facingBlock.getUserName())) {
+                    if (isInBlock(lt.getConnectA(), facingBlock.getUserName())) {
                         //track segment connected at A is in block 1, return diverging signal head, check for second head
                         if (lt.getSignalHead(LayoutTurnout.Geometry.POINTA2) == null) {
                             return lt.getSignalHead(LayoutTurnout.Geometry.POINTA1);
@@ -1084,9 +1092,9 @@ public class LayoutBlockManager extends AbstractManager<LayoutBlock> implements 
                     return lt.getSignalHead(LayoutTurnout.Geometry.POINTD1);
                 } else {
                     //check if track segments at C or B are in protected block (block 2)
-                    if (((TrackSegment) (lt.getConnectC())).getBlockName().equals(protectedBlock.getUserName())) {
+                    if (isInBlock(lt.getConnectC(), protectedBlock.getUserName())) {
                         //track segment connected at C matches block 2, check B
-                        if (!(((TrackSegment) lt.getConnectB()).getBlockName().equals(protectedBlock.getUserName()))) {
+                        if (!isInBlock(lt.getConnectB(), protectedBlock.getUserName())) {
                             //track segment connected at B is not in block2, return continuing signal head at D
                             return lt.getSignalHead(LayoutTurnout.Geometry.POINTD1);
                         } else {
@@ -1109,7 +1117,7 @@ public class LayoutBlockManager extends AbstractManager<LayoutBlock> implements 
                     }
 
                     //track segment connected at C is not in block 2
-                    if ((((TrackSegment) lt.getConnectB()).getBlockName().equals(protectedBlock.getUserName()))) {
+                    if (isInBlock(lt.getConnectB(), protectedBlock.getUserName())) {
                         //track segment connected at B is in block 2, return diverging signal head
                         return lt.getSignalHead(LayoutTurnout.Geometry.POINTD2);
                     } else {
@@ -1124,9 +1132,9 @@ public class LayoutBlockManager extends AbstractManager<LayoutBlock> implements 
                 }
             } else {
                 //check if track segments at C or B are in facing block (block 1)
-                if (((TrackSegment) (lt.getConnectC())).getBlockName().equals(facingBlock.getUserName())) {
+                if (isInBlock(lt.getConnectC(), facingBlock.getUserName())) {
                     //track segment connected at C matches block 1, check B
-                    if (!(((TrackSegment) lt.getConnectB()).getBlockName().equals(facingBlock.getUserName()))) {
+                    if (!isInBlock(lt.getConnectB(), facingBlock.getUserName())) {
                         //track segment connected at B is not in block 2, return signal head at continuing end
                         return lt.getSignalHead(LayoutTurnout.Geometry.POINTC1);
                     } else {
@@ -1154,7 +1162,7 @@ public class LayoutBlockManager extends AbstractManager<LayoutBlock> implements 
                 }
 
                 //track segment connected at C is not in block 1
-                if (((TrackSegment) lt.getConnectB()).getBlockName().equals(facingBlock.getUserName())) {
+                if (isInBlock(lt.getConnectB(), facingBlock.getUserName())) {
                     //track segment connected at B is in block 1, return diverging signal head, check for second head
                     if (lt.getSignalHead(LayoutTurnout.Geometry.POINTB2) == null) {
                         return lt.getSignalHead(LayoutTurnout.Geometry.POINTB1);
