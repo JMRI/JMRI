@@ -2649,7 +2649,7 @@ public class AutoActiveTrain implements ThrottleListener {
             if (_currentAllocatedSection.getSection().getNumBlocks() == 1) {
                 if (_previousAllocatedSection != null) {
                     Block tBlock = blockLeftBehind(_previousAllocatedSection);
-                    if ((tBlock != null) && (tBlock.getState() == Block.OCCUPIED)) {
+                    if ((tBlock != null) && (tailLeavesWhenEmpty(tBlock).getState() == Block.OCCUPIED)) {
                         _stoppingBlock = tBlock;
                         setStopByBlockOccupancy(true);
                     } else {
@@ -2703,7 +2703,8 @@ public class AutoActiveTrain implements ThrottleListener {
                     } else if (tstBlock == enterBlock) {
                         // train fits, but needs all available Blocks
                         Block previousSectionExitBlock = _previousAllocatedSection.getExitBlock();
-                        if ((previousSectionExitBlock != null) && (previousSectionExitBlock.getState() == Block.OCCUPIED)) {
+                        if ((previousSectionExitBlock != null)
+                                && (tailLeavesWhenEmpty(previousSectionExitBlock).getState() == Block.OCCUPIED)) {
                             _stoppingBlock = previousSectionExitBlock;
                             setStopByBlockOccupancy(true);
                         } else {
@@ -2998,6 +2999,22 @@ public class AutoActiveTrain implements ThrottleListener {
         } else {
             _activeTrain.setStatus(ActiveTrain.WAITING);
         }
+    }
+
+    /**
+     * The Block that empties as the train's tail leaves a Block: the Block
+     * itself, or for a ghost Block held for a train, the Block before it,
+     * which {@link #setStopByBlockOccupancy} watches instead. A train shorter
+     * than the ghost has left that Block already when it reaches the Section
+     * it stops in: it is past it, so it is stopped at once, not left to wait
+     * for the Block to empty again.
+     *
+     * @param b the Block the train leaves behind
+     * @return the Block to check is still occupied
+     */
+    private static Block tailLeavesWhenEmpty(Block b) {
+        Block beforeGhost = GhostHold.blockBefore(b);
+        return beforeGhost != null ? beforeGhost : b;
     }
 
     /*

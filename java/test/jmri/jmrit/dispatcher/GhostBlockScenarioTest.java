@@ -107,6 +107,31 @@ public class GhostBlockScenarioTest {
     }
 
     /**
+     * A train shorter than the ghost Block has left the Block before the ghost
+     * by the time its front reaches the Section it stops in. It is stopped
+     * there, not run on past the end of it. Before, it waited for the Block
+     * before the ghost to empty, which it already had, and ran off the end of
+     * its Transit (#16179, Dave Sand's ghost Block before B-Right-1).
+     */
+    @Test
+    public void testTrainShorterThanTheGhostStopsInItsDestination() throws IOException, NamedBean.BadNameException {
+        s.block("West").setIsGhost(true); // 250 mm
+        Transit t = roundToMain();
+        VirtualTrain train = s.place("Short", SimulationTestLayouts.Loco.DIESEL, 150, "Line1", "East", 400);
+        ActiveTrain at = s.run(s.trainInfo(t, SimulationTestLayouts.Loco.DIESEL, 150, "Line1", "Main"));
+
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Main"), "train into Main");
+        s.waitForStop(at, train);
+        List<String> events = s.events();
+        int left = indexOf(events, "Line4 unoccupied");
+        int reached = indexOf(events, "Main occupied");
+        assertTrue(left >= 0 && reached > left,
+                "the train had left the Block before the ghost when it reached Main: " + events);
+        assertEquals(s.block("Main"), SimulationTestUtil.truth(train).getFrontBlock(),
+                "stopped in its destination, not run on past it: " + where());
+    }
+
+    /**
      * A ghost Block of no length, a join between two turnouts as ghost Blocks
      * were designed for, is cleared when the Block before it empties, as
      * before: the train is past it then.
