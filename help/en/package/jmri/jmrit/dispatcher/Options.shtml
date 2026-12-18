@@ -110,6 +110,13 @@
           naming the trains is written to the System Console. Terminate one of them, or change
           its Transit.</p>
 
+          <p><span class="since">since 5.19.3</span>The check looks at every way the trains can
+          be arranged. With many trains on the same track there can be too many ways to check in
+          time. A train is then not given track for a move that couldn't be checked, so trains may
+          wait, and the warning when a train is started says that the check couldn't tell, rather
+          than that the trains can't all run. Terminate one of them, or turn Prevent Deadlock
+          off.</p>
+
           <p>Unchecked, the default, Sections are allocated as in earlier versions: a number of
           Sections ahead, or by safe Sections, with meets planned by priority.</p>
         </li>
