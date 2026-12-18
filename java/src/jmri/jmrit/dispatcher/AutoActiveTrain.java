@@ -1211,7 +1211,7 @@ public class AutoActiveTrain implements ThrottleListener {
             log.debug("{}: handleBlockStateChange to UNOCCUPIED - Section {}, Block {}, speed {}", _activeTrain.getTrainName(),
                     as.getSection().getDisplayName(USERSYS), b.getDisplayName(USERSYS),
                     _autoEngineer == null ? "" : getTargetSpeed());
-            tailFixForStopByDistance(b);
+            tailFixForStopByDistance(as, b);
             boolean stoppingBlockCleared = _stoppingByBlockOccupancy && (b == _stoppingBlock);
             if (stoppingBlockCleared
                     && !isTailClearOfBlock(_activeTrain.getTrainDetection(), b, _activeTrain.getAllocatedSectionList())) {
@@ -2439,16 +2439,17 @@ public class AutoActiveTrain implements ThrottleListener {
      * length beyond the far end of the Block: plan the rest of the stop from
      * there, if that is in the Block the head is in.
      *
-     * @param b the Block
+     * @param as the Allocated Section holding the Block
+     * @param b  the Block
      */
-    private void tailFixForStopByDistance(Block b) {
+    private void tailFixForStopByDistance(AllocatedSection as, Block b) {
         AllocatedSection stopping = _distanceStopSection;
         if (stopping == null || !_stoppingUsingSpeedProfile || _currentBlock == null
                 || _activeTrain.getTrainDetection() == TrainDetection.TRAINDETECTION_HEADONLY) {
             return;
         }
         float trainMm = getMaxTrainLengthMM();
-        List<AllocatedSection> sections = _activeTrain.getAllocatedSectionList();
+        List<AllocatedSection> sections = withSectionJustLeft(as, _activeTrain.getAllocatedSectionList());
         if (trainMm <= 0.0f || hasOccupiedBlockBehind(b, sections)) {
             return;
         }
@@ -2467,6 +2468,34 @@ public class AutoActiveTrain implements ThrottleListener {
             return;
         }
         replanStopByDistance(stopping, headMm, "tail left " + b.getDisplayName(USERSYS));
+    }
+
+    /**
+     * Put the Section a train's tail has just left back at the start of its
+     * allocated Sections, if it has been released since. The Block going
+     * unoccupied both tells the train and has Dispatcher release the emptied
+     * Section, on different threads, so the Section may be gone from the
+     * train's list by the time the train deals with the Block.
+     *
+     * @param left     the Allocated Section holding the Block that went
+     *                 unoccupied
+     * @param sections the train's allocated Sections, oldest first
+     * @return the Sections with the one left first, where it was released and
+     *         is the one before the oldest still allocated; otherwise the
+     *         Sections as given
+     */
+    static List<AllocatedSection> withSectionJustLeft(AllocatedSection left, List<AllocatedSection> sections) {
+        if (sections.isEmpty() || sections.contains(left)) {
+            return sections;
+        }
+        AllocatedSection oldest = sections.get(0);
+        if (left.getNextSection() != oldest.getSection() || left.getNextSectionSequence() != oldest.getSequence()) {
+            return sections;
+        }
+        List<AllocatedSection> all = new ArrayList<>(sections.size() + 1);
+        all.add(left);
+        all.addAll(sections);
+        return all;
     }
 
     /**
