@@ -48,6 +48,7 @@ import jmri.jmrit.roster.swing.RosterEntrySelectorPanel;
 import jmri.jmrit.throttle.ThrottleFrameManager;
 import jmri.jmrit.throttle.ThrottleWindow;
 import jmri.jmrit.throttle.actions.ThrottleControllerUIMouseWheelListener;
+import jmri.jmrit.throttle.actions.ThrottleFrameActions;
 import jmri.jmrit.throttle.interfaces.AddressListener;
 import jmri.jmrit.throttle.interfaces.ThrottleControllerUI;
 import jmri.jmrit.throttle.interfaces.ThrottleControllersUIContainer;
@@ -83,6 +84,7 @@ public class ThrottleFrame extends JDesktopPane implements ComponentListener, Th
     private final ThrottleFrameManager throttleFrameManager = InstanceManager.getDefault(ThrottleFrameManager.class);
 
     private final ThrottleUICore throuic;
+    private final ThrottleFrameActions uiActions;
     private ThrottleWindow throttleWindow;
 
     private static final int ADDRESS_PANEL_INDEX = 0;
@@ -122,6 +124,7 @@ public class ThrottleFrame extends JDesktopPane implements ComponentListener, Th
         throttleManager = tm;
         throttleWindow = tw;
         throuic = new ThrottleUICore(throttleManager, this);
+        uiActions = new ThrottleFrameActions(this);
         initGUI();
         throttleFrameManager.getThrottlesListPanel().getTableModel().fireTableStructureChanged();
         InstanceManager.getDefault(ThrottlesPreferences.class).addPropertyChangeListener(this);
@@ -200,8 +203,8 @@ public class ThrottleFrame extends JDesktopPane implements ComponentListener, Th
         }
         
         // install actions
-        for (Object k : throuic.getActionMap().allKeys()) {
-            getActionMap().put(k, throuic.getActionMap().get(k));
+        for (Object k : uiActions.getActionMap().allKeys()) { // mine
+            getActionMap().put(k, uiActions.getActionMap().get(k));
         }
         // install mouse wheel listener
         addMouseWheelListener( new ThrottleControllerUIMouseWheelListener(this) );
@@ -352,7 +355,8 @@ public class ThrottleFrame extends JDesktopPane implements ComponentListener, Th
         URIDrop.remove(throuic.getBackgroundPanel());
         for (MouseWheelListener mwl : getMouseWheelListeners()) {
             removeMouseWheelListener(mwl);
-        }        
+        }
+        InstanceManager.getDefault(ThrottlesPreferences.class).removePropertyChangeListener(this);
         getActionMap().clear();
         throuic.dispose();        
     }

@@ -38,7 +38,7 @@ import jmri.util.JmriJFrame;
 public class SimpleThrottleWindow extends JmriJFrame implements ThrottleControllersUIContainer, PropertyChangeListener {
 
     private final ThrottleFrameManager throttleFrameManager = InstanceManager.getDefault(ThrottleFrameManager.class);
-    private final ThrottleControllersUIContainerActions myActions;
+    private final ThrottleControllersUIContainerActions myTCUICtrActions;
     private SimpleThrottlePanel throttleControllerUI;
 
     /**
@@ -59,7 +59,7 @@ public class SimpleThrottleWindow extends JmriJFrame implements ThrottleControll
         } else {
             throttleManager = InstanceManager.getDefault(jmri.ThrottleManager.class);
         }
-        myActions = new ThrottleControllersUIContainerActions(this);
+        myTCUICtrActions = new ThrottleControllersUIContainerActions(this);
         throttleControllerUI = new SimpleThrottlePanel(this, throttleManager, true, true, true);
         initGUI();
         InstanceManager.getDefault(ThrottlesPreferences.class).addPropertyChangeListener(this);
@@ -73,9 +73,9 @@ public class SimpleThrottleWindow extends JmriJFrame implements ThrottleControll
         add(throttleControllerUI);
         pack();
 
-        // add keyboard controls
-        for (Object k : myActions.getActionMap().allKeys()) {
-            getRootPane().getActionMap().put(k, myActions.getActionMap().get(k));
+        // install actions
+        for (Object k : myTCUICtrActions.getActionMap().allKeys()) {
+            getRootPane().getActionMap().put(k, myTCUICtrActions.getActionMap().get(k));
         }
       
         ThrottlesPreferences preferences = InstanceManager.getDefault(ThrottlesPreferences.class);

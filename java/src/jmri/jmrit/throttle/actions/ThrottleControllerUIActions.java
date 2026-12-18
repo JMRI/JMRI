@@ -2,23 +2,16 @@ package jmri.jmrit.throttle.actions;
 
 import java.awt.event.ActionEvent;
 import java.beans.*;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
 
 import javax.swing.AbstractAction;
 import javax.swing.ActionMap;
-import javax.swing.JInternalFrame;
 
 import jmri.DccThrottle;
 import jmri.InstanceManager;
-import jmri.jmrit.throttle.implementation.ThrottleFrame;
 import jmri.jmrit.throttle.interfaces.ThrottleControllerUI;
 import jmri.jmrit.throttle.preferences.ThrottlesPreferences;
 import jmri.jmrit.throttle.preferences.ThrottlesPreferencesWindowKeyboardControls;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * The actions applicable to a ThrottleControllerUI (ThrottleFrame or SimpleThrottlePanel)
@@ -42,20 +35,14 @@ import org.slf4j.LoggerFactory;
 public class ThrottleControllerUIActions implements PropertyChangeListener {
     
     protected final ThrottleControllerUI tf;
+    // throttle preferences contain some required values
     protected ThrottlesPreferencesWindowKeyboardControls tpwkc;
 
-    private final List<String> actionStrings = new ArrayList<>(Arrays.asList(       
-        "nextJInternalFrame", "previousJInternalFrame", "showControlPanel", "showFunctionPanel", "showAddressPanel",
-        "accelerate", "decelerate", "accelerateMore", "decelerateMore", "idle", "stop",
-        "forward", "reverse", "switchDirection"
-    ) );
-
-    private ActionMap myActionMap;
+    protected ActionMap myActionMap;
     
     public ThrottleControllerUIActions(ThrottleControllerUI tf) {
         this.tf = tf;        
         resetTpwkc();
-        completeActionStrings();
         buildActionMap();
     }
 
@@ -63,18 +50,7 @@ public class ThrottleControllerUIActions implements PropertyChangeListener {
         return myActionMap;
     }
 
-    public List<String> getActionStrings() {
-        return actionStrings;
-    }
-
-    private void completeActionStrings() {
-        for (int i=0; i < tpwkc.getNbFunctionsKeys(); i++) {
-            actionStrings.add("fn_"+i+"_Pressed");
-            actionStrings.add("fn_"+i+"_Released");
-        }
-    }
-
-    private void buildActionMap() {
+    protected void buildActionMap() {
         myActionMap = new ActionMap();
         // Throttle commands
         myActionMap.put("accelerate", new AbstractAction() {
@@ -145,78 +121,14 @@ public class ThrottleControllerUIActions implements PropertyChangeListener {
         for (int i=0; i < tpwkc.getNbFunctionsKeys(); i++) {
             myActionMap.put("fn_"+i+"_Pressed", new FnActionPressed(i));
             myActionMap.put("fn_"+i+"_Released", new FnActionReleased(i));
-        }
-        
-        // Throttle inner window cycling
-        myActionMap.put("nextJInternalFrame", new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                if (tf instanceof ThrottleFrame) {
-                    ((ThrottleFrame)tf).activateNextJInternalFrame();
-                }                
-            }            
-        });
-        myActionMap.put("previousJInternalFrame", new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                if (tf instanceof ThrottleFrame) {
-                    ((ThrottleFrame)tf).activatePreviousJInternalFrame();
-                }                
-            }            
-        });
-        myActionMap.put("showControlPanel", new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                if (tf instanceof ThrottleFrame) {
-                    toFront(((ThrottleFrame)tf).getControlPanelJIF());
-                }
-            }            
-        });
-        myActionMap.put("showFunctionPanel", new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                if (tf instanceof ThrottleFrame) {
-                    toFront(((ThrottleFrame)tf).getFunctionPanelJIF());
-                }
-            }            
-        });
-        myActionMap.put("showAddressPanel", new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                if (tf instanceof ThrottleFrame) {
-                    toFront(((ThrottleFrame)tf).getAddressPanelJIF());
-                }
-            }            
-        });        
+        }    
+       
     }
         
     private void resetTpwkc() {
         tpwkc = InstanceManager.getDefault(ThrottlesPreferences.class).getThrottlesKeyboardControls();        
     }
               
-    protected void toFront(JInternalFrame jif) {
-        if (jif == null) {
-            return;
-        }
-        if (!jif.isVisible()) {
-            jif.setVisible(true);
-        }        
-        if (jif.isIcon()) {
-            try {
-                jif.setIcon(false);
-            } catch (PropertyVetoException ex) {
-                log.debug("JInternalFrame uniconify, vetoed");
-            }
-        }
-        jif.requestFocus();
-        jif.toFront();
-        try {
-            jif.setSelected(true);
-        } catch (java.beans.PropertyVetoException ex) {
-            log.debug("JInternalFrame selection, vetoed");
-        }
-    }
-    
     protected void incrementSpeed(DccThrottle throttle, float increment) {
         if (throttle == null) {
             return;
@@ -300,5 +212,4 @@ public class ThrottleControllerUIActions implements PropertyChangeListener {
         }               
     }
     
-    private static final Logger log = LoggerFactory.getLogger(ThrottleControllerUIActions.class);    
 }

@@ -4,13 +4,20 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.Frame;
 import java.awt.Window;
+import java.awt.event.MouseWheelListener;
+import java.beans.PropertyChangeEvent;
+import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+
+import javax.swing.ComponentInputMap;
+import javax.swing.JComponent;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.KeyStroke;
 
 import org.jdom2.Element;
 import org.jdom2.JDOMException;
@@ -23,10 +30,14 @@ import jmri.configurexml.LoadXmlConfigAction;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.jmrit.roster.swing.RosterEntrySelectorPanel;
 import jmri.jmrit.throttle.ThrottleFrameManager;
+import jmri.jmrit.throttle.actions.ThrottleControllerUIActions;
+import jmri.jmrit.throttle.actions.ThrottleControllerUIMouseWheelListener;
+import jmri.jmrit.throttle.actions.ThrottleFrameActions;
 import jmri.jmrit.throttle.interfaces.AddressListener;
 import jmri.jmrit.throttle.interfaces.ThrottleControllerUI;
 import jmri.jmrit.throttle.interfaces.ThrottleControllersUIContainer;
 import jmri.jmrit.throttle.panels.ControlPanel;
+import jmri.jmrit.throttle.preferences.ThrottlesPreferences;
 import jmri.util.FileUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,20 +61,24 @@ import org.slf4j.LoggerFactory;
  * @author Lionel Jeanson Copyright 2026
  *
  */
-public class SimpleThrottlePanel extends JPanel implements ThrottleControllerUI {
+public class SimpleThrottlePanel extends JPanel implements ThrottleControllerUI, PropertyChangeListener {
 
     private ThrottleControllersUIContainer myContainer;
     private final ThrottleManager throttleManager;
     private final ThrottleFrameManager throttleFrameManager = InstanceManager.getDefault(ThrottleFrameManager.class);
     protected final ThrottleUICore throuic;
+    private final ThrottleControllerUIActions uiActions;
 
     public SimpleThrottlePanel(ThrottleControllersUIContainer stw, ThrottleManager tm, boolean isShowingCtrlPanel, boolean isShowingFnPanel, boolean isShowingIconPanel) {
         super();
         myContainer = stw;
         throttleManager = tm;
         throuic = new ThrottleUICore(throttleManager, this, false);
+        uiActions = new ThrottleControllerUIActions(this);
         initGUI(isShowingCtrlPanel, isShowingFnPanel, isShowingIconPanel);
         throttleFrameManager.getThrottlesListPanel().getTableModel().fireTableStructureChanged();
+        InstanceManager.getDefault(ThrottlesPreferences.class).addPropertyChangeListener(this);
+        applyPreferences();        
     }
 
     private void initGUI(boolean isShowingCtrlPanel, boolean isShowingFnPanel, boolean isShowingIconPanel) {    
@@ -78,6 +93,14 @@ public class SimpleThrottlePanel extends JPanel implements ThrottleControllerUI 
         if (isShowingIconPanel) {
             add(throuic.getLocoIconPanel(), BorderLayout.NORTH);
         }
+
+        // install actions
+        for (Object k : uiActions.getActionMap().allKeys()) {
+            getActionMap().put(k, uiActions.getActionMap().get(k));
+        }
+        // install mouse wheel listener
+        addMouseWheelListener( new ThrottleControllerUIMouseWheelListener(this) );
+
         setPreferredSize(new Dimension(450,350));        
     }
 
@@ -113,6 +136,11 @@ public class SimpleThrottlePanel extends JPanel implements ThrottleControllerUI 
      */
     public void dispose() {
         log.debug("Disposing");
+        for (MouseWheelListener mwl : getMouseWheelListeners()) {
+            removeMouseWheelListener(mwl);
+        }        
+        InstanceManager.getDefault(ThrottlesPreferences.class).removePropertyChangeListener(this);
+        getActionMap().clear();
         throuic.dispose();
         removeAll();
     }
@@ -302,6 +330,30 @@ public class SimpleThrottlePanel extends JPanel implements ThrottleControllerUI 
                     null, "parsing file " + sfile,
                     "Parse error", null, null, ex);
         }
+    }
+
+    private void applyPreferences() {
+        ThrottlesPreferences preferences = InstanceManager.getDefault(ThrottlesPreferences.class);
+        // install the key bindings
+        ComponentInputMap im = new ComponentInputMap(this);
+        for (Object k : getActionMap().allKeys()) {
+            KeyStroke[] kss = preferences.getThrottlesKeyboardControls().getKeyStrokes((String)k);
+            if (kss !=null) {
+                for (KeyStroke keystroke : kss) {
+                    if (keystroke != null) {
+                        im.put(keystroke, k);
+                    }
+                }
+            }
+        }
+        setInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW,im);
+    }
+
+    @Override
+    public void propertyChange(PropertyChangeEvent evt) {
+        if (ThrottlesPreferences.prefPopertyName.compareTo(evt.getPropertyName()) == 0) {
+            applyPreferences();
+        }        
     }
 
     private static final Logger log = LoggerFactory.getLogger(SimpleThrottlePanel.class);    

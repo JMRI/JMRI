@@ -10,7 +10,6 @@ import javax.swing.ActionMap;
 
 import jmri.InstanceManager;
 import jmri.jmrit.throttle.ThrottleFrameManager;
-import jmri.jmrit.throttle.ThrottleWindow;
 import jmri.jmrit.throttle.interfaces.ThrottleControllersUIContainer;
 
 /**
@@ -34,15 +33,10 @@ import jmri.jmrit.throttle.interfaces.ThrottleControllersUIContainer;
 public class ThrottleControllersUIContainerActions {
     
     protected final ThrottleControllersUIContainer tcuic;
-    private final List<String> actionStrings = new ArrayList<>(Arrays.asList( 
-        "nextThrottleFrame", "previousThrottleFrame", "nextRunningThrottleFrame", "previousRunningThrottleFrame",
-        "nextThrottleWindow", "previousThrottleWindow", "newThrottleController", "closeCurrentThrottleController",
-        "loadThrottleController", "saveThrottleController", "saveThrottleControllerAs"
-    ) );
-    private ActionMap myActionMap;
+    protected ActionMap myActionMap;
     
-    public ThrottleControllersUIContainerActions(ThrottleControllersUIContainer tw) {
-        tcuic = tw;
+    public ThrottleControllersUIContainerActions(ThrottleControllersUIContainer tc) {
+        tcuic = tc;
         buildActionMap();
     }
 
@@ -50,46 +44,9 @@ public class ThrottleControllersUIContainerActions {
         return myActionMap;
     }
 
-    public List<String> getActionStrings() {
-        return actionStrings;
-    }
-
-    private void buildActionMap() {
+    protected void buildActionMap() {
         myActionMap = new ActionMap();
-                
-        // Throttle frames control
-        myActionMap.put("nextThrottleFrame", new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                if (tcuic instanceof ThrottleWindow) {
-                    ((ThrottleWindow)tcuic).nextThrottleFrame();
-                }
-            }            
-        });
-        myActionMap.put("previousThrottleFrame", new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                if (tcuic instanceof ThrottleWindow) {
-                    ((ThrottleWindow)tcuic).previousThrottleFrame();
-                }
-            }            
-        }); 
-        myActionMap.put("nextRunningThrottleFrame", new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                if (tcuic instanceof ThrottleWindow) {
-                    ((ThrottleWindow)tcuic).nextRunningThrottleFrame();
-                }
-            }            
-        });
-        myActionMap.put("previousRunningThrottleFrame", new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                if (tcuic instanceof ThrottleWindow) {
-                    ((ThrottleWindow)tcuic).previousRunningThrottleFrame();
-                }
-            }            
-        });        
+                     
         // Throttle windows control
         myActionMap.put("nextThrottleWindow", new AbstractAction() {
             @Override
