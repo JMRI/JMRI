@@ -307,6 +307,17 @@
         </li>
 
         <li>
+          <a id="StopResponseTime" name="StopResponseTime"></a>
+          <span class="since">since 5.19.3</span>
+          <p><strong>Stop by Speed Profile: Response Time</strong> is how long a stop by speed
+          profile assumes a train runs on, at the speed it had, after the stop is ordered, for the
+          command to reach the loco and the decoder to respond. The stop is planned that much
+          sooner. The default, 1,500 ms, is what earlier versions always used. Set it lower for
+          locos that respond sooner, and to 0 for simulated locos with no momentum, which
+          otherwise stop short of where they should.</p>
+        </li>
+
+        <li>
           <span class="since">since 4.3.7</span>
           <p><strong>Time to Fully Ramp</strong> is used to calculate the Ramping values.
           Specifically, it is how long (in milliseconds) it would take to go from 0% to 100%.
