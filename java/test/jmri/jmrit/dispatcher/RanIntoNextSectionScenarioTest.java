@@ -42,14 +42,49 @@ import org.junit.jupiter.api.io.TempDir;
 public class RanIntoNextSectionScenarioTest {
 
     private DispatcherScenario s;
+    private ActiveTrain at;
 
     @Test
     public void testGoesOnThroughTheSectionItsFrontIsIn() throws IOException, NamedBean.BadNameException {
+        Section main = s.section("Main", "West", "Main");
+        VirtualTrain train = ranIntoWest("Main", main);
+        s.waitFor(() -> SimulationTestUtil.truth(train).getBlocks().contains(s.block("Main")),
+                "on through West into Main");
+        JUnitUtil.waitFor(() -> SimulationTestUtil.truth(train).getSpeedMmPerSecond() == 0, "stopped in Main");
+    }
+
+    /**
+     * The Section its front ran into is taken as the one it is in, so it goes
+     * on through the Sections after it too, rather than stopping in the next
+     * one, as if still in the Section it started in (Dave Sand, #16181).
+     */
+    @Test
+    public void testGoesOnPastTheSectionAfterIt() throws IOException, NamedBean.BadNameException {
+        Section main = s.section("Main", "West", "Main");
+        Section east = s.section("East", "Main|Loop", "East");
+        VirtualTrain train = ranIntoWest("East", main, east);
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Main"), "on through West into Main");
+        s.waitFor(() -> at.getAutoActiveTrain().getCurrentAllocatedSection() != null
+                && at.getAutoActiveTrain().getCurrentAllocatedSection().getSection() == main,
+                "Main taken as the Section it is in");
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("East"),
+                "on through West and Main into East");
+        JUnitUtil.waitFor(() -> SimulationTestUtil.truth(train).getSpeedMmPerSecond() == 0, "stopped in East");
+    }
+
+    /**
+     * A train that ran on from Line4 into West, then started from Line4 on a
+     * Transit through West and the Sections given, to the end Block given.
+     */
+    private VirtualTrain ranIntoWest(String end, Section... after) throws IOException, NamedBean.BadNameException {
         SimulationTestLayouts.Loco loco = SimulationTestLayouts.Loco.SHUNTER;
         Section line4 = s.section("Line4", "Line3", "Line4");
         Section westSection = s.section("West", "Line4", "West");
-        Section main = s.section("Main", "West", "Main");
-        Transit t = s.transit("On from Line4", line4, westSection, main);
+        Section[] sections = new Section[after.length + 2];
+        sections[0] = line4;
+        sections[1] = westSection;
+        System.arraycopy(after, 0, sections, 2, after.length);
+        Transit t = s.transit("On from Line4", sections);
         VirtualTrain train = s.place("Short", loco, 150, "Line4", "Line3", 600);
 
         // train tracking follows it, as it would have on its run before
@@ -73,11 +108,8 @@ public class RanIntoNextSectionScenarioTest {
         assertTrue(SimulationTestUtil.truth(train).getBlocks().contains(s.block("Line4")), "its rear still in Line4");
         InstanceManager.getDefault(jmri.ThrottleManager.class).releaseThrottle(throttle, null);
 
-        TrainInfo info = s.trainInfo(t, loco, 150, "Line4", "Main");
-        s.run(info);
-        s.waitFor(() -> SimulationTestUtil.truth(train).getBlocks().contains(s.block("Main")),
-                "on through West into Main");
-        JUnitUtil.waitFor(() -> SimulationTestUtil.truth(train).getSpeedMmPerSecond() == 0, "stopped in Main");
+        at = s.run(s.trainInfo(t, loco, 150, "Line4", end));
+        return train;
     }
 
     @BeforeEach

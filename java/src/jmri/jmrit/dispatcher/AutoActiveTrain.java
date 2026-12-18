@@ -1392,7 +1392,9 @@ public class AutoActiveTrain implements ThrottleListener {
         }
         log.info("{}: already in Section {} when it was allocated ({}): taken to have entered it",
                 _activeTrain.getTrainName(), as.getSection().getDisplayName(USERSYS), how);
-        handleSectionOccupancyChange(as);
+        // not handleSectionOccupancyChange: the train's allocated list doesn't hold this Section yet, so that
+        // would pass it by, and the train would keep the Section before as its current one
+        setNewCurrentSection(as);
         List<Block> blocks = new ArrayList<>(as.getSection().getBlockList());
         if (as.getDirection() == Section.REVERSE) {
             Collections.reverse(blocks);
