@@ -179,7 +179,15 @@
         <li>A turntable or traverser gets a separate OPath for each road, as a train can't run
         straight from one to another.</li>
 
-        <li>Signals aren't copied. Enter them in the Signal Table.</li>
+        <li>Where Layout Editor has a signal mast or signal
+        head facing a train at the boundary between two Blocks, the import asks whether to put it
+        on the Portal there, protecting the OBlock beyond. Answer <strong>Yes</strong> and Warrants
+        slow and stop for those signals; answer <strong>No</strong> and the Portals are left as
+        they are. Only a Portal with no signal for that way gets one, with an offset of 0, so a
+        signal you entered stays; where it differs from Layout Editor's, the System Console says
+        so. Signals with no Block beyond them, such as at a buffer stop, and the second signal of
+        a junction, have no Portal to go on. Enter offsets, and any other signals, in the Signal
+        Table.</li>
 
         <li>Import again after changing the panel to add what is new. Portals and OPaths already
         there are kept, so delete any that no longer match the track.</li>
