@@ -1415,6 +1415,27 @@ public class TrainRecordWatcherTest {
         assertEquals(List.of(b[1], b[0]), r.getBlocks(), "its new sensor is");
     }
 
+    /**
+     * Layout Editor's Edit Block window sets the sensor without the Block
+     * saying so: the new sensor is followed from its first report.
+     */
+    @Test
+    public void testSensorSetWithoutTheBlockSayingSo() {
+        Block[] b = line("A", "B");
+        TrainRecord r = manager.newRecord("T1");
+        place(r, true, b[0]);
+        Sensor old = sensor(b[1]);
+        Sensor replacement = InstanceManager.getDefault(SensorManager.class).provideSensor("ISB2");
+        set(replacement, Sensor.INACTIVE);
+        ThreadingUtil.runOnLayout(() -> b[1].setNamedSensor(InstanceManager.getDefault(jmri.NamedBeanHandleManager.class)
+                .getNamedBeanHandle(replacement.getSystemName(), replacement)));
+        set(replacement, Sensor.ACTIVE);
+        assertEquals(List.of(b[1], b[0]), r.getBlocks(), "its new sensor is followed");
+        set(old, Sensor.ACTIVE);
+        set(old, Sensor.INACTIVE);
+        assertEquals(List.of(b[1], b[0]), r.getBlocks(), "its old sensor is not");
+    }
+
     @Test
     public void testBlockManagerStoredLater() {
         InstanceManager.getDefault(BlockManager.class); // the first, whose shutdown task goes now
