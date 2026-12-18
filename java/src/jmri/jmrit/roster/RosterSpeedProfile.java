@@ -1086,6 +1086,21 @@ public class RosterSpeedProfile {
             return;
         }
 
+        java.util.LinkedList<SpeedSetting> plan = planSteps(v0, vMin, s, toMinOnly, forward, minPct, maxPct,
+                speedFactorSafe, asBefore);
+        if (!asBefore) {
+            plan = allowForDecoderMomentum(plan, v0, vMin, s, toMinOnly, forward, minPct, maxPct, speedFactorSafe);
+        }
+        runPlan(plan);
+    }
+
+    /**
+     * The commands that slow a loco evenly over a distance, from a speed to
+     * a stand or to its minimum reliable speed, if it followed each command
+     * at once.
+     */
+    private java.util.LinkedList<SpeedSetting> planSteps(float v0, float vMin, float s, boolean toMinOnly,
+            boolean forward, float minPct, float maxPct, float speedFactorSafe, boolean asBefore) {
         // Constant deceleration to meet distance at v=0 (or to vMin then hold).
         final int internalSliceMs = 50; // internal integration resolution
         final float dt = internalSliceMs / 1000.0f;
@@ -1206,7 +1221,153 @@ public class RosterSpeedProfile {
             thrMin = quantizeToSpeedStep(_throttle, thrMin);
             plan.add(new SpeedSetting(thrMin, tailMs, false));
         }
+        return plan;
+    }
 
+    /** The distance, in mm, a plan may run past where it was to end before it is planned again for momentum. */
+    private static final float MOMENTUM_TOLERANCE_MM = 1.0f;
+
+    /** The time step, in seconds, a plan is followed through with the decoder's momentum. */
+    private static final float MOMENTUM_SLICE_SECONDS = 0.02f;
+
+    /**
+     * Allow for the decoder's momentum in a plan to slow over a distance. A
+     * decoder with momentum doesn't follow each command at once: it slows at
+     * its own rate, so the loco runs further than the commands alone give,
+     * and past where it was to stop. The plan is followed through as the
+     * decoder would follow it; if that runs on past the distance, the loco is
+     * slowed over a shorter distance instead, the longest for which it comes
+     * to its end speed within the distance.
+     * <p>
+     * How fast the decoder slows is the deceleration the braking test
+     * measured, where it has been run; otherwise its CV4 as the roster entry
+     * has it, in the decoder's own units. With neither, or with a function
+     * that turns the decoder's momentum off turned on, the plan is left as
+     * it is.
+     *
+     * @return the plan to use
+     */
+    private java.util.LinkedList<SpeedSetting> allowForDecoderMomentum(java.util.LinkedList<SpeedSetting> plan,
+            float v0, float vMin, float s, boolean toMinOnly, boolean forward, float minPct, float maxPct,
+            float speedFactorSafe) {
+        if (momentumTurnedOff()) {
+            return plan;
+        }
+        boolean measured = getBrakingDeceleration(forward, v0) > 0.0f;
+        float momentumSeconds = measured ? 0.0f : DecoderMomentumUnits.decelerationSeconds(_re);
+        if (!measured && momentumSeconds <= 0.0f) {
+            return plan;
+        }
+        float startSetting = lastIssuedSpeedSetting; // the setting sent, which the decoder is at
+        if (runWithDecoder(plan, startSetting, v0, forward, momentumSeconds) <= s + MOMENTUM_TOLERANCE_MM) {
+            return plan;
+        }
+        // told at once to stop, or to go at its minimum speed: the least it can run
+        java.util.LinkedList<SpeedSetting> best = new java.util.LinkedList<>();
+        float end = 0.0f;
+        if (toMinOnly) {
+            end = quantizeToSpeedStep(_throttle,
+                    clampPct(throttleForSpeedMms(vMin, forward, minPct, maxPct) / speedFactorSafe));
+        }
+        best.add(new SpeedSetting(end, Math.max(getEffectiveMinCommandIntervalMs(), 50), false));
+        float least = runWithDecoder(best, startSetting, v0, forward, momentumSeconds);
+        if (least > s) {
+            log.warn("{} can't slow from {} mm/s within {} mm: its decoder's momentum takes it {} mm. "
+                    + "Told to slow at once.", _re == null ? "The loco" : _re.getId(), Math.round(v0),
+                    Math.round(s), Math.round(least));
+            return best;
+        }
+        float lo = 0.0f;
+        float hi = s;
+        for (int i = 0; i < 12; i++) {
+            float mid = 0.5f * (lo + hi);
+            java.util.LinkedList<SpeedSetting> shorter = planSteps(v0, vMin, mid, toMinOnly, forward, minPct, maxPct,
+                    speedFactorSafe, false);
+            if (runWithDecoder(shorter, startSetting, v0, forward, momentumSeconds) <= s) {
+                lo = mid;
+                best = shorter;
+            } else {
+                hi = mid;
+            }
+        }
+        log.debug("planned over {} mm in place of {} mm, for the decoder's momentum", lo, s);
+        return best;
+    }
+
+    /**
+     * @return true if a function the roster entry says turns the decoder's
+     *         momentum off is on
+     */
+    private boolean momentumTurnedOff() {
+        if (_re == null || _throttle == null) {
+            return false;
+        }
+        for (int fn = 0; fn < _throttle.getFunctions().length; fn++) {
+            if (_throttle.getFunction(fn) && _re.getFunctionRoles(fn).contains(FunctionRole.MOMENTUM_OFF)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Follow a plan through as a decoder with momentum would: how far the
+     * loco runs before it is at the speed of the plan's last command.
+     *
+     * @param plan            the commands, each a setting and the time it is
+     *                        held
+     * @param startSetting    the setting the decoder is at
+     * @param startSpeed      the speed the loco is at, mm/s
+     * @param forward         the direction
+     * @param momentumSeconds the time the decoder takes from full speed to a
+     *                        stand; 0 to use the deceleration the braking
+     *                        test measured
+     * @return the distance, mm
+     */
+    private float runWithDecoder(java.util.List<SpeedSetting> plan, float startSetting, float startSpeed,
+            boolean forward, float momentumSeconds) {
+        final float dt = MOMENTUM_SLICE_SECONDS;
+        float setting = startSetting;
+        float speed = startSpeed;
+        float distance = 0.0f;
+        float told = startSetting;
+        float toldSpeed = startSpeed;
+        java.util.Iterator<SpeedSetting> steps = plan.iterator();
+        float left = 0.0f; // of the command being held
+        // after the last command the decoder goes on slowing to it; no decoder takes ten minutes
+        for (int slices = 0; slices < 30_000; slices++) {
+            while (left <= 0.0f && steps.hasNext()) {
+                SpeedSetting step = steps.next();
+                told = step.getSpeedStep();
+                toldSpeed = told > 0.0f ? getSpeed(told, forward) : 0.0f;
+                left += step.getDuration() / 1000.0f;
+            }
+            float before = speed;
+            if (momentumSeconds > 0.0f) {
+                // the decoder's setting falls at its own rate
+                setting = setting > told ? Math.max(told, setting - dt / momentumSeconds) : told;
+                speed = setting > 0.0f ? getSpeed(setting, forward) : 0.0f;
+            } else {
+                float deceleration = getBrakingDeceleration(forward, speed);
+                speed = (speed > toldSpeed && deceleration > 0.0f)
+                        ? Math.max(toldSpeed, speed - deceleration * dt) : toldSpeed;
+            }
+            if (!steps.hasNext() && speed <= toldSpeed) {
+                // at the speed of the last command: the part of this slice it took to get there
+                float slowing = before - toldSpeed;
+                float part = (slowing > 0.0f && before > speed) ? Math.min(1.0f, slowing / (before - speed)) : 0.0f;
+                return distance + 0.5f * (before + toldSpeed) * dt * part;
+            }
+            distance += 0.5f * (before + speed) * dt;
+            left -= dt;
+        }
+        return distance;
+    }
+
+    /**
+     * Run a plan: its commands are sent to the throttle, each for its time.
+     */
+    private void runPlan(java.util.LinkedList<SpeedSetting> plan) {
         // Enqueue and kick timer
         synchronized (this) {
             for (SpeedSetting ss : plan) {
