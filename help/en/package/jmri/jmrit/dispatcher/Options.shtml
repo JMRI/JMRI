@@ -336,13 +336,14 @@
           <span class="since">since 5.19.3</span>
           <p>With <strong>Hold Turnouts in Allocated Sections</strong> checked, the default, each
           turnout a train needs in a Section allocated to it is locked in that position until the
-          Section is released. A panel, a Route, Logix, LogixNG or a script can't change it under
-          the train: the command is refused, and the log says which train holds the turnout, as does
-          the Locked By column of the Turnout Table. A turnout changed from outside JMRI, such as by
-          a cab, is not stopped by this. The turnouts that move a turntable or traverser are not
-          held. Uncheck it if something else has to change turnouts in
-          allocated Sections. Checked or not, a Section is not allocated while something else has
-          one of its turnouts locked the other way; the train waits until it is unlocked.</p>
+          Section is released. A panel, a Route, Logix, LogixNG or a script can't change it under the
+          train: the command is refused, and the log says which train holds the turnout, as does the
+          Locked By column of the Turnout Table. A turnout changed from outside JMRI while it is held,
+          by a cab, a push button, another node or by hand where its feedback shows it, is set back at
+          once, and the log says so. The turnouts that move a turntable or traverser are not held.
+          Uncheck it if something else has to change turnouts in allocated Sections. Checked or not, a
+          Section is not allocated while something else has one of its turnouts locked the other way;
+          the train waits until it is unlocked.</p>
         </li>
 
         <li>
