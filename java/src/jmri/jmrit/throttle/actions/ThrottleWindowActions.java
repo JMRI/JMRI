@@ -59,6 +59,18 @@ public class ThrottleWindowActions extends ThrottleControllersUIContainerActions
                 ((ThrottleWindow) tcuic).previousRunningThrottleFrame();
             }            
         });
+        myActionMap.put("nextThrottleFrameWithActiveFunction", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ((ThrottleWindow) tcuic).nextThrottleFrameWithActiveFunction();
+            }            
+        });
+        myActionMap.put("previousThrottleFrameWithActiveFunction", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ((ThrottleWindow) tcuic).previousThrottleFrameWithActiveFunction();
+            }            
+        });        
         // throttle controller creation / deletion
         myActionMap.put("newThrottleController", new AbstractAction() {
             @Override
