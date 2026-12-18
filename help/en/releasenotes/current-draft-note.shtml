@@ -268,6 +268,8 @@
 
         <h4>ESU</h4>
             <ul>
+                <li>ESU LokSound 5 and LokPilot 5: the German label for the Firebox output is now
+                    "Feuerb&uuml;chse", not "Bremsen 2" (Brake 2).</li>
                 <li></li>
             </ul>
 
@@ -473,6 +475,13 @@
              <li>Tools &gt; Train Tracking &gt; Set-up Checks no longer reports, in scales smaller
                  than HO, a Section's stop point less than 100 mm past the last place before it
                  where a train is seen, and its report of one further away is shorter.</li>
+             <li>The turnouts a train needs in a Section allocated to it are locked until the
+                 Section is released, so a panel, a Route, Logix or a script can't change them under
+                 the train. Dispatcher Options, Hold Turnouts in Allocated Sections, turns this off.</li>
+             <li>Activate New Train offers the Momentum off, Brake and Drive hold functions of the
+                 loco's roster entry as its Functions Off at Start, and Check Starting and Stopping
+                 Settings lists the roles and warns when a Zimo decoder's brake key has no Brake
+                 role.</li>
              <li></li>
         </ul>
 
@@ -501,6 +510,8 @@
             <li>The turntable editor has a new setting, Bridge turns, for which end of the bridge a
                 DCC controlled turntable brings to the selected ray: the long end (the default) or
                 the shorter way round. Only simulated trains use it.</li>
+            <li>Looking for the signal head between two Blocks no longer fails with an exception
+                where the turnout at the boundary has a leg with no track joined to it.</li>
         </ul>
 
         <h4>NX - Entry/Exit Tool</h4>
@@ -556,6 +567,8 @@
     <h3>Preferences</h3>
         <a id="Preferences" name="Preferences"></a>
         <ul>
+            <li>In the Train Tracking preferences, the text now sits above each value and wraps, so
+                that long translations fit.</li>
             <li></li>
         </ul>
 
@@ -573,6 +586,8 @@
                 the profile ends, keeping the speeds measured. Empty, as by default, it waits for
                 ever as before. At the end of a profile, any speed no faster than a lower setting's
                 in the same direction is listed, to be checked.</li>
+            <li>The Function Labels can now say what a function does for running the loco
+                automatically: Momentum off, Brake, Drive hold, Load or Sound on.</li>
             <li></li>
         </ul>
 
@@ -670,6 +685,13 @@
         <ul>
             <li>New preferences Keep off track held by Dispatcher, Keep off track ahead of moving
                 trains and Keep off Entry/Exit routes. Each is off by default.</li>
+            <li>Finding a route on a layout with loops is faster and uses much less memory. The
+                routes offered are the same.</li>
+            <li>OBlocks: Import Blocks as Occupancy Blocks, in the OBlock tables' Options menu, now
+                makes one OBlock for each Block whatever its system name, and only OPaths a train
+                can follow, each with the turnouts it needs. Track drawn in Layout Editor can be
+                used by Warrants without entering it again. With the tabbed tables, the Tables
+                window now shows the Options menu while Occupancy Blocks is selected.</li>
             <li></li>
         </ul>
 
@@ -786,6 +808,11 @@
             <li>Simulated trains: Place Simulated Train, with Also tell train tracking it is here
                 ticked, gives train tracking the train's length and how it is detected, as well as
                 where it is.</li>
+            <li>Simulated trains: a loco's decoder now takes the CVs written to it on the main while
+                its train is placed (CV3, CV4, CV19, CV23 and CV24), as a real decoder does. A
+                consist made in the Consist Tool while trains run is followed, whichever connection
+                makes it: the locos follow the consist address, and their own address again once
+                taken out.</li>
             <li>API: new <code>jmri.BlockHolders</code>, which says what holds the track of a Block,
                 and <code>jmri.implementation.TrainHoldsBlockAhead</code>.</li>
             <li>API: <code>jmri.BlockPower</code> says whether a Block's track is powered, unpowered
@@ -801,5 +828,9 @@
                 <code>jmri.jmrit.trainrecord.BlockExits</code>.</li>
             <li>API: <code>jmri.jmrit.trainrecord.DetectorDelays</code>;
                 <code>TrainTrackingMeasurements.setDetectorDelay(Block, double)</code>.</li>
+            <li>API: new <code>jmri.jmrix.ThrottleSpeedLimits</code>, through which several holders
+                each set a speed limit on a locomotive, the lowest applying at once to running
+                locos.</li>
+            <li>API: new <code>jmri.jmrit.roster.FunctionRole</code>.</li>
         </ul>
 
