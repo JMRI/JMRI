@@ -103,6 +103,29 @@ public class TrainTrackingRecordingTest {
         assertTrue(events.stream().anyMatch(l -> l.matches("\\d+\trelease\t1234\tlong")), events.toString());
     }
 
+    /**
+     * Layout Editor sets a Block's sensor without the Block saying so: the new
+     * sensor is recorded from when the Block's state changes.
+     */
+    @Test
+    public void testSensorSetWithoutTheBlockSayingSo() throws IOException {
+        Block a = block("A", 1);
+        File file = new File(dir, "silent.txt");
+        TrainTrackingRecording recording = record(file);
+        Sensor replacement = sm.provideSensor("IS9");
+        ThreadingUtil.runOnLayout(() -> a.setNamedSensor(InstanceManager.getDefault(jmri.NamedBeanHandleManager.class)
+                .getNamedBeanHandle("IS9", replacement)));
+        int before = recording.getEvents();
+        ThreadingUtil.runOnLayout(() -> replacement.setCommandedState(Sensor.ACTIVE));
+        ThreadingUtil.runOnLayout(() -> replacement.setCommandedState(Sensor.INACTIVE));
+        JUnitUtil.waitFor(() -> recording.getEvents() > before, "the new sensor recorded");
+        ThreadingUtil.runOnLayout(recording::stop);
+
+        List<String> events = events(Files.readAllLines(file.toPath(), StandardCharsets.UTF_8));
+        assertTrue(events.stream().anyMatch(l -> l.matches("\\d+\tstate\tsensor\tIS9\tACTIVE")), events.toString());
+        assertTrue(events.stream().anyMatch(l -> l.matches("\\d+\traw\tIS9\tINACTIVE")), events.toString());
+    }
+
     @Test
     public void testRecordsStartingStateAndChanges() throws IOException {
         JUnitUtil.initInternalTurnoutManager();
