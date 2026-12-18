@@ -473,6 +473,45 @@ public class AutoActiveTrainStopByDistanceTest {
     }
 
     /**
+     * The tail leaving the Section behind is a fix too, and still is when
+     * Dispatcher has released that Section before the train deals with its
+     * Block going unoccupied: both follow from the Block emptying, on
+     * different threads, in either order. Here the release always comes
+     * first. The fix puts the head 5 mm past the stop point, so the train
+     * stops at once; without the fix it goes on slowing to the stop point.
+     */
+    @Test
+    public void testTailLeavingASectionReleasedSinceIsAFix() {
+        startTrain(0.0f, "", 0.0f);
+        ActiveTrain at = aat.getActiveTrain();
+        float trainMm = aat.getMaxTrainLengthMM();
+        Assertions.assertTrue(trainMm > 10.0f && trainMm < 270.0f, "train fits in Block 5, length " + trainMm);
+        finalSection.setStopPointMm(Section.FORWARD, trainMm - 5.0f);
+        headInto(2);
+        set(1, Sensor.INACTIVE);
+        headInto(3);
+        set(2, Sensor.INACTIVE);
+        headInto(4);
+        set(3, Sensor.INACTIVE);
+        JUnitUtil.waitFor(() -> at.getAllocatedSectionList().size() == 2, "Section B1-3 released");
+        headInto(5);
+        Assertions.assertTrue(speed() > TOLERANCE, "slowing, not stopped");
+
+        AllocatedSection behind = at.getAllocatedSectionList().get(0);
+        assertEquals("Section B4", behind.getSection().getUserName());
+        Block block4 = InstanceManager.getDefault(BlockManager.class).getBlock("Block4");
+        assertNotNull(block4);
+        dispatcher.releaseAllocatedSection(behind, true);
+        JUnitUtil.waitFor(() -> !at.getAllocatedSectionList().contains(behind), "Section B4 released");
+        set(4, Sensor.INACTIVE);
+        aat.handleBlockStateChange(behind, block4, Block.UNOCCUPIED); // as the train's queue of Block changes does
+        // without the fix the train slows for about 4.5 s more, so 200 ms tells the two apart
+        JUnitUtil.waitFor(200);
+        assertEquals(0.0f, speed(), TOLERANCE, "stops at once on the tail fix");
+        finish();
+    }
+
+    /**
      * A stop that is not the end of the trip, here for want of the next
      * Section, uses the stop point of the Section the train stops in: the
      * train slows to its minimum reliable speed, keeps that speed, and stops

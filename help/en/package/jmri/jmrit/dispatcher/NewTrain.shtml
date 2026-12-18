@@ -498,8 +498,12 @@
           the speed is stepped down over the distance. The stopping distance comes from the
           <a href="../roster/swing/speedprofile/SpeedProfileFrame.shtml#braking">Braking Test</a> of
           the loco's speed profile; in a direction without one the train stops as without this
-          option. Use it for locos whose decoders have much momentum (CV4), which otherwise lag the
-          stepped speeds and run on.</p>
+          option. Use it for locos whose decoders have much momentum (CV4).
+          <span class="since">since 5.19.3</span>Without this option, the stepped speeds now allow
+          for the decoder lagging them: the steps start sooner, by the braking the Braking Test
+          measured or else by the CV4 in the roster entry, so the train stops where it should and
+          doesn't run on (see <a href="Options.shtml#StopByDistanceAsBefore">Stop by Distance as
+          in Earlier Versions</a>).</p>
 
           <p>For a loco whose decoder stops in a set distance whatever its speed (ESU's constant
           brake distance, CV27 bit 7; Zimo's distance controlled stopping, CV140 2 or 3), enter that
