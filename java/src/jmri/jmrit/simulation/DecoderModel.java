@@ -80,6 +80,18 @@ final class DecoderModel {
     }
 
     /**
+     * Carry on from where another decoder's setting has reached, as the same
+     * decoder does when its momentum CVs are written while it runs.
+     *
+     * @param before the decoder as it was
+     * @return this decoder
+     */
+    DecoderModel from(DecoderModel before) {
+        setting = before.setting;
+        return this;
+    }
+
+    /**
      * @return the acceleration CV in effect, after any adjustment
      */
     int getAccelerationCv() {

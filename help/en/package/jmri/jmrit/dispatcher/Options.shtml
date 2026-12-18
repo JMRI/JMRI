@@ -146,10 +146,11 @@
           <p><span class="since">since 5.19.3</span>Check <strong>Keep Off Track Ahead of Moving Trains</strong> on a layout where trains
           driven by hand share track with Dispatcher's. A Section is then not allocated while a
           moving train that Dispatcher isn't running is about to enter one of its Blocks. A train is
-          known from its train record: it must be placed, with its front known, and its locos'
+          known from its train record: it must be placed, and its locos'
           last speed, from any throttle JMRI sees, must be above 0. The Block it is about to enter is
-          each Block joined to its front Block by a Path that is set, other than the one it came
-          from. With Auto Allocate the request waits and is tried again when the train stops or
+          each Block joined by a Path that is set to the Block at the end of the train that leads,
+          whichever way it is driven. Where train tracking doesn't know which end leads, as for a
+          train just placed, the Blocks beyond both ends are kept off. With Auto Allocate the request waits and is tried again when the train stops or
           moves on. Unchecked, the default, Dispatcher doesn't look at other trains' movements.</p>
         </li>
 
@@ -310,6 +311,20 @@
           <p><strong>Time to Fully Ramp</strong> is used to calculate the Ramping values.
           Specifically, it is how long (in milliseconds) it would take to go from 0% to 100%.
           Increasing this value causes ramping operations to take longer.</p>
+        </li>
+
+        <li>
+          <a id="HoldTurnouts" name="HoldTurnouts"></a>
+          <span class="since">since 5.19.3</span>
+          <p>With <strong>Hold Turnouts in Allocated Sections</strong> checked, the default, each
+          turnout a train needs in a Section allocated to it is locked in that position until the
+          Section is released. A panel, a Route, Logix, LogixNG or a script can't change it under
+          the train: the command is refused, and the log says which train holds the turnout, as does
+          the Locked By column of the Turnout Table. A turnout changed from outside JMRI, such as by
+          a cab, is not stopped by this. The turnouts that move a turntable or traverser are not
+          held. Uncheck it if something else has to change turnouts in
+          allocated Sections. Checked or not, a Section is not allocated while something else has
+          one of its turnouts locked the other way; the train waits until it is unlocked.</p>
         </li>
 
         <li>

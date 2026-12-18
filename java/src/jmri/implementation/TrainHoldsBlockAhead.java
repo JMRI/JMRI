@@ -26,12 +26,15 @@ import jmri.TrainRecordManager;
  * Warrants can keep off them: a {@link jmri.BlockHolders.Source} whose holders are
  * {@link TrainRecord}s.
  * <p>
- * A train holds the Block ahead of it when its record is placed, knows which
- * end is the front, and its locos were last given a speed above 0. The Block
- * ahead is each Block joined to the front Block by a Path that is set (its
- * turnouts are as the Path needs), other than the Block the front came from
- * and the Blocks the train is in. Where it isn't known which Block the front
- * came from, every Block joined by a set Path is held.
+ * A train holds the Block ahead of it when its record is placed and its locos
+ * were last given a speed above 0. The Block ahead is beyond the end of the
+ * train that leads: the end that led when it last entered a Block, or the other
+ * if its loco has stopped and been told to change direction since. It is each
+ * Block joined there by a Path that is set (its turnouts are as the Path
+ * needs), other than the Blocks the train is in and, for a train in one Block,
+ * the Block behind it. Where it isn't known which end leads, as for a train
+ * placed and not yet seen to enter a Block, the Blocks beyond both ends are
+ * held.
  * <p>
  * It is added to {@link BlockHolders} only when a system that uses it, such as
  * Dispatcher with its option to keep off track ahead of trains, asks for it.
@@ -138,44 +141,120 @@ public class TrainHoldsBlockAhead implements BlockHolders.Source, InstanceManage
      * The Blocks a train is about to enter.
      *
      * @param r the train's record
-     * @return the Blocks; empty if it is not placed, its front is not known,
-     *         or it is not moving
+     * @return the Blocks, beyond both ends of the train if it isn't known which
+     *         leads; empty if it is not placed or it is not moving
      */
     @Nonnull
     public static Set<Block> blocksAhead(@Nonnull TrainRecord r) {
-        Set<Block> ahead = new LinkedHashSet<>();
-        if (r.isDisposed() || !r.isPlaced() || !r.isFrontKnown()) {
-            return ahead;
+        if (r.isDisposed() || !r.isPlaced()) {
+            return new LinkedHashSet<>();
         }
         TrainRecord.SpeedCommand last = r.getLastCommand();
         if (last == null || last.getSpeedSetting() <= 0.0f) {
-            return ahead;
+            return new LinkedHashSet<>();
         }
         List<Block> blocks = r.getBlocks();
         if (blocks.isEmpty()) {
-            return ahead;
+            return new LinkedHashSet<>();
         }
-        Block front = blocks.get(0);
-        Block behind = blocks.size() > 1 ? blocks.get(1) : cameFrom(r, front);
-        for (Path p : front.getPaths()) {
-            Block b = p.getBlock();
-            if (b == null || b == behind || blocks.contains(b) || !p.checkPathSet()) {
-                continue;
+        return blocks.size() == 1 ? aheadOfOneBlock(r, blocks.get(0), last)
+                : aheadOfSeveralBlocks(r, blocks, last);
+    }
+
+    private static Set<Block> aheadOfOneBlock(TrainRecord r, Block in, TrainRecord.SpeedCommand last) {
+        Set<Block> beyond = joined(in, List.of(in));
+        TrainRecord.TrailEntry into = null;
+        for (TrainRecord.TrailEntry e : r.getTrail()) {
+            if (e.getBlock() == in) {
+                into = e;
             }
-            ahead.add(b);
+        }
+        if (into == null || into.getFrom() == null) {
+            return beyond; // it hasn't been seen to enter: which way it is going isn't known
+        }
+        Boolean reversed = reversedSince(r, last, into.getTimeNanos());
+        if (reversed == null) {
+            return beyond;
+        }
+        if (!reversed) {
+            beyond.remove(into.getFrom());
+        } else if (beyond.contains(into.getFrom())) {
+            beyond.retainAll(Set.of(into.getFrom()));
+        } // else the way back is no longer set: where it leads now isn't known
+        return beyond;
+    }
+
+    private static Set<Block> aheadOfSeveralBlocks(TrainRecord r, List<Block> blocks, TrainRecord.SpeedCommand last) {
+        TrainRecord.End leading = r.isFrontKnown() ? r.getLeadingEnd() : null;
+        List<TrainRecord.TrailEntry> trail = r.getTrail();
+        Boolean reversed = leading == null || trail.isEmpty() ? null
+                : reversedSince(r, last, trail.get(trail.size() - 1).getTimeNanos());
+        Set<Block> ahead = new LinkedHashSet<>();
+        // the Blocks are front first
+        if (reversed == null || (leading == TrainRecord.End.FRONT) != reversed) {
+            ahead.addAll(joined(blocks.get(0), blocks));
+        }
+        if (reversed == null || (leading == TrainRecord.End.FRONT) == reversed) {
+            ahead.addAll(joined(blocks.get(blocks.size() - 1), blocks));
         }
         return ahead;
     }
 
-    @CheckForNull
-    private static Block cameFrom(TrainRecord r, Block front) {
-        List<TrainRecord.TrailEntry> trail = r.getTrail();
-        for (int i = trail.size() - 1; i >= 0; i--) {
-            if (trail.get(i).getBlock() == front) {
-                return trail.get(i).getFrom();
+    /**
+     * The Blocks joined to a Block by a Path that is set.
+     *
+     * @param from   the Block
+     * @param except Blocks to leave out
+     */
+    private static Set<Block> joined(Block from, List<Block> except) {
+        Set<Block> found = new LinkedHashSet<>();
+        for (Path p : from.getPaths()) {
+            Block b = p.getBlock();
+            if (b != null && !except.contains(b) && p.checkPathSet()) {
+                found.add(b);
             }
         }
-        return null;
+        return found;
+    }
+
+    /**
+     * Has a train turned back since a moment? It is told by the loco its last
+     * command was for.
+     *
+     * @param r     the train
+     * @param last  its last command
+     * @param since the moment, on the {@link System#nanoTime()} scale
+     * @return true if that loco was told to stop and then to go the other way;
+     *         false if it is still going the way it was; null if not known: no
+     *         direction was seen before that moment, something JMRI may not
+     *         hear has driven it since, or it was told to change direction
+     *         while moving, so it may not have turned back yet
+     */
+    @CheckForNull
+    private static Boolean reversedSince(TrainRecord r, TrainRecord.SpeedCommand last, long since) {
+        Boolean then = null;
+        TrainRecord.SpeedCommand before = null;
+        for (TrainRecord.SpeedCommand c : r.getCommands(last.getAddress())) {
+            if (c.isRelease()) {
+                if (c.isHeardAfter()) {
+                    continue; // nothing heard since: still as it was
+                }
+                then = null;
+                before = null;
+                if (c.getTimeNanos() > since) {
+                    return null;
+                }
+                continue;
+            }
+            if (c.getTimeNanos() <= since) {
+                then = c.isForward();
+            } else if (then == null
+                    || (before != null && before.isForward() != c.isForward() && before.getSpeedSetting() > 0.0f)) {
+                return null;
+            }
+            before = c;
+        }
+        return then == null || before == null ? null : before.isForward() != then;
     }
 
     @Override
