@@ -205,7 +205,10 @@
       the run. When the build is done, the workflow adds a comment with the download links. Only
       people with write access or higher to the repository can use the command, because the build
       runs PR code that has not yet been approved. These installers are for testing only. They are
-      not signed or notarized, and they are not uploaded to jmri.org.</p>
+      not signed or notarized. They also go to jmri.org, in packages-github/pr- and the PR's number
+      (for example packages-github/pr-16190), so that people without a GitHub account can download
+      them, and the workflow adds a comment with that link. The folder keeps only the PR's newest
+      build, and is removed 14 days after it (PR_DAYS in .github/workflows/installers-upload.yml).</p>
 
       <p>Everything is built on Linux in one step (ant packages-ci), including the macOS folder.
       Only the macOS signing step runs on a Mac, since GitHub's macOS runners are often hard to
