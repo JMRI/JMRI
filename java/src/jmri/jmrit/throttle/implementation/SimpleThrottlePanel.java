@@ -32,7 +32,6 @@ import jmri.jmrit.roster.swing.RosterEntrySelectorPanel;
 import jmri.jmrit.throttle.ThrottleFrameManager;
 import jmri.jmrit.throttle.actions.ThrottleControllerUIActions;
 import jmri.jmrit.throttle.actions.ThrottleControllerUIMouseWheelListener;
-import jmri.jmrit.throttle.actions.ThrottleFrameActions;
 import jmri.jmrit.throttle.interfaces.AddressListener;
 import jmri.jmrit.throttle.interfaces.ThrottleControllerUI;
 import jmri.jmrit.throttle.interfaces.ThrottleControllersUIContainer;
