@@ -14,6 +14,7 @@ import jmri.configurexml.StoreXmlConfigAction;
 import jmri.jmrit.XmlFile;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.jmrit.throttle.ThrottleFrameManager;
+import jmri.jmrit.throttle.actions.ThrottleControllerUIActions;
 import jmri.jmrit.throttle.interfaces.AddressListener;
 import jmri.jmrit.throttle.interfaces.ThrottleControllerUI;
 import jmri.jmrit.throttle.panels.AddressPanel;
@@ -59,6 +60,8 @@ public class ThrottleUICore implements AddressListener  {
     private final ThrottleManager throttleManager;
     private final ThrottleFrameManager throttleFrameManager = InstanceManager.getDefault(ThrottleFrameManager.class);
     private final ThrottleControllerUI myThrottleController;
+    private final ThrottleControllerUIActions uiActions;
+
     private final boolean withPopupMenu; // should panel show the contextual menu that enable customization
 
     private ControlPanel controlPanel;
@@ -85,13 +88,19 @@ public class ThrottleUICore implements AddressListener  {
         super();
         throttleManager = tm;
         myThrottleController = tc;
-        this.withPopupMenu = withPopupMenu;
+        uiActions = new ThrottleControllerUIActions(myThrottleController);
+        this.withPopupMenu = withPopupMenu;        
         initGUI();
     }
 
     public ThrottleUICore(ThrottleManager tm, ThrottleControllerUI tc) {
         this(tm,tc,true);
     }
+
+
+    public ActionMap getActionMap() {
+        return uiActions.getActionMap();
+    }    
 
     public AddressPanel getAddressPanel() {
         return addressPanel;

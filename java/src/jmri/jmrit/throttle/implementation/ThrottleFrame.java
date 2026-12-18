@@ -10,6 +10,9 @@ import java.awt.event.ComponentEvent;
 import java.awt.event.ComponentListener;
 import java.awt.event.ContainerEvent;
 import java.awt.event.ContainerListener;
+import java.awt.event.MouseWheelListener;
+import java.beans.PropertyChangeEvent;
+import java.beans.PropertyChangeListener;
 import java.beans.PropertyVetoException;
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -19,11 +22,14 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 
+import javax.swing.ComponentInputMap;
+import javax.swing.JComponent;
 import javax.swing.JDesktopPane;
 import javax.swing.JFileChooser;
 import javax.swing.JInternalFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.KeyStroke;
 import javax.swing.event.InternalFrameAdapter;
 import javax.swing.event.InternalFrameEvent;
 
@@ -41,6 +47,7 @@ import jmri.jmrit.roster.RosterEntry;
 import jmri.jmrit.roster.swing.RosterEntrySelectorPanel;
 import jmri.jmrit.throttle.ThrottleFrameManager;
 import jmri.jmrit.throttle.ThrottleWindow;
+import jmri.jmrit.throttle.actions.ThrottleControllerUIMouseWheelListener;
 import jmri.jmrit.throttle.interfaces.AddressListener;
 import jmri.jmrit.throttle.interfaces.ThrottleControllerUI;
 import jmri.jmrit.throttle.interfaces.ThrottleControllersUIContainer;
@@ -70,7 +77,7 @@ import jmri.util.swing.TransparencyUtils;
  * @author Lionel Jeanson Copyright 2026
  *
  */
-public class ThrottleFrame extends JDesktopPane implements ComponentListener, ThrottleControllerUI {
+public class ThrottleFrame extends JDesktopPane implements ComponentListener, ThrottleControllerUI, PropertyChangeListener {
 
     private final ThrottleManager throttleManager;
     private final ThrottleFrameManager throttleFrameManager = InstanceManager.getDefault(ThrottleFrameManager.class);
@@ -117,6 +124,8 @@ public class ThrottleFrame extends JDesktopPane implements ComponentListener, Th
         throuic = new ThrottleUICore(throttleManager, this);
         initGUI();
         throttleFrameManager.getThrottlesListPanel().getTableModel().fireTableStructureChanged();
+        InstanceManager.getDefault(ThrottlesPreferences.class).addPropertyChangeListener(this);
+        applyPreferences();
     }
 
     private void initGUI() {
@@ -189,6 +198,13 @@ public class ThrottleFrame extends JDesktopPane implements ComponentListener, Th
         } catch (PropertyVetoException ex) {
             log.error("Error selecting InternalFrame: {}", ex.getMessage());
         }
+        
+        // install actions
+        for (Object k : throuic.getActionMap().allKeys()) {
+            getActionMap().put(k, throuic.getActionMap().get(k));
+        }
+        // install mouse wheel listener
+        addMouseWheelListener( new ThrottleControllerUIMouseWheelListener(this) );
 
         setXml(InstanceManager.getDefault(ThrottlesPreferences.class).getThrottleFrameDefaultXML());
 
@@ -334,6 +350,10 @@ public class ThrottleFrame extends JDesktopPane implements ComponentListener, Th
     public void dispose() {
         log.debug("Disposing");
         URIDrop.remove(throuic.getBackgroundPanel());
+        for (MouseWheelListener mwl : getMouseWheelListeners()) {
+            removeMouseWheelListener(mwl);
+        }        
+        getActionMap().clear();
         throuic.dispose();        
     }
 
@@ -1111,7 +1131,31 @@ public class ThrottleFrame extends JDesktopPane implements ComponentListener, Th
                 activeFrame = CONSIST_FUNCTIONS_INDEX;
             }
         }
-    }    
+    }
+
+    private void applyPreferences() {
+        ThrottlesPreferences preferences = InstanceManager.getDefault(ThrottlesPreferences.class);
+        // install the key bindings for the throttle frame
+        ComponentInputMap im = new ComponentInputMap(this);
+        for (Object k : getActionMap().allKeys()) {
+            KeyStroke[] kss = preferences.getThrottlesKeyboardControls().getKeyStrokes((String)k);
+            if (kss !=null) {
+                for (KeyStroke keystroke : kss) {
+                    if (keystroke != null) {
+                        im.put(keystroke, k);
+                    }
+                }
+            }
+        }
+        setInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW,im);
+    }
+
+    @Override
+    public void propertyChange(PropertyChangeEvent evt) {
+        if (ThrottlesPreferences.prefPopertyName.compareTo(evt.getPropertyName()) == 0) {
+            applyPreferences();
+        }        
+    }
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ThrottleFrame.class);
 }

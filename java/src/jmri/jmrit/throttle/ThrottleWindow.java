@@ -16,8 +16,7 @@ import jmri.*;
 import jmri.jmrit.catalog.NamedIcon;
 import jmri.jmrit.jython.Jynstrument;
 import jmri.jmrit.jython.JynstrumentFactory;
-import jmri.jmrit.throttle.actions.ThrottleWindowActionsFactory;
-import jmri.jmrit.throttle.actions.ThrottleWindowInputsListener;
+import jmri.jmrit.throttle.actions.ThrottleControllersUIContainerActions;
 import jmri.jmrit.throttle.preferences.ThrottlesPreferences;
 import jmri.jmrit.throttle.buttons.LargePowerManagerButton;
 import jmri.jmrit.throttle.buttons.SmallPowerManagerButton;
@@ -93,7 +92,7 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
     private final PowerManager powerMgr;
     private SmallPowerManagerButton smallPowerMgmtButton;
 
-    private final ThrottleWindowActionsFactory myActionFactory;
+    private final ThrottleControllersUIContainerActions myActions;
 
     private ArrayList<ThrottleFrame> throttleFrames = new ArrayList<>(5);
 
@@ -118,7 +117,7 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
         } else {
             this.throttleManager = InstanceManager.getDefault(jmri.ThrottleManager.class);
         }
-        myActionFactory = new ThrottleWindowActionsFactory(this);
+        myActions = new ThrottleControllersUIContainerActions(this);
         powerMgr = InstanceManager.getNullableDefault(PowerManager.class);
         if (powerMgr == null) {
             log.info("No power manager instance found, panel not active");
@@ -175,13 +174,10 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
         installInputsListenerOnAllComponents(this);
         // to get something to put focus on
         getRootPane().setFocusable(true);
-
-        ActionMap am = myActionFactory.buildActionMap();
-        for (Object k : am.allKeys()) {
-            getRootPane().getActionMap().put(k, am.get(k));
+        // install actions
+        for (Object k : myActions.getActionMap().allKeys()) {
+            getRootPane().getActionMap().put(k, myActions.getActionMap().get(k));
         }
-        
-        addMouseWheelListener( new ThrottleWindowInputsListener(this) );
 
         this.addWindowListener(new WindowAdapter() {
             @Override
@@ -1026,7 +1022,7 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
 
     private void applyPreferences() {
         ThrottlesPreferences preferences = InstanceManager.getDefault(ThrottlesPreferences.class);
-        // inputs
+        // install keyboard shortcuts
         ComponentInputMap im = new ComponentInputMap(getRootPane());
         for (Object k : this.getRootPane().getActionMap().allKeys()) {
             KeyStroke[] kss = preferences.getThrottlesKeyboardControls().getKeyStrokes((String)k);
