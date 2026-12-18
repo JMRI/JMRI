@@ -640,7 +640,8 @@
             <li>Train tracking now follows the speed step a loco was sent, not the speed setting a
                 throttle was asked for, and is told of loco functions turned on and off, from JMRI's
                 own throttles and, on CBUS, from every cab on the bus.</li>
-            <li></li>
+            <li>Fixed an issue where the throttle would not correctly release momentary function when using keyboard shortcuts. See issue <a href="https://github.com/JMRI/JMRI/issues/16225">16225</a></li>
+            <li>Fixed an issue where after a drag'n drop of a throttle frame from one column to another inside the throttle list window, the controlled throttle for that window was not updated correctly.</li>
         </ul>
 
     <h3>Timetable</h3>
