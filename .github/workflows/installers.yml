@@ -197,6 +197,7 @@ jobs:
   macos-sign:
     name: Sign macOS installer
     needs: build
+    # Intel, because GitHub's arm64 Mac runners are often not available (actions/runner-images#15291)
     runs-on: macos-26-intel
     timeout-minutes: 120
     # secrets live in this environment; restrict it to protected branches
