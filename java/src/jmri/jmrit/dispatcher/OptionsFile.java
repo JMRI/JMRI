@@ -206,6 +206,14 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
                         dispatcher.setStopByDistanceAsBefore(
                                 options.getAttribute("stopbydistanceasbefore").getValue().equals("yes"));
                     }
+                    if (options.getAttribute("stopresponsetime") != null) {
+                        String s = options.getAttribute("stopresponsetime").getValue();
+                        try {
+                            dispatcher.setStopResponseTime(Integer.parseInt(s));
+                        } catch (IllegalArgumentException e) {
+                            log.warn("Dispatcher options: stop response time \"{}\" not used: {}", s, e.getMessage());
+                        }
+                    }
                     if (options.getAttribute("minthrottleinterval") != null) {
                         String s = (options.getAttribute("minthrottleinterval")).getValue();
                         dispatcher.setMinThrottleInterval(Integer.parseInt(s));
@@ -372,6 +380,7 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
         options.setAttribute("stopbydistanceasbefore", "" + (dispatcher.getStopByDistanceAsBefore() ? "yes" : "no"));
         options.setAttribute("usedarkblocks", "" + (dispatcher.getUseDarkBlocks() ? "yes" : "no"));
         options.setAttribute("minthrottleinterval", "" + (dispatcher.getMinThrottleInterval()));
+        options.setAttribute("stopresponsetime", "" + dispatcher.getStopResponseTime());
         options.setAttribute("fullramptime", "" + (dispatcher.getFullRampTime()));
         options.setAttribute("holdturnouts", "" + (dispatcher.getHoldTurnouts() ? "yes" : "no"));
         if (dispatcher.getHoldTrainsWhilePowerOff()) {

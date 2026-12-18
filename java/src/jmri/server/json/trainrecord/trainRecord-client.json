@@ -20,6 +20,48 @@
         "token": {
             "type": "string",
             "description": "The session token from sessionLogin, needed for a correction when the permission system is on"
+        },
+        "rosterEntry": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The id of the lead loco's roster entry, or null if it has none",
+            "readOnly": true
+        },
+        "placed": {
+            "type": "boolean",
+            "description": "True if the train is on the layout",
+            "readOnly": true
+        },
+        "blocks": {
+            "type": "array",
+            "description": "System names of the Blocks the train is in, front first when the front is known",
+            "items": {
+                "type": "string"
+            },
+            "readOnly": true
+        },
+        "frontKnown": {
+            "type": "boolean",
+            "description": "True if the first Block is known to hold the train's front",
+            "readOnly": true
+        },
+        "confidence": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "How sure train tracking is of where the train is; null if it is not on the layout",
+            "enum": [
+                "CONFIRMED",
+                "ESTIMATED",
+                "AMBIGUOUS",
+                "STALLED",
+                "LOST",
+                null
+            ],
+            "readOnly": true
         }
     },
     "additionalProperties": false,

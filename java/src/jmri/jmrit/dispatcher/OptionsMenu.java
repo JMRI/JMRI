@@ -134,6 +134,8 @@ public class OptionsMenu extends JMenu {
     JRadioButton scaleMeters = new JRadioButton(Bundle.getMessage("ScaleMeters"));
     JCheckBox openDispatcherWithPanel = new JCheckBox(Bundle.getMessage("OpenDispatcherWithPanelBox"));
     JSpinner minThrottleIntervalSpinner = new JSpinner(new SpinnerNumberModel(100, 20, 1000, 1));
+    JSpinner stopResponseTimeSpinner = new JSpinner(new SpinnerNumberModel(
+            DispatcherFrame.DEFAULT_STOP_RESPONSE_TIME, 0, DispatcherFrame.MAX_STOP_RESPONSE_TIME, 100));
     JSpinner fullRampTimeSpinner = new JSpinner(new SpinnerNumberModel(5000, 1000, 20000, 1));
     JCheckBox holdTurnoutsCheckBox = new JCheckBox(Bundle.getMessage("HoldTurnouts"));
     JCheckBox holdTrainsWhilePowerOffCheckBox = new JCheckBox(Bundle.getMessage("HoldTrainsWhilePowerOff"));
@@ -344,6 +346,15 @@ public class OptionsMenu extends JMenu {
             p15.add(new JLabel(Bundle.getMessage("LabelMilliseconds")));
             optionsPane.add(p15);
 
+            JPanel p15a = new JPanel();
+            p15a.setLayout(new FlowLayout());
+            p15a.add(new JLabel(Bundle.getMessage("stopResponseTime") + ":"));
+            stopResponseTimeSpinner.setToolTipText(Bundle.getMessage("stopResponseTimeHint",
+                    DispatcherFrame.DEFAULT_STOP_RESPONSE_TIME));
+            p15a.add(stopResponseTimeSpinner);
+            p15a.add(new JLabel(Bundle.getMessage("LabelMilliseconds")));
+            optionsPane.add(p15a);
+
             JPanel p17 = new JPanel();
             p17.setLayout(new FlowLayout());
             p17.add(new JLabel(Bundle.getMessage("fullRampTime") + " :"));
@@ -444,6 +455,7 @@ public class OptionsMenu extends JMenu {
         scaleMeters.setSelected(dispatcher.getUseScaleMeters());
         scaleFeet.setSelected(!dispatcher.getUseScaleMeters());
         minThrottleIntervalSpinner.setValue(dispatcher.getMinThrottleInterval());
+        stopResponseTimeSpinner.setValue(dispatcher.getStopResponseTime());
         fullRampTimeSpinner.setValue(dispatcher.getFullRampTime());
         holdTurnoutsCheckBox.setSelected(dispatcher.getHoldTurnouts());
         holdTrainsWhilePowerOffCheckBox.setSelected(dispatcher.getHoldTrainsWhilePowerOff());
@@ -512,6 +524,7 @@ public class OptionsMenu extends JMenu {
         dispatcher.setScale(scale);
         dispatcher.setUseScaleMeters(scaleMeters.isSelected());
         dispatcher.setMinThrottleInterval((int) minThrottleIntervalSpinner.getValue());
+        dispatcher.setStopResponseTime((int) stopResponseTimeSpinner.getValue());
         dispatcher.setFullRampTime((int) fullRampTimeSpinner.getValue());
         dispatcher.setPowerResumeDelay((int) powerResumeDelaySpinner.getValue());
         dispatcher.setHoldTurnouts(holdTurnoutsCheckBox.isSelected());

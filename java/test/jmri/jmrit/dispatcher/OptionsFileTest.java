@@ -56,6 +56,31 @@ public class OptionsFileTest {
     }
 
     @Test
+    public void testStopResponseTimeIsAsBeforeUnlessSaved(@TempDir File tempDir) throws Exception {
+        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        // a copy of an options file written before the option existed
+        File file = new File(tempDir, "dispatcheroptions.xml");
+        Files.copy(new File("java/test/jmri/jmrit/dispatcher/dispatcheroptions.xml").toPath(), file.toPath());
+        OptionsFile.setDefaultFileName(file.getPath());
+        try {
+            DispatcherFrame d = InstanceManager.getDefault(DispatcherFrame.class);
+            Assert.assertEquals("as before when the file does not say", 1500, d.getStopResponseTime());
+
+            OptionsFile options = InstanceManager.getDefault(OptionsFile.class);
+            d.setStopResponseTime(0);
+            options.writeDispatcherOptions(d);
+            d.setStopResponseTime(1500);
+            options.readDispatcherOptions(d);
+            Assert.assertEquals("as saved", 0, d.getStopResponseTime());
+
+            (new org.netbeans.jemmy.operators.JFrameOperator(Bundle.getMessage("TitleDispatcher"))).requestClose();
+            JUnitUtil.dispose(d);
+        } finally {
+            OptionsFile.setDefaultFileName("java/test/jmri/jmrit/dispatcher/dispatcheroptions.xml");
+        }
+    }
+
+    @Test
     public void testSetOptionsFileNameAndRead() {
         // The Dispatcher functionality is tightly coupled to the Dispatcher
         // Frame.  As a result, we have can currently only test reading the
