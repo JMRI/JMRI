@@ -197,7 +197,7 @@ jobs:
   macos-sign:
     name: Sign macOS installer
     needs: build
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 120
     # secrets live in this environment; restrict it to protected branches
     environment: installer-signing
