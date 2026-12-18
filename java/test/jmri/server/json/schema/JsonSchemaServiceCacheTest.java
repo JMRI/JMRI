@@ -13,6 +13,7 @@ import jmri.server.json.JsonException;
 import jmri.server.json.JsonHttpService;
 import jmri.server.json.JsonRequest;
 import jmri.server.json.idtag.JsonIdTag;
+import jmri.server.json.loconet.JsonLoconetSlotUsage;
 import jmri.server.json.memory.JsonMemory;
 import jmri.server.json.operations.JsonOperations;
 import jmri.server.json.sensor.JsonSensor;
@@ -21,6 +22,7 @@ import jmri.util.JUnitUtil;
 
 import org.junit.jupiter.api.*;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -124,6 +126,20 @@ public class JsonSchemaServiceCacheTest {
         badIdTag.putObject(JSON.VALUE).put(JSON.TYPE, JsonIdTag.IDTAG).putObject(JSON.DATA)
                 .put("notAnIdTagProperty", true);
         assertTrue(hasErrorAt(memory, badIdTag, "$.value"), "an idTag message with data that is not valid");
+    }
+
+    /**
+     * What the server sends for LocoNet slot usage is a valid message from a
+     * client.
+     */
+    @Test
+    public void testLoconetSlotUsageIsValidClientMessage() {
+        JsonSchemaServiceCache instance = new JsonSchemaServiceCache();
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 0);
+        ObjectNode data = new ObjectMapper().createObjectNode().put("commandStation", "DCS240")
+                .put("used", 3).put("total", 120).put("free", 117);
+        assertDoesNotThrow(() -> instance.validateData(JsonLoconetSlotUsage.LOCONET_SLOT_USAGE, data, true, request));
+        assertDoesNotThrow(() -> instance.validateData(JsonLoconetSlotUsage.LOCONET_SLOT_USAGE, data, false, request));
     }
 
     /**
