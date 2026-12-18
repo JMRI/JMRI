@@ -13,9 +13,6 @@ import jmri.jmrit.throttle.ThrottleFrameManager;
 import jmri.jmrit.throttle.ThrottleWindow;
 import jmri.jmrit.throttle.interfaces.ThrottleControllersUIContainer;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 /**
  * The actions applicable to a ThrottleControllersUIContainer (ThrottleWindow or SimpleThrottleWindow)
  * 
@@ -107,6 +104,4 @@ public class ThrottleControllersUIContainerActions {
             }            
         });
     }     
-        
-//    private static final Logger log = LoggerFactory.getLogger(ThrottleControllersUIContainerActions.class);    
 }
