@@ -740,8 +740,9 @@ public final class TrainTrackingRecording {
         for (Event e : events) {
             if (speed > 0) {
                 long due = start + (long) (Math.max(0, e.millis - first) * 1_000_000 / speed);
-                long wait = due - System.nanoTime();
-                if (wait > 0) {
+                // a sleep can end a little early on Windows (its timer ticks every millisecond or more), so sleep
+                // again until the change is due, never giving it early
+                for (long wait = due - System.nanoTime(); wait > 0; wait = due - System.nanoTime()) {
                     try {
                         Thread.sleep(wait / 1_000_000, (int) (wait % 1_000_000));
                     } catch (InterruptedException ex) {

@@ -193,7 +193,20 @@ public class LnSimulatedTrainsTest {
             onConsist.setIsForward(true);
             onConsist.setSpeedSetting(0.6f);
         });
-        SimulationTestUtil.waitForFrontIn(t, b[3]);
+        long started = System.nanoTime();
+        try {
+            SimulationTestUtil.waitForFrontIn(t, b[3]);
+        } catch (org.opentest4j.AssertionFailedError e) {
+            // it has failed now and then on Windows CI only: say where things stood, to find out why
+            SimulationTruth.TrainTruth tt = SimulationTestUtil.truth(t);
+            LnSimulatedSpeedSource source = LnSimulationAdapter.speedSource(adapter.getSimulatedCommandStation());
+            org.junit.jupiter.api.Assertions.fail(e.getMessage() + " after " + (System.nanoTime() - started) / 1_000_000 + " ms: front in "
+                    + (tt == null ? "?" : tt.getFrontBlock().getDisplayName() + " at " + tt.getFrontPositionMm() + " mm, "
+                            + tt.getSpeedMmPerSecond() + " mm/s")
+                    + "; command for " + consistAddress + ": " + source.getCommand(address)
+                    + ", for 3: " + source.getCommand(loco)
+                    + "; consist " + ThreadingUtil.runOnGUIwithReturn(() -> cm.getConsist(address).getConsistList()), e);
+        }
         ThreadingUtil.runOnLayout(() -> {
             onConsist.setSpeedSetting(0f);
             onConsist.release(null);
