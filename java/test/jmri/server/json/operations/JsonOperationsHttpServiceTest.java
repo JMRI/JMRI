@@ -1098,6 +1098,46 @@ public class JsonOperationsHttpServiceTest extends JsonHttpServiceTestBase<JsonO
         }
     }
 
+    /**
+     * The properties that the client schemas mark as read only are ignored,
+     * whatever their value, for the types other than cars and engines.
+     */
+    @Test
+    public void testOtherReadOnlyPropertiesAreIgnored() throws JsonException {
+        JUnitUtil.initRosterConfigManager();
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 42);
+        Location location = InstanceManager.getDefault(LocationManager.class).getList().get(0);
+        Track track = location.getTracksList().get(0);
+        Train train = InstanceManager.getDefault(TrainManager.class).getTrainByName("STF");
+        Car car = InstanceManager.getDefault(CarManager.class).getByRoadAndNumber("CP", "C10099");
+        InstanceManager.getDefault(KernelManager.class).newKernel("test1");
+        String[][] objects = {{JsonOperations.CAR_TYPE, car.getTypeName()}, {JsonOperations.KERNEL, "test1"},
+                {JSON.LOCATION, location.getId()}, {JSON.TRACK, track.getId()},
+                {JsonOperations.TRAIN, train.getId()}};
+        for (String[] object : objects) {
+            String type = object[0];
+            String name = object[1];
+            ObjectNode data = mapper.createObjectNode().put(JSON.NAME, name);
+            if (JSON.TRACK.equals(type)) {
+                data.put(JSON.LOCATION, location.getId()); // needed to find the track
+            }
+            JsonNode before = service.doGet(type, name, data, request);
+            JsonNode properties = service.doSchema(type, false, request).path(JSON.DATA).path(JSON.SCHEMA)
+                    .path("properties");
+            int readOnly = 0;
+            Iterable<String> names = properties::fieldNames;
+            for (String property : names) {
+                if (properties.path(property).path("readOnly").asBoolean()) {
+                    readOnly++;
+                    service.doPost(type, name, data.deepCopy().put(property, "ignored by the service"), request);
+                    assertEquals(before, service.doGet(type, name, data, request),
+                            type + " " + property + " is read only");
+                }
+            }
+            assertTrue(readOnly > 0, type + " has read only properties");
+        }
+    }
+
     @Test
     public void testTrainRejectsMalformedCarAndEngine() throws JsonException {
         JUnitUtil.initRosterConfigManager();

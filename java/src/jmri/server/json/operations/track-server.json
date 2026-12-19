@@ -48,6 +48,7 @@
             "enum": [
                 "Interchange",
                 "Siding",
+                "Spur",
                 "Staging",
                 "Yard",
                 ""
