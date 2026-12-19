@@ -7,9 +7,11 @@ import com.fasterxml.jackson.databind.node.NullNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.util.Arrays;
+import java.util.Map;
 
 import jmri.*;
 import jmri.jmrit.operations.locations.*;
+import jmri.jmrit.operations.rollingstock.RollingStock;
 import jmri.jmrit.operations.rollingstock.cars.*;
 import jmri.jmrit.operations.rollingstock.engines.Engine;
 import jmri.jmrit.operations.rollingstock.engines.EngineManager;
@@ -1068,16 +1070,12 @@ public class JsonOperationsHttpServiceTest extends JsonHttpServiceTestBase<JsonO
             String id = rs[1];
             JsonNode before = service.doGet(type, id, NullNode.getInstance(), request).path(JSON.DATA).deepCopy();
 
-            // what the server sends is a valid message from a client, and changes nothing if sent back,
-            // except that a destination can't be null, since the service looks the location up
+            // what the server sends is a valid message from a client, and changes nothing if sent back
             ObjectNode echo = before.deepCopy();
             assertTrue(echo.path(JSON.DESTINATION).isNull(), type + " has no destination");
-            echo.remove(JSON.DESTINATION);
             validateData(type, echo, false);
             service.doPost(type, id, echo, request);
             assertEquals(before, service.doGet(type, id, NullNode.getInstance(), request).path(JSON.DATA), type);
-            assertThrows(JsonException.class, () -> service.doPost(type, id, before, request),
-                    type + " with a null destination");
 
             // a property that is read only is ignored, whatever its value (in an otherwise unchanged message,
             // since the service resets some properties, such as weightTons, that are not in a message)
@@ -1516,6 +1514,30 @@ public class JsonOperationsHttpServiceTest extends JsonHttpServiceTestBase<JsonO
                 new JsonRequest(locale, JSON.V5, JSON.POST, 0)));
         assertEquals( 409, exc.getJsonMessage().path(JSON.DATA).path(JsonException.CODE).asInt());
 
+    }
+
+    @Test
+    public void testClearingDestination() throws JsonException {
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.POST, 0);
+        JsonNode data = mapper.createObjectNode().putNull(JsonOperations.DESTINATION);
+        Location location = InstanceManager.getDefault(LocationManager.class).getLocationById("20");
+        Train train = InstanceManager.getDefault(TrainManager.class).getTrainByName("STF");
+        Car car = InstanceManager.getDefault(CarManager.class).getByRoadAndNumber("CP", "C10099");
+        Engine engine = InstanceManager.getDefault(EngineManager.class).getByRoadAndNumber("PC", "5016");
+        Map<String, RollingStock> rollingStock = Map.of(JsonOperations.CAR, car, JsonOperations.ENGINE, engine);
+        for (Map.Entry<String, RollingStock> entry : rollingStock.entrySet()) {
+            String type = entry.getKey();
+            RollingStock rs = entry.getValue();
+            // as in the window that sets the destination, it does not matter if it is on a train
+            for (Train current : new Train[]{null, train}) {
+                rs.setTrain(current);
+                assertEquals(Track.OKAY, rs.setDestination(location, null, RollingStock.FORCE));
+                JsonNode result = service.doPost(type, rs.getId(), data, request);
+                assertTrue(result.path(JSON.DATA).path(JsonOperations.DESTINATION).isNull(), type);
+                assertNull(rs.getDestination());
+                assertEquals(current, rs.getTrain());
+            }
+        }
     }
 
     @BeforeEach

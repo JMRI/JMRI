@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.networknt.schema.JsonSchema;
 
 import java.io.File;
@@ -42,7 +41,6 @@ import jmri.server.json.JsonTestServiceFactory;
 import jmri.server.json.audioicon.JsonAudioIconServiceFactory;
 import jmri.server.json.logixngicon.JsonLogixNGIconServiceFactory;
 import jmri.server.json.message.JsonMessage;
-import jmri.server.json.operations.JsonOperations;
 import jmri.server.json.panel.JsonPanelServiceFactory;
 import jmri.server.json.throttle.JsonThrottle;
 import jmri.util.JUnitOperationsUtil;
@@ -161,10 +159,6 @@ public class JsonRoundTripTest {
                 problems.put(type + " client", "is valid now, so remove it from NOT_CLIENT_DATA");
             }
             return;
-        }
-        if (data.path(JsonOperations.DESTINATION).isNull()) {
-            // the service does not accept null for the destination of a car or engine
-            data = ((ObjectNode) data.deepCopy()).without(JsonOperations.DESTINATION);
         }
         addProblems(cache.getClientSchema(type, request), data, type + " client", problems);
     }

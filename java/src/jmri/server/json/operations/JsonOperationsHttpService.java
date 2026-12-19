@@ -665,7 +665,9 @@ public class JsonOperationsHttpService extends JsonHttpService {
         }
         //handle change in DESTINATION
         node = data.path(DESTINATION);
-        if (!node.isMissingNode()) {
+        if (node.isNull()) {
+            rs.setDestination(null, null);
+        } else if (!node.isMissingNode()) {
             Location location = locationManager().getLocationById(node.path(NAME).asText());
             if (location != null) {
                 String trackId = node.path(TRACK).path(NAME).asText();
