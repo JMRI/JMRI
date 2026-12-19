@@ -2926,6 +2926,22 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         return false;
     }
 
+    /**
+     * Whether a Block is in a Section allocated to another train.
+     *
+     * @param b  the Block
+     * @param at the train asking; its own Sections don't count
+     * @return true if another train has a Section with the Block allocated
+     */
+    protected boolean blockAllocatedToAnotherTrain(Block b, ActiveTrain at) {
+        for (AllocatedSection as : allocatedSections) {
+            if (as.getActiveTrain() != at && as.getSection().getBlockList().contains(b)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /*
      * This is used to determine if the blocks in a section we want to allocate are already allocated to a section, or if they are now free.
      */

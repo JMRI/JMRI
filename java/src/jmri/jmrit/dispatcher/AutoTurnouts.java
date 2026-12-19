@@ -599,7 +599,11 @@ public class AutoTurnouts {
     }
 
     /*
-     * Check that the turnout is safe to change.
+     * Check that the turnout is safe to change. A crossover lies in two or
+     * more Blocks: it is not changed while any of them is occupied, or is in a
+     * Section allocated to another train. The train's own Sections don't count:
+     * a crossover between two Sections of its route is set for it when the
+     * first is allocated, and again when the second is.
      */
     private boolean checkTurnoutsCanBeSet(LayoutTurnout layoutTurnout, int setting, Section s, Block b, ActiveTrain at) {
         if (layoutTurnout instanceof LayoutDoubleXOver) {
@@ -613,10 +617,10 @@ public class AutoTurnouts {
                         (setting == Turnout.CLOSED ? closedText : thrownText));
                 return(false);
             }
-            if ((_dispatcher.checkForBlockInAllocatedSection(lds.getLayoutBlock().getBlock(), s))
-                    || (_dispatcher.checkForBlockInAllocatedSection(lds.getLayoutBlockB().getBlock(), s))
-                    || (_dispatcher.checkForBlockInAllocatedSection(lds.getLayoutBlockC().getBlock(), s))
-                    || (_dispatcher.checkForBlockInAllocatedSection(lds.getLayoutBlockD().getBlock(), s))) {
+            if ((_dispatcher.blockAllocatedToAnotherTrain(lds.getLayoutBlock().getBlock(), at))
+                    || (_dispatcher.blockAllocatedToAnotherTrain(lds.getLayoutBlockB().getBlock(), at))
+                    || (_dispatcher.blockAllocatedToAnotherTrain(lds.getLayoutBlockC().getBlock(), at))
+                    || (_dispatcher.blockAllocatedToAnotherTrain(lds.getLayoutBlockD().getBlock(), at))) {
                 log.debug("{}: turnout {} cannot be set to {} DoubleXOver already allocated to another train.",
                         at.getTrainName(), layoutTurnout.getTurnout().getDisplayName(),
                         (setting == Turnout.CLOSED ? closedText : thrownText));
@@ -631,8 +635,8 @@ public class AutoTurnouts {
                         (setting == Turnout.CLOSED ? closedText : thrownText));
                 return(false);
             }
-            if ((_dispatcher.checkForBlockInAllocatedSection(lds.getLayoutBlock().getBlock(), s))
-                    || (_dispatcher.checkForBlockInAllocatedSection(lds.getLayoutBlockC().getBlock(), s))) {
+            if ((_dispatcher.blockAllocatedToAnotherTrain(lds.getLayoutBlock().getBlock(), at))
+                    || (_dispatcher.blockAllocatedToAnotherTrain(lds.getLayoutBlockC().getBlock(), at))) {
                 log.debug("{}: turnout {} cannot be set to {} RHXOver already allocated to another train.",
                         at.getTrainName(), layoutTurnout.getTurnout().getDisplayName(),
                         (setting == Turnout.CLOSED ? closedText : thrownText));
@@ -647,8 +651,8 @@ public class AutoTurnouts {
                         (setting == Turnout.CLOSED ? closedText : thrownText));
                 return(false);
             }
-            if ((_dispatcher.checkForBlockInAllocatedSection(lds.getLayoutBlockB().getBlock(), s))
-                    || (_dispatcher.checkForBlockInAllocatedSection(lds.getLayoutBlockD().getBlock(), s))) {
+            if ((_dispatcher.blockAllocatedToAnotherTrain(lds.getLayoutBlockB().getBlock(), at))
+                    || (_dispatcher.blockAllocatedToAnotherTrain(lds.getLayoutBlockD().getBlock(), at))) {
                 log.debug("{}: turnout {} cannot be set to {} RHXOver already allocated to another train.",
                         at.getTrainName(), layoutTurnout.getTurnout().getDisplayName(),
                         (setting == Turnout.CLOSED ? closedText : thrownText));
