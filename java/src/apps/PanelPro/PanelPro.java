@@ -5,13 +5,10 @@ import apps.Apps;
 import java.awt.Component;
 import java.awt.event.ActionEvent;
 
-import javax.swing.AbstractAction;
-import javax.swing.Action;
-import javax.swing.BoxLayout;
-import javax.swing.JButton;
-import javax.swing.JPanel;
+import javax.swing.*;
 
 import jmri.util.JmriJFrame;
+import jmri.util.ThreadingUtil;
 
 /**
  * The JMRI program for creating control panels.
@@ -38,6 +35,14 @@ public class PanelPro extends Apps {
 
     PanelPro() {
         super();
+        ThreadingUtil.runOnGUI(() -> {
+            JOptionPane.showMessageDialog(
+                    null,
+                    "This is Daniels developer release.\n"
+                            + "The third testing branch.",
+                    "Info message",
+                    JOptionPane.INFORMATION_MESSAGE);
+        });
     }
 
     @Override
