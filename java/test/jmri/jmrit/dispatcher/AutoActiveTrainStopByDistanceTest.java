@@ -451,6 +451,35 @@ public class AutoActiveTrainStopByDistanceTest {
     }
 
     /**
+     * With Reckon Position in Block, the head is where train tracking puts
+     * it: counted from when the Block's sensor first reported, which a
+     * debounced sensor does well before Dispatcher hears of it. Block 5's
+     * sensor takes 2 s to report, so by the loco's speed profile the head is
+     * past the stop point 100 mm in when Dispatcher is told, and the train
+     * stops at once. Reckoned from when Dispatcher is told, the head would
+     * be at the start of the Block, and the train would slow over the 100 mm.
+     */
+    @Test
+    public void testReckoningIsTrainTrackings() {
+        startTrain(0.0f, "", 100.0f);
+        aat.setReckonInBlock(true);
+        headInto(2);
+        set(1, Sensor.INACTIVE);
+        headInto(3);
+        set(2, Sensor.INACTIVE);
+        headInto(4);
+        set(3, Sensor.INACTIVE);
+        Assertions.assertTrue(speed() > 0.4f, "running at speed, setting " + speed());
+        blockSensor[5].setUseDefaultTimerSettings(false);
+        blockSensor[5].setSensorDebounceGoingActiveTimer(2000);
+        headInto(5);
+        // slowing over the 100 mm takes 2 s, so 300 ms tells the two apart
+        JUnitUtil.waitFor(300);
+        assertEquals(0.0f, speed(), TOLERANCE, "stops at once: train tracking has the head past the stop point");
+        finish();
+    }
+
+    /**
      * Where the tail is detected, the tail leaving a Block is a fix: the head is
      * then the train's length beyond the end of that Block. With the stop
      * point just beyond where that puts the head, the train stops when the

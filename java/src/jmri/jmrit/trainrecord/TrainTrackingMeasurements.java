@@ -599,7 +599,26 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
      */
     @Nonnull
     public DetectorDelays getDetectorDelays() {
-        return new DetectorDelays(getMeasurements(), anchors);
+        bindPending();
+        DetectorDelays delays = detectorDelays;
+        if (delays == null) {
+            delays = new DetectorDelays(getMeasurements(), anchors);
+            detectorDelays = delays;
+        }
+        return delays;
+    }
+
+    // worked out when first asked for, and again after anything measured or given changes
+    private DetectorDelays detectorDelays = null;
+
+    /**
+     * Tell the listeners of a change. Whatever changes here was measured or
+     * given, so the detector delays worked out from it are dropped first.
+     */
+    @Override
+    public void firePropertyChange(String propertyName, Object oldValue, Object newValue) {
+        detectorDelays = null;
+        super.firePropertyChange(propertyName, oldValue, newValue);
     }
 
     /** {@inheritDoc} */
@@ -618,6 +637,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         guessed.clear();
         anchors.clear();
         pending.clear();
+        detectorDelays = null;
     }
 
     // Kept between sessions: see TrainTrackingMeasurementsStore

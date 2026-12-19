@@ -211,6 +211,16 @@
       than 70% or more than 140% of its profile is left at its profile's speeds, as something
       else is wrong, such as another loco's profile or the wrong scale.</p>
 
+      <p><span class="since">since 5.19.3</span>Where train tracking has measured how late a
+      Block's detector reports a train arriving (the Blocks tab), it takes the train to have
+      entered the Block that much before its sensor reported. Unless a detector's own delay has
+      been entered, the figure is the least the delay can be, so the train is never put further
+      on than it is.</p>
+
+      <p><span class="since">since 5.19.3</span>Dispatcher can stop a train from where train
+      tracking has it: see <a href="../dispatcher/NewTrain.shtml#reckoninblock">Reckon Position in
+      Block</a> for an automatic train. Train tracking still commands nothing itself.</p>
+
       <p>Only detectors are measured from. A Block whose occupancy sensor is an internal
       sensor, set by a script, Logix or LogixNG rather than by hardware on the layout, is
       followed but not measured. With simulated trains, where there is no layout hardware, the

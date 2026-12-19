@@ -42,6 +42,8 @@ import org.jdom2.JDOMException;
  * once: it ramps at the rate its momentum CVs set. Two runs are worked out,
  * one with the decoder's momentum and one with none, and the estimate is the
  * range between them; while the commanded speed is steady the two agree.
+ * The run with the decoder's momentum is the likeliest, and is given as the
+ * estimate's one best figure (see {@link TrainPositionEstimate#getBestMm()}).
  * The detected part is taken to have gone no further than the length of the
  * way on through the Block, since it hasn't been seen to enter the next
  * Block: the way from the Block it came from towards the neighbour its paths
@@ -76,10 +78,15 @@ import org.jdom2.JDOMException;
  * for a train whose crossings disagree, the profile's speeds are used as they
  * are.
  * <p>
- * What is not yet taken into account: the time a detector takes to report,
- * which makes the true position differ from the estimate by a fixed amount at
- * a given speed, and how far the measured speed can itself be trusted: the
- * range given is only the range decoder momentum leaves.
+ * A detector takes time to report, so the train was already in the Block when
+ * its sensor first reported. Where train tracking has measured how late a
+ * Block's detector reports (see {@link DetectorDelays}), the estimate for a
+ * record starts that much earlier. Without a detector's own delay given, the
+ * figure is the least the delay can be, so the estimate is still no further
+ * on than the train.
+ * <p>
+ * What is not yet taken into account: how far the measured speed can itself
+ * be trusted: the range given is only the range decoder momentum leaves.
  *
  * @author Keith Bruce Copyright (C) 2026
  * @since 5.19.1
@@ -282,23 +289,67 @@ public final class TrainPositionEstimator {
      * @since 5.19.3
      */
     public static double speedRatio(@CheckForNull TrainTrackingMeasurements.Arrivals arrivals) {
-        if (arrivals == null || arrivals.getCount() < MEASURED_CROSSINGS
-                || !(arrivals.getSpread() <= MEASURED_SPREAD)) {
-            return 1;
-        }
-        double ratio = 1 / (1 + arrivals.getLate());
-        return ratio >= MEASURED_RATIO_MIN && ratio <= MEASURED_RATIO_MAX ? ratio : 1;
+        return isSpeedMeasured(arrivals) ? 1 / (1 + arrivals.getLate()) : 1;
     }
 
     /**
-     * The speeds a record's train is taken to run at: its lead loco's speed
-     * profile, at the speed the train has been measured to run against it.
-     * Asking starts train tracking's measurements, if nothing has yet.
+     * Whether a train's crossings say how fast it runs against its lead
+     * loco's speed profile.
+     *
+     * @param arrivals the train's crossings compared with its profile, or
+     *                 null if none have been
+     * @return true if {@link #speedRatio} gives the speed measured, which may
+     *         be 1; false if it gives 1 for want of a measurement
+     * @since 5.19.3
+     */
+    public static boolean isSpeedMeasured(@CheckForNull TrainTrackingMeasurements.Arrivals arrivals) {
+        if (arrivals == null || arrivals.getCount() < MEASURED_CROSSINGS
+                || !(arrivals.getSpread() <= MEASURED_SPREAD)) {
+            return false;
+        }
+        double ratio = 1 / (1 + arrivals.getLate());
+        return ratio >= MEASURED_RATIO_MIN && ratio <= MEASURED_RATIO_MAX;
+    }
+
+    /**
+     * How fast a record's train is taken to run against its lead loco's speed
+     * profile. Asking starts train tracking's measurements, if nothing has
+     * yet.
      */
     @InvokeOnLayoutThread
-    private static SpeedTable measuredSpeeds(TrainRecord record, RosterSpeedProfile profile) {
-        double ratio = speedRatio(
-                InstanceManager.getDefault(TrainTrackingMeasurements.class).getArrivals(record));
+    private static double measuredRatio(TrainRecord record) {
+        return speedRatio(InstanceManager.getDefault(TrainTrackingMeasurements.class).getArrivals(record));
+    }
+
+    @InvokeOnLayoutThread
+    private static boolean isSpeedMeasured(TrainRecord record) {
+        return isSpeedMeasured(InstanceManager.getDefault(TrainTrackingMeasurements.class).getArrivals(record));
+    }
+
+    /**
+     * When a train's first detected wheel entered a Block, from its trail
+     * entry: when the Block's sensor first reported, less the time its
+     * detector has been measured to take to report (see
+     * {@link DetectorDelays}), where the detectors it was measured against
+     * agree. That figure is the least the delay can be unless a detector's
+     * own delay has been given, so the moment is never put too early.
+     */
+    @InvokeOnLayoutThread
+    private static long enteredNanos(TrailEntry fix) {
+        DetectorDelays delays = InstanceManager.getDefault(TrainTrackingMeasurements.class).getDetectorDelays();
+        Double delay = delays.getDelay(fix.getBlock());
+        DetectorDelays.Group group = delays.getGroup(fix.getBlock());
+        if (delay == null || group == null || !group.isConsistent()) {
+            return fix.getTimeNanos();
+        }
+        return fix.getTimeNanos() - (long) (delay * 1.0e9);
+    }
+
+    /**
+     * The speeds a train is taken to run at: its lead loco's speed profile,
+     * at the speed the train has been measured to run against it.
+     */
+    private static SpeedTable measuredSpeeds(RosterSpeedProfile profile, double ratio) {
         if (Double.compare(ratio, 1) == 0) {
             return profile::getSpeed;
         }
@@ -344,13 +395,14 @@ public final class TrainPositionEstimator {
         if (overhang == null) {
             return null;
         }
-        TrainPositionEstimate detected = estimate(fix.getBlock(), fix.getFrom(), end, fix.getTimeNanos(),
-                record.getCommands(lead), measuredSpeeds(record, profile), momentum, nowNanos);
+        TrainPositionEstimate detected = estimate(fix.getBlock(), fix.getFrom(), end, enteredNanos(fix),
+                record.getCommands(lead), measuredSpeeds(profile, measuredRatio(record)), momentum, nowNanos);
         if (detected == null) {
             return null;
         }
         return new TrainPositionEstimate(detected.getBlock(), end, detected.getMinMm() + overhang.getMinMm(),
                 detected.getUnlimitedMinMm() + overhang.getMinMm(), detected.getMaxMm() + overhang.getMaxMm(),
+                detected.getBestMm() + (overhang.getMinMm() + overhang.getMaxMm()) / 2,
                 detected.isLimitedByBlock(), detected.getMinSpeed(), detected.getMaxSpeed(), detected.getTimeNanos());
     }
 
@@ -369,6 +421,63 @@ public final class TrainPositionEstimator {
     @InvokeOnLayoutThread
     static TrainPositionEstimate estimateDetected(@Nonnull TrainRecord record, @Nonnull Momentum momentum,
             long nowNanos) {
+        DetectedInputs inputs = detectedInputs(record, momentum);
+        return inputs == null ? null : inputs.estimate(nowNanos);
+    }
+
+    /**
+     * What an estimate of where a record's first detected wheel is, at its
+     * leading end, is made from, as the record stands. It doesn't change, so
+     * an estimate can be made from it on any thread, for any later moment,
+     * until the record's trail, commands or locos change.
+     */
+    @Immutable
+    static final class DetectedInputs {
+
+        final Block block;
+        final Block from;
+        final TrainRecord.End end;
+        final long reportedNanos;
+        final long fixNanos;
+        final double speedRatio;
+        final boolean speedMeasured;
+        private final List<SpeedCommand> commands;
+        private final SpeedTable speeds;
+        private final Momentum momentum;
+
+        DetectedInputs(Block block, Block from, TrainRecord.End end, long reportedNanos, long fixNanos,
+                List<SpeedCommand> commands, SpeedTable speeds, double speedRatio, boolean speedMeasured,
+                Momentum momentum) {
+            this.block = block;
+            this.from = from;
+            this.end = end;
+            this.reportedNanos = reportedNanos;
+            this.fixNanos = fixNanos;
+            this.commands = List.copyOf(commands);
+            this.speeds = speeds;
+            this.speedRatio = speedRatio;
+            this.speedMeasured = speedMeasured;
+            this.momentum = momentum;
+        }
+
+        @CheckForNull
+        TrainPositionEstimate estimate(long nowNanos) {
+            return TrainPositionEstimator.estimate(block, from, end, fixNanos, commands, speeds, momentum, nowNanos);
+        }
+    }
+
+    /**
+     * Gather what an estimate for a record's first detected wheel is made
+     * from.
+     *
+     * @param record   the record
+     * @param momentum its lead loco's decoder momentum
+     * @return the inputs, or null if there is no estimate (see the class
+     *         description)
+     */
+    @CheckForNull
+    @InvokeOnLayoutThread
+    static DetectedInputs detectedInputs(@Nonnull TrainRecord record, @Nonnull Momentum momentum) {
         if (!record.isPlaced() || record.getLeadingEnd() == null) {
             return null;
         }
@@ -386,8 +495,9 @@ public final class TrainPositionEstimator {
         if (profile == null || lead == null) {
             return null;
         }
-        return estimate(fix.getBlock(), fix.getFrom(), fix.getEnd(), fix.getTimeNanos(),
-                record.getCommands(lead), measuredSpeeds(record, profile), momentum, nowNanos);
+        double ratio = measuredRatio(record);
+        return new DetectedInputs(fix.getBlock(), fix.getFrom(), fix.getEnd(), fix.getTimeNanos(), enteredNanos(fix),
+                record.getCommands(lead), measuredSpeeds(profile, ratio), ratio, isSpeedMeasured(record), momentum);
     }
 
     /**
@@ -456,8 +566,10 @@ public final class TrainPositionEstimator {
         }
         double speedNow = ramp.speed(ramp.setting);
         double speedTarget = ramp.speed(ramp.target);
-        return new TrainPositionEstimate(block, end, min, unlimitedMin, max, limited, Math.min(speedNow, speedTarget),
-                Math.max(speedNow, speedTarget), now);
+        // decoders have the momentum their CVs say: that run is the likeliest
+        double best = Math.max(min, Math.min(withMomentum, max));
+        return new TrainPositionEstimate(block, end, min, unlimitedMin, max, best, limited,
+                Math.min(speedNow, speedTarget), Math.max(speedNow, speedTarget), now);
     }
 
     /**

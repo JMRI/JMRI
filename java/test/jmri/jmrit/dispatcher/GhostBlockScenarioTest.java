@@ -135,6 +135,36 @@ public class GhostBlockScenarioTest {
     }
 
     /**
+     * Dispatcher sets a ghost Block's sensor as the train's front enters the
+     * Block before it, and takes the front to be at the start of the ghost
+     * Block from then: a stop measured into the ghost Block is made a whole
+     * Block early, in Line4. With Reckon Position in Block, the front is
+     * where train tracking has it, still in Line4, and the train goes on to
+     * stop in the ghost Block.
+     */
+    @Test
+    public void testStopsInAGhostBlockWhenReckoning() throws IOException, NamedBean.BadNameException {
+        s.block("West").setIsGhost(true);
+        Section line12 = s.section("Line1-2", null, "Line1", "Line2");
+        Section line34 = s.section("Line3-4", null, "Line3", "Line4");
+        Section west = s.section("West", "Line4", "West");
+        Transit t = s.transit("Round to West", line12, line34, west);
+        VirtualTrain train = s.place("Goods", SimulationTestLayouts.Loco.DIESEL, 300, "Line1", "East", 400);
+        TrainInfo info = s.trainInfo(t, SimulationTestLayouts.Loco.DIESEL, 300, "Line1", "West");
+        info.setUseSpeedProfile(true);
+        info.setStopBySpeedProfile(true);
+        info.setMaxSpeed(0.6f);
+        info.setStopByDistanceMm(150.0f); // West is 250 mm
+        info.setReckonInBlock(true);
+        ActiveTrain at = s.run(info);
+
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("West"), "train into West");
+        s.waitForStop(at, train);
+        assertEquals(s.block("West"), SimulationTestUtil.truth(train).getFrontBlock(),
+                "stopped in the ghost Block: " + where());
+    }
+
+    /**
      * The help says never to have two ghost Blocks in a row. If there are,
      * Dispatcher logs an error when the train is in the first and the second
      * is next, and stops the train, before the second. Before, it only logged
