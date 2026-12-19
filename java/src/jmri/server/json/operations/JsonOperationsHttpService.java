@@ -19,6 +19,7 @@ import static jmri.server.json.reporter.JsonReporter.REPORTER;
 
 import java.util.*;
 
+import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
 import javax.servlet.http.HttpServletResponse;
 
@@ -36,6 +37,7 @@ import jmri.jmrit.operations.rollingstock.RollingStock;
 import jmri.jmrit.operations.rollingstock.cars.*;
 import jmri.jmrit.operations.rollingstock.engines.Engine;
 import jmri.jmrit.operations.rollingstock.engines.EngineManager;
+import jmri.jmrit.operations.routes.RouteLocation;
 import jmri.jmrit.operations.trains.Train;
 import jmri.jmrit.operations.trains.TrainManager;
 import jmri.server.json.*;
@@ -433,11 +435,42 @@ public class JsonOperationsHttpService extends JsonHttpService {
         if (!location.isMissingNode()) {
             if (location.isNull()) {
                 train.terminate();
-            } else if (!train.move(location.asText())) {
+            } else if (!isCurrentLocation(train, data) && !train.move(location.asText())) {
                 throw new JsonException(428, Bundle.getMessage(locale, "ErrorTrainMovement", name, location.asText()),
                         id);
             }
         }
+    }
+
+    /**
+     * Check if the location in the data is where the train is now, as when a
+     * client sends back what the server sent. The name is not enough, since a
+     * route can visit a location more than once.
+     */
+    private boolean isCurrentLocation(@Nonnull Train train, @Nonnull JsonNode data) {
+        RouteLocation current = train.getCurrentRouteLocation();
+        return data.path(LOCATION).asText().equals(train.getCurrentLocationName()) &&
+                data.path(LOCATION_ID).asText().equals(current != null ? current.getId() : "");
+    }
+
+    /**
+     * Get the reporter with the system name in the node.
+     *
+     * @return the reporter or null if the node is null or empty text
+     * @throws JsonException if there is no reporter with that name
+     */
+    @CheckForNull
+    private Reporter getReporter(@Nonnull JsonNode node, @Nonnull Locale locale, int id) throws JsonException {
+        String name = node.asText();
+        if (node.isNull() || name.isEmpty()) {
+            return null;
+        }
+        Reporter reporter = InstanceManager.getDefault(ReporterManager.class).getBySystemName(name);
+        if (reporter == null) {
+            throw new JsonException(HttpServletResponse.SC_NOT_FOUND,
+                    Bundle.getMessage(locale, JsonException.ERROR_NOT_FOUND, REPORTER, name), id);
+        }
+        return reporter;
     }
 
     public ObjectNode postLocation(String name, JsonNode data, Locale locale, int id) throws JsonException {
@@ -447,14 +480,7 @@ public class JsonOperationsHttpService extends JsonHttpService {
     public ObjectNode postLocation(Location location, JsonNode data, Locale locale, int id) throws JsonException {
         // set things that throw exceptions first
         if (!data.path(REPORTER).isMissingNode()) {
-            String name = data.path(REPORTER).asText();
-            Reporter reporter = InstanceManager.getDefault(ReporterManager.class).getBySystemName(name);
-            if (reporter != null) {
-                location.setReporter(reporter);
-            } else {
-                throw new JsonException(HttpServletResponse.SC_NOT_FOUND,
-                        Bundle.getMessage(locale, JsonException.ERROR_NOT_FOUND, REPORTER, name), id);
-            }
+            location.setReporter(getReporter(data.path(REPORTER), locale, id));
         }
         location.setName(data.path(USERNAME).asText(location.getName()));
         location.setComment(data.path(COMMENT).asText(location.getCommentWithColor()));
@@ -468,14 +494,7 @@ public class JsonOperationsHttpService extends JsonHttpService {
     public ObjectNode postTrack(Track track, JsonNode data, Locale locale, int id) throws JsonException {
         // set things that throw exceptions first
         if (!data.path(REPORTER).isMissingNode()) {
-            String name = data.path(REPORTER).asText();
-            Reporter reporter = InstanceManager.getDefault(ReporterManager.class).getBySystemName(name);
-            if (reporter != null) {
-                track.setReporter(reporter);
-            } else {
-                throw new JsonException(HttpServletResponse.SC_NOT_FOUND,
-                        Bundle.getMessage(locale, JsonException.ERROR_NOT_FOUND, REPORTER, name), id);
-            }
+            track.setReporter(getReporter(data.path(REPORTER), locale, id));
         }
         track.setName(data.path(USERNAME).asText(track.getName()));
         track.setLength(data.path(LENGTH).asInt(track.getLength()));

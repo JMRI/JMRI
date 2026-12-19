@@ -1138,6 +1138,38 @@ public class JsonOperationsHttpServiceTest extends JsonHttpServiceTestBase<JsonO
         }
     }
 
+    /**
+     * What the server sends for a location or track can be sent back to it,
+     * with or without a reporter. An empty or null reporter clears it.
+     */
+    @Test
+    public void testPostUnchangedLocationAndTrack() throws JsonException {
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.POST, 42);
+        Location location = InstanceManager.getDefault(LocationManager.class).getList().get(0);
+        Track track = location.getTracksList().get(0);
+        Reporter reporter = InstanceManager.getDefault(ReporterManager.class).provideReporter("IR1");
+        String[][] objects = {{JSON.LOCATION, location.getId()}, {JSON.TRACK, track.getId()}};
+        for (Reporter current : new Reporter[]{null, reporter}) {
+            for (String[] object : objects) {
+                location.setReporter(current);
+                track.setReporter(current);
+                String type = object[0];
+                ObjectNode find = mapper.createObjectNode().put(JSON.LOCATION, location.getId());
+                ObjectNode before = service.doGet(type, object[1], find, request).path(JSON.DATA).deepCopy();
+                validateData(type, before, false);
+                assertEquals(before, service.doPost(type, object[1], before, request).path(JSON.DATA), type);
+
+                ObjectNode empty = before.deepCopy().put(JsonReporter.REPORTER, "");
+                assertEquals(empty, service.doPost(type, object[1], empty, request).path(JSON.DATA), type);
+                location.setReporter(current);
+                track.setReporter(current);
+                ObjectNode none = before.deepCopy().putNull(JsonReporter.REPORTER);
+                validateData(type, none, false);
+                assertEquals(empty, service.doPost(type, object[1], none, request).path(JSON.DATA), type);
+            }
+        }
+    }
+
     @Test
     public void testTrainRejectsMalformedCarAndEngine() throws JsonException {
         JUnitUtil.initRosterConfigManager();
