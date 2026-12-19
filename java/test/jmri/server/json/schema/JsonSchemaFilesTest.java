@@ -21,15 +21,15 @@ import java.util.TreeMap;
 import java.util.stream.Stream;
 
 import jmri.server.json.JsonSchemaBundler;
+import jmri.util.JUnitUtil;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
  * Check every JSON schema file in JMRI, whether or not a message type uses it,
  * so that a file that was copied from another and not finished is found.
- *
- * @author Chad Francis Copyright 2026
  */
 public class JsonSchemaFilesTest {
 
@@ -43,6 +43,7 @@ public class JsonSchemaFilesTest {
 
     @BeforeEach
     public void setUp() throws IOException, URISyntaxException {
+        JUnitUtil.setUp();
         Path root = Path.of(JsonSchemaServiceCache.class.getResource("/jmri/server/json/schema-map.json").toURI())
                 .getParent();
         // only possible when running from a directory of classes, not a jar
@@ -58,6 +59,11 @@ public class JsonSchemaFilesTest {
             }
         }
         assertFalse(files.isEmpty(), "Found JSON schemas");
+    }
+
+    @AfterEach
+    public void tearDown() {
+        JUnitUtil.tearDown();
     }
 
     /**
@@ -82,6 +88,18 @@ public class JsonSchemaFilesTest {
                 assertTrue(schema.hasNonNull("description"), name + " has a description");
             }
         });
+    }
+
+    /**
+     * Every definition in {@code $defs} has a type. Without one, a schema that
+     * refers to the definition accepts a string or a number where it expects an
+     * object.
+     */
+    @Test
+    public void testDefinitionsHaveTypes() {
+        files.forEach((name, schema) -> schema.path("$defs").fields().forEachRemaining(definition ->
+            assertTrue(definition.getValue().hasNonNull("type"),
+                    name + " definition " + definition.getKey() + " has a type")));
     }
 
     /**
