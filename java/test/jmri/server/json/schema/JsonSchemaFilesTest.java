@@ -84,7 +84,8 @@ public class JsonSchemaFilesTest {
                 // the schemas for the messages themselves are named json-server and json-client
                 String expected = stem.startsWith("json-") ? "jmri-json-" + stem.substring("json-".length())
                         : "jmri-json-" + stem;
-                assertEquals(expected + "-message", schema.path("title").asText(), name + " title must match the name of the file");
+                assertEquals(expected + "-message", schema.path("title").asText(),
+                        name + " title must match the name of the file");
                 assertTrue(schema.hasNonNull("description"), name + " needs a description");
             }
         });

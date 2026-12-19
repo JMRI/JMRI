@@ -110,78 +110,6 @@ public class JsonRoundTripTest {
     private LocoNetInterfaceScaffold loconet;
     private SlotManager slotManager;
 
-    /**
-     * What the server sends for every type matches the server schema, and is a
-     * valid message from a client unless {@link #NOT_CLIENT_DATA} says why not.
-     * A new type needs an object in {@link #setUp}, or a reason in
-     * {@link #NOT_TESTED}.
-     */
-    @Test
-    public void testEveryTypeMatchesItsSchemas() {
-        JsonSchemaServiceCache cache = InstanceManager.getDefault(JsonSchemaServiceCache.class);
-        Set<String> types = new TreeSet<>(cache.getTypes(JSON.V5));
-        NOT_TESTED.keySet().forEach(type -> assertTrue(types.contains(type), type + " is a type"));
-        types.removeAll(NOT_TESTED.keySet());
-        // collect the problems, to report every type that does not match
-        Map<String, String> problems = new TreeMap<>();
-        for (String type : types) {
-            for (JsonHttpService service : cache.getServices(type, JSON.V5)) {
-                try {
-                    JsonNode result = get(service, type);
-                    if (result.isEmpty()) {
-                        problems.put(type + " (no data)", "GET returned nothing");
-                    }
-                    for (JsonNode message : result.isArray() ? result : List.of(result)) {
-                        check(cache, message, problems);
-                    }
-                } catch (JsonException ex) {
-                    problems.put(type + " (no data)", "GET failed: " + ex.getMessage());
-                }
-            }
-        }
-        if (!problems.isEmpty()) {
-            StringBuilder message = new StringBuilder("JSON types that do not match their schemas:");
-            problems.forEach((key, problem) -> message.append("\n- ").append(key).append(": ").append(problem));
-            fail(message.append(HOW_TO_FIX).toString());
-        }
-    }
-
-    private JsonNode get(JsonHttpService service, String type) throws JsonException {
-        switch (type) {
-            case JSON.TRACK:
-                // a track has no list, and is found by its location
-                Location location = InstanceManager.getDefault(LocationManager.class).getList().get(0);
-                Track track = location.getTracksList().get(0);
-                return service.doGet(type, track.getId(),
-                        mapper.createObjectNode().put(JSON.LOCATION, location.getId()), request);
-            case JsonAudioIconServiceFactory.AUDIO_ICON:
-                return service.doGet(type, "1", mapper.createObjectNode(), request);
-            default:
-                return service.doGetList(type, mapper.createObjectNode(), request);
-        }
-    }
-
-    private void check(JsonSchemaServiceCache cache, JsonNode message, Map<String, String> problems)
-            throws JsonException {
-        // the type of the message, since a list of rollingStock has cars and engines
-        String type = message.path(JSON.TYPE).asText();
-        addProblems(cache.getServerSchema(JSON.JSON, request), message, type + " (message)", problems);
-        JsonNode data = message.path(JSON.DATA);
-        addProblems(cache.getServerSchema(type, request), data, type + " (server schema)", problems);
-        if (NOT_CLIENT_DATA.containsKey(type)) {
-            if (cache.getClientSchema(type, request).validate(data).isEmpty()) {
-                problems.put(type + " (client schema)", "is valid now, so remove the type from NOT_CLIENT_DATA");
-            }
-            return;
-        }
-        addProblems(cache.getClientSchema(type, request), data, type + " (client schema)", problems);
-    }
-
-    private static void addProblems(JsonSchema schema, JsonNode node, String key,
-            Map<String, String> problems) {
-        schema.validate(node).forEach(error -> problems.putIfAbsent(key, error.getMessage()));
-    }
-
     @BeforeEach
     public void setUp(@TempDir File folder) throws Exception {
         JUnitUtil.setUp();
@@ -253,6 +181,78 @@ public class JsonRoundTripTest {
         }
         JUnitUtil.deregisterBlockManagerShutdownTask();
         JUnitUtil.tearDown();
+    }
+
+    /**
+     * What the server sends for every type matches the server schema, and is a
+     * valid message from a client unless {@link #NOT_CLIENT_DATA} says why not.
+     * A new type needs an object in {@link #setUp}, or a reason in
+     * {@link #NOT_TESTED}.
+     */
+    @Test
+    public void testEveryTypeMatchesItsSchemas() {
+        JsonSchemaServiceCache cache = InstanceManager.getDefault(JsonSchemaServiceCache.class);
+        Set<String> types = new TreeSet<>(cache.getTypes(JSON.V5));
+        NOT_TESTED.keySet().forEach(type -> assertTrue(types.contains(type), type + " is a type"));
+        types.removeAll(NOT_TESTED.keySet());
+        // collect the problems, to report every type that does not match
+        Map<String, String> problems = new TreeMap<>();
+        for (String type : types) {
+            for (JsonHttpService service : cache.getServices(type, JSON.V5)) {
+                try {
+                    JsonNode result = get(service, type);
+                    if (result.isEmpty()) {
+                        problems.put(type + " (no data)", "GET returned nothing");
+                    }
+                    for (JsonNode message : result.isArray() ? result : List.of(result)) {
+                        check(cache, message, problems);
+                    }
+                } catch (JsonException ex) {
+                    problems.put(type + " (no data)", "GET failed: " + ex.getMessage());
+                }
+            }
+        }
+        if (!problems.isEmpty()) {
+            StringBuilder message = new StringBuilder("JSON types that do not match their schemas:");
+            problems.forEach((key, problem) -> message.append("\n- ").append(key).append(": ").append(problem));
+            fail(message.append(HOW_TO_FIX).toString());
+        }
+    }
+
+    private JsonNode get(JsonHttpService service, String type) throws JsonException {
+        switch (type) {
+            case JSON.TRACK:
+                // a track has no list, and is found by its location
+                Location location = InstanceManager.getDefault(LocationManager.class).getList().get(0);
+                Track track = location.getTracksList().get(0);
+                return service.doGet(type, track.getId(),
+                        mapper.createObjectNode().put(JSON.LOCATION, location.getId()), request);
+            case JsonAudioIconServiceFactory.AUDIO_ICON:
+                return service.doGet(type, "1", mapper.createObjectNode(), request);
+            default:
+                return service.doGetList(type, mapper.createObjectNode(), request);
+        }
+    }
+
+    private void check(JsonSchemaServiceCache cache, JsonNode message, Map<String, String> problems)
+            throws JsonException {
+        // the type of the message, since a list of rollingStock has cars and engines
+        String type = message.path(JSON.TYPE).asText();
+        addProblems(cache.getServerSchema(JSON.JSON, request), message, type + " (message)", problems);
+        JsonNode data = message.path(JSON.DATA);
+        addProblems(cache.getServerSchema(type, request), data, type + " (server schema)", problems);
+        if (NOT_CLIENT_DATA.containsKey(type)) {
+            if (cache.getClientSchema(type, request).validate(data).isEmpty()) {
+                problems.put(type + " (client schema)", "is valid now, so remove the type from NOT_CLIENT_DATA");
+            }
+            return;
+        }
+        addProblems(cache.getClientSchema(type, request), data, type + " (client schema)", problems);
+    }
+
+    private static void addProblems(JsonSchema schema, JsonNode node, String key,
+            Map<String, String> problems) {
+        schema.validate(node).forEach(error -> problems.putIfAbsent(key, error.getMessage()));
     }
 
 }
