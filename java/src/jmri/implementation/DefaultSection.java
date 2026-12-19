@@ -527,8 +527,9 @@ public class DefaultSection extends AbstractNamedBean implements Section {
         mBlockListeners.add(listener);
         return true;
     }
-    private boolean initializationNeeded = false;
+    private volatile boolean initializationNeeded = false;
     private final List<String> blockNameList = new ArrayList<>();
+    private final Object blockInitializationLock = new Object();
 
     @Override
     public void delayedAddBlock(String blockName) {
@@ -536,24 +537,35 @@ public class DefaultSection extends AbstractNamedBean implements Section {
         blockNameList.add(blockName);
     }
 
+    /**
+     * Fill the list of Blocks from the names given when the Section was
+     * loaded. The first thread to ask for the Blocks does this; a thread that
+     * asks meanwhile waits, and finds it done. Without that, two threads each
+     * added the Blocks, and a Section of one Block listed it twice.
+     */
     private void initializeBlocks() {
-        for (int i = 0; i < blockNameList.size(); i++) {
-            Block b = InstanceManager.getDefault(BlockManager.class).getBlock(blockNameList.get(i));
-            if (b == null) {
-                log.error("Missing Block - {} - when initializing Section - {}",
-                        blockNameList.get(i), getDisplayName(USERSYS));
-            } else {
-                if (mBlockEntries.isEmpty()) {
-                    mFirstBlock = b;
-                }
-                mBlockEntries.add(b);
-                mLastBlock = b;
-                PropertyChangeListener listener = e ->  handleBlockChange();
-                b.addPropertyChangeListener(listener);
-                mBlockListeners.add(listener);
+        synchronized (blockInitializationLock) {
+            if (!initializationNeeded) {
+                return;
             }
+            for (int i = 0; i < blockNameList.size(); i++) {
+                Block b = InstanceManager.getDefault(BlockManager.class).getBlock(blockNameList.get(i));
+                if (b == null) {
+                    log.error("Missing Block - {} - when initializing Section - {}",
+                            blockNameList.get(i), getDisplayName(USERSYS));
+                } else {
+                    if (mBlockEntries.isEmpty()) {
+                        mFirstBlock = b;
+                    }
+                    mBlockEntries.add(b);
+                    mLastBlock = b;
+                    PropertyChangeListener listener = e ->  handleBlockChange();
+                    b.addPropertyChangeListener(listener);
+                    mBlockListeners.add(listener);
+                }
+            }
+            initializationNeeded = false;
         }
-        initializationNeeded = false;
     }
 
     /**

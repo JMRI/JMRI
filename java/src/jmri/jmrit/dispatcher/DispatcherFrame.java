@@ -1575,15 +1575,19 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
      * @return number of invalid sections
      */
     private int validateConnectivity(Transit t) {
-        int numErrors = 0;
-        for (int i = 0; i < t.getTransitSectionList().size(); i++) {
-            String s = t.getTransitSectionList().get(i).getSection().validate();
-            if (!s.isEmpty()) {
-                log.error(s);
-                numErrors++;
+        // A Section rewrites the Paths of its Blocks as it validates, which is safe on one thread at a
+        // time only: so on the layout thread, whichever thread is creating the train (a script's own, say).
+        int[] numErrors = {0};
+        ThreadingUtil.runOnLayout(() -> {
+            for (int i = 0; i < t.getTransitSectionList().size(); i++) {
+                String s = t.getTransitSectionList().get(i).getSection().validate();
+                if (!s.isEmpty()) {
+                    log.error(s);
+                    numErrors[0]++;
+                }
             }
-        }
-        return numErrors;
+        });
+        return numErrors[0];
     }
 
     // allocate the next section for an ActiveTrain at dispatcher's request
