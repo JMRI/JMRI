@@ -191,6 +191,11 @@
 
         <li>Import again after changing the panel to add what is new. Portals and OPaths already
         there are kept, so delete any that no longer match the track.</li>
+
+        <li>An Occupancy Block stays in step with the Block it was made from, the one with the same
+        user name: change the Block's occupancy sensor or length in the Block Table, and the
+        Occupancy Block's changes too. One you have given a different sensor or length keeps
+        its own.</li>
       </ul>
 
       <h3>Columns in the Occupancy Block Table</h3>

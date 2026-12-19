@@ -26,7 +26,11 @@ public class OBlockManager extends AbstractManager<OBlock>
     public OBlockManager() {
         super(new jmri.jmrix.CaptiveSystemConnectionMemo("O", "OBlocks")); // NOI18N
         jmri.InstanceManager.getDefault(jmri.BlockHolders.class).addSource(holdingsSource);
+        follow.start();
     }
+
+    /** Keeps each OBlock's sensor and length in step with the Block it was imported from. */
+    private final OBlocksFollowBlocks follow = new OBlocksFollowBlocks(this);
 
     /**
      * Says which warrant holds the track of a Block: each OBlock on the same
@@ -66,9 +70,17 @@ public class OBlockManager extends AbstractManager<OBlock>
         }
     };
 
+    /** {@inheritDoc} Also starts keeping OBlocks in step with their Blocks, if not started yet. */
+    @Override
+    public void register(@Nonnull OBlock s) {
+        super.register(s);
+        follow.start();
+    }
+
     @Override
     public void dispose() {
         jmri.InstanceManager.getDefault(jmri.BlockHolders.class).removeSource(holdingsSource);
+        follow.stop();
         super.dispose();
     }
 
