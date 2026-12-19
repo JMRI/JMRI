@@ -69,7 +69,7 @@
             "readOnly": true
         },
         "destination": {
-            "description": "the current destination of the engine; null clears it",
+            "description": "the current destination of the engine; null clears it, unless the engine is in a built train",
             "oneOf": [
                 {
                     "$ref": "rollingStock-common.json#/$defs/rollingStockLocationReference"

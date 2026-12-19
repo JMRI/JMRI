@@ -667,6 +667,12 @@ public class JsonOperationsHttpService extends JsonHttpService {
         //handle change in DESTINATION
         node = data.path(DESTINATION);
         if (node.isNull()) {
+            //a built train moves the car to its destination, and without one the car loses its location
+            if (rs.getDestination() != null &&
+                    (rs.getRouteLocation() != null || rs.getRouteDestination() != null)) {
+                throw new JsonException(HttpServletResponse.SC_CONFLICT,
+                        Bundle.getMessage(locale, "ErrorIsOnTrain", rs.getId(), rs.getTrainName()), id);
+            }
             rs.setDestination(null, null);
         } else if (!node.isMissingNode()) {
             Location location = locationManager().getLocationById(node.path(NAME).asText());

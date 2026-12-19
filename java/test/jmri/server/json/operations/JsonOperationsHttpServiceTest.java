@@ -7,7 +7,6 @@ import com.fasterxml.jackson.databind.node.NullNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.util.Arrays;
-import java.util.Map;
 
 import jmri.*;
 import jmri.jmrit.operations.locations.*;
@@ -1137,35 +1136,80 @@ public class JsonOperationsHttpServiceTest extends JsonHttpServiceTestBase<JsonO
     }
 
     /**
-     * What the server sends for a location or track can be sent back to it,
-     * with or without a reporter. An empty or null reporter clears it.
+     * What the server sends for a location can be sent back to it, with or
+     * without a reporter.
      */
     @Test
-    public void testPostUnchangedLocationAndTrack() throws JsonException {
+    public void testPostUnchangedLocation() throws JsonException {
+        Location location = InstanceManager.getDefault(LocationManager.class).getLocationById("20");
+        checkPostUnchanged(JSON.LOCATION, location.getId(), location);
+        location.setReporter(InstanceManager.getDefault(ReporterManager.class).provideReporter("IR1"));
+        checkPostUnchanged(JSON.LOCATION, location.getId(), location);
+    }
+
+    /**
+     * What the server sends for a track can be sent back to it, with or without
+     * a reporter.
+     */
+    @Test
+    public void testPostUnchangedTrack() throws JsonException {
+        Location location = InstanceManager.getDefault(LocationManager.class).getLocationById("20");
+        Track track = location.getTracksList().get(0);
+        checkPostUnchanged(JSON.TRACK, track.getId(), location);
+        track.setReporter(InstanceManager.getDefault(ReporterManager.class).provideReporter("IR1"));
+        checkPostUnchanged(JSON.TRACK, track.getId(), location);
+    }
+
+    private void checkPostUnchanged(String type, String name, Location location) throws JsonException {
         JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.POST, 42);
-        Location location = InstanceManager.getDefault(LocationManager.class).getList().get(0);
+        ObjectNode find = mapper.createObjectNode().put(JSON.LOCATION, location.getId());
+        JsonNode data = service.doGet(type, name, find, request).path(JSON.DATA);
+        validateData(type, data, false);
+        assertEquals(data, service.doPost(type, name, data.deepCopy(), request).path(JSON.DATA));
+    }
+
+    @Test
+    public void testClearingLocationReporter() throws JsonException {
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.POST, 42);
+        Location location = InstanceManager.getDefault(LocationManager.class).getLocationById("20");
+        Reporter reporter = InstanceManager.getDefault(ReporterManager.class).provideReporter("IR1");
+        ObjectNode data = mapper.createObjectNode().put(JSON.NAME, location.getId());
+
+        location.setReporter(reporter);
+        service.doPost(JSON.LOCATION, location.getId(), data.put(JsonReporter.REPORTER, ""), request);
+        assertNull(location.getReporter());
+
+        location.setReporter(reporter);
+        service.doPost(JSON.LOCATION, location.getId(), data.putNull(JsonReporter.REPORTER), request);
+        assertNull(location.getReporter());
+        validateData(JSON.LOCATION, data, false);
+    }
+
+    @Test
+    public void testClearingTrackReporter() throws JsonException {
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.POST, 42);
+        Location location = InstanceManager.getDefault(LocationManager.class).getLocationById("20");
         Track track = location.getTracksList().get(0);
         Reporter reporter = InstanceManager.getDefault(ReporterManager.class).provideReporter("IR1");
-        String[][] objects = {{JSON.LOCATION, location.getId()}, {JSON.TRACK, track.getId()}};
-        for (Reporter current : new Reporter[]{null, reporter}) {
-            for (String[] object : objects) {
-                location.setReporter(current);
-                track.setReporter(current);
-                String type = object[0];
-                ObjectNode find = mapper.createObjectNode().put(JSON.LOCATION, location.getId());
-                ObjectNode before = service.doGet(type, object[1], find, request).path(JSON.DATA).deepCopy();
-                validateData(type, before, false);
-                assertEquals(before, service.doPost(type, object[1], before, request).path(JSON.DATA), type);
+        ObjectNode data = mapper.createObjectNode().put(JSON.NAME, track.getId())
+                .put(JSON.LOCATION, location.getId());
 
-                ObjectNode empty = before.deepCopy().put(JsonReporter.REPORTER, "");
-                assertEquals(empty, service.doPost(type, object[1], empty, request).path(JSON.DATA), type);
-                location.setReporter(current);
-                track.setReporter(current);
-                ObjectNode none = before.deepCopy().putNull(JsonReporter.REPORTER);
-                validateData(type, none, false);
-                assertEquals(empty, service.doPost(type, object[1], none, request).path(JSON.DATA), type);
-            }
-        }
+        track.setReporter(reporter);
+        service.doPost(JSON.TRACK, track.getId(), data.put(JsonReporter.REPORTER, ""), request);
+        assertNull(track.getReporter());
+
+        track.setReporter(reporter);
+        service.doPost(JSON.TRACK, track.getId(), data.putNull(JsonReporter.REPORTER), request);
+        assertNull(track.getReporter());
+        validateData(JSON.TRACK, data, false);
+    }
+
+    @Test
+    public void testPutLocationWithoutReporter() throws JsonException {
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.PUT, 42);
+        ObjectNode data = mapper.createObjectNode().put(JSON.USERNAME, "New Location").putNull(JsonReporter.REPORTER);
+        JsonNode result = service.doPut(JSON.LOCATION, "", data, request).path(JSON.DATA);
+        assertEquals("", result.path(JsonReporter.REPORTER).asText());
     }
 
     @Test
@@ -1554,27 +1598,43 @@ public class JsonOperationsHttpServiceTest extends JsonHttpServiceTestBase<JsonO
     }
 
     @Test
-    public void testClearingDestination() throws JsonException {
+    public void testClearingCarDestination() throws JsonException {
+        Car car = InstanceManager.getDefault(CarManager.class).getByRoadAndNumber("CP", "C10099");
+        checkClearingDestination(JsonOperations.CAR, car);
+    }
+
+    @Test
+    public void testClearingEngineDestination() throws JsonException {
+        Engine engine = InstanceManager.getDefault(EngineManager.class).getByRoadAndNumber("PC", "5016");
+        checkClearingDestination(JsonOperations.ENGINE, engine);
+    }
+
+    private void checkClearingDestination(String type, RollingStock rs) throws JsonException {
         JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.POST, 0);
         JsonNode data = mapper.createObjectNode().putNull(JsonOperations.DESTINATION);
         Location location = InstanceManager.getDefault(LocationManager.class).getLocationById("20");
         Train train = InstanceManager.getDefault(TrainManager.class).getTrainByName("STF");
-        Car car = InstanceManager.getDefault(CarManager.class).getByRoadAndNumber("CP", "C10099");
-        Engine engine = InstanceManager.getDefault(EngineManager.class).getByRoadAndNumber("PC", "5016");
-        Map<String, RollingStock> rollingStock = Map.of(JsonOperations.CAR, car, JsonOperations.ENGINE, engine);
-        for (Map.Entry<String, RollingStock> entry : rollingStock.entrySet()) {
-            String type = entry.getKey();
-            RollingStock rs = entry.getValue();
-            // as in the window that sets the destination, it does not matter if it is on a train
-            for (Train current : new Train[]{null, train}) {
-                rs.setTrain(current);
-                assertEquals(Track.OKAY, rs.setDestination(location, null, RollingStock.FORCE));
-                JsonNode result = service.doPost(type, rs.getId(), data, request);
-                assertTrue(result.path(JSON.DATA).path(JsonOperations.DESTINATION).isNull(), type);
-                assertNull(rs.getDestination());
-                assertEquals(current, rs.getTrain());
-            }
-        }
+
+        // not on a train
+        assertEquals(Track.OKAY, rs.setDestination(location, null, RollingStock.FORCE));
+        JsonNode result = service.doPost(type, rs.getId(), data, request);
+        assertTrue(result.path(JSON.DATA).path(JsonOperations.DESTINATION).isNull());
+        assertNull(rs.getDestination());
+
+        // assigned to a train that is not built
+        rs.setTrain(train);
+        assertEquals(Track.OKAY, rs.setDestination(location, null, RollingStock.FORCE));
+        service.doPost(type, rs.getId(), data, request);
+        assertNull(rs.getDestination());
+        assertEquals(train, rs.getTrain());
+
+        // a built train moves it to its destination, so it must keep the destination
+        assertEquals(Track.OKAY, rs.setDestination(location, null, RollingStock.FORCE));
+        rs.setRouteDestination(train.getRoute().getTerminatesRouteLocation());
+        JsonException ex = assertThrowsExactly(JsonException.class,
+                () -> service.doPost(type, rs.getId(), data, request));
+        assertEquals(409, ex.getCode());
+        assertEquals(location, rs.getDestination());
     }
 
     @BeforeEach
