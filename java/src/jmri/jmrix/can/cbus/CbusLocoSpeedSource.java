@@ -34,7 +34,11 @@ import jmri.jmrix.can.TrafficController;
  * <li>an emergency stop of every loco (ESTOP, RESTP), as an emergency stop of
  * each session's loco;</li>
  * <li>the end of a session (KLOC, or an error saying the session is not
- * present or has been cancelled) as the release of its loco.</li>
+ * present or has been cancelled) as the release of its loco;</li>
+ * <li>each function turned on or off (DFNON, DFNOF, and the function groups
+ * F0 to F36 of DFUN), since functions can change how a loco moves. Each
+ * function is reported when it is first seen, and then only when it
+ * changes.</li>
  * </ul>
  * A session's speed step mode is followed (STMOD), and speeds are read as
  * JMRI's own CBUS throttle reads them.
@@ -60,11 +64,16 @@ public class CbusLocoSpeedSource implements LocoSpeedSource, CanListener, Dispos
         int stepMode = CbusConstants.CBUS_SS_128;
         float speed;
         boolean forward;
+        /** Each function's state as last seen; null until seen. */
+        final Boolean[] functions = new Boolean[MAX_FUNCTION + 1];
 
         Session(DccLocoAddress address) {
             this.address = address;
         }
     }
+
+    /** The highest function number followed: DFNON and DFNOF carry 0 to 255, DFUN groups reach F36. */
+    static final int MAX_FUNCTION = 255;
 
     @CheckForNull
     private final TrafficController tc;
@@ -168,6 +177,18 @@ public class CbusLocoSpeedSource implements LocoSpeedSource, CanListener, Dispos
             case CbusConstants.CBUS_RESTP:
                 allStopped(timeNanos);
                 break;
+            case CbusConstants.CBUS_DFNON:
+            case CbusConstants.CBUS_DFNOF:
+                if (m.getNumDataElements() >= 3) {
+                    functionsSeen(m.getElement(1), Map.of(m.getElement(2),
+                            m.getElement(0) == CbusConstants.CBUS_DFNON), timeNanos);
+                }
+                break;
+            case CbusConstants.CBUS_DFUN:
+                if (m.getNumDataElements() >= 4) {
+                    functionsSeen(m.getElement(1), functionGroup(m.getElement(2), m.getElement(3)), timeNanos);
+                }
+                break;
             default:
                 break;
         }
@@ -243,6 +264,70 @@ public class CbusLocoSpeedSource implements LocoSpeedSource, CanListener, Dispos
             }
         }
         stopped.forEach((address, forward) -> tellSpeed(address, -1f, forward, timeNanos));
+    }
+
+    /**
+     * The functions a DFUN function group sets, with the bits JMRI's CBUS
+     * throttle uses ({@link CbusConstants#CBUS_F0} and on).
+     *
+     * @param group the group: 1 F0 to F4, 2 F5 to F8, 3 F9 to F12, 4 F13 to
+     *              F20, 5 F21 to F28, 6 F29 to F36
+     * @param bits  the group's bits
+     * @return each function number in the group and whether it is on, in
+     *         order; empty for a group not known
+     */
+    @Nonnull
+    static Map<Integer, Boolean> functionGroup(int group, int bits) {
+        Map<Integer, Boolean> f = new java.util.TreeMap<>();
+        for (int i = 0; i < CbusConstants.CBUS_FUNCTION_BITS.length; i++) {
+            if (groupOf(i) == group) {
+                int bit = CbusConstants.CBUS_FUNCTION_BITS[i];
+                f.put(i, (bits & bit) == bit);
+            }
+        }
+        return f;
+    }
+
+    /** The DFUN group a function is in, as NMRA S-9.2.1 groups them. */
+    private static int groupOf(int function) {
+        if (function <= 4) {
+            return 1;
+        }
+        if (function <= 8) {
+            return 2;
+        }
+        if (function <= 12) {
+            return 3;
+        }
+        return function <= 20 ? 4 : function <= 28 ? 5 : 6;
+    }
+
+    private void functionsSeen(int session, @Nonnull Map<Integer, Boolean> seen, long timeNanos) {
+        Map<Integer, Boolean> changed = new java.util.TreeMap<>();
+        DccLocoAddress address;
+        synchronized (this) {
+            Session s = sessions.get(session);
+            if (s == null) {
+                unknownSessionSeen = true; // a cab this source can't follow
+                return;
+            }
+            seen.forEach((f, on) -> {
+                if (f >= 0 && f <= MAX_FUNCTION && !on.equals(s.functions[f])) {
+                    s.functions[f] = on;
+                    changed.put(f, on);
+                }
+            });
+            address = s.address;
+        }
+        changed.forEach((f, on) -> {
+            for (LocoSpeedSource.Listener l : listeners) {
+                try {
+                    l.functionChanged(address, f, on, timeNanos);
+                } catch (RuntimeException e) {
+                    log.error("A loco speed listener failed on a function of {}", address, e);
+                }
+            }
+        });
     }
 
     private void tellSpeed(@Nonnull LocoAddress address, float speed, boolean forward, long timeNanos) {

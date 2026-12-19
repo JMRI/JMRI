@@ -28,6 +28,7 @@ jobs:
     # Linux: GitHub's macOS (Apple-silicon) runners are often short of capacity, and jobs then fail without
     # running. None of these tests is macOS-specific; the GUI tests get a virtual screen from xvfb-run below.
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
     - uses: actions/checkout@v7

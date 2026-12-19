@@ -28,6 +28,7 @@ public class CbusPreferences extends PreferencesBean {
     private boolean _startupSearchForNodes = false;
     private boolean searchForNodesBackupXmlOnStartup = false;
     private boolean _saveRestoreEventTable = true;
+    private boolean _useVlcbProtocol = false;
     private int minimumNumBackupsToKeep = 10;
     private int bootWriteDelay = CbusNode.BOOT_PROG_TIMEOUT_FAST;
     // Default to no programmers available. The p[rogrammer manager will validate
@@ -61,6 +62,8 @@ public class CbusPreferences extends PreferencesBean {
             "bootWriteDelay",this.getBootWriteDelay() );
         this._saveRestoreEventTable = sharedPreferences.getBoolean(
             "saveRestoreEventTable",this.getSaveRestoreEventTable() );
+        this._useVlcbProtocol = sharedPreferences.getBoolean(
+            "useVlcbProtocol", this.getUseVlcbProtocol() );
 
         this._isGlobalProgrammerAvailable = sharedPreferences.getBoolean(
             "globalprogrammer", this.isGlobalProgrammerAvailable() );
@@ -88,6 +91,7 @@ public class CbusPreferences extends PreferencesBean {
         sharedPreferences.putInt("minimumNumBackupsToKeep", this.getMinimumNumBackupsToKeep() );
         sharedPreferences.putInt("bootWriteDelay", this.getBootWriteDelay() );
         sharedPreferences.putBoolean("saveRestoreEventTable", this.getSaveRestoreEventTable() );
+        sharedPreferences.putBoolean("useVlcbProtocol", this.getUseVlcbProtocol() );
 
         sharedPreferences.putBoolean("globalprogrammer", this.isGlobalProgrammerAvailable() );
         sharedPreferences.putBoolean("addressedprogrammer", this.isAddressedModePossible() );
@@ -109,6 +113,49 @@ public class CbusPreferences extends PreferencesBean {
         return true;
     }
     
+    /**
+     * The name a connection's cab signal preference is stored under.
+     *
+     * @param connectionPrefix the connection's system prefix
+     * @return the name
+     */
+    static String cabSignalAspectFromSpeedKey(String connectionPrefix) {
+        return "cabSignalAspectFromSpeed." + connectionPrefix;
+    }
+
+    /**
+     * Get if a connection's cab signals send an aspect for any signal system,
+     * taken from the speed of the aspect when its name is not one the cab
+     * signal knows. Off unless switched on for the connection.
+     *
+     * @param connectionPrefix the connection's system prefix
+     * @return true if switched on for the connection
+     * @since 5.19.2
+     */
+    public boolean getCabSignalAspectFromSpeed(String connectionPrefix) {
+        return ProfileUtils.getPreferences(this.getProfile(), this.getClass(), true)
+            .getBoolean(cabSignalAspectFromSpeedKey(connectionPrefix), false);
+    }
+
+    /**
+     * Set if a connection's cab signals send an aspect for any signal system,
+     * taken from the speed of the aspect when its name is not one the cab
+     * signal knows. Saved at once.
+     *
+     * @param connectionPrefix the connection's system prefix
+     * @param newVal true to switch on for the connection
+     * @since 5.19.2
+     */
+    public void setCabSignalAspectFromSpeed(String connectionPrefix, boolean newVal) {
+        Preferences sharedPreferences = ProfileUtils.getPreferences(this.getProfile(), this.getClass(), true);
+        sharedPreferences.putBoolean(cabSignalAspectFromSpeedKey(connectionPrefix), newVal);
+        try {
+            sharedPreferences.sync();
+        } catch (BackingStoreException ex) {
+            log.error("Exception while saving preferences", ex);
+        }
+    }
+
     /**
      * Get if should add new command stations heard on network to CBUS Node Manager table
      * @return true if adding command stations, else false
@@ -229,6 +276,32 @@ public class CbusPreferences extends PreferencesBean {
      */
     public void setSaveRestoreEventTable( boolean newVal ){
         _saveRestoreEventTable = newVal;
+        savePreferences();
+    }
+
+    /**
+     * Whether the Node Manager uses the VLCB protocol with nodes that report
+     * themselves as VLCB (bit 6 of their flags). CBUS nodes are not affected.
+     * At present this completes each event teach to a VLCB node when the node
+     * answers it with GRSP, as VLCB specifies, rather than with WRACK, which
+     * VLCB deprecates, and each NV write when the node answers it with either,
+     * as VLCB nodes differ in which they send. Off by default.
+     *
+     * @return true to use the VLCB protocol with VLCB nodes
+     * @since 5.19.3
+     */
+    public boolean getUseVlcbProtocol() {
+        return _useVlcbProtocol;
+    }
+
+    /**
+     * Set whether the Node Manager uses the VLCB protocol with VLCB nodes.
+     *
+     * @param newVal true to use the VLCB protocol with VLCB nodes
+     * @since 5.19.3
+     */
+    public void setUseVlcbProtocol(boolean newVal) {
+        _useVlcbProtocol = newVal;
         savePreferences();
     }
 

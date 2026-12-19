@@ -347,7 +347,8 @@ class DeadlockAvoidance {
 
     /**
      * Check that the trains as they are now can all keep running, as when a
-     * train is started, and log a warning naming them if they can't.
+     * train is started, and log a warning naming them if they can't, or if
+     * the check gives up before it knows.
      *
      * @param at the train just started
      * @return the result
@@ -363,8 +364,17 @@ class DeadlockAvoidance {
         Result result = new DeadlockCheck(Collections.emptyList(), budget).check(state, cacheFor(state));
         if (result != Result.SAFE) {
             log.debug("{}: start checked {}: {}", at.getTrainName(), result, describe(state));
+        }
+        if (result == Result.UNSAFE) {
             log.warn("With {} started, the trains {} can't all run their Transits: they would end up waiting"
                     + " for each other. Terminate one of them, or change its Transit.",
+                    at.getTrainName(), names(state.keySet()));
+        } else if (result == Result.GAVE_UP) {
+            // the search ran out: whether they can all run isn't known, and saying they can't would be wrong
+            log.warn("With {} started, Prevent Deadlock can't check whether the trains {} can all run their"
+                    + " Transits: there are too many ways they can be arranged. It doesn't allocate track for a"
+                    + " move it can't check, so these trains may wait. Terminate one of them, or turn off"
+                    + " Prevent Deadlock.",
                     at.getTrainName(), names(state.keySet()));
         }
         return result;

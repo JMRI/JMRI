@@ -44,10 +44,9 @@
       (CV4, stored in its locos' roster entries) would have stopped it from full speed. Where a
       loco's deceleration isn't stored, the train is taken to have stopped 30 seconds after it was
       told to, which covers deceleration up to 33. To change this, set <strong>Preferences
-      &rArr; Train Tracking &rArr; A train told to stop has stopped after</strong>, from 2 to 300
-      seconds: longer is safer for trains with heavy momentum; shorter settles more often which
-      train moved. A train with no speed command JMRI has heard is never ruled out this
-      way.</p>
+      &rArr; Train Tracking &rArr; How long a train told to stop may take to stop</strong>, from 2
+      to 300 seconds: longer is safer for trains with heavy momentum; shorter settles more often
+      which train moved. A train with no speed command JMRI has heard is never ruled out this way.</p>
 
       <p>For each train, train tracking records how sure it is of where the train is:</p>
       <ul>
@@ -74,8 +73,8 @@
       trains run slower than their profiles on grades and curves, with a load, or cold. A train
       that is reported stalled when it is only running slowly has a speed profile that is too
       fast for it, or a Block length that is too short. How much slower than its profile a train
-      may run is set in <strong>Preferences &rArr; Train Tracking &rArr; A train may take</strong>,
-      from 1 to 5 times as long, 1.5 unless changed.
+      may run is set in <strong>Preferences &rArr; Train Tracking &rArr; How long a train
+      may take to reach the next Block</strong>, from 1 to 5 times as long, 1.5 unless changed.
       To have a window open for each such train as well, turn it on in <strong>Preferences &gt;
       Messages &gt; Train Tracking Warnings</strong>; it is off unless turned on. In the window,
       <strong>Show Me</strong> opens the Block dialog and <strong>Later</strong> closes the
@@ -111,6 +110,35 @@
       <p>Train tracking can't see a train lifted off the track or put back by hand. Tell it
       where the train is with <strong>Train here</strong> in the Block dialog.</p>
 
+      <h2 id="trainPositions">Train Positions</h2>
+
+      <p><span class="since">since 5.19.2</span><strong>Tools &gt; Train Tracking &gt; Train
+      Positions</strong> lists every train, where
+      it is recorded, and whether that is confirmed, with any Blocks occupied that no train
+      explains. Once it has been opened, the trains are kept at the end of the session and
+      restored in the next, where they were, to be confirmed here one at a time or with
+      <strong>Confirm All</strong>. To open it every time JMRI starts, add <strong>Open Train
+      Positions</strong> in <strong>Preferences &gt; Start Up</strong>. It is advice only:
+      Active Trains start as usual.</p>
+
+      <p>The trains are kept in <code>trainrecords.xml</code>, in the <code>traintracking</code>
+      folder of the profile's user files (<strong>Help &gt; File Locations</strong> shows
+      where), where train tracking keeps its data apart from the rest. They are not in the panel
+      file, so nothing needs storing to keep them.</p>
+
+      <p><strong>Trains are kept only in a session in which Train Positions has been
+      opened</strong>, by hand or by its Start Up action. Then the file is read when it opens,
+      and written when JMRI stops: what was entered or learned for each train, and where it was.
+      In a session in which Train Positions isn't opened, the file is neither read nor written:
+      trains are not restored, and trains made or changed in that session are not kept when JMRI
+      stops. The file is left as the last session that opened Train Positions wrote it. To have
+      trains kept every session, add <strong>Open Train Positions</strong> in
+      <strong>Preferences &gt; Start Up</strong>.</p>
+
+      <p>A train is put back once all of its Blocks are there, whichever order the panel file
+      and the Start Up action run in. To move a layout to another computer, copy the user files,
+      as for Operations and the roster.</p>
+
       <h2 id="blockDialog">The Block dialog</h2>
 
       <p>On a Layout Editor panel in operating mode, right-click a Block's track and choose
@@ -120,6 +148,17 @@
       says how each train came to be there, and why train tracking is less than sure of it if
       it is, and <strong>History</strong> lists the last 20
       things that happened in the Block.</p>
+
+      <h2 id="logixng">LogixNG</h2>
+
+      <p><span class="since">since 5.19.2</span>LogixNG has a <strong>Train tracking</strong>
+      expression, true when a Block holds a
+      train, holds the train named, holds a train that needs checking, is occupied by no train
+      train tracking knows, or has a detector not trusted; and a <strong>Train tracking</strong>
+      action, which says the train named is in a Block, confirms the trains in it, says no train
+      is in it, or stops or starts trusting its detector. See the <a href=
+      "../../../../html/tools/logixng/reference/chapter6.shtml#item_train_tracking">expression</a>
+      and the <a href="../../../../html/tools/logixng/reference/chapter5.shtml#item_train_tracking">action</a>.</p>
 
       <h2 id="measurements">Measurements</h2>
 
@@ -164,8 +203,101 @@
       <p>Only detectors are measured from. A Block whose occupancy sensor is an internal
       sensor, set by a script, Logix or LogixNG rather than by hardware on the layout, is
       followed but not measured. With simulated trains, where there is no layout hardware, the
-      window says that what it lists was measured from simulated trains. Nothing uses the
-      measurements yet.</p>
+      window says that what it lists was measured from simulated trains. Train tracking's
+      advice (below) uses the measurements.</p>
+
+      <h2 id="setupchecks">Set-up Checks</h2>
+
+      <p><strong>Tools &gt; Train Tracking &gt; Set-up Checks</strong> lists set-up problems
+      that make following trains less sure: one row for each, naming the train, Block or
+      sensor it is about and saying what is wrong. The checks run when the window opens and
+      again on <strong>Check Again</strong>; they only read, and nothing is changed.</p>
+
+      <p><span class="since">since 5.19.3</span>Some findings are advice only. To stop
+      seeing one, select it and press <strong>Hide</strong>. It stays hidden in later
+      sessions, until what it says changes: a stop point moved further from a detector, for
+      example, is shown again. The line above the list says how many are hidden. Check
+      <strong>Show Hidden (n)</strong> to list them, greyed; select one and press <strong>Show
+      Again</strong> to show it as before. Hidden findings are kept in
+      <code>traintracking/hidden-set-up-checks.txt</code> in the profile's user files.</p>
+
+      <h2 id="advice">Advice</h2>
+
+      <p><span class="since">since 5.19.2</span><strong>Tools &gt; Train Tracking &gt;
+      Advice</strong> lists advice on the layout's set-up,
+      from patterns seen at least three times as trains ran this session: a detector that stops
+      seeing trains that are there; a Block crossed much faster or slower than the trains' speed
+      profiles say (its length may be wrong); a Block occupied when no train could have entered
+      it (its sensor may be wired to another Block, or swapped with a neighbour's); trains that
+      can't be told apart entering a Block; trains often reaching a Block through two or more
+      Blocks without detection; and a train whose measured length differs from one measurement
+      to the next. <strong>Show Me</strong> opens the Block dialog; <strong>Dismiss</strong>
+      removes the advice until the pattern is seen three more times. It is only advice: nothing
+      changes on the layout. To turn it off, use <strong>Preferences &gt; Messages &gt; Train
+      Tracking Advice</strong>.</p>
+
+      <h2 id="diagnostics">Diagnostics</h2>
+
+      <p><span class="since">since 5.19.2</span><strong>Tools &gt; Train Tracking &gt;
+      Diagnostics</strong> shows a trace of every change
+      train tracking makes, with its reason, as it makes it. Its buttons are <strong>Clear</strong>
+      (empty the trace), <strong>Record...</strong>, <strong>Replay...</strong> and <strong>Return
+      to Start</strong> (see <a href="#recording">Recording and replaying a session</a>), and
+      <strong>Save Diagnostics...</strong>.</p>
+
+      <h3 id="saveDiagnostics">Save Diagnostics</h3>
+
+      <p><span class="since">since 5.19.2</span><strong>Save Diagnostics...</strong> asks for a
+      file and writes to it, as text, everything train tracking knows at that moment: each train,
+      where it is, its trail (the Blocks it has been in, with times), its speed commands and its
+      history, then the warnings, measurements and advice. Nothing is changed. Attach the file to a
+      question or a report; the trace window says where it was saved.</p>
+
+      <h3 id="recording">Recording and replaying a session</h3>
+
+      <p><span class="since">since 5.19.2</span><strong>Record...</strong> writes what train
+      tracking is told to a file until <strong>Stop Recording</strong> is pressed: first the state
+      when it started (each Block sensor, turnout and Block reporter, the track power, each Block's
+      value, and the trains placed, with their locos' addresses), then each change of a Block sensor
+      (timed when its connection received it), turnout, Block reporter or track power, and each
+      speed command. Blocks and turnouts loaded after the recording starts are recorded from then
+      on. Before 5.19.3 only the changes of Block sensors and the speed commands were recorded.</p>
+
+      <p><span class="since">since 5.19.3</span>To have every session recorded, so that when
+      something goes wrong what led up to it is already on file, turn on <strong>Preferences &gt;
+      Train Tracking &gt; Record what train tracking is told in every session</strong>. Each session
+      is then recorded from start-up to a file of its own in the
+      <code>traintracking/recordings</code> folder of the profile's user files, named for when it
+      started; the 10 most recent are kept. It is off unless chosen.</p>
+
+      <p><span class="since">since 5.19.3</span><strong>Replay...</strong> sets the state the
+      recording started with, places its trains, then plays it back at the speed it was recorded.
+      The first change is played at once: the time the recording ran before anything happened is
+      left out. The trace says how long the replay takes, from its first change to its last, and
+      says when it has finished. A
+      Block sensor's changes are replayed as its connection would give them, so the sensor's own
+      debounce settings act on them as they did. So that nothing on a layout changes:</p>
+
+      <ul>
+        <li>in a profile whose connections are all simulators (such as CAN Simulation or the
+        LocoNet Simulator), a recording is replayed onto the sensors, turnouts and reporters the
+        panel file names, so the layout's own panel file can be used unchanged;</li>
+
+        <li>in any other profile, it is replayed only onto internal sensors, turnouts and
+        reporters (a copy of the panel file that uses them), and track power is not
+        replayed.</li>
+      </ul>
+
+      <p>A train whose locos are not in the roster is given its loco addresses from the
+      recording, so its speed commands still reach it; without the roster entry its speed
+      profile is not known. To reproduce a session exactly, use the same panel file and roster
+      as the layout.</p>
+
+      <p>When a replay ends, everything is left as it ended, so you can see where the trains
+      finished and what train tracking made of it. <strong>Return to Start</strong> stops the
+      replay, if it is still running, and puts back the state the recording started with,
+      with its trains where they started, ready to replay again. A recording made before 5.19.3
+      has no starting state, so there is nothing to return to.</p>
 
       <h2 id="blockTable">The Block Table</h2>
 
@@ -196,6 +328,40 @@
       a train whose Train Detection is Head Only or Head and Tail, which its lead loco leads.
       Where none is known, a generous default for the layout's scale is used (4 m at full size,
       about 46 mm in HO), so a missing value holds a little more track, never less.</p>
+
+      <h2 id="leaving"><span class="since">since 5.19.3</span>Leaving detected track</h2>
+
+      <p>Where a Block's track goes on into track that isn't a Block, such as a fiddle yard or a
+      siding with no detection, a train can leave detected track. Train tracking finds these
+      places itself, from Layout Editor panels: wherever a Block's track runs on into drawn
+      track that has no Block. End bumpers, edge connectors and track ends joined to nothing are
+      not such places. Where the way there leaves a turnout in the Block by one of its routes, the
+      turnout must be set that way, and so must every turnout in the Block on the way to it. A
+      Block whose way on runs only into Blocks with no detector, one of which has such a place,
+      counts too: a train going in there can't be seen again anywhere but back in this
+      Block. Where the Blocks with no detector also lead on to a Block with one, the train is
+      followed through them as before. To correct what the panels show, or for a layout with no
+      Layout Editor panel, set <strong>Trains Can Leave onto Undetected Track</strong> in the
+      Block's <a href="../beantable/BlockEdit.shtml#exit">Edit Block</a> window.</p>
+
+      <p>A train whose front has surely gone past the end of its Block towards such a place is
+      leaving, not stalled or lost, so there is no warning. Once that Block, the only one it is
+      in, has shown empty for 2 seconds, the train has left detected track there and is no
+      longer placed; <strong>Why?</strong> and its history say where it went. The 2 seconds let
+      a detector that reports late on the next Block show the train there first, if it went that
+      way. Whether the train could leave is judged by the turnouts as they were when the Block
+      emptied, so a turnout changed after the train has gone makes no difference. Where the
+      Block is set to say <strong>Yes</strong> with no such place on a panel, the train is taken
+      to have left only while no way set on from the Block leads into a Block with a detector,
+      where it may have gone. A Block that goes empty before the train can have reached its end
+      is still taken as a drop-out under the train.</p>
+
+      <p>If, within 10 seconds of leaving, the train is seen in a Block joined by a set way to
+      the Block it left, with no other train to explain it, the detector there was slow: the
+      train is put back, in that Block. Otherwise, when the Block it left next shows occupied
+      with no train to explain it, the Block dialog names the train last seen leaving there and
+      offers it first under <strong>Train here</strong>; it is not taken to be back until it is
+      confirmed.</p>
 
       <!--#include virtual="/help/en/parts/Footer.shtml" -->
     </div><!-- closes #mainContent-->

@@ -416,6 +416,52 @@ public class RosterSpeedProfileTest {
         Assertions.assertEquals(6.27119f, rsp.mmsToScaleSpeed(10, true), 0.001);
     }
 
+    /**
+     * Time a stop over 400 mm from half speed, from the first speed command to
+     * the throttle reaching 0, optionally holding up the GUI thread, which
+     * runs the step timers, for a while early in the stop.
+     */
+    private long timeStop(boolean holdUpGuiThread) {
+        RosterSpeedProfile sp = new RosterSpeedProfile(new RosterEntry());
+        for (int i = 1; i <= 10; i++) {
+            sp.setForwardSpeed(i / 10.0f, i * 20.0f); // 20 mm/s per tenth
+            sp.setReverseSpeed(i / 10.0f, i * 20.0f);
+        }
+        jmri.jmrix.debugthrottle.DebugThrottle t = new jmri.jmrix.debugthrottle.DebugThrottle(
+                new jmri.DccLocoAddress(3, false), InstanceManager.getDefault(jmri.jmrix.internal.InternalSystemConnectionMemo.class));
+        t.setIsForward(true);
+        t.setSpeedSetting(0.5f);
+        long start = System.nanoTime();
+        jmri.util.ThreadingUtil.runOnGUI(() -> sp.planStopToZeroOverDistance(t, 400.0f));
+        if (holdUpGuiThread) {
+            JUnitUtil.waitFor(200);
+            jmri.util.ThreadingUtil.runOnGUI(() -> {
+                try {
+                    Thread.sleep(2000); // the GUI thread busy with something else
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+        }
+        JUnitUtil.waitFor(() -> t.getSpeedSetting() == 0.0f, "stopped");
+        return (System.nanoTime() - start) / 1_000_000L;
+    }
+
+    /**
+     * A stop's speed steps are timed on the GUI thread. When that thread is
+     * busy and a step runs late, the later steps are cut short, so the stop
+     * still ends when it was planned to.
+     */
+    @Test
+    @jmri.util.junit.annotations.DisabledIfHeadless
+    public void testStopKeepsToItsTimeWhenStepsRunLate() {
+        long normal = timeStop(false);
+        long heldUp = timeStop(true);
+        Assertions.assertTrue(normal > 1500, "a stop long enough to hold up part way: " + normal + " ms");
+        Assertions.assertTrue(heldUp - normal < 600,
+                "held up 2 s but ends near its planned time: " + normal + " ms, then " + heldUp + " ms");
+    }
+
     @Test
     public void testSetMinMaxLimitsKmhScaleCapReplacesPercentFallback() {
         org.jdom2.Element f1 = getLocoElement100();

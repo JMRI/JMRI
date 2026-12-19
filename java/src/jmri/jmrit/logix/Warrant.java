@@ -1948,6 +1948,20 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
     }
 
     /**
+     * Another system, such as Dispatcher, has let go of the track of an OBlock.
+     * If this warrant is waiting at that block and it is unoccupied, it stops
+     * waiting, as it does when a train leaves the block.
+     *
+     * @param block the OBlock whose track was let go of
+     */
+    synchronized void trackReleasedElsewhere(@Nonnull OBlock block) {
+        if (block.equals(_stoppingBlock) && !block.isOccupied() && block.getWarrant() == null) {
+            log.debug("{}: track of block \"{}\" let go of elsewhere", getDisplayName(), block.getDisplayName());
+            clearStoppingBlock();
+        }
+    }
+
+    /**
      * Called when a rogue or warranted train has left a block.
      * Also called from propertyChange() to allow warrant to acquire a throttle
      * and launch an engineer. Also called by retry control command to help user

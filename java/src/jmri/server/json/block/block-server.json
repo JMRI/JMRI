@@ -24,8 +24,8 @@
             "description": "Comment for the block"
         },
         "properties": {
-            "description": "NamedBean properties of the block; each item has a single key, the property name, with the value as a string or null",
-            "$ref": "../namedBean-common.json#/$defs/namedBeanProperties"
+            "description": "NamedBean properties of the block",
+            "$ref": "../schema/namedBean-common.json#/$defs/namedBeanProperties"
         },
         "state": {
             "type": "integer",
@@ -33,11 +33,11 @@
         },
         "value": {
             "description": "The block's value, usually the train in it: text, or an object if the value is an idTag, reporter or roster entry",
-            "$ref": "../namedBean-common.json#/$defs/namedBeanValue"
+            "$ref": "../schema/namedBean-common.json#/$defs/namedBeanValue"
         },
         "allocatedValue": {
             "description": "The train the block is allocated to, for example by Dispatcher, which may not have reached it yet or may have left it: a roster entry, idTag or Reporter as an object, other values as text, or null if the block is not allocated or no value was given",
-            "$ref": "../namedBean-common.json#/$defs/namedBeanValue"
+            "$ref": "../schema/namedBean-common.json#/$defs/namedBeanValue"
         },
         "sensor": {
             "type": [

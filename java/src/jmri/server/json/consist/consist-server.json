@@ -27,7 +27,7 @@
         },
         "sizeLimit": {
             "type": "integer",
-            "description": "Maximum number of locomotives constist can contain"
+            "description": "Maximum number of locomotives the consist can contain"
         },
         "engines": {
             "type": "array",

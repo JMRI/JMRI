@@ -2,6 +2,7 @@ package jmri.jmrit.permission;
 
 import java.awt.GraphicsEnvironment;
 import java.io.*;
+import java.security.SecureRandom;
 import java.util.*;
 
 import jmri.*;
@@ -27,6 +28,11 @@ public class DefaultPermissionManager implements PermissionManager {
                     null, 50, "REMOTE_GUEST", new Role[]{DefaultRole.ROLE_REMOTE_GUEST});
 
     private static final String DEFAULT_ADMIN_PASSWORD = "jmri";
+
+    /** The number of random bytes in the ID of a remote session. */
+    private static final int SESSION_ID_BYTES = 16;
+
+    private static final SecureRandom SESSION_ID_RANDOM = new SecureRandom();
 
     private static final DefaultUser USER_ADMIN =
             new DefaultUser(Bundle.getMessage("PermissionManager_User_Admin").toLowerCase(),
@@ -264,6 +270,21 @@ public class DefaultPermissionManager implements PermissionManager {
 
     @Override
     public synchronized void storePermissionSettings() {
+        try {
+            storePermissionSettingsOrThrow();
+        } catch (IOException ex) {
+            // storePermissionSettingsOrThrow() logged the error
+        }
+    }
+
+    /**
+     * Save the permission settings. Unlike {@link #storePermissionSettings()},
+     * this method tells the caller if the save failed. The method logs the
+     * error before it throws the exception.
+     *
+     * @throws IOException if the settings are not saved
+     */
+    synchronized void storePermissionSettingsOrThrow() throws IOException {
         File file = getSettingsFile();
 
         try {
@@ -338,8 +359,10 @@ public class DefaultPermissionManager implements PermissionManager {
 
         } catch (java.io.FileNotFoundException ex3) {
             log.error("FileNotFound error writing file: {}", file);
+            throw ex3;
         } catch (java.io.IOException ex2) {
             log.error("IO error writing file: {}", file);
+            throw ex2;
         }
     }
 
@@ -392,6 +415,49 @@ public class DefaultPermissionManager implements PermissionManager {
         }
     }
 
+    @Override
+    public synchronized boolean remoteChangePassword(String sessionId, String newPassword, String oldPassword) {
+        DefaultUser user = (sessionId == null || sessionId.isBlank()) ? null : _remoteUsers.get(sessionId);
+        if (!_permissionsEnabled || user == null || newPassword == null || oldPassword == null) {
+            return false;
+        }
+        // the user of a session can be removed or replaced after the login
+        if (_users.get(user.getUserName()) != user) {
+            _remoteUsers.remove(sessionId);
+            return false;
+        }
+        if (!user.hasAtLeastPermission(PermissionsSystemAdmin.PERMISSION_EDIT_OWN_PASSWORD,
+                BooleanPermission.BooleanValue.TRUE)) {
+            log.warn("User {} does not have the permission to change its own password", user.getUserName());
+            return false;
+        }
+        if (newPassword.isBlank() && !_allowEmptyPasswords) {
+            return false;
+        }
+        if (!user.checkPassword(oldPassword)) {
+            log.warn("The old password of user {} is wrong", user.getUserName());
+            return false;
+        }
+        // the seed does not change, only the hash of the password
+        String previousPasswordHash = user.getPassword();
+        user.replacePassword(newPassword);
+        try {
+            storePermissionSettingsOrThrow();
+        } catch (IOException ex) {
+            user.setPasswordSHA256(previousPasswordHash);
+            throw new UncheckedIOException("The permission settings are not saved", ex);
+        } catch (RuntimeException ex) {
+            user.setPasswordSHA256(previousPasswordHash);
+            log.error("The permission settings are not saved. The password of user {} is not changed.",
+                    user.getUserName(), ex);
+            throw new IllegalStateException("The permission settings are not saved", ex);
+        }
+        // a session that knew the old password must not stay logged in
+        _remoteUsers.entrySet().removeIf(entry -> entry.getValue() == user && !entry.getKey().equals(sessionId));
+        log.info("User {} changed its own password", user.getUserName());
+        return true;
+    }
+
     @edu.umd.cs.findbugs.annotations.SuppressFBWarnings( value="SLF4J_FORMAT_SHOULD_BE_CONST",
         justification="The text is from an exception")
     @Override
@@ -429,13 +495,27 @@ public class DefaultPermissionManager implements PermissionManager {
             if (newUser == null || !newUser.checkPassword(password)) {
                 return false;
             }
-            if (sessionId.length() == 0) {
-                sessionId.append(DefaultUser.getRandomString(10));
-            }
+            // Never keep the ID of the caller: somebody else may know it or may have chosen it.
+            _remoteUsers.remove(sessionId.toString());
+            sessionId.setLength(0);
+            sessionId.append(createSessionId());
             _remoteUsers.put(sessionId.toString(), newUser);
         }
         // notifyLoginListeners(true);
         return true;
+    }
+
+    /**
+     * Create an ID for a remote session. The ID cannot be predicted from
+     * earlier IDs. It has only letters, digits, '-' and '_', so it can be used
+     * in a cookie and in JSON as it is.
+     *
+     * @return the new ID
+     */
+    private static String createSessionId() {
+        byte[] bytes = new byte[SESSION_ID_BYTES];
+        SESSION_ID_RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     @Override

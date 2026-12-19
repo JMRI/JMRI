@@ -112,12 +112,15 @@
             "description": "Freeform comment concerning car"
         },
         "location": {
-            "type": [
-                "object",
-                "null"
-            ],
             "description": "The current location of the car",
-            "$ref": "rollingStock-common.json#/$defs/rollingStockLocation"
+            "oneOf": [
+                {
+                    "$ref": "rollingStock-common.json#/$defs/rollingStockLocation"
+                },
+                {
+                    "type": "null"
+                }
+            ]
         },
         "utility": {
             "type": "boolean",
@@ -149,36 +152,48 @@
             "description": "icon name of train car is assigned to, null if not assigned"
         },
         "destination": {
-            "type": [
-                "object",
-                "null"
-            ],
             "description": "the current destination of the car",
-            "$ref": "rollingStock-common.json#/$defs/rollingStockLocation"
+            "oneOf": [
+                {
+                    "$ref": "rollingStock-common.json#/$defs/rollingStockLocation"
+                },
+                {
+                    "type": "null"
+                }
+            ]
         },
         "final dest": {
-            "type": [
-                "object",
-                "null"
-            ],
             "description": "the final destination of the car",
-            "$ref": "rollingStock-common.json#/$defs/rollingStockLocation"
+            "oneOf": [
+                {
+                    "$ref": "rollingStock-common.json#/$defs/rollingStockLocation"
+                },
+                {
+                    "type": "null"
+                }
+            ]
         },
         "rwe": {
-            "type": [
-                "object",
-                "null"
-            ],
             "description": "The location to return the car to when empty or null",
-            "$ref": "rollingStock-common.json#/$defs/rollingStockLocation"
+            "oneOf": [
+                {
+                    "$ref": "rollingStock-common.json#/$defs/rollingStockLocation"
+                },
+                {
+                    "type": "null"
+                }
+            ]
         },
         "returnWhenLoaded": {
-            "type": [
-                "object",
-                "null"
-            ],
             "description": "The location to return the car to when loaded or null",
-            "$ref": "rollingStock-common.json#/$defs/rollingStockLocation"
+            "oneOf": [
+                {
+                    "$ref": "rollingStock-common.json#/$defs/rollingStockLocation"
+                },
+                {
+                    "type": "null"
+                }
+            ]
         },
         "division": {
             "type": "string",

@@ -25,6 +25,11 @@
                 1
             ]
         },
+        "sizeLimit": {
+            "type": "integer",
+            "description": "Maximum number of locomotives the consist can contain",
+            "readOnly": true
+        },
         "engines": {
             "type": "array",
             "description": "Locomotives in the consist",

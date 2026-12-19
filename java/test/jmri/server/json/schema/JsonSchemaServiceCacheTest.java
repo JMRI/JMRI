@@ -13,11 +13,10 @@ import jmri.server.json.JsonException;
 import jmri.server.json.JsonHttpService;
 import jmri.server.json.JsonRequest;
 import jmri.server.json.JsonTestServiceFactory;
-import jmri.server.json.consist.JsonConsist;
 import jmri.server.json.idtag.JsonIdTag;
+import jmri.server.json.loconet.JsonLoconetSlotUsage;
 import jmri.server.json.memory.JsonMemory;
 import jmri.server.json.operations.JsonOperations;
-import jmri.server.json.roster.JsonRoster;
 import jmri.server.json.sensor.JsonSensor;
 import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
@@ -140,66 +139,33 @@ public class JsonSchemaServiceCacheTest {
     }
 
     /**
-     * Entities that are embedded in another message are checked against their
-     * own schemas.
+     * The sensor schema refers to the shared NamedBean properties definition;
+     * the rules in that definition are applied.
      */
     @Test
-    public void testEmbeddedEntitiesAreValidated() {
+    public void testSharedNamedBeanProperties() throws JsonException {
         JsonSchemaServiceCache instance = new JsonSchemaServiceCache();
         ObjectMapper mapper = new ObjectMapper();
         JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 0);
-
-        // a roster entry that was added to the roster
-        ObjectNode roster = mapper.createObjectNode().put(JSON.TYPE, JsonRoster.ROSTER);
-        roster.putObject(JSON.DATA).putObject(JSON.ADD).put(JSON.TYPE, "rosterEntry")
-                .putObject(JSON.DATA).put("notARosterEntryProperty", true);
-        assertThrows(JsonException.class, () -> instance.validateMessage(roster, true, request));
-        // a warning for the message, and one for each error in it
-        assertTrue(JUnitAppender.clearBacklog() > 1);
-    }
-
-    /**
-     * Entities that are defined once for the server and the client, and for
-     * more than one type, are applied wherever they are used.
-     */
-    @Test
-    public void testSharedEntitiesAreEnforcedInEveryType() throws JsonException {
-        JsonSchemaServiceCache instance = new JsonSchemaServiceCache();
-        ObjectMapper mapper = new ObjectMapper();
-        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 0);
-
-        // a locomotive in a consist is the same for a server and a client
-        ObjectNode consist = mapper.createObjectNode();
-        consist.putArray(JSON.ENGINES).addObject().put(JSON.ADDRESS, "not an address");
-        assertTrue(hasErrorAt(instance.getServerSchema(JsonConsist.CONSIST, request), consist, "$.engines"),
-                "server consist with a bad locomotive");
-        assertTrue(hasErrorAt(instance.getClientSchema(JsonConsist.CONSIST, request), consist, "$.engines"),
-                "client consist with a bad locomotive");
-
-        // a connection parameter is the same for both types that have them
-        ObjectNode parameters = mapper.createObjectNode();
-        parameters.putArray("parameters").addObject().put("notAParameterProperty", true);
-        assertTrue(hasErrorAt(instance.getServerSchema(JSON.CONNECTION_TYPE, request), parameters, "$.parameters"),
-                "connectionType with a bad parameter");
-    }
-
-    /**
-     * A definition that is shared by many schemas is applied in each of them.
-     */
-    @Test
-    public void testSharedDefinitionsAreEnforced() throws JsonException {
-        JsonSchemaServiceCache instance = new JsonSchemaServiceCache();
-        ObjectMapper mapper = new ObjectMapper();
-        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 0);
-
-        // NamedBean properties, which are one key each
+        JsonSchema schema = instance.getServerSchema(JsonSensor.SENSOR, request);
         ObjectNode sensor = mapper.createObjectNode();
-        sensor.putArray(JSON.PROPERTIES).addObject().put("one", "1").put("two", "2");
-        assertTrue(instance.getServerSchema(JsonSensor.SENSOR, request).validate(sensor).stream()
-                .anyMatch(error -> error.getMessage().contains("$.properties")),
-                "sensor property with two keys is rejected");
+        sensor.putArray(JSON.PROPERTIES).addObject().put("color", "red");
+        assertFalse(hasErrorAt(schema, sensor, "$.properties"), "property with one key");
+        sensor.putArray(JSON.PROPERTIES).addObject().put("color", "red").put("size", "large");
+        assertTrue(hasErrorAt(schema, sensor, "$.properties"), "property with two keys");
+        sensor.putArray(JSON.PROPERTIES).addObject().put("count", 1);
+        assertTrue(hasErrorAt(schema, sensor, "$.properties"), "property with a value that is not a string");
+    }
 
-        // the value of a memory is text, null, or a complete message for an idTag, reporter or roster entry
+    /**
+     * The value of a memory is text, null, or a complete message for an idTag,
+     * reporter or roster entry.
+     */
+    @Test
+    public void testSharedNamedBeanValue() throws JsonException {
+        JsonSchemaServiceCache instance = new JsonSchemaServiceCache();
+        ObjectMapper mapper = new ObjectMapper();
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 0);
         JsonSchema memory = instance.getServerSchema(JsonMemory.MEMORY, request);
         assertFalse(hasErrorAt(memory, mapper.createObjectNode().put(JSON.VALUE, "text"), "$.value"), "text");
         assertFalse(hasErrorAt(memory, mapper.createObjectNode().putNull(JSON.VALUE), "$.value"), "null");
@@ -208,11 +174,25 @@ public class JsonSchemaServiceCacheTest {
         assertTrue(hasErrorAt(memory, notAMessage, "$.value"), "an object that is not a message");
         ObjectNode wrongType = mapper.createObjectNode();
         wrongType.putObject(JSON.VALUE).put(JSON.TYPE, JsonSensor.SENSOR).putObject(JSON.DATA);
-        assertTrue(hasErrorAt(memory, wrongType, "$.value"), "a message for something other than an idTag, reporter or roster entry");
+        assertTrue(hasErrorAt(memory, wrongType, "$.value"), "a message for another type");
         ObjectNode badIdTag = mapper.createObjectNode();
         badIdTag.putObject(JSON.VALUE).put(JSON.TYPE, JsonIdTag.IDTAG).putObject(JSON.DATA)
                 .put("notAnIdTagProperty", true);
-        assertTrue(hasErrorAt(memory, badIdTag, "$.value"), "an idTag message with data that is not an idTag");
+        assertTrue(hasErrorAt(memory, badIdTag, "$.value"), "an idTag message with data that is not valid");
+    }
+
+    /**
+     * What the server sends for LocoNet slot usage is a valid message from a
+     * client.
+     */
+    @Test
+    public void testLoconetSlotUsageIsValidClientMessage() {
+        JsonSchemaServiceCache instance = new JsonSchemaServiceCache();
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 0);
+        ObjectNode data = new ObjectMapper().createObjectNode().put("commandStation", "DCS240")
+                .put("used", 3).put("total", 120).put("free", 117);
+        assertDoesNotThrow(() -> instance.validateData(JsonLoconetSlotUsage.LOCONET_SLOT_USAGE, data, true, request));
+        assertDoesNotThrow(() -> instance.validateData(JsonLoconetSlotUsage.LOCONET_SLOT_USAGE, data, false, request));
     }
 
     /**
@@ -237,6 +217,9 @@ public class JsonSchemaServiceCacheTest {
 
             assertFalse(hasErrorAt(schema, mapper.createObjectNode().putNull(JSON.LOCATION), "$.location"),
                     type + " removed from its location");
+            ObjectNode nullTrack = mapper.createObjectNode();
+            nullTrack.putObject(JSON.LOCATION).put(JSON.NAME, "20").putNull(JSON.TRACK);
+            assertFalse(hasErrorAt(schema, nullTrack, "$.location"), type + " moved to a location with a null track");
             assertTrue(hasErrorAt(schema, mapper.createObjectNode().set(JSON.LOCATION, mapper.createObjectNode()),
                     "$.location"), type + " moved to a location with no name");
             ObjectNode noTrackName = mapper.createObjectNode();

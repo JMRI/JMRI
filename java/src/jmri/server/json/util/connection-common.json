@@ -2,7 +2,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://jmri.org/json/schema/v5/util/connection-common.json",
     "title": "jmri-json-connection-common",
-    "description": "Definitions shared by the \"connectionType\" and \"systemConnection\" server schemas. This is not the schema for a message.",
+    "description": "Definitions shared by the \"connectionType\" and \"systemConnection\" schemas. This is not the schema for a message.",
     "$defs": {
         "parameter": {
             "type": "object",

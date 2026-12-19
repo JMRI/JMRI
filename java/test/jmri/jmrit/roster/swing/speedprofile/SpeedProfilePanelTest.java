@@ -153,6 +153,81 @@ public class SpeedProfilePanelTest {
         assertFalse(panel.viewRepeatsButton.isEnabled());
     }
 
+    @Test
+    public void testTimeOutStopsTheProfile() {
+        setUpProfile("", "");
+        ThreadingUtil.runOnGUI(() -> {
+            panel.runTimeout.setText("1");
+            panel.profileButton.doClick();
+        });
+        JUnitUtil.waitFor(() -> panel.t != null && panel.t.getSpeedSetting() > 0.0f, "run started");
+        // the loco never reaches the timed Block
+        JUnitUtil.waitFor(() -> panel.t == null && panel.profileButton.isEnabled(), "profile stopped");
+        assertEquals("Stopped: the loco did not reach IS2 within 1 seconds.", panel.timedOut);
+        assertTrue(panel.speeds.isEmpty());
+    }
+
+    @Test
+    public void testNoTimeOutByDefault() throws JmriException {
+        setUpProfile("", "");
+        assertEquals(2, runProfile(2).size());
+        assertNull(panel.timedOut);
+    }
+
+    @Test
+    public void testSpeedsNotRising() {
+        java.util.TreeMap<Integer, SpeedProfilePanel.SpeedStep> measured = new java.util.TreeMap<>();
+        float[][] fwdRev = {{10f, 12f}, {20f, 11f}, {20f, 30f}, {40f, 0f}};
+        for (int i = 0; i < fwdRev.length; i++) {
+            SpeedProfilePanel.SpeedStep ss = new SpeedProfilePanel.SpeedStep();
+            ss.setForwardSpeed(fwdRev[i][0]);
+            ss.setReverseSpeed(fwdRev[i][1]);
+            measured.put((i + 1) * 100, ss);
+        }
+        assertEquals(List.of("20.0% reverse", "30.0% forward"), SpeedProfilePanel.speedsNotRising(measured),
+                "a reverse speed slower than a lower step's, and a forward speed no faster; one not measured is left out");
+        assertTrue(SpeedProfilePanel.speedsNotRising(new java.util.TreeMap<>()).isEmpty());
+    }
+
+    @Test
+    public void testBrakingSpeeds() {
+        assertEquals(List.of(0.4f, 0.7f), SpeedProfilePanel.parseBrakingSpeeds("40, 70"));
+        assertEquals(List.of(0.5f), SpeedProfilePanel.parseBrakingSpeeds(" 50% "));
+        assertTrue(SpeedProfilePanel.parseBrakingSpeeds("").isEmpty());
+        assertTrue(SpeedProfilePanel.parseBrakingSpeeds("40, fast").isEmpty());
+        assertTrue(SpeedProfilePanel.parseBrakingSpeeds("0").isEmpty());
+        assertTrue(SpeedProfilePanel.parseBrakingSpeeds("120").isEmpty());
+    }
+
+    @Test
+    public void testBrakingKeptInTheProfile() {
+        jmri.jmrit.roster.RosterSpeedProfile sp = new jmri.jmrit.roster.RosterSpeedProfile(new RosterEntry());
+        sp.setOverRunTimeReverse(100.0f);
+        List<jmri.jmrit.roster.BrakingFit.Run> runs = new ArrayList<>();
+        // runs at two speeds, so the delay is found too
+        runs.add(new jmri.jmrit.roster.BrakingFit.Run(200.0f, 300.0f, 1.8f));
+        runs.add(new jmri.jmrit.roster.BrakingFit.Run(300.0f, 300.0f, 1.1f));
+        jmri.jmrit.roster.BrakingFit fit = jmri.jmrit.roster.BrakingFit.fit(runs, 0.0f);
+        assertNotNull(fit);
+        assertTrue(fit.delayFitted);
+        SpeedProfilePanel.keepBraking(sp, fit, null);
+        assertEquals(fit.decelerationMms2, sp.getBrakingDeceleration(true), 0.0001f);
+        assertEquals(fit.delaySec * 1000.0f, sp.getOverRunTimeForward(), 0.01f, "delay kept as the overrun time");
+        assertEquals(0.0f, sp.getBrakingDeceleration(false), 0.0001f, "reverse not measured");
+        assertEquals(100.0f, sp.getOverRunTimeReverse(), 0.0001f, "left as it was");
+        String text = SpeedProfilePanel.brakingResult(fit, null, 1);
+        assertTrue(text.contains(Bundle.getMessage("BrakingStoppedShort", 1)), text);
+    }
+
+    @Test
+    public void testParseStartDelaySeconds() {
+        assertEquals(0.0f, SpeedProfilePanel.parseSeconds(""), 0.0001f, "empty is none");
+        assertEquals(2.5f, SpeedProfilePanel.parseSeconds(java.text.NumberFormat.getNumberInstance().format(2.5)),
+                0.0001f);
+        assertEquals(-1.0f, SpeedProfilePanel.parseSeconds("soon"), 0.0001f);
+        assertEquals(-1.0f, SpeedProfilePanel.parseSeconds("-2"), 0.0001f);
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

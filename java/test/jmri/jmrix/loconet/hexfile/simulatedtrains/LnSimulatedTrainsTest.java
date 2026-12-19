@@ -167,6 +167,52 @@ public class LnSimulatedTrainsTest {
         ThreadingUtil.runOnLayout(() -> th.release(null));
     }
 
+    /**
+     * A consist made on LocoNet, as the Consist Tool makes it, moves the train
+     * on a throttle for the consist, its loco's own throttle at 0.
+     */
+    private void consistMovesTrain(int type, int consistAddress) throws JmriException {
+        Block[] b = line();
+        VirtualTrain t = SimulationTestUtil.train("T", 3, 100, 400);
+        SimulationTestUtil.place(t, b[1], b[0], 150);
+        DccThrottle own = throttle(3);
+        ThreadingUtil.runOnLayout(() -> own.setSpeedSetting(0f));
+        jmri.ConsistManager cm = memo.getConsistManager();
+        jmri.DccLocoAddress address = new jmri.DccLocoAddress(consistAddress, false);
+        jmri.DccLocoAddress loco = new jmri.DccLocoAddress(3, false);
+        ThreadingUtil.runOnGUI(() -> {
+            jmri.Consist c = cm.getConsist(address);
+            c.setConsistType(type);
+            c.add(new jmri.DccLocoAddress(5, false), true);
+            c.add(loco, true);
+        });
+        JUnitUtil.waitFor(() -> ThreadingUtil.runOnGUIwithReturn(() -> cm.getConsist(address).contains(loco)),
+                "3 in the consist");
+        DccThrottle onConsist = throttle(consistAddress);
+        ThreadingUtil.runOnLayout(() -> {
+            onConsist.setIsForward(true);
+            onConsist.setSpeedSetting(0.6f);
+        });
+        SimulationTestUtil.waitForFrontIn(t, b[3]);
+        ThreadingUtil.runOnLayout(() -> {
+            onConsist.setSpeedSetting(0f);
+            onConsist.release(null);
+            own.release(null);
+        });
+    }
+
+    @Test
+    public void testAdvancedConsistMovesTrain() throws JmriException {
+        // CV19 is written by LocoNet operations mode programming, which the simulator doesn't see
+        consistMovesTrain(jmri.Consist.ADVANCED_CONSIST, 10);
+    }
+
+    @Test
+    public void testCommandStationConsistMovesTrain() throws JmriException {
+        // the command station links the slots; the decoders aren't told
+        consistMovesTrain(jmri.Consist.CS_CONSIST, 5);
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

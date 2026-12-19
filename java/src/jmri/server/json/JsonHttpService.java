@@ -208,21 +208,31 @@ public abstract class JsonHttpService {
     @Nonnull
     protected final JsonNode doSchema(@Nonnull String type, boolean server, @Nonnull String serverSchema,
             @Nonnull String clientSchema, int id) throws JsonException {
-        JsonNode schema;
+        return this.doSchema(type, server, this.readSchema(server ? serverSchema : clientSchema, id), id);
+    }
+
+    /**
+     * Read a schema from the classpath. Any JMRI schema the schema refers to
+     * with a {@code "$ref"} is embedded in the schema returned; see
+     * {@link JsonSchemaBundler}.
+     *
+     * @param path the path to the schema
+     * @param id   the message id set by the client
+     * @return the schema
+     * @throws JsonException if the schema, or a schema it refers to, cannot be
+     *                       read
+     */
+    @Nonnull
+    protected final JsonNode readSchema(@Nonnull String path, int id) throws JsonException {
         try {
             ClassLoader loader = this.getClass().getClassLoader();
-            if (server) {
-                schema = this.mapper.readTree(loader.getResourceAsStream(serverSchema));
-            } else {
-                schema = this.mapper.readTree(loader.getResourceAsStream(clientSchema));
-            }
-            schema = new JsonSchemaBundler(this.mapper, loader).bundle(schema);
+            JsonNode schema = this.mapper.readTree(loader.getResourceAsStream(path));
+            return new JsonSchemaBundler(this.mapper, loader).bundle(schema);
         } catch (
                 IOException |
                 IllegalArgumentException ex) {
             throw new JsonException(500, ex, id);
         }
-        return this.doSchema(type, server, schema, id);
     }
 
     /**

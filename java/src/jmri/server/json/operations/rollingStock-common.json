@@ -5,7 +5,8 @@
     "description": "Definitions shared by the \"car\" and \"engine\" schemas. This is not the schema for a message.",
     "$defs": {
         "rollingStockLocation": {
-            "description": "Short form of a location, used in car and engine messages. Where a location can be absent, the property that refers to this definition also allows null.",
+            "type": "object",
+            "description": "Short form of a location, used in car and engine messages",
             "properties": {
                 "userName": {
                     "type": "string",
@@ -61,8 +62,11 @@
                     "description": "Operations id for location"
                 },
                 "track": {
-                    "type": "object",
-                    "description": "The track at the location; if it is left out the car or engine is not placed on a track",
+                    "type": [
+                        "object",
+                        "null"
+                    ],
+                    "description": "The track at the location; if it is null or left out the car or engine is not placed on a track",
                     "properties": {
                         "name": {
                             "type": "string",

@@ -15,6 +15,7 @@ import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
@@ -121,6 +122,11 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
     /** For each Block, the trains whose front is in a drop-out stretch of it, and in how many. */
     @GuardedBy("this")
     private final Map<Block, Map<TrainState, Integer>> dropping = new HashMap<>();
+    /** The sensors at a point each train is over, and how many trains are over each. */
+    @GuardedBy("this")
+    private final Map<TrainState, Set<TrackSnapshot.SpotSensor>> overSpots = new HashMap<>();
+    @GuardedBy("this")
+    private final Map<Sensor, Integer> spotCount = new HashMap<>();
     @GuardedBy("this")
     private final List<SimulationTruth.DropOut> dropOutRecords = new ArrayList<>();
     /** Random drop-out stretches decided for a train's way through a Block: {from, to} from its start, or none. */
@@ -169,6 +175,22 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
     private ConnectionConfigManager watchedConnections;
 
     private final SimulatedSpeedSource.CommandListener commandListener = address -> wake();
+    private final SimulatedSpeedSource.CvListener cvListener = this::cvWritten;
+    /**
+     * Set when a CV written on the main changed the address a loco obeys, so
+     * the speed sources are told again; done outside this layout's lock and
+     * outside the source's call, by whichever thread moves the trains next.
+     */
+    private final AtomicBoolean rewatch = new AtomicBoolean(false);
+    /** The consists JMRI has made, followed from the first placement on. */
+    private final ConsistFollower consistFollower = new ConsistFollower(this::consistsRead);
+    private boolean followingConsists;
+    /**
+     * Each loco in a consist, by its own address, as last read. Replaced
+     * whole, never changed, so a read sees one reading.
+     */
+    @Nonnull
+    private volatile Map<DccLocoAddress, ConsistFollower.Member> consistMembers = Map.of();
     private final PropertyChangeListener connectionListener = this::connectionsChanged;
 
     /**
@@ -181,6 +203,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         InternalThrottleSpeedSource internal = new InternalThrottleSpeedSource();
         sources.add(internal);
         internal.addCommandListener(commandListener);
+        internal.addCvListener(cvListener);
     }
 
     /**
@@ -245,6 +268,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         synchronized (watching) {
             sources.add(source);
             source.addCommandListener(commandListener);
+            source.addCvListener(cvListener);
             source.watch(respondingAddresses());
         }
     }
@@ -256,6 +280,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
     public void removeSpeedSource(@Nonnull SimulatedSpeedSource source) {
         synchronized (watching) {
             source.removeCommandListener(commandListener);
+            source.removeCvListener(cvListener);
             if (sources.remove(source)) {
                 source.watch(Set.of());
             }
@@ -267,8 +292,8 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
      */
     private synchronized Set<DccLocoAddress> respondingAddresses() {
         Set<DccLocoAddress> set = new HashSet<>();
-        for (VirtualTrain t : trains.keySet()) {
-            for (SimulatedLoco l : t.getLocos()) {
+        for (TrainState t : trains.values()) {
+            for (SimulatedLoco l : t.locos) {
                 set.add(l.getRespondingAddress());
             }
         }
@@ -337,7 +362,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
                 return;
             }
         }
-        TrackSnapshot fresh = TrackSnapshot.take(new ArrayList<>(outputs), new ArrayList<>(reporterOutputs));
+        TrackSnapshot fresh = TrackSnapshot.take(new ArrayList<>(outputs), new ArrayList<>(reporterOutputs), models.bridgeEnds());
         TrackSnapshot old;
         synchronized (this) {
             if (trains.isEmpty()) {
@@ -358,10 +383,10 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
      * @param placing the placement, run under this layout's lock
      */
     private void withFreshSnapshot(Runnable placing) {
-        TrackSnapshot fresh = TrackSnapshot.take(new ArrayList<>(outputs), new ArrayList<>(reporterOutputs));
+        TrackSnapshot fresh = TrackSnapshot.take(new ArrayList<>(outputs), new ArrayList<>(reporterOutputs), models.bridgeEnds());
         if (givePointsPositions(fresh)) {
             fresh.dispose();
-            fresh = TrackSnapshot.take(new ArrayList<>(outputs), new ArrayList<>(reporterOutputs));
+            fresh = TrackSnapshot.take(new ArrayList<>(outputs), new ArrayList<>(reporterOutputs), models.bridgeEnds());
         }
         TrackSnapshot old;
         synchronized (this) {
@@ -377,6 +402,62 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
             }
         }
         old.dispose();
+    }
+
+    /**
+     * A CV written on the main, as a speed source saw it: the placed locos
+     * with that address take it. If a loco now obeys another address, the
+     * sources are told again before the trains next move.
+     */
+    private void cvWritten(DccLocoAddress address, int cv, int value) {
+        if (!SimulatedLoco.isModelled(cv)) {
+            return;
+        }
+        synchronized (this) {
+            Set<DccLocoAddress> before = respondingAddresses();
+            boolean taken = false;
+            for (TrainState t : trains.values()) {
+                taken |= t.cvWritten(address, cv, value);
+            }
+            if (!taken) {
+                return;
+            }
+            log.debug("CV{} = {} written to {}", cv, value, address);
+            if (!respondingAddresses().equals(before)) {
+                rewatch.set(true);
+            }
+        }
+        wake();
+    }
+
+    /**
+     * The consists, as the consist managers now have them: each placed loco
+     * in one follows it, and one taken out obeys its own address again.
+     */
+    private void consistsRead(Map<DccLocoAddress, ConsistFollower.Member> members) {
+        synchronized (this) {
+            consistMembers = Map.copyOf(members);
+            Set<DccLocoAddress> before = respondingAddresses();
+            boolean changed = false;
+            for (TrainState t : trains.values()) {
+                changed |= t.consistsRead(consistMembers);
+            }
+            if (!changed) {
+                return;
+            }
+            log.debug("Consists now {}", consistMembers);
+            if (!respondingAddresses().equals(before)) {
+                rewatch.set(true);
+            }
+        }
+        wake();
+    }
+
+    /** Tell the sources again which addresses are obeyed, if a CV write changed them. */
+    private void rewatchIfNeeded() {
+        if (rewatch.getAndSet(false)) {
+            watchAddresses();
+        }
     }
 
     /**
@@ -546,6 +627,11 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
             }
         }
         watchConnections();
+        if (!followingConsists) {
+            followingConsists = true;
+            consistFollower.start();
+        }
+        t.consistsRead(consistMembers);
         trains.put(train, t);
         // the detected stretches already in Blocks
         List<Event> events = new ArrayList<>();
@@ -596,6 +682,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         long when = now();
         apply(events, when);
         endDropOuts(t, when);
+        endSpots(t, when);
         randomStretches.keySet().removeIf(k -> k.get(0) == t);
         if (trains.isEmpty()) {
             for (Block b : new ArrayList<>(faults.phantoms)) {
@@ -606,6 +693,8 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
             dropOutRecords.clear();
             shown.clear();
             taggedIn.clear();
+            overSpots.clear();
+            spotCount.clear();
             unwatchConnections();
             models.use(TrackSnapshot.empty()).dispose();
         } else {
@@ -649,9 +738,16 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
     @InvokeOnAnyThread
     public void dispose() {
         removeAll();
+        synchronized (this) {
+            if (followingConsists) {
+                followingConsists = false;
+                consistFollower.stop();
+            }
+        }
         synchronized (watching) {
             for (SimulatedSpeedSource s : sources) {
                 s.removeCommandListener(commandListener);
+                s.removeCvListener(cvListener);
             }
             sources.clear();
         }
@@ -820,7 +916,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         long earliest = Long.MAX_VALUE;
         for (TrainState t : trains.values()) {
             for (int i = 0; i < t.decoders.length; i++) {
-                SimulatedSpeedSource.Command c = commandFor(t.train.getLocos().get(i).getRespondingAddress());
+                SimulatedSpeedSource.Command c = commandFor(t.locos[i].getRespondingAddress());
                 if (c != null && !c.equals(t.latched[i])) {
                     earliest = Math.min(earliest, Math.max(c.getTimeNanos(), t.placedNanos));
                 }
@@ -849,6 +945,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
                 next = lastTick + STEP_NANOS;
             }
             while (true) {
+                rewatchIfNeeded();
                 synchronized (this) {
                     if (trains.isEmpty()) {
                         thread = null; // in the same lock as the check, so a new placement starts a new thread
@@ -905,6 +1002,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         }
         long steps = Math.round(seconds / STEP_SECONDS);
         for (long i = 0; i < steps; i++) {
+            rewatchIfNeeded();
             synchronized (this) {
                 step(manualClock);
                 manualClock += STEP_NANOS;
@@ -924,7 +1022,10 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         /** For a drop-out: the Block. */
         @CheckForNull
         final Block dropBlock;
-        /** Into the span, or into the drop-out stretch. */
+        /** For a sensor at a point: the sensor. */
+        @CheckForNull
+        final TrackSnapshot.SpotSensor spot;
+        /** Into the span, into the drop-out stretch, or over the point. */
         final boolean enter;
 
         Event(double time, TrainState train, TrainState.Membership membership, boolean enter) {
@@ -932,6 +1033,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
             this.train = train;
             this.membership = membership;
             this.dropBlock = null;
+            this.spot = null;
             this.enter = enter;
         }
 
@@ -940,6 +1042,16 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
             this.train = train;
             this.membership = null;
             this.dropBlock = dropBlock;
+            this.spot = null;
+            this.enter = enter;
+        }
+
+        Event(double time, TrainState train, TrackSnapshot.SpotSensor spot, boolean enter) {
+            this.time = time;
+            this.train = train;
+            this.membership = null;
+            this.dropBlock = null;
+            this.spot = spot;
             this.enter = enter;
         }
     }
@@ -983,6 +1095,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         for (TrainState t : list) {
             crossings(t, motions.get(t), events);
             dropOutCrossings(t, motions.get(t), events);
+            spotCrossings(t, motions.get(t), events);
         }
         events.sort((a, b) -> a.time != b.time ? Double.compare(a.time, b.time) : Boolean.compare(b.enter, a.enter));
         apply(events, start);
@@ -1137,6 +1250,10 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         for (Event e : events) {
             long when = start + Math.round(e.time * 1e9);
             TrainState.Membership member = e.membership;
+            if (e.spot != null) {
+                spotChanged(e.spot, e.train, e.enter, when);
+                continue;
+            }
             if (member == null) {
                 dropOutChanged(Objects.requireNonNull(e.dropBlock), e.train, e.enter, when);
                 continue;
@@ -1440,6 +1557,128 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
                     }
                 }
             }
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Sensors at a point
+
+    /**
+     * Where a sensor's point lies in a span through its Block, in the
+     * train's positions, or NaN if the span doesn't run from the end it is
+     * measured from or to.
+     */
+    private static double point(TrainState.Span s, TrackSnapshot.SpotSensor spot) {
+        if (spot.from == startSide(s)) {
+            return s.start + spot.mm;
+        }
+        if (spot.from == endSide(s)) {
+            return s.end - spot.mm;
+        }
+        return Double.NaN;
+    }
+
+    /**
+     * The times in a step when any part of a train goes over, or off, each
+     * sensor at a point in a Block it is in or runs into: over while its
+     * front is past the point and its rear short of it.
+     */
+    @GuardedBy("this")
+    private void spotCrossings(TrainState t, Motion m, List<Event> out) {
+        List<TrackSnapshot.SpotSensor> spots = models.snapshot().spotSensors();
+        Set<TrackSnapshot.SpotSensor> was = overSpots.getOrDefault(t, Set.of());
+        if (spots.isEmpty() && was.isEmpty()) {
+            return;
+        }
+        double p0 = m.position(m.startTime());
+        Set<TrackSnapshot.SpotSensor> overAtStart = new HashSet<>();
+        Map<TrackSnapshot.SpotSensor, Double> points = new java.util.LinkedHashMap<>();
+        for (TrainState.Span s : t.spans) {
+            for (TrackSnapshot.SpotSensor spot : spots) {
+                if (spot.block != s.block() || spot.mm > s.length()) {
+                    continue;
+                }
+                double x = point(s, spot);
+                if (Double.isNaN(x) || points.containsKey(spot)) {
+                    continue;
+                }
+                points.put(spot, x);
+                if (p0 > x && p0 - t.length < x) {
+                    overAtStart.add(spot);
+                }
+            }
+        }
+        // bring the record into line with where the train is now: placed, parted, or its plan changed
+        for (TrackSnapshot.SpotSensor spot : was) {
+            if (!overAtStart.contains(spot)) {
+                out.add(new Event(0.0, t, spot, false));
+            }
+        }
+        for (TrackSnapshot.SpotSensor spot : overAtStart) {
+            if (!was.contains(spot)) {
+                out.add(new Event(0.0, t, spot, true));
+            }
+        }
+        for (Map.Entry<TrackSnapshot.SpotSensor, Double> e : points.entrySet()) {
+            double x = e.getValue();
+            List<Motion.Crossing> fronts = m.crossings(0.0, x, true);
+            List<Motion.Crossing> rears = m.crossings(-t.length, x, false);
+            boolean frontPast = p0 > x;
+            boolean rearShort = p0 - t.length < x;
+            boolean over = frontPast && rearShort;
+            int a = 0;
+            int b = 0;
+            while (a < fronts.size() || b < rears.size()) {
+                double time;
+                if (b >= rears.size() || (a < fronts.size() && fronts.get(a).time <= rears.get(b).time)) {
+                    time = fronts.get(a).time;
+                    frontPast = fronts.get(a).inside;
+                    a++;
+                } else {
+                    time = rears.get(b).time;
+                    rearShort = rears.get(b).inside;
+                    b++;
+                }
+                boolean now = frontPast && rearShort;
+                if (now != over) {
+                    out.add(new Event(time, t, e.getKey(), now));
+                    over = now;
+                }
+            }
+        }
+    }
+
+    /** A train goes over a sensor's point, or off it: report the sensor when the first comes or the last goes. */
+    @GuardedBy("this")
+    private void spotChanged(TrackSnapshot.SpotSensor spot, TrainState t, boolean over, long when) {
+        Set<TrackSnapshot.SpotSensor> mine = overSpots.computeIfAbsent(t, x -> new HashSet<>());
+        if (over ? !mine.add(spot) : !mine.remove(spot)) {
+            return; // already so
+        }
+        if (mine.isEmpty()) {
+            overSpots.remove(t);
+        }
+        int before = spotCount.getOrDefault(spot.sensor, 0);
+        int after = before + (over ? 1 : -1);
+        if (after > 0) {
+            spotCount.put(spot.sensor, after);
+        } else {
+            spotCount.remove(spot.sensor);
+        }
+        if ((before == 0) != (after == 0)) {
+            SimulatedDetectorOutput o = spot.output;
+            if (o != null) {
+                int state = after > 0 ? Sensor.ACTIVE : Sensor.INACTIVE;
+                reports.add(() -> o.report(spot.sensor, state, when));
+            }
+        }
+    }
+
+    /** A train removed or replaced: it is over no sensor's point. */
+    @GuardedBy("this")
+    private void endSpots(TrainState t, long when) {
+        for (TrackSnapshot.SpotSensor spot : new ArrayList<>(overSpots.getOrDefault(t, Set.of()))) {
+            spotChanged(spot, t, false, when);
         }
     }
 

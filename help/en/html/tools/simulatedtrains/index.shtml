@@ -44,6 +44,12 @@
         goes active when the first part of a train that detectors see enters it, and inactive when
         the last of every train has left it.</li>
 
+        <li><span class="since">since 5.19.2</span>A sensor at one point of a Block, such as a
+        stopping sensor, is set active while any part of a train is over that point, once its
+        place is given in the <a href=
+        "../../../package/jmri/jmrit/beantable/SensorAddEdit.shtml#trackposition">Sensor's Position
+        on the Track</a>.</li>
+
         <li>On some systems' simulator connections, such as CAN Simulation and the DCC-EX Simulator,
         they also obey that connection's throttles and set its sensors, reported as that system's
         command station or detectors report them. Each system's help page says whether its
@@ -75,10 +81,18 @@
       track the deck is lined up with. The simulator works that out from which of the deck's ray or
       slot turnouts is thrown, as the turntable or traverser itself does, so the turntable or
       traverser must be turnout controlled; otherwise the train stops at the edge of the pit. The
-      deck needs a Block of its own. A train wholly on the deck goes
-      where the deck goes: off a turntable by the ray it is turned to (or, still lined up with the
-      ray it came from, by the ray straight across), and off a traverser by the slot across the deck
-      on its new lane. Moving the deck with a train only partly on it derails the train.</p>
+      deck needs a Block of its own. A train wholly on the deck goes where the deck goes. Moving the
+      deck with a train only partly on it derails the train.</p>
+
+      <p>A turntable's bridge has two ends, and both are lined up: a train runs onto the bridge from
+      the selected ray, or from the ray straight across from it. The simulator keeps track of which
+      way round the bridge is, turning it as the turntable's <a href=
+      "../../../package/jmri/jmrit/display/EditTurntable.shtml">Bridge turns</a> setting says. A
+      train on the bridge keeps facing the same end while it turns, and leaves by the ray at the end
+      it runs towards; so, as on a real turntable, it may have to change direction to leave by the
+      ray it was turned to. A traverser's deck keeps its sides: a train leaves by the slot across the
+      deck on its new lane. The simulator watches turntables only while a train is placed, so turns
+      made while none is are taken as one turn.</p>
 
       <p>Block lengths matter: a train takes as long to cross a Block as its length and speed
       say.</p>
@@ -94,6 +108,19 @@
       profile</a>, and its momentum from CV3 and CV4 in its roster file (with CV23 and CV24 in a
       consist). Without a profile, its speed is in proportion to the throttle setting, up to a scale
       100 mph at the layout scale set in the Warrant preferences.</p>
+
+      <p>A loco's decoder also takes the CVs written to it on the main (operations mode
+      programming) while the train is placed, as a real decoder would: CV3 and CV4 (momentum), CV19
+      (consist address and direction) and CV23 and CV24 (momentum in a consist). The values written
+      last until the train is removed; placed again, a train starts from its roster entry or the
+      values given.</p>
+
+      <p>A consist made in the <a href="../../../package/jmri/jmrit/consisttool/ConsistToolFrame.shtml">Consist
+      Tool</a> (Tools &gt; Consist Tool) while trains are running is followed, whichever connection makes it: from
+      then on each loco in it obeys the consist address, reversed if it runs reversed in the consist,
+      and its own address again once it is taken out. In an advanced consist the loco's decoder
+      holds the consist address in CV19, so CV23 and CV24 apply; in a consist the command station
+      keeps, they don't.</p>
 
       <h2 id="placing">Placing a train</h2>
 
@@ -136,8 +163,8 @@
 
         <li><strong>Also tell train tracking it is here</strong>: ticked, the drop also tells
         <a href="../../../package/jmri/jmrit/trainrecord/TrainTracking.shtml">train tracking</a>
-        where the train is, as a dropped marker does on a real layout. Unticked, train tracking is
-        left to find the train from its detectors.</li>
+        where the train is, as a dropped marker does on a real layout, with its length and how it
+        is detected. Unticked, train tracking is left to find the train from its detectors.</li>
       </ul>
 
       <p>If the train can't be placed there, the window says why and asks again. Dropping the
@@ -201,6 +228,11 @@ layout.remove(train)
         misses a train for a moment, a sensor showing a train that isn't there, two sensors wired
         to each other's Blocks, a Block longer or shorter than JMRI has it, a train that stalls, or
         a train that parts.</li>
+
+        <li><span class="since">since 5.19.2</span>Seeing how your layout's automation copes with
+        those faults: <strong>Tools &rArr; Simulated Layout Faults</strong> sets them (see <a href=
+        "../../../package/jmri/jmrit/simulation/swing/SimulatedFaultsPane.shtml">Simulated Layout
+        Faults</a>).</li>
       </ul>
       <!--#include virtual="/help/en/parts/Footer.shtml" -->
     </div>

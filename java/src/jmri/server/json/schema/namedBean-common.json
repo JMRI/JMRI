@@ -1,12 +1,12 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://jmri.org/json/schema/v5/namedBean-common.json",
+    "$id": "https://jmri.org/json/schema/v5/schema/namedBean-common.json",
     "title": "jmri-json-namedBean-common",
-    "description": "Definitions shared by the schemas for types that are JMRI NamedBeans. This is not the schema for a message.",
+    "description": "Definitions shared by the schemas for NamedBeans. This is not the schema for a message.",
     "$defs": {
         "namedBeanProperties": {
             "type": "array",
-            "description": "The properties of a NamedBean; each item has a single key, the property name, with the value as a string or null",
+            "description": "NamedBean properties; each item has a single key, the property name, with the value as a string or null",
             "items": {
                 "type": "object",
                 "minProperties": 1,
@@ -20,6 +20,11 @@
             }
         },
         "namedBeanValue": {
+            "type": [
+                "string",
+                "object",
+                "null"
+            ],
             "description": "The value held by a NamedBean such as a memory or a block: null, text, or, if the value is an idTag, a reporter or a roster entry, a complete message for it",
             "oneOf": [
                 {
@@ -36,7 +41,7 @@
                             "const": "idTag"
                         },
                         "data": {
-                            "$ref": "idtag/idTag-server.json"
+                            "$ref": "../idtag/idTag-server.json"
                         }
                     },
                     "required": [
@@ -52,7 +57,7 @@
                             "const": "reporter"
                         },
                         "data": {
-                            "$ref": "reporter/reporter-server.json"
+                            "$ref": "../reporter/reporter-server.json"
                         }
                     },
                     "required": [
@@ -68,7 +73,7 @@
                             "const": "rosterEntry"
                         },
                         "data": {
-                            "$ref": "roster/rosterEntry-server.json"
+                            "$ref": "../roster/rosterEntry-server.json"
                         }
                     },
                     "required": [

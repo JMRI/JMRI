@@ -180,6 +180,18 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
                             dispatcher.setUseOccupiedTrackSpeed(true);
                         }
                     }
+                    if (options.getAttribute("keepoffentryexitroutes") != null) {
+                        dispatcher.setKeepOffEntryExitRoutes(
+                                options.getAttribute("keepoffentryexitroutes").getValue().equals("yes"));
+                    }
+                    if (options.getAttribute("keepofftrackaheadoftrains") != null) {
+                        dispatcher.setKeepOffTrackAheadOfTrains(
+                                options.getAttribute("keepofftrackaheadoftrains").getValue().equals("yes"));
+                    }
+                    if (options.getAttribute("keepoffwarranttrack") != null) {
+                        dispatcher.setKeepOffWarrantTrack(
+                                options.getAttribute("keepoffwarranttrack").getValue().equals("yes"));
+                    }
                     if (options.getAttribute("usestricttraintracking") != null) {
                         dispatcher.setUseStrictTrainTracking(true);
                         if (options.getAttribute("usestricttraintracking").getValue().equals("no")) {
@@ -194,6 +206,14 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
                         dispatcher.setStopByDistanceAsBefore(
                                 options.getAttribute("stopbydistanceasbefore").getValue().equals("yes"));
                     }
+                    if (options.getAttribute("stopresponsetime") != null) {
+                        String s = options.getAttribute("stopresponsetime").getValue();
+                        try {
+                            dispatcher.setStopResponseTime(Integer.parseInt(s));
+                        } catch (IllegalArgumentException e) {
+                            log.warn("Dispatcher options: stop response time \"{}\" not used: {}", s, e.getMessage());
+                        }
+                    }
                     if (options.getAttribute("minthrottleinterval") != null) {
                         String s = (options.getAttribute("minthrottleinterval")).getValue();
                         dispatcher.setMinThrottleInterval(Integer.parseInt(s));
@@ -201,6 +221,9 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
                     if (options.getAttribute("fullramptime") != null) {
                         String s = (options.getAttribute("fullramptime")).getValue();
                         dispatcher.setFullRampTime(Integer.parseInt(s));
+                    }
+                    if (options.getAttribute("holdturnouts") != null) {
+                        dispatcher.setHoldTurnouts(options.getAttribute("holdturnouts").getValue().equals("yes"));
                     }
                     if (options.getAttribute("holdtrainswhilepoweroff") != null) {
                         dispatcher.setHoldTrainsWhilePowerOff(
@@ -342,13 +365,24 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
         options.setAttribute("trustknownturnouts", "" + (dispatcher.getTrustKnownTurnouts() ? "yes" : "no"));
         options.setAttribute("useturnoutconnectiondelay", "" + (dispatcher.getUseTurnoutConnectionDelay() ? "yes" : "no"));
         options.setAttribute("useoccupiedtrackspeed", "" + (dispatcher.getUseOccupiedTrackSpeed() ? "yes" : "no"));
+        if (dispatcher.getKeepOffWarrantTrack()) {
+            options.setAttribute("keepoffwarranttrack", "yes");
+        }
+        if (dispatcher.getKeepOffTrackAheadOfTrains()) {
+            options.setAttribute("keepofftrackaheadoftrains", "yes");
+        }
+        if (dispatcher.getKeepOffEntryExitRoutes()) {
+            options.setAttribute("keepoffentryexitroutes", "yes");
+        }
         options.setAttribute("waitwheretrainscanstop", "" + (dispatcher.getWaitWhereTrainsCanStop() ? "yes" : "no"));
         options.setAttribute("preventdeadlock", "" + (dispatcher.getPreventDeadlock() ? "yes" : "no"));
         options.setAttribute("usestricttraintracking", "" + (dispatcher.getUseStrictTrainTracking() ? "yes" : "no"));
         options.setAttribute("stopbydistanceasbefore", "" + (dispatcher.getStopByDistanceAsBefore() ? "yes" : "no"));
         options.setAttribute("usedarkblocks", "" + (dispatcher.getUseDarkBlocks() ? "yes" : "no"));
         options.setAttribute("minthrottleinterval", "" + (dispatcher.getMinThrottleInterval()));
+        options.setAttribute("stopresponsetime", "" + dispatcher.getStopResponseTime());
         options.setAttribute("fullramptime", "" + (dispatcher.getFullRampTime()));
+        options.setAttribute("holdturnouts", "" + (dispatcher.getHoldTurnouts() ? "yes" : "no"));
         if (dispatcher.getHoldTrainsWhilePowerOff()) {
             options.setAttribute("holdtrainswhilepoweroff", "yes");
             options.setAttribute("powerresumedelay", "" + dispatcher.getPowerResumeDelay());

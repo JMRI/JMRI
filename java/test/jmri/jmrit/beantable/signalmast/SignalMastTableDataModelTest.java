@@ -8,7 +8,9 @@ import org.junit.jupiter.api.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  *
@@ -23,7 +25,7 @@ public class SignalMastTableDataModelTest extends jmri.jmrit.beantable.AbstractB
     
     @Override
     public int getModelColumnCount(){
-        return 9;
+        return 10;
     }
     
     @Override
@@ -66,6 +68,42 @@ public class SignalMastTableDataModelTest extends jmri.jmrit.beantable.AbstractB
         assertNull(a.getComment(), "mast comment cleared");
         assertEquals("my own note", b.getComment(), "user comment kept");
         assertEquals("IF$xsm:other($0099)-3t:output1", c.getComment(), "other mast kept");
+    }
+
+    @Test
+    public void testStopShortByColumnHiddenUntilShown() {
+        SignalMastTableDataModel model = (SignalMastTableDataModel) t;
+        javax.swing.JTable table = model.makeJTable("SignalMastStopShortTest", model, null);
+        model.configureTable(table);
+        jmri.util.swing.XTableColumnModel columns = (jmri.util.swing.XTableColumnModel) table.getColumnModel();
+        assertFalse(columns.isColumnVisible(columns.getColumnByModelIndex(SignalMastTableDataModel.STOPSHORTCOL)),
+                "hidden");
+        assertTrue(columns.isColumnVisible(columns.getColumnByModelIndex(SignalMastTableDataModel.HELDCOL)),
+                "other columns shown as before");
+    }
+
+    @Test
+    public void testStopShortByColumn() {
+        SignalMast m = createBean();
+        int row = ((SignalMastTableDataModel) t).getRowCount() - 1;
+        assertEquals(m, t.getValueAt(row, SignalMastTableDataModel.SYSNAMECOL), "row of the mast");
+        int col = SignalMastTableDataModel.STOPSHORTCOL;
+        assertEquals(String.class, t.getColumnClass(col));
+        assertTrue(t.isCellEditable(row, col));
+        assertEquals("", t.getValueAt(row, col), "none: stops at the mast as before");
+        assertNull(jmri.jmrit.dispatcher.SignalMastStopShort.get(m));
+
+        t.setValueAt("4", row, col); // inches, Block lengths not shown in centimetres
+        assertEquals(101.6f, jmri.jmrit.dispatcher.SignalMastStopShort.get(m), 0.001f);
+        assertEquals("4", t.getValueAt(row, col));
+        t.setValueAt("0", row, col);
+        assertEquals(0.0f, jmri.jmrit.dispatcher.SignalMastStopShort.get(m), 0.001f, "at the mast");
+        assertEquals("0", t.getValueAt(row, col));
+        t.setValueAt("rubbish", row, col);
+        jmri.util.JUnitAppender.assertWarnMessageStartsWith("Signal Mast");
+        assertEquals(0.0f, jmri.jmrit.dispatcher.SignalMastStopShort.get(m), 0.001f, "left as it was");
+        t.setValueAt("", row, col);
+        assertNull(jmri.jmrit.dispatcher.SignalMastStopShort.get(m), "cleared");
     }
 
     @BeforeEach

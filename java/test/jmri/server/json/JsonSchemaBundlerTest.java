@@ -16,17 +16,27 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.junit.jupiter.api.Test;
+import jmri.util.JUnitUtil;
+
+import org.junit.jupiter.api.*;
 
 /**
  * Tests for {@link JsonSchemaBundler}, using schemas held in memory.
- *
- * @author Chad Francis Copyright 2026
  */
 public class JsonSchemaBundlerTest {
 
     private static final String BASE = JsonSchemaBundler.SCHEMA_BASE + "test/";
     private static final String DRAFT = "https://json-schema.org/draft/2020-12/schema";
+
+    @BeforeEach
+    public void setUp() {
+        JUnitUtil.setUp();
+    }
+
+    @AfterEach
+    public void tearDown() {
+        JUnitUtil.tearDown();
+    }
 
     private final ObjectMapper mapper = new ObjectMapper();
     private final Map<String, String> resources = new HashMap<>();
@@ -131,6 +141,21 @@ public class JsonSchemaBundlerTest {
     }
 
     @Test
+    public void testReferencesInDataAreIgnored() throws IOException {
+        String a = schema("a", "\"type\":\"object\",\"default\":{\"$ref\":\"missing.json\"},"
+                + "\"examples\":[{\"$ref\":\"missing.json\"}],\"enum\":[{\"$ref\":\"missing.json\"}],"
+                + "\"const\":{\"$ref\":\"missing.json\"}");
+        assertNull(bundle(a).get("$defs"), "no schema is embedded");
+    }
+
+    @Test
+    public void testPropertyNamedLikeDataKeywordIsFollowed() throws IOException {
+        schema("b", "\"type\":\"string\"");
+        String a = schema("a", "\"properties\":{\"default\":{\"$ref\":\"b.json\"}}");
+        assertTrue(bundle(a).get("$defs").has(id("b")));
+    }
+
+    @Test
     public void testReferencesOutsideJmriNamespaceAreLeftAlone() throws IOException {
         String a = schema("a", "\"properties\":{\"x\":{\"$ref\":\"" + DRAFT + "#\"}}");
         assertEquals(mapper.readTree(a), bundle(a));
@@ -159,6 +184,26 @@ public class JsonSchemaBundlerTest {
                 "{\"$id\":\"" + id("other") + "\",\"type\":\"string\"}");
         String a = schema("a", "\"properties\":{\"x\":{\"$ref\":\"b.json\"}}");
         assertThrows(IOException.class, () -> bundle(a));
+    }
+
+    @Test
+    public void testNestedIdThrows() {
+        String a = schema("a", "\"properties\":{\"x\":{\"$id\":\"" + id("x") + "\",\"type\":\"string\"}}");
+        assertThrows(IOException.class, () -> bundle(a));
+    }
+
+    @Test
+    public void testNestedIdInReferencedSchemaThrows() {
+        schema("b", "\"$defs\":{\"y\":{\"$id\":\"" + id("y") + "\",\"type\":\"string\"}}");
+        String a = schema("a", "\"properties\":{\"x\":{\"$ref\":\"b.json\"}}");
+        assertThrows(IOException.class, () -> bundle(a));
+    }
+
+    @Test
+    public void testPropertyNamedIdIsAllowed() throws IOException {
+        schema("b", "\"type\":\"string\"");
+        String a = schema("a", "\"properties\":{\"$id\":{\"$ref\":\"b.json\"}}");
+        assertTrue(bundle(a).get("$defs").has(id("b")));
     }
 
     /**
