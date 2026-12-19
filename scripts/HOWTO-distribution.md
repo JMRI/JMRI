@@ -698,7 +698,7 @@ This is the next release in the 5.20 cycle. It's intended to be created from the
 
 - Go to the GitHub PR and Issues [labels list](https://github.com/JMRI/JMRI/labels) and remove any "[afterNextTestRelease](https://github.com/JMRI/JMRI/labels/After%20Next%20Test%20Release)" (and "[afterNextProductionRelease](https://github.com/JMRI/JMRI/labels/After%20Next%20Production%20Release)" if appropriate) labels from pending items
 
-- If this is a production release, update the "Downloads" badge in the JMRI/JMRI README.md file in the JMRI and website repositories and commit back.
+- If this is a production release, update the "Downloads" badge in the README.md file in the website repository and commit back. (The badges in the JMRI/JMRI README.md update themselves.)
 
 ====================================================================================
 
