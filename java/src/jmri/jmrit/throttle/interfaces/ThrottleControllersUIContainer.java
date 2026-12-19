@@ -20,12 +20,21 @@ public interface ThrottleControllersUIContainer {
     int getNbThrottlesControllers();
     
     /**
-     * Created a new throttle controller
+     * Create a new throttle controller in that throttle container
      *
      * @return the newly created throttle controller
      */    
     ThrottleControllerUI newThrottleController();
     
+    /**
+     * Create a new throttle controller at position n in that throttle container list
+     *
+     * @param n position of the new controller in its container
+     *
+     * @return the newly created throttle controller
+     */
+    ThrottleControllerUI newThrottleController(int n);
+
     /**
      * Adds an existing throttle controller to that container list at position n
      *
