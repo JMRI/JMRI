@@ -1,6 +1,6 @@
 ![JMRI logo](resources/logo.svg)
 
-# JMRI®: Java Model Railroad Interface
+# JMRI<sup>®</sup>: Java Model Railroad Interface
 
 Open source tools for model railroad computer control
 
@@ -25,7 +25,7 @@ Open source tools for model railroad computer control
 
 JMRI is a set of tools for controlling a model railroad with a computer. It's for hobbyists who want computer control without having to build a whole system from scratch. Volunteers develop it as an open source project.
 
-- **DecoderPro®** manages locomotive rosters and programs DCC decoders.
+- **DecoderPro<sup>®</sup>** manages locomotive rosters and programs DCC decoders.
 - **PanelPro™** builds control panels and handles signaling, automation and scripting.
 - **DispatcherPro™** dispatches trains and can run them automatically.
 - **OperationsPro™** routes freight cars and generates train manifests.
@@ -50,4 +50,4 @@ Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) to build JMRI,
 
 JMRI is released under the GNU General Public License v2 with a linking exception. See [LICENSE.txt](LICENSE.txt).
 
-JMRI®, DecoderPro®, PanelPro™, DispatcherPro™, OperationsPro™, SoundPro™ and the associated logos are JMRI trademarks. See [copyright, trademarks and licenses](https://www.jmri.org/copyright.shtml).
+JMRI<sup>®</sup>, DecoderPro<sup>®</sup>, PanelPro™, DispatcherPro™, OperationsPro™, SoundPro™ and the associated logos are JMRI trademarks. See [copyright, trademarks and licenses](https://www.jmri.org/copyright.shtml).
