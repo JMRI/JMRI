@@ -287,6 +287,35 @@ public class AutoActiveTrainStopByDistanceTest {
     }
 
     /**
+     * With Dispatcher's option, the train stops when its stopping sensor
+     * first reports, not when the sensor's debounce delay going active has
+     * passed: here a delay of 2 s.
+     */
+    @Test
+    public void testStopsAsTheStoppingSensorFirstReports() {
+        startTrain();
+        jmri.util.ThreadingUtil.runOnGUI(() -> dispatcher.setStopSensorsAtFirstReport(true));
+        stopSensor.setUseDefaultTimerSettings(false);
+        stopSensor.setSensorDebounceGoingActiveTimer(2000);
+        runToFinalSection();
+        JUnitUtil.waitFor(() -> Math.abs(speed() - MIN_RELIABLE) < 0.01f,
+                () -> "did not slow to the minimum reliable speed, speed " + speed());
+        jmri.util.ThreadingUtil.runOnLayout(() -> {
+            try {
+                stopSensor.setKnownState(Sensor.ACTIVE);
+            } catch (jmri.JmriException ex) {
+                throw new IllegalStateException(ex);
+            }
+        });
+        // the sensor goes active 2 s after it first reports, so 300 ms tells the two apart
+        JUnitUtil.waitFor(300);
+        assertEquals(Sensor.INACTIVE, stopSensor.getKnownState(), "the sensor's delay has not passed");
+        assertEquals(0.0f, speed(), TOLERANCE, "stopped at the sensor's first report");
+        JUnitUtil.waitFor(() -> stopSensor.getKnownState() == Sensor.ACTIVE, "the sensor went active");
+        finish();
+    }
+
+    /**
      * While the train approaches its stop, it keeps following its own Blocks:
      * each Block its head enters in the final Section is registered.
      */
