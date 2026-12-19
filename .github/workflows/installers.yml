@@ -28,6 +28,7 @@ jobs:
       branch: ${{ steps.target.outputs.branch }}
       pr: ${{ steps.target.outputs.pr }}
       official: ${{ steps.target.outputs.official }}
+      too-old: ${{ steps.too-old.outputs.too-old }}
     steps:
     # catch mistakes in the form within seconds, not after a 15 minute build
     - name: Work out what to build
@@ -88,6 +89,16 @@ jobs:
       with:
         ref: ${{ steps.target.outputs.checkout }}
         persist-credentials: false
+    # the steps below need these parts of the branch, so fail now and not after a 15 minute build
+    - name: Check that the branch has what this workflow needs
+      id: too-old
+      run: |
+        if ! grep -q 'name="packages-ci"' build.xml \
+            || ! grep -q 'SAVE_UNINSTALLER' scripts/WinInstallFiles/InstallJMRI.nsi; then
+          echo "too-old=true" >> "$GITHUB_OUTPUT"
+          echo "::error::This branch is older than the installer workflow. Merge master into this branch, then build again."
+          exit 1
+        fi
     - name: Set up JDK 11
       uses: actions/setup-java@v6
       with:
@@ -186,7 +197,8 @@ jobs:
   macos-sign:
     name: Sign macOS installer
     needs: build
-    runs-on: macos-latest
+    # Intel, because GitHub's arm64 Mac runners are often not available (actions/runner-images#15291)
+    runs-on: macos-26-intel
     timeout-minutes: 120
     # secrets live in this environment; restrict it to protected branches
     environment: installer-signing
@@ -452,15 +464,16 @@ jobs:
         retention-days: ${{ needs.build.outputs.pr && 30 || '' }}
         if-no-files-found: error
 
-  # branch builds only: starts Upload Installers for this run. A dispatch is needed because a run
-  # that GITHUB_TOKEN started (Master Installers, Nightly Installers) starts no workflow_run.
+  # starts Upload Installers for this run, which copies it to jmri.org (a PR's build to its own folder).
+  # A dispatch is needed because a run that GITHUB_TOKEN started (Master Installers, Nightly
+  # Installers) starts no workflow_run.
   upload:
     name: Start jmri.org upload
     # waits for draft-release (official builds only) so the upload doesn't wait out the draft release; it is
     # skipped on other builds, which then start the upload as soon as the signing jobs end
     needs: [build, macos-sign, windows-sign, draft-release]
     if: >-
-      !cancelled() && github.repository == 'JMRI/JMRI' && needs.build.outputs.pr == ''
+      !cancelled() && github.repository == 'JMRI/JMRI'
       && needs.build.result == 'success' && needs.macos-sign.result == 'success'
       && needs.windows-sign.result == 'success' && needs.draft-release.result != 'failure'
     runs-on: ubuntu-latest
@@ -546,6 +559,7 @@ jobs:
       PR: ${{ needs.build.outputs.pr }}
       COMMIT: ${{ inputs.commit }}
       BUILD_RESULT: ${{ needs.build.result }}
+      TOO_OLD: ${{ needs.build.outputs.too-old }}
       MACOS_RESULT: ${{ needs.macos-sign.result }}
       WINDOWS_RESULT: ${{ needs.windows-sign.result }}
       RUN_ID: ${{ github.run_id }}
@@ -556,6 +570,12 @@ jobs:
         at=${COMMIT:+ (${COMMIT:0:9})}
         if [ "$BUILD_RESULT" = cancelled ] || [ "$MACOS_RESULT" = cancelled ] || [ "$WINDOWS_RESULT" = cancelled ]; then
           echo "Cancelled, most likely by a newer build of this PR, so no comment"
+          exit 0
+        fi
+        if [ "$TOO_OLD" = true ]; then
+          gh pr comment "$PR" -R "$REPO" --body "Installer build for PR #$PR$at failed: $RUN_URL
+
+        This branch is older than the installer workflow. Merge master into this branch, then build again."
           exit 0
         fi
         if [ "$BUILD_RESULT" != success ] || [ "$MACOS_RESULT" != success ] || [ "$WINDOWS_RESULT" != success ]; then
@@ -570,4 +590,4 @@ jobs:
         - Windows: $(link installer-windows)
         - Linux: $(link installer-linux)
 
-        Available until $(date -u -d "$expires" '+%b %-d, %Y'). You need to be signed in to GitHub to download. For testing only, not published to jmri.org."
+        Available until $(date -u -d "$expires" '+%b %-d, %Y'). You need to be signed in to GitHub to download these; a copy for everyone goes to jmri.org, and its link follows when it is there. For testing only."

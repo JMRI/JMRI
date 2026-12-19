@@ -21,6 +21,10 @@ public class DirectoryHandler extends ResourceHandler {
         super(new DirectoryService());
         super.setDirectoriesListed(true);
         super.setWelcomeFiles(new String[]{"index.shtml", "index.html"}); // NOI18N
+        // Static web content is often customized during JMRI development.
+        // Require browsers to revalidate cached files so normal reloads pick
+        // up updated CSS and JavaScript without manually clearing the cache.
+        super.setCacheControl("no-cache");
         super.setResourceBase(resourceBase);
     }
 }

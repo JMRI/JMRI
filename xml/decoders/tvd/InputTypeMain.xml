@@ -16,5 +16,5 @@
 <!-- input type choice  v1.0  -->
 <enumVal xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
     <enumChoice choice="General"/>
-    <enumChoice choice="TVD Detector"/>
+    <enumChoice choice="N3IX Detector"/>
 </enumVal>

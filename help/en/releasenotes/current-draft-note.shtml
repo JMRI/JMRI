@@ -26,6 +26,15 @@
 
         <h4>CBUS</h4>
             <ul>
+                <li>CBUS Node Manager: a new option, Options &gt; VLCB Modules: Use VLCB Protocol,
+                    uses the VLCB protocol with modules that report themselves as VLCB. At present
+                    it treats each Node Variable write and event teach to a VLCB module as done when
+                    the module answers with GRSP, as VLCB specifies, instead of WRACK. Off by
+                    default.</li>
+                <li>CBUS Reporters can clear their report a chosen time after the last tag read:
+                    choose it in the Reporter Table's new Clear CBUS Reporter column (Never, as
+                    before, unless chosen). The CbusReporterTimeoutControl.py script is no longer
+                    needed.</li>
                 <li></li>
             </ul>
 
@@ -91,6 +100,9 @@
 
         <h4>LocoNet</h4>
             <ul>
+                <li>Train tracking and the roster's running time now follow the speed and direction
+                    of locos driven by any throttle on LocoNet (DT, UT and FRED throttles, other
+                    programs), not only JMRI's own, as they already do on CBUS.</li>
                 <li></li>
             </ul>
 
@@ -366,7 +378,7 @@
 
         <h4>Tam Valley Depot</h4>
             <ul>
-                <li></li>
+            <li>Update the QuadLN_S decoder template to support new features in firmware V3.6.</li>
             </ul>
 
         <h4>TAMS</h4>
@@ -456,6 +468,11 @@
    <h3>Dispatcher</h3>
         <a id="Dispatcher" name="Dispatcher"></a>
         <ul>
+             <li>New options Keep Off Track Held by Warrants, Keep Off Track Ahead of Moving Trains
+                 and Keep Off Entry/Exit Routes. Each is off by default.</li>
+             <li>Tools &gt; Train Tracking &gt; Set-up Checks no longer reports, in scales smaller
+                 than HO, a Section's stop point less than 100 mm past the last place before it
+                 where a train is seen, and its report of one further away is shorter.</li>
              <li></li>
         </ul>
 
@@ -476,10 +493,21 @@
         <ul>
             <li>The dock position for Marker icons are now staggered
                 so that docked Markers don't overlap.</li>
+            <li>With Show Trains from Train Tracking on, a train is drawn to its length, back from
+                where train tracking estimates its front to be, along the way its turnouts are set,
+                and, with the new Redraw Moving Trains choice, is seen moving within its Block. It
+                is no longer drawn along hidden track, nor along a turnout's leg it is not on, and
+                its arrowhead points the way the turnout is set.</li>
+            <li>The turntable editor has a new setting, Bridge turns, for which end of the bridge a
+                DCC controlled turntable brings to the selected ray: the long end (the default) or
+                the shorter way round. Only simulated trains use it.</li>
         </ul>
 
         <h4>NX - Entry/Exit Tool</h4>
             <ul>
+                <li>A route set with full interlocking holds its Blocks for Dispatcher and Warrants.
+                    A new option, Keep off track held by Dispatcher, Warrants and moving trains, is
+                    off by default.</li>
                 <li></li>
             </ul>
 
@@ -540,6 +568,11 @@
     <h3>Roster</h3>
         <a id="Roster" name="Roster"></a>
         <ul>
+            <li>The Speed Profiling window has a Time-out for Each Sensor: if the loco doesn't reach
+                the next sensor, or clear the timed section, in that many seconds, it is stopped and
+                the profile ends, keeping the speeds measured. Empty, as by default, it waits for
+                ever as before. At the end of a profile, any speed no faster than a lower setting's
+                in the same direction is listed, to be checked.</li>
             <li></li>
         </ul>
 
@@ -604,6 +637,9 @@
     <h3>Throttle</h3>
         <a id="throttle" name="throttle"></a>
         <ul>
+            <li>Train tracking now follows the speed step a loco was sent, not the speed setting a
+                throttle was asked for, and is told of loco functions turned on and off, from JMRI's
+                own throttles and, on CBUS, from every cab on the bus.</li>
             <li></li>
         </ul>
 
@@ -622,12 +658,18 @@
     <h3>Turnouts, Lights, Sensors and other elements</h3>
         <a id="TLae" name="TLae"></a>
         <ul>
+            <li>Blocks: a new Track tab in the Edit Block window sets a Block's power sensor (Active
+                while its track has power, or inverted), such as a power district's trip output or a
+                section switch, and its error sensor (Active while it has a track error, from a
+                short circuit or derailment detector), as OBlocks already have.</li>
             <li></li>
         </ul>
 
    <h3>Warrants</h3>
         <a id="Wt" name="Wt"></a>
         <ul>
+            <li>New preferences Keep off track held by Dispatcher, Keep off track ahead of moving
+                trains and Keep off Entry/Exit routes. Each is off by default.</li>
             <li></li>
         </ul>
 
@@ -640,6 +682,13 @@
    <h3>Web Server</h3>
         <a id="server" name="server"></a>
         <ul>
+            <li>The hidden status of text labels is now reflected on web clients</li>
+            <li>JMRI's web server now instructs the web clients to check 
+                their cached versions of CSS and JavaScript files.  
+                This avoids the need to manually refresh web browser caches 
+                when JMRI's web support is updated.</li>
+            <li>Layout Editor turnouts and end bumpers are now drawn in the 
+                web client in the same proportions as on the Layout Editor panel.</li>
             <li>JSON server: in the JSON schemas for sensors, turnouts,
                 memories, blocks and the other named items, messages from a
                 client can now include the properties that only the server
@@ -657,6 +706,10 @@
                 report.
                 A client can also send back the train of an OBlock when the
                 train does not change. Before, the server could reject it.</li>
+            <li>Each login to the permission system, from a browser or a JSON client, gets a new
+                session ID that can't be predicted. A new help page, Web Access from the Internet,
+                says how to put a reverse proxy in front of the web server for HTTPS and a limit on
+                logins.</li>
         </ul>
 
     <h3>Where Used</h3>
@@ -715,5 +768,63 @@
                 the end of the installation.</li>
             <li>On Windows, the messages about a missing or old Java version are clearer, and they
                 show where to get help to install Java.</li>
+            <li>Train tracking: Tools &gt; Train Tracking &gt; Set-up Checks now also reports a
+                Block and an OBlock that look like the same track but have different sensors or
+                lengths, a Block or OBlock speed the signal speed table doesn't know, and a signal
+                mast that Signal Mast Logic can't find on a Layout Editor panel's track.</li>
+            <li>Train tracking: Set-up Checks can hide findings: select them and press Hide. They
+                stay hidden in later sessions until what they say changes. Show Hidden (n) lists
+                them, greyed, and Show Again shows them as before.</li>
+            <li>Train tracking: a train that runs out of a Block onto track that isn't a Block, such
+                as a fiddle yard with no detection, is now taken as having left detected track, not
+                warned about as stalled and then lost. Train tracking finds such places from Layout
+                Editor panels; Edit Block's new Trains Can Leave onto Undetected Track setting
+                corrects them. It allows for a detector that reports late on the next Block, and a
+                train seen there soon after is put back. When the Block next shows occupied with no
+                train to explain it, the Block dialog offers the train that left there first.</li>
+            <li>Train tracking: trains are followed again when train tracking starts before the
+                panel file loads, as it does when Layout Editor's Show Trains from Train Tracking is
+                on at start-up.</li>
+            <li>Train tracking: a train detected only in places, such as Head and Tail, or whose
+                detection has never been set, such as one driven only from a throttle, is no longer
+                marked estimated while only its undetected middle is over a Block, as when it
+                crosses a Block shorter than the gap between its detected parts.</li>
+            <li>Train tracking no longer loses a train when the points behind it are set for the
+                next train before JMRI has handled its move into the next Block, as Dispatcher does
+                on a busy or slow computer. The train is followed by the way the points lay when it
+                got there.</li>
+            <li>Train tracking recordings (Tools &gt; Train Tracking &gt; Diagnostics) now hold the
+                state when they started, the trains placed, and turnout, reporter and power changes,
+                and time each Block sensor change when it was received. A replay in a profile whose
+                connections are all simulators uses the panel file's own sensors and turnouts, so a
+                layout's panel file can be used unchanged. Preferences &gt; Train Tracking can
+                record every session (off unless chosen), keeping the 10 most recent.</li>
+            <li>Train tracking's measurements (Tools &gt; Train Tracking &gt; Measurements) are kept
+                from one session to the next, in traintracking/measurements.json in the profile's
+                user files, written when JMRI stops; a figure is dropped when its Block's sensor
+                changes. A crossing or holding time is no longer measured from a time train tracking
+                only worked out later.</li>
+            <li>Simulated trains: a train on a turntable's bridge keeps facing the same end of it
+                while it turns, so it may have to change direction to leave by the ray it was turned
+                to, as on a real turntable. It can also run onto the bridge from the ray straight
+                across from the selected one.</li>
+            <li>Simulated trains: Place Simulated Train, with Also tell train tracking it is here
+                ticked, gives train tracking the train's length and how it is detected, as well as
+                where it is.</li>
+            <li>API: new <code>jmri.BlockHolders</code>, which says what holds the track of a Block,
+                and <code>jmri.implementation.TrainHoldsBlockAhead</code>.</li>
+            <li>API: <code>jmri.BlockPower</code> says whether a Block's track is powered, unpowered
+                or not known, and <code>jmri.BlockTrackError</code> whether it has a track error,
+                each with the reason and a property change.</li>
+            <li>API: <code>jmri.jmrit.logix.BlockSettingsCheck</code> and
+                <code>jmri.jmrit.display.layoutEditor.SignalMastOffTrackCheck</code>;
+                <code>TrainTrackingChecks.Kind.SIGNAL_MAST_OFF_TRACK</code>.</li>
+            <li>API: <code>SpeedStepMode.quantise(float)</code>;
+                <code>LocoSpeedSource.Listener.functionChanged()</code> (a default method).</li>
+            <li>API: <code>TrainRecordManager.reportLeftDetectedTrack()</code>,
+                <code>TrainRecord.getLeftDetectedTrackAt()</code>,
+                <code>jmri.jmrit.trainrecord.BlockExits</code>.</li>
+            <li>API: <code>jmri.jmrit.trainrecord.DetectorDelays</code>;
+                <code>TrainTrackingMeasurements.setDetectorDelay(Block, double)</code>.</li>
         </ul>
 

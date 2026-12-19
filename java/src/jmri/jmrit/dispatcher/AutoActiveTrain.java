@@ -3912,7 +3912,7 @@ public class AutoActiveTrain implements ThrottleListener {
                 setTargetSpeed((-1));
             }
             if (rosterEntry != null) {
-                rosterEntry.getSpeedProfile().setExtraInitialDelay(1500f);
+                rosterEntry.getSpeedProfile().setExtraInitialDelay(_dispatcher.getStopResponseTime());
                 warnScaleCapNotApplicable("setTargetSpeed (speed profile stop planner)", getIsForward());
                 rosterEntry.getSpeedProfile().setMinMaxLimitsKmh(minReliableOperatingSpeed, maxSpeed,
                         AutoActiveTrain.this._maxSpeedScaleKmh,

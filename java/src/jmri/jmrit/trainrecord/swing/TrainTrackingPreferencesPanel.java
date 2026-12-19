@@ -1,5 +1,7 @@
 package jmri.jmrit.trainrecord.swing;
 
+import java.awt.BorderLayout;
+
 import javax.swing.BoxLayout;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
@@ -25,6 +27,9 @@ import org.openide.util.lookup.ServiceProvider;
 @ServiceProvider(service = PreferencesPanel.class)
 public class TrainTrackingPreferencesPanel extends JPanel implements PreferencesPanel {
 
+    /** The width the text above a value wraps at, in pixels. */
+    private static final int TEXT_WIDTH = 450;
+
     private final JSpinner stoppingTime = new JSpinner(new SpinnerNumberModel(
             TrainTrackingPreferences.DEFAULT_STOPPING_TIME, TrainTrackingPreferences.MIN_STOPPING_TIME,
             TrainTrackingPreferences.MAX_STOPPING_TIME, 1));
@@ -36,38 +41,45 @@ public class TrainTrackingPreferencesPanel extends JPanel implements Preferences
 
     /** Make the tab, showing the preferences as they are. */
     public TrainTrackingPreferencesPanel() {
-        setLayout(new BoxLayout(this, BoxLayout.PAGE_AXIS));
-        JPanel row = new JPanel(new WrapLayout(WrapLayout.LEFT));
-        JLabel label = new JLabel(Bundle.getMessage("PreferencesStoppingTime"));
-        label.setLabelFor(stoppingTime);
-        row.add(label);
-        row.add(stoppingTime);
-        row.add(new JLabel(Bundle.getMessage("PreferencesSeconds")));
-        String tip = Bundle.getMessage("PreferencesStoppingTimeToolTip");
-        label.setToolTipText(tip);
-        stoppingTime.setToolTipText(tip);
-        add(row);
-
+        super(new BorderLayout());
         arrivalAllowance.setEditor(new JSpinner.NumberEditor(arrivalAllowance, "0.0#"));
-        JPanel row2 = new JPanel(new WrapLayout(WrapLayout.LEFT));
-        JLabel label2 = new JLabel(Bundle.getMessage("PreferencesArrivalAllowance"));
-        label2.setLabelFor(arrivalAllowance);
-        row2.add(label2);
-        row2.add(arrivalAllowance);
-        row2.add(new JLabel(Bundle.getMessage("PreferencesArrivalAllowanceAfter")));
-        String tip2 = Bundle.getMessage("PreferencesArrivalAllowanceToolTip");
-        label2.setToolTipText(tip2);
-        arrivalAllowance.setToolTipText(tip2);
-        add(row2);
-
         recordSessions.setToolTipText(Bundle.getMessage("PreferencesRecordSessionsToolTip"));
-        JPanel row3 = new JPanel(new WrapLayout(WrapLayout.LEFT));
-        row3.add(recordSessions);
-        add(row3);
+        JPanel record = new JPanel(new WrapLayout(WrapLayout.LEFT));
+        record.add(recordSessions);
+
+        JPanel settings = new JPanel();
+        settings.setLayout(new BoxLayout(settings, BoxLayout.PAGE_AXIS));
+        settings.add(setting(Bundle.getMessage("PreferencesTimeToStop"), stoppingTime,
+                Bundle.getMessage("PreferencesSeconds"), Bundle.getMessage("PreferencesStoppingTimeToolTip")));
+        settings.add(setting(Bundle.getMessage("PreferencesTimeToNextBlock"), arrivalAllowance,
+                Bundle.getMessage("PreferencesTimesAsLong"), Bundle.getMessage("PreferencesArrivalAllowanceToolTip")));
+        settings.add(record);
+        add(settings, BorderLayout.NORTH); // at the top, not spread down the window
 
         stoppingTime.setValue(preferences().getStoppingTime());
         recordSessions.setSelected(preferences().isRecordSessions());
         arrivalAllowance.setValue(preferences().getArrivalAllowance());
+    }
+
+    /**
+     * A line saying what a value is for, above the value and its units. The
+     * line wraps, so that a translation can be as long as it needs to be.
+     */
+    static JPanel setting(String text, JSpinner value, String units, String toolTip) {
+        JLabel label = new JLabel("<html><body width='" + TEXT_WIDTH + "'>" + text + "</body></html>"); // NOI18N
+        label.setLabelFor(value);
+        label.setToolTipText(toolTip);
+        value.setToolTipText(toolTip);
+
+        JPanel above = new JPanel(new WrapLayout(WrapLayout.LEFT));
+        above.add(label);
+        JPanel below = new JPanel(new WrapLayout(WrapLayout.LEFT));
+        below.add(value);
+        below.add(new JLabel(units));
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.add(above, BorderLayout.NORTH);
+        panel.add(below, BorderLayout.CENTER);
+        return panel;
     }
 
     private static TrainTrackingPreferences preferences() {

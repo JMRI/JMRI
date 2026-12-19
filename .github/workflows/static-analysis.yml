@@ -26,6 +26,7 @@ jobs:
   build:
 
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
     - uses: actions/checkout@v7
@@ -47,9 +48,9 @@ jobs:
         # compile with ECJ for warnings or errors
         mvn antrun:run -Danttarget=tests-warnings-check
         # run Spotbugs and Checkstyle
-        mvn clean test -U -P travis-spotbugs --batch-mode --file=pom.xml
+        mvn clean test -P travis-spotbugs --batch-mode --file=pom.xml
         # run Javadoc
-        mvn javadoc:javadoc -U --batch-mode --file=pom.xml
+        mvn javadoc:javadoc --batch-mode --file=pom.xml
         # check html
         mvn exec:exec -P travis-scanhelp --file=pom.xml
         # check properties

@@ -103,6 +103,21 @@
             "center off" style for shunting, rather than the "full-range with separate direction
             key"</td>
           </tr>
+          <tr>
+            <td><strong>roles</strong> <span class="since">since 5.19.3</span>
+            </td>
+            <td>What the function does for running the loco automatically: click the cell
+            and check any of <strong>Momentum off</strong>, <strong>Brake</strong>,
+            <strong>Drive hold</strong>, <strong>Load</strong> and <strong>Sound on</strong>.
+            Dispatcher offers the Momentum off, Brake and Drive hold functions as
+            <a href="../../package/jmri/jmrit/dispatcher/NewTrain.shtml#functionsoffatstart">Functions
+            Off at Start</a>, since a train left with one of them on may not move or may not slow as
+            expected, and
+            <a href="../../package/jmri/jmrit/roster/swing/StoppingCheck.shtml">Check Starting and
+            Stopping Settings</a> lists them. Shunting has its own column, so it is not in this
+            list. A role this version of JMRI doesn't know, saved by a newer one, is left out with
+            a warning.</td>
+          </tr>
         </tbody>
       </table>
 

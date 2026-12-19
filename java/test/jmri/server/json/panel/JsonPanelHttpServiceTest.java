@@ -33,6 +33,9 @@ public class JsonPanelHttpServiceTest {
                 .put(JSON.VALUE, "displayOptionsChanged");
         assertDoesNotThrow(() -> cache.validateData(JsonPanelServiceFactory.PANEL_DISPLAY_OPTIONS,
                 server, true, request));
+        // what the server sends is a valid client message; value is read only
+        assertDoesNotThrow(() -> cache.validateData(JsonPanelServiceFactory.PANEL_DISPLAY_OPTIONS,
+                server, false, request));
         ObjectNode bad = mapper.createObjectNode().put(JSON.VALUE, "displayOptionsChanged");
         assertThrows(JsonException.class, () -> cache.validateData(JsonPanelServiceFactory.PANEL_DISPLAY_OPTIONS,
                 bad, true, request));
