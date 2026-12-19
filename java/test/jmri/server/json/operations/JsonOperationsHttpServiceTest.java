@@ -1516,6 +1516,43 @@ public class JsonOperationsHttpServiceTest extends JsonHttpServiceTestBase<JsonO
 
     }
 
+    /**
+     * A rename to the same name, or to something that is not text, changes
+     * nothing.
+     */
+    @Test
+    public void testRenameToSameName() throws JsonException {
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.POST, 0);
+        Car car = InstanceManager.getDefault(CarManager.class).getByRoadAndNumber("CP", "C10099");
+        car.setKernel(InstanceManager.getDefault(KernelManager.class).newKernel("test1"));
+        String[][] objects = {{JsonOperations.KERNEL, "test1"}, {JsonOperations.CAR_TYPE, car.getTypeName()}};
+        for (String[] object : objects) {
+            String type = object[0];
+            String name = object[1];
+            JsonNode before = service.doGet(type, name, NullNode.getInstance(), request);
+            JsonNode reply = service.doPost(type, name, before.path(JSON.DATA), request);
+            assertEquals(name, reply.path(JSON.DATA).path(JSON.RENAME).asText(), type);
+            assertEquals(reply, service.doPost(type, name, reply.path(JSON.DATA), request), type);
+            ObjectNode notText = mapper.createObjectNode().put(JSON.NAME, name);
+            notText.putObject(JSON.RENAME);
+            assertEquals(reply, service.doPost(type, name, notText, request), type);
+            assertEquals(before, service.doGet(type, name, NullNode.getInstance(), request), type);
+        }
+        assertEquals("test1", car.getKernelName());
+    }
+
+    @Test
+    public void testPutTrackWithEmptyType() {
+        Location location = InstanceManager.getDefault(LocationManager.class).getList().get(0);
+        int tracks = location.getTracksList().size();
+        JsonNode data = mapper.createObjectNode().put(JSON.USERNAME, "No Type").put(JSON.TYPE, "")
+                .put(JSON.LOCATION, location.getId());
+        JsonException ex = assertThrowsExactly(JsonException.class, () -> service.doPut(JSON.TRACK, "", data,
+                new JsonRequest(locale, JSON.V5, JSON.PUT, 0)));
+        assertEquals(400, ex.getCode());
+        assertEquals(tracks, location.getTracksList().size());
+    }
+
     @Test
     public void testClearingDestination() throws JsonException {
         JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.POST, 0);

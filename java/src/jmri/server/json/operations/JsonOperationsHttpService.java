@@ -111,7 +111,7 @@ public class JsonOperationsHttpService extends JsonHttpService {
             case CAR:
                 return message(type, postCar(name, data, locale, id), id);
             case CAR_TYPE:
-                if (data.path(RENAME).isTextual()) {
+                if (data.path(RENAME).isTextual() && !data.path(RENAME).asText().equals(name)) {
                     newName = data.path(RENAME).asText();
                     InstanceManager.getDefault(CarTypes.class).replaceName(name, newName);
                 }
@@ -119,7 +119,8 @@ public class JsonOperationsHttpService extends JsonHttpService {
             case ENGINE:
                 return message(type, postEngine(name, data, locale, id), id);
             case KERNEL:
-                if (data.path(RENAME).isTextual()) {
+                // deleting the old name would delete a kernel that keeps its name
+                if (data.path(RENAME).isTextual() && !data.path(RENAME).asText().equals(name)) {
                     newName = data.path(RENAME).asText();
                     InstanceManager.getDefault(KernelManager.class).replaceKernelName(name, newName);
                     InstanceManager.getDefault(KernelManager.class).deleteKernel(name);
@@ -215,11 +216,11 @@ public class JsonOperationsHttpService extends JsonHttpService {
                             Bundle.getMessage(locale, JsonException.ERROR_MISSING_PROPERTY_PUT, USERNAME, type), id); // NOI18N
                 }
                 userName = data.path(USERNAME).asText();
-                if (data.path(TYPE).isMissingNode()) {
+                String trackType = data.path(TYPE).asText();
+                if (trackType.isEmpty() || data.path(TYPE).isNull()) {
                     throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
                             Bundle.getMessage(locale, JsonException.ERROR_MISSING_PROPERTY_PUT, TYPE, type), id); // NOI18N
                 }
-                String trackType = data.path(TYPE).asText();
                 if (data.path(LOCATION).isMissingNode()) {
                     throw new JsonException(HttpServletResponse.SC_BAD_REQUEST,
                             Bundle.getMessage(locale, JsonException.ERROR_MISSING_PROPERTY_PUT, LOCATION, type), id); // NOI18N

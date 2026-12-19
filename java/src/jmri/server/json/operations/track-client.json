@@ -37,7 +37,7 @@
                 "string",
                 "null"
             ],
-            "description": "The type of track",
+            "description": "The type of track; it cannot be null or an empty string when PUTing a track",
             "enum": [
                 "Interchange",
                 "Siding",
