@@ -91,6 +91,16 @@ public class JsonRoundTripTest {
             JSON.TYPE, "a client only sends the name to look up",
             JSON.VERSION, "a client sends no data");
 
+    /** What to do about each kind of problem, for the failure message. */
+    private static final String HOW_TO_FIX = "\n\nHow to fix:"
+            + "\n- no data: create an object of the type in setUp(), or add the type and a reason to NOT_TESTED."
+            + "\n- server schema: the service sends data that <type>-server.json does not describe."
+            + " Correct the schema or the service."
+            + "\n- client schema: a client must be able to send back what it got from the server."
+            + " Correct <type>-client.json, and mark a property that the service ignores as readOnly."
+            + " If a client never sends this data, add the type and a reason to NOT_CLIENT_DATA."
+            + "\n- message: json-server.json does not describe the message around the data.";
+
     private static final String AUDIO_FACTORY_PROPERTY = "jmri.jmrit.audio.DefaultAudioManager.implementation";
 
     private final ObjectMapper mapper = new ObjectMapper();
@@ -119,17 +129,21 @@ public class JsonRoundTripTest {
                 try {
                     JsonNode result = get(service, type);
                     if (result.isEmpty()) {
-                        problems.put(type, "nothing to GET");
+                        problems.put(type + " (no data)", "GET returned nothing");
                     }
                     for (JsonNode message : result.isArray() ? result : List.of(result)) {
                         check(cache, message, problems);
                     }
                 } catch (JsonException ex) {
-                    problems.put(type, "GET failed: " + ex.getMessage());
+                    problems.put(type + " (no data)", "GET failed: " + ex.getMessage());
                 }
             }
         }
-        assertTrue(problems.isEmpty(), () -> "Types that do not match their schemas: " + problems);
+        if (!problems.isEmpty()) {
+            StringBuilder message = new StringBuilder("JSON types that do not match their schemas:");
+            problems.forEach((key, problem) -> message.append("\n- ").append(key).append(": ").append(problem));
+            fail(message.append(HOW_TO_FIX).toString());
+        }
     }
 
     private JsonNode get(JsonHttpService service, String type) throws JsonException {
@@ -151,16 +165,16 @@ public class JsonRoundTripTest {
             throws JsonException {
         // the type of the message, since a list of rollingStock has cars and engines
         String type = message.path(JSON.TYPE).asText();
-        addProblems(cache.getServerSchema(JSON.JSON, request), message, type + " message", problems);
+        addProblems(cache.getServerSchema(JSON.JSON, request), message, type + " (message)", problems);
         JsonNode data = message.path(JSON.DATA);
-        addProblems(cache.getServerSchema(type, request), data, type + " server", problems);
+        addProblems(cache.getServerSchema(type, request), data, type + " (server schema)", problems);
         if (NOT_CLIENT_DATA.containsKey(type)) {
             if (cache.getClientSchema(type, request).validate(data).isEmpty()) {
-                problems.put(type + " client", "is valid now, so remove it from NOT_CLIENT_DATA");
+                problems.put(type + " (client schema)", "is valid now, so remove the type from NOT_CLIENT_DATA");
             }
             return;
         }
-        addProblems(cache.getClientSchema(type, request), data, type + " client", problems);
+        addProblems(cache.getClientSchema(type, request), data, type + " (client schema)", problems);
     }
 
     private static void addProblems(JsonSchema schema, JsonNode node, String key,

@@ -75,17 +75,17 @@ public class JsonSchemaFilesTest {
     public void testSchemaFilesAreConsistent() {
         Map<String, String> ids = new HashMap<>();
         files.forEach((name, schema) -> {
-            assertEquals(DRAFT, schema.path("$schema").asText(), name + " $schema");
+            assertEquals(DRAFT, schema.path("$schema").asText(), name + " $schema must be the draft that JMRI uses");
             String id = schema.path("$id").asText();
-            assertEquals(JsonSchemaBundler.SCHEMA_BASE + name, id, name + " $id");
+            assertEquals(JsonSchemaBundler.SCHEMA_BASE + name, id, name + " $id must match the path of the file");
             assertNull(ids.put(id, name), name + " has the same $id as " + ids.get(id));
             if (name.endsWith(SERVER) || name.endsWith(CLIENT)) {
                 String stem = name.substring(name.lastIndexOf('/') + 1, name.length() - ".json".length());
                 // the schemas for the messages themselves are named json-server and json-client
                 String expected = stem.startsWith("json-") ? "jmri-json-" + stem.substring("json-".length())
                         : "jmri-json-" + stem;
-                assertEquals(expected + "-message", schema.path("title").asText(), name + " title");
-                assertTrue(schema.hasNonNull("description"), name + " has a description");
+                assertEquals(expected + "-message", schema.path("title").asText(), name + " title must match the name of the file");
+                assertTrue(schema.hasNonNull("description"), name + " needs a description");
             }
         });
     }
@@ -99,7 +99,8 @@ public class JsonSchemaFilesTest {
     public void testDefinitionsHaveTypes() {
         files.forEach((name, schema) -> schema.path("$defs").fields().forEachRemaining(definition ->
             assertTrue(definition.getValue().hasNonNull("type"),
-                    name + " definition " + definition.getKey() + " has a type")));
+                    name + " definition " + definition.getKey()
+                            + " needs a type, since a $ref to it accepts any value without one")));
     }
 
     /**
@@ -121,8 +122,9 @@ public class JsonSchemaFilesTest {
         for (Map.Entry<String, JsonNode> entry : files.entrySet()) {
             JsonSchema schema = assertDoesNotThrow(
                     () -> factory.getSchema(bundler.bundle(entry.getValue()), new SchemaValidatorsConfig()),
-                    entry.getKey());
-            assertDoesNotThrow(schema::initializeValidators, entry.getKey());
+                    entry.getKey() + " has a $ref that does not lead to a schema or a definition");
+            assertDoesNotThrow(schema::initializeValidators,
+                    entry.getKey() + " has a $ref that does not lead to a schema or a definition");
         }
     }
 
