@@ -117,10 +117,10 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
             }
         }
         if ("yes".equals(shared.getAttributeValue("startrunning"))) {
-            clock.setRun(true);
+            setRun(clock, true);
             clock.setClockInitialRunState(DO_START);
         } else if ("yes".equals(shared.getAttributeValue("startstopped"))) {
-            clock.setRun(false);
+            setRun(clock, false);
             clock.setClockInitialRunState(DO_STOP);
         } else if (shared.getAttribute("startrunning") != null){
             clock.setClockInitialRunState(DO_NOTHING);
@@ -129,11 +129,11 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
             if (shared.getAttribute("run") != null) {
                 val = shared.getAttributeValue("run");
                 if (val.equals("yes")) {
-                    clock.setRun(true);
+                    setRun(clock, true);
                     clock.setClockInitialRunState(DO_START);
                 }
                 if (val.equals("no")) {
-                    clock.setRun(false);
+                    setRun(clock, false);
                     clock.setClockInitialRunState(DO_STOP);
                 }
             }
@@ -178,7 +178,7 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
                     val2 = shared.getAttributeValue("time");
                     try {
                         clock.setStartSetTime(true, format.parse(val2));
-                        clock.setTime(format.parse(val2));
+                        setTime(clock, format.parse(val2));
                     } catch (ParseException e) {
                         // if non-invertable date format, just skip
                         log.warn("Cannot set date using value stored in file: {}", val2);
@@ -202,7 +202,7 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
             val2 = shared.getAttributeValue("time");
             try {
                 clock.setStartSetTime(true, format.parse(val2));
-                clock.setTime(format.parse(val2));
+                setTime(clock, format.parse(val2));
             } catch (ParseException e) {
                 // if non-invertable date format, just skip
                 log.warn("Cannot set date using value stored in file: {}", val2);
@@ -226,6 +226,24 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
     @Override
     public int loadOrder() {
         return jmri.Manager.TIMEBASE;
+    }
+
+    // a clock that can't start or stop now still loads the rest of its settings
+    private void setRun(Timebase clock, boolean run) {
+        try {
+            clock.setRun(run);
+        } catch (IllegalStateException e) {
+            log.warn("Stored run state not applied to clock {}: {}", clock.getClass().getName(), e.getMessage());
+        }
+    }
+
+    // a clock that can't set its time now still loads the rest of its settings
+    private void setTime(Timebase clock, java.util.Date time) {
+        try {
+            clock.setTime(time);
+        } catch (IllegalStateException e) {
+            log.warn("Stored time not applied to clock {}: {}", clock.getClass().getName(), e.getMessage());
+        }
     }
 
     private static final Logger log = LoggerFactory.getLogger(SimpleTimebaseXml.class);

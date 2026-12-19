@@ -7,6 +7,22 @@
     <test>4</test>
     <modifier>ish</modifier>
   </jmriversion>
+  <timeProviders class="jmri.jmrix.internal.configurexml.InternalTimeProviderManagerXml">
+    <InternalTimeProvider class="jmri.time.implementation.configurexml.InternalTimeProviderXml">
+      <systemName>IUInternalTimeProvider</systemName>
+      <isRunning>no</isRunning>
+      <rate>1.0</rate>
+      <setStartRun>yes</setStartRun>
+      <startRun>yes</startRun>
+      <setStartRate>yes</setStartRate>
+      <startRate>1.0</startRate>
+      <setStartTime>no</setStartTime>
+      <startTime>2019-09-08T20:00:42Z[Etc/GMT]</startTime>
+    </InternalTimeProvider>
+    <ComputerTimeProvider class="jmri.time.implementation.configurexml.ComputerTimeProviderXml">
+      <systemName>IUSystemClock</systemName>
+    </ComputerTimeProvider>
+  </timeProviders>
   <sensors class="jmri.jmrix.internal.configurexml.InternalSensorManagerXml">
     <defaultInitialState>unknown</defaultInitialState>
     <sensor inverted="false">
@@ -221,7 +237,11 @@
   <signalmastlogics class="jmri.managers.configurexml.DefaultSignalMastLogicManagerXml">
     <logicDelay>500</logicDelay>
   </signalmastlogics>
-  <timebase class="jmri.jmrit.simpleclock.configurexml.SimpleTimebaseXml" time="Sun Sep 08 22:00:42 CEST 2019" rate="1.0" startrate="1.0" run="yes" master="yes" sync="no" correct="no" display="no" startstopped="no" startrunning="yes" startsettime="no" startclockoption="0" showbutton="no" startsetrate="yes" />
+  <timebase class="jmri.time.implementation.configurexml.DefaultTimebaseXml">
+    <internalGenerator>yes</internalGenerator>
+    <synchronize>no</synchronize>
+    <correctHardware>no</correctHardware>
+  </timebase>
   <filehistory>
     <operation>
       <type>app</type>

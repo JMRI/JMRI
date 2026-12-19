@@ -177,7 +177,11 @@ public class DCCppClockControl extends DefaultClockControl implements DCCppListe
             ms -= today.getHours() * MSECPERHOUR;     //subtract out current hours
             ms -= today.getMinutes() * MSECPERMINUTE; //subtract out current minutes
             ms += msg.getClockMinutesInt() * MSECPERMINUTE; //add in new minutes from message
-            timebase.setTime(new Date(ms));  //set the fastclock from this msecs value
+            try {
+                timebase.setTime(new Date(ms));  //set the fastclock from this msecs value
+            } catch (IllegalStateException e) {
+                jmri.util.LoggingUtil.warnOnce(log, "Unable to set the fast clock {} from DCC-EX: {}", timebase.getClass().getName(), e.getMessage());
+            }
         }
     }
 

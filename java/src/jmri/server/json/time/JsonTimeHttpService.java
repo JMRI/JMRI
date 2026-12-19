@@ -69,6 +69,8 @@ public class JsonTimeHttpService extends JsonHttpService {
             throw new JsonException(400, Bundle.getMessage(request.locale, "ErrorTimeFormat"), request.id);
         } catch (TimebaseRateException e) {
             throw new JsonException(400, Bundle.getMessage(request.locale, "ErrorRateFactor"), request.id);
+        } catch (IllegalStateException e) {
+            throw new JsonException(409, Bundle.getMessage(request.locale, "ErrorClockRefused", e.getMessage()), request.id);
         }
         return this.doGet(type, name, data, request);
     }

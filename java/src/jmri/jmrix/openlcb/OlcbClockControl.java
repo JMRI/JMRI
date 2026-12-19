@@ -51,7 +51,11 @@ public class OlcbClockControl extends DefaultClockControl {
     private void clockUpdate(String property, Object newValue) {
         switch (property) {
             case TimeProtocol.PROP_RUN_UPDATE:
-                jmriClock.setRun(hardwareClock.isRunning());
+                try {
+                    jmriClock.setRun(hardwareClock.isRunning());
+                } catch (IllegalStateException e) {
+                    jmri.util.LoggingUtil.warnOnce(log, "Failed to set OpenLCB run state to clock {}: {}", jmriClock.getClass().getName(), e.getMessage());
+                }
                 break;
             case TimeProtocol.PROP_RATE_UPDATE:
                 try {
@@ -61,7 +65,11 @@ public class OlcbClockControl extends DefaultClockControl {
                 }
                 break;
             case TimeProtocol.PROP_TIME_UPDATE:
-                jmriClock.setTime(new Date(hardwareClock.getTimeInMsec()));
+                try {
+                    jmriClock.setTime(new Date(hardwareClock.getTimeInMsec()));
+                } catch (IllegalStateException e) {
+                    jmri.util.LoggingUtil.warnOnce(log, "Failed to set OpenLCB time to clock {}: {}", jmriClock.getClass().getName(), e.getMessage());
+                }
                 break;
             default:
                 // no default action.
