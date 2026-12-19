@@ -220,7 +220,12 @@ public class LayoutBlock extends AbstractNamedBean implements PropertyChangeList
                 }
                 log.debug("Registration failed: {}", s);
             }
-            candidate.setUserName(userName);
+
+            if (candidate != null) {
+                candidate.setUserName(userName);
+            } else {
+                throw new IllegalStateException("candidate is null which shouldn't be possible here");
+            }
         }
 
         if (block != candidate || mBlockListener == null) {
