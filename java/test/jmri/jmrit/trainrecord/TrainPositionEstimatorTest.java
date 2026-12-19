@@ -2,6 +2,7 @@ package jmri.jmrit.trainrecord;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -379,6 +380,139 @@ public class TrainPositionEstimatorTest {
         // a lead loco with no speed profile
         ThreadingUtil.runOnLayout(() -> r.setRosterEntries(List.of(second)));
         assertNull(TrainPositionEstimator.estimate(r, Momentum.NONE, entered + 2 * S), "no speed profile");
+    }
+
+    private Block detected(String name, int number, float length) {
+        Block b = new Block("IB" + number, name);
+        b.setLength(length);
+        InstanceManager.getDefault(SensorManager.class).provideSensor("IS" + number);
+        b.setSensor("IS" + number);
+        InstanceManager.getDefault(jmri.BlockManager.class).register(b);
+        return b;
+    }
+
+    /**
+     * A train whose front has just entered Block B (400 mm) from A, on its
+     * way to C, at the half setting its profile gives 200 mm/s for, with a
+     * 20 mm front overhang.
+     */
+    private TrainRecord trainIntoB(long start) {
+        // no connections, so no layout hardware: the internal sensors are simulated trains' detectors
+        JUnitUtil.initConnectionConfigManager();
+        Block a = detected("A", 1, 1000);
+        Block b = detected("B", 2, 400);
+        Block c = detected("C", 3, 3000);
+        a.addPath(new Path(b, 0, 0));
+        b.addPath(new Path(a, 0, 0));
+        b.addPath(new Path(c, 0, 0));
+        c.addPath(new Path(b, 0, 0));
+        RosterEntry entry = new RosterEntry();
+        entry.setId("Class 08");
+        entry.setDccAddress("7");
+        RosterSpeedProfile profile = new RosterSpeedProfile(entry);
+        profile.setSpeed(1000, 400, 400);
+        profile.setSpeed(500, 200, 200);
+        entry.setSpeedProfile(profile);
+        SensorManager sm = InstanceManager.getDefault(SensorManager.class);
+        TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
+        TrainRecord r = ThreadingUtil.runOnGUIwithReturn(() -> {
+            sm.provideSensor("IS1").setCommandedState(Sensor.ACTIVE);
+            TrainRecord t = manager.newRecord("Shunter");
+            t.setRosterEntries(List.of(entry));
+            t.setTrainComponents(List.of(new TrainRecord.TrainComponent("Shunter", 300.0, 20.0, 15.0)));
+            t.place(List.of(a), true);
+            return t;
+        });
+        jmri.LocoSpeedSource source = new jmri.LocoSpeedSource() {
+            @Override
+            public void addLocoSpeedListener(jmri.LocoSpeedSource.Listener listener) {
+                listener.speedCommanded(new DccLocoAddress(7, false), 0.5f, true, start);
+            }
+
+            @Override
+            public void removeLocoSpeedListener(jmri.LocoSpeedSource.Listener listener) {
+            }
+        };
+        ThreadingUtil.runOnLayout(() -> InstanceManager.store(source, jmri.LocoSpeedSource.class));
+        JUnitUtil.waitFor(() -> r.getLastCommand() != null, "the command reached the record");
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.ACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().size() == 2, "the front entered B");
+        return r;
+    }
+
+    /** The train crosses B, 400 mm, in a time, some seconds after a start. */
+    private void crossB(TrainRecord r, long start, int after, double seconds) {
+        jmri.BlockManager bm = InstanceManager.getDefault(jmri.BlockManager.class);
+        TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
+        long from = start + after * S;
+        ThreadingUtil.runOnLayout(() -> assertNotNull(measurements.measure(r, Objects.requireNonNull(bm.getBlock("IB2")),
+                Objects.requireNonNull(bm.getBlock("IB1")), Objects.requireNonNull(bm.getBlock("IB3")), from,
+                from + (long) (seconds * S)), "measured"));
+    }
+
+    private static double frontMm(TrainRecord r, long nanos) {
+        return Objects.requireNonNull(ThreadingUtil.runOnGUIwithReturn(
+                () -> TrainPositionEstimator.estimate(r, Momentum.NONE, nanos))).getMinMm();
+    }
+
+    /**
+     * A train that has crossed Blocks at a steady speed often enough, always
+     * as much slower than its profile, is estimated at that speed.
+     */
+    @Test
+    public void testAtItsMeasuredSpeed() {
+        long start = System.nanoTime();
+        TrainRecord r = trainIntoB(start);
+        long entered = r.getTrail().get(r.getTrail().size() - 1).getTimeNanos();
+        assertEquals(220, frontMm(r, entered + S), 1, "nothing measured: 1 s at the profile's 200 mm/s, and 20 mm");
+
+        // the profile gives 2 s for B's 400 mm; it takes 2.5 s, so the train runs at 80% of its profile
+        for (int i = 0; i < TrainPositionEstimator.MEASURED_CROSSINGS - 1; i++) {
+            crossB(r, start, 1 + 3 * i, 2.5);
+        }
+        assertEquals(220, frontMm(r, entered + S), 1, "too few crossings to go by");
+        crossB(r, start, 20, 2.5);
+        assertEquals(180, frontMm(r, entered + S), 1, "1 s at 80% of 200 mm/s, and 20 mm");
+        TrainPositionEstimate wheels = Objects.requireNonNull(ThreadingUtil.runOnGUIwithReturn(
+                () -> TrainPositionEstimator.estimateDetected(r, Momentum.NONE, entered + S)));
+        assertEquals(160, wheels.getMinMm(), 1, "its first detected wheel too");
+        assertEquals(160, wheels.getMaxSpeed(), 1, "and its speed");
+
+        // a crossing on time: the six no longer agree, so there is no one speed to go by
+        crossB(r, start, 30, 2.0);
+        assertEquals(220, frontMm(r, entered + S), 1, "crossings that disagree are not used");
+    }
+
+    @Test
+    public void testSpeedRatio() {
+        assertEquals(1, TrainPositionEstimator.speedRatio(null), 0, "nothing compared");
+        long start = System.nanoTime();
+        TrainRecord r = trainIntoB(start);
+        TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
+        // faster than its profile: 400 mm in 1.6 s where the profile gives 2 s
+        for (int i = 0; i < TrainPositionEstimator.MEASURED_CROSSINGS; i++) {
+            crossB(r, start, 1 + 3 * i, 1.6);
+        }
+        assertEquals(1.25, TrainPositionEstimator.speedRatio(measurements.getArrivals(r)), 0.001);
+    }
+
+    /**
+     * A train measured at half the speed of its profile: something other
+     * than the loco running slow is wrong, and a ratio is not used.
+     */
+    @Test
+    public void testSpeedRatioTooFarOutNotUsed() {
+        long start = System.nanoTime();
+        TrainRecord r = trainIntoB(start);
+        TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
+        for (int i = 0; i < TrainPositionEstimator.MEASURED_CROSSINGS; i++) {
+            crossB(r, start, 1 + 5 * i, 4.0);
+        }
+        assertEquals(TrainPositionEstimator.MEASURED_CROSSINGS,
+                Objects.requireNonNull(measurements.getArrivals(r)).getCount());
+        assertEquals(1, TrainPositionEstimator.speedRatio(measurements.getArrivals(r)), 0, "half speed");
+        long entered = r.getTrail().get(r.getTrail().size() - 1).getTimeNanos();
+        assertEquals(220, frontMm(r, entered + S), 1, "estimated from the profile as it is");
     }
 
     @BeforeEach

@@ -12,6 +12,7 @@ import javax.annotation.concurrent.Immutable;
 
 import jmri.BasicRosterEntry;
 import jmri.Block;
+import jmri.InstanceManager;
 import jmri.InvokeOnLayoutThread;
 import jmri.LocoAddress;
 import jmri.Path;
@@ -64,9 +65,21 @@ import org.jdom2.JDOMException;
  * have reversed, or its overhang at the leading end can't be known, as for a
  * train detected only at its other end whose length isn't known.
  * <p>
+ * A loco doesn't always run at the speeds it was profiled at: it is cold, its
+ * train is heavier, or it has worn. Train tracking times each crossing of a
+ * Block made at a steady speed against the time the profile gives (see
+ * {@link TrainTrackingMeasurements.Arrivals}). Once a train has made
+ * {@link #MEASURED_CROSSINGS} such crossings and they agree (see
+ * {@link #speedRatio}), the estimate for its record takes every speed from
+ * the profile times the ratio they give, so a train measured to run a tenth
+ * slower than its profile is estimated a tenth less far on. Until then, and
+ * for a train whose crossings disagree, the profile's speeds are used as they
+ * are.
+ * <p>
  * What is not yet taken into account: the time a detector takes to report,
- * and the profile's own accuracy. Each makes the true position differ from the estimate by a
- * fixed amount at a given speed, which later measurements are to find.
+ * which makes the true position differ from the estimate by a fixed amount at
+ * a given speed, and how far the measured speed can itself be trusted: the
+ * range given is only the range decoder momentum leaves.
  *
  * @author Keith Bruce Copyright (C) 2026
  * @since 5.19.1
@@ -78,6 +91,44 @@ public final class TrainPositionEstimator {
 
     /** Longest step when integrating a speed ramp, in seconds. */
     static final double RAMP_STEP_SECONDS = 0.05;
+
+    /**
+     * How many crossings at a steady speed a train must have had compared with
+     * its lead loco's speed profile before the speed they give is used.
+     *
+     * @since 5.19.3
+     */
+    public static final int MEASURED_CROSSINGS = 5;
+
+    /**
+     * The most a train's crossings may vary against its speed profile, as the
+     * standard deviation of how late it arrived as a fraction of the time the
+     * profile gave, for the speed they give to be used. Crossings that vary
+     * more are not telling of one speed for the train: a Block's length is
+     * wrong, a detector is slow, or the loco is still warming up.
+     *
+     * @since 5.19.3
+     */
+    public static final double MEASURED_SPREAD = 0.05;
+
+    /**
+     * The least ratio of measured speed to profile speed that is used. A
+     * train measured to run outside {@link #MEASURED_RATIO_MIN} to
+     * {@link #MEASURED_RATIO_MAX} of its profile has something else wrong,
+     * such as another loco's profile or the wrong scale, which a ratio does
+     * not put right.
+     *
+     * @since 5.19.3
+     */
+    public static final double MEASURED_RATIO_MIN = 0.7;
+
+    /**
+     * The greatest ratio of measured speed to profile speed that is used
+     * (see {@link #MEASURED_RATIO_MIN}).
+     *
+     * @since 5.19.3
+     */
+    public static final double MEASURED_RATIO_MAX = 1.4;
 
     private TrainPositionEstimator() {
     }
@@ -217,6 +268,44 @@ public final class TrainPositionEstimator {
     }
 
     /**
+     * How fast a train runs against its lead loco's speed profile, from its
+     * crossings of Blocks at a steady speed compared with the profile.
+     *
+     * @param arrivals the train's crossings compared with its profile, or
+     *                 null if none have been
+     * @return its speed as a fraction of the speed its profile gives: 0.9
+     *         for a tenth slower; 1 when it isn't known: there have been
+     *         fewer than {@link #MEASURED_CROSSINGS} crossings, they vary by
+     *         more than {@link #MEASURED_SPREAD}, or the ratio they give is
+     *         outside {@link #MEASURED_RATIO_MIN} to
+     *         {@link #MEASURED_RATIO_MAX}
+     * @since 5.19.3
+     */
+    public static double speedRatio(@CheckForNull TrainTrackingMeasurements.Arrivals arrivals) {
+        if (arrivals == null || arrivals.getCount() < MEASURED_CROSSINGS
+                || !(arrivals.getSpread() <= MEASURED_SPREAD)) {
+            return 1;
+        }
+        double ratio = 1 / (1 + arrivals.getLate());
+        return ratio >= MEASURED_RATIO_MIN && ratio <= MEASURED_RATIO_MAX ? ratio : 1;
+    }
+
+    /**
+     * The speeds a record's train is taken to run at: its lead loco's speed
+     * profile, at the speed the train has been measured to run against it.
+     * Asking starts train tracking's measurements, if nothing has yet.
+     */
+    @InvokeOnLayoutThread
+    private static SpeedTable measuredSpeeds(TrainRecord record, RosterSpeedProfile profile) {
+        double ratio = speedRatio(
+                InstanceManager.getDefault(TrainTrackingMeasurements.class).getArrivals(record));
+        if (Double.compare(ratio, 1) == 0) {
+            return profile::getSpeed;
+        }
+        return (setting, forward) -> (float) (profile.getSpeed(setting, forward) * ratio);
+    }
+
+    /**
      * Estimate where a train record's leading end is.
      *
      * @param record    the record
@@ -256,7 +345,7 @@ public final class TrainPositionEstimator {
             return null;
         }
         TrainPositionEstimate detected = estimate(fix.getBlock(), fix.getFrom(), end, fix.getTimeNanos(),
-                record.getCommands(lead), profile::getSpeed, momentum, nowNanos);
+                record.getCommands(lead), measuredSpeeds(record, profile), momentum, nowNanos);
         if (detected == null) {
             return null;
         }
@@ -298,7 +387,7 @@ public final class TrainPositionEstimator {
             return null;
         }
         return estimate(fix.getBlock(), fix.getFrom(), fix.getEnd(), fix.getTimeNanos(),
-                record.getCommands(lead), profile::getSpeed, momentum, nowNanos);
+                record.getCommands(lead), measuredSpeeds(record, profile), momentum, nowNanos);
     }
 
     /**
