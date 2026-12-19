@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.StringJoiner;
 import java.util.TreeSet;
 
 import javax.annotation.Nonnull;
@@ -42,6 +43,8 @@ public final class DecoderStoppingCheck {
     static final String ZIMO_DISTANCE_STOPPING = "Distance controlled stopping"; // CV140
     static final String ZIMO_DISTANCE = "Distance controlled stopping Distance"; // CV141
     static final String ZIMO_START_DELAY = "Delayed start after blow-off time";  // CV273
+    // CV309: 0 for none, else the function key; the files name it with either case
+    static final Set<String> ZIMO_BRAKE_KEY = Set.of("Brake Key", "Brake key");
 
     private static final Set<String> READ_STATES = Set.of("READ", "STORED");
 
@@ -129,6 +132,7 @@ public final class DecoderStoppingCheck {
     private List<String> findings(RosterEntry re, boolean haveValues) {
         List<String> out = new ArrayList<>();
         out.add(Bundle.getMessage("CheckDecoder", nonNull(re.getDecoderFamily()), nonNull(re.getDecoderModel())));
+        out.add(roles(re));
         if (!haveValues || cvs.isEmpty()) {
             out.add(Bundle.getMessage("CheckNoValues"));
             return out;
@@ -174,6 +178,14 @@ public final class DecoderStoppingCheck {
             }
         }
 
+        // a brake key the roster gives no role
+        if (items.stream().anyMatch(ZIMO_BRAKE_KEY::contains)) {
+            int key = cv("309");
+            if (key >= 1 && key <= 28 && !re.getFunctionRoles(key).contains(FunctionRole.BRAKE)) {
+                out.add(Bundle.getMessage("CheckBrakeKeyNoRole", key));
+            }
+        }
+
         // speed profile
         RosterSpeedProfile profile = re.getSpeedProfile();
         boolean forward = profile != null && profile.hasForwardSpeeds();
@@ -187,6 +199,17 @@ public final class DecoderStoppingCheck {
             out.add(Bundle.getMessage("CheckNotRead", String.join(", ", notRead)));
         }
         return out;
+    }
+
+    /** The roles given in the roster entry, by function. */
+    private static String roles(RosterEntry re) {
+        StringJoiner list = new StringJoiner(", ");
+        for (int fn = 0; fn <= re.getMaxFnNumAsInt(); fn++) {
+            for (FunctionRole role : re.getFunctionRoles(fn)) {
+                list.add(Bundle.getMessage("CheckRole", fn, role));
+            }
+        }
+        return list.length() == 0 ? Bundle.getMessage("CheckNoRoles") : Bundle.getMessage("CheckRoles", list);
     }
 
     private static String nonNull(String s) {

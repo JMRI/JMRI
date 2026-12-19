@@ -340,9 +340,6 @@ public class CbusNodeCanListenerTest {
         assertEquals( "[5f8] 96 1F 19 01 0B", tcis.outbound.lastElement().toString(), "NV1 set to 11");
         hearLastNvset();
 
-        nodeToEdit.getCanListener().reply(wrack());
-        assertEquals( 1, tcis.outbound.size(), "WRACK doesn't complete a write to a VLCB node");
-
         nodeToEdit.getCanListener().reply(grsp(CbusConstants.CBUS_NVSET, CbusNodeCanListener.GRSP_OK));
         JUnitUtil.waitFor(() -> tcis.outbound.size() > 1, "next NV sent");
         assertEquals( "[5f8] 96 1F 19 02 0C", tcis.outbound.lastElement().toString(), "NV2 set to 12");
@@ -355,6 +352,35 @@ public class CbusNodeCanListenerTest {
         JUnitAppender.assertWarnMessageStartsWith("Node reports NV Write Error");
         JUnitUtil.waitFor(() -> errorsAtCompletion.get() >= 0, "teach complete");
         assertEquals( 1, errorsAtCompletion.get(), "the error counted");
+    }
+
+    @Test
+    public void testVlcbNvWriteAnsweredWithWrackOnly() {
+        // as a module using the VLCB-Arduino library answers
+        memo.get(CbusPreferences.class).setUseVlcbProtocol(true);
+        vlcbNodeWithThreeNvs();
+        nodeToEdit.getNodeNvManager().sendNvsToNode(new int[]{3,11,12,3});
+        hearLastNvset();
+        nodeToEdit.getCanListener().reply(wrack());
+        JUnitUtil.waitFor(() -> tcis.outbound.size() > 1, "next NV sent on the WRACK");
+        assertEquals( "[5f8] 96 1F 19 02 0C", tcis.outbound.lastElement().toString(), "NV2 set to 12");
+    }
+
+    @Test
+    public void testVlcbNvWriteAnsweredWithWrackThenGrsp() {
+        // as a module using VLCBlib_PIC answers: the GRSP, after the WRACK, is not the answer to the next write
+        memo.get(CbusPreferences.class).setUseVlcbProtocol(true);
+        vlcbNodeWithThreeNvs();
+        nodeToEdit.getNodeNvManager().sendNvsToNode(new int[]{3,11,12,13});
+        hearLastNvset();
+        nodeToEdit.getCanListener().reply(wrack());
+        JUnitUtil.waitFor(() -> tcis.outbound.size() > 1, "next NV sent on the WRACK");
+        hearLastNvset();
+        nodeToEdit.getCanListener().reply(grsp(CbusConstants.CBUS_NVSET, CbusNodeCanListener.GRSP_OK));
+        assertEquals( 2, tcis.outbound.size(), "NV2 still waits for its own answer");
+        nodeToEdit.getCanListener().reply(wrack());
+        JUnitUtil.waitFor(() -> tcis.outbound.size() > 2, "NV3 sent on NV2's WRACK");
+        assertEquals( "[5f8] 96 1F 19 03 0D", tcis.outbound.lastElement().toString(), "NV3 set to 13");
     }
 
     @Test

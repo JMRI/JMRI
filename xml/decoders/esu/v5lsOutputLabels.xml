@@ -58,8 +58,8 @@
     <output name="3,9" label="Firebox">
         <label xml:lang="ca">Caixa de Llums</label>
         <label xml:lang="cs">Topeniště</label>
-        <label xml:lang="da">Feuerbüchse</label>
-		<label xml:lang="de">Bremsen 2</label>
+        <label xml:lang="da">Firebox</label>
+		<label xml:lang="de">Feuerbüchse</label>
         <label xml:lang="nl">Firebox</label>
     </output>
     <output name="3,10" label="Dim lights">

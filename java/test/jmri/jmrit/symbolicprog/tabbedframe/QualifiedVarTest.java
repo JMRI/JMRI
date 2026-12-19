@@ -8,6 +8,7 @@ import javax.swing.JPanel;
 import jmri.jmrit.decoderdefn.DecoderFile;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
 
 import org.jdom2.DocType;
@@ -67,11 +68,15 @@ public class QualifiedVarTest {
 
 
         p.readConfig(root, new RosterEntry());
-        p.pack();
-        p.setVisible(true);
+        // the panes are filled in the background: closed before that, the window is drawn and filled as it goes
+        JUnitUtil.waitFor(()->{return p.threadCount.get() == 0;}, "PaneProgFrame panes filled");
+        ThreadingUtil.runOnGUI(() -> {
+            p.pack();
+            p.setVisible(true);
+        });
 
         // close the window for cleanliness
-        p.dispatchEvent(new WindowEvent(p, WindowEvent.WINDOW_CLOSING));
+        ThreadingUtil.runOnGUI(() -> p.dispatchEvent(new WindowEvent(p, WindowEvent.WINDOW_CLOSING)));
     }
 
     // static variables for internal classes to report their interpretations

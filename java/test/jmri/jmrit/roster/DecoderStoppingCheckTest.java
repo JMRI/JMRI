@@ -78,6 +78,36 @@ public class DecoderStoppingCheckTest {
         assertThat(found).contains(Bundle.getMessage("CheckNoValues"));
     }
 
+    @Test
+    public void testRolesListed() throws IOException {
+        RosterEntry re = makeEntry("roles", "", "", cv(3, 0, "READ"), "");
+        assertThat(DecoderStoppingCheck.check(re)).contains(Bundle.getMessage("CheckNoRoles"));
+        re.setFunctionRoles(4, java.util.EnumSet.of(FunctionRole.MOMENTUM_OFF));
+        re.setFunctionRoles(7, java.util.EnumSet.of(FunctionRole.BRAKE));
+        assertThat(DecoderStoppingCheck.check(re)).contains(Bundle.getMessage("CheckRoles",
+                Bundle.getMessage("CheckRole", 4, FunctionRole.MOMENTUM_OFF) + ", "
+                + Bundle.getMessage("CheckRole", 7, FunctionRole.BRAKE)));
+    }
+
+    @Test
+    public void testZimoBrakeKeyWithoutRole() throws IOException {
+        RosterEntry re = makeEntry("zimobrake", "MS Sound (version 5+)", "MS450",
+                cv(3, 0, "READ") + cv(309, 7, "READ"), item("Brake key"));
+        assertThat(DecoderStoppingCheck.check(re)).contains(Bundle.getMessage("CheckBrakeKeyNoRole", 7));
+        re.setFunctionRoles(7, java.util.EnumSet.of(FunctionRole.BRAKE));
+        assertThat(DecoderStoppingCheck.check(re)).doesNotContain(Bundle.getMessage("CheckBrakeKeyNoRole", 7));
+    }
+
+    @Test
+    public void testBrakeKeyNotSetIsNotReported() throws IOException {
+        // CV309 0: no brake key; and the CV means something else without the item name
+        RosterEntry zimo = makeEntry("zimonone", "MS Sound (version 5+)", "MS450",
+                cv(3, 0, "READ") + cv(309, 0, "READ"), item("Brake Key"));
+        RosterEntry other = makeEntry("other309", "Other", "Other", cv(3, 0, "READ") + cv(309, 7, "READ"), "");
+        assertThat(String.join("\n", DecoderStoppingCheck.check(zimo))).doesNotContain("CV309");
+        assertThat(String.join("\n", DecoderStoppingCheck.check(other))).doesNotContain("CV309");
+    }
+
     private static String cv(int name, int value, String state) {
         return "<CVvalue name=\"" + name + "\" value=\"" + value + "\" state=\"" + state + "\"/>";
     }

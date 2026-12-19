@@ -40,7 +40,13 @@ import jmri.util.ThreadingUtil;
  * slower on grades and curves, with a load, or cold, so a train taking only a
  * little longer than its profile says is not overdue; and the detector sees
  * wheels, not buffers, so a train stopped with its front at the end of its
- * Block is not overdue either. Such a train is reported to the
+ * Block is not overdue either. A train past the end of its Block towards an
+ * exit onto track that isn't a Block, or into Blocks with no detector that
+ * lead only to one ({@link BlockExits}), is leaving, not
+ * overdue; once that Block, the only one it is in, has gone empty, it is
+ * reported to the {@link TrainRecordManager} as having left detected track,
+ * whether its place was confirmed or kept after the Block went empty.
+ * Otherwise such a train is reported to the
  * {@link TrainRecordManager} as stalled, if a command to move is in force,
  * or lost. Only a train whose place is
  * {@link Confidence#CONFIRMED confirmed} is checked: one kept in a Block
@@ -70,6 +76,17 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
     public static final int OVERDUE_SECONDS = 5;
 
     /**
+     * How long, in seconds, the only Block of a train that ran towards an
+     * exit onto track that isn't a Block must have been empty before the
+     * train is taken to have left: long enough for a slow detector on the
+     * next Block to report first, if the train went that way. Until how late
+     * each detector reports occupied can be measured, one figure for all.
+     *
+     * @since 5.19.3
+     */
+    public static final int LEAVE_WAIT_SECONDS = 2;
+
+    /**
      * How many times longer than its speed profile says a train may take to
      * reach the end of its Block before it can be overdue, unless changed in
      * Preferences: see
@@ -82,6 +99,7 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
     private final TrainRecordManager manager;
     private final List<Warning> warnings = new ArrayList<>();
     private final Map<TrainRecord, Long> pastEndSince = new HashMap<>();
+    private final Map<TrainRecord, Emptied> emptied = new HashMap<>();
     private final PropertyChangeListener managerListener = this::managerChanged;
     private final PropertyChangeListener recordListener = this::recordChanged;
     private final javax.swing.Timer timer = new javax.swing.Timer(1000, e -> checkOverdue(System.nanoTime()));
@@ -164,6 +182,7 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
                     r.removePropertyChangeListener(TrainRecord.PROPERTY_CONFIDENCE, recordListener);
                     r.removePropertyChangeListener(TrainRecord.PROPERTY_BLOCKS, recordListener);
                     pastEndSince.remove(r);
+                    emptied.remove(r);
                     remove(w -> w.getRecord() == r);
                 }
                 updateTimer();
@@ -176,7 +195,10 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
         ThreadingUtil.runOnLayoutEventually(() -> {
             if (TrainRecord.PROPERTY_BLOCKS.equals(e.getPropertyName())) {
                 pastEndSince.remove(r);
+                emptied.remove(r);
                 updateTimer();
+            } else {
+                noteEmptied(r);
             }
             Warning now = warningFor(r);
             Warning old = null;
@@ -264,8 +286,10 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
                 .map(TrainTrackingPreferences::getArrivalAllowance).orElse(SLOWER_THAN_PROFILE);
         for (TrainRecord r : manager.getRecords()) {
             Confidence c = r.getConfidence();
-            if (!r.isPlaced() || c != Confidence.CONFIRMED || r.isIdentifiedByValue()) {
+            if (!r.isPlaced() || (c != Confidence.CONFIRMED && c != Confidence.ESTIMATED)
+                    || r.isIdentifiedByValue()) {
                 pastEndSince.remove(r);
+                emptied.remove(r);
                 continue;
             }
             TrainPositionEstimate e = TrainPositionEstimator.estimateDetected(r, momentumOf(r), nowNanos);
@@ -274,6 +298,36 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
                     : TrainPositionEstimator.lengthOn(e.getBlock(), trail.get(trail.size() - 1).getFrom());
             if (e == null || length <= 0 || e.getUnlimitedMinMm() < slower * length) {
                 pastEndSince.remove(r);
+                continue;
+            }
+            List<Block> blocks = r.getBlocks();
+            if (blocks.size() == 1 && blocks.get(0) == e.getBlock() && e.getBlock().getState() == Block.UNOCCUPIED) {
+                // its only Block is empty: whether it can have left onto track that isn't a Block is judged by the
+                // way set when the Block emptied, and it has left once the Block has been found empty for long
+                // enough for a slow detector on the next Block to have reported, had it gone there
+                Emptied em = emptied.get(r);
+                if (em == null || em.block != e.getBlock()) {
+                    em = new Emptied(e.getBlock(), BlockExits.canLeave(e.getBlock(), from(r)));
+                    emptied.put(r, em);
+                }
+                if (em.nanos == null) {
+                    em.nanos = nowNanos; // the wait runs from the first check to find the Block empty
+                }
+                if (em.exit) {
+                    pastEndSince.remove(r);
+                    if (nowNanos - em.nanos >= LEAVE_WAIT_SECONDS * 1_000_000_000L) {
+                        emptied.remove(r);
+                        manager.reportLeftDetectedTrack(r, e.getBlock());
+                    }
+                    continue;
+                }
+            } else if (BlockExits.canLeave(e.getBlock(), trail.get(trail.size() - 1).getFrom())) {
+                // past the end of its Block towards an exit onto track that isn't a Block: leaving, not stalled
+                pastEndSince.remove(r);
+                continue;
+            }
+            if (c != Confidence.CONFIRMED) {
+                pastEndSince.remove(r); // a train not seen where it was is not reported overdue
                 continue;
             }
             Long since = pastEndSince.get(r);
@@ -286,6 +340,49 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
                         && last.getSpeedSetting() > 0;
                 manager.reportOverdue(r, e.getBlock(), commanded);
             }
+        }
+    }
+
+    /*
+     * A train's only Block went empty: note whether the way set from it then
+     * led onto track that isn't a Block, so that turnouts changed after the
+     * train has gone don't change the answer.
+     */
+    private void noteEmptied(TrainRecord r) {
+        List<Block> blocks = r.getBlocks();
+        if (r.getConfidence() != Confidence.ESTIMATED || blocks.size() != 1
+                || blocks.get(0).getState() != Block.UNOCCUPIED) {
+            if (r.getConfidence() == Confidence.CONFIRMED) {
+                emptied.remove(r);
+            }
+            return;
+        }
+        Emptied em = emptied.get(r);
+        if (em == null || em.block != blocks.get(0)) {
+            emptied.put(r, new Emptied(blocks.get(0), BlockExits.canLeave(blocks.get(0), from(r))));
+        }
+    }
+
+    /** @return the Block the train came into its last Block from, or null */
+    @CheckForNull
+    private static Block from(TrainRecord r) {
+        List<TrainRecord.TrailEntry> trail = r.getTrail();
+        return trail.isEmpty() ? null : trail.get(trail.size() - 1).getFrom();
+    }
+
+    /*
+     * A train's only Block that went empty: whether the train could leave onto
+     * track that isn't a Block then, and when the overdue check first found it
+     * empty, on that check's clock.
+     */
+    private static final class Emptied {
+        final Block block;
+        final boolean exit;
+        Long nanos;
+
+        Emptied(Block block, boolean exit) {
+            this.block = block;
+            this.exit = exit;
         }
     }
 
@@ -311,6 +408,7 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
     public void dispose() {
         disposed = true;
         timer.stop();
+        emptied.clear();
         manager.removePropertyChangeListener(managerListener);
         for (TrainRecord r : manager.getRecords()) {
             r.removePropertyChangeListener(TrainRecord.PROPERTY_CONFIDENCE, recordListener);

@@ -8,6 +8,31 @@
         "name": {
             "type": "string",
             "description": "Configuration profile identity"
+        },
+        "userName": {
+            "type": "string",
+            "description": "Name of configuration profile",
+            "readOnly": true
+        },
+        "uniqueId": {
+            "type": "string",
+            "description": "Uniqueness portion of configuration profile Id",
+            "readOnly": true
+        },
+        "isActiveProfile": {
+            "type": "boolean",
+            "description": "True if this configuration profile is active; false otherwise",
+            "readOnly": true
+        },
+        "isAutoStart": {
+            "type": "boolean",
+            "description": "True if this configuration profile will start with no delay next time JMRI is started; false otherwise",
+            "readOnly": true
+        },
+        "isNextProfile": {
+            "type": "boolean",
+            "description": "True if this configuration profile will be the one started the next time JMRI is started; false otherwise",
+            "readOnly": true
         }
     },
     "additionalProperties": false,

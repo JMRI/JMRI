@@ -113,8 +113,10 @@ public interface PermissionManager {
      * Login remotely to JMRI.
      * This is for the web server, WiThrottle server, and other remote
      * connections.
-     * @param sessionId the session ID. If empty string, a new session ID will
-     *                  be created.
+     * @param sessionId the current session ID, or an empty string if there is
+     *                  none. A successful login ends that session and replaces
+     *                  the content with the ID of a new session. A failed login
+     *                  does not change it.
      * @param locale    the locale to be used for messages.
      * @param username  the username
      * @param password  the password

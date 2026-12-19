@@ -97,6 +97,7 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
     private final Set<IdTag> idTags = new LinkedHashSet<>();
     private List<TrainComponent> components = Collections.singletonList(new TrainComponent(null, null));
     private Detection detection = Detection.ENTIRE_TRAIN;
+    private boolean detectionSet = false;
     private List<DetectionMarker> customMarkers = null;
     private final Map<LengthSource, Double> lengths = new EnumMap<>(LengthSource.class);
     private boolean measuredConsistent = false;
@@ -322,6 +323,12 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
 
     /** {@inheritDoc} */
     @Override
+    public boolean isDetectionSet() {
+        return detectionSet;
+    }
+
+    /** {@inheritDoc} */
+    @Override
     @InvokeOnLayoutThread
     public void setDetection(@Nonnull Detection detection) {
         Objects.requireNonNull(detection, "detection");
@@ -329,6 +336,7 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         if (detection == Detection.CUSTOM) {
             throw new IllegalArgumentException("set a custom list of markers with setCustomMarkers");
         }
+        detectionSet = true;
         if (detection == this.detection) {
             return;
         }
@@ -353,6 +361,7 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
                 throw new IllegalArgumentException("a whole-train marker is only for Entire Train");
             }
         }
+        detectionSet = true;
         List<DetectionMarker> list = Collections.unmodifiableList(new ArrayList<>(markers));
         if (detection == Detection.CUSTOM && list.equals(customMarkers)) {
             return;
@@ -874,6 +883,72 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         Reason.Rule rule = commanded ? Reason.Rule.STALLED : Reason.Rule.LOST;
         setConfidence(commanded ? Confidence.STALLED : Confidence.LOST,
                 new Reason(rule, block, null, block.getSensor(), List.of(), Instant.now()));
+    }
+
+    /**
+     * The train has left its only Block onto track that isn't a Block: it is
+     * no longer placed. A train not placed is only noted as having left
+     * there. Called by its manager.
+     *
+     * @param block the Block it left; nothing happens if the train is placed
+     *              anywhere but in that Block alone
+     */
+    @InvokeOnLayoutThread
+    public void leftDetectedTrack(@Nonnull Block block) {
+        if (disposed) {
+            return;
+        }
+        if (blocks.isEmpty()) {
+            if (getLeftDetectedTrackAt() != block) {
+                addToHistory(new Reason(Reason.Rule.LEFT_ONTO_UNDETECTED, block, null, block.getSensor(),
+                        List.of(), Instant.now()));
+            }
+            return;
+        }
+        if (blocks.size() != 1 || blocks.get(0) != block) {
+            return;
+        }
+        List<Block> old = getBlocks();
+        blocks.clear();
+        blockReasons.clear();
+        setDirection(false, null);
+        setConfidence(null, null);
+        firePropertyChange(PROPERTY_BLOCKS, old, getBlocks());
+        addToHistory(new Reason(Reason.Rule.LEFT_ONTO_UNDETECTED, block, null, block.getSensor(), List.of(),
+                Instant.now()));
+        registry.placementChanged(this);
+    }
+
+    /**
+     * The train, taken to have left a Block onto track that isn't a Block,
+     * has been seen soon after in a Block joined to it by a set way, with no
+     * other train to explain it: the detector there was slow. It is placed
+     * there, its front first. Called by the {@link TrainRecordWatcher}.
+     *
+     * @param left  the Block it was taken to have left; nothing happens if
+     *              the train is placed, or last left somewhere else
+     * @param block the Block it was seen in
+     * @since 5.19.3
+     */
+    @InvokeOnLayoutThread
+    void backFromUndetected(@Nonnull Block left, @Nonnull Block block) {
+        if (disposed || !blocks.isEmpty() || getLeftDetectedTrackAt() != left) {
+            return;
+        }
+        long now = System.nanoTime();
+        Instant time = Instant.now();
+        Reason reason = new Reason(Reason.Rule.BACK_FROM_UNDETECTED, block, left, block.getSensor(), List.of(), time);
+        List<Block> old = getBlocks();
+        blocks.add(block);
+        identifiedByValue = false;
+        trail.clear();
+        addToTrail(new TrailEntry(block, left, null, now, time));
+        blockReasons.clear();
+        blockReasons.put(block, reason);
+        setDirection(true, null);
+        setConfidence(Confidence.CONFIRMED, reason);   // kept in the history there
+        firePropertyChange(PROPERTY_BLOCKS, old, getBlocks());
+        registry.placementChanged(this);
     }
 
     private static final Set<Reason.Rule> PLACING_OR_MOVING = EnumSet.of(Reason.Rule.PLACED,

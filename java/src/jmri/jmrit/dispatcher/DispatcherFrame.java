@@ -192,6 +192,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             autoAllocate.setAbort();
         }
         _powerOffHold.dispose();
+        autoTurnouts.getHolds().releaseAll();
     }
 
     // set when disposed: a task the allocation thread was already running then
@@ -580,6 +581,11 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
     private Scale _LayoutScale = ScaleManager.getScale("HO");
     private boolean _SupportVSDecoder = false;
     private int _MinThrottleInterval = 100; //default time (in ms) between consecutive throttle commands
+    /** The default of {@link #getStopResponseTime()}, as in earlier versions. */
+    public static final int DEFAULT_STOP_RESPONSE_TIME = 1500;
+    /** The largest stop response time, in ms. */
+    public static final int MAX_STOP_RESPONSE_TIME = 5000;
+    private int _StopResponseTime = DEFAULT_STOP_RESPONSE_TIME;
     private int _FullRampTime = 10000; //default time (in ms) for RAMP_FAST to go from 0% to 100%
     private boolean _HoldTrainsWhilePowerOff = false;
     private int _PowerResumeDelay = 5; // seconds after track power returns before held trains resume
@@ -2555,6 +2561,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         }
 
         as = allocateSection(at, s, ar.getSectionSeqNumber(), nextSection, nextSectionSeqNo, ar.getSectionDirection(), expectedTurnOutStates);
+        autoTurnouts.getHolds().hold(as, expectedTurnOutStates);
 
         if (intermediateSections.size() > 1 && mastHeldAtSection != s) {
             Section tmpcur = nextSection;
@@ -3334,6 +3341,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         // setting the Section free runs its listeners, so do it on the layout thread
         onLayoutThread(() -> {
             as.getActiveTrain().releaseAllocatedSection(as);
+            autoTurnouts.getHolds().release(as);
             as.dispose();
         });
         if (allocatedSectionTableModel != null) {
@@ -3646,6 +3654,30 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
     }
 
     /**
+     * How long a stop by speed profile assumes a train runs on, at the speed
+     * it had, after the stop is ordered: the stop is planned that much
+     * sooner. {@value #DEFAULT_STOP_RESPONSE_TIME} ms unless set.
+     *
+     * @return the time in ms
+     */
+    public int getStopResponseTime() {
+        return _StopResponseTime;
+    }
+
+    /**
+     * @param ms the time in ms, from 0 to 5,000, that a stop by speed profile
+     *           assumes a train runs on after the stop is ordered
+     * @throws IllegalArgumentException if outside 0 to 5,000
+     */
+    public void setStopResponseTime(int ms) {
+        if (ms < 0 || ms > MAX_STOP_RESPONSE_TIME) {
+            throw new IllegalArgumentException("stop response time " + ms + " ms is outside 0 to "
+                    + MAX_STOP_RESPONSE_TIME);
+        }
+        _StopResponseTime = ms;
+    }
+
+    /**
      * Whether Dispatcher tracks automatic trains through dark Blocks, Blocks
      * in Sections with no occupancy sensor, as it does through ghost Blocks.
      *
@@ -3835,6 +3867,18 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
     protected void setFullRampTime(int set) {
         _FullRampTime = set;
+    }
+
+    /**
+     * @return true if the turnouts of allocated Sections are locked for their
+     *         trains until the Sections are released
+     */
+    protected boolean getHoldTurnouts() {
+        return autoTurnouts.getHolds().isEnabled();
+    }
+
+    protected void setHoldTurnouts(boolean set) {
+        autoTurnouts.getHolds().setEnabled(set);
     }
 
     /**

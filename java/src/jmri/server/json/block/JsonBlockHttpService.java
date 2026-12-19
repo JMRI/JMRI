@@ -102,14 +102,16 @@ public class JsonBlockHttpService extends JsonNamedBeanHttpService<Block> {
     }
 
     @Override
+    protected void checkData(Block block, JsonNode data, String name, String type, JsonRequest request) throws JsonException {
+        // throws JsonException if the value is not valid
+        decodeValue(data.path(JSON.VALUE), block != null ? block.getValue() : null, type, request);
+    }
+
+    @Override
     public ObjectNode doPost(Block block, String name, String type, JsonNode data, JsonRequest request)
             throws JsonException {
         if (!data.path(JSON.VALUE).isMissingNode()) {
-            if (data.path(JSON.VALUE).isNull()) {
-                block.setValue(null);
-            } else {
-                block.setValue(data.path(JSON.VALUE).asText());
-            }
+            block.setValue(decodeValue(data.path(JSON.VALUE), block.getValue(), type, request));
         }
         int state = data.path(JSON.STATE).asInt(JSON.UNKNOWN);
         switch (state) {
@@ -158,7 +160,7 @@ public class JsonBlockHttpService extends JsonNamedBeanHttpService<Block> {
                 }
             }
         }
-        String text = data.findPath(JSON.SPEED).asText(block.getBlockSpeed());
+        String text = data.path(JSON.SPEED).asText(block.getBlockSpeed());
         try {
             block.setBlockSpeed(text);
         } catch (JmriException ex) {

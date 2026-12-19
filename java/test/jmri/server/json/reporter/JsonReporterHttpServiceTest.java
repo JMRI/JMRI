@@ -10,6 +10,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.NullNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import jmri.IdTag;
+import jmri.IdTagManager;
 import jmri.InstanceManager;
 import jmri.JmriException;
 import jmri.Reporter;
@@ -22,7 +24,6 @@ import jmri.server.json.JSON;
 import jmri.server.json.JsonException;
 import jmri.server.json.JsonNamedBeanHttpServiceTestBase;
 import jmri.server.json.JsonRequest;
-import jmri.server.json.schema.JsonSchemaServiceCache;
 import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 
@@ -31,6 +32,7 @@ import org.junit.jupiter.api.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
@@ -121,6 +123,25 @@ public class JsonReporterHttpServiceTest extends JsonNamedBeanHttpServiceTestBas
         assertEquals( 404, ex.getCode(), "Not found thrown");
     }
 
+    /**
+     * A report that is an idTag is kept when the client sends back what the
+     * server sent.
+     */
+    @Test
+    public void testDoPostIdTagReport() throws JsonException {
+        JUnitUtil.initIdTagManager();
+        Reporter reporter = InstanceManager.getDefault(ReporterManager.class).provideReporter("IR1");
+        IdTag idTag = InstanceManager.getDefault(IdTagManager.class).provideIdTag("ID1");
+        reporter.setReport(idTag);
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.POST, 42);
+        ObjectNode data = service.doGet(REPORTER, "IR1", NullNode.getInstance(), request).path(JSON.DATA).deepCopy();
+        service.doPost(REPORTER, "IR1", data, request);
+        assertSame(idTag, reporter.getCurrentReport(), "current report is kept");
+        assertSame(idTag, reporter.getLastReport(), "last report is kept");
+        service.doPost(REPORTER, "IR1", data.put(JsonReporter.REPORT, "other"), request);
+        assertEquals("other", reporter.getCurrentReport(), "a different report is set");
+    }
+
     @Test
     public void testDoPut() throws JsonException {
         ReporterManager manager = InstanceManager.getDefault(ReporterManager.class);
@@ -171,16 +192,12 @@ public class JsonReporterHttpServiceTest extends JsonNamedBeanHttpServiceTestBas
         service.doPost(REPORTER, "IR1", data, new JsonRequest(locale, JSON.V5, JSON.POST, 42));
         assertNull(reporter1.getCurrentReport());
         assertNull(reporter1.getComment());
-        // state can't be set
-        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 42);
-        JsonSchemaServiceCache schemas = InstanceManager.getDefault(JsonSchemaServiceCache.class);
-        JsonNode withState = mapper.createObjectNode().put(JSON.NAME, "IR1").put(JSON.STATE, 2);
-        assertThrows(JsonException.class, () -> schemas.validateData(REPORTER, withState, false, request));
-        // consume the warnings logged for the rejected message
-        assertNotNull(JUnitAppender.checkForMessageStartingWith("Errors validating"));
-        while (JUnitAppender.checkForMessageStartingWith("JSON Validation Error") != null) {
-            // drain
-        }
+        // state is read only: it can be sent but is ignored
+        int state = reporter1.getState();
+        JsonNode withState = mapper.createObjectNode().put(JSON.NAME, "IR1").put(JSON.STATE, state + 1);
+        validateData(REPORTER, withState, false);
+        service.doPost(REPORTER, "IR1", withState, new JsonRequest(locale, JSON.V5, JSON.POST, 42));
+        assertEquals(state, reporter1.getState());
     }
 
     @Test

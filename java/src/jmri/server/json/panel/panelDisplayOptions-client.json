@@ -8,6 +8,14 @@
         "name": {
             "type": "string",
             "description": "Title of the panel to watch for display option changes"
+        },
+        "value": {
+            "type": "string",
+            "description": "What changed",
+            "enum": [
+                "displayOptionsChanged"
+            ],
+            "readOnly": true
         }
     },
     "additionalProperties": false,
