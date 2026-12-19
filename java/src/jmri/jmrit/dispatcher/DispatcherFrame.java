@@ -434,6 +434,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                 aat.setReckonInBlock(info.getReckonInBlock());
                 aat.setAllowStartDelay(info.getAllowStartDelay());
                 aat.setFunctionsOffAtStart(info.getFunctionsOffAtStart());
+                aat.setBrakeFunctionAtStops(info.getBrakeFunctionAtStops());
                 // Physics: runtime parameters from TrainInfo
                 aat.setAdditionalTrainWeightMetricTonnes(info.getAdditionalTrainWeightMetricTonnes());
                 aat.setRollingResistanceCoeff(info.getRollingResistanceCoeff());

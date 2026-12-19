@@ -517,6 +517,115 @@ public class AutoActiveTrain implements ThrottleListener {
             t.setFunction(f, false);
         }
     }
+
+    /**
+     * Set whether the functions the loco's roster entry gives the Brake role
+     * are turned on each time the train is sent speed 0 (or an emergency
+     * stop), and off again when it is next sent a speed: for decoders that
+     * coast on at speed 0 until braked. Takes effect when the train gets its
+     * throttle.
+     *
+     * @param on true to work the brake functions with each stop
+     * @since 5.19.3
+     */
+    public void setBrakeFunctionAtStops(boolean on) {
+        _brakeFunctionAtStops = on;
+    }
+
+    /**
+     * Get whether the loco's brake functions are worked with each stop.
+     *
+     * @return true if they are
+     * @since 5.19.3
+     */
+    public boolean getBrakeFunctionAtStops() {
+        return _brakeFunctionAtStops;
+    }
+
+    private boolean _brakeFunctionAtStops = false;
+    // the brake functions being worked, and the listener that works them; null when none
+    private List<Integer> _brakeFunctions = null;
+    private java.beans.PropertyChangeListener _brakeFunctionListener = null;
+    // whether the brake functions were last turned on (TRUE), off (FALSE) or not yet touched (null)
+    private Boolean _brakeFunctionsOn = null;
+    private final Object _brakeFunctionLock = new Object();
+
+    /**
+     * Start working the loco's brake functions with the speeds sent to the
+     * throttle, where the train asks for it and the roster entry gives a
+     * function the Brake role. Nothing is sent until the first speed is: a
+     * train waiting to start is left as it is.
+     *
+     * @param t the train's throttle
+     */
+    private void followSpeedWithBrakeFunctions(DccThrottle t) {
+        if (!_brakeFunctionAtStops || _brakeFunctionListener != null) {
+            return;
+        }
+        List<Integer> functions = (re == null) ? new ArrayList<>()
+                : re.getFunctionsWithRole(jmri.jmrit.roster.FunctionRole.BRAKE);
+        if (functions.isEmpty()) {
+            log.warn("{}: Apply Brake Function at Each Stop is on, but the roster entry gives no function the Brake role;"
+                    + " no function will be worked", _activeTrain.getTrainName());
+            return;
+        }
+        synchronized (_brakeFunctionLock) {
+            _brakeFunctions = functions;
+            _brakeFunctionsOn = null;
+        }
+        _brakeFunctionListener = e -> {
+            if (Throttle.SPEEDSETTING.equals(e.getPropertyName()) && e.getNewValue() instanceof Float) {
+                workBrakeFunctions(t, ((Float) e.getNewValue()) <= 0.0f);
+            }
+        };
+        t.addPropertyChangeListener(_brakeFunctionListener);
+    }
+
+    /**
+     * Turn the loco's brake functions on or off, if they are not already so.
+     *
+     * @param t  the train's throttle
+     * @param on true to brake
+     */
+    private void workBrakeFunctions(DccThrottle t, boolean on) {
+        List<Integer> functions;
+        // not this train's own lock: speeds are sent by threads holding the engineer's
+        synchronized (_brakeFunctionLock) {
+            functions = _brakeFunctions;
+            if (functions == null || Boolean.valueOf(on).equals(_brakeFunctionsOn)) {
+                return;
+            }
+            _brakeFunctionsOn = on;
+            for (int f : functions) {
+                t.setFunction(f, on);
+            }
+        }
+        log.debug("{}: brake function{} {} turned {}", _activeTrain.getTrainName(), functions.size() == 1 ? "" : "s",
+                functions, on ? "on with the stop" : "off for the start");
+    }
+
+    /**
+     * Stop working the brake functions.
+     *
+     * @param release true to turn them off first, as when the operator takes
+     *                the stopped loco over; false to leave them as they are,
+     *                which for a train ended as it stops is on
+     */
+    private void stopFollowingSpeedWithBrakeFunctions(boolean release) {
+        DccThrottle t = _throttle;
+        if (_brakeFunctionListener != null && t != null) {
+            t.removePropertyChangeListener(_brakeFunctionListener);
+            if (release) {
+                workBrakeFunctions(t, false);
+            }
+        }
+        synchronized (_brakeFunctionLock) {
+            _brakeFunctionListener = null;
+            _brakeFunctions = null;
+            _brakeFunctionsOn = null;
+        }
+    }
+
     // until when, by System.nanoTime(), the train is taken to be still waiting to move
     private volatile long _startDelayUntilNanos = 0;
 
@@ -785,6 +894,7 @@ public class AutoActiveTrain implements ThrottleListener {
                 _autoEngineer.setSpeedLimits(_minReliableOperatingSpeed, _maxSpeed, _speedFactor);
             }
             turnFunctionsOffAtStart();
+            followSpeedWithBrakeFunctions(t);
             if (_resumingAutomatic) {
                 _resumingAutomatic = false;
                 _activeTrain.setStatus(ActiveTrain.RUNNING);
@@ -3343,6 +3453,8 @@ public class AutoActiveTrain implements ThrottleListener {
                 _autoEngineer.setHalt(true);
                 waitUntilStopped();
                 _autoEngineer.abort();
+                // the operator takes the loco over: with its brake off
+                stopFollowingSpeedWithBrakeFunctions(true);
                 InstanceManager.throttleManagerInstance().releaseThrottle(_throttle, this);
                 _autoEngineer = null;
                 _throttle = null;
@@ -3427,6 +3539,7 @@ public class AutoActiveTrain implements ThrottleListener {
             // stopped at once, and nothing can set a speed from now on, so
             // there is nothing to wait for
             _autoEngineer.stopForGood();
+            stopFollowingSpeedWithBrakeFunctions(false);
             InstanceManager.throttleManagerInstance().releaseThrottle(_throttle, this);
         }
     }
