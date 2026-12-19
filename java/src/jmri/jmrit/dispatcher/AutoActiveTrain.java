@@ -4,6 +4,7 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Set;
@@ -1388,6 +1389,47 @@ public class AutoActiveTrain implements ThrottleListener {
     }
 
     private void addAllocatedSection(AllocatedSection as) {
+        boolean first = !_initialized;
+        addAllocatedSectionInternal(as);
+        if (!first) {
+            enterIfAlreadyIn(as);
+        }
+    }
+
+    /**
+     * A Section allocated while the train itself is in it, as when it ran on
+     * past the end of the Section before, is not entered again: the train is
+     * taken to have entered it, and each of its occupied Blocks in turn, as
+     * it would have if the Section had been allocated before it got there.
+     * Only where train tracking is sure the train alone is in it.
+     *
+     * @param as the Section just allocated
+     */
+    private void enterIfAlreadyIn(AllocatedSection as) {
+        if (as.getSection() != _nextSection || as.getSection().getOccupancy() != Section.OCCUPIED) {
+            return;
+        }
+        String how = _dispatcher.onlyThisTrain(_activeTrain, as.getSection());
+        if (how == null) {
+            return;
+        }
+        log.info("{}: already in Section {} when it was allocated ({}): taken to have entered it",
+                _activeTrain.getTrainName(), as.getSection().getDisplayName(USERSYS), how);
+        // not handleSectionOccupancyChange: the train's allocated list doesn't hold this Section yet, so that
+        // would pass it by, and the train would keep the Section before as its current one
+        setNewCurrentSection(as);
+        List<Block> blocks = new ArrayList<>(as.getSection().getBlockList());
+        if (as.getDirection() == Section.REVERSE) {
+            Collections.reverse(blocks);
+        }
+        for (Block b : blocks) {
+            if (b.getState() == Block.OCCUPIED && b == _nextBlock) {
+                handleBlockStateChange(as, b, Block.OCCUPIED);
+            }
+        }
+    }
+
+    private void addAllocatedSectionInternal(AllocatedSection as) {
         if (!_initialized) {
             // this is first allocated section, get things started
             _initialized = true;

@@ -2331,8 +2331,12 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         if ((at.getLastAllocatedSection() == null) && (s.containsBlock(at.getStartBlock()))) {
             checkOccupancy = false;
         }
-        // check if section is occupied
-        if (checkOccupancy && (s.getOccupancy() == Section.OCCUPIED)) {
+        // check if section is occupied, other than by this train alone
+        String onlyThisTrain = checkOccupancy && s.getOccupancy() == Section.OCCUPIED ? onlyThisTrain(at, s) : null;
+        if (onlyThisTrain != null) {
+            log.info("{}: Section {} is allocated, though occupied, as the train itself is all that occupies it ({})",
+                    at.getTrainName(), s.getDisplayName(USERSYS), onlyThisTrain);
+        } else if (checkOccupancy && (s.getOccupancy() == Section.OCCUPIED)) {
             reportIfOwnTail(at, s);
             if (_AutoAllocate) {
                 return null;  // autoAllocate never overrides occupancy
@@ -4904,6 +4908,22 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
      * @param at the train
      * @param s  the occupied Section
      */
+    /**
+     * Say why a Section is occupied only by the given train, where train
+     * tracking is sure of it. Such a Section can be allocated to the train: it
+     * is in it already, as when it ran past the end of the Section before.
+     *
+     * @param at the train
+     * @param s  the Section
+     * @return how it is known, or null if the Section is not known to be
+     *         occupied only by the train
+     */
+    @CheckForNull
+    String onlyThisTrain(@Nonnull ActiveTrain at, @Nonnull Section s) {
+        return OwnTailCheck.onlyThisTrain(at.getTrainName(), at.getRosterEntry(), s,
+                InstanceManager.getNullableDefault(jmri.TrainRecordManager.class));
+    }
+
     private void reportIfOwnTail(ActiveTrain at, Section s) {
         synchronized (reportedOwnTail) {
             if (reportedOwnTail.containsKey(at) && reportedOwnTail.get(at).contains(s)) {

@@ -368,7 +368,8 @@ public class AutoAllocate implements Runnable {
                                         log.debug("{}: Forward section [{}] unavailable", trainName,
                                                 sS.getDisplayName(USERSYS));
                                         areForwardsFree = false;
-                                    } else if (sS.getOccupancy() != Section.UNOCCUPIED) {
+                                    } else if (sS.getOccupancy() != Section.UNOCCUPIED
+                                            && _dispatcher.onlyThisTrain(activeTrain, sS) == null) {
                                         log.debug("{}: Forward section [{}] is not unoccupied", trainName,
                                                 sS.getDisplayName(USERSYS));
                                         areForwardsFree = false;
@@ -465,7 +466,7 @@ public class AutoAllocate implements Runnable {
                     // train isn't waiting, continue only if requested
                     // Section is currently free and not occupied
                     if ((ar.getSection().getState() == Section.FREE) &&
-                            (ar.getSection().getOccupancy() != Section.OCCUPIED) &&
+                            !isOccupiedByOtherThan(ar.getSection(), activeTrain) &&
                             (ar.getActiveTrain().getSignalType() == DispatcherFrame.SIGNALHEAD ||
                                     ar.getActiveTrain().getSignalType() == DispatcherFrame.SECTIONSALLOCATED ||
                                     (ar.getActiveTrain().getSignalType() == DispatcherFrame.SIGNALMAST &&
@@ -1224,11 +1225,21 @@ public class AutoAllocate implements Runnable {
     }
 
     /*
-     * Check that a Section could be allocated now: free, not occupied, and none
-     * of its Blocks in a Section allocated to another train.
+     * Whether a Section is occupied by something other than the train alone.
+     * A Section train tracking is sure the train alone occupies, as when it
+     * ran on past the end of the Section before, is the train's own.
+     */
+    private boolean isOccupiedByOtherThan(Section s, ActiveTrain at) {
+        return s.getOccupancy() == Section.OCCUPIED && _dispatcher.onlyThisTrain(at, s) == null;
+    }
+
+    /*
+     * Check that a Section could be allocated now: free, not occupied other
+     * than by the train alone, and none of its Blocks in a Section allocated
+     * to another train.
      */
     private boolean isFree(Section s, AllocationRequest ar) {
-        return s.getState() == Section.FREE && s.getOccupancy() != Section.OCCUPIED
+        return s.getState() == Section.FREE && !isOccupiedByOtherThan(s, ar.getActiveTrain())
                 && !SectionTrainTypes.isClosedTo(s, ar.getActiveTrain())
                 && _dispatcher.checkBlocksNotInAllocatedSection(s, ar) == null;
     }
