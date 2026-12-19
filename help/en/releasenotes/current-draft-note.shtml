@@ -706,6 +706,22 @@
                 report.
                 A client can also send back the train of an OBlock when the
                 train does not change. Before, the server could reject it.</li>
+            <li>JSON server: in the JSON schemas for Operations trains,
+                locations, tracks, kernels and car types, messages from a
+                client can now include the properties that only the server
+                sets. The server ignores them. The schemas for tracks now
+                allow spurs.</li>
+            <li>JSON server: a client can now send back an Operations train,
+                location or track that it got from the server. Before, the
+                server rejected a train that did not move, and a location or
+                track with no reporter. An empty or null reporter now clears
+                the reporter of a location or track. A null destination now
+                clears the destination of a car or engine that is not in a
+                built train.</li>
+            <li>JSON server: renaming an Operations kernel to the name that it
+                already has no longer deletes the kernel.</li>
+            <li>JSON server: creating an Operations track with an empty or null
+                type is now an error.</li>
             <li>Each login to the permission system, from a browser or a JSON client, gets a new
                 session ID that can't be predicted. A new help page, Web Access from the Internet,
                 says how to put a reverse proxy in front of the web server for HTTPS and a limit on
