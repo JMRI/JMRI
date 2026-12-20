@@ -755,6 +755,12 @@
                 the message had a token. If nothing in the connection is
                 different, the server no longer saves the profile or asks for a
                 restart.</li>
+            <li>JSON server: the JSON schemas for throttles now accept a speed
+                from a client, and functions up to F84. This change was in JMRI
+                5.19.2.</li>
+            <li>JSON server: a session logout with a token that is missing or
+                not logged in now gets an error. Before, the server replied as
+                if the logout worked. This change was in JMRI 5.19.2.</li>
             <li>A new help page, <a href=
                 "https://www.jmri.org/help/en/html/doc/Technical/JsonSchema.shtml">JSON
                 Schema Usage</a>, tells authors of JSON clients how to get the
