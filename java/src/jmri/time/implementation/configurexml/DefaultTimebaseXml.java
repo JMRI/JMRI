@@ -2,6 +2,7 @@ package jmri.time.implementation.configurexml;
 
 import jmri.InstanceManager;
 import jmri.Timebase;
+import jmri.time.implementation.TimeProviderStateKeeper;
 
 import org.jdom2.Element;
 
@@ -40,9 +41,9 @@ public class DefaultTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
     }
 
     /**
-     * Load the settings, then open the clock window and start the hardware
-     * clocks. The internal time provider loads before this and applies the start
-     * options.
+     * Load the settings, then restore the time providers, open the clock window
+     * and start the hardware clocks. The internal time provider loads before this
+     * and applies the start options, so the restored state replaces them.
      */
     @Override
     public boolean load(Element shared, Element perNode) {
@@ -65,6 +66,7 @@ public class DefaultTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
             clock.setCorrectHardware(isYes(text), false);
         }
 
+        InstanceManager.getDefault(TimeProviderStateKeeper.class).panelFileLoaded();
         clock.initializeClock();
         clock.initializeHardwareClock();
         return true;

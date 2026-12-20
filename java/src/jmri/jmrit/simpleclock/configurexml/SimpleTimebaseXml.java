@@ -5,6 +5,8 @@ import java.text.SimpleDateFormat;
 import java.util.Locale;
 import jmri.InstanceManager;
 import jmri.Timebase;
+import jmri.time.TimePreferences;
+import jmri.time.implementation.TimeProviderStateKeeper;
 import org.jdom2.Element;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,6 +69,8 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
     public boolean load(Element shared, Element perNode) {
         boolean result = true;
         Timebase clock = InstanceManager.getDefault(jmri.Timebase.class);
+        // the display settings are now in Preferences
+        boolean ignoreDisplay = InstanceManager.getDefault(TimePreferences.class).isIgnoreOldFileSettings();
         String val, val2;
         if (shared.getAttribute("master") != null) {
             val = shared.getAttributeValue("master");
@@ -98,7 +102,7 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
                 clock.setCorrectHardware(false, false);
             }
         }
-        if (shared.getAttribute("display") != null) {
+        if (!ignoreDisplay && shared.getAttribute("display") != null) {
             val = shared.getAttributeValue("display");
             if (val.equals("yes")) {
                 clock.set12HourDisplay(true, false);
@@ -107,7 +111,7 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
                 clock.set12HourDisplay(false, false);
             }
         }
-        if (shared.getAttribute("showbutton") != null) {
+        if (!ignoreDisplay && shared.getAttribute("showbutton") != null) {
             val = shared.getAttributeValue("showbutton");
             if (val.equals("yes")) {
                 clock.setShowStopButton(true);
@@ -116,6 +120,8 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
                 clock.setShowStopButton(false);
             }
         }
+        // the restored state replaces the start options, so restore it before they are applied
+        InstanceManager.getDefault(TimeProviderStateKeeper.class).panelFileLoaded();
         if ("yes".equals(shared.getAttributeValue("startrunning"))) {
             setRun(clock, true);
             clock.setClockInitialRunState(DO_START);
@@ -163,7 +169,7 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
                 result = false;
             }
         }
-        if (clock.getSetRateAtStart() && hasRate) {
+        if (clock.getSetRateAtStart() && hasRate && !isRestored()) {
             try {
                 clock.userSetRate(clock.getStartRate());
             } catch (jmri.TimebaseRateException e1) {
@@ -210,9 +216,11 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
             }
         }
         if (shared.getAttribute("startclockoption") != null) {
-            int option = Integer.parseInt(shared.getAttribute(
-                    "startclockoption").getValue());
-            clock.setStartClockOption(option);
+            if (!ignoreDisplay) {
+                int option = Integer.parseInt(shared.getAttribute(
+                        "startclockoption").getValue());
+                clock.setStartClockOption(option);
+            }
             clock.initializeClock();
         }
         clock.initializeHardwareClock();
@@ -228,8 +236,16 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
         return jmri.Manager.TIMEBASE;
     }
 
+    // a later panel file must not replace the state from the previous session
+    private static boolean isRestored() {
+        return InstanceManager.getDefault(TimeProviderStateKeeper.class).isRestored();
+    }
+
     // a clock that can't start or stop now still loads the rest of its settings
     private void setRun(Timebase clock, boolean run) {
+        if (isRestored()) {
+            return;
+        }
         try {
             clock.setRun(run);
         } catch (IllegalStateException e) {
@@ -239,6 +255,9 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
 
     // a clock that can't set its time now still loads the rest of its settings
     private void setTime(Timebase clock, java.util.Date time) {
+        if (isRestored()) {
+            return;
+        }
         try {
             clock.setTime(time);
         } catch (IllegalStateException e) {

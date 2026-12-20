@@ -540,7 +540,9 @@ public class DefaultTimebase extends AbstractTimebase {
     @Override
     @InvokeOnGuiThread
     public void initializeHardwareClock() {
-        boolean startStopped = (getClockInitialRunState() == ClockInitialRunState.DO_STOP);
+        // a restored running state replaces the start option
+        boolean startStopped = InstanceManager.getDefault(TimeProviderStateKeeper.class).isRestored()
+                ? !getRun() : (getClockInitialRunState() == ClockInitialRunState.DO_STOP);
         boolean startSetTime = getStartSetTime();
         if (synchronizeWithHardware || correctHardware) {
             if (startStopped) {

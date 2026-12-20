@@ -3,7 +3,9 @@ package jmri.time.implementation;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 
 import jmri.ClockControl;
@@ -25,6 +27,7 @@ import jmri.time.TimeProvider;
 import jmri.time.TimeProviderManager;
 import jmri.time.implementation.configurexml.DefaultTimebaseXml;
 import jmri.time.implementation.configurexml.InternalTimeProviderXml;
+import jmri.time.implementation.configurexml.TimeProviderStateFile;
 import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 
@@ -39,6 +42,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Runs the shared Timebase behavior tests against DefaultTimebase, plus a few of its own. */
 public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
+
+    private static final ZonedDateTime STORED_TIME = ZonedDateTime.parse("1955-06-01T19:30-06:00[America/Denver]");
 
     @Override
     protected Timebase createTimebase(InternalSystemConnectionMemo memo) {
@@ -240,6 +245,35 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
     }
 
     @Test
+    public void testOldFileSettingsCanBeIgnored(@TempDir File folder) {
+        JUnitUtil.resetProfileManager(folder);
+        List<Integer> opened = new ArrayList<>();
+        Timebase recording = new DefaultTimebase(InstanceManager.getDefault(InternalSystemConnectionMemo.class)) {
+            @Override
+            void openClockWindow(int option) {
+                opened.add(option);
+            }
+        };
+        InstanceManager.setDefault(Timebase.class, recording);
+        TimePreferences preferences = InstanceManager.getDefault(TimePreferences.class);
+        preferences.setStartClockOption(Timebase.LCD_CLOCK);
+        preferences.setIgnoreOldFileSettings(true);
+        Element old = new Element("timebase");
+        old.setAttribute("class", "jmri.jmrit.simpleclock.configurexml.SimpleTimebaseXml");
+        old.setAttribute("display", "yes");
+        old.setAttribute("showbutton", "yes");
+        old.setAttribute("startclockoption", Integer.toString(Timebase.NIXIE_CLOCK));
+        old.setAttribute("startsetrate", "yes");
+        old.setAttribute("startrate", "4.0");
+        assertTrue(new SimpleTimebaseXml().load(old, null), "old format loaded");
+        assertFalse(preferences.isUse12HourDisplay(), "12-hour display");
+        assertFalse(preferences.isShowStopButton(), "stop button");
+        assertEquals(Timebase.LCD_CLOCK, preferences.getStartClockOption(), "clock window");
+        assertEquals(List.of(Timebase.LCD_CLOCK), opened, "the window in Preferences opens");
+        assertEquals(4.0, recording.userGetRate(), 0.0001, "the other settings are loaded");
+    }
+
+    @Test
     public void testClockWindowOpensOneTime() {
         List<Integer> opened = new ArrayList<>();
         Timebase counting = new DefaultTimebase(InstanceManager.getDefault(InternalSystemConnectionMemo.class)) {
@@ -337,6 +371,152 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
         assertTrue(new DefaultTimebaseXml().load(timebaseElement, null), "loaded");
         assertEquals(4.0, clock.userGetRate(), 0.0001, "stored rate kept");
         assertFalse(clock.getRun(), "stored running state kept");
+    }
+
+    @Test
+    public void testStateFileWinsOverStartOptions(@TempDir File folder) throws Exception {
+        clock.setClockInitialRunState(Timebase.ClockInitialRunState.DO_START);
+        clock.setSetRateAtStart(true);
+        clock.setStartRate(1.0);
+        clock.setStartSetTime(true, at(8, 0));
+        Element providerElement = new InternalTimeProviderXml().store(internalTimeProvider());
+        Element timebaseElement = new DefaultTimebaseXml().store(clock);
+        storeState(folder, false, 4.0);
+
+        new InternalTimeProviderXml().load(providerElement, null);
+        assertTrue(new DefaultTimebaseXml().load(timebaseElement, null), "loaded");
+        assertStateRestored();
+
+        // a second panel file
+        providerElement.getChild("startRate").setText("2.0");
+        new InternalTimeProviderXml().load(providerElement, null);
+        assertTrue(new DefaultTimebaseXml().load(timebaseElement, null), "loaded again");
+        assertStateRestored();
+        assertEquals(2.0, clock.getStartRate(), 0.0001, "the start options are loaded");
+    }
+
+    @Test
+    public void testNewTimeProviderInSecondPanelFileUsesItsStartOptions(@TempDir File folder) throws Exception {
+        Element providerElement = new InternalTimeProviderXml().store(internalTimeProvider());
+        Element timebaseElement = new DefaultTimebaseXml().store(clock);
+        storeState(folder, false, 4.0);
+        assertTrue(new DefaultTimebaseXml().load(timebaseElement, null), "loaded");
+
+        String name = internalTimeProvider().getSystemName() + "2";
+        providerElement.getChild("systemName").setText(name);
+        providerElement.getChild("startRate").setText("2.0");
+        new InternalTimeProviderXml().load(providerElement, null);
+        TimeProvider second = InstanceManager.getDefault(TimeProviderManager.class).getBySystemName(name);
+        assertEquals(2.0, second.getRate().getRate(), 0.0001, "start rate");
+        assertTrue(second.isRunning(), "started");
+    }
+
+    @Test
+    public void testStateFileWinsOverOldPanelFile(@TempDir File folder) throws Exception {
+        storeState(folder, false, 4.0);
+        Element old = new Element("timebase");
+        old.setAttribute("class", "jmri.jmrit.simpleclock.configurexml.SimpleTimebaseXml");
+        old.setAttribute("time", "Mon Dec 22 08:00:00 UTC 2025");
+        old.setAttribute("startsettime", "yes");
+        old.setAttribute("startrunning", "yes");
+        old.setAttribute("startrate", "1.0");
+        old.setAttribute("startclockoption", "0");
+        assertTrue(new SimpleTimebaseXml().load(old, null), "old format loaded");
+        assertStateRestored();
+
+        // a second panel file
+        old.setAttribute("startrate", "2.0");
+        assertTrue(new SimpleTimebaseXml().load(old, null), "old format loaded again");
+        assertStateRestored();
+        assertEquals(2.0, clock.getStartRate(), 0.0001, "the start options are loaded");
+    }
+
+    @Test
+    public void testHardwareClockStartsWhenTheRestoredStateIsRunning(@TempDir File folder) throws Exception {
+        assertEquals(List.of(4.0), hardwareRatesAfterRestore(folder, Timebase.ClockInitialRunState.DO_STOP, true));
+    }
+
+    @Test
+    public void testHardwareClockStopsWhenTheRestoredStateIsStopped(@TempDir File folder) throws Exception {
+        assertEquals(List.of(0.0), hardwareRatesAfterRestore(folder, Timebase.ClockInitialRunState.DO_START, false));
+    }
+
+    @Test
+    public void testOldPanelFileDoesNotStopTheHardwareClockBeforeARestore(@TempDir File folder) throws Exception {
+        RecordingClockControl hardware = new RecordingClockControl() {
+        };
+        InstanceManager.setDefault(ClockControl.class, hardware);
+        storeState(folder, true, 4.0);
+        internalTimeProvider().start(); // as at startup
+        Element old = new Element("timebase");
+        old.setAttribute("class", "jmri.jmrit.simpleclock.configurexml.SimpleTimebaseXml");
+        old.setAttribute("sync", "yes");
+        old.setAttribute("startstopped", "yes");
+        assertTrue(new SimpleTimebaseXml().load(old, null), "old format loaded");
+        assertTrue(clock.getRun(), "running, as stored");
+        assertFalse(hardware.calls.contains("stop"), "LnClockControl does not start again after a stop");
+    }
+
+    @Test
+    public void testUserRateIsStoredWithAHardwareMaster(@TempDir File folder) throws Exception {
+        JUnitUtil.resetProfileManager(folder);
+        InstanceManager.setDefault(ClockControl.class, new RecordingClockControl() {
+        });
+        clock.setInternalMaster(false, false);
+        clock.initializeHardwareClock();
+        clock.userSetRate(4.0);
+        clock.setRate(3.7); // follow the hardware clock
+        assertEquals(3.7, internalTimeProvider().getRate().getRate(), 0.0001, "adjusted rate");
+        TimeProviderStateFile stateFile = new TimeProviderStateFile();
+        stateFile.store(TimeProviderStateFile.getFile());
+        Element stored = stateFile.rootFromFile(TimeProviderStateFile.getFile()).getChild("timeProvider");
+        assertEquals("4.0", stored.getChildText("rate"), "the user rate");
+    }
+
+    // the rates that initializeHardwareClock() gets when the state file does not agree with the start option
+    private List<Double> hardwareRatesAfterRestore(File folder, Timebase.ClockInitialRunState startOption,
+            boolean storedRun) throws Exception {
+        List<Double> rates = new ArrayList<>();
+        InstanceManager.setDefault(ClockControl.class, new RecordingClockControl() {
+            @Override
+            public void initializeHardwareClock(double rate, Date now, boolean getTime) {
+                rates.add(rate);
+            }
+        });
+        clock.setSynchronize(true, false);
+        clock.setClockInitialRunState(startOption);
+        Element element = new DefaultTimebaseXml().store(clock);
+        storeState(folder, storedRun, 4.0);
+        assertTrue(new DefaultTimebaseXml().load(element, null), "loaded");
+        return rates;
+    }
+
+    // store a state at 19:30, then change the time provider and turn on the preference
+    private void storeState(File folder, boolean run, double rate) throws IOException {
+        JUnitUtil.resetProfileManager(folder);
+        InternalTimeProvider tp = internalTimeProvider();
+        tp.stop(); // first, so that the time does not move before it is stored
+        setProviderRate(rate);
+        tp.setDateTime(STORED_TIME);
+        if (run) {
+            tp.start();
+        }
+        new TimeProviderStateFile().store(TimeProviderStateFile.getFile());
+        setProviderRate(1.0);
+        if (run) {
+            tp.stop();
+        } else {
+            tp.start();
+        }
+        TimePreferences preferences = InstanceManager.getDefault(TimePreferences.class);
+        preferences.setStoreStatesOnQuit(false); // no shutdown task to remove
+        preferences.setStoreStates(true);
+    }
+
+    private void assertStateRestored() {
+        assertFalse(clock.getRun(), "stopped");
+        assertEquals(4.0, clock.userGetRate(), 0.0001, "rate");
+        assertEquals(STORED_TIME, internalTimeProvider().getTime(), "time");
     }
 
     private InternalTimeProvider internalTimeProvider() {
