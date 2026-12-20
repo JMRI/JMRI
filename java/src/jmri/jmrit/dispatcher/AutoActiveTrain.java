@@ -752,6 +752,26 @@ public class AutoActiveTrain implements ThrottleListener {
         return true;
     }
 
+    // whether this train has had its momentum warning: once, however often it gets a throttle
+    private boolean _warnedOfMomentumOverrun = false;
+
+    /**
+     * Warn, the first time the train gets its throttle, of each Section where
+     * its decoder's momentum may carry it past the end of a trip
+     * ({@link MomentumOverrunCheck}). The momentum is read from the loco's
+     * roster file, as train tracking reads it.
+     */
+    private void warnOfMomentumOverrun() {
+        if (_warnedOfMomentumOverrun || re == null) {
+            return;
+        }
+        _warnedOfMomentumOverrun = true;
+        double seconds = jmri.jmrit.trainrecord.TrainPositionEstimator.Momentum.fromRoster(re).getDecelerationSeconds();
+        for (String warning : MomentumOverrunCheck.check(_activeTrain, this, seconds)) {
+            log.warn(warning);
+        }
+    }
+
     // Throttle feedback method - Initiates running AutoEngineer with the new throttle
     @Override
     public void notifyThrottleFound(DccThrottle t) {
@@ -771,6 +791,7 @@ public class AutoActiveTrain implements ThrottleListener {
         // get off this thread ASAP, some throttles does not completely initialize
         // until this thread finishes
         jmri.util.ThreadingUtil.runOnLayoutDelayed(() -> {
+            warnOfMomentumOverrun();
             if (_autoEngineer != null) {
                 log.error("Second Trottle for same loco[{}] - ignoring", _address);
                 // at least make sure its going the right way...
