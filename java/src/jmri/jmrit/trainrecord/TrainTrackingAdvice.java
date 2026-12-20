@@ -78,7 +78,7 @@ public class TrainTrackingAdvice extends PropertyChangeSupport implements Instan
     /**
      * How far from its lead loco's speed profile, as a fraction of the speed
      * the profile gives, a train must run in every Block compared before it
-     * is advised on.
+     * is advised on, until {@link #setProfileDrift(double)} changes it.
      *
      * @since 5.19.3
      */
@@ -92,6 +92,7 @@ public class TrainTrackingAdvice extends PropertyChangeSupport implements Instan
     private final Map<Key, Integer> counts = new HashMap<>();
     private final Map<Key, Advice> advice = new LinkedHashMap<>();
     private final Map<Key, Integer> dismissed = new HashMap<>();
+    private double profileDrift = PROFILE_DRIFT;
     /**
      * When each Block's last ambiguous entry was counted. Every train that
      * could have entered gets the same reason, so one entry is counted once.
@@ -259,8 +260,8 @@ public class TrainTrackingAdvice extends PropertyChangeSupport implements Instan
                 continue;
             }
             double ratio = 1 / (1 + a.getLate(b)); // its speed over the profile's
-            faster &= ratio > 1 + PROFILE_DRIFT;
-            slower &= ratio < 1 - PROFILE_DRIFT;
+            faster &= ratio > 1 + profileDrift;
+            slower &= ratio < 1 - profileDrift;
             blocks++;
             crossings += a.getCount(b);
             late += a.getLate(b) * a.getCount(b);
@@ -275,6 +276,38 @@ public class TrainTrackingAdvice extends PropertyChangeSupport implements Instan
         } else if (advice.remove(key) != null) {
             firePropertyChange(PROPERTY_ADVICE, null, null);
         }
+    }
+
+    /**
+     * @return how far from its lead loco's speed profile, as a fraction of
+     *         the speed the profile gives, a train must run in every Block
+     *         compared before it is advised on
+     * @since 5.19.3
+     */
+    public double getProfileDrift() {
+        return profileDrift;
+    }
+
+    /**
+     * Change how far from its lead loco's speed profile a train must run
+     * before it is advised on, from a script say, to suit how closely the
+     * layout's locos repeat their profiled speeds. The advice is looked at
+     * again at once. The figure is not stored: it is {@link #PROFILE_DRIFT}
+     * again when JMRI next starts.
+     *
+     * @param drift a fraction of the speed the profile gives, more than 0 and
+     *              less than 1; 0.1 is 10%
+     * @throws IllegalArgumentException if drift is not more than 0 and less
+     *                                  than 1
+     * @since 5.19.3
+     */
+    @InvokeOnLayoutThread
+    public void setProfileDrift(double drift) {
+        if (!(drift > 0 && drift < 1)) {
+            throw new IllegalArgumentException("drift must be more than 0 and less than 1: " + drift); // NOI18N
+        }
+        profileDrift = drift;
+        measured();
     }
 
     private void count(Key key, int more) {

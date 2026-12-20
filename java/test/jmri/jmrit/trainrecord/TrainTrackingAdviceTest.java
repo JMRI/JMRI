@@ -3,6 +3,7 @@ package jmri.jmrit.trainrecord;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
@@ -153,6 +154,16 @@ public class TrainTrackingAdviceTest {
         assertSame(r, x.getRecord());
         assertEquals("Shunter: over 5 crossings it has run at 80% of the speed its lead loco's speed profile gives. "
                 + "Profile the loco again; if it must run like other locos, speed match it again.", x.getText());
+
+        // a layout whose locos repeat their profiles less closely: 80% is within 25%
+        assertEquals(TrainTrackingAdvice.PROFILE_DRIFT, advice.getProfileDrift());
+        ThreadingUtil.runOnLayout(() -> advice.setProfileDrift(0.25));
+        assertTrue(advice.getAdvice().isEmpty(), "within the drift allowed now");
+        ThreadingUtil.runOnLayout(() -> advice.setProfileDrift(TrainTrackingAdvice.PROFILE_DRIFT));
+        assertEquals(1, advice.getAdvice().size(), "advised on again");
+        assertThrows(IllegalArgumentException.class, () -> advice.setProfileDrift(0));
+        assertThrows(IllegalArgumentException.class, () -> advice.setProfileDrift(1));
+        assertThrows(IllegalArgumentException.class, () -> advice.setProfileDrift(Double.NaN));
 
         // then C crossed fast, three times: it doesn't differ the same way everywhere, so it isn't the loco
         for (int i = 1; i <= 3; i++) {
