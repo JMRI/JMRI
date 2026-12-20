@@ -444,9 +444,26 @@ public class AutoActiveTrainStopByDistanceTest {
         // the tail stays in Block 5, so that only the head gives fixes
         headInto(6);
         Assertions.assertTrue(speed() > TOLERANCE, "still slowing in Block 6");
-        headInto(7);
-        JUnitUtil.waitFor(200);
-        assertEquals(0.0f, speed(), TOLERANCE, "stops at once on passing the stop point");
+        // The train stops, then at once sets off back the way it came (the train reverses at the end), so its
+        // speed and its Block are not looked at after the event: a listener counts the steps of slowing the
+        // train is given from here until it is first told to stop.
+        java.util.concurrent.atomic.AtomicInteger slowingSteps = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicBoolean stopped = new java.util.concurrent.atomic.AtomicBoolean();
+        aat.getThrottle().addPropertyChangeListener(e -> {
+            if (jmri.Throttle.SPEEDSETTING.equals(e.getPropertyName())) {
+                if (((Number) e.getNewValue()).floatValue() < TOLERANCE) {
+                    stopped.set(true);
+                } else if (!stopped.get()) {
+                    slowingSteps.incrementAndGet();
+                }
+            }
+        });
+        set(7, Sensor.ACTIVE);
+        JUnitUtil.waitFor(stopped::get, "train did not stop with its head in Block 7");
+        // Finishing the slowing it planned takes 5 more steps, one each half second, before the stop. Stopping
+        // at once takes none; one is allowed, for a step already on its way as the head entered Block 7.
+        Assertions.assertTrue(slowingSteps.get() <= 1, "stops at once on passing the stop point; slowed "
+                + slowingSteps.get() + " more steps first");
         finish();
     }
 
