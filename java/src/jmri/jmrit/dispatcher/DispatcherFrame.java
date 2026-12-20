@@ -1577,6 +1577,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
     private int validateConnectivity(Transit t) {
         // A Section rewrites the Paths of its Blocks as it validates, which is safe on one thread at a
         // time only: so on the layout thread, whichever thread is creating the train (a script's own, say).
+        // a one-element array, so that the count can be passed back from the code run on the layout thread
         int[] numErrors = {0};
         ThreadingUtil.runOnLayout(() -> {
             for (int i = 0; i < t.getTransitSectionList().size(); i++) {
