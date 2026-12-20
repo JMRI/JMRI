@@ -571,6 +571,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
     private boolean _WaitWhereTrainsCanStop = false;
     private boolean _StopByDistanceAsBefore = false;
     private boolean _stopSensorsAtFirstReport = false;
+    private boolean _emergencyStopPastStoppingSensor = false;
     private boolean _useDarkBlocks = false;
     private boolean _useTurnoutConnectionDelay = false;
     private boolean _ShortActiveTrainNames = false;
@@ -3738,6 +3739,30 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
      */
     protected void setStopSensorsAtFirstReport(boolean set) {
         _stopSensorsAtFirstReport = set;
+    }
+
+    /**
+     * Whether an automatic train that its stopping sensor has not stopped,
+     * and that is leaving the Section it should have stopped in, is given an
+     * emergency stop.
+     *
+     * @return true for an emergency stop; false, the default, to set its
+     *         speed to zero, as before
+     * @since 5.19.3
+     */
+    protected boolean getEmergencyStopPastStoppingSensor() {
+        return _emergencyStopPastStoppingSensor;
+    }
+
+    /**
+     * Set whether an automatic train that runs on past its stopping sensor is
+     * given an emergency stop.
+     *
+     * @param set true for an emergency stop
+     * @since 5.19.3
+     */
+    protected void setEmergencyStopPastStoppingSensor(boolean set) {
+        _emergencyStopPastStoppingSensor = set;
     }
 
     /**

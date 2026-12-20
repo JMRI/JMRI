@@ -2997,7 +2997,8 @@ public class AutoActiveTrain implements ThrottleListener {
 
     /**
      * The stopping sensor has not stopped the train and it is about to leave
-     * the Section it should stop in: stop it now.
+     * the Section it should stop in: stop it now, with an emergency stop first
+     * if Dispatcher's option asks for one.
      *
      * @param reason why the backstop stopped the train
      */
@@ -3007,6 +3008,10 @@ public class AutoActiveTrain implements ThrottleListener {
                 _stopSensor == null ? "" : _stopSensor.getDisplayName(USERSYS), reason);
         _backstop = null;
         cancelStoppingBySensor();
+        if (_dispatcher.getEmergencyStopPastStoppingSensor()) {
+            // the train is where it should not be: stop it in the shortest distance its decoder gives
+            setSpeedImmediate(-1);
+        }
         setStopNow();
     }
 

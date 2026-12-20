@@ -152,6 +152,8 @@ public class OptionsMenu extends JMenu {
     JCheckBox waitWhereTrainsCanStopCheckBox = new JCheckBox(Bundle.getMessage("waitWhereTrainsCanStop"));
     JCheckBox stopByDistanceAsBeforeCheckBox = new JCheckBox(Bundle.getMessage("stopByDistanceAsBefore"));
     JCheckBox stopSensorsAtFirstReportCheckBox = new JCheckBox(Bundle.getMessage("stopSensorsAtFirstReport"));
+    JCheckBox emergencyStopPastStoppingSensorCheckBox =
+            new JCheckBox(Bundle.getMessage("emergencyStopPastStoppingSensor"));
     JCheckBox useDarkBlocksCheckBox = new JCheckBox(Bundle.getMessage("useDarkBlocks"));
 
     String[] signalTypes = {Bundle.getMessage("SignalType1"), Bundle.getMessage("SignalType2"), Bundle.getMessage("SignalType3")};
@@ -275,6 +277,12 @@ public class OptionsMenu extends JMenu {
             p16g.add(stopSensorsAtFirstReportCheckBox);
             stopSensorsAtFirstReportCheckBox.setToolTipText(Bundle.getMessage("stopSensorsAtFirstReportHint"));
             optionsPane.add(p16g);
+            JPanel p16h = new JPanel();
+            p16h.setLayout(new FlowLayout());
+            p16h.add(emergencyStopPastStoppingSensorCheckBox);
+            emergencyStopPastStoppingSensorCheckBox.setToolTipText(
+                    Bundle.getMessage("emergencyStopPastStoppingSensorHint"));
+            optionsPane.add(p16h);
             JPanel p16f = new JPanel();
             p16f.setLayout(new FlowLayout());
             p16f.add(useDarkBlocksCheckBox);
@@ -448,6 +456,7 @@ public class OptionsMenu extends JMenu {
         waitWhereTrainsCanStopCheckBox.setSelected(dispatcher.getWaitWhereTrainsCanStop());
         stopByDistanceAsBeforeCheckBox.setSelected(dispatcher.getStopByDistanceAsBefore());
         stopSensorsAtFirstReportCheckBox.setSelected(dispatcher.getStopSensorsAtFirstReport());
+        emergencyStopPastStoppingSensorCheckBox.setSelected(dispatcher.getEmergencyStopPastStoppingSensor());
         useDarkBlocksCheckBox.setSelected(dispatcher.getUseDarkBlocks());
         useTurnoutConnectionDelayCheckBox.setSelected(dispatcher.getUseTurnoutConnectionDelay());
         shortNameCheckBox.setSelected(dispatcher.getShortActiveTrainNames());
@@ -503,6 +512,7 @@ public class OptionsMenu extends JMenu {
         dispatcher.setWaitWhereTrainsCanStop(waitWhereTrainsCanStopCheckBox.isSelected());
         dispatcher.setStopByDistanceAsBefore(stopByDistanceAsBeforeCheckBox.isSelected());
         dispatcher.setStopSensorsAtFirstReport(stopSensorsAtFirstReportCheckBox.isSelected());
+        dispatcher.setEmergencyStopPastStoppingSensor(emergencyStopPastStoppingSensorCheckBox.isSelected());
         dispatcher.setUseDarkBlocks(useDarkBlocksCheckBox.isSelected());
         dispatcher.setUseTurnoutConnectionDelay(useTurnoutConnectionDelayCheckBox.isSelected());
         dispatcher.setSignalType(signalTypeBox.getSelectedIndex());

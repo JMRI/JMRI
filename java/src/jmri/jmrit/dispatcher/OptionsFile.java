@@ -210,6 +210,10 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
                         dispatcher.setStopSensorsAtFirstReport(
                                 options.getAttribute("stopsensorsatfirstreport").getValue().equals("yes"));
                     }
+                    if (options.getAttribute("emergencystoppaststoppingsensor") != null) {
+                        dispatcher.setEmergencyStopPastStoppingSensor(
+                                options.getAttribute("emergencystoppaststoppingsensor").getValue().equals("yes"));
+                    }
                     if (options.getAttribute("stopresponsetime") != null) {
                         String s = options.getAttribute("stopresponsetime").getValue();
                         try {
@@ -383,6 +387,8 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
         options.setAttribute("usestricttraintracking", "" + (dispatcher.getUseStrictTrainTracking() ? "yes" : "no"));
         options.setAttribute("stopbydistanceasbefore", "" + (dispatcher.getStopByDistanceAsBefore() ? "yes" : "no"));
         options.setAttribute("stopsensorsatfirstreport", "" + (dispatcher.getStopSensorsAtFirstReport() ? "yes" : "no"));
+        options.setAttribute("emergencystoppaststoppingsensor",
+                "" + (dispatcher.getEmergencyStopPastStoppingSensor() ? "yes" : "no"));
         options.setAttribute("usedarkblocks", "" + (dispatcher.getUseDarkBlocks() ? "yes" : "no"));
         options.setAttribute("minthrottleinterval", "" + (dispatcher.getMinThrottleInterval()));
         options.setAttribute("stopresponsetime", "" + dispatcher.getStopResponseTime());

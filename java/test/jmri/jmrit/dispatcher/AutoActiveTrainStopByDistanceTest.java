@@ -339,6 +339,7 @@ public class AutoActiveTrainStopByDistanceTest {
     @Test
     public void testStopsWhenItEntersAFreeBlockBeyondItsSection() {
         startTrain();
+        java.util.List<Float> speeds = speedsGiven();
         runToFinalSection();
         JUnitUtil.waitFor(() -> Math.abs(speed() - MIN_RELIABLE) < 0.01f,
                 () -> "did not slow to the minimum reliable speed, speed " + speed());
@@ -350,7 +351,44 @@ public class AutoActiveTrainStopByDistanceTest {
         JUnitUtil.waitFor(() -> speed() < TOLERANCE,
                 () -> "did not stop on entering the Block beyond its Section, speed " + speed());
         jmri.util.JUnitAppender.assertWarnMessageStartsWith("AAA: stopping sensor IS_STOP_B7 has not stopped the train");
+        Assertions.assertFalse(speeds.stream().anyMatch(s -> s < 0), "no emergency stop without the option: " + speeds);
         finish();
+    }
+
+    /**
+     * As above with Dispatcher's option for an emergency stop: the train is
+     * given an emergency stop, then speed zero. Without the option (above) it
+     * is given no emergency stop.
+     */
+    @Test
+    public void testEmergencyStopWhenItEntersAFreeBlockBeyondItsSection() {
+        startTrain();
+        jmri.util.ThreadingUtil.runOnGUI(() -> dispatcher.setEmergencyStopPastStoppingSensor(true));
+        java.util.List<Float> speeds = speedsGiven();
+        runToFinalSection();
+        JUnitUtil.waitFor(() -> Math.abs(speed() - MIN_RELIABLE) < 0.01f,
+                () -> "did not slow to the minimum reliable speed, speed " + speed());
+        headInto(6);
+        set(5, Sensor.INACTIVE);
+        headInto(7);
+        set(6, Sensor.INACTIVE);
+        Assertions.assertFalse(speeds.stream().anyMatch(s -> s < 0), "no emergency stop on the way: " + speeds);
+        JUnitUtil.setBeanStateAndWait(block8Sensor, Sensor.ACTIVE);  // stopping sensor never fired
+        JUnitUtil.waitFor(() -> speeds.stream().anyMatch(s -> s < 0),
+                () -> "no emergency stop on entering the Block beyond its Section, speeds " + speeds);
+        jmri.util.JUnitAppender.assertWarnMessageStartsWith("AAA: stopping sensor IS_STOP_B7 has not stopped the train");
+        finish();
+    }
+
+    /** The speed settings the train's throttle is given from now on, in order. */
+    private java.util.List<Float> speedsGiven() {
+        java.util.List<Float> speeds = new java.util.concurrent.CopyOnWriteArrayList<>();
+        aat.getThrottle().addPropertyChangeListener(e -> {
+            if (jmri.Throttle.SPEEDSETTING.equals(e.getPropertyName())) {
+                speeds.add(((Number) e.getNewValue()).floatValue());
+            }
+        });
+        return speeds;
     }
 
     /**
