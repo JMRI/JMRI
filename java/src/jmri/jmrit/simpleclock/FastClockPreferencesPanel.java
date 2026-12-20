@@ -39,6 +39,8 @@ public class FastClockPreferencesPanel extends JPanel implements PreferencesPane
     private final JCheckBox showStopButtonBox = new JCheckBox(Bundle.getMessage("DisplayOnOff"));
     private final JCheckBox use12HourDisplayBox = new JCheckBox(Bundle.getMessage("Display12Hour"));
 
+    private final JCheckBox ignoreOldFileSettingsBox = new JCheckBox(Bundle.getMessage("IgnoreOldFileSettings"));
+
     private final JCheckBox storeStatesBox = new JCheckBox(Bundle.getMessage("StoreStates"));
     // package-private so tests can check which options are enabled
     final JCheckBox storeStatesOnQuitBox = new JCheckBox(Bundle.getMessage("StoreStatesOnQuit"));
@@ -69,6 +71,11 @@ public class FastClockPreferencesPanel extends JPanel implements PreferencesPane
         add(row);
 
         row = new JPanel(new WrapLayout(WrapLayout.LEFT));
+        row.add(ignoreOldFileSettingsBox);
+        ignoreOldFileSettingsBox.setToolTipText(Bundle.getMessage("TipIgnoreOldFileSettings"));
+        add(row);
+
+        row = new JPanel(new WrapLayout(WrapLayout.LEFT));
         row.add(storeStatesBox);
         storeStatesBox.setToolTipText(Bundle.getMessage("TipStoreStates"));
         add(row);
@@ -93,6 +100,7 @@ public class FastClockPreferencesPanel extends JPanel implements PreferencesPane
         setStartClockOption(preferences().getStartClockOption());
         showStopButtonBox.setSelected(preferences().isShowStopButton());
         use12HourDisplayBox.setSelected(preferences().isUse12HourDisplay());
+        ignoreOldFileSettingsBox.setSelected(preferences().isIgnoreOldFileSettings());
         storeStatesBox.setSelected(preferences().isStoreStates());
         storeStatesOnQuitBox.setSelected(preferences().isStoreStatesOnQuit());
         storeStatesRegularlyBox.setSelected(preferences().isStoreStatesRegularly());
@@ -106,6 +114,8 @@ public class FastClockPreferencesPanel extends JPanel implements PreferencesPane
                 evt -> setShowStopButton((Boolean) evt.getNewValue()));
         preferences().addPropertyChangeListener(TimePreferences.USE_12_HOUR_DISPLAY,
                 evt -> setUse12HourDisplay((Boolean) evt.getNewValue()));
+        preferences().addPropertyChangeListener(TimePreferences.IGNORE_OLD_FILE_SETTINGS,
+                evt -> setIgnoreOldFileSettings((Boolean) evt.getNewValue()));
         preferences().addPropertyChangeListener(TimePreferences.STORE_STATES,
                 evt -> setStoreStates((Boolean) evt.getNewValue()));
         preferences().addPropertyChangeListener(TimePreferences.STORE_STATES_ON_QUIT,
@@ -153,6 +163,14 @@ public class FastClockPreferencesPanel extends JPanel implements PreferencesPane
 
     final void setUse12HourDisplay(boolean use) {
         use12HourDisplayBox.setSelected(use);
+    }
+
+    boolean isIgnoreOldFileSettings() {
+        return ignoreOldFileSettingsBox.isSelected();
+    }
+
+    final void setIgnoreOldFileSettings(boolean ignore) {
+        ignoreOldFileSettingsBox.setSelected(ignore);
     }
 
     boolean isStoreStates() {
@@ -244,6 +262,7 @@ public class FastClockPreferencesPanel extends JPanel implements PreferencesPane
             clock.set12HourDisplay(isUse12HourDisplay(), true);
 
             TimePreferences preferences = preferences();
+            preferences.setIgnoreOldFileSettings(isIgnoreOldFileSettings());
             preferences.setStoreStates(isStoreStates());
             preferences.setStoreStatesOnQuit(isStoreStatesOnQuit());
             preferences.setStoreStatesRegularly(isStoreStatesRegularly());
@@ -259,6 +278,7 @@ public class FastClockPreferencesPanel extends JPanel implements PreferencesPane
         return getStartClockOption() != preferences.getStartClockOption()
                 || isShowStopButton() != preferences.isShowStopButton()
                 || isUse12HourDisplay() != preferences.isUse12HourDisplay()
+                || isIgnoreOldFileSettings() != preferences.isIgnoreOldFileSettings()
                 || isStoreStates() != preferences.isStoreStates()
                 || isStoreStatesOnQuit() != preferences.isStoreStatesOnQuit()
                 || isStoreStatesRegularly() != preferences.isStoreStatesRegularly()

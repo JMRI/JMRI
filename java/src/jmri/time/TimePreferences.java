@@ -32,6 +32,9 @@ public class TimePreferences extends AbstractPreferencesManager implements Insta
     /** The name of the clock window property and preference. */
     public static final String START_CLOCK_OPTION = "startClockOption"; // NOI18N
 
+    /** The name of the property and preference to ignore the settings in older files. */
+    public static final String IGNORE_OLD_FILE_SETTINGS = "ignoreOldFileSettings"; // NOI18N
+
     /** The name of the property and preference to store the states in a separate file. */
     public static final String STORE_STATES = "storeStates"; // NOI18N
     /** The name of the property and preference to store the states on quit. */
@@ -51,6 +54,7 @@ public class TimePreferences extends AbstractPreferencesManager implements Insta
     private boolean use12HourDisplay = false;
     private boolean showStopButton = false;
     private int startClockOption = Timebase.NONE;
+    private boolean ignoreOldFileSettings = false;
     private boolean storeStates = false;
     private boolean storeStatesOnQuit = true;
     private boolean storeStatesRegularly = false;
@@ -64,6 +68,7 @@ public class TimePreferences extends AbstractPreferencesManager implements Insta
             use12HourDisplay = preferences.getBoolean(USE_12_HOUR_DISPLAY, false);
             showStopButton = preferences.getBoolean(SHOW_STOP_BUTTON, false);
             startClockOption = preferences.getInt(START_CLOCK_OPTION, Timebase.NONE);
+            ignoreOldFileSettings = preferences.getBoolean(IGNORE_OLD_FILE_SETTINGS, false);
             storeStates = preferences.getBoolean(STORE_STATES, false);
             storeStatesOnQuit = preferences.getBoolean(STORE_STATES_ON_QUIT, true);
             storeStatesRegularly = preferences.getBoolean(STORE_STATES_REGULARLY, false);
@@ -80,6 +85,7 @@ public class TimePreferences extends AbstractPreferencesManager implements Insta
         preferences.putBoolean(USE_12_HOUR_DISPLAY, use12HourDisplay);
         preferences.putBoolean(SHOW_STOP_BUTTON, showStopButton);
         preferences.putInt(START_CLOCK_OPTION, startClockOption);
+        preferences.putBoolean(IGNORE_OLD_FILE_SETTINGS, ignoreOldFileSettings);
         preferences.putBoolean(STORE_STATES, storeStates);
         preferences.putBoolean(STORE_STATES_ON_QUIT, storeStatesOnQuit);
         preferences.putBoolean(STORE_STATES_REGULARLY, storeStatesRegularly);
@@ -151,6 +157,28 @@ public class TimePreferences extends AbstractPreferencesManager implements Insta
         int old = startClockOption;
         startClockOption = option;
         firePropertyChange(START_CLOCK_OPTION, old, option);
+    }
+
+    /**
+     * Get if the display settings in older panel files are ignored. If false, an
+     * older panel file sets the 12-hour display, the Run/Pause button and the
+     * clock window in these preferences when it loads.
+     *
+     * @return true to ignore the settings
+     */
+    public boolean isIgnoreOldFileSettings() {
+        return ignoreOldFileSettings;
+    }
+
+    /**
+     * Set if the display settings in older panel files are ignored.
+     *
+     * @param ignore true to ignore the settings
+     */
+    public void setIgnoreOldFileSettings(boolean ignore) {
+        boolean old = ignoreOldFileSettings;
+        ignoreOldFileSettings = ignore;
+        firePropertyChange(IGNORE_OLD_FILE_SETTINGS, old, ignore);
     }
 
     /**

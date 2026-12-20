@@ -5,6 +5,7 @@ import java.text.SimpleDateFormat;
 import java.util.Locale;
 import jmri.InstanceManager;
 import jmri.Timebase;
+import jmri.time.TimePreferences;
 import jmri.time.implementation.TimeProviderStateKeeper;
 import org.jdom2.Element;
 import org.slf4j.Logger;
@@ -68,6 +69,8 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
     public boolean load(Element shared, Element perNode) {
         boolean result = true;
         Timebase clock = InstanceManager.getDefault(jmri.Timebase.class);
+        // the display settings are now in Preferences
+        boolean ignoreDisplay = InstanceManager.getDefault(TimePreferences.class).isIgnoreOldFileSettings();
         String val, val2;
         if (shared.getAttribute("master") != null) {
             val = shared.getAttributeValue("master");
@@ -99,7 +102,7 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
                 clock.setCorrectHardware(false, false);
             }
         }
-        if (shared.getAttribute("display") != null) {
+        if (!ignoreDisplay && shared.getAttribute("display") != null) {
             val = shared.getAttributeValue("display");
             if (val.equals("yes")) {
                 clock.set12HourDisplay(true, false);
@@ -108,7 +111,7 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
                 clock.set12HourDisplay(false, false);
             }
         }
-        if (shared.getAttribute("showbutton") != null) {
+        if (!ignoreDisplay && shared.getAttribute("showbutton") != null) {
             val = shared.getAttributeValue("showbutton");
             if (val.equals("yes")) {
                 clock.setShowStopButton(true);
@@ -213,9 +216,11 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
         // the restored state replaces the start options
         InstanceManager.getDefault(TimeProviderStateKeeper.class).panelFileLoaded();
         if (shared.getAttribute("startclockoption") != null) {
-            int option = Integer.parseInt(shared.getAttribute(
-                    "startclockoption").getValue());
-            clock.setStartClockOption(option);
+            if (!ignoreDisplay) {
+                int option = Integer.parseInt(shared.getAttribute(
+                        "startclockoption").getValue());
+                clock.setStartClockOption(option);
+            }
             clock.initializeClock();
         }
         clock.initializeHardwareClock();

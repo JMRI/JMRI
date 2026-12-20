@@ -244,6 +244,35 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
     }
 
     @Test
+    public void testOldFileSettingsCanBeIgnored(@TempDir File folder) {
+        JUnitUtil.resetProfileManager(folder);
+        List<Integer> opened = new ArrayList<>();
+        Timebase recording = new DefaultTimebase(InstanceManager.getDefault(InternalSystemConnectionMemo.class)) {
+            @Override
+            void openClockWindow(int option) {
+                opened.add(option);
+            }
+        };
+        InstanceManager.setDefault(Timebase.class, recording);
+        TimePreferences preferences = InstanceManager.getDefault(TimePreferences.class);
+        preferences.setStartClockOption(Timebase.LCD_CLOCK);
+        preferences.setIgnoreOldFileSettings(true);
+        Element old = new Element("timebase");
+        old.setAttribute("class", "jmri.jmrit.simpleclock.configurexml.SimpleTimebaseXml");
+        old.setAttribute("display", "yes");
+        old.setAttribute("showbutton", "yes");
+        old.setAttribute("startclockoption", Integer.toString(Timebase.NIXIE_CLOCK));
+        old.setAttribute("startsetrate", "yes");
+        old.setAttribute("startrate", "4.0");
+        assertTrue(new SimpleTimebaseXml().load(old, null), "old format loaded");
+        assertFalse(preferences.isUse12HourDisplay(), "12-hour display");
+        assertFalse(preferences.isShowStopButton(), "stop button");
+        assertEquals(Timebase.LCD_CLOCK, preferences.getStartClockOption(), "clock window");
+        assertEquals(List.of(Timebase.LCD_CLOCK), opened, "the window in Preferences opens");
+        assertEquals(4.0, recording.userGetRate(), 0.0001, "the other settings are loaded");
+    }
+
+    @Test
     public void testClockWindowOpensOneTime() {
         List<Integer> opened = new ArrayList<>();
         Timebase counting = new DefaultTimebase(InstanceManager.getDefault(InternalSystemConnectionMemo.class)) {

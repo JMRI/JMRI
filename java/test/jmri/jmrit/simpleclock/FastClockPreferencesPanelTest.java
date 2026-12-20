@@ -34,6 +34,7 @@ public class FastClockPreferencesPanelTest extends PreferencesPanelTestBase<Fast
         preferences.setStartClockOption(Timebase.LCD_CLOCK);
         preferences.setShowStopButton(true);
         preferences.setUse12HourDisplay(true);
+        preferences.setIgnoreOldFileSettings(true);
         preferences.setStoreStates(true);
         preferences.setStoreStatesOnQuit(false);
         preferences.setStoreStatesRegularly(true);
@@ -42,6 +43,7 @@ public class FastClockPreferencesPanelTest extends PreferencesPanelTestBase<Fast
         assertEquals(Timebase.LCD_CLOCK, panel.getStartClockOption());
         assertTrue(panel.isShowStopButton());
         assertTrue(panel.isUse12HourDisplay());
+        assertTrue(panel.isIgnoreOldFileSettings());
         assertTrue(panel.isStoreStates());
         assertFalse(panel.isStoreStatesOnQuit());
         assertTrue(panel.isStoreStatesRegularly());
@@ -55,6 +57,7 @@ public class FastClockPreferencesPanelTest extends PreferencesPanelTestBase<Fast
             preferences.setStartClockOption(Timebase.NIXIE_CLOCK);
             preferences.setShowStopButton(true);
             preferences.setUse12HourDisplay(true);
+            preferences.setIgnoreOldFileSettings(true);
             preferences.setStoreStates(true);
             preferences.setStoreStatesOnQuit(false);
             preferences.setStoreStatesRegularly(true);
@@ -63,6 +66,7 @@ public class FastClockPreferencesPanelTest extends PreferencesPanelTestBase<Fast
         assertEquals(Timebase.NIXIE_CLOCK, prefsPanel.getStartClockOption());
         assertTrue(prefsPanel.isShowStopButton());
         assertTrue(prefsPanel.isUse12HourDisplay());
+        assertTrue(prefsPanel.isIgnoreOldFileSettings());
         assertTrue(prefsPanel.isStoreStates());
         assertFalse(prefsPanel.isStoreStatesOnQuit());
         assertTrue(prefsPanel.isStoreStatesRegularly());
@@ -76,6 +80,7 @@ public class FastClockPreferencesPanelTest extends PreferencesPanelTestBase<Fast
             prefsPanel.setStartClockOption(Timebase.PRAGOTRON_CLOCK);
             prefsPanel.setShowStopButton(true);
             prefsPanel.setUse12HourDisplay(true);
+            prefsPanel.setIgnoreOldFileSettings(true);
             prefsPanel.setStoreStates(true);
             prefsPanel.setStoreStatesOnQuit(false);
             prefsPanel.setStoreStatesRegularly(true);
@@ -90,10 +95,17 @@ public class FastClockPreferencesPanelTest extends PreferencesPanelTestBase<Fast
         assertEquals(Timebase.PRAGOTRON_CLOCK, read.getStartClockOption(), "kept with the profile");
         assertTrue(read.isShowStopButton(), "kept with the profile");
         assertTrue(read.isUse12HourDisplay(), "kept with the profile");
+        assertTrue(read.isIgnoreOldFileSettings(), "kept with the profile");
         assertTrue(read.isStoreStates(), "kept with the profile");
         assertFalse(read.isStoreStatesOnQuit(), "kept with the profile");
         assertTrue(read.isStoreStatesRegularly(), "kept with the profile");
         assertEquals(30, read.getStoreStatesMinutes(), "kept with the profile");
+    }
+
+    @Test
+    public void testIgnoreOldFileSettingsMakesThePanelDirty() {
+        ThreadingUtil.runOnGUI(() -> prefsPanel.setIgnoreOldFileSettings(true));
+        assertTrue(prefsPanel.isDirty());
     }
 
     @Test

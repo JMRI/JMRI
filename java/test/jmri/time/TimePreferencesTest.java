@@ -31,6 +31,7 @@ public class TimePreferencesTest {
         assertFalse(read.isUse12HourDisplay());
         assertFalse(read.isShowStopButton());
         assertEquals(Timebase.NONE, read.getStartClockOption());
+        assertFalse(read.isIgnoreOldFileSettings());
         assertFalse(read.isStoreStates());
         assertTrue(read.isStoreStatesOnQuit());
         assertFalse(read.isStoreStatesRegularly());
@@ -44,6 +45,7 @@ public class TimePreferencesTest {
         saved.setUse12HourDisplay(true);
         saved.setShowStopButton(true);
         saved.setStartClockOption(Timebase.ANALOG_CLOCK);
+        saved.setIgnoreOldFileSettings(true);
         saved.setStoreStates(true);
         saved.setStoreStatesOnQuit(false);
         saved.setStoreStatesRegularly(true);
@@ -54,6 +56,7 @@ public class TimePreferencesTest {
         assertTrue(read.isUse12HourDisplay());
         assertTrue(read.isShowStopButton());
         assertEquals(Timebase.ANALOG_CLOCK, read.getStartClockOption());
+        assertTrue(read.isIgnoreOldFileSettings());
         assertTrue(read.isStoreStates());
         assertFalse(read.isStoreStatesOnQuit());
         assertTrue(read.isStoreStatesRegularly());
