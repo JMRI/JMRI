@@ -2,6 +2,7 @@ package jmri.time.implementation;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -76,9 +77,18 @@ public class TimeProviderStateFile extends XmlFile {
         Path newFile = Files.createTempFile(folder, FILE_NAME, null);
         try {
             writeXML(newFile.toFile(), newDocument(root));
-            Files.move(newFile, file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            replaceFile(newFile, file.toPath());
         } finally {
             Files.deleteIfExists(newFile);
+        }
+    }
+
+    // in one step if the file system can, so that there is always a complete file
+    private static void replaceFile(Path newFile, Path file) throws IOException {
+        try {
+            Files.move(newFile, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException ex) {
+            Files.move(newFile, file, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 

@@ -11,6 +11,7 @@ import jmri.time.RateSetter;
 import jmri.time.TimeProvider;
 import jmri.time.TimeProviderManager;
 import jmri.time.implementation.InternalTimeProvider;
+import jmri.time.implementation.TimeProviderStateKeeper;
 import jmri.time.rate.configurexml.ChangeableDoubleRateXml;
 
 import org.jdom2.Element;
@@ -56,6 +57,8 @@ public class InternalTimeProviderXml extends jmri.managers.configurexml.Abstract
         String uname = getUserName(shared);
 
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class).getBySystemName(sys);
+        // a later panel file must not replace the state from the previous session
+        boolean keepState = tp != null && InstanceManager.getDefault(TimeProviderStateKeeper.class).isRestored();
 
         if (tp == null) {
             InternalTimeProvider newTimeProvider = new InternalTimeProvider(sys, uname).init();
@@ -75,7 +78,7 @@ public class InternalTimeProviderXml extends jmri.managers.configurexml.Abstract
             InternalTimeProvider idt = (InternalTimeProvider)tp;
 
             Element elem = shared.getChild("isRunning");
-            if (elem != null) {
+            if (elem != null && !keepState) {
                 if (elem.getTextTrim().equals("yes")) {
                     idt.start();
                 } else {
@@ -84,7 +87,7 @@ public class InternalTimeProviderXml extends jmri.managers.configurexml.Abstract
             }
 
             elem = shared.getChild("rate");
-            if (elem != null) {
+            if (elem != null && !keepState) {
                 try  {
                     double rate = Double.parseDouble(elem.getTextTrim());
                     // a hand-edited rate of 0 would otherwise freeze the clock
@@ -100,7 +103,7 @@ public class InternalTimeProviderXml extends jmri.managers.configurexml.Abstract
                 }
             }
 
-            return loadStartOptions(idt, shared);
+            return loadStartOptions(idt, shared, keepState);
         } else {
             log.error("The loaded time provider is not an InternalTimeProvider: {}",
                     tp.getClass().getName());
@@ -110,16 +113,17 @@ public class InternalTimeProviderXml extends jmri.managers.configurexml.Abstract
 
     /**
      * Load the start options and apply them: first the run state, then the
-     * rate and last the time, as SimpleTimebaseXml does.
+     * rate and last the time, as SimpleTimebaseXml does. With keepState, the
+     * options are loaded but not applied.
      */
-    private boolean loadStartOptions(InternalTimeProvider idt, Element shared) {
+    private boolean loadStartOptions(InternalTimeProvider idt, Element shared, boolean keepState) {
         boolean result = true;
 
         String text = shared.getChildTextTrim("setStartRun");
         if (text != null) {
             idt.setSetStartRun("yes".equals(text));
             idt.setStartRun("yes".equals(shared.getChildTextTrim("startRun")));
-            if (idt.isSetStartRun()) {
+            if (idt.isSetStartRun() && !keepState) {
                 if (idt.getStartRun()) {
                     idt.start();
                 } else {
@@ -141,7 +145,7 @@ public class InternalTimeProviderXml extends jmri.managers.configurexml.Abstract
                             idt.getRate().getMinimumRate(), idt.getRate().getMaximumRate(), idt.getStartRate());
                 } else {
                     idt.setStartRate(startRate);
-                    if (idt.isSetStartRate()) {
+                    if (idt.isSetStartRate() && !keepState) {
                         ((RateSetter) idt.getRate()).setRate(startRate);
                     }
                 }
@@ -160,7 +164,7 @@ public class InternalTimeProviderXml extends jmri.managers.configurexml.Abstract
         if (text != null) {
             try {
                 idt.setStartTime(ZonedDateTime.parse(text));
-                if (idt.isSetStartTime()) {
+                if (idt.isSetStartTime() && !keepState) {
                     idt.setDateTime(idt.getStartTime());
                 }
             } catch (DateTimeParseException e) {

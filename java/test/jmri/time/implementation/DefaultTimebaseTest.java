@@ -385,6 +385,29 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
         new InternalTimeProviderXml().load(providerElement, null);
         assertTrue(new DefaultTimebaseXml().load(timebaseElement, null), "loaded");
         assertStateRestored();
+
+        // a second panel file
+        providerElement.getChild("startRate").setText("2.0");
+        new InternalTimeProviderXml().load(providerElement, null);
+        assertTrue(new DefaultTimebaseXml().load(timebaseElement, null), "loaded again");
+        assertStateRestored();
+        assertEquals(2.0, clock.getStartRate(), 0.0001, "the start options are loaded");
+    }
+
+    @Test
+    public void testNewTimeProviderInSecondPanelFileUsesItsStartOptions(@TempDir File folder) throws Exception {
+        Element providerElement = new InternalTimeProviderXml().store(internalTimeProvider());
+        Element timebaseElement = new DefaultTimebaseXml().store(clock);
+        storeState(folder, false, 4.0);
+        assertTrue(new DefaultTimebaseXml().load(timebaseElement, null), "loaded");
+
+        String name = internalTimeProvider().getSystemName() + "2";
+        providerElement.getChild("systemName").setText(name);
+        providerElement.getChild("startRate").setText("2.0");
+        new InternalTimeProviderXml().load(providerElement, null);
+        TimeProvider second = InstanceManager.getDefault(TimeProviderManager.class).getBySystemName(name);
+        assertEquals(2.0, second.getRate().getRate(), 0.0001, "start rate");
+        assertTrue(second.isRunning(), "started");
     }
 
     @Test
@@ -399,6 +422,12 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
         old.setAttribute("startclockoption", "0");
         assertTrue(new SimpleTimebaseXml().load(old, null), "old format loaded");
         assertStateRestored();
+
+        // a second panel file
+        old.setAttribute("startrate", "2.0");
+        assertTrue(new SimpleTimebaseXml().load(old, null), "old format loaded again");
+        assertStateRestored();
+        assertEquals(2.0, clock.getStartRate(), 0.0001, "the start options are loaded");
     }
 
     @Test
@@ -433,12 +462,11 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
     private void storeState(File folder, boolean run, double rate) throws IOException {
         JUnitUtil.resetProfileManager(folder);
         InternalTimeProvider tp = internalTimeProvider();
-        tp.setDateTime(STORED_TIME);
+        tp.stop(); // first, so that the time does not move before it is stored
         setProviderRate(rate);
+        tp.setDateTime(STORED_TIME);
         if (run) {
             tp.start();
-        } else {
-            tp.stop();
         }
         new TimeProviderStateFile().store(TimeProviderStateFile.getFile());
         setProviderRate(1.0);

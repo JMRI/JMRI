@@ -167,7 +167,7 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
                 result = false;
             }
         }
-        if (clock.getSetRateAtStart() && hasRate) {
+        if (clock.getSetRateAtStart() && hasRate && !isRestored()) {
             try {
                 clock.userSetRate(clock.getStartRate());
             } catch (jmri.TimebaseRateException e1) {
@@ -236,8 +236,16 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
         return jmri.Manager.TIMEBASE;
     }
 
+    // a later panel file must not replace the state from the previous session
+    private static boolean isRestored() {
+        return InstanceManager.getDefault(TimeProviderStateKeeper.class).isRestored();
+    }
+
     // a clock that can't start or stop now still loads the rest of its settings
     private void setRun(Timebase clock, boolean run) {
+        if (isRestored()) {
+            return;
+        }
         try {
             clock.setRun(run);
         } catch (IllegalStateException e) {
@@ -247,6 +255,9 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
 
     // a clock that can't set its time now still loads the rest of its settings
     private void setTime(Timebase clock, java.util.Date time) {
+        if (isRestored()) {
+            return;
+        }
         try {
             clock.setTime(time);
         } catch (IllegalStateException e) {
