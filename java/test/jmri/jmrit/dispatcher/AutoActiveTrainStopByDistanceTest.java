@@ -472,10 +472,29 @@ public class AutoActiveTrainStopByDistanceTest {
         Assertions.assertTrue(speed() > 0.4f, "running at speed, setting " + speed());
         blockSensor[5].setUseDefaultTimerSettings(false);
         blockSensor[5].setSensorDebounceGoingActiveTimer(2000);
-        headInto(5);
-        // slowing over the 100 mm takes 2 s, so 300 ms tells the two apart
-        JUnitUtil.waitFor(300);
-        assertEquals(0.0f, speed(), TOLERANCE, "stops at once: train tracking has the head past the stop point");
+        // The train stops, then at once sets off back the way it came (the train reverses at the end), so its
+        // speed and its Block are not looked at after the event: listeners time when Dispatcher is told of
+        // Block 5 and when the train is first told to stop.
+        java.util.concurrent.atomic.AtomicLong toldNanos = new java.util.concurrent.atomic.AtomicLong();
+        java.util.concurrent.atomic.AtomicLong stoppedNanos = new java.util.concurrent.atomic.AtomicLong();
+        blockSensor[5].addPropertyChangeListener(e -> {
+            if ("KnownState".equals(e.getPropertyName()) && Integer.valueOf(Sensor.ACTIVE).equals(e.getNewValue())) {
+                toldNanos.compareAndSet(0, System.nanoTime());
+            }
+        });
+        aat.getThrottle().addPropertyChangeListener(e -> {
+            if (jmri.Throttle.SPEEDSETTING.equals(e.getPropertyName())
+                    && ((Number) e.getNewValue()).floatValue() < TOLERANCE) {
+                stoppedNanos.compareAndSet(0, System.nanoTime());
+            }
+        });
+        set(5, Sensor.ACTIVE);
+        JUnitUtil.waitFor(() -> toldNanos.get() != 0 && stoppedNanos.get() != 0, "train did not stop in Block 5");
+        long afterMs = (stoppedNanos.get() - toldNanos.get()) / 1_000_000L;
+        // Slowing over the 100 mm takes 2 s; stopping at once took under 100 ms in 20 runs on a loaded machine.
+        // Half way between, at 1 s, tells the two apart with a wide margin either side.
+        Assertions.assertTrue(afterMs < 1000, "stops at once: train tracking has the head past the stop point; took "
+                + afterMs + " ms");
         finish();
     }
 
