@@ -9,12 +9,13 @@
 
   <div id="mBody">
     <!--#include virtual="Sidebar.shtml" -->
-
-    JMRI provides support for both NMRA's LCC and for OpenLCB, its development protocol.
-    The support is the same, just the name is different.
     
     <div id="mainContent">
       <h1>Hardware Support: LCC / OpenLCB</h1>
+
+        <p>JMRI provides support for both NMRA's LCC and for OpenLCB, its development protocol.
+        The support is the same, just the name is different. </p>
+
       <ul class="snav">
         <!-- TOC -->
 

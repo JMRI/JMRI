@@ -34,9 +34,6 @@
 
       <h3>Via a <a href="https://www.merg.org.uk/content/kits">MERG CANUSB4</a></h3>
 
-      <p>You can simulate a remote LCC or OpenLCB connection, e.g. to debug things, on many computers
-      using the "nc" command.</p>
-
       <h2 id="documentation">Documentation</h2>
 
       <h3>JMRI Help</h3>
