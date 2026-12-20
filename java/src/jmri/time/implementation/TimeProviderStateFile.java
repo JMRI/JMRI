@@ -12,6 +12,7 @@ import java.time.format.DateTimeParseException;
 import javax.annotation.Nonnull;
 
 import jmri.InstanceManager;
+import jmri.Timebase;
 import jmri.jmrit.XmlFile;
 import jmri.time.Rate;
 import jmri.time.RateSetter;
@@ -63,7 +64,7 @@ public class TimeProviderStateFile extends XmlFile {
                 element.addContent(new Element("isRunning").addContent(tp.isRunning() ? "yes" : "no"));
             }
             if (tp.getRate() instanceof RateSetter) {
-                element.addContent(new Element("rate").addContent(Double.toString(tp.getRate().getRate())));
+                element.addContent(new Element("rate").addContent(Double.toString(getUserRate(tp))));
             }
             if (tp instanceof TimeSetter) {
                 element.addContent(new Element("time").addContent(tp.getTime().toString()));
@@ -84,6 +85,16 @@ public class TimeProviderStateFile extends XmlFile {
         } finally {
             Files.deleteIfExists(newFile);
         }
+    }
+
+    // Timebase adjusts the rate to follow a hardware clock, so ask it for the user rate.
+    // This goes away with ClockControl.
+    private static double getUserRate(TimeProvider tp) {
+        Rate currentRate = InstanceManager.getDefault(TimeProviderManager.class).getCurrentTimeProvider().getRate();
+        if (InstanceManager.containsDefault(Timebase.class) && tp.getRate() == currentRate) {
+            return InstanceManager.getDefault(Timebase.class).userGetRate();
+        }
+        return tp.getRate().getRate();
     }
 
     // in one step if the file system can, so that there is always a complete file

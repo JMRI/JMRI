@@ -120,6 +120,8 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
                 clock.setShowStopButton(false);
             }
         }
+        // the restored state replaces the start options, so restore it before they are applied
+        InstanceManager.getDefault(TimeProviderStateKeeper.class).panelFileLoaded();
         if ("yes".equals(shared.getAttributeValue("startrunning"))) {
             setRun(clock, true);
             clock.setClockInitialRunState(DO_START);
@@ -213,8 +215,6 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
                 result = false;
             }
         }
-        // the restored state replaces the start options
-        InstanceManager.getDefault(TimeProviderStateKeeper.class).panelFileLoaded();
         if (shared.getAttribute("startclockoption") != null) {
             if (!ignoreDisplay) {
                 int option = Integer.parseInt(shared.getAttribute(

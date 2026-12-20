@@ -440,6 +440,38 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
         assertEquals(List.of(0.0), hardwareRatesAfterRestore(folder, Timebase.ClockInitialRunState.DO_START, false));
     }
 
+    @Test
+    public void testOldPanelFileDoesNotStopTheHardwareClockBeforeARestore(@TempDir File folder) throws Exception {
+        RecordingClockControl hardware = new RecordingClockControl() {
+        };
+        InstanceManager.setDefault(ClockControl.class, hardware);
+        storeState(folder, true, 4.0);
+        internalTimeProvider().start(); // as at startup
+        Element old = new Element("timebase");
+        old.setAttribute("class", "jmri.jmrit.simpleclock.configurexml.SimpleTimebaseXml");
+        old.setAttribute("sync", "yes");
+        old.setAttribute("startstopped", "yes");
+        assertTrue(new SimpleTimebaseXml().load(old, null), "old format loaded");
+        assertTrue(clock.getRun(), "running, as stored");
+        assertFalse(hardware.calls.contains("stop"), "LnClockControl does not start again after a stop");
+    }
+
+    @Test
+    public void testUserRateIsStoredWithAHardwareMaster(@TempDir File folder) throws Exception {
+        JUnitUtil.resetProfileManager(folder);
+        InstanceManager.setDefault(ClockControl.class, new RecordingClockControl() {
+        });
+        clock.setInternalMaster(false, false);
+        clock.initializeHardwareClock();
+        clock.userSetRate(4.0);
+        clock.setRate(3.7); // follow the hardware clock
+        assertEquals(3.7, internalTimeProvider().getRate().getRate(), 0.0001, "adjusted rate");
+        TimeProviderStateFile stateFile = new TimeProviderStateFile();
+        stateFile.store(TimeProviderStateFile.getFile());
+        Element stored = stateFile.rootFromFile(TimeProviderStateFile.getFile()).getChild("timeProvider");
+        assertEquals("4.0", stored.getChildText("rate"), "the user rate");
+    }
+
     // the rates that initializeHardwareClock() gets when the state file does not agree with the start option
     private List<Double> hardwareRatesAfterRestore(File folder, Timebase.ClockInitialRunState startOption,
             boolean storedRun) throws Exception {
