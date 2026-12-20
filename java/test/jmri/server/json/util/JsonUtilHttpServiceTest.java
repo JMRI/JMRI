@@ -457,6 +457,7 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
         JsonNode message = (JsonNode) assertDoesNotThrow(() ->
                 method.invoke(service, profile, manager, new JsonRequest(locale, JSON.V5, JSON.GET, 42)));
         validate(message);
+        validateData(JSON.CONFIG_PROFILE, message.path(JSON.DATA), false);
         assertEquals( profile.getId(), message.path(JSON.DATA).path(JSON.NAME).asText(), "Profile id");
         assertTrue( message.path(JSON.DATA).path(JSON.IS_ACTIVE_PROFILE).asBoolean(), "Profile is active");
     }

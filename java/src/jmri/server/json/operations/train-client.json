@@ -3,7 +3,7 @@
     "$id": "https://jmri.org/json/schema/v5/operations/train-client.json",
     "title": "jmri-json-train-client-message",
     "type": "object",
-    "description": "Schema data object in message from client to JMRI for type \"train\"",
+    "description": "Schema data object in message from client to JMRI for type \"train\". Properties that are marked readOnly are sent by the server and are ignored if a client sends them. Validation does not reject them.",
     "properties": {
         "name": {
             "type": "string",
@@ -14,7 +14,115 @@
                 "string",
                 "null"
             ],
-            "description": "Operations id of location to move train to; if null, train is terminated; if absent, no action is taken"
+            "description": "Name of the location to move the train to, which must be later in its route; if null, train is terminated; if absent, no action is taken"
+        },
+        "userName": {
+            "type": "string",
+            "description": "Operations name for train",
+            "readOnly": true
+        },
+        "iconName": {
+            "type": "string",
+            "description": "Name of icon for train in panels",
+            "readOnly": true
+        },
+        "departureTime": {
+            "type": "string",
+            "description": "Formatted departure time",
+            "readOnly": true
+        },
+        "description": {
+            "type": "string",
+            "description": "Freeform description of train",
+            "readOnly": true
+        },
+        "comment": {
+            "type": "string",
+            "description": "Freeform comment concerning train",
+            "readOnly": true
+        },
+        "commentTermination": {
+            "type": "string",
+            "description": "Freeform comment concerning train termination",
+            "readOnly": true
+        },
+        "status": {
+            "type": "string",
+            "description": "Human readable train status",
+            "readOnly": true
+        },
+        "statusCode": {
+            "type": "integer",
+            "description": "Machine readable train status",
+            "readOnly": true
+        },
+        "length": {
+            "type": "integer",
+            "description": "Current train length",
+            "readOnly": true
+        },
+        "weight": {
+            "type": "integer",
+            "description": "Current train weight",
+            "readOnly": true
+        },
+        "caboose": {
+            "type": "string",
+            "description": "Caboose's road and number",
+            "readOnly": true
+        },
+        "leadEngine": {
+            "type": "string",
+            "description": "Road and number of the lead engine, if the train has one",
+            "readOnly": true
+        },
+        "route": {
+            "type": "string",
+            "description": "Name of the route assigned to the train",
+            "readOnly": true
+        },
+        "routeId": {
+            "type": "string",
+            "description": "ID of the route assigned to the train",
+            "readOnly": true
+        },
+        "locations": {
+            "type": "array",
+            "description": "Sorted list of locations in the route assigned to the train",
+            "items": {
+                "$ref": "train-server.json#/$defs/routeLocation"
+            },
+            "readOnly": true
+        },
+        "engines": {
+            "type": "array",
+            "description": "Sorted list of engines in train",
+            "items": {
+                "$ref": "engine-server.json"
+            },
+            "readOnly": true
+        },
+        "cars": {
+            "type": "array",
+            "description": "Sorted list of cars in train",
+            "items": {
+                "$ref": "car-server.json"
+            },
+            "readOnly": true
+        },
+        "trainDepartsName": {
+            "type": "string",
+            "description": "Name of the location where train originates or an empty string",
+            "readOnly": true
+        },
+        "trainTerminatesName": {
+            "type": "string",
+            "description": "Name of the location where train terminates or an empty string",
+            "readOnly": true
+        },
+        "locationId": {
+            "type": "string",
+            "description": "Id of the current location of the train; if it and location are both unchanged, the train does not move"
         }
     },
     "additionalProperties": false,
