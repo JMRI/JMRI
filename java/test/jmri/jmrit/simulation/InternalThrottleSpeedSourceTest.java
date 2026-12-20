@@ -2,7 +2,6 @@ package jmri.jmrit.simulation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -126,6 +125,24 @@ public class InternalThrottleSpeedSourceTest {
         assertNull(source.getCommand(THREE), "command forgotten");
     }
 
+    /**
+     * A throttle made only because its address is watched has been sent
+     * nothing, so it gives no command (it would override a command another
+     * connection sends, as when a loco joins a LocoNet consist) until it is
+     * used.
+     */
+    @Test
+    public void testThrottleMadeToWatchGivesNoCommand() {
+        List<DccLocoAddress> told = new ArrayList<>();
+        source.addCommandListener(told::add);
+        source.watch(Set.of(THREE));
+        assertNull(source.getCommand(THREE), "nothing sent");
+        assertTrue(told.isEmpty(), "nothing told");
+        DccThrottle t = SimulationTestUtil.throttle(3);
+        t.setSpeedSetting(0.5f);
+        assertEquals(63, Objects.requireNonNull(source.getCommand(THREE), "used: a command").getSpeedStep());
+    }
+
     @Test
     public void testSpeedCommand() {
         List<DccLocoAddress> told = new ArrayList<>();
@@ -195,8 +212,8 @@ public class InternalThrottleSpeedSourceTest {
         source.watch(Set.of(THREE));
         assertNull(source.getCommand(THREE), "no throttle manager yet");
         JUnitUtil.initDebugThrottleManager();
-        assertNotNull(source.getCommand(THREE), "watched as soon as it is stored");
-        SimulationTestUtil.throttle(3).setSpeedSetting(1.0f);
+        assertNull(source.getCommand(THREE), "the throttle made to watch it has been sent nothing");
+        SimulationTestUtil.throttle(3).setSpeedSetting(1.0f); // heard only if watched as soon as it was stored
         SimulatedSpeedSource.Command c = Objects.requireNonNull(source.getCommand(THREE), "a command for 3");
         assertEquals(126, c.getSpeedStep());
     }
