@@ -47,6 +47,21 @@
         clock)</li>
       </ul>
 
+      <h2>Continue in the Next Session</h2>
+
+      <p>An operating session can take several days. JMRI can keep the time, the rate and the
+      running state of the fast clock until you start JMRI again <span class="since">since
+      5.19.2</span>. Select Preferences &gt; Fast Clock &gt; Store time providers in a separate
+      file. JMRI stores the file when it quits, regularly, or both.</p>
+
+      <p>JMRI restores the fast clock when the first panel file loads. The restored values replace
+      the Start Up Options in the Fast Clock Setup window. The time when JMRI was not running is
+      not added. If you do not load a panel file, JMRI does not restore the fast clock and does
+      not change the stored file. The panel file must have the fast clock settings. If it does
+      not, open the Fast Clock Setup window, then store the panel file again.</p>
+
+      <p>If a hardware clock is the time source, its time can replace the restored time.</p>
+
       <h2>Fast Clock Display</h2>
 
       <p>Once you have created a timebase by configuring it in that window, you can open clocks

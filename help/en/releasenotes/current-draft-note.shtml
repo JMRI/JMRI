@@ -778,6 +778,36 @@
     <h3>Miscellaneous</h3>
         <a id="Misc" name="Misc"></a>
         <ul>
+            <li>The fast clock now runs on JMRI's new time providers. It
+                works as before, with a few small differences:
+                <ul>
+                    <li>A rate set on the internal clock itself, for example
+                        from a script or LogixNG, counts as the rate the user
+                        chose, and is sent to the hardware clocks.</li>
+                    <li>Setting the rate with JMRI as the master updates the
+                        IMRATEFACTOR memory.</li>
+                    <li>With a hardware clock as the master, setting the rate
+                        before the clock starts up fires a rate change.</li>
+                    <li>Switching back to JMRI as the master clears the small
+                        rate correction a hardware clock (such as NCE) makes
+                        for drift.</li>
+                    <li>Setting the time, or starting and stopping the clock,
+                        now throws an IllegalStateException if the current
+                        clock can't do it (for example the computer clock).
+                        Scripts that set the fast clock may need to catch
+                        it.</li>
+                    <li>The 12-hour display, the Run/Pause button and the
+                        clock window that opens at start up are now in
+                        Preferences &gt; Fast Clock, not in the panel file.
+                        An older panel file sets these preferences when it
+                        loads, unless you select "Ignore settings in older
+                        tables and panel files".</li>
+                    <li>JMRI can keep the time, the rate and the running state
+                        of the fast clock until the next session. Select
+                        Preferences &gt; Fast Clock &gt; Store time providers
+                        in a separate file.</li>
+                </ul></li>
+            <li></li>
             <li>Fixed a problem that sometimes made the Windows installer close without a message at
                 the end of the installation.</li>
             <li>On Windows, the messages about a missing or old Java version are clearer, and they
