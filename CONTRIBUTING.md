@@ -42,15 +42,8 @@ You can also select **Help > Report Issue...** in a JMRI application. It adds th
 
 You need Git, [Ant](https://ant.apache.org), [Maven](https://maven.apache.org) and a Java Development Kit (JDK). The Java badge in the [README](README.md) shows the minimum Java version.
 
-1. [Fork the repository](https://github.com/JMRI/JMRI/fork) on GitHub.
-2. Clone your fork, and add the main repository as a remote:
-
-   ```sh
-   git clone https://github.com/YOUR-USERNAME/JMRI.git
-   cd JMRI
-   git remote add upstream https://github.com/JMRI/JMRI.git
-   ```
-
+1. [Get a copy of the code](https://www.jmri.org/help/en/html/doc/Technical/getgitcode.shtml).
+2. Fork the repository and connect your copy to your fork. [Developing with JMRI](https://www.jmri.org/help/en/html/doc/Technical/gitdeveloper.shtml#repo) has the steps.
 3. Build and start PanelPro:
 
    ```sh
@@ -63,13 +56,7 @@ Instructions are also available for [command line tools](https://www.jmri.org/he
 
 ## Make a change
 
-1. Create a branch from the latest `master`:
-
-   ```sh
-   git fetch upstream
-   git checkout -b my-branch upstream/master
-   ```
-
+1. Create a branch from the latest `master`.
 2. Make your change. Follow the [recommended practices](https://www.jmri.org/help/en/html/doc/Technical/RP.shtml) and the style of the nearby code.
 3. Add or update tests for code changes.
 4. If users will notice the change, add a short description to the [draft release note](help/en/releasenotes/current-draft-note.shtml).
@@ -98,4 +85,4 @@ A maintainer reviews the pull request and can ask for changes. At least one appr
 
 ## License
 
-JMRI is released under the GNU General Public License v2 with a linking exception. See [LICENSE.txt](LICENSE.txt).
+JMRI is released under the GNU General Public License v2 with a linking exception. See the [licensing page](https://www.jmri.org/copyright.shtml), which also covers the documentation license.
