@@ -762,6 +762,10 @@
                         Preferences &gt; Fast Clock, not in the panel file.
                         An older panel file sets these preferences when it
                         loads.</li>
+                    <li>JMRI can keep the time, the rate and the running state
+                        of the fast clock until the next session. Select
+                        Preferences &gt; Fast Clock &gt; Store time providers
+                        in a separate file.</li>
                 </ul></li>
             <li></li>
             <li>Fixed a problem that sometimes made the Windows installer close without a message at

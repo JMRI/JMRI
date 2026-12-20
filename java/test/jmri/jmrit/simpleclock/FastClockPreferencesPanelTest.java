@@ -34,10 +34,18 @@ public class FastClockPreferencesPanelTest extends PreferencesPanelTestBase<Fast
         preferences.setStartClockOption(Timebase.LCD_CLOCK);
         preferences.setShowStopButton(true);
         preferences.setUse12HourDisplay(true);
+        preferences.setStoreStates(true);
+        preferences.setStoreStatesOnQuit(false);
+        preferences.setStoreStatesRegularly(true);
+        preferences.setStoreStatesMinutes(30);
         FastClockPreferencesPanel panel = ThreadingUtil.runOnGUIwithReturn(() -> new FastClockPreferencesPanel());
         assertEquals(Timebase.LCD_CLOCK, panel.getStartClockOption());
         assertTrue(panel.isShowStopButton());
         assertTrue(panel.isUse12HourDisplay());
+        assertTrue(panel.isStoreStates());
+        assertFalse(panel.isStoreStatesOnQuit());
+        assertTrue(panel.isStoreStatesRegularly());
+        assertEquals(30, panel.getStoreStatesMinutes());
         assertFalse(panel.isDirty());
     }
 
@@ -47,10 +55,18 @@ public class FastClockPreferencesPanelTest extends PreferencesPanelTestBase<Fast
             preferences.setStartClockOption(Timebase.NIXIE_CLOCK);
             preferences.setShowStopButton(true);
             preferences.setUse12HourDisplay(true);
+            preferences.setStoreStates(true);
+            preferences.setStoreStatesOnQuit(false);
+            preferences.setStoreStatesRegularly(true);
+            preferences.setStoreStatesMinutes(30);
         });
         assertEquals(Timebase.NIXIE_CLOCK, prefsPanel.getStartClockOption());
         assertTrue(prefsPanel.isShowStopButton());
         assertTrue(prefsPanel.isUse12HourDisplay());
+        assertTrue(prefsPanel.isStoreStates());
+        assertFalse(prefsPanel.isStoreStatesOnQuit());
+        assertTrue(prefsPanel.isStoreStatesRegularly());
+        assertEquals(30, prefsPanel.getStoreStatesMinutes());
         assertFalse(prefsPanel.isDirty(), "a later save must not restore the old values");
     }
 
@@ -60,6 +76,10 @@ public class FastClockPreferencesPanelTest extends PreferencesPanelTestBase<Fast
             prefsPanel.setStartClockOption(Timebase.PRAGOTRON_CLOCK);
             prefsPanel.setShowStopButton(true);
             prefsPanel.setUse12HourDisplay(true);
+            prefsPanel.setStoreStates(true);
+            prefsPanel.setStoreStatesOnQuit(false);
+            prefsPanel.setStoreStatesRegularly(true);
+            prefsPanel.setStoreStatesMinutes(30);
         });
         assertTrue(prefsPanel.isDirty());
         assertFalse(preferences.isShowStopButton(), "not until saved");
@@ -70,6 +90,47 @@ public class FastClockPreferencesPanelTest extends PreferencesPanelTestBase<Fast
         assertEquals(Timebase.PRAGOTRON_CLOCK, read.getStartClockOption(), "kept with the profile");
         assertTrue(read.isShowStopButton(), "kept with the profile");
         assertTrue(read.isUse12HourDisplay(), "kept with the profile");
+        assertTrue(read.isStoreStates(), "kept with the profile");
+        assertFalse(read.isStoreStatesOnQuit(), "kept with the profile");
+        assertTrue(read.isStoreStatesRegularly(), "kept with the profile");
+        assertEquals(30, read.getStoreStatesMinutes(), "kept with the profile");
+    }
+
+    @Test
+    public void testEachStoreOptionMakesThePanelDirty() {
+        ThreadingUtil.runOnGUI(() -> {
+            prefsPanel.setStoreStates(true);
+            assertTrue(prefsPanel.isDirty(), "separate file");
+            prefsPanel.setStoreStates(false);
+            prefsPanel.setStoreStatesOnQuit(false);
+            assertTrue(prefsPanel.isDirty(), "on quit");
+            prefsPanel.setStoreStatesOnQuit(true);
+            prefsPanel.setStoreStatesRegularly(true);
+            assertTrue(prefsPanel.isDirty(), "regularly");
+            prefsPanel.setStoreStatesRegularly(false);
+            prefsPanel.setStoreStatesMinutes(6);
+            assertTrue(prefsPanel.isDirty(), "minutes");
+            prefsPanel.setStoreStatesMinutes(5);
+            assertFalse(prefsPanel.isDirty(), "all as before");
+        });
+    }
+
+    @Test
+    public void testSubOptionsFollowTheMainOption() {
+        ThreadingUtil.runOnGUI(() -> {
+            prefsPanel.setStoreStates(false);
+            prefsPanel.setStoreStatesRegularly(true);
+            assertFalse(prefsPanel.storeStatesOnQuitBox.isEnabled(), "off: on quit");
+            assertFalse(prefsPanel.storeStatesRegularlyBox.isEnabled(), "off: regularly");
+            assertFalse(prefsPanel.storeStatesMinutesSpinner.isEnabled(), "off: minutes");
+            prefsPanel.setStoreStates(true);
+            assertTrue(prefsPanel.storeStatesOnQuitBox.isEnabled(), "on: on quit");
+            assertTrue(prefsPanel.storeStatesRegularlyBox.isEnabled(), "on: regularly");
+            assertTrue(prefsPanel.storeStatesMinutesSpinner.isEnabled(), "on: minutes");
+            prefsPanel.setStoreStatesRegularly(false);
+            assertTrue(prefsPanel.storeStatesOnQuitBox.isEnabled(), "not regularly: on quit");
+            assertFalse(prefsPanel.storeStatesMinutesSpinner.isEnabled(), "not regularly: minutes");
+        });
     }
 
     @BeforeEach

@@ -40,6 +40,12 @@
  * has the display options, which are kept with the profile and not in the panel
  * file.
  * <p>
+ * The user can select in Preferences to keep the state of the time providers from
+ * one session to the next. Then
+ * {@link jmri.time.implementation.TimeProviderStateKeeper} stores the time, the
+ * rate and the running state in a separate file. It restores them when the first
+ * panel file loads, and they replace the start options.
+ * <p>
  * Use time providers on the GUI thread; see
  * <a href="https://www.jmri.org/help/en/html/doc/Technical/Threads.shtml">JMRI threading</a>.
  */

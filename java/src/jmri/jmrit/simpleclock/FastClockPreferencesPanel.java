@@ -1,14 +1,18 @@
 package jmri.jmrit.simpleclock;
 
+import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JSpinner;
+import javax.swing.SpinnerNumberModel;
 
 import jmri.InstanceManager;
 import jmri.Timebase;
+import jmri.profile.ProfileManager;
 import jmri.swing.PreferencesPanel;
 import jmri.time.TimePreferences;
 import jmri.util.swing.WrapLayout;
@@ -27,11 +31,21 @@ public class FastClockPreferencesPanel extends JPanel implements PreferencesPane
     private static final int[] START_CLOCKS = {Timebase.NONE, Timebase.NIXIE_CLOCK, Timebase.ANALOG_CLOCK,
         Timebase.LCD_CLOCK, Timebase.PRAGOTRON_CLOCK};
 
+    private static final int INDENT = 20;
+
     private final JComboBox<String> startClockBox = new JComboBox<>(new String[]{
         Bundle.getMessage("None"), Bundle.getMessage("MenuItemNixieClock"), Bundle.getMessage("MenuItemAnalogClock"),
         Bundle.getMessage("MenuItemLcdClock"), Bundle.getMessage("MenuItemPragotronClock")});
     private final JCheckBox showStopButtonBox = new JCheckBox(Bundle.getMessage("DisplayOnOff"));
     private final JCheckBox use12HourDisplayBox = new JCheckBox(Bundle.getMessage("Display12Hour"));
+
+    private final JCheckBox storeStatesBox = new JCheckBox(Bundle.getMessage("StoreStates"));
+    // package-private so tests can check which options are enabled
+    final JCheckBox storeStatesOnQuitBox = new JCheckBox(Bundle.getMessage("StoreStatesOnQuit"));
+    final JCheckBox storeStatesRegularlyBox = new JCheckBox(Bundle.getMessage("StoreStatesRegularly"));
+    final JSpinner storeStatesMinutesSpinner = new JSpinner(new SpinnerNumberModel(
+        TimePreferences.MIN_STORE_STATES_MINUTES, TimePreferences.MIN_STORE_STATES_MINUTES,
+        TimePreferences.MAX_STORE_STATES_MINUTES, 1));
 
     /** Make the tab, showing the preferences as they are. */
     public FastClockPreferencesPanel() {
@@ -54,9 +68,36 @@ public class FastClockPreferencesPanel extends JPanel implements PreferencesPane
         use12HourDisplayBox.setToolTipText(Bundle.getMessage("TipDisplay"));
         add(row);
 
+        row = new JPanel(new WrapLayout(WrapLayout.LEFT));
+        row.add(storeStatesBox);
+        storeStatesBox.setToolTipText(Bundle.getMessage("TipStoreStates"));
+        add(row);
+
+        row = new JPanel(new WrapLayout(WrapLayout.LEFT));
+        row.add(Box.createHorizontalStrut(INDENT));
+        row.add(storeStatesOnQuitBox);
+        add(row);
+
+        row = new JPanel(new WrapLayout(WrapLayout.LEFT));
+        row.add(Box.createHorizontalStrut(INDENT));
+        row.add(storeStatesRegularlyBox);
+        label = new JLabel(Bundle.getMessage("StoreStatesMinutes"));
+        label.setLabelFor(storeStatesMinutesSpinner);
+        row.add(label);
+        row.add(storeStatesMinutesSpinner);
+        add(row);
+
+        storeStatesBox.addItemListener(evt -> enableStoreOptions());
+        storeStatesRegularlyBox.addItemListener(evt -> enableStoreOptions());
+
         setStartClockOption(preferences().getStartClockOption());
         showStopButtonBox.setSelected(preferences().isShowStopButton());
         use12HourDisplayBox.setSelected(preferences().isUse12HourDisplay());
+        storeStatesBox.setSelected(preferences().isStoreStates());
+        storeStatesOnQuitBox.setSelected(preferences().isStoreStatesOnQuit());
+        storeStatesRegularlyBox.setSelected(preferences().isStoreStatesRegularly());
+        storeStatesMinutesSpinner.setValue(preferences().getStoreStatesMinutes());
+        enableStoreOptions();
 
         // Setup Fast Clock and old panel files also change these preferences
         preferences().addPropertyChangeListener(TimePreferences.START_CLOCK_OPTION,
@@ -65,6 +106,21 @@ public class FastClockPreferencesPanel extends JPanel implements PreferencesPane
                 evt -> setShowStopButton((Boolean) evt.getNewValue()));
         preferences().addPropertyChangeListener(TimePreferences.USE_12_HOUR_DISPLAY,
                 evt -> setUse12HourDisplay((Boolean) evt.getNewValue()));
+        preferences().addPropertyChangeListener(TimePreferences.STORE_STATES,
+                evt -> setStoreStates((Boolean) evt.getNewValue()));
+        preferences().addPropertyChangeListener(TimePreferences.STORE_STATES_ON_QUIT,
+                evt -> setStoreStatesOnQuit((Boolean) evt.getNewValue()));
+        preferences().addPropertyChangeListener(TimePreferences.STORE_STATES_REGULARLY,
+                evt -> setStoreStatesRegularly((Boolean) evt.getNewValue()));
+        preferences().addPropertyChangeListener(TimePreferences.STORE_STATES_MINUTES,
+                evt -> setStoreStatesMinutes((Integer) evt.getNewValue()));
+    }
+
+    // the sub options have no effect without a separate file
+    private void enableStoreOptions() {
+        storeStatesOnQuitBox.setEnabled(isStoreStates());
+        storeStatesRegularlyBox.setEnabled(isStoreStates());
+        storeStatesMinutesSpinner.setEnabled(isStoreStates() && isStoreStatesRegularly());
     }
 
     private static TimePreferences preferences() {
@@ -97,6 +153,38 @@ public class FastClockPreferencesPanel extends JPanel implements PreferencesPane
 
     final void setUse12HourDisplay(boolean use) {
         use12HourDisplayBox.setSelected(use);
+    }
+
+    boolean isStoreStates() {
+        return storeStatesBox.isSelected();
+    }
+
+    final void setStoreStates(boolean store) {
+        storeStatesBox.setSelected(store);
+    }
+
+    boolean isStoreStatesOnQuit() {
+        return storeStatesOnQuitBox.isSelected();
+    }
+
+    final void setStoreStatesOnQuit(boolean store) {
+        storeStatesOnQuitBox.setSelected(store);
+    }
+
+    boolean isStoreStatesRegularly() {
+        return storeStatesRegularlyBox.isSelected();
+    }
+
+    final void setStoreStatesRegularly(boolean store) {
+        storeStatesRegularlyBox.setSelected(store);
+    }
+
+    int getStoreStatesMinutes() {
+        return (Integer) storeStatesMinutesSpinner.getValue();
+    }
+
+    final void setStoreStatesMinutes(int minutes) {
+        storeStatesMinutesSpinner.setValue(minutes);
     }
 
     /** {@inheritDoc} */
@@ -144,8 +232,8 @@ public class FastClockPreferencesPanel extends JPanel implements PreferencesPane
     /**
      * {@inheritDoc}
      * <p>
-     * The Timebase saves the preferences, and also tells the open clock windows
-     * and the hardware clocks.
+     * The Timebase saves the display preferences, and also tells the open clock
+     * windows and the hardware clocks.
      */
     @Override
     public void savePreferences() {
@@ -154,6 +242,13 @@ public class FastClockPreferencesPanel extends JPanel implements PreferencesPane
             clock.setStartClockOption(getStartClockOption());
             clock.setShowStopButton(isShowStopButton());
             clock.set12HourDisplay(isUse12HourDisplay(), true);
+
+            TimePreferences preferences = preferences();
+            preferences.setStoreStates(isStoreStates());
+            preferences.setStoreStatesOnQuit(isStoreStatesOnQuit());
+            preferences.setStoreStatesRegularly(isStoreStatesRegularly());
+            preferences.setStoreStatesMinutes(getStoreStatesMinutes());
+            preferences.savePreferences(ProfileManager.getDefault().getActiveProfile());
         }
     }
 
@@ -163,7 +258,11 @@ public class FastClockPreferencesPanel extends JPanel implements PreferencesPane
         TimePreferences preferences = preferences();
         return getStartClockOption() != preferences.getStartClockOption()
                 || isShowStopButton() != preferences.isShowStopButton()
-                || isUse12HourDisplay() != preferences.isUse12HourDisplay();
+                || isUse12HourDisplay() != preferences.isUse12HourDisplay()
+                || isStoreStates() != preferences.isStoreStates()
+                || isStoreStatesOnQuit() != preferences.isStoreStatesOnQuit()
+                || isStoreStatesRegularly() != preferences.isStoreStatesRegularly()
+                || getStoreStatesMinutes() != preferences.getStoreStatesMinutes();
     }
 
     /** {@inheritDoc} */
