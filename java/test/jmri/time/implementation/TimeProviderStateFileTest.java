@@ -2,11 +2,11 @@ package jmri.time.implementation;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.ZonedDateTime;
 
 import jmri.InstanceManager;
+import jmri.jmrit.XmlFile;
 import jmri.time.RateSetter;
 import jmri.time.TimeProviderManager;
 import jmri.util.JUnitAppender;
@@ -64,6 +64,15 @@ public class TimeProviderStateFileTest {
         assertEquals(1, root.getChildren("timeProvider").size(), "only the internal time provider");
         assertEquals(timeProvider.getSystemName(),
                 root.getChild("timeProvider").getChildText("systemName"));
+    }
+
+    @Test
+    public void testFileValidates() throws Exception {
+        new TimeProviderStateFile().store(file);
+        TimeProviderStateFile validating = new TimeProviderStateFile();
+        validating.setValidate(XmlFile.Validate.RequireSchema);
+        Element root = validating.rootFromFile(file);
+        assertEquals(1, root.getChildren("timeProvider").size(), "validated against timeproviderstates.xsd");
     }
 
     @Test
@@ -141,7 +150,7 @@ public class TimeProviderStateFileTest {
     }
 
     private void write(String text) throws IOException {
-        Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
+        Files.writeString(file.toPath(), text);
     }
 
     @BeforeEach

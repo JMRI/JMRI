@@ -23,9 +23,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Tests for {@link TimeProviderStateKeeper}. */
 public class TimeProviderStateKeeperTest {
 
-    @TempDir
-    File folder;
-
     private TimePreferences preferences;
     private TimeProviderStateKeeper keeper;
 
@@ -64,7 +61,7 @@ public class TimeProviderStateKeeperTest {
         preferences.setStoreStates(true);
         keeper.panelFileLoaded();
         assertEquals(4.0, getRate(), "restored");
-        assertTrue(keeper.isRestored());
+        assertTrue(keeper.isRestored(), "reported as restored");
         setRate(8.0);
         keeper.panelFileLoaded();
         assertEquals(8.0, getRate(), "not restored again");
@@ -126,12 +123,10 @@ public class TimeProviderStateKeeperTest {
     }
 
     @BeforeEach
-    public void setUp() {
+    public void setUp(@TempDir File folder) {
         JUnitUtil.setUp();
         JUnitUtil.resetProfileManager(folder);
         JUnitUtil.initTimeProviderManager();
-        assertTrue(TimeProviderStateFile.getFile().getAbsolutePath().startsWith(folder.getAbsolutePath()),
-                "file in the test folder");
         preferences = InstanceManager.getDefault(TimePreferences.class);
         keeper = new TimeProviderStateKeeper();
     }

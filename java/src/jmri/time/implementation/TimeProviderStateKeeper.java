@@ -99,12 +99,12 @@ public class TimeProviderStateKeeper implements InstanceManagerAutoDefault, Disp
         }
     }
 
-    // package-private for tests
+    // package-private so tests can check which options are on
     boolean isStoringOnQuit() {
         return quitTask != null;
     }
 
-    // package-private for tests
+    // package-private so tests can check which options are on
     boolean isStoringRegularly() {
         return regularTask != null;
     }

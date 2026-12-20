@@ -23,6 +23,7 @@ import jmri.util.FileUtil;
 
 import org.jdom2.Element;
 import org.jdom2.JDOMException;
+import org.jdom2.Namespace;
 
 /**
  * Store and load the state of the time providers: the time, the rate and the
@@ -54,6 +55,8 @@ public class TimeProviderStateFile extends XmlFile {
      */
     public void store(@Nonnull File file) throws IOException {
         Element root = new Element("timeProviderStates");
+        root.setAttribute("noNamespaceSchemaLocation", "http://jmri.org/xml/schema/timeproviderstates.xsd", // NOI18N
+                Namespace.getNamespace("xsi", "http://www.w3.org/2001/XMLSchema-instance")); // NOI18N
         for (TimeProvider tp : InstanceManager.getDefault(TimeProviderManager.class).getNamedBeanSet()) {
             Element element = new Element("timeProvider");
             if (tp instanceof RunSetter) {
@@ -105,7 +108,6 @@ public class TimeProviderStateFile extends XmlFile {
         }
         Element root;
         try {
-            setValidate(Validate.None);
             root = rootFromFile(file);
         } catch (JDOMException | IOException ex) {
             log.error("Unable to read the time provider states from {}", file, ex);
