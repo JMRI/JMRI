@@ -332,7 +332,8 @@ public String[] getSentTypes(String version) {
         schemas.</li>
 
         <li><code>JsonRoundTripTest</code> checks that the data from JMRI matches the schemas. If
-        you add a type, add an object of that type to this test.</li>
+        you add a type, add an object of that type to this test. If the test cannot get the type,
+        add the type and a reason to <code>NOT_TESTED</code> in the test.</li>
       </ul>
 
       <p>Also test your service with real messages. If the test class for your HTTP service extends
