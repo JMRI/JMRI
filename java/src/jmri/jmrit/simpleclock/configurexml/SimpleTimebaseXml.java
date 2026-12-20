@@ -5,6 +5,7 @@ import java.text.SimpleDateFormat;
 import java.util.Locale;
 import jmri.InstanceManager;
 import jmri.Timebase;
+import jmri.time.implementation.TimeProviderStateKeeper;
 import org.jdom2.Element;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -209,6 +210,8 @@ public class SimpleTimebaseXml extends jmri.configurexml.AbstractXmlAdapter {
                 result = false;
             }
         }
+        // the restored state replaces the start options
+        InstanceManager.getDefault(TimeProviderStateKeeper.class).panelFileLoaded();
         if (shared.getAttribute("startclockoption") != null) {
             int option = Integer.parseInt(shared.getAttribute(
                     "startclockoption").getValue());
