@@ -38,7 +38,7 @@
         file has their other settings.
       </xs:documentation>
       <xs:appinfo>
-        <jmri:usingclass configurexml="false">jmri.time.implementation.TimeProviderStateFile</jmri:usingclass>
+        <jmri:usingclass configurexml="false">jmri.time.implementation.configurexml.TimeProviderStateFile</jmri:usingclass>
       </xs:appinfo>
     </xs:annotation>
     <xs:sequence>

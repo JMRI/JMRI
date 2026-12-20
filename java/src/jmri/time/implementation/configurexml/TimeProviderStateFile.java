@@ -1,4 +1,4 @@
-package jmri.time.implementation;
+package jmri.time.implementation.configurexml;
 
 import java.io.File;
 import java.io.IOException;

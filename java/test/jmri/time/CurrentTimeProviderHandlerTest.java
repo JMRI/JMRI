@@ -156,7 +156,8 @@ public class CurrentTimeProviderHandlerTest {
             handler.setCurrentTimeProvider(lcc);
 
             lcc.setCanBeCurrent(false);
-            JUnitUtil.waitFor(() -> handler.getCurrentTimeProvider() == internal, "changed to the internal clock");
+            JUnitUtil.waitFor(() -> !lostEvents.isEmpty(), "lost event");
+            assertSame(internal, handler.getCurrentTimeProvider(), "changed to the internal clock");
             assertEquals(1, lostEvents.size(), "one lost event");
             assertSame(lcc, lostEvents.get(0).getOldValue());
             assertSame(internal, lostEvents.get(0).getNewValue());

@@ -13,6 +13,7 @@ import jmri.ShutDownManager;
 import jmri.ShutDownTask;
 import jmri.implementation.AbstractShutDownTask;
 import jmri.time.TimePreferences;
+import jmri.time.implementation.configurexml.TimeProviderStateFile;
 import jmri.util.TimerUtil;
 
 /**

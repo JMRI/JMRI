@@ -1,4 +1,4 @@
-package jmri.time.implementation;
+package jmri.time.implementation.configurexml;
 
 import java.io.File;
 import java.io.IOException;
@@ -9,6 +9,7 @@ import jmri.InstanceManager;
 import jmri.jmrit.XmlFile;
 import jmri.time.RateSetter;
 import jmri.time.TimeProviderManager;
+import jmri.time.implementation.InternalTimeProvider;
 import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 

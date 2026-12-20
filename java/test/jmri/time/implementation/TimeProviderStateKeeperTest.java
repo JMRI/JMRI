@@ -8,6 +8,7 @@ import jmri.ShutDownManager;
 import jmri.time.RateSetter;
 import jmri.time.TimePreferences;
 import jmri.time.TimeProviderManager;
+import jmri.time.implementation.configurexml.TimeProviderStateFile;
 import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 

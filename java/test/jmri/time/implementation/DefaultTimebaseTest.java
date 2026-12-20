@@ -27,6 +27,7 @@ import jmri.time.TimeProvider;
 import jmri.time.TimeProviderManager;
 import jmri.time.implementation.configurexml.DefaultTimebaseXml;
 import jmri.time.implementation.configurexml.InternalTimeProviderXml;
+import jmri.time.implementation.configurexml.TimeProviderStateFile;
 import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 
