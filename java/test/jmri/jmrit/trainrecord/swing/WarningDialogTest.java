@@ -141,14 +141,12 @@ public class WarningDialogTest {
             return t;
         });
         JUnitUtil.waitFor(() -> !warnings.getWarnings().isEmpty(), "warning: " + r.getConfidence());
-        // A JmriJFrame joins the frame list in its constructor, before WarningDialog's own constructor has set its
-        // warning, so wait until the window is shown (after construction) and read it on the GUI thread, which opened it
-        JUnitUtil.waitFor(() -> {
-            JmriJFrame f = JmriJFrame.getFrame(Bundle.getMessage("WarningDialogTitle"));
-            return f != null && f.isVisible();
-        }, "the stalled train's window opened by itself");
-        WarningDialog d = ThreadingUtil.runOnGUIwithReturn(
-                () -> (WarningDialog) JmriJFrame.getFrame(Bundle.getMessage("WarningDialogTitle")));
+        // Find the window by its warning, not by its title: getFrame(title) returns the first frame of that title, and
+        // in a long test run that may not be this one. A JmriJFrame joins the frame list in its constructor, before
+        // WarningDialog's own constructor has set its warning, so look only at shown windows, on the GUI thread,
+        // which opened them. If it fails, the message says what the warnings and windows were.
+        JUnitUtil.waitFor(() -> stalledWindow(r) != null, () -> "the stalled train's window opened by itself; " + state(warnings));
+        WarningDialog d = stalledWindow(r);
         assertEquals(Warning.Kind.STALLED, d.getWarning().getKind());
         assertSame(d, ThreadingUtil.runOnGUIwithReturn(() -> WarningDialog.open(d.getWarning())), "the same window");
 
@@ -185,5 +183,43 @@ public class WarningDialogTest {
     public void tearDown() {
         JUnitUtil.deregisterBlockManagerShutdownTask();
         JUnitUtil.tearDown();
+    }
+
+    /**
+     * @param r the train
+     * @return the shown window for a stalled-train warning about it, or null
+     */
+    private static WarningDialog stalledWindow(jmri.TrainRecord r) {
+        return ThreadingUtil.runOnGUIwithReturn(() -> {
+            for (WarningDialog w : JmriJFrame.getFrameList(WarningDialog.class)) {
+                if (w.isVisible() && w.getWarning().getKind() == Warning.Kind.STALLED && w.getWarning().getRecord() == r) {
+                    return w;
+                }
+            }
+            return null;
+        });
+    }
+
+    /**
+     * @param warnings the warnings
+     * @return the warnings and the warning windows, for a failure message
+     */
+    private static String state(TrainTrackingWarnings warnings) {
+        return ThreadingUtil.runOnGUIwithReturn(() -> {
+            StringBuilder b = new StringBuilder("warnings:");
+            for (Warning w : warnings.getWarnings()) {
+                b.append(' ').append(w.getKind()).append(" opensWindow=").append(WarningDialog.opensWindow(w));
+            }
+            b.append("; windows titled ").append(Bundle.getMessage("WarningDialogTitle")).append(':');
+            for (JmriJFrame f : JmriJFrame.getFrameList()) {
+                if (Bundle.getMessage("WarningDialogTitle").equals(f.getTitle())) {
+                    b.append(' ').append(f.getClass().getSimpleName())
+                            .append(f instanceof WarningDialog ? " " + ((WarningDialog) f).getWarning().getKind() : "")
+                            .append(f.isVisible() ? " shown" : " not shown")
+                            .append(f.isDisplayable() ? "" : " disposed");
+                }
+            }
+            return b.toString();
+        });
     }
 }

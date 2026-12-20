@@ -1,6 +1,7 @@
 package jmri.jmrit.beantable.oblock;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -260,6 +261,79 @@ final class OBlocksFromBlocks {
         }
         path.setLength(length);
         ob.addPath(path);
+    }
+
+    /**
+     * A signal Layout Editor has where a train enters an OBlock's track from
+     * a neighbour, for the Portal between them: a signal mast, or else a
+     * signal head, as Dispatcher finds them.
+     */
+    static final class PortalSignal {
+        final Portal portal;
+        final OBlock protectedBlock;
+        final NamedBean signal;
+        /** The signal on the Portal already for that way, or null if there is none. */
+        final NamedBean present;
+
+        PortalSignal(Portal portal, OBlock protectedBlock, NamedBean signal, NamedBean present) {
+            this.portal = portal;
+            this.protectedBlock = protectedBlock;
+            this.signal = signal;
+            this.present = present;
+        }
+    }
+
+    /**
+     * The signals Layout Editor has at the Portals between the OBlocks made
+     * here, each way. Call after {@link #importAll()}.
+     *
+     * @return one for each way into an OBlock that Layout Editor has a signal
+     *         for
+     */
+    @Nonnull
+    List<PortalSignal> layoutSignals() {
+        List<PortalSignal> found = new ArrayList<>();
+        LayoutBlockManager lbm = InstanceManager.getDefault(LayoutBlockManager.class);
+        Map<OBlock, Block> blockOf = new HashMap<>();
+        made.forEach((b, ob) -> blockOf.put(ob, b));
+        for (Map.Entry<Block, OBlock> e : made.entrySet()) {
+            OBlock ob = e.getValue();
+            for (Portal p : ob.getPortals()) {
+                OBlock other = p.getOpposingBlock(ob);
+                Block from = other == null ? null : blockOf.get(other);
+                if (from == null || lbm.getLayoutBlock(from) == null || lbm.getLayoutBlock(e.getKey()) == null) {
+                    continue; // not both on a Layout Editor panel
+                }
+                // facing a train in the neighbour, protecting this Block
+                NamedBean signal = lbm.getFacingNamedBean(from, e.getKey(), null);
+                if (signal instanceof jmri.SignalMast || signal instanceof jmri.SignalHead) {
+                    found.add(new PortalSignal(p, ob, signal, p.getSignalProtectingBlock(ob)));
+                }
+            }
+        }
+        return found;
+    }
+
+    /**
+     * Put on each Portal the signals Layout Editor has there, where the Portal
+     * has none for that way, with an offset of 0, as Layout Editor has no
+     * offset to give. A signal already on a Portal stays.
+     *
+     * @param signals the signals, from {@link #layoutSignals()}
+     * @return the number put on Portals
+     */
+    static int copySignals(@Nonnull List<PortalSignal> signals) {
+        int copied = 0;
+        for (PortalSignal s : signals) {
+            if (s.present == null && s.portal.setProtectSignal(s.signal, 0.0f, s.protectedBlock)) {
+                copied++;
+            } else if (s.present != null && s.present != s.signal) {
+                log.warn("Portal {}: signal {} protects {}, not Layout Editor's {}: left as it is",
+                        s.portal.getName(), s.present.getDisplayName(), s.protectedBlock.getDisplayName(),
+                        s.signal.getDisplayName());
+            }
+        }
+        return copied;
     }
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(OBlocksFromBlocks.class);

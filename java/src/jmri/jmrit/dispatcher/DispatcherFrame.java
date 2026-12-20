@@ -2300,6 +2300,15 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             }
             return null;
         }
+        // A train that reverses, or goes back to the start of its Transit, may
+        // still hold the next Section of its Transit, as it stands in it: the
+        // Section it came through, kept while its tail is in it. It goes on
+        // through the allocation it holds.
+        AllocatedSection held = at.getAllocationToGoBackThrough(s, ar.getSectionSeqNumber());
+        if (held != null) {
+            return goBackThrough(ar, held);
+        }
+
         if (s.getState() != Section.FREE) {
             log.debug("{}: section [{}] is not free", at.getTrainName(), s.getDisplayName(USERSYS));
             return null;
@@ -2322,8 +2331,12 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         if ((at.getLastAllocatedSection() == null) && (s.containsBlock(at.getStartBlock()))) {
             checkOccupancy = false;
         }
-        // check if section is occupied
-        if (checkOccupancy && (s.getOccupancy() == Section.OCCUPIED)) {
+        // check if section is occupied, other than by this train alone
+        String onlyThisTrain = checkOccupancy && s.getOccupancy() == Section.OCCUPIED ? onlyThisTrain(at, s) : null;
+        if (onlyThisTrain != null) {
+            log.info("{}: Section {} is allocated, though occupied, as the train itself is all that occupies it ({})",
+                    at.getTrainName(), s.getDisplayName(USERSYS), onlyThisTrain);
+        } else if (checkOccupancy && (s.getOccupancy() == Section.OCCUPIED)) {
             reportIfOwnTail(at, s);
             if (_AutoAllocate) {
                 return null;  // autoAllocate never overrides occupancy
@@ -2648,6 +2661,47 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         }
     }
 
+    /*
+     * A train goes on through a Section it holds already, as the next Section
+     * of its Transit: after it reverses, or goes back to its start, with its
+     * tail still in the Section it came through. The allocation it holds is
+     * given the direction and the next Section of the way it now goes, as a
+     * new allocation would be. Its turnouts are left as they lie: the train
+     * came through them, and stands on them. A Section held at either end of
+     * the Transit is not gone back through: what follows there is decided
+     * when the Section is free.
+     */
+    private AllocatedSection goBackThrough(AllocationRequest ar, AllocatedSection held) {
+        ActiveTrain at = ar.getActiveTrain();
+        Section s = held.getSection();
+        int nextSectionSeqNo = at.isAllocationReversed() ? ar.getSectionSeqNumber() - 1 : ar.getSectionSeqNumber() + 1;
+        if (nextSectionSeqNo < 1 || nextSectionSeqNo > at.getTransit().getMaxSequence()) {
+            log.debug("{}: section [{}] is not free", at.getTrainName(), s.getDisplayName(USERSYS));
+            return null;
+        }
+        Section nextSection = chooseSectionAtSequence(
+                SectionTrainTypes.openTo(at.getTransit().getSectionListBySeq(nextSectionSeqNo), at), ar,
+                nextSectionSeqNo);
+        held.setNextSection(null, 0);
+        held.setNextSection(nextSection, nextSectionSeqNo);
+        held.setNextSectionSequence(nextSectionSeqNo);
+        setDirectionAndMasts(at, s, ar.getSectionDirection());
+        at.goBackThrough(held);
+        log.debug("{}: goes back through section [{}], which it holds", at.getTrainName(), s.getDisplayName(USERSYS));
+        allocationRequests.remove(ar);
+        ar.dispose();
+        allocationRequestTableModel.fireTableDataChanged();
+        activeTrainsTableModel.fireTableDataChanged();
+        if (allocatedSectionTableModel != null) {
+            allocatedSectionTableModel.fireTableDataChanged();
+        }
+        if (_AutoAllocate) {
+            requestNextAllocation(at);
+            queueScanOfAllocationRequests();
+        }
+        return held;
+    }
+
     private AllocatedSection allocateSection(ActiveTrain at, Section s, int seqNum, Section nextSection,
             int nextSectionSeqNo, int direction, List<LayoutTrackExpectedState<LayoutTurnout>> expectedTurnOutStates) {
         AllocatedSection as = null;
@@ -2656,7 +2710,20 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         if (_SupportVSDecoder) {
             as.addPropertyChangeListener(InstanceManager.getDefault(jmri.jmrit.vsdecoder.VSDecoderManager.class));
         }
+        setDirectionAndMasts(at, s, direction);
+        as.setAutoTurnoutsResponse(expectedTurnOutStates);
+        at.addAllocatedSection(as);
+        allocatedSections.add(as);
+        log.debug("{}: Allocated section [{}]", at.getTrainName(), as.getSection().getDisplayName(USERSYS));
+        return as;
+    }
 
+    /*
+     * Set a Section's direction for the train it is allocated to, holding the
+     * Signal Mast at its end and releasing the one at the end of the train's
+     * last allocated Section.
+     */
+    private void setDirectionAndMasts(ActiveTrain at, Section s, int direction) {
         // Setting the Section's direction and holding or releasing Signal Masts runs
         // their listeners, so it is done on the layout thread (Swing thread), also
         // when the auto allocator's thread allocates the Section.
@@ -2695,11 +2762,6 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                 }
             }
         });
-        as.setAutoTurnoutsResponse(expectedTurnOutStates);
-        at.addAllocatedSection(as);
-        allocatedSections.add(as);
-        log.debug("{}: Allocated section [{}]", at.getTrainName(), as.getSection().getDisplayName(USERSYS));
-        return as;
     }
 
     /**
@@ -4846,6 +4908,22 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
      * @param at the train
      * @param s  the occupied Section
      */
+    /**
+     * Say why a Section is occupied only by the given train, where train
+     * tracking is sure of it. Such a Section can be allocated to the train: it
+     * is in it already, as when it ran past the end of the Section before.
+     *
+     * @param at the train
+     * @param s  the Section
+     * @return how it is known, or null if the Section is not known to be
+     *         occupied only by the train
+     */
+    @CheckForNull
+    String onlyThisTrain(@Nonnull ActiveTrain at, @Nonnull Section s) {
+        return OwnTailCheck.onlyThisTrain(at.getTrainName(), at.getRosterEntry(), s,
+                InstanceManager.getNullableDefault(jmri.TrainRecordManager.class));
+    }
+
     private void reportIfOwnTail(ActiveTrain at, Section s) {
         synchronized (reportedOwnTail) {
             if (reportedOwnTail.containsKey(at) && reportedOwnTail.get(at).contains(s)) {
