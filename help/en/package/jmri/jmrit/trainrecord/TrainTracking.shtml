@@ -41,7 +41,11 @@
       <p id="stoppingTime">When several trains could have entered a Block and only one of them
       was moving, that one has entered it, provided the others had been told to stop long enough
       before to have stopped. A train has stopped two seconds after its decoders' deceleration
-      (CV4, stored in its locos' roster entries) would have stopped it from full speed. Where a
+      (CV4, stored in its locos' roster entries) would have stopped it from full speed, in the
+      decoder maker's units: 0.896 seconds per unit as NMRA S-9.2.2 says, 0.25 for ESU's V4 and 5
+      decoders, 0.9 for ZIMO's, 1 for Doehler &amp; Haass train decoders and 0.5 for Massoth
+      eMOTION decoders. Train tracking's estimate of where a train is uses the same units for
+      CV3 and CV4. <span class="since">since 5.19.3</span> Where a
       loco's deceleration isn't stored, the train is taken to have stopped 30 seconds after it was
       told to, which covers deceleration up to 33. To change this, set <strong>Preferences
       &rArr; Train Tracking &rArr; How long a train told to stop may take to stop</strong>, from 2

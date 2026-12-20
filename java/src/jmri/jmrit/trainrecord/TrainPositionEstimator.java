@@ -19,6 +19,7 @@ import jmri.TrainRecord;
 import jmri.TrainRecord.SpeedCommand;
 import jmri.TrainRecord.TrailEntry;
 import jmri.jmrit.XmlFile;
+import jmri.jmrit.roster.DecoderMomentumUnits;
 import jmri.jmrit.roster.Roster;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.jmrit.roster.RosterSpeedProfile;
@@ -137,14 +138,31 @@ public final class TrainPositionEstimator {
          */
         @Nonnull
         public static Momentum fromCvs(int cv3, int cv4) {
-            return new Momentum(Math.max(0, Math.min(255, cv3)) * SECONDS_PER_CV_UNIT,
-                    Math.max(0, Math.min(255, cv4)) * SECONDS_PER_CV_UNIT);
+            return fromCvs(cv3, cv4, SECONDS_PER_CV_UNIT);
+        }
+
+        /**
+         * Momentum from a decoder's CV3 and CV4, for a decoder whose units are
+         * not NMRA S-9.2.2's, as {@link DecoderMomentumUnits} gives them.
+         *
+         * @param cv3            CV3, the acceleration rate, 0 to 255
+         * @param cv4            CV4, the deceleration rate, 0 to 255
+         * @param secondsPerUnit seconds over the whole range of speed for
+         *                       each unit of the CVs
+         * @return the momentum
+         * @since 5.19.3
+         */
+        @Nonnull
+        public static Momentum fromCvs(int cv3, int cv4, double secondsPerUnit) {
+            return new Momentum(Math.max(0, Math.min(255, cv3)) * secondsPerUnit,
+                    Math.max(0, Math.min(255, cv4)) * secondsPerUnit);
         }
 
         /**
          * Momentum from the CV3 and CV4 values in a roster entry's file, as
-         * DecoderPro last read or wrote them. A CV not in the file is taken
-         * as 0, as the decoder's default; no file, as no momentum.
+         * DecoderPro last read or wrote them, in the units of the entry's
+         * decoder ({@link DecoderMomentumUnits}). A CV not in the file is
+         * taken as 0, as the decoder's default; no file, as no momentum.
          *
          * @param entry the roster entry
          * @return the momentum
@@ -182,7 +200,7 @@ public final class TrainPositionEstimator {
                     cv4 = parse(cv.getAttributeValue("value"));
                 }
             }
-            return fromCvs(cv3, cv4);
+            return fromCvs(cv3, cv4, DecoderMomentumUnits.secondsPerUnitAsDouble(entry));
         }
 
         private static int parse(@CheckForNull String value) {
