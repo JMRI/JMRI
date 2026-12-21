@@ -5,6 +5,7 @@ import java.util.Iterator;
 
 import jmri.Block;
 import jmri.InstanceManager;
+import jmri.Section;
 import jmri.Sensor;
 import jmri.SignalHead;
 import jmri.SignalHeadManager;
@@ -752,6 +753,31 @@ public class AutoTrainAction {
     }
 
     /**
+     * Whether a train stopped is seen in the Section a "when the train stops"
+     * action is for. A Section's actions are kept while its detection drops
+     * out with the train in it; a train stopped while it can't be seen there,
+     * one stopped as lost among them, does not run them until it is seen
+     * again. With no occupancy detection, a train is taken to be where it is
+     * reckoned.
+     *
+     * @param tsa the action
+     * @return true if the action's Section does not show unoccupied, or the
+     *         layout has no occupancy detection
+     */
+    private boolean isSeenInItsSection(TransitSectionAction tsa) {
+        DispatcherFrame dispatcher = _activeTrain.getDispatcher();
+        if (dispatcher == null && InstanceManager.containsDefault(DispatcherFrame.class)) {
+            // not getNullableDefault: that would make a Dispatcher, on this thread
+            dispatcher = InstanceManager.getDefault(DispatcherFrame.class);
+        }
+        if (dispatcher == null || !dispatcher.getHasOccupancyDetection()) {
+            return true;
+        }
+        TransitSection ts = tsa.getTargetTransitSection();
+        return ts == null || ts.getSection().getOccupancy() != Section.UNOCCUPIED;
+    }
+
+    /**
      * A runnable to monitor whether the autoActiveTrain is moving or stopped.
      * Note: If train stops to do work with a manual throttle, this thread will
      * continue to wait until auto operation is resumed.
@@ -770,7 +796,8 @@ public class AutoTrainAction {
                     try {
                         while (waitingOnTrain) {
                             if ((_autoActiveTrain.getAutoEngineer() != null)
-                                    && (_autoActiveTrain.getAutoEngineer().isStopped())) {
+                                    && (_autoActiveTrain.getAutoEngineer().isStopped())
+                                    && isSeenInItsSection(_tsa)) {
                                 waitingOnTrain = false;
                             } else {
                                 Thread.sleep(_delay);

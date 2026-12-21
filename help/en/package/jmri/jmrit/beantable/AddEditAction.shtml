@@ -60,7 +60,10 @@
 
         <li><strong>On Section Exit</strong> - When the automatic train exits the current Section.
         This means when the last detectable car leaves the Section, and the Section is
-        unoccupied.</li>
+        unoccupied. If the Section shows unoccupied while the front of the train is still in it,
+        before the train is seen in the next Section, its detection has dropped out: the train is
+        not taken to have left it, and its actions are kept, until the train is seen in the next
+        Section.</li>
 
         <li><strong>On Block Entry</strong> - When the automatic train enters a specified Block in
         the Section. For Sections with only one Block, this is equivalent to <strong>On Section
@@ -75,7 +78,9 @@
 
         <li><strong>On Train Stop</strong> - When the automatic train stops. This may be used, for
         example, for stopping the bell in a sound decoder or initiating other actions when the
-        train stops at a station.<br>
+        train stops at a station. With occupancy detection, the action waits until the train is
+        seen in the Section: a train stopped while its detection has dropped out runs it when it is
+        seen there again.<br>
         <img src="images/AddEditWhenStop.png" height="116" width="460" alt=
         "add transit action"></li>
 
