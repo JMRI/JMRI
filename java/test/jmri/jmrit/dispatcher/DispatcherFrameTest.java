@@ -178,6 +178,44 @@ public class DispatcherFrameTest {
     }
 
 
+    /**
+     * Creating a train validates its Transit's Sections, which rewrites the
+     * Paths of their Blocks: on the layout thread, though a script creates the
+     * train from a thread of its own.
+     */
+    @Test
+    @DisabledIfHeadless
+    public void testConnectivityValidatedOnTheLayoutThread() throws ReflectiveOperationException {
+        DispatcherFrame d = InstanceManager.getDefault(DispatcherFrame.class);
+        java.util.concurrent.atomic.AtomicReference<Boolean> onLayoutThread = new java.util.concurrent.atomic.AtomicReference<>();
+        jmri.Section section = new jmri.implementation.DefaultSection("TS1") {
+            @Override
+            public String validate() {
+                onLayoutThread.set(jmri.util.ThreadingUtil.isLayoutThread());
+                return "";
+            }
+        };
+        jmri.Transit transit = new jmri.implementation.DefaultTransit("TT1");
+        transit.addTransitSection(new jmri.TransitSection(section, 1, jmri.Section.FORWARD));
+        java.lang.reflect.Method validate = DispatcherFrame.class.getDeclaredMethod("validateConnectivity", jmri.Transit.class);
+        validate.setAccessible(true);
+        java.util.concurrent.atomic.AtomicReference<Object> result = new java.util.concurrent.atomic.AtomicReference<>();
+        Thread script = new Thread(() -> {
+            try {
+                result.set(validate.invoke(d, transit));
+            } catch (ReflectiveOperationException ex) {
+                result.set(ex);
+            }
+        }, "as a script's own thread");
+        script.start();
+        JUnitUtil.waitFor(() -> !script.isAlive(), "the Transit was validated");
+        assertEquals(0, result.get(), "no errors found");
+        assertEquals(Boolean.TRUE, onLayoutThread.get(), "the Section was validated on the layout thread");
+
+        new JFrameOperator(Bundle.getMessage("TitleDispatcher")).requestClose();
+        JUnitUtil.dispose(d);
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();
