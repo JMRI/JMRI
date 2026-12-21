@@ -18,6 +18,7 @@ import jmri.InvokeOnLayoutThread;
 import jmri.LocoAddress;
 import jmri.LocoSpeedSource;
 import jmri.ThrottleManager;
+import jmri.TrainRecord;
 import jmri.TrainRecord.SpeedCommand;
 import jmri.util.ThreadingUtil;
 
@@ -35,7 +36,9 @@ import jmri.util.ThreadingUtil;
  * are listened to only while some record has a loco address.
  * <p>
  * Reports arriving on another thread are handed to the layout thread (Swing
- * thread) in order. Each command keeps the time its source gave it.
+ * thread) in order. Each command keeps the time its source gave it. Function
+ * changes, where a source reports them, are given to the records the same
+ * way.
  *
  * @author Keith Bruce Copyright (C) 2026
  * @since 5.19.1
@@ -148,6 +151,22 @@ public final class TrainRecordSpeedWatcher implements LocoSpeedSource.Listener {
             boolean heardAfter = attached.stream().anyMatch(s -> s.hearsEveryCab(address));
             deliver(address, last -> new SpeedCommand(address, last == null ? 0f : last.getSpeedSetting(),
                     last == null || last.isForward(), true, heardAfter, timeNanos, time));
+        });
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    @InvokeOnAnyThread
+    public void functionChanged(@Nonnull LocoAddress address, int function, boolean on, long timeNanos) {
+        onLayoutThread(() -> {
+            if (disposed) {
+                return;
+            }
+            for (DefaultTrainRecord r : records.get()) {
+                if (!r.isDisposed() && r.getLocoAddresses().stream().anyMatch(a -> sameAddress(address, a))) {
+                    r.functionChanged(new TrainRecord.FunctionChange(address, function, on, timeNanos));
+                }
+            }
         });
     }
 
