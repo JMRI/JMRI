@@ -468,6 +468,16 @@
 
         <tr>
           <td>
+            java.util.zip.Inflater and Deflater can now be used in 
+            try-with-resources, which fixes compiler warnings when
+            compiling earlier code with Java 25.
+          </td>
+          <td>25</td>
+          <td>25</td>
+        </tr>
+
+        <tr>
+          <td>
             Flexible Constructor Bodies will simplify 
             inheritance structures.
           </td>
