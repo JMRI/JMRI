@@ -46,6 +46,7 @@
                 <li><a href="XmlSchema.shtml">XML Schema</a></li>
                 <li><a href="XmlView.shtml">XSLT Formatting</a></li>
                 </ul>
+            <li><a href="JsonSchema.shtml">JSON Schema</a></li>
             <li><a href="WebSite.shtml">Web Site</a></li>
 
             <li><a href="/JavaDoc/doc/">Javadocs</a>
