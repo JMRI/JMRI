@@ -608,6 +608,15 @@
           <em>debounce timings</em>,
           which -if large- can result in the train over running the block if it only just fits.</p>
 
+          <p id="momentumOverrun">A loco whose decoder has deceleration momentum (CV4) keeps moving
+          for a time after it is told to stop, so a train stopped in this way can run on past the
+          end of the section. When an automatic train starts, Dispatcher writes a warning to the
+          System Console for each section where the train ends a trip and nothing allows for its
+          momentum: no stopping sensor that the train uses, and no stop from the loco's speed profile
+          (<strong>Stop By Speed Profile</strong>, <strong>Stop by distance into destination
+          section</strong>, or a stop point on the section). The momentum is the CV4 value stored
+          in the loco's roster entry. <span class="since">since 5.19.3</span></p>
+
           <p>See also <strong><a href="#trainDetectionOptions">Train Detection</a></strong></p>
         </li>
 
