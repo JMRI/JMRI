@@ -94,6 +94,53 @@ public class TrainTrackingWarningsTest {
     }
 
     @Test
+    public void testHeldByABrakingSectionIsNotStalled() {
+        TrainRecord r = shunterEntersB(false);
+        Block c = new Block("IB3", "C");
+        InstanceManager.getDefault(jmri.BlockManager.class).register(c);
+        b.addPath(new Path(c, 0, 0));
+        c.addPath(new Path(b, 0, 0));
+        b.setBrakingTowards(c, true);
+        ((RosterEntry) java.util.Objects.requireNonNull(r.getFirstRosterEntry()))
+                .putAttribute(BrakingSections.OBEYS_ATTRIBUTE, "yes");
+        TrainTrackingWarnings warnings = InstanceManager.getDefault(TrainTrackingWarnings.class);
+        long entered = r.getTrail().get(r.getTrail().size() - 1).getTimeNanos();
+
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 3 * S));
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 30 * S));
+        assertEquals(Confidence.CONFIRMED, r.getConfidence(),
+                "it obeys the braking section towards C, and no mast clears it: stopped by the track");
+
+        jmri.SignalMast mast = InstanceManager.getDefault(jmri.SignalMastManager.class)
+                .provideSignalMast("IF$vsm:basic:one-searchlight($0001)");
+        b.setBrakingClearedBy(c, mast.getSystemName());
+        mast.setAspect("Stop");
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 40 * S));
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 50 * S));
+        assertEquals(Confidence.CONFIRMED, r.getConfidence(), "its mast at Stop: still held by the track");
+
+        mast.setAspect("Clear");
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 60 * S));
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 70 * S));
+        assertEquals(Confidence.STALLED, r.getConfidence(), "its mast clear: the track lets it go, so it has stalled");
+    }
+
+    @Test
+    public void testABrakingSectionDoesNotHoldATrainThatDoesNotObeyIt() {
+        TrainRecord r = shunterEntersB(false);
+        Block c = new Block("IB3", "C");
+        InstanceManager.getDefault(jmri.BlockManager.class).register(c);
+        b.addPath(new Path(c, 0, 0));
+        c.addPath(new Path(b, 0, 0));
+        b.setBrakingTowards(c, true);
+        TrainTrackingWarnings warnings = InstanceManager.getDefault(TrainTrackingWarnings.class);
+        long entered = r.getTrail().get(r.getTrail().size() - 1).getTimeNanos();
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 3 * S));
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(entered + 30 * S));
+        assertEquals(Confidence.STALLED, r.getConfidence(), "not marked as obeying braking sections: stalled, as before");
+    }
+
+    @Test
     public void testArrivalAllowanceFromPreferences() {
         // as testOverdue, but Preferences allow twice the profile's time: 800 mm, 4 s
         TrainTrackingPreferences preferences = new TrainTrackingPreferences();

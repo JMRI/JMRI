@@ -75,6 +75,12 @@
       fast for it, or a Block length that is too short. How much slower than its profile a train
       may run is set in <strong>Preferences &rArr; Train Tracking &rArr; How long a train
       may take to reach the next Block</strong>, from 1 to 5 times as long, 1.5 unless changed.
+      A train the track itself has stopped, in a braking section (see the Edit Block window's
+      <strong>Braking Section</strong>) whose <strong>cleared by</strong> mast shows its stop
+      aspect, or which has no such mast, is not reported stalled either, if its lead loco's
+      roster entry says it obeys braking sections: give the roster entry the attribute
+      <code>ObeysBrakingSections</code> with the value <code>yes</code> (in the roster entry's
+      Media tab). Without that attribute nothing changes.
       To have a window open for each such train as well, turn it on in <strong>Preferences &gt;
       Messages &gt; Train Tracking Warnings</strong>; it is off unless turned on. In the window,
       <strong>Show Me</strong> opens the Block dialog and <strong>Later</strong> closes the
