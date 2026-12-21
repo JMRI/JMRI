@@ -16,7 +16,11 @@ import java.util.List;
  * towards the commanded setting at the rate CV3 (accelerating) or CV4
  * (decelerating) gives. S-9.2.2: the time per speed step is the CV value times
  * 0.896 s divided by the number of speed steps in use, so going from stop to
- * full speed takes CV x 0.896 s whatever the number of steps. A CV of 0 means
+ * full speed takes CV x 0.896 s whatever the number of steps. Some makers'
+ * decoders take another time per unit (ESU V4 and 5 0.25 s, ZIMO 0.9 s); the
+ * loco gives its decoder's, so a simulated loco behaves as the real one would.
+ * That figure is a fact about the decoder, taken from the same table as the
+ * rest of JMRI; what the simulator does with it stays its own. A CV of 0 means
  * no momentum. Reversing while moving slows to a stand at the CV4 rate, then
  * accelerates the other way at the CV3 rate.
  * <p>
@@ -44,21 +48,35 @@ final class DecoderModel {
 
     private final int accelerationCv;
     private final int decelerationCv;
+    private final double secondsPerUnit;
     private final double accelerationPerSecond;
     private final double decelerationPerSecond;
     private double setting = 0.0;
 
     /**
-     * A decoder with the given momentum.
+     * A decoder with the given momentum, in NMRA S-9.2.2's units.
      *
      * @param cv3 acceleration CV, 0 to 255
      * @param cv4 deceleration CV, 0 to 255
      */
     DecoderModel(int cv3, int cv4) {
+        this(cv3, cv4, SECONDS_PER_UNIT);
+    }
+
+    /**
+     * A decoder with the given momentum.
+     *
+     * @param cv3            acceleration CV, 0 to 255
+     * @param cv4            deceleration CV, 0 to 255
+     * @param secondsPerUnit seconds over the whole range of speed for each
+     *                       unit of the CVs
+     */
+    DecoderModel(int cv3, int cv4, double secondsPerUnit) {
         accelerationCv = cv3;
         decelerationCv = cv4;
-        accelerationPerSecond = ratePerSecond(cv3);
-        decelerationPerSecond = ratePerSecond(cv4);
+        this.secondsPerUnit = secondsPerUnit;
+        accelerationPerSecond = ratePerSecond(cv3, secondsPerUnit);
+        decelerationPerSecond = ratePerSecond(cv4, secondsPerUnit);
     }
 
     /**
@@ -76,7 +94,7 @@ final class DecoderModel {
             cv3 = adjusted(cv3, loco.getCv23());
             cv4 = adjusted(cv4, loco.getCv24());
         }
-        return new DecoderModel(cv3, cv4);
+        return new DecoderModel(cv3, cv4, loco.getMomentumSecondsPerUnit());
     }
 
     /**
@@ -136,11 +154,18 @@ final class DecoderModel {
     /**
      * Change of throttle setting per second for a momentum CV; infinite for 0.
      */
-    private static double ratePerSecond(int cv) {
+    private static double ratePerSecond(int cv, double secondsPerUnit) {
         if (cv <= 0) {
             return Double.POSITIVE_INFINITY;
         }
-        return 1.0 / (cv * SECONDS_PER_UNIT);
+        return 1.0 / (cv * secondsPerUnit);
+    }
+
+    /**
+     * @return seconds over the whole range of speed for each unit of the CVs
+     */
+    double getSecondsPerUnit() {
+        return secondsPerUnit;
     }
 
     /**

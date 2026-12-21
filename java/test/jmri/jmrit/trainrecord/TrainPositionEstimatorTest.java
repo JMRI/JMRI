@@ -257,6 +257,24 @@ public class TrainPositionEstimatorTest {
         assertEquals(255 * 0.896, Momentum.fromCvs(300, -1).getAccelerationSeconds(), 1e-9, "kept to 0 to 255");
         assertEquals(0, Momentum.fromCvs(300, -1).getDecelerationSeconds(), 1e-9);
         assertThrows(IllegalArgumentException.class, () -> new Momentum(-1, 0));
+        Momentum esu = Momentum.fromCvs(10, 20, 0.25);
+        assertEquals(2.5, esu.getAccelerationSeconds(), 1e-9, "in the maker's units");
+        assertEquals(5.0, esu.getDecelerationSeconds(), 1e-9);
+    }
+
+    @Test
+    public void testMomentumFromRosterInTheMakersUnits() throws IOException {
+        File dir = new File(Roster.getDefault().getRosterFilesLocation());
+        FileUtil.createDirectory(dir);
+        Files.write(new File(dir, "zimo.xml").toPath(), ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                + "<locomotive-config><locomotive id=\"zimo\" fileName=\"zimo.xml\" dccAddress=\"3\">"
+                + "<values><CVvalue name=\"3\" value=\"5\"/><CVvalue name=\"4\" value=\"7\"/></values>"
+                + "</locomotive></locomotive-config>\n").getBytes(StandardCharsets.UTF_8));
+        RosterEntry zimo = new RosterEntry("zimo.xml");
+        zimo.setDecoderFamily("MS Sound (version 5+)");
+        Momentum m = Momentum.fromRoster(zimo);
+        assertEquals(5 * 0.9, m.getAccelerationSeconds(), 1e-9, "ZIMO: 0.9 s per unit");
+        assertEquals(7 * 0.9, m.getDecelerationSeconds(), 1e-9);
     }
 
     @Test
