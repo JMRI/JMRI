@@ -21,6 +21,11 @@
                 2,
                 4
             ]
+        },
+        "default": {
+            "type": "boolean",
+            "description": "True if system connection has default power manager",
+            "readOnly": true
         }
     },
     "additionalProperties": false

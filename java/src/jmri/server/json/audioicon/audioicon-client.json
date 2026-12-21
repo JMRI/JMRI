@@ -8,6 +8,21 @@
         "identity": {
             "type": "integer",
             "description": "The identity of the audio icon"
+        },
+        "command": {
+            "type": "string",
+            "description": "What the client should do with the sound",
+            "enum": [
+                "None",
+                "Play",
+                "Stop"
+            ],
+            "readOnly": true
+        },
+        "playNumLoops": {
+            "type": "integer",
+            "description": "The number of times to play the sound, or -1 to play it continuously. Not present if command is None.",
+            "readOnly": true
         }
     },
     "additionalProperties": false,

@@ -16,6 +16,7 @@ import jmri.InstanceManager;
 import jmri.Section;
 import jmri.SectionManager;
 import jmri.Transit;
+import jmri.TransitManager;
 import jmri.TransitSection;
 import jmri.jmrit.dispatcher.DeadlockCheck.ArrangementCache;
 import jmri.jmrit.dispatcher.DeadlockCheck.Move;
@@ -347,7 +348,8 @@ class DeadlockAvoidance {
 
     /**
      * Check that the trains as they are now can all keep running, as when a
-     * train is started, and log a warning naming them if they can't.
+     * train is started, and log a warning naming them if they can't, or if
+     * the check gives up before it knows.
      *
      * @param at the train just started
      * @return the result
@@ -363,8 +365,17 @@ class DeadlockAvoidance {
         Result result = new DeadlockCheck(Collections.emptyList(), budget).check(state, cacheFor(state));
         if (result != Result.SAFE) {
             log.debug("{}: start checked {}: {}", at.getTrainName(), result, describe(state));
+        }
+        if (result == Result.UNSAFE) {
             log.warn("With {} started, the trains {} can't all run their Transits: they would end up waiting"
                     + " for each other. Terminate one of them, or change its Transit.",
+                    at.getTrainName(), names(state.keySet()));
+        } else if (result == Result.GAVE_UP) {
+            // the search ran out: whether they can all run isn't known, and saying they can't would be wrong
+            log.warn("With {} started, Prevent Deadlock can't check whether the trains {} can all run their"
+                    + " Transits: there are too many ways they can be arranged. It doesn't allocate track for a"
+                    + " move it can't check, so these trains may wait. Terminate one of them, or turn off"
+                    + " Prevent Deadlock.",
                     at.getTrainName(), names(state.keySet()));
         }
         return result;
@@ -491,7 +502,8 @@ class DeadlockAvoidance {
     /**
      * The route a train follows: its Transit's Sections from the first to its
      * end, back again if it reverses at the end, and round again if it is reset
-     * when done.
+     * when done; then, for a train that isn't reset, on through the Transits of
+     * the trains that follow it (see {@link #followChain}).
      *
      * @param at the train
      * @return the route, or null if it has no Transit
@@ -528,6 +540,9 @@ class DeadlockAvoidance {
                 steps.remove(steps.size() - 1);
             }
         }
+        if (!resets) {
+            looping = followChain(at, transit, steps);
+        }
         if (!hasPlace(steps, looping)) {
             // a train that can stop nowhere on its route has nowhere better: every Section counts
             List<List<Option>> all = new ArrayList<>();
@@ -548,6 +563,93 @@ class DeadlockAvoidance {
         }
         long length = at.getMaxTrainLengthMM();
         return new Route(at.getTrainName(), steps, looping, length);
+    }
+
+    /*
+     * The Train Infos read for the trains that follow others, by file name,
+     * read once: null for one that couldn't be read.
+     */
+    private final Map<String, TrainInfo> trainInfos = new HashMap<>();
+
+    /**
+     * When a train that isn't reset when done finishes, Dispatcher runs the
+     * train its Train Info names next, on the same loco, from where it ended.
+     * Its route goes on through that train's Transit, and the next one's, for
+     * as long as each next train starts by itself. A next train that waits
+     * for a start sensor or a start time may wait for good, so the route ends
+     * before it: the train stands where the last one ended, as any train at
+     * its end does. Places along the way are judged as for this train.
+     *
+     * @param at    the train
+     * @param own   its Transit
+     * @param steps its route so far, its own Transit's steps; the following
+     *              Transits' steps are added
+     * @return true if the chain comes back to the train's own Transit with no
+     *         wait, so that the route is a loop through all of them
+     */
+    private boolean followChain(ActiveTrain at, Transit own, List<List<Option>> steps) {
+        String next = at.getNextTrain();
+        Set<String> seen = new HashSet<>();
+        while (next != null && !next.isEmpty() && !"None".equals(next) && seen.add(next)) {
+            TrainInfo info = trainInfo(next);
+            if (info == null || info.getDelayedStart() != ActiveTrain.NODELAY) {
+                return false;   // waits for something that may never come, or can't be read: it stands at its end
+            }
+            Transit transit = InstanceManager.getDefault(TransitManager.class).getTransit(info.getTransitName());
+            if (transit == null) {
+                return false;
+            }
+            int start = Math.max(1, info.getStartBlockSeq());
+            int end = info.getDestinationBlockSeq() < 1 ? transit.getMaxSequence() : info.getDestinationBlockSeq();
+            if (transit == own && start == 1 && !steps.isEmpty() && sharesSection(steps.get(0), steps.get(steps.size() - 1))) {
+                // back round to where the train set out: the route is one lap of the chain
+                steps.remove(steps.size() - 1);
+                return true;
+            }
+            boolean reverses = info.getReverseAtEnd();
+            for (int seq = start; seq <= end; seq++) {
+                List<Option> step = options(at, transit, seq, false, seq == end);
+                if (seq == start && !steps.isEmpty() && sharesSection(steps.get(steps.size() - 1), step)) {
+                    continue;   // it sets out from the Section the train before ended in
+                }
+                steps.add(step);
+            }
+            if (reverses) {
+                for (int seq = end - 1; seq >= start; seq--) {
+                    steps.add(options(at, transit, seq, true, seq == start));
+                }
+            }
+            if (info.getResetWhenDone()) {
+                // it then runs this Transit round and round: taken to stand at its end, which grants no more
+                return false;
+            }
+            next = info.getNextTrain();
+        }
+        return false;
+    }
+
+    private TrainInfo trainInfo(String file) {
+        if (!trainInfos.containsKey(file)) {
+            TrainInfo info = null;
+            try {
+                info = new TrainInfoFile().readTrainInfo(file);
+            } catch (org.jdom2.JDOMException | java.io.IOException e) {
+                log.debug("Train Info {} not read for the deadlock check: {}", file, e.getMessage());
+            }
+            trainInfos.put(file, info);
+        }
+        return trainInfos.get(file);
+    }
+
+    private static boolean sharesSection(List<Option> a, List<Option> b) {
+        for (Option x : a) {
+            for (Option y : b) {
+                if (x.getSection() == y.getSection()) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /*

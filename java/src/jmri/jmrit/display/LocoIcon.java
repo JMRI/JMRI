@@ -405,7 +405,7 @@ public class LocoIcon extends PositionableLabel {
                             // the handler may put a train there, detected a moment later
                             handler.markerDropped(this, block, _editor.getTargetPanel(),
                                     TrackMarkerDropHandler.Usual.TRACKER,
-                                    () -> whenOccupied(block, () -> startTracker(block)));
+                                    train -> whenOccupied(block, () -> startTracker(block)));
                             return;
                         }
                     }

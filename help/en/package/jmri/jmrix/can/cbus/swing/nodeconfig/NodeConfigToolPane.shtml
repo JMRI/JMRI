@@ -158,9 +158,10 @@
 
           <li>VLCB Modules: Use VLCB Protocol
             <p>When checked, the Node Manager uses the VLCB protocol with modules that report
-            themselves as VLCB (bit 6 of their flags, parameter 8). At present, each Node Variable
-            write and event teach sent to a VLCB module is treated as done when the module answers
-            with GRSP, as VLCB specifies, instead of WRACK; a failed write is still reported by
+            themselves as VLCB (bit 6 of their flags, parameter 8). At present, each event teach
+            sent to a VLCB module is treated as done when the module answers with GRSP, as VLCB
+            specifies, instead of WRACK, and each Node Variable write when it answers with either,
+            as VLCB modules differ in which they send; a failed write is still reported by
             CMDERR. CBUS modules are not affected. Off by default.</p>
           </li>
         </ul>

@@ -41,13 +41,16 @@
       <p id="stoppingTime">When several trains could have entered a Block and only one of them
       was moving, that one has entered it, provided the others had been told to stop long enough
       before to have stopped. A train has stopped two seconds after its decoders' deceleration
-      (CV4, stored in its locos' roster entries) would have stopped it from full speed. Where a
+      (CV4, stored in its locos' roster entries) would have stopped it from full speed, in the
+      decoder maker's units: 0.896 seconds per unit as NMRA S-9.2.2 says, 0.25 for ESU's V4 and 5
+      decoders, 0.9 for ZIMO's, 1 for Doehler &amp; Haass train decoders and 0.5 for Massoth
+      eMOTION decoders. Train tracking's estimate of where a train is uses the same units for
+      CV3 and CV4. <span class="since">since 5.19.3</span> Where a
       loco's deceleration isn't stored, the train is taken to have stopped 30 seconds after it was
       told to, which covers deceleration up to 33. To change this, set <strong>Preferences
-      &rArr; Train Tracking &rArr; A train told to stop has stopped after</strong>, from 2 to 300
-      seconds: longer is safer for trains with heavy momentum; shorter settles more often which
-      train moved. A train with no speed command JMRI has heard is never ruled out this
-      way.</p>
+      &rArr; Train Tracking &rArr; How long a train told to stop may take to stop</strong>, from 2
+      to 300 seconds: longer is safer for trains with heavy momentum; shorter settles more often
+      which train moved. A train with no speed command JMRI has heard is never ruled out this way.</p>
 
       <p>For each train, train tracking records how sure it is of where the train is:</p>
       <ul>
@@ -74,8 +77,8 @@
       trains run slower than their profiles on grades and curves, with a load, or cold. A train
       that is reported stalled when it is only running slowly has a speed profile that is too
       fast for it, or a Block length that is too short. How much slower than its profile a train
-      may run is set in <strong>Preferences &rArr; Train Tracking &rArr; A train may take</strong>,
-      from 1 to 5 times as long, 1.5 unless changed.
+      may run is set in <strong>Preferences &rArr; Train Tracking &rArr; How long a train
+      may take to reach the next Block</strong>, from 1 to 5 times as long, 1.5 unless changed.
       To have a window open for each such train as well, turn it on in <strong>Preferences &gt;
       Messages &gt; Train Tracking Warnings</strong>; it is off unless turned on. In the window,
       <strong>Show Me</strong> opens the Block dialog and <strong>Later</strong> closes the
@@ -207,6 +210,21 @@
       window says that what it lists was measured from simulated trains. Train tracking's
       advice (below) uses the measurements.</p>
 
+      <h2 id="setupchecks">Set-up Checks</h2>
+
+      <p><strong>Tools &gt; Train Tracking &gt; Set-up Checks</strong> lists set-up problems
+      that make following trains less sure: one row for each, naming the train, Block or
+      sensor it is about and saying what is wrong. The checks run when the window opens and
+      again on <strong>Check Again</strong>; they only read, and nothing is changed.</p>
+
+      <p><span class="since">since 5.19.3</span>Some findings are advice only. To stop
+      seeing one, select it and press <strong>Hide</strong>. It stays hidden in later
+      sessions, until what it says changes: a stop point moved further from a detector, for
+      example, is shown again. The line above the list says how many are hidden. Check
+      <strong>Show Hidden (n)</strong> to list them, greyed; select one and press <strong>Show
+      Again</strong> to show it as before. Hidden findings are kept in
+      <code>traintracking/hidden-set-up-checks.txt</code> in the profile's user files.</p>
+
       <h2 id="advice">Advice</h2>
 
       <p><span class="since">since 5.19.2</span><strong>Tools &gt; Train Tracking &gt;
@@ -217,7 +235,11 @@
       it (its sensor may be wired to another Block, or swapped with a neighbour's); trains that
       can't be told apart entering a Block; trains often reaching a Block through two or more
       Blocks without detection; and a train whose measured length differs from one measurement
-      to the next. <strong>Show Me</strong> opens the Block dialog; <strong>Dismiss</strong>
+      to the next. <span class="since">since 5.19.3</span>It also lists a train that has run
+      more than 10% faster, or slower, than its lead loco's speed profile gives in every Block it
+      was compared in (at least five crossings, over at least two Blocks): the loco no longer runs
+      as it did when it was profiled. Profile it again; if it must run like other locos, as in a
+      consist, speed match it again. <strong>Show Me</strong> opens the Block dialog; <strong>Dismiss</strong>
       removes the advice until the pattern is seen three more times. It is only advice: nothing
       changes on the layout. To turn it off, use <strong>Preferences &gt; Messages &gt; Train
       Tracking Advice</strong>.</p>
@@ -226,14 +248,64 @@
 
       <p><span class="since">since 5.19.2</span><strong>Tools &gt; Train Tracking &gt;
       Diagnostics</strong> shows a trace of every change
-      train tracking makes, with its reason, as it makes it. <strong>Record...</strong> writes every
-      Block sensor change and speed command to a file until <strong>Stop Recording</strong> is
-      pressed. <strong>Replay...</strong> plays a recording back, at the speed it was recorded,
-      onto internal sensors only, so nothing on a layout changes: use it with a copy of the panel
-      file whose Block sensors are internal, as the layout simulator does, to see again what
-      train tracking made of a session. <strong>Save Diagnostics...</strong> writes everything
-      train tracking knows (each train, its trail, speed commands and history, the warnings,
-      measurements and advice) to a text file, to attach to a question or a report.</p>
+      train tracking makes, with its reason, as it makes it. Its buttons are <strong>Clear</strong>
+      (empty the trace), <strong>Record...</strong>, <strong>Replay...</strong> and <strong>Return
+      to Start</strong> (see <a href="#recording">Recording and replaying a session</a>), and
+      <strong>Save Diagnostics...</strong>.</p>
+
+      <h3 id="saveDiagnostics">Save Diagnostics</h3>
+
+      <p><span class="since">since 5.19.2</span><strong>Save Diagnostics...</strong> asks for a
+      file and writes to it, as text, everything train tracking knows at that moment: each train,
+      where it is, its trail (the Blocks it has been in, with times), its speed commands and its
+      history, then the warnings, measurements and advice. Nothing is changed. Attach the file to a
+      question or a report; the trace window says where it was saved.</p>
+
+      <h3 id="recording">Recording and replaying a session</h3>
+
+      <p><span class="since">since 5.19.2</span><strong>Record...</strong> writes what train
+      tracking is told to a file until <strong>Stop Recording</strong> is pressed: first the state
+      when it started (each Block sensor, turnout and Block reporter, the track power, each Block's
+      value, and the trains placed, with their locos' addresses), then each change of a Block sensor
+      (timed when its connection received it), turnout, Block reporter or track power, and each
+      speed command. Blocks and turnouts loaded after the recording starts are recorded from then
+      on. Before 5.19.3 only the changes of Block sensors and the speed commands were recorded.</p>
+
+      <p><span class="since">since 5.19.3</span>To have every session recorded, so that when
+      something goes wrong what led up to it is already on file, turn on <strong>Preferences &gt;
+      Train Tracking &gt; Record what train tracking is told in every session</strong>. Each session
+      is then recorded from start-up to a file of its own in the
+      <code>traintracking/recordings</code> folder of the profile's user files, named for when it
+      started; the 10 most recent are kept. It is off unless chosen.</p>
+
+      <p><span class="since">since 5.19.3</span><strong>Replay...</strong> sets the state the
+      recording started with, places its trains, then plays it back at the speed it was recorded.
+      The first change is played at once: the time the recording ran before anything happened is
+      left out. The trace says how long the replay takes, from its first change to its last, and
+      says when it has finished. A
+      Block sensor's changes are replayed as its connection would give them, so the sensor's own
+      debounce settings act on them as they did. So that nothing on a layout changes:</p>
+
+      <ul>
+        <li>in a profile whose connections are all simulators (such as CAN Simulation or the
+        LocoNet Simulator), a recording is replayed onto the sensors, turnouts and reporters the
+        panel file names, so the layout's own panel file can be used unchanged;</li>
+
+        <li>in any other profile, it is replayed only onto internal sensors, turnouts and
+        reporters (a copy of the panel file that uses them), and track power is not
+        replayed.</li>
+      </ul>
+
+      <p>A train whose locos are not in the roster is given its loco addresses from the
+      recording, so its speed commands still reach it; without the roster entry its speed
+      profile is not known. To reproduce a session exactly, use the same panel file and roster
+      as the layout.</p>
+
+      <p>When a replay ends, everything is left as it ended, so you can see where the trains
+      finished and what train tracking made of it. <strong>Return to Start</strong> stops the
+      replay, if it is still running, and puts back the state the recording started with,
+      with its trains where they started, ready to replay again. A recording made before 5.19.3
+      has no starting state, so there is nothing to return to.</p>
 
       <h2 id="blockTable">The Block Table</h2>
 

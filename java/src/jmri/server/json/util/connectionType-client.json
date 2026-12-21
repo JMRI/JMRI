@@ -16,6 +16,22 @@
         "token": {
             "type": "string",
             "description": "Session token from sessionLogin; required for a get of one connection type and for the list of one manufacturer"
+        },
+        "userName": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Name of the connection type, as the preferences window shows it; only in the list for one manufacturer and in the response for one connection type",
+            "readOnly": true
+        },
+        "parameters": {
+            "type": "array",
+            "items": {
+                "$ref": "connection-common.json#/$defs/parameter"
+            },
+            "description": "Parameters with their default values; only in the response for one connection type",
+            "readOnly": true
         }
     },
     "additionalProperties": false

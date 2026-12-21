@@ -21,8 +21,10 @@
       <ul>
         <li>its momentum, CV3 and CV4, as seconds from stop to full speed and back, in the
         decoder maker's units where they are known to differ from the NMRA's (ESU's LokPilot
-        V4.0, LokSound V4.0, LokSound Select, LokPilot 5 and LokSound 5: 0.25 seconds per unit)
-        and in the NMRA's 0.896 seconds per unit otherwise;</li>
+        V4.0, LokSound V4.0, LokSound Select, LokPilot 5 and LokSound 5: 0.25 seconds per unit;
+        ZIMO's MX, MS and MN decoders: 0.9 seconds; Doehler &amp; Haass train decoders: 1 second;
+        Massoth eMOTION decoders: 0.5 seconds) and in the NMRA's 0.896 seconds per unit
+        otherwise;</li>
 
         <li>CV23 and CV24, the consist momentum adjustments, if set: Warrants and Dispatcher don't
         allow for them;</li>
@@ -34,6 +36,11 @@
         <li>braking to a set distance when the decoder is told to stop: ESU's constant brake
         distance (CV27 bit 7, CV254, CV255) and Zimo's distance controlled stopping (CV140,
         CV141);</li>
+
+        <li><span class="since">since 5.19.3</span> the roles given to its functions in the
+        <a href="../../../../../manual/DecoderPro3/Adv_FunctionLabel.shtml">Function Labels</a>, such
+        as Brake or Drive hold, and, for a Zimo decoder whose brake key is a function (CV309), a
+        warning if that function has no Brake role;</li>
 
         <li>whether the locomotive has a speed profile, which automatic stopping by distance
         needs;</li>

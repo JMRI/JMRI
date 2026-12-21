@@ -115,7 +115,7 @@ public class BasicSimpleCVSpeedMatcher extends BasicSpeedMatcher {
      */
     @Override
     public void stopSpeedMatcher() {
-        if (!isSpeedMatcherIdle()) {
+        if (speedMatcherState != SpeedMatcherState.IDLE) {
             logger.info("Speed matching manually stopped");
             userStop();
         } else {
@@ -130,7 +130,7 @@ public class BasicSimpleCVSpeedMatcher extends BasicSpeedMatcher {
      */
     @Override
     public boolean isSpeedMatcherIdle() {
-        return speedMatcherState == SpeedMatcherState.IDLE;
+        return speedMatcherState == SpeedMatcherState.IDLE && !isRestoringMomentum();
     }
 
     /**

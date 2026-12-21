@@ -281,7 +281,10 @@ public class DefaultUser implements User {
 
     public boolean checkPassword(String password) {
         try {
-            return _passwordSHA256.equals(getPasswordSHA256(password));
+            // MessageDigest.isEqual() takes the same time wherever the first difference is
+            return MessageDigest.isEqual(
+                    _passwordSHA256.getBytes(StandardCharsets.UTF_8),
+                    getPasswordSHA256(password).getBytes(StandardCharsets.UTF_8));
         } catch (NoSuchAlgorithmException e) {
             String msg = "SHA-256 algoritm doesn't exists";
             log.error(msg);

@@ -18,6 +18,70 @@
                     ]
                 }
             }
+        },
+        "namedBeanValue": {
+            "type": [
+                "string",
+                "object",
+                "null"
+            ],
+            "description": "The value held by a NamedBean such as a memory or a block: null, text, or, if the value is an idTag, a reporter or a roster entry, a complete message for it",
+            "oneOf": [
+                {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "description": "A complete \"idTag\" message",
+                    "properties": {
+                        "type": {
+                            "const": "idTag"
+                        },
+                        "data": {
+                            "$ref": "../idtag/idTag-server.json"
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "description": "A complete \"reporter\" message",
+                    "properties": {
+                        "type": {
+                            "const": "reporter"
+                        },
+                        "data": {
+                            "$ref": "../reporter/reporter-server.json"
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "description": "A complete \"rosterEntry\" message",
+                    "properties": {
+                        "type": {
+                            "const": "rosterEntry"
+                        },
+                        "data": {
+                            "$ref": "../roster/rosterEntry-server.json"
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ]
+                }
+            ]
         }
     }
 }

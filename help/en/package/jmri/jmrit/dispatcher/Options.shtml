@@ -102,6 +102,10 @@
           sensor, its speed profile, or because it is long enough to hold the train), a Section
           marked safe in its Transit, or the end of its Transit. And it is given that track only if,
           with it given, every Active Train can still run its Transit, round again or to its end.
+          <span class="since">since 5.19.3</span>A train whose Train Info names a next train is
+          taken to run on into that train's Transit when it ends, and on into the next, for as long
+          as each starts by itself; before one that waits for a start sensor or a start time, it is
+          taken to stand where it ended.
           A train waiting for track gains one step of priority for each minute it waits, so that
           trains of higher priority go first but no train waits for ever.</p>
 
@@ -109,6 +113,13 @@
           example two trains booked head on over a single line with nowhere to pass, a warning
           naming the trains is written to the System Console. Terminate one of them, or change
           its Transit.</p>
+
+          <p><span class="since">since 5.19.3</span>The check looks at every way the trains can
+          be arranged. With many trains on the same track there can be too many ways to check in
+          time. A train is then not given track for a move that couldn't be checked, so trains may
+          wait, and the warning when a train is started says that the check couldn't tell, rather
+          than that the trains can't all run. Terminate one of them, or turn Prevent Deadlock
+          off.</p>
 
           <p>Unchecked, the default, Sections are allocated as in earlier versions: a number of
           Sections ahead, or by safe Sections, with meets planned by priority.</p>
@@ -146,10 +157,11 @@
           <p><span class="since">since 5.19.3</span>Check <strong>Keep Off Track Ahead of Moving Trains</strong> on a layout where trains
           driven by hand share track with Dispatcher's. A Section is then not allocated while a
           moving train that Dispatcher isn't running is about to enter one of its Blocks. A train is
-          known from its train record: it must be placed, with its front known, and its locos'
+          known from its train record: it must be placed, and its locos'
           last speed, from any throttle JMRI sees, must be above 0. The Block it is about to enter is
-          each Block joined to its front Block by a Path that is set, other than the one it came
-          from. With Auto Allocate the request waits and is tried again when the train stops or
+          each Block joined by a Path that is set to the Block at the end of the train that leads,
+          whichever way it is driven. Where train tracking doesn't know which end leads, as for a
+          train just placed, the Blocks beyond both ends are kept off. With Auto Allocate the request waits and is tried again when the train stops or
           moves on. Unchecked, the default, Dispatcher doesn't look at other trains' movements.</p>
         </li>
 
@@ -306,10 +318,36 @@
         </li>
 
         <li>
+          <a id="StopResponseTime" name="StopResponseTime"></a>
+          <span class="since">since 5.19.3</span>
+          <p><strong>Stop by Speed Profile: Response Time</strong> is how long a stop by speed
+          profile assumes a train runs on, at the speed it had, after the stop is ordered, for the
+          command to reach the loco and the decoder to respond. The stop is planned that much
+          sooner. The default, 1,500 ms, is what earlier versions always used. Set it lower for
+          locos that respond sooner, and to 0 for simulated locos with no momentum, which
+          otherwise stop short of where they should.</p>
+        </li>
+
+        <li>
           <span class="since">since 4.3.7</span>
           <p><strong>Time to Fully Ramp</strong> is used to calculate the Ramping values.
           Specifically, it is how long (in milliseconds) it would take to go from 0% to 100%.
           Increasing this value causes ramping operations to take longer.</p>
+        </li>
+
+        <li>
+          <a id="HoldTurnouts" name="HoldTurnouts"></a>
+          <span class="since">since 5.19.3</span>
+          <p>With <strong>Hold Turnouts in Allocated Sections</strong> checked, the default, each
+          turnout a train needs in a Section allocated to it is locked in that position until the
+          Section is released. A panel, a Route, Logix, LogixNG or a script can't change it under the
+          train: the command is refused, and the log says which train holds the turnout, as does the
+          Locked By column of the Turnout Table. A turnout changed from outside JMRI while it is held,
+          by a cab, a push button, another node or by hand where its feedback shows it, is set back at
+          once, and the log says so. The turnouts that move a turntable or traverser are not held.
+          Uncheck it if something else has to change turnouts in allocated Sections. Checked or not, a
+          Section is not allocated while something else has one of its turnouts locked the other way;
+          the train waits until it is unlocked.</p>
         </li>
 
         <li>

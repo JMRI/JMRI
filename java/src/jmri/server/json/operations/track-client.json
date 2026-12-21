@@ -3,7 +3,7 @@
     "$id": "https://jmri.org/json/schema/v5/operations/track-client.json",
     "title": "jmri-json-track-client-message",
     "type": "object",
-    "description": "Schema data object in message from client to JMRI for type \"track\"",
+    "description": "Schema data object in message from client to JMRI for type \"track\". Properties that are marked readOnly are sent by the server and are ignored if a client sends them. Validation does not reject them.",
     "properties": {
         "name": {
             "type": "string",
@@ -30,20 +30,30 @@
                 "string",
                 "null"
             ],
-            "description": "The system name of the reporter for this track"
+            "description": "The system name of the reporter for this track; null or an empty string clears it"
         },
         "type": {
             "type": [
                 "string",
                 "null"
             ],
-            "description": "The type of track",
+            "description": "The type of track; it cannot be null or an empty string when PUTing a track",
             "enum": [
                 "Interchange",
                 "Siding",
+                "Spur",
                 "Staging",
-                "Yard"
+                "Yard",
+                ""
             ]
+        },
+        "carType": {
+            "type": "array",
+            "description": "The types of rolling stock accepted at track",
+            "items": {
+                "type": "string"
+            },
+            "readOnly": true
         }
     },
     "additionalProperties": false,

@@ -3,6 +3,8 @@ package jmri.jmrit.simulation.swing;
 import java.awt.Component;
 import java.awt.event.ActionEvent;
 
+import java.util.function.Consumer;
+
 import javax.annotation.Nonnull;
 import javax.swing.AbstractAction;
 import javax.swing.JOptionPane;
@@ -25,8 +27,9 @@ import org.openide.util.lookup.ServiceProvider;
  * <p>
  * Train tracking is told the train is there (on a Control Panel Editor
  * panel, a Tracker is started for it) only by running what the panel editor
- * hands over, when the operator leaves that ticked: the simulator itself
- * knows nothing of train records or Trackers.
+ * hands over, with the length and detection the operator gave the train, when
+ * the operator leaves that ticked: the simulator itself makes and changes no
+ * train records or Trackers.
  *
  * @author Keith Bruce Copyright (C) 2026
  * @since 5.19.2
@@ -43,7 +46,7 @@ public class SimulatedTrainMarkerHandler implements TrackMarkerDropHandler {
     /** {@inheritDoc} */
     @Override
     public void markerDropped(@Nonnull LocoIcon marker, @Nonnull Block block, @Nonnull Component parent,
-            @Nonnull Usual usual, @Nonnull Runnable doUsual) {
+            @Nonnull Usual usual, @Nonnull Consumer<TrainDetails> doUsual) {
         String text = marker.getText();
         if (text == null || text.isEmpty()) {
             text = marker.getUnRotatedText();
@@ -67,7 +70,7 @@ public class SimulatedTrainMarkerHandler implements TrackMarkerDropHandler {
             }
         }
         if (panel.isAlsoUsual()) {
-            doUsual.run();
+            doUsual.accept(panel.trainDetails());
         }
     }
 

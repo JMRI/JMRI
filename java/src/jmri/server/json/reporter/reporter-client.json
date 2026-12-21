@@ -3,15 +3,18 @@
     "$id": "https://jmri.org/json/schema/v5/reporter/reporter-client.json",
     "title": "jmri-json-reporter-client-message",
     "type": "object",
-    "description": "Schema data object in message from client to JMRI for type \"reporter\"",
+    "description": "Schema data object in message from client to JMRI for type \"reporter\". Properties that are marked readOnly are sent by the server and are ignored if a client sends them. Validation does not reject them.",
     "properties": {
         "name": {
             "type": "string",
             "description": "System name of the reporter"
         },
         "userName": {
-            "type": "string",
-            "description": "If present, set the user name of the reporter"
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "If present, set the user name of the reporter; null has no effect"
         },
         "comment": {
             "type": [
@@ -20,12 +23,37 @@
             ],
             "description": "If present, set the comment for the reporter; null clears it"
         },
+        "properties": {
+            "description": "NamedBean properties of the reporter",
+            "$ref": "../schema/namedBean-common.json#/$defs/namedBeanProperties",
+            "readOnly": true
+        },
         "report": {
             "type": [
                 "string",
                 "null"
             ],
             "description": "If present, set the current report; null clears it"
+        },
+        "state": {
+            "type": "integer",
+            "description": "The state of the reporter; what it means depends on the hardware (a LocoNet transponding reporter uses the loco address, for example). To change the report, send report",
+            "readOnly": true
+        },
+        "lastReport": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The last reported value as a string",
+            "readOnly": true
+        },
+        "value": {
+            "type": [
+                "string"
+            ],
+            "description": "The current reported value or <no report> or <blank>",
+            "readOnly": true
         },
         "forceDelete": {
             "type": "string",

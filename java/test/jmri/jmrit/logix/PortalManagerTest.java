@@ -66,6 +66,27 @@ public class PortalManagerTest {
         assertEquals( _OBlockMgr.getOBlock("South"), _portalMgr.getPortal("SouthWest").getFromBlock(), "Portal Block");
     }
 
+    /**
+     * A renamed Portal is found by its new name, and no longer by its old
+     * one, which another Portal can then take.
+     */
+    @Test
+    public void testRenamedPortalIsFoundByItsNewName() {
+        Portal first = _portalMgr.createNewPortal("First");
+        Portal second = _portalMgr.createNewPortal("Second");
+        assertNull(first.setName("Renamed"), "renamed");
+        assertSame(first, _portalMgr.getPortal("Renamed"), "found by its new name");
+        assertNull(_portalMgr.getPortal("First"), "and not by its old name");
+        assertNull(_portalMgr.createNewPortal("Renamed"), "its new name is taken");
+        assertNotNull(second.setName("Renamed"), "for another Portal's new name too");
+        assertEquals("Second", second.getName());
+        assertSame(second, _portalMgr.getPortal("Second"));
+        Portal third = _portalMgr.createNewPortal("First");
+        assertNotNull(third, "its old name is free again");
+        assertSame(third, _portalMgr.getPortal("First"));
+        assertEquals(3, _portalMgr.getPortalCount());
+    }
+
     @Test
     @jmri.util.junit.annotations.DisabledIfHeadless
     @DisabledIfSystemProperty(named ="jmri.skipTestsRequiringSeparateRunning", matches ="true")

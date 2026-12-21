@@ -300,8 +300,9 @@ public class WarrantPreferences extends AbstractPreferencesManager {
         speedMap.setRampParams(_throttleIncr, _msIncrTime);
         speedMap.setDefaultThrottleFactor(_throttleScale);
         speedMap.setLayoutScale(_scale);
-        speedMap.setAspects(new HashMap<>(this._speedNames), _interpretation);
-        speedMap.setAppearances(new HashMap<>(this._headAppearances));
+        // in the order of the tables, which is the order every list of speed names then shows them in
+        speedMap.setAspects(new LinkedHashMap<>(this._speedNames), _interpretation);
+        speedMap.setAppearances(new LinkedHashMap<>(this._headAppearances));
         return true;
     }
 
@@ -525,10 +526,15 @@ public class WarrantPreferences extends AbstractPreferencesManager {
         return _speedNames.get(key);
     }
 
+    /**
+     * Get the speed names and their values.
+     *
+     * @return a copy of the Speed Names table, in the table's order
+     */
     @Nonnull
     @CheckReturnValue
     public HashMap<String, Float> getSpeedNames() {
-        return new HashMap<>(this._speedNames);
+        return new LinkedHashMap<>(this._speedNames);
     }
 
     // Only called directly at load time
@@ -564,12 +570,13 @@ public class WarrantPreferences extends AbstractPreferencesManager {
     /**
      * Get a map of signal head appearances.
      *
-     * @return a map of appearances or an empty map if none are defined
+     * @return a map of appearances, in the order of the Appearances table,
+     *         or an empty map if none are defined
      */
     @Nonnull
     @CheckReturnValue
     public HashMap<String, String> getAppearances() {
-        return new HashMap<>(this._headAppearances);
+        return new LinkedHashMap<>(this._headAppearances);
     }
 
     // Only called directly at load time

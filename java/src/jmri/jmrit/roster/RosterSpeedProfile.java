@@ -1627,25 +1627,30 @@ public class RosterSpeedProfile {
             return;
         }
 
-        float calculatingStep = _throttle.getSpeedSetting();
+        // Plan in the speed steps the loco is sent, not the settings asked for:
+        // a setting between two steps is sent as the nearest, so a plan from it
+        // reckons each step's distance at a speed the loco doesn't run at.
+        final float targetStep = quantizeToSpeedStep(_throttle, desiredSpeedStep);
+        float calculatingStep = quantizeToSpeedStep(_throttle, _throttle.getSpeedSetting());
         if (increaseSpeed) {
-            if (calculatingStep < minReliableOperatingSpeed) {
-                calculatingStep = minReliableOperatingSpeed;
+            float minStep = quantizeToSpeedStep(_throttle, minReliableOperatingSpeed);
+            if (calculatingStep < minStep) {
+                calculatingStep = minStep;
             }
         }
 
         float endspd = 0;
-        if (calculatingStep != 0.0 && desiredSpeedStep > 0) { // current speed
+        if (calculatingStep != 0.0 && targetStep > 0) { // current speed
             if (_throttle.getIsForward()) {
-                endspd = getForwardSpeed(desiredSpeedStep);
+                endspd = getForwardSpeed(targetStep);
             } else {
-                endspd = getReverseSpeed(desiredSpeedStep);
+                endspd = getReverseSpeed(targetStep);
             }
-        } else if (desiredSpeedStep != 0.0) {
+        } else if (targetStep != 0.0) {
             if (_throttle.getIsForward()) {
-                endspd = getForwardSpeed(desiredSpeedStep);
+                endspd = getForwardSpeed(targetStep);
             } else {
-                endspd = getReverseSpeed(desiredSpeedStep);
+                endspd = getReverseSpeed(targetStep);
             }
         }
 
@@ -1666,9 +1671,9 @@ public class RosterSpeedProfile {
 
             double time = (calculatedDistance / avgSpeed); //in seconds
             time = time * 1000; //covert it to milli seconds
-            float speeddiff = calculatingStep - desiredSpeedStep;
+            float speeddiff = calculatingStep - targetStep;
             if (increaseSpeed) {
-                speeddiff =  desiredSpeedStep - calculatingStep;
+                speeddiff =  targetStep - calculatingStep;
             }
             float noSteps = speeddiff / stepIncrement;
             log.debug("Speed diff {} number of Steps {} step increment {}", speeddiff, noSteps, stepIncrement);
@@ -1692,7 +1697,7 @@ public class RosterSpeedProfile {
                     float tmp =(float) Math.floor(newTime / timePerStep);
                     // To avoid the lack of a stub ensure resultant speed is less than final speed by at least a step.
                     if (increaseSpeed) {
-                        while (desiredSpeedStep - ( calculatingStep + (stepIncrement * tmp)) <= stepIncrement) {
+                        while (targetStep - ( calculatingStep + (stepIncrement * tmp)) <= stepIncrement) {
                             tmp = tmp - 1;
                         }
 
@@ -1703,7 +1708,7 @@ public class RosterSpeedProfile {
                             timePerStep = (int)newTime;
                         }
                     } else {
-                        while (calculatingStep - (stepIncrement * tmp) - desiredSpeedStep <= stepIncrement) {
+                        while (calculatingStep - (stepIncrement * tmp) - targetStep <= stepIncrement) {
                             tmp = tmp - 1;
                         }
                         if ( tmp > 0 && (calculatedDistance
@@ -1723,9 +1728,9 @@ public class RosterSpeedProfile {
                 }
                 timePerStep = Math.round(calculatedDistance/getSpeed(calculatingStep,_throttle.getIsForward())*1000);
                 if (!increaseSpeed) {
-                    calculatedStepInc = calculatingStep - desiredSpeedStep;
+                    calculatedStepInc = calculatingStep - targetStep;
                 } else {
-                    calculatedStepInc = desiredSpeedStep - calculatingStep ;
+                    calculatedStepInc = targetStep - calculatingStep ;
                 }
                 lastStep=true;
             }
@@ -1814,12 +1819,13 @@ public class RosterSpeedProfile {
     //The bit with the distance is not used
     float calculateInitialOverRun(float distance) {
         log.debug("Stop timer not configured so will add overrun {}", distance);
+        float speedSent = quantizeToSpeedStep(_throttle, _throttle.getSpeedSetting());
         if (_throttle.getIsForward()) {
             float extraAsDouble = (getOverRunTimeForward() + extraDelay) / 1000;
             if (log.isDebugEnabled()) {
                 log.debug("Over run time to remove (Forward) {} {}", getOverRunTimeForward(), extraAsDouble);
             }
-            float olddistance = getDistanceTravelled(true, _throttle.getSpeedSetting(), extraAsDouble);
+            float olddistance = getDistanceTravelled(true, speedSent, extraAsDouble);
             distance = distance - olddistance;
             //time = time-getOverRunTimeForward();
             //time = time-(extraAsDouble*1000);
@@ -1828,7 +1834,7 @@ public class RosterSpeedProfile {
             if (log.isDebugEnabled()) {
                 log.debug("Over run time to remove (Reverse) {} {}", getOverRunTimeReverse(), extraAsDouble);
             }
-            float olddistance = getDistanceTravelled(false, _throttle.getSpeedSetting(), extraAsDouble);
+            float olddistance = getDistanceTravelled(false, speedSent, extraAsDouble);
             distance = distance - olddistance;
             //time = time-getOverRunTimeReverse();
             //time = time-(extraAsDouble*1000);

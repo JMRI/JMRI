@@ -387,6 +387,7 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
         Editor editor = new SwitchboardEditor("test");
         ObjectNode result = service.getPanel(editor, JSON.XML, 42);
         validate(result);
+        validateData(JSON.PANEL, result.path(JSON.DATA), false);
         JUnitUtil.dispose(editor.getTargetFrame());
         JUnitUtil.dispose(editor);
     }
@@ -456,6 +457,7 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
         JsonNode message = (JsonNode) assertDoesNotThrow(() ->
                 method.invoke(service, profile, manager, new JsonRequest(locale, JSON.V5, JSON.GET, 42)));
         validate(message);
+        validateData(JSON.CONFIG_PROFILE, message.path(JSON.DATA), false);
         assertEquals( profile.getId(), message.path(JSON.DATA).path(JSON.NAME).asText(), "Profile id");
         assertTrue( message.path(JSON.DATA).path(JSON.IS_ACTIVE_PROFILE).asBoolean(), "Profile is active");
     }
@@ -1064,6 +1066,28 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
         assertEquals(HttpServletResponse.SC_NOT_FOUND, ex.getCode());
     }
 
+    /**
+     * What the server sends for each of these types is a valid message from a
+     * client. The properties that only the server sets are read only.
+     *
+     * @throws JsonException if unexpected exception occurs
+     */
+    @Test
+    public void testServerDataIsValidClientMessage() throws JsonException {
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 42);
+        validateData(JSON.METADATA, service.getMetadata(locale, Metadata.JMRIVERSION, 42).path(JSON.DATA), false);
+        validateData(JSON.NODE, service.getNode(request).path(JSON.DATA), false);
+        validateData(JSON.RAILROAD, service.getRailroad(request).path(JSON.DATA), false);
+        validateData(JSON.SYSTEM_CONNECTION, service.getSystemConnection("Internal", request).path(JSON.DATA), false);
+        for (JsonNode profile : service.getConfigProfiles(request)) {
+            validateData(JSON.CONFIG_PROFILE, profile.path(JSON.DATA), false);
+        }
+        permitRemoteConfiguration();
+        ObjectNode token = mapper.createObjectNode().put(JSON.TOKEN, TOKEN);
+        validateData(JSON.CONNECTION_TYPE,
+                service.doGet(JSON.CONNECTION_TYPE, TCP, token, request).path(JSON.DATA), false);
+    }
+
     @Test
     public void testConfigurationNeedsPermission() {
         JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.PUT, 42);
@@ -1140,6 +1164,13 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
         assertEquals("Changed LocoNet", result.path(JSON.DATA).path(JSON.NAME).asText());
         assertEquals("1250", result.path(JSON.DATA).path(JSON.PARAMETERS).path(1).path(JSON.VALUE).asText());
 
+        // the data of a post, sent back with a token, is a valid post that is a get
+        ObjectNode postBack = result.path(JSON.DATA).deepCopy();
+        postBack.put(JSON.TOKEN, TOKEN);
+        validateData(JSON.SYSTEM_CONNECTION, postBack, false);
+        assertEquals(service.doGet(JSON.SYSTEM_CONNECTION, "Changed LocoNet", postBack, request),
+                service.doPost(JSON.SYSTEM_CONNECTION, "Changed LocoNet", postBack, request));
+
         // invalid requests
         change.put(JSON.MFG, "Other");
         assertBadRequest(() -> service.doPost(JSON.SYSTEM_CONNECTION, "Changed LocoNet", change, request));
@@ -1181,6 +1212,27 @@ public class JsonUtilHttpServiceTest extends JsonHttpServiceTestBase<JsonUtilHtt
         assertEquals(HttpServletResponse.SC_NOT_FOUND, ex.getCode());
         // removing a missing connection is not an error
         service.doDelete(JSON.SYSTEM_CONNECTION, "Changed LocoNet", change, request);
+    }
+
+    @Test
+    public void testPostSystemConnectionWithoutChange() throws JsonException {
+        JUnitUtil.initConfigureManager();
+        permitRemoteConfiguration();
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.POST, 42);
+        ObjectNode internal = service.getSystemConnection("Internal", request).path(JSON.DATA).deepCopy();
+        internal.put(JSON.TOKEN, TOKEN);
+        validateData(JSON.SYSTEM_CONNECTION, internal, false);
+        assertEquals(service.doGet(JSON.SYSTEM_CONNECTION, "Internal", internal, request),
+                service.doPost(JSON.SYSTEM_CONNECTION, "Internal", internal, request));
+
+        // null and the current name are not changes
+        ObjectNode nulls = mapper.createObjectNode().put(JSON.TOKEN, TOKEN).put(JSON.USERNAME, "Internal");
+        nulls.putNull(JSON.PREFIX);
+        validateData(JSON.SYSTEM_CONNECTION, nulls, false);
+        service.doPost(JSON.SYSTEM_CONNECTION, "Internal", nulls, request);
+        service.doPost(JSON.SYSTEM_CONNECTION, "Internal", mapper.createObjectNode().put(JSON.TOKEN, TOKEN)
+                .set(JSON.VALUES, mapper.createObjectNode()), request);
+        assertFalse(service.getRestart(request).path(JSON.DATA).path(JSON.RESTART_REQUIRED).asBoolean());
     }
 
     @Test

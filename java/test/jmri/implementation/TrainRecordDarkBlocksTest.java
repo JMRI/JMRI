@@ -314,6 +314,7 @@ public class TrainRecordDarkBlocksTest {
         Block c = detected("C");
         chain(a, b, c);
         TrainRecord r = placed(a, b);
+        ThreadingUtil.runOnLayout(() -> r.setDetection(TrainRecord.Detection.ENTIRE_TRAIN));
         occupy(c); // it moves: C entered beyond B
         List<Block> before = r.getBlocks();
         clear(b); // B, between A and C, drops out
