@@ -1674,6 +1674,29 @@ public class TrainRecordWatcher {
             attachSensor(null);
         }
 
+        /**
+         * Layout Editor sets a Block's sensor without the Block saying so
+         * (its Edit Block window, and the panel's own menus), so a sensor
+         * change shows only when the Block's state next changes, which the
+         * new sensor's report then causes. Follow the new sensor from here,
+         * and act on the report that was missed.
+         */
+        private void sensorSetSilently(long nowNanos, Instant now) {
+            Sensor s = detector(block);
+            if (!sensorWatched || s == sensor) {
+                return;
+            }
+            attachSensor(s);
+            if (s == null) {
+                return;
+            }
+            if (s.getKnownState() == Sensor.ACTIVE) {
+                occupied(block, nowNanos, now);
+            } else if (s.getKnownState() == Sensor.INACTIVE) {
+                unoccupied(block);
+            }
+        }
+
         private void blockChanged(PropertyChangeEvent e) {
             String name = e.getPropertyName();
             if (Block.OCC_SENSOR_CHANGE.equals(name)) {
@@ -1685,7 +1708,10 @@ public class TrainRecordWatcher {
             } else if (Block.PROPERTY_STATE.equals(name)) {
                 Object value = usable(block);
                 boolean nowOccupied = Integer.valueOf(Block.OCCUPIED).equals(e.getNewValue());
+                long nowNanos = System.nanoTime();
+                Instant now = Instant.now();
                 onLayoutThread(() -> {
+                    sensorSetSilently(nowNanos, now);
                     if (nowOccupied && value != null) {
                         placer.valueSet(block, value); // Block sets a value it takes before it goes occupied
                     }
