@@ -6,6 +6,8 @@ import jmri.Block;
 import jmri.InstanceManager;
 import jmri.Section;
 import jmri.Turnout;
+import jmri.jmrit.display.layoutEditor.LayoutBlock;
+import jmri.jmrit.display.layoutEditor.LayoutRHXOver;
 import jmri.jmrit.display.layoutEditor.LayoutSlip;
 import jmri.jmrit.display.layoutEditor.LayoutTrackExpectedState;
 import jmri.jmrit.display.layoutEditor.LayoutTurnout;
@@ -74,6 +76,59 @@ public class AutoTurnoutsTest {
         // so the route is not ready, even though it is already thrown
         prepare(Turnout.THROWN, false);
         assertFalse(checkOrSet(false, true), "turnout that can't be set");
+        verify(turnout, never()).setCommandedState(anyInt());
+    }
+
+    // a crossover from the Block of one Section into the Block of another
+    private LayoutRHXOver crossover(Block here, Block other) {
+        LayoutRHXOver xover = mock(LayoutRHXOver.class);
+        LayoutBlock lbHere = mock(LayoutBlock.class);
+        when(lbHere.getBlock()).thenReturn(here);
+        LayoutBlock lbOther = mock(LayoutBlock.class);
+        when(lbOther.getBlock()).thenReturn(other);
+        when(xover.getLayoutBlock()).thenReturn(lbHere);
+        when(xover.getLayoutBlockC()).thenReturn(lbOther);
+        when(xover.getTurnout()).thenReturn(turnout);
+        return xover;
+    }
+
+    // a Dispatcher with one Section, holding the Block, allocated to a train
+    private DispatcherFrame dispatcherWith(Block held, ActiveTrain holder) throws ReflectiveOperationException {
+        Section other = mock(Section.class);
+        when(other.getBlockList()).thenReturn(java.util.List.of(held));
+        AllocatedSection as = mock(AllocatedSection.class);
+        when(as.getSection()).thenReturn(other);
+        when(as.getActiveTrain()).thenReturn(holder);
+        DispatcherFrame df = mock(DispatcherFrame.class);
+        java.lang.reflect.Field f = DispatcherFrame.class.getDeclaredField("allocatedSections");
+        f.setAccessible(true);
+        f.set(df, new java.util.ArrayList<>(java.util.List.of(as)));
+        when(df.blockAllocatedToAnotherTrain(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenCallRealMethod();
+        when(df.checkForBlockInAllocatedSection(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenCallRealMethod();
+        return df;
+    }
+
+    @Test
+    public void testCrossoverIntoTheTrainsOwnSectionIsSet() throws ReflectiveOperationException {
+        // the crossover's other Block is in a Section already allocated to this train, as when it
+        // lies between two Sections of the train's route
+        prepare(Turnout.CLOSED, true);
+        Block otherBlock = new Block("IB2");
+        at = new AutoTurnouts(dispatcherWith(otherBlock, train));
+        assertTrue(at.checkOrSetTurnout(crossover(block, otherBlock), turnout, Turnout.THROWN, false, true,
+                section, block, train, false), "crossover set");
+        verify(turnout).setCommandedState(Turnout.THROWN);
+    }
+
+    @Test
+    public void testCrossoverIntoAnotherTrainsSectionIsNotSet() throws ReflectiveOperationException {
+        prepare(Turnout.CLOSED, true);
+        Block otherBlock = new Block("IB2");
+        at = new AutoTurnouts(dispatcherWith(otherBlock, mock(ActiveTrain.class)));
+        assertFalse(at.checkOrSetTurnout(crossover(block, otherBlock), turnout, Turnout.THROWN, false, true,
+                section, block, train, false), "crossover not set");
         verify(turnout, never()).setCommandedState(anyInt());
     }
 
