@@ -481,6 +481,34 @@
           </li>
         </ul>
 
+        <h3><a href="../hardware/openlcb/index.shtml#tools">LCC Tools</a>
+        </h3>
+
+        <p>When JMRI is connected to a layout via this system, an <strong>LCC</strong> menu is
+        shown:</p>
+
+        <ul>
+          <li>Traffic Monitor</li>
+
+          <li>
+            <a href="../../package/jmri/jmrix/openlcb/swing/send/OpenLcbCanSendFrame.shtml">Send
+            Frame</a>
+          </li>
+
+          <li>
+            <a href=
+            "../../package/jmri/jmrix/openlcb/swing/networktree/NetworkTreePane.shtml">Configure
+            Nodes</a>
+          </li>
+
+          <li>Start Hub</li>
+
+          <li>
+            <a href="../../package/jmri/jmrix/openlcb/swing/downloader/LoaderFrame.shtml">Firmware
+            Update</a>
+          </li>
+        </ul>
+
         <h3><a href="../hardware/loconet/Digitrax.shtml#tools">LocoNet (Digitrax) Tools</a>
         </h3>
 
