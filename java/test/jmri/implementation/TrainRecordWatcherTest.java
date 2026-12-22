@@ -182,6 +182,62 @@ public class TrainRecordWatcherTest {
     }
 
     @Test
+    public void testFrontKeptByATrainInOneBlockThatReverses() {
+        Block[] b = line("A", "B", "C", "D");
+        TrainRecord r = manager.newRecord("T1");
+        place(r, true, b[0]);
+        occupy(b[1]);
+        clear(b[0]);
+        occupy(b[2]);
+        clear(b[1]);
+        assertEquals(List.of(b[2]), r.getBlocks(), "in C, having come from B");
+        occupy(b[1]);
+        assertEquals(List.of(b[2], b[1]), r.getBlocks(), "backed into B: the front is still in C");
+        assertEquals(End.REAR, r.getLeadingEnd());
+        assertEquals(End.REAR, last(r).getEnd());
+        clear(b[2]);
+        occupy(b[0]);
+        assertEquals(List.of(b[1], b[0]), r.getBlocks(), "still backing, from one Block to the next");
+        assertEquals(End.REAR, r.getLeadingEnd());
+        clear(b[1]);
+        occupy(b[1]);
+        assertEquals(List.of(b[1], b[0]), r.getBlocks(), "going forward again: the front leads into B");
+        assertEquals(End.FRONT, r.getLeadingEnd());
+    }
+
+    @Test
+    public void testFrontKeptByATrainInOneBlockBackingThroughADarkBlock() {
+        Block[] b = line("A", "B", "C", "D", "E");
+        b[1].setSensor(null);
+        TrainRecord r = manager.newRecord("T1");
+        place(r, true, b[4], b[3]);
+        occupy(b[2]);
+        clear(b[4]);
+        clear(b[3]);
+        assertEquals(List.of(b[2]), r.getBlocks(), "backed into C");
+        occupy(b[0]);
+        assertEquals(List.of(b[2], b[1], b[0]), r.getBlocks(), "on through B into A: the front is still in C");
+        assertEquals(End.REAR, r.getLeadingEnd());
+    }
+
+    @Test
+    public void testFrontKeptByATrainBackingIntoABlockShownOccupiedBefore() {
+        Block[] b = line("A", "B", "C");
+        TrainRecord r = train("T1", 3, 0.4f, nanos);
+        place(r, true, b[1]);
+        occupy(b[2]);
+        clear(b[1]);
+        occupy(b[0]); // a fault: no train next to it
+        occupy(b[1]);
+        assertEquals(List.of(b[2], b[1]), r.getBlocks());
+        clear(b[2]);
+        assertEquals(List.of(b[1]), r.getBlocks(), "backed into B");
+        clear(b[1]);
+        assertEquals(List.of(b[0]), r.getBlocks(), "then into A, already shown occupied");
+        assertEquals(End.REAR, r.getLeadingEnd(), "still backing");
+    }
+
+    @Test
     public void testFlickerForgotten() {
         Block[] b = line("A", "B");
         Sensor sb = sensor(b[1]);
@@ -1224,7 +1280,7 @@ public class TrainRecordWatcherTest {
         assertEquals(Confidence.CONFIRMED, right.getConfidence(), "and no longer in doubt");
 
         occupy(b[0]);
-        assertEquals(List.of(b[0], b[1]), left.getBlocks(), "Left is followed on from B, back into A");
+        assertEquals(List.of(b[1], b[0]), left.getBlocks(), "Left is followed on from B, backing into A");
     }
 
     @Test
