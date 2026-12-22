@@ -454,6 +454,16 @@
           <p><strong>Adjust</strong> Set the percentage of the final Block length to be used for
           stopping when stopping By Speed Profiles is set. Small values in small Blocks tend to
           cause the loco to just stop.</p>
+          <p><span class="since">since 5.19.3</span>With <a href="#reckoninblock"><strong>Reckon
+          Position in Block</strong></a> checked, and no stopping sensor in use, a stop by speed
+          profile is planned as a stop by distance to the same place: the far end of the Section,
+          or this percentage of the length left from the start of the Block the train's front is
+          in, less the distance the train runs in Dispatcher's
+          <a href="Options.shtml#StopResponseTime">Stop by Speed Profile: Response Time</a> at
+          the speed it has when the stop is planned, as before. Each Block the front enters, and
+          each Block the tail leaves where the tail is detected, then plans the rest of the stop
+          again from where the train is, so a loco that runs faster or slower than its profile, or
+          a sensor that reports late, doesn't move the stop as far.</p>
         </li>
 
         <li>

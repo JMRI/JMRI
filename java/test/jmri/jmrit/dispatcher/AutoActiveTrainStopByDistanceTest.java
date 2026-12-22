@@ -451,6 +451,62 @@ public class AutoActiveTrainStopByDistanceTest {
     }
 
     /**
+     * Use the train's speed profile, and stop by speed profile with the given
+     * percentage of the Section.
+     */
+    private void stopBySpeedProfile(float adjust) throws IOException {
+        String x = new String(Files.readAllBytes(outPathTrainInfo), java.nio.charset.StandardCharsets.UTF_8);
+        String y = x.replace("usespeedprofile=\"no\"", "usespeedprofile=\"yes\"")
+                .replace("stopbyspeedprofile=\"no\"", "stopbyspeedprofile=\"yes\"")
+                .replace("stopbyspeedprofileadjust=\"1.0\"", "stopbyspeedprofileadjust=\"" + adjust + "\"");
+        Assertions.assertNotEquals(x, y, "train info changed");
+        Files.write(outPathTrainInfo, y.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /**
+     * With Reckon Position in Block, a stop by speed profile to the end of the
+     * Section is planned as a stop by distance to the same place, so each
+     * Block the head enters is a fix. Half the Section, 419 mm, is in Block 6
+     * (with a Response Time of 0), so the head entering Block 7 is past it and
+     * the train stops at once.
+     */
+    @Test
+    public void testReckoningStopBySpeedProfileHeadEnteringABlockIsAFix() throws IOException {
+        stopBySpeedProfile(0.5f);
+        startTrain(0.0f, "", 0.0f);
+        Assertions.assertTrue(aat.getStopBySpeedProfile(), "stops by speed profile");
+        dispatcher.setStopResponseTime(0); // so the place is half the Section, not 1.5 s of running short of it
+        aat.setReckonInBlock(true);
+        runToFinalSection();
+        Assertions.assertTrue(speed() > TOLERANCE, "slowing, not stopped");
+        headInto(6);
+        Assertions.assertTrue(speed() > TOLERANCE, "still slowing in Block 6");
+        headInto(7);
+        JUnitUtil.waitFor(200);
+        assertEquals(0.0f, speed(), TOLERANCE, "stops at once on passing where it was to stop");
+        finish();
+    }
+
+    /**
+     * Without Reckon Position in Block, a stop by speed profile is planned once,
+     * as the head enters the Section, as in earlier versions: the head entering
+     * Block 7 doesn't change it.
+     */
+    @Test
+    public void testStopBySpeedProfileWithoutReckoningIsPlannedOnce() throws IOException {
+        stopBySpeedProfile(0.5f);
+        startTrain(0.0f, "", 0.0f);
+        dispatcher.setStopResponseTime(0);
+        runToFinalSection();
+        Assertions.assertTrue(speed() > TOLERANCE, "slowing, not stopped");
+        headInto(6);
+        headInto(7);
+        JUnitUtil.waitFor(200);
+        Assertions.assertTrue(speed() > TOLERANCE, "still slowing as planned, speed " + speed());
+        finish();
+    }
+
+    /**
      * Where the tail is detected, the tail leaving a Block is a fix: the head is
      * then the train's length beyond the end of that Block. With the stop
      * point just beyond where that puts the head, the train stops when the

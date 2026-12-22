@@ -2448,7 +2448,10 @@ public class AutoActiveTrain implements ThrottleListener {
                 distanceMm = shortOfMastMm;
                 stopSensor = null;
             } else if (distanceMm <= 0.0f) {
-                return false;
+                distanceMm = stopBySpeedProfileAsDistanceMm(stopSensor);
+                if (distanceMm <= 0.0f) {
+                    return false;
+                }
             }
         }
         float sectionLength = _currentAllocatedSection.getActualLength();
@@ -2482,6 +2485,47 @@ public class AutoActiveTrain implements ThrottleListener {
         }
         startWaitForTrainToStop(task);
         return true;
+    }
+
+    /**
+     * Where a stop by speed profile to the end of the Section would stop the
+     * train, as a distance from the start of the Section, so that with
+     * Reckon Position in Block it is planned as a stop by distance: each fix
+     * (the head entering a Block, the tail leaving one) then plans the rest of
+     * the stop again from where the train is, as for a Section's stop point.
+     * The place is the one the stop by speed profile slows to: the length
+     * left from the start of the Block the head is in, times the Stop by
+     * Speed Profile percentage, less the distance the train runs at its speed
+     * in the Stop by Speed Profile Response Time and the speed profile's
+     * overrun time, as a stop by speed profile allows for them.
+     *
+     * @param stopSensor the Section's stopping sensor the train uses, or null
+     * @return the distance, mm; 0 or less where the train stops by speed
+     *         profile as before: Reckon Position in Block off, not stopping by
+     *         speed profile, a stopping sensor in use, or no lengths
+     */
+    private float stopBySpeedProfileAsDistanceMm(@CheckForNull Sensor stopSensor) {
+        if (!_reckonInBlock || !useSpeedProfile || !_stopBySpeedProfile || stopSensor != null
+                || _currentBlock == null) {
+            return -1.0f;
+        }
+        float sectionLength = _currentAllocatedSection.getActualLength();
+        float remaining = _currentAllocatedSection.getLengthRemaining(_currentBlock);
+        if (sectionLength <= 0.0f || remaining <= 0.0f) {
+            return -1.0f;
+        }
+        float distanceMm = sectionLength - remaining + remaining * _stopBySpeedProfileAdjust;
+        DccThrottle throttle = _throttle;
+        if (throttle != null && re != null && re.getSpeedProfile() != null) {
+            RosterSpeedProfile profile = re.getSpeedProfile();
+            boolean forward = throttle.getIsForward();
+            float responseMs = _dispatcher.getStopResponseTime()
+                    + (forward ? profile.getOverRunTimeForward() : profile.getOverRunTimeReverse());
+            distanceMm -= profile.getSpeed(throttle.getSpeedSetting(), forward) * responseMs / 1000.0f;
+        }
+        log.debug("{}: stop by speed profile {}mm into Section {}, planned as a stop by distance",
+                _activeTrain.getTrainName(), distanceMm, _currentAllocatedSection.getSection().getDisplayName(USERSYS));
+        return distanceMm;
     }
 
     /**
