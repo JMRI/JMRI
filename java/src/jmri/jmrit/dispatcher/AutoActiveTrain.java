@@ -3450,8 +3450,13 @@ public class AutoActiveTrain implements ThrottleListener {
 
     public void terminate() {
         // stop the train and release its throttle. Interrupting the actions
-        // ends any horn being sounded, which turns the horn off first.
-        _autoTrainAction.clearRemainingActions();
+        // ends any horn being sounded, which turns the horn off first. A train
+        // that has ended its trip first runs its actions for when it stops.
+        boolean tripEnded = _activeTrain.hasEndedTrip();
+        if (tripEnded) {
+            _autoTrainAction.runStopActionsAtTripEnd();
+        }
+        _autoTrainAction.clearRemainingActions(tripEnded);
         waitForHornsOff();
         // a terminated train has no stop tasks left to run, nor a stop to wait for
         _waitForTrainToStop = null;

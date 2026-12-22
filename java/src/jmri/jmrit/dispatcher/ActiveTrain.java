@@ -397,6 +397,9 @@ public class ActiveTrain implements PropertyChangeProvider {
                 reserveInTrainRecord();
                 firePropertyChange(PROPERTY_STATUS, old, mStatus);
                 if (mStatus == DONE) {
+                    if (terminateWhenFinished) {
+                        endTrip();
+                    }
                     mDispatcher.terminateActiveTrain(this,terminateWhenFinished,true);
                 }
             }
@@ -1848,6 +1851,29 @@ public class ActiveTrain implements PropertyChangeProvider {
      */
     protected boolean isTerminating() {
         return mTerminating || getMode() == TERMINATED;
+    }
+
+    private volatile boolean tripEnded = false;
+
+    /**
+     * The train has ended its trip by itself: it has reached the end of its
+     * Transit (DONE) with Terminate when Done, or a Transit action has
+     * terminated it. Terminating it
+     * then first runs its actions for when the train stops that were waiting
+     * for it to stop, and keeps any Load Train Info action counting down its
+     * delay, which still loads its train when the delay is up.
+     */
+    protected void endTrip() {
+        tripEnded = true;
+    }
+
+    /**
+     * @return true if the train has ended its trip by itself; false if it is
+     *         still on it, or was terminated from outside, as from the Active
+     *         Trains table
+     */
+    public boolean hasEndedTrip() {
+        return tripEnded;
     }
 
     public void terminate() {

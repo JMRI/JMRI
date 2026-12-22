@@ -80,7 +80,10 @@
         example, for stopping the bell in a sound decoder or initiating other actions when the
         train stops at a station. With occupancy detection, the action waits until the train is
         seen in the Section: a train stopped while its detection has dropped out runs it when it is
-        seen there again.<br>
+        seen there again. <span class="since">since 5.19.3</span>A train that ends its trip, by
+        <strong>Terminate when Done</strong> or a <strong>Terminate Train</strong> action, first runs
+        those of these actions still waiting for it to stop, if it has stopped and is seen in their
+        Section.<br>
         <img src="images/AddEditWhenStop.png" height="116" width="460" alt=
         "add transit action"></li>
 
@@ -152,6 +155,17 @@
 
         <li><strong>Release Signal</strong>
         </li>
+
+        <li><strong>Terminate Train</strong> - Terminate the train, releasing its Sections. Its
+        actions not yet run are cancelled, except as for <strong>Load TrainInfo</strong>
+        below.</li>
+
+        <li><strong>Load TrainInfo</strong> - Load a train info file and start that train, 2 seconds
+        after the action runs. <span class="since">since 5.19.3</span>When the train ends its trip
+        (<strong>Terminate when Done</strong>, or a <strong>Terminate Train</strong> action) while
+        this action is counting down its Delay, the action still loads its train when the Delay is
+        up, so a return trip can follow a train terminated by its own Transit. A train terminated
+        from the Active Trains table has every action not yet run cancelled.</li>
       </ul>
 
       <p>When the Action is completely defined, click the <strong>Create New Action</strong> button
