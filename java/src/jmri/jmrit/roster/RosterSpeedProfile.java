@@ -1788,6 +1788,34 @@ public class RosterSpeedProfile {
             return;
         }
 
+        if (!increaseSpeed) {
+            calculatedDistance = allowForDecoderMomentum(speedStep, calculatedDistance, andStop);
+            if (calculatedDistance <= 0.0f) {
+                // told at once: the least it can run
+                queueStep(null, true, new SpeedSetting(andStop ? 0.0f : quantizeToSpeedStep(_throttle, speedStep),
+                        10, andStop));
+                startSteps(null);
+                return;
+            }
+        }
+        stepsOver(calculatedDistance, andStop, increaseSpeed, null);
+    }
+
+    /**
+     * The steps that change a loco's speed over a distance, each held for
+     * the time it takes to run its share of the distance, if the loco
+     * followed each at once.
+     *
+     * @param calculatedDistance the distance, mm
+     * @param andStop            true to end at a stand
+     * @param increaseSpeed      true if the change is a rise in speed
+     * @param into               null to queue the steps and start them;
+     *                           otherwise the list the steps are put in,
+     *                           with nothing sent to the throttle
+     */
+    private void stepsOver(float calculatedDistance, boolean andStop, boolean increaseSpeed,
+            java.util.List<SpeedSetting> into) {
+        float stepIncrement = _throttle.getSpeedIncrement();
         // Plan in the speed steps the loco is sent, not the settings asked for:
         // a setting between two steps is sent as the nearest, so a plan from it
         // reckons each step's distance at a speed the loco doesn't run at.
@@ -1841,10 +1869,12 @@ public class RosterSpeedProfile {
 
             int timePerStep = (int) (time / noSteps);
             if (timePerStep < 0) {
-                log.error("Time per speed went to zero or below, setting finale speed immediatly.");
+                if (into == null) {
+                    log.error("Time per speed went to zero or below, setting finale speed immediatly.");
+                }
                 if (_throttle != null) {
-                    addSpeedStepItem(calculated,new SpeedSetting(desiredSpeedStep, 10, andStop));
-                    setNextStep();
+                    queueStep(into, calculated, new SpeedSetting(desiredSpeedStep, 10, andStop));
+                    startSteps(into);
                 }
                 break;
             }
@@ -1902,16 +1932,16 @@ public class RosterSpeedProfile {
                 //if (calculatingStep + calculatedStepInc == desiredSpeedStep) {
                 if (lastStep) {
                     SpeedSetting ss = new SpeedSetting(calculatingStep, timePerStep, andStop);
-                    addSpeedStepItem(calculated,ss);
+                    queueStep(into, calculated, ss);
                     calculated = true;
                     if (!andStop) { calculatingStep = desiredSpeedStep;timePerStep=2;}
                     else {
                         calculatingStep = 0.0f;timePerStep=2;
                     }
                     ss = new SpeedSetting(calculatingStep, timePerStep, andStop);
-                    addSpeedStepItem(calculated,ss);
+                    queueStep(into, calculated, ss);
                     if (stopTimer == null) {
-                        setNextStep();
+                        startSteps(into);
                     }
                     break;
                 }
@@ -1919,25 +1949,25 @@ public class RosterSpeedProfile {
             } else {
                 if (lastStep) {
                     SpeedSetting ss = new SpeedSetting(calculatingStep, timePerStep, andStop);
-                    addSpeedStepItem(calculated,ss);
+                    queueStep(into, calculated, ss);
                     calculated = true;
                     if (!andStop) { calculatingStep = desiredSpeedStep;timePerStep=2;}
                     else {
                         calculatingStep = 0.0f;timePerStep=2;
                     }
                     ss = new SpeedSetting(calculatingStep, timePerStep, andStop);
-                    addSpeedStepItem(calculated,ss);
+                    queueStep(into, calculated, ss);
                     if (stopTimer == null) { //If this is the first time round then kick off the speed change
-                        setNextStep();
+                        startSteps(into);
                     }
                     break;
                 }
                 calculatingStep = calculatingStep - calculatedStepInc;
             }
             SpeedSetting ss = new SpeedSetting(calculatingStep, timePerStep, andStop);
-            addSpeedStepItem(calculated,ss);
+            queueStep(into, calculated, ss);
             if (stopTimer == null) { //If this is the first time round then kick off the speed change
-                setNextStep();
+                startSteps(into);
             }
             if (calculated) {
                if (andStop) {
@@ -1945,7 +1975,7 @@ public class RosterSpeedProfile {
                } else {
                    ss = new SpeedSetting(desiredSpeedStep, 10, andStop);
                }
-               addSpeedStepItem(calculated,ss);            }
+               queueStep(into, calculated, ss);            }
             // The throttle can disappear during a stop situation
             if (_throttle != null) {
                 calculatedDistance = calculatedDistance - getDistanceTravelled(_throttle.getIsForward(), calculatingStep, ((float) (timePerStep / 1000.0)));
@@ -1955,10 +1985,94 @@ public class RosterSpeedProfile {
             }
 
             if (calculatedDistance <= 0 && !calculated) {
-                log.warn("distance remaining is now 0, but we have not reached desired speed setting {} v {}", desiredSpeedStep, calculatingStep);
+                if (into == null) {
+                    log.warn("distance remaining is now 0, but we have not reached desired speed setting {} v {}", desiredSpeedStep, calculatingStep);
+                }
                 calculated = true;
             }
         }
+    }
+
+    /**
+     * Queue a step, or put it in a list.
+     */
+    private void queueStep(java.util.List<SpeedSetting> into, boolean calculated, SpeedSetting ss) {
+        if (into == null) {
+            addSpeedStepItem(calculated, ss);
+            return;
+        }
+        into.add(ss);
+        if (ss.andStop && calculated) {
+            into.add(new SpeedSetting(0.0f, 0, ss.andStop));
+        }
+    }
+
+    /**
+     * Send the first queued step, unless the steps are only being put in a list.
+     */
+    private void startSteps(java.util.List<SpeedSetting> into) {
+        if (into == null) {
+            setNextStep();
+        }
+    }
+
+    /**
+     * Allow for the decoder's momentum when slowing a loco by steps over a
+     * distance, as {@link #planDistanceSchedule} does when it slows a loco
+     * over a distance: the steps are followed through as the decoder would
+     * follow them, and if the loco would run on past the distance, the
+     * distance planned over is the longest for which it reaches its end speed
+     * within the distance.
+     *
+     * @param speedStep the setting to end at
+     * @param distance  the distance, mm
+     * @param andStop   true to end at a stand
+     * @return the distance to plan the steps over, mm; 0 or less to send the
+     *         end setting at once
+     */
+    private float allowForDecoderMomentum(float speedStep, float distance, boolean andStop) {
+        if (_throttle == null || momentumTurnedOff()) {
+            return distance;
+        }
+        boolean forward = _throttle.getIsForward();
+        float startSetting = quantizeToSpeedStep(_throttle, _throttle.getSpeedSetting());
+        float v0 = startSetting > 0.0f ? getSpeed(startSetting, forward) : 0.0f;
+        if (v0 <= 0.0f) {
+            return distance;
+        }
+        boolean measured = getBrakingDeceleration(forward, v0) > 0.0f;
+        float momentumSeconds = measured ? 0.0f : DecoderMomentumUnits.decelerationSeconds(_re);
+        if (!measured && momentumSeconds <= 0.0f) {
+            return distance;
+        }
+        java.util.List<SpeedSetting> steps = new java.util.ArrayList<>();
+        stepsOver(distance, andStop, false, steps);
+        if (runWithDecoder(steps, startSetting, v0, forward, momentumSeconds) <= distance + MOMENTUM_TOLERANCE_MM) {
+            return distance;
+        }
+        java.util.List<SpeedSetting> atOnce = java.util.Collections.singletonList(
+                new SpeedSetting(andStop ? 0.0f : quantizeToSpeedStep(_throttle, speedStep), 10, andStop));
+        float least = runWithDecoder(atOnce, startSetting, v0, forward, momentumSeconds);
+        if (least > distance) {
+            log.warn("{} can't slow from {} mm/s within {} mm: its decoder's momentum takes it {} mm. "
+                    + "Told to slow at once.", _re == null ? "The loco" : _re.getId(), Math.round(v0),
+                    Math.round(distance), Math.round(least));
+            return 0.0f;
+        }
+        float lo = 0.0f;
+        float hi = distance;
+        for (int i = 0; i < 12; i++) {
+            float mid = 0.5f * (lo + hi);
+            steps = new java.util.ArrayList<>();
+            stepsOver(mid, andStop, false, steps);
+            if (runWithDecoder(steps, startSetting, v0, forward, momentumSeconds) <= distance) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        log.debug("planned the steps over {} mm in place of {} mm, for the decoder's momentum", lo, distance);
+        return lo;
     }
 
     private void addSpeedStepItem(Boolean calculated, SpeedSetting ss) {

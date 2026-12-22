@@ -90,6 +90,22 @@ public class RosterSpeedProfileMomentumTest {
     }
 
     /**
+     * Stop over a distance from half speed by speed steps, as Dispatcher's
+     * Stop by Speed Profile does where the Section has no stop distance.
+     *
+     * @return the commands planned
+     */
+    private static List<SpeedSetting> stopBySteps(RosterEntry re, DccThrottle t, float mm) {
+        RosterSpeedProfile sp = re.getSpeedProfile();
+        sp.setTestMode(true);
+        sp.setMinMaxLimits(0.0f, 1.0f);
+        sp.changeLocoSpeed(t, mm, 0.0f);
+        List<SpeedSetting> plan = new ArrayList<>(sp.getSpeedStepTrace());
+        sp.cancelSpeedChange();
+        return plan;
+    }
+
+    /**
      * How far a loco runs before it is at the speed of a plan's last command,
      * sent the plan's commands from half setting, its decoder taking a time to bring its setting down from
      * full to nothing.
@@ -193,6 +209,56 @@ public class RosterSpeedProfileMomentumTest {
         assertEquals(0.1f, plan.get(plan.size() - 1).getSpeedStep(), 0.01f, "ends at its minimum speed");
         double reached = runs(plan, 10 * 0.896);
         assertTrue(reached <= 601 && reached > 560, "and is at it by the distance, not after: " + reached);
+    }
+
+    @Test
+    public void testAStopBySpeedStepsAllowsForTheDecodersMomentum() throws IOException {
+        DccThrottle t = throttleAtHalf();
+        List<SpeedSetting> none = stopBySteps(loco("none", -1), t, 600.0f);
+        assertEquals(600, runs(none, 0), 8, "with no momentum, the loco stops at the distance: " + describe(none));
+        double late = runs(none, 10 * 0.896);
+        assertTrue(late > 615, "a decoder with CV4 10 sent the same steps runs on past it: " + late);
+
+        t.setSpeedSetting(0.5f);
+        List<SpeedSetting> allowed = stopBySteps(loco("ten", 10), t, 600.0f);
+        double stops = runs(allowed, 10 * 0.896);
+        assertTrue(stops <= 601 && stops > 570, "planned for its CV4 10, it stops by the distance: " + stops
+                + " with " + describe(allowed));
+    }
+
+    @Test
+    public void testAStopBySpeedStepsWithMomentumTurnedOff() throws IOException {
+        DccThrottle t = throttleAtHalf();
+        List<SpeedSetting> none = stopBySteps(loco("none", -1), t, 600.0f);
+        RosterEntry re = loco("ten", 10);
+        re.setFunctionRoles(5, EnumSet.of(FunctionRole.MOMENTUM_OFF));
+        t.setSpeedSetting(0.5f);
+        t.setFunction(5, true);
+        assertEquals(describe(none), describe(stopBySteps(re, t, 600.0f)),
+                "F5, which turns the decoder's momentum off, is on: the same steps");
+    }
+
+    @Test
+    public void testAStopBySpeedStepsTheDecoderCantMakeIsSentAtOnce() throws IOException {
+        DccThrottle t = throttleAtHalf();
+        List<SpeedSetting> plan = stopBySteps(loco("forty", 40), t, 600.0f);
+        assertEquals(0.0f, plan.get(0).getSpeedStep(), "to stop, first: " + describe(plan));
+        JUnitAppender.assertWarnMessageStartsWith("forty can't slow from 150 mm/s within 600 mm: "
+                + "its decoder's momentum takes it 13");
+    }
+
+    @Test
+    public void testSlowingBySpeedStepsToALowerSpeedAllowsForMomentum() throws IOException {
+        DccThrottle t = throttleAtHalf();
+        RosterSpeedProfile sp = loco("ten", 10).getSpeedProfile();
+        sp.setTestMode(true);
+        sp.setMinMaxLimits(0.0f, 1.0f);
+        sp.changeLocoSpeed(t, 600.0f, 0.2f);
+        List<SpeedSetting> plan = new ArrayList<>(sp.getSpeedStepTrace());
+        sp.cancelSpeedChange();
+        assertEquals(0.2f, plan.get(plan.size() - 1).getSpeedStep(), 0.01f, "ends at 20%: " + describe(plan));
+        double reached = runs(plan, 10 * 0.896);
+        assertTrue(reached <= 601 && reached > 540, "and is at it by the distance, not after: " + reached);
     }
 
     @Test

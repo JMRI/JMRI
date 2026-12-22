@@ -503,7 +503,10 @@
           for the decoder lagging them: the steps start sooner, by the braking the Braking Test
           measured or else by the CV4 in the roster entry, so the train stops where it should and
           doesn't run on (see <a href="Options.shtml#StopByDistanceAsBefore">Stop by Distance as
-          in Earlier Versions</a>).</p>
+          in Earlier Versions</a>). The same allowance is made by
+          <strong>Stop By Speed Profile</strong> where the Section has no stop distance, and when a
+          train slows for a signal by its speed profile: its speed steps start sooner, so a loco with
+          momentum doesn't run on into the next Block.</p>
 
           <p>For a loco whose decoder stops in a set distance whatever its speed (ESU's constant
           brake distance, CV27 bit 7; Zimo's distance controlled stopping, CV140 2 or 3), enter that
