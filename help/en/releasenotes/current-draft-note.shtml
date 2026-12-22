@@ -486,6 +486,34 @@
                  loco's roster entry as its Functions Off at Start, and Check Starting and Stopping
                  Settings lists the roles and warns when a Zimo decoder's brake key has no Brake
                  role.</li>
+             <li>The Dispatcher window no longer shows an error now and then while the auto
+                 allocator works through its requests.</li>
+             <li>A turnout held for a train in an allocated Section that is changed from outside
+                 JMRI, by a cab, a push button, another node, or by hand where its feedback shows
+                 it, is now set back at once, and the log says which turnout, the position and the
+                 train.</li>
+             <li>A train whose route crosses from one of its Sections to the next over a crossover
+                 is allocated past it again (5.19.2 stopped allocating there).</li>
+             <li>A train that runs on past the end of its Section, its front into the next one, no
+                 longer waits there for ever. Where train tracking is sure the train alone is in
+                 that Section, it is allocated to the train, which goes on.</li>
+             <li>Dispatcher Options has Stop by Speed Profile: Response Time, how long a stop by
+                 speed profile assumes a train runs on after the stop is ordered. The default, 1,500
+                 ms, is what earlier versions always used; set it lower for locos that respond
+                 sooner, such as simulated locos with no momentum.</li>
+             <li>An automatic train that reverses at the end of its Transit, or goes back to its
+                 start, no longer waits for ever when its tail is still in the Section it came
+                 through: it goes back through that Section, which it still holds, and on.
+                 Allocating by safe Sections, a train whose route goes round a loop to its own tail
+                 is no longer stopped by its own Sections. A train that reverses back through a
+                 ghost Block it went out through, as to and from a turntable road, is no longer
+                 stopped as having disappeared.</li>
+             <li>With Prevent Deadlock on, a train whose Train Info names a next train is taken to
+                 run on into that train's Transit, rather than to stand at its end for good, when
+                 the next train starts by itself.</li>
+             <li>With Prevent Deadlock on, the warning when a train is started no longer says the
+                 trains can't all run their Transits when the check couldn't tell; it says the check
+                 couldn't tell, and that trains may wait.</li>
              <li></li>
         </ul>
 
@@ -592,6 +620,9 @@
                 in the same direction is listed, to be checked.</li>
             <li>The Function Labels can now say what a function does for running the loco
                 automatically: Momentum off, Brake, Drive hold, Load or Sound on.</li>
+            <li>A speed profile's change of speed over a distance, including Dispatcher's stop by
+                speed profile, is now planned in the speed steps the loco is sent, so it ends where
+                it was planned to. The difference is largest in 28 step mode.</li>
             <li></li>
         </ul>
 
@@ -697,6 +728,12 @@
                 can follow, each with the turnouts it needs. Track drawn in Layout Editor can be
                 used by Warrants without entering it again. With the tabbed tables, the Tables
                 window now shows the Options menu while Occupancy Blocks is selected.</li>
+            <li>An Occupancy Block now changes its occupancy sensor and length when the Block of the
+                same name, which Import Blocks as Occupancy Blocks made it from, has them changed.</li>
+            <li>Import Blocks as Occupancy Blocks now offers to put Layout Editor's signals on the
+                Portals, so they don't have to be entered again. A Portal that has been renamed is
+                found by its new name: editing a signal on it in the tabbed Occupancy Block tables
+                no longer fails.</li>
             <li></li>
         </ul>
 
@@ -874,5 +911,18 @@
                 each set a speed limit on a locomotive, the lowest applying at once to running
                 locos.</li>
             <li>API: new <code>jmri.jmrit.roster.FunctionRole</code>.</li>
+            <li>Installers: a PR's /build-installers build is also put on jmri.org, for testers
+                without a GitHub account, and removed 14 days after the PR's last build.</li>
+            <li>Speedometer: After speed matching, a loco's momentum (CV 3 and CV 4) is put back to
+                the values it had. It was left at 0.</li>
+            <li>Train tracking: JMRI no longer reads each tracked loco's roster file every second.
+                Dispatcher users had this in 5.19.2, as Dispatcher's trains are tracked.</li>
+            <li>Train tracking: Tools &gt; Train Tracking &gt; Advice now lists a train that runs
+                more than 10% faster, or slower, than its lead loco's speed profile gives, wherever
+                it has been compared. Profile the loco again.</li>
+            <li>Simulated Trains: A simulated loco put in a consist on a LocoNet Simulator no longer
+                sometimes ignores the consist's speed.</li>
+            <li>API: <code>TrainTrackingAdvice.getProfileDrift</code>, <code>setProfileDrift</code>
+                (a script can change the 10%).</li>
         </ul>
 
