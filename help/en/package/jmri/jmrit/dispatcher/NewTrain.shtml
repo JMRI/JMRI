@@ -481,6 +481,17 @@
           when, by reckoning from its speed profile, it reaches the end of the section, or as soon as
           it enters a free block beyond it. See
           <a href="Dispatcher.shtml#automatic">Running trains automatically</a>.</p>
+          <p>A train whose tail is detected (<strong>Entire Train</strong> or <strong>Head and
+          Tail</strong>) also places its front when its tail leaves a Block: the front is then the
+          train's <strong>Max Train Length</strong> beyond that Block. A length set longer than the
+          train stops it short, and one set shorter stops it past its point, by the difference.
+          <span class="since">since 5.19.3</span>Where <a href="../trainrecord/TrainTracking.shtml">train
+          tracking</a> has an estimate for the front, from when it entered its Block, the tail
+          leaving a Block is not used if it puts the front further from that estimate than an error
+          in the train's speed can explain, and a warning in the log says that the train looks
+          shorter or longer than its length. A stop measured to the <strong>Tail</strong> still uses it,
+          as the tail leaving a Block places the tail whatever the length. Set the length to the
+          train's own.</p>
         </li>
 
         <li id="moreoptions">

@@ -44,6 +44,7 @@ public class AutoActiveTrainStopByDistanceTest {
 
     private static final double TOLERANCE = 0.0001;
     private static final float MIN_RELIABLE = 0.2f;
+    private static final long SHORT_TRAIN_MM = 20;
 
     private DispatcherFrame dispatcher;
     private JFrameOperator dispatcherWindow;
@@ -200,6 +201,11 @@ public class AutoActiveTrainStopByDistanceTest {
         aat.setSpeedFactor(speedFactor);
         aat.setMinReliableOperatingSpeed(MIN_RELIABLE); // also gives the engineer the speed factor
         aat.setStopByDistanceMm(stopDistanceMm);
+        // The test sets each Block's sensor without the train moving, so its tail leaves a Block as soon as its
+        // head enters the next: a train of 20 mm, so that train tracking, which places the head from when it
+        // entered its Block, agrees with where a tail leaving a Block puts it.
+        at.setMaxTrainLengthMM(SHORT_TRAIN_MM);
+        aat.setMaxTrainLength(SHORT_TRAIN_MM / 1000.0, 1.0);
 
         int sections = block5Occupied ? 2 : 3;
         JUnitUtil.waitFor(() -> dispatcher.getAllocatedSectionsList().size() == sections,

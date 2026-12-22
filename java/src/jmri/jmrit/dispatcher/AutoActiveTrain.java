@@ -559,6 +559,8 @@ public class AutoActiveTrain implements ThrottleListener {
      * The head has entered a Block: reckon from its start, if reckoning.
      */
     private void reckonFromBlockStart(Block b) {
+        // train tracking's estimate checks the tail fixes of a train that isn't reckoning too
+        followTrainTracking();
         if (!_reckonInBlock || re == null || re.getSpeedProfile() == null || _throttle == null) {
             return;
         }
@@ -2487,6 +2489,7 @@ public class AutoActiveTrain implements ThrottleListener {
         }
 
         float distanceMm;
+        boolean fromTail = destination && _stopByDistanceMm > 0.0f && _stopByDistanceRefTail;
         if (destination && _stopByDistanceMm > 0.0f) {
             distanceMm = _stopByDistanceMm + (_stopByDistanceRefTail ? getMaxTrainLengthMM() : 0.0f);
         } else {
@@ -2521,14 +2524,14 @@ public class AutoActiveTrain implements ThrottleListener {
         cancelStopInCurrentSection();
         if (stopSensor != null) {
             _stoppingUsingSpeedProfile = true;
-            rememberStopByDistance(distanceMm, true);
+            rememberStopByDistance(distanceMm, true, fromTail);
             _autoEngineer.slowOverDistance(atMeasuredSpeed(remainingMm), true);
             armStopSensor(stopSensor, true);
         } else if (remainingMm <= 0.0f) {
             setStopNow();
         } else {
             _stoppingUsingSpeedProfile = true;
-            rememberStopByDistance(distanceMm, false);
+            rememberStopByDistance(distanceMm, false, fromTail);
             _autoEngineer.slowOverDistance(atMeasuredSpeed(remainingMm), false);
         }
         startWaitForTrainToStop(task);
@@ -2568,13 +2571,15 @@ public class AutoActiveTrain implements ThrottleListener {
         return Math.max(0.0f, mastMm - shortBy);
     }
 
-    private void rememberStopByDistance(float distanceMm, boolean toMinimum) {
+    private void rememberStopByDistance(float distanceMm, boolean toMinimum, boolean fromTail) {
+        _distanceStopFromTail = fromTail;
         _distanceStopSection = _currentAllocatedSection;
         _distanceStopMm = distanceMm;
         _distanceStopToMinimum = toMinimum;
     }
 
     private void forgetStopByDistance() {
+        _distanceStopFromTail = false;
         _distanceStopSection = null;
         _distanceStopMm = 0.0f;
         _distanceStopToMinimum = false;
@@ -2711,6 +2716,78 @@ public class AutoActiveTrain implements ThrottleListener {
     }
 
     /**
+     * How far a tail fix may be from where train tracking has the head, beyond
+     * the range of its estimate, mm: allows for the overhang at the head and
+     * for detector timing.
+     */
+    static final float TAIL_FIX_SLACK_MM = 25.0f;
+    /**
+     * How far a tail fix may also be from where train tracking has the head,
+     * as a fraction of how far the head has gone into its Block: for an error
+     * in the train's speed, measured or taken from its speed profile.
+     */
+    static final float TAIL_FIX_MEASURED_FRACTION = 0.1f;
+    static final float TAIL_FIX_UNMEASURED_FRACTION = 0.15f;
+    private boolean _warnedTailFixLength = false;
+    // the stop by distance being made is measured to the tail, so a tail fix places it whatever the length
+    private boolean _distanceStopFromTail = false;
+
+    /**
+     * Check a tail fix against where train tracking has the head. A tail fix
+     * puts the head the train's length beyond the Block the tail left, so a
+     * train length set longer than the train puts the head too far on and
+     * stops the train short, and one set shorter stops it past its stopping
+     * point. Train tracking reckons the head from the head entering its
+     * Block, which doesn't depend on the length. Where the two disagree by
+     * more than an error in the train's speed and detector timing can
+     * explain, the length is wrong, and the tail fix is not used: the stop
+     * goes on as planned from the head's own fix. A stop measured to the
+     * tail is the exception: its stopping point is the length beyond where
+     * the tail is to stop, so a tail fix places the train for it whatever the
+     * length.
+     *
+     * @param stopping the Allocated Section the train is stopping in
+     * @param headMm   where the tail fix puts the head, from the start of the
+     *                 Section
+     * @param fix      what put it there, for the log
+     * @return true to use the tail fix; true also where train tracking has no
+     *         estimate to check it against
+     */
+    private boolean tailFixAgrees(AllocatedSection stopping, float headMm, String fix) {
+        TrainHeadPosition tracked = _trackedHead;
+        Block b = _currentBlock;
+        if (_distanceStopFromTail || tracked == null || b == null || b.getIsGhost()
+                || !stopping.getSection().containsBlock(b)) {
+            return true;
+        }
+        float blockStartMm = stopping.getActualLength() - stopping.getLengthRemaining(b);
+        TrainPositionEstimate estimate = tracked.estimate(System.nanoTime());
+        if (estimate == null || estimate.getBlock() != b || estimate.isLimitedByBlock()) {
+            return true;
+        }
+        float fraction = tracked.isSpeedMeasured() ? TAIL_FIX_MEASURED_FRACTION : TAIL_FIX_UNMEASURED_FRACTION;
+        double slack = TAIL_FIX_SLACK_MM + fraction * Math.max(0.0, estimate.getMaxMm());
+        double fixInBlock = headMm - blockStartMm;
+        if (fixInBlock >= estimate.getMinMm() - slack && fixInBlock <= estimate.getMaxMm() + slack) {
+            return true;
+        }
+        if (!_warnedTailFixLength) {
+            _warnedTailFixLength = true;
+            log.warn("{}: {} when train tracking had its head {}mm into {}, but its length of {}mm puts "
+                    + "the head {}mm in: the train looks about {}mm {} than its length. Its tail leaving a Block is "
+                    + "not used to place it; check its Max Train Length.",
+                    _activeTrain.getTrainName(), fix, Math.round(estimate.getBestMm()),
+                    b.getDisplayName(USERSYS), getMaxTrainLengthMM(), Math.round(fixInBlock),
+                    Math.round(Math.abs(fixInBlock - estimate.getBestMm())),
+                    fixInBlock > estimate.getBestMm() ? "shorter" : "longer");
+        }
+        log.debug("{}: {}, head would be {}mm into {}; train tracking has it {} to {}mm: not used as a fix",
+                _activeTrain.getTrainName(), fix, fixInBlock, b.getDisplayName(USERSYS),
+                estimate.getMinMm(), estimate.getMaxMm());
+        return false;
+    }
+
+    /**
      * Plan the rest of a stop by distance from where the tail leaving a
      * Block puts the head, unless the stop has been cancelled or made since.
      * <p>
@@ -2726,6 +2803,9 @@ public class AutoActiveTrain implements ThrottleListener {
      * @param fix      what put it there, for the log
      */
     private synchronized void replanStopByDistance(AllocatedSection stopping, float fixMm, String fix) {
+        if (!tailFixAgrees(stopping, fixMm, fix)) {
+            return;
+        }
         float headMm = fixMm;
         TrainHeadPosition trackedHead = _trackedHead;
         Float tracked = trackedHeadMm(stopping);
