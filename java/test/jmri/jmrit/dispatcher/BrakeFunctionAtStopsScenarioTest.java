@@ -77,6 +77,8 @@ public class BrakeFunctionAtStopsScenarioTest {
     @BeforeEach
     public void setUp(@TempDir File folder) throws IOException {
         JUnitUtil.setUp();
+        // no options left by another test
+        OptionsFile.setDefaultFileName(new File(folder, "dispatcheroptions.xml").getPath());
         s = new DispatcherScenario(folder, SimulationTestLayouts::loopWithPassingLoop);
     }
 
