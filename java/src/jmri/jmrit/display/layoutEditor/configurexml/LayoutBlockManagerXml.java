@@ -2,8 +2,10 @@ package jmri.jmrit.display.layoutEditor.configurexml;
 
 import java.awt.Color;
 import java.util.List;
+import jmri.BlockManager;
 import jmri.ConfigureManager;
 import jmri.InstanceManager;
+import jmri.Manager;
 import jmri.Sensor;
 import jmri.jmrit.display.layoutEditor.LayoutBlock;
 import jmri.jmrit.display.layoutEditor.LayoutBlockManager;
@@ -88,6 +90,11 @@ public class LayoutBlockManagerXml extends jmri.managers.configurexml.AbstractNa
     @Override
     public void load(Element element, Object o) {
         log.error("Invalid method called");
+    }
+
+    @Override
+    public int loadOrder() {
+        return Manager.LAYOUTBLOCKS;
     }
 
     @Override
@@ -189,6 +196,11 @@ public class LayoutBlockManagerXml extends jmri.managers.configurexml.AbstractNa
                         log.error("failed to convert metric attribute for block {}", b.getDisplayName());
                     }
                 }
+                // A later panel may supply a missing Block. Leave creation to path initialization.
+                if (userName != null && !userName.isEmpty()
+                        && InstanceManager.getDefault(BlockManager.class).getByUserName(userName) != null) {
+                    b.initializeLayoutBlock();
+                }
             }
         }
     }
@@ -214,7 +226,7 @@ public class LayoutBlockManagerXml extends jmri.managers.configurexml.AbstractNa
         // register new one for configuration
         ConfigureManager cm = InstanceManager.getNullableDefault(jmri.ConfigureManager.class);
         if (cm != null) {
-            cm.registerConfig(pManager, jmri.Manager.LAYOUTBLOCKS);
+            cm.registerConfig(pManager, Manager.LAYOUTBLOCKS);
         }
     }
 

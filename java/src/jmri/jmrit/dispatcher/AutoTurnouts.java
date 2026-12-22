@@ -10,12 +10,17 @@ import jmri.Transit;
 import jmri.Turnout;
 import jmri.NamedBean.DisplayOptions;
 import jmri.jmrit.display.layoutEditor.ConnectivityUtil;
+import jmri.jmrit.display.layoutEditor.LayoutBlock;
+import jmri.jmrit.display.layoutEditor.LayoutBlockManager;
 import jmri.jmrit.display.layoutEditor.LayoutDoubleXOver;
 import jmri.jmrit.display.layoutEditor.LayoutLHXOver;
 import jmri.jmrit.display.layoutEditor.LayoutRHXOver;
 import jmri.jmrit.display.layoutEditor.LayoutSlip;
+import jmri.jmrit.display.layoutEditor.LayoutTrack;
 import jmri.jmrit.display.layoutEditor.LayoutTrackExpectedState;
 import jmri.jmrit.display.layoutEditor.LayoutTurnout;
+import jmri.jmrit.display.layoutEditor.PositionablePoint;
+import jmri.jmrit.display.layoutEditor.TrackSegment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -372,6 +377,13 @@ public class AutoTurnouts {
             }
             return asNeeded;
         }
+        if (asNeeded && s.getState() == Section.FREE && b.getState() == Block.OCCUPIED) {
+            // a train is standing on it, as one that ran on past the end of the Section before can be: it is not
+            // commanded again under the train
+            log.debug("{}: turnout {} already {}, its Block occupied: not commanded again", at.getTrainName(),
+                    to.getDisplayName(USERSYS), (setting == Turnout.CLOSED ? closedText : thrownText));
+            return true;
+        }
         if (!checkTurnoutsCanBeSet(layoutTurnout, setting, s, b, at)) {
             return false;
         }
@@ -397,7 +409,9 @@ public class AutoTurnouts {
      * The turnouts needed to leave the Block a train is standing in for the
      * next Block, when the way it came into the Block is not known. Each entry
      * into the Block in this direction gives a list; a turnout is needed only
-     * if every entry needs it, in the same state.
+     * if every entry needs it, in the same state. A turnout whose state depends
+     * on which track of the Block the train is on is left out: see
+     * {@link #dependsOnTrackOfBlock}.
      *
      * @param connection the connectivity of the Block's panel
      * @param s          the Section being allocated
@@ -413,6 +427,8 @@ public class AutoTurnouts {
         if (nextBlock == null) {
             return new ArrayList<>();
         }
+        LayoutBlockManager layoutBlocks = InstanceManager.getDefault(LayoutBlockManager.class);
+        LayoutBlock standing = layoutBlocks.getLayoutBlock(curBlock);
         List<EntryPoint> entries = (direction == Section.FORWARD) ? s.getForwardEntryPointList()
                 : s.getReverseEntryPointList();
         for (EntryPoint ep : entries) {
@@ -421,6 +437,15 @@ public class AutoTurnouts {
             }
             List<LayoutTrackExpectedState<LayoutTurnout>> fromEntry
                     = connection.getTurnoutList(curBlock, ep.getFromBlock(), nextBlock, true);
+            LayoutBlock from = layoutBlocks.getLayoutBlock(ep.getFromBlock());
+            fromEntry.removeIf(needed -> {
+                if (dependsOnTrackOfBlock(needed.getObject(), standing, from)) {
+                    log.debug("Turnout {} joins two tracks of Block {}: the train may be on either, so it is not checked",
+                            needed.getObject().getTurnoutName(), curBlock.getDisplayName());
+                    return true;
+                }
+                return false;
+            });
             if (result == null) {
                 result = new ArrayList<>(fromEntry);
             } else {
@@ -433,6 +458,65 @@ public class AutoTurnouts {
             return new ArrayList<>();
         }
         return result;
+    }
+
+    /**
+     * Whether the state a turnout needs, for a train leaving the Block it is
+     * standing in, depends on which track of the Block the train is on.
+     * <p>
+     * It does where a plain turnout joins two tracks that both carry on in the
+     * Block and the train runs through it from one of them to its throat. The
+     * list of turnouts through the Block gives such a turnout the state for
+     * the track the Block's entry leads along, which is the wrong one for a
+     * train standing on the other; and which the train is on is not known.
+     * <p>
+     * It does not where the train comes to the turnout at its throat: that is
+     * so when the track from the throat leads, by track segments and anchor
+     * points alone, out of the Block to the Block the entry is from. Where the
+     * throat's track meets another turnout, a crossing or the end of the track
+     * first, which way the train meets the turnout is not worked out, and it
+     * is taken to depend. Crossovers and slips are not judged here.
+     *
+     * @param turnout  the turnout
+     * @param standing the Block the train is standing in, as the panel has it; may be null
+     * @param from     the Block the entry into it is from, as the panel has it; may be null
+     * @return true if the turnout's state can't be told without knowing which
+     *         track the train is on
+     */
+    // package access for testing
+    static boolean dependsOnTrackOfBlock(LayoutTurnout turnout, LayoutBlock standing, LayoutBlock from) {
+        if (standing == null || !turnout.isTurnoutTypeTurnout()) {
+            return false;
+        }
+        if (!legContinuesIn(turnout.getConnectB(), standing) || !legContinuesIn(turnout.getConnectC(), standing)) {
+            return false; // a leg leaves the Block: the Blocks on the route say which leg
+        }
+        return !throatLeadsTo(turnout, standing, from);
+    }
+
+    private static boolean legContinuesIn(LayoutTrack leg, LayoutBlock block) {
+        return (leg instanceof TrackSegment) && ((TrackSegment) leg).getLayoutBlock() == block;
+    }
+
+    /** Follow the track from a turnout's throat: does it leave the Block for the given Block? */
+    private static boolean throatLeadsTo(LayoutTurnout turnout, LayoutBlock standing, LayoutBlock from) {
+        LayoutTrack cameFrom = turnout;
+        LayoutTrack track = turnout.getConnectA();
+        // a Block has far fewer pieces of track than this: the limit is against a loop in a faulty panel
+        for (int i = 0; i < 1000 && (track instanceof TrackSegment); i++) {
+            TrackSegment segment = (TrackSegment) track;
+            if (segment.getLayoutBlock() != standing) {
+                return from != null && segment.getLayoutBlock() == from;
+            }
+            LayoutTrack end = (segment.getConnect1() == cameFrom) ? segment.getConnect2() : segment.getConnect1();
+            if (!(end instanceof PositionablePoint)) {
+                return false; // another turnout, a crossing, a turntable
+            }
+            PositionablePoint point = (PositionablePoint) end;
+            cameFrom = point;
+            track = (point.getConnect1() == segment) ? point.getConnect2() : point.getConnect1();
+        }
+        return false; // the end of the track
     }
 
     /**
@@ -592,7 +676,11 @@ public class AutoTurnouts {
     }
 
     /*
-     * Check that the turnout is safe to change.
+     * Check that the turnout is safe to change. A crossover lies in two or
+     * more Blocks: it is not changed while any of them is occupied, or is in a
+     * Section allocated to another train. The train's own Sections don't count:
+     * a crossover between two Sections of its route is set for it when the
+     * first is allocated, and again when the second is.
      */
     private boolean checkTurnoutsCanBeSet(LayoutTurnout layoutTurnout, int setting, Section s, Block b, ActiveTrain at) {
         if (layoutTurnout instanceof LayoutDoubleXOver) {
@@ -606,10 +694,10 @@ public class AutoTurnouts {
                         (setting == Turnout.CLOSED ? closedText : thrownText));
                 return(false);
             }
-            if ((_dispatcher.checkForBlockInAllocatedSection(lds.getLayoutBlock().getBlock(), s))
-                    || (_dispatcher.checkForBlockInAllocatedSection(lds.getLayoutBlockB().getBlock(), s))
-                    || (_dispatcher.checkForBlockInAllocatedSection(lds.getLayoutBlockC().getBlock(), s))
-                    || (_dispatcher.checkForBlockInAllocatedSection(lds.getLayoutBlockD().getBlock(), s))) {
+            if ((_dispatcher.blockAllocatedToAnotherTrain(lds.getLayoutBlock().getBlock(), at))
+                    || (_dispatcher.blockAllocatedToAnotherTrain(lds.getLayoutBlockB().getBlock(), at))
+                    || (_dispatcher.blockAllocatedToAnotherTrain(lds.getLayoutBlockC().getBlock(), at))
+                    || (_dispatcher.blockAllocatedToAnotherTrain(lds.getLayoutBlockD().getBlock(), at))) {
                 log.debug("{}: turnout {} cannot be set to {} DoubleXOver already allocated to another train.",
                         at.getTrainName(), layoutTurnout.getTurnout().getDisplayName(),
                         (setting == Turnout.CLOSED ? closedText : thrownText));
@@ -624,8 +712,8 @@ public class AutoTurnouts {
                         (setting == Turnout.CLOSED ? closedText : thrownText));
                 return(false);
             }
-            if ((_dispatcher.checkForBlockInAllocatedSection(lds.getLayoutBlock().getBlock(), s))
-                    || (_dispatcher.checkForBlockInAllocatedSection(lds.getLayoutBlockC().getBlock(), s))) {
+            if ((_dispatcher.blockAllocatedToAnotherTrain(lds.getLayoutBlock().getBlock(), at))
+                    || (_dispatcher.blockAllocatedToAnotherTrain(lds.getLayoutBlockC().getBlock(), at))) {
                 log.debug("{}: turnout {} cannot be set to {} RHXOver already allocated to another train.",
                         at.getTrainName(), layoutTurnout.getTurnout().getDisplayName(),
                         (setting == Turnout.CLOSED ? closedText : thrownText));
@@ -640,8 +728,8 @@ public class AutoTurnouts {
                         (setting == Turnout.CLOSED ? closedText : thrownText));
                 return(false);
             }
-            if ((_dispatcher.checkForBlockInAllocatedSection(lds.getLayoutBlockB().getBlock(), s))
-                    || (_dispatcher.checkForBlockInAllocatedSection(lds.getLayoutBlockD().getBlock(), s))) {
+            if ((_dispatcher.blockAllocatedToAnotherTrain(lds.getLayoutBlockB().getBlock(), at))
+                    || (_dispatcher.blockAllocatedToAnotherTrain(lds.getLayoutBlockD().getBlock(), at))) {
                 log.debug("{}: turnout {} cannot be set to {} RHXOver already allocated to another train.",
                         at.getTrainName(), layoutTurnout.getTurnout().getDisplayName(),
                         (setting == Turnout.CLOSED ? closedText : thrownText));

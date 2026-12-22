@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>JMRI: JSON Schema Usage</title>
+  <meta name="keywords" content="JMRI technical code json schema validation websocket client">
+  <!--#include virtual="/help/en/parts/Style.shtml" -->
+</head>
+<body>
+  <!--#include virtual="/help/en/parts/Header.shtml" -->
+
+  <div id="mBody">
+    <!--#include virtual="Sidebar.shtml" -->
+
+    <div id="mainContent">
+      <h1>JMRI: JSON Schema Usage</h1>
+
+      <p>The JMRI web server and JSON server exchange JSON messages with clients. JMRI uses <a href=
+      "https://json-schema.org">JSON Schema</a> (draft 2020-12) to describe the content of those
+      messages. This page has two parts:</p>
+
+      <ul>
+        <li>For authors of clients: how to <a href="#get">get</a>, <a href="#read">read</a> and
+        <a href="#validate">validate with</a> the schemas.</li>
+
+        <li>For JMRI developers: how to <a href="#change">change or add a schema</a>, when to use
+        <a href="#oneway">one-way messages</a>, and how to <a href="#test">test a schema</a>.</li>
+      </ul>
+
+      <p>For the protocol itself, see the <a href=
+      "https://www.jmri.org/JavaDoc/doc/jmri/server/json/package-summary.html">JSON protocol
+      documentation</a>. For examples of messages, see the <a href=
+      "../../web/JsonServlet.shtml">JSON Servlet</a> page.</p>
+
+      <h2 id="get">Get a Schema</h2>
+
+      <p>Each message has a <code>type</code>, for example <code>sensor</code>. Most types have two
+      schemas:</p>
+
+      <ul>
+        <li>The <strong>server</strong> schema describes the data that JMRI sends.</li>
+
+        <li>The <strong>client</strong> schema describes the data that a client can send.</li>
+      </ul>
+
+      <p>Some types have only one of them. See <a href="#oneway">One-Way Messages</a>.</p>
+
+      <p>Get the schemas from a running JMRI, over HTTP or over a socket:</p>
+
+      <table border="1">
+        <tr>
+          <th>To get</th>
+          <th>HTTP GET</th>
+          <th>WebSocket or JSON server message</th>
+        </tr>
+        <tr>
+          <td>The list of types</td>
+          <td><code>/json/v5/type</code></td>
+          <td><code>{"list":"type"}</code></td>
+        </tr>
+        <tr>
+          <td>The two schemas for a type</td>
+          <td><code>/json/v5/schema/sensor</code></td>
+          <td><code>{"type":"schema","data":{"name":"sensor"}}</code></td>
+        </tr>
+        <tr>
+          <td>Only the server schema</td>
+          <td><code>/json/v5/schema/sensor?server=true</code></td>
+          <td><code>{"type":"schema","data":{"name":"sensor","server":true}}</code></td>
+        </tr>
+        <tr>
+          <td>Only the client schema</td>
+          <td><code>/json/v5/schema/sensor?client=true</code></td>
+          <td><code>{"type":"schema","data":{"name":"sensor","client":true}}</code></td>
+        </tr>
+        <tr>
+          <td>The schemas for the message around the data</td>
+          <td><code>/json/v5/schema/json</code></td>
+          <td><code>{"type":"schema","data":{"name":"json"}}</code></td>
+        </tr>
+      </table>
+
+      <p>The schema is in the <code>schema</code> property of the data in the response.</p>
+
+      <p>It is better to get the schemas from the JMRI that the client connects to than to keep a
+      copy. A later version of JMRI can add properties, and most schemas do not permit a property
+      that they do not list.</p>
+
+      <h2 id="read">Read a Schema</h2>
+
+      <h3 id="parts">The Message and Its Data</h3>
+
+      <p>The schema for a type describes only the <code>data</code> object. The <code>json</code>
+      schemas describe the message around it: <code>type</code>, <code>data</code>,
+      <code>method</code>, <code>list</code> and <code>id</code>.</p>
+
+      <h3 id="id">$id and $defs</h3>
+
+      <p>The <code>$id</code> of a schema is a name, for example
+      <code>https://jmri.org/json/schema/v5/sensor/sensor-server.json</code>. It is not the address
+      of a file that you can download. <code>v5</code> is the major version of the JSON protocol,
+      not the version of JMRI.</p>
+
+      <p>A schema can refer to other JMRI schemas with <code>$ref</code>. When JMRI sends a schema,
+      it puts each of those schemas in <code>$defs</code>. Thus a validator that supports draft
+      2020-12 needs only that one document.</p>
+
+      <h3 id="readonly">readOnly</h3>
+
+      <p>In a client schema, <code>"readOnly": true</code> marks a property that only the server
+      sets. JMRI ignores the property if a client sends it.</p>
+
+      <p><code>readOnly</code> is only an annotation. Validation does not reject a message that
+      contains a <code>readOnly</code> property. Thus, for most types, a client can get an object,
+      change one property and send the whole object back.</p>
+
+      <p>Some properties are commands, for example <code>state</code> of a <code>route</code>. They
+      have an effect each time that a client sends them. The description of the property tells you
+      this.</p>
+
+      <h3 id="methods">put and post</h3>
+
+      <p>Use <code>put</code> to create an object, and <code>post</code> to change an existing
+      object. A <code>post</code> changes only the properties that you send.</p>
+
+      <h2 id="validate">Validate Messages</h2>
+
+      <h3 id="when">When to Use Validation</h3>
+
+      <p>JMRI can validate messages, but does not do so by default. Turn validation on when you
+      develop a client or a JSON service, or to find out why a client does not work.</p>
+
+      <p>Turn it off when you operate a layout. JMRI does not process or send a message that is not
+      valid, so a client with a small error in its messages can stop working.</p>
+
+      <h3 id="enable">Turn Validation On or Off</h3>
+
+      <p>There are two settings. The JSON Server preferences window does not show them.</p>
+
+      <table border="1">
+        <tr>
+          <th>Setting</th>
+          <th>What JMRI checks</th>
+          <th>If a message is not valid</th>
+        </tr>
+        <tr>
+          <td><code>validateClientMessages</code></td>
+          <td>Messages from clients over a WebSocket or the JSON server. This
+          setting has no effect on HTTP requests.</td>
+          <td>JMRI does not process the message. It sends an <code>error</code> message with code
+          400.</td>
+        </tr>
+        <tr>
+          <td><code>validateServerMessages</code></td>
+          <td>Messages that JMRI sends over a WebSocket, the JSON server or HTTP.</td>
+          <td>JMRI sends an <code>error</code> message with code 500 in place of the message.</td>
+        </tr>
+      </table>
+
+      <p>To change the settings for a profile:</p>
+
+      <ol>
+        <li>Stop JMRI.</li>
+
+        <li>Open the file <code>profile/profile.properties</code> in the folder of the <a href=
+        "ProfileFileStructure.shtml">profile</a>.</li>
+
+        <li>Find these lines. If they are not there, add them.
+<code class="block">
+jmri-server-json.validateClientMessages=true
+jmri-server-json.validateServerMessages=true
+</code>
+        </li>
+
+        <li>Set each value to <code>true</code> or <code>false</code>.</li>
+
+        <li>Start JMRI.</li>
+      </ol>
+
+      <h3 id="errors">Find the Cause of an Error</h3>
+
+      <p>The <code>error</code> message does not tell the client which property is wrong. The JMRI
+      log does. Look for a warning that starts with <code>Errors validating</code>. The
+      <code>JSON Validation Error</code> warnings after it give each problem and its location in
+      the schema.</p>
+
+      <h3 id="clientside">Validate in the Client</h3>
+
+      <p>You can also validate in the client or in its tests, with a JSON Schema library that
+      supports draft 2020-12. This finds an error before JMRI receives the message. Do it in two
+      steps, as JMRI does:</p>
+
+      <ol>
+        <li>Validate the full message with the <code>json</code> schema.</li>
+
+        <li>If the message has <code>data</code>, validate the data with the schema for its
+        <code>type</code>.</li>
+      </ol>
+
+      <p>Use the client schemas for what you send and the server schemas for what you receive. If
+      JMRI sends an array, validate each message in it.</p>
+
+      <h2 id="change">Change or Add a Schema</h2>
+
+      <p>If you change what a JSON service sends or accepts, change its schemas in the same pull
+      request.</p>
+
+      <h3 id="files">Files</h3>
+
+      <p>The schemas are next to the services, in <a href=
+      "https://github.com/JMRI/JMRI/tree/master/java/src/jmri/server/json">java/src/jmri/server/json</a>:</p>
+
+      <ul>
+        <li><code><em>type</em>-server.json</code> and <code><em>type</em>-client.json</code> are
+        the two schemas for a type.</li>
+
+        <li><code><em>name</em>-common.json</code> contains definitions that more than one schema
+        uses. It is not the schema for a message.</li>
+      </ul>
+
+      <p>The <a href=
+      "https://github.com/JMRI/JMRI/tree/master/java/src/jmri/server/json/sensor">sensor</a>
+      schemas are a good example to copy for a NamedBean. For schemas that refer to each other, see
+      <a href=
+      "https://github.com/JMRI/JMRI/tree/master/java/src/jmri/server/json/operations">operations</a>.</p>
+
+      <h3 id="patterns">Good Patterns</h3>
+
+      <ul>
+        <li>Start with a copy of a good example, and change its <code>$id</code>,
+        <code>title</code> and <code>description</code>.</li>
+
+        <li>Give each property a description. Tell the reader what a value does, and what
+        <code>null</code> does.</li>
+
+        <li>Define a thing one time. If two schemas need the same definition, refer to it with a
+        relative path:
+<code class="block">
+"$ref": "../schema/namedBean-common.json#/$defs/namedBeanProperties"
+</code>
+        </li>
+
+        <li>Set <code>"additionalProperties": false</code>, so that validation finds a property
+        with an incorrect name.</li>
+
+        <li>Let a client send back what the server sent. If the service ignores a property, add the
+        property to the client schema with <code>"readOnly": true</code>.</li>
+      </ul>
+
+      <h3 id="version">Protocol Version</h3>
+
+      <p>If you add a type or a property, increase the minor version of the JSON protocol. If
+      clients can stop working because of your change, it needs a new major version. Try to find a
+      change that does not need one. Add each new version to the version history in <a href=
+      "https://github.com/JMRI/JMRI/blob/master/java/src/jmri/server/json/package-info.java">package-info.java</a>.</p>
+
+      <h2 id="oneway">One-Way Messages</h2>
+
+      <p>Most types go in two directions: a client asks for an object or changes it, and JMRI
+      answers. Some types go in only one direction, and have only one schema:</p>
+
+      <table border="1">
+        <tr>
+          <th>Direction</th>
+          <th>Types</th>
+          <th>Schema</th>
+        </tr>
+        <tr>
+          <td>Only from JMRI to a client</td>
+          <td><code>message</code>, <code>error</code>, <code>list</code>, <code>pong</code></td>
+          <td>Server schema</td>
+        </tr>
+        <tr>
+          <td>Only from a client to JMRI</td>
+          <td><code>locale</code>, <code>ping</code></td>
+          <td>Client schema</td>
+        </tr>
+      </table>
+
+      <p>To find the directions of a type, get <code>/json/v5/type/<em>type</em></code>. The
+      response has <code>server</code> and <code>client</code>, which are <code>true</code> or
+      <code>false</code>.</p>
+
+      <h3 id="onewaywhen">When to Use One</h3>
+
+      <ul>
+        <li>Use a one-way type for a notice from JMRI that a client cannot ask for, or for a client
+        setting that needs no answer.</li>
+
+        <li>Do not use one for a state. A client that connects later does not receive it. Use a
+        type that the client can get, for example <code>trainRecord</code>.</li>
+
+        <li>Do not use one for a command. The client needs an answer to know that JMRI accepted
+        it.</li>
+
+        <li>Write only the schema for the direction that exists. In the service factory, return the
+        type from <code>getSentTypes()</code> or <code>getReceivedTypes()</code>, and not from
+        <code>getTypes()</code>.</li>
+      </ul>
+
+      <h3 id="onewayexample">Example: message</h3>
+
+      <p>The <code>message</code> type sends text from JMRI to a client. It is in <a href=
+      "https://github.com/JMRI/JMRI/tree/master/java/src/jmri/server/json/message">java/src/jmri/server/json/message</a>.
+      JMRI sends, for example:</p>
+<code class="block">
+{"type":"message","data":{"message":"Backup complete","type":"success","context":null,"locale":"en"}}
+</code>
+
+      <p><code>JsonMessageServiceFactory</code> tells JMRI that the type is only sent:</p>
+<code class="block">
+@Override
+public String[] getSentTypes(String version) {
+    return new String[]{JsonMessage.MESSAGE};
+}
+</code>
+
+      <p>There is a <code>message-server.json</code>, but no <code>message-client.json</code>. In
+      <code>JsonMessageHttpService</code>, <code>doSchema()</code> sends an error with code 400 if a
+      client asks for the client schema.</p>
+
+      <h2 id="test">Test a Schema</h2>
+
+      <p>These <a href="JUnit.shtml">JUnit tests</a> in <a href=
+      "https://github.com/JMRI/JMRI/tree/master/java/test/jmri/server/json/schema">java/test/jmri/server/json/schema</a>
+      check all the schemas:</p>
+
+      <ul>
+        <li><code>JsonSchemaFilesTest</code> checks that each file is consistent and that each
+        <code>$ref</code> leads to a schema.</li>
+
+        <li><code>JsonSchemaServiceCacheTest</code> checks that each type has the correct
+        schemas.</li>
+
+        <li><code>JsonRoundTripTest</code> checks that the data from JMRI matches the schemas. If
+        you add a type, add an object of that type to this test. If the test cannot get the type,
+        add the type and a reason to <code>NOT_TESTED</code> in the test.</li>
+      </ul>
+
+      <p>Also test your service with real messages. If the test class for your HTTP service extends
+      <code>JsonHttpServiceTestBase</code>, validation is on for the two directions. Use
+      <code>validate(message)</code> to check a message from the server with its schemas.</p>
+
+      <!--#include virtual="/help/en/parts/Footer.shtml" -->
+    </div>
+    <!-- closes #mainContent-->
+  </div>
+  <!-- closes #mBody-->
+  <script src="/js/help.js"></script>
+</body>
+</html>

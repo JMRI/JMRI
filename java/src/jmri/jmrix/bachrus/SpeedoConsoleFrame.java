@@ -14,10 +14,12 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
+import java.io.File;
 import java.text.MessageFormat;
 import java.text.SimpleDateFormat;
 import java.util.*;
 
+import javax.annotation.CheckForNull;
 import javax.swing.*;
 import javax.swing.border.*;
 
@@ -34,9 +36,13 @@ import jmri.ProgrammerException;
 import jmri.SpeedStepMode;
 import jmri.ThrottleListener;
 import jmri.jmrit.DccLocoAddressSelector;
+import jmri.jmrit.roster.Roster;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.jmrit.roster.RosterEntrySelector;
 import jmri.jmrit.roster.swing.GlobalRosterEntryComboBox;
+import jmri.jmrit.symbolicprog.AbstractValue;
+import jmri.jmrit.symbolicprog.CvTableModel;
+import jmri.jmrit.symbolicprog.CvValue;
 import jmri.jmrix.bachrus.speedmatcher.*;
 import jmri.jmrix.bachrus.speedmatcher.SpeedMatcher.SpeedTableStep;
 import jmri.jmrix.bachrus.speedmatcher.basic.*;
@@ -249,6 +255,9 @@ public class SpeedoConsoleFrame extends JmriJFrame implements SpeedoListener,
 
     protected JButton readMomentumButton = new JButton(Bundle.getMessage("MomentumReadBtn"));
     protected JButton setMomentumButton = new JButton(Bundle.getMessage("MomentumSetBtn"));
+
+    // the loco whose momentum the fields show: read from it, in its roster entry, or entered; null if not known
+    private DccLocoAddress momentumKnownFor = null;
     //</editor-fold>
 
     //<editor-fold defaultstate="collapsed" desc="Speed Profile GUI Elements">
@@ -290,7 +299,7 @@ public class SpeedoConsoleFrame extends JmriJFrame implements SpeedoListener,
             + "<li>" + Bundle.getMessage("BasicSpeedMatchDescSoundtraxx") + "</li>"
             + "</ul>"
             + Bundle.getMessage("BasicSpeedMatchDescLine3")
-            + "<br/><br/>" + Bundle.getMessage("BasicSpeedMatchDescLine4")
+            + "<br/><br/>" + Bundle.getMessage("SpeedMatchDescMomentum")
             + "<br/><br/>" + Bundle.getMessage("BasicSpeedMatchDescLine5")
             + "<br/><br/></p></html>");
 
@@ -334,7 +343,7 @@ public class SpeedoConsoleFrame extends JmriJFrame implements SpeedoListener,
             + "<li>" + Bundle.getMessage("AdvancedSpeedMatchDescSoundtraxx") + "</li>"
             + "</ul>"
             + Bundle.getMessage("AdvancedSpeedMatchDescLine3")
-            + "<br/><br/>" + Bundle.getMessage("AdvancedSpeedMatchDescLine4")
+            + "<br/><br/>" + Bundle.getMessage("SpeedMatchDescMomentum")
             + "<br/><br/>" + Bundle.getMessage("AdvancedSpeedMatchDescLine5")
             + "<br/><br/>" + Bundle.getMessage("AdvancedSpeedMatchDescLine6")
             + "<br/><br/></p></html>");
@@ -417,6 +426,9 @@ public class SpeedoConsoleFrame extends JmriJFrame implements SpeedoListener,
             prefs.setProperty(customScalePref, "customScale", customScale);
             prefs.setSimplePreferenceState(speedUnitsKphPref, kphButton.isSelected());
             prefs.setSimplePreferenceState(dialTypePref, dialButton.isSelected());
+        }
+        if (speedMatcher != null && !speedMatcher.isSpeedMatcherIdle()) {
+            speedMatcher.stopSpeedMatcher(); // puts the loco's momentum back
         }
         _memo.getTrafficController().removeSpeedoListener(this);
         super.dispose();
@@ -668,6 +680,9 @@ public class SpeedoConsoleFrame extends JmriJFrame implements SpeedoListener,
 
         //Listen to set momentum button
         setMomentumButton.addActionListener(e -> setMomentum());
+
+        accelerationSM.addChangeListener(e -> momentumKnownFor = locomotiveAddress);
+        decelerationSM.addChangeListener(e -> momentumKnownFor = locomotiveAddress);
         //</editor-fold>
 
         JPanel profileAndSpeedMatchingNorthPane = new JPanel();
@@ -904,6 +919,11 @@ public class SpeedoConsoleFrame extends JmriJFrame implements SpeedoListener,
             BasicSpeedMatcherConfig.SpeedTable speedTableType;
 
             if ((speedMatcher == null || speedMatcher.isSpeedMatcherIdle()) && (profileState == ProfileState.IDLE)) {
+                StartingMomentum startingMomentum = getStartingMomentum();
+                if (startingMomentum == null) {
+                    return;
+                }
+
                 targetStartSpeed = startSpeedSM.getNumber().intValue();
                 targetHighSpeed = highSpeedSM.getNumber().intValue();
 
@@ -930,6 +950,7 @@ public class SpeedoConsoleFrame extends JmriJFrame implements SpeedoListener,
                                 speedMatchReverse,
                                 warmUpLoco ? warmUpForwardSeconds : 0,
                                 warmUpLoco ? warmUpReverseSeconds : 0,
+                                startingMomentum,
                                 pm,
                                 statusLabel,
                                 basicSpeedMatchStartStopButton
@@ -1045,6 +1066,11 @@ public class SpeedoConsoleFrame extends JmriJFrame implements SpeedoListener,
             SpeedStepScaleSpeedMatcherConfig.SpeedTable speedTableType;
 
             if ((speedMatcher == null || speedMatcher.isSpeedMatcherIdle()) && (profileState == ProfileState.IDLE)) {
+                StartingMomentum startingMomentum = getStartingMomentum();
+                if (startingMomentum == null) {
+                    return;
+                }
+
                 targetMaxSpeedStep = (SpeedTableStepSpeed)speedStepScaleSpeedMatchMaxSpeedField.getSelectedItem();
 
                 if (speedStepScaleESUSpeedMatchButton.isSelected()) {
@@ -1067,6 +1093,7 @@ public class SpeedoConsoleFrame extends JmriJFrame implements SpeedoListener,
                                 speedMatchReverse,
                                 warmUpLoco ? warmUpForwardSeconds : 0,
                                 warmUpLoco ? warmUpReverseSeconds : 0,
+                                startingMomentum,
                                 pm,
                                 statusLabel,
                                 speedStepScaleMaxSpeedActualField,
@@ -1422,6 +1449,68 @@ public class SpeedoConsoleFrame extends JmriJFrame implements SpeedoListener,
         addrSelector.setAddress(entry.getDccLocoAddress());
         rosterEntry = entry;
         changeOfAddress();
+        showRosterMomentum(entry);
+    }
+
+    /**
+     * Shows the momentum in a roster entry, if it has values for both CVs that
+     * aren't just the decoder definition's defaults
+     *
+     * @param entry the roster entry
+     */
+    private void showRosterMomentum(RosterEntry entry) {
+        String fileName = entry.getFileName();
+        if (fileName == null || !new File(Roster.getDefault().getRosterFilesLocation(), fileName).isFile()) {
+            return;
+        }
+        CvTableModel cvTable = new CvTableModel(statusLabel, null);
+        cvTable.addCV("3", false, false, false); // only CVs already in the table are loaded
+        cvTable.addCV("4", false, false, false);
+        entry.readFile();
+        entry.loadCvModel(null, cvTable);
+        CvValue acceleration = cvTable.getCvByNumber("3");
+        CvValue deceleration = cvTable.getCvByNumber("4");
+        if (isDecoderValue(acceleration) && isDecoderValue(deceleration)) {
+            accelerationSM.setValue(acceleration.getValue());
+            decelerationSM.setValue(deceleration.getValue());
+            momentumKnownFor = locomotiveAddress;
+        }
+    }
+
+    private static boolean isDecoderValue(CvValue cv) {
+        return cv.getState() != AbstractValue.ValueState.UNKNOWN
+                && cv.getState() != AbstractValue.ValueState.FROMDEFAULT;
+    }
+
+    /**
+     * Gets the momentum to put back once a speed matcher, which sets it to 0,
+     * has finished: the values in the Momentum panel where they are this
+     * loco's, else asks for them
+     *
+     * @return the momentum, or null if the user cancelled
+     */
+    @CheckForNull
+    private StartingMomentum getStartingMomentum() {
+        // with no address the speed matcher says so, and doesn't start
+        if (locomotiveAddress.getNumber() > 0 && !locomotiveAddress.equals(momentumKnownFor)) {
+            SpinnerNumberModel acceleration = new SpinnerNumberModel(accelerationSM.getNumber().intValue(), 0, 255, 1);
+            SpinnerNumberModel deceleration = new SpinnerNumberModel(decelerationSM.getNumber().intValue(), 0, 255, 1);
+            JPanel values = new JPanel(new FlowLayout());
+            values.add(new JLabel(Bundle.getMessage("MomentumAccelLabel")));
+            values.add(new JSpinner(acceleration));
+            values.add(new JLabel(Bundle.getMessage("MomentumDecelLabel")));
+            values.add(new JSpinner(deceleration));
+            if (JmriJOptionPane.showConfirmDialog(this,
+                    new Object[]{Bundle.getMessage("MomentumUnknown", locomotiveAddress), values},
+                    Bundle.getMessage("MomentumTitle"), JmriJOptionPane.OK_CANCEL_OPTION,
+                    JmriJOptionPane.QUESTION_MESSAGE) != JmriJOptionPane.OK_OPTION) {
+                return null;
+            }
+            accelerationSM.setValue(acceleration.getNumber());
+            decelerationSM.setValue(deceleration.getNumber());
+            momentumKnownFor = locomotiveAddress;
+        }
+        return new StartingMomentum(accelerationSM.getNumber().intValue(), decelerationSM.getNumber().intValue());
     }
 
     /**
@@ -1596,10 +1685,9 @@ public class SpeedoConsoleFrame extends JmriJFrame implements SpeedoListener,
             throttle = null;
         }
 
-        //clean up speed matcher
+        //clean up speed matcher, kept until it is idle, as it has the loco's momentum to put back
         if (speedMatcher != null) {
             speedMatcher.stopSpeedMatcher();
-            speedMatcher = null;
         }
 
         resetGraphButton.setEnabled(true);
@@ -1612,7 +1700,7 @@ public class SpeedoConsoleFrame extends JmriJFrame implements SpeedoListener,
      * either the stop profile or stop speed matching buttons.
      */
     protected synchronized void stopProfileAndSpeedMatch() {
-        if (profileState != ProfileState.IDLE || !speedMatcher.isSpeedMatcherIdle()) {
+        if (profileState != ProfileState.IDLE || (speedMatcher != null && !speedMatcher.isSpeedMatcherIdle())) {
             if (profileState != ProfileState.IDLE) {
                 log.info("Profiling/Speed Matching stopped by user");
             }
@@ -1903,6 +1991,7 @@ public class SpeedoConsoleFrame extends JmriJFrame implements SpeedoListener,
 
                 case READ4:
                     decelerationSM.setValue(value);
+                    momentumKnownFor = locomotiveAddress;
                     progState = ProgState.IDLE;
                     statusLabel.setText(Bundle.getMessage("ProgRdComplete"));
                     break;

@@ -69,6 +69,8 @@
 
   <tocitem text="Insteon " target="html.hardware.powerline.index"/>
 
+  <tocitem text="LCC " target="html.hardware.openlcb.index"/>
+
   <tocitem text="Lenz " target="html.hardware.XPressNet.index"/>
 
   <tocitem text="Lionel TMCC " target="html.hardware.tmcc.index"/>
@@ -745,6 +747,21 @@
    <tocitem text="Edit Node " target="package.jmri.jmrix.ieee802154.swing.nodeconfig.EditNodeFrame"/>
 
    <tocitem text="Configure Node " target="package.jmri.jmrix.ieee802154.swing.nodeconfig.NodeConfigFrame"/>
+
+  </tocitem>
+  <tocitem text="LCC " target="html.hardware.openlcb.index">
+
+      <tocitem text="Configure Nodes " target="package.jmri.jmrix.openlcb.swing.networktree.NetworkTreePane"/>
+
+      <tocitem text="Event Table" target="package.jmri.jmrix.openlcb.swing.eventtable.EventTablePane"/>
+
+      <tocitem text="Memory Tool" target="package.jmri.jmrix.openlcb.swing.memtool.MemoryToolPane"/>
+
+      <tocitem text="Names " target="html.hardware.openlcb.Names"/>
+
+      <tocitem text="Signal Masts " target="html.hardware.openlcb.OlcbSignalMast"/>
+
+      <tocitem text="Send Frame" target="package.jmri.jmrix.openlcb.swing.send.OpenLcbCanSendFrame"/>
 
   </tocitem>
   <tocitem text="Maple " target="html.hardware.maple.index">

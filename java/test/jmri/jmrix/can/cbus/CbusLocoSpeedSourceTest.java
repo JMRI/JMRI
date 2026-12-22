@@ -138,6 +138,28 @@ public class CbusLocoSpeedSourceTest {
     }
 
     @Test
+    public void testSpeedNowReportedWhenAsked() {
+        sessionFor3(7);
+        source.reply(reply(200, CbusConstants.CBUS_DSPD, 7, 0x80 | 64));
+        List<String> now = new ArrayList<>();
+        LocoSpeedSource.Listener asking = new LocoSpeedSource.Listener() {
+            @Override
+            public void speedCommanded(LocoAddress address, float speed, boolean forward, long timeNanos) {
+                now.add(address + " " + speed + (forward ? " forward" : " reverse"));
+            }
+
+            @Override
+            public void released(LocoAddress address, long timeNanos) {
+                now.add(address + " released");
+            }
+        };
+        source.reportSpeedNow(new DccLocoAddress(4, false), asking);
+        assertEquals(List.of(), now, "no session for it");
+        source.reportSpeedNow(new DccLocoAddress(3, false), asking);
+        assertEquals(List.of("3(S) " + (63 / 126f) + " forward"), now);
+    }
+
+    @Test
     public void testJmrisOwnCommandsReported() {
         sessionFor3(7);
         long before = System.nanoTime();

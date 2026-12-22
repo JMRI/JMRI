@@ -7,6 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.geom.Point2D;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -16,8 +19,12 @@ import jmri.Block;
 import jmri.BlockManager;
 import jmri.InstanceManager;
 import jmri.JmriException;
+import jmri.NamedBean;
 import jmri.Path;
+import jmri.SignalHead;
+import jmri.SignalHeadManager;
 import jmri.Turnout;
+import jmri.implementation.VirtualSignalHead;
 import jmri.jmrit.display.layoutEditor.LayoutBlock;
 import jmri.jmrit.display.layoutEditor.LayoutBlockManager;
 import jmri.jmrit.display.layoutEditor.LayoutEditor;
@@ -25,6 +32,7 @@ import jmri.jmrit.logix.OBlock;
 import jmri.jmrit.logix.OBlockManager;
 import jmri.jmrit.logix.OPath;
 import jmri.jmrit.logix.Portal;
+import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
 
@@ -219,6 +227,93 @@ public class OBlocksFromBlocksTest {
         return ob;
     }
 
+    /**
+     * Layout Editor's signal where a train enters a Block goes on the Portal,
+     * protecting the OBlock beyond it, each way, with an offset of 0.
+     */
+    @Test
+    public void testSignalsCopied() {
+        junction();
+        onPanel(west, middle, east, branch);
+        SignalHead intoMiddle = head("IH1");
+        SignalHead intoWest = head("IH2");
+        facing.put("West>Middle", intoMiddle);
+        facing.put("Middle>West", intoWest);
+        OBlocksFromBlocks importer = new OBlocksFromBlocks();
+        importer.importAll();
+        List<OBlocksFromBlocks.PortalSignal> found = importer.layoutSignals();
+
+        assertEquals(2, found.size());
+        assertEquals(2, OBlocksFromBlocks.copySignals(found));
+        Portal p = portal("Middle", "West");
+        assertSame(intoMiddle, p.getSignalProtectingBlock(imported("Middle")));
+        assertSame(intoWest, p.getSignalProtectingBlock(imported("West")));
+        assertEquals(0, p.getFromSignalOffset(), 0.001);
+        assertEquals(0, p.getToSignalOffset(), 0.001);
+        assertNull(portal("Middle", "East").getSignalProtectingBlock(imported("Middle")));
+    }
+
+    /** Without being asked to, nothing goes on the Portals. */
+    @Test
+    public void testSignalsOnlyWhenAsked() {
+        junction();
+        onPanel(west, middle, east, branch);
+        facing.put("West>Middle", head("IH1"));
+        OBlocksFromBlocks importer = new OBlocksFromBlocks();
+        importer.importAll();
+        assertEquals(1, importer.layoutSignals().size());
+        assertNull(portal("Middle", "West").getSignalProtectingBlock(imported("Middle")));
+    }
+
+    /** A signal the user put on a Portal stays, even where Layout Editor has another. */
+    @Test
+    public void testUsersSignalStays() {
+        junction();
+        onPanel(west, middle, east, branch);
+        facing.put("West>Middle", head("IH1"));
+        new OBlocksFromBlocks().importAll();
+        SignalHead mine = head("IH9");
+        portal("Middle", "West").setProtectSignal(mine, 150, imported("Middle"));
+
+        OBlocksFromBlocks again = new OBlocksFromBlocks();
+        again.importAll();
+        List<OBlocksFromBlocks.PortalSignal> found = again.layoutSignals();
+        assertSame(mine, found.get(0).present);
+        assertEquals(0, OBlocksFromBlocks.copySignals(found));
+        assertSame(mine, portal("Middle", "West").getSignalProtectingBlock(imported("Middle")));
+        JUnitAppender.assertWarnMessage("Portal " + portal("Middle", "West").getName()
+                + ": signal IH9 protects Middle, not Layout Editor's IH1: left as it is");
+    }
+
+    /** Track not drawn in Layout Editor has no signals from it. */
+    @Test
+    public void testNotOnAPanel() {
+        junction();
+        facing.put("West>Middle", head("IH1"));
+        OBlocksFromBlocks importer = new OBlocksFromBlocks();
+        importer.importAll();
+        assertTrue(importer.layoutSignals().isEmpty());
+    }
+
+    /** Give each Block a Layout Block, as Layout Editor does. */
+    private static void onPanel(Block... blocks) {
+        LayoutBlockManager lbm = InstanceManager.getDefault(LayoutBlockManager.class);
+        for (Block b : blocks) {
+            lbm.createNewLayoutBlock(null, b.getUserName()).initializeLayoutBlock();
+        }
+    }
+
+    private static SignalHead head(String name) {
+        SignalHead h = new VirtualSignalHead(name);
+        InstanceManager.getDefault(SignalHeadManager.class).register(h);
+        return h;
+    }
+
+    private static Portal portal(String here, String there) {
+        return imported(here).getPortals().stream().filter(p -> name(p, here).equals(there)).findFirst()
+                .orElseThrow();
+    }
+
     /** The ways through an OBlock: the neighbours at each end, then the turnouts. */
     private static Set<String> ways(String userName) {
         OBlock ob = imported(userName);
@@ -242,12 +337,22 @@ public class OBlocksFromBlocksTest {
         return here.equals(p.getFromBlockName()) ? p.getToBlockName() : p.getFromBlockName();
     }
 
+    /** Layout Editor's signals, by "facing>protected" Block user names, so no panel is needed. */
+    private final Map<String, NamedBean> facing = new HashMap<>();
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();
         JUnitUtil.resetProfileManager();
         JUnitUtil.initInternalSensorManager();
         JUnitUtil.initInternalTurnoutManager();
+        JUnitUtil.initInternalSignalHeadManager();
+        InstanceManager.setDefault(LayoutBlockManager.class, new LayoutBlockManager() {
+            @Override
+            public NamedBean getFacingNamedBean(Block facingBlock, Block protectedBlock, LayoutEditor panel) {
+                return facing.get(facingBlock.getUserName() + ">" + protectedBlock.getUserName());
+            }
+        });
     }
 
     @AfterEach

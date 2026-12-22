@@ -1,6 +1,7 @@
 package jmri.jmrit.beantable.oblock;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import jmri.InstanceManager;
 import jmri.implementation.VirtualSignalMast;
@@ -49,6 +50,30 @@ public class SignalEditFrameTest {
         SignalEditFrame sef = new SignalEditFrame("Edit mast1", m, sr, model);
         assertNotNull(sef, "Mast SEF exists");
         sef.initComponents();
+        JUnitUtil.dispose(sef);
+    }
+
+    /**
+     * A signal on a Portal renamed since its tables opened can be edited:
+     * the window shows the Portal under its new name, with its Blocks.
+     */
+    @Test
+    public void testEditSignalOfARenamedPortal() {
+        PortalManager portalMgr = InstanceManager.getDefault(PortalManager.class);
+        OBlockManager oBlockMgr = InstanceManager.getDefault(OBlockManager.class);
+        VirtualSignalMast m = new VirtualSignalMast("IF$vsm:basic:one-searchlight($1)", "mast1");
+        Portal p1 = portalMgr.providePortal("OP1");
+        OBlock b1 = oBlockMgr.provide("OB1");
+        OBlock b2 = oBlockMgr.provide("OB2");
+        p1.setToBlock(b2, false);
+        p1.setFromBlock(b1, false);
+        TableFrames tf = new TableFrames();
+        SignalTableModel model = new SignalTableModel(tf);
+        assertNull(p1.setName("Platform end"), "renamed");
+        SignalTableModel.SignalRow sr = new SignalTableModel.SignalRow(m, b1, p1, b2, 0.0f, false);
+
+        SignalEditFrame sef = ThreadingUtil.runOnGUIwithReturn(() -> new SignalEditFrame("Edit mast1", m, sr, model));
+        assertNotNull(sef, "the window opened");
         JUnitUtil.dispose(sef);
     }
 

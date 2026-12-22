@@ -45,6 +45,10 @@
 
         <h4>DCC++ and DCC-EX</h4>
             <ul>
+                <li>JMRI now sends the fast clock time to the command station as a 24-hour time.
+                    Before, 3:30 PM went to the command station as 3:30 AM. If you changed the times
+                    in your EXRAIL scripts because of this, change them back to the correct
+                    times.</li>
                 <li></li>
             </ul>
 
@@ -268,6 +272,8 @@
 
         <h4>ESU</h4>
             <ul>
+                <li>ESU LokSound 5 and LokPilot 5: the German label for the Firebox output is now
+                    "Feuerb&uuml;chse", not "Bremsen 2" (Brake 2).</li>
                 <li></li>
             </ul>
 
@@ -473,6 +479,41 @@
              <li>Tools &gt; Train Tracking &gt; Set-up Checks no longer reports, in scales smaller
                  than HO, a Section's stop point less than 100 mm past the last place before it
                  where a train is seen, and its report of one further away is shorter.</li>
+             <li>The turnouts a train needs in a Section allocated to it are locked until the
+                 Section is released, so a panel, a Route, Logix or a script can't change them under
+                 the train. Dispatcher Options, Hold Turnouts in Allocated Sections, turns this off.</li>
+             <li>Activate New Train offers the Momentum off, Brake and Drive hold functions of the
+                 loco's roster entry as its Functions Off at Start, and Check Starting and Stopping
+                 Settings lists the roles and warns when a Zimo decoder's brake key has no Brake
+                 role.</li>
+             <li>The Dispatcher window no longer shows an error now and then while the auto
+                 allocator works through its requests.</li>
+             <li>A turnout held for a train in an allocated Section that is changed from outside
+                 JMRI, by a cab, a push button, another node, or by hand where its feedback shows
+                 it, is now set back at once, and the log says which turnout, the position and the
+                 train.</li>
+             <li>A train whose route crosses from one of its Sections to the next over a crossover
+                 is allocated past it again (5.19.2 stopped allocating there).</li>
+             <li>A train that runs on past the end of its Section, its front into the next one, no
+                 longer waits there for ever. Where train tracking is sure the train alone is in
+                 that Section, it is allocated to the train, which goes on.</li>
+             <li>Dispatcher Options has Stop by Speed Profile: Response Time, how long a stop by
+                 speed profile assumes a train runs on after the stop is ordered. The default, 1,500
+                 ms, is what earlier versions always used; set it lower for locos that respond
+                 sooner, such as simulated locos with no momentum.</li>
+             <li>An automatic train that reverses at the end of its Transit, or goes back to its
+                 start, no longer waits for ever when its tail is still in the Section it came
+                 through: it goes back through that Section, which it still holds, and on.
+                 Allocating by safe Sections, a train whose route goes round a loop to its own tail
+                 is no longer stopped by its own Sections. A train that reverses back through a
+                 ghost Block it went out through, as to and from a turntable road, is no longer
+                 stopped as having disappeared.</li>
+             <li>With Prevent Deadlock on, a train whose Train Info names a next train is taken to
+                 run on into that train's Transit, rather than to stand at its end for good, when
+                 the next train starts by itself.</li>
+             <li>With Prevent Deadlock on, the warning when a train is started no longer says the
+                 trains can't all run their Transits when the check couldn't tell; it says the check
+                 couldn't tell, and that trains may wait.</li>
              <li></li>
         </ul>
 
@@ -501,6 +542,8 @@
             <li>The turntable editor has a new setting, Bridge turns, for which end of the bridge a
                 DCC controlled turntable brings to the selected ray: the long end (the default) or
                 the shorter way round. Only simulated trains use it.</li>
+            <li>Looking for the signal head between two Blocks no longer fails with an exception
+                where the turnout at the boundary has a leg with no track joined to it.</li>
         </ul>
 
         <h4>NX - Entry/Exit Tool</h4>
@@ -556,6 +599,8 @@
     <h3>Preferences</h3>
         <a id="Preferences" name="Preferences"></a>
         <ul>
+            <li>In the Train Tracking preferences, the text now sits above each value and wraps, so
+                that long translations fit.</li>
             <li></li>
         </ul>
 
@@ -573,6 +618,11 @@
                 the profile ends, keeping the speeds measured. Empty, as by default, it waits for
                 ever as before. At the end of a profile, any speed no faster than a lower setting's
                 in the same direction is listed, to be checked.</li>
+            <li>The Function Labels can now say what a function does for running the loco
+                automatically: Momentum off, Brake, Drive hold, Load or Sound on.</li>
+            <li>A speed profile's change of speed over a distance, including Dispatcher's stop by
+                speed profile, is now planned in the speed steps the loco is sent, so it ends where
+                it was planned to. The difference is largest in 28 step mode.</li>
             <li></li>
         </ul>
 
@@ -640,7 +690,8 @@
             <li>Train tracking now follows the speed step a loco was sent, not the speed setting a
                 throttle was asked for, and is told of loco functions turned on and off, from JMRI's
                 own throttles and, on CBUS, from every cab on the bus.</li>
-            <li></li>
+            <li>Fixed an issue where the throttle would not correctly release momentary function when using keyboard shortcuts. See issue <a href="https://github.com/JMRI/JMRI/issues/16225">16225</a></li>
+            <li>Fixed an issue where after a drag'n drop of a throttle frame from one column to another inside the throttle list window, the controlled throttle for that window was not updated correctly.</li>
         </ul>
 
     <h3>Timetable</h3>
@@ -670,6 +721,19 @@
         <ul>
             <li>New preferences Keep off track held by Dispatcher, Keep off track ahead of moving
                 trains and Keep off Entry/Exit routes. Each is off by default.</li>
+            <li>Finding a route on a layout with loops is faster and uses much less memory. The
+                routes offered are the same.</li>
+            <li>OBlocks: Import Blocks as Occupancy Blocks, in the OBlock tables' Options menu, now
+                makes one OBlock for each Block whatever its system name, and only OPaths a train
+                can follow, each with the turnouts it needs. Track drawn in Layout Editor can be
+                used by Warrants without entering it again. With the tabbed tables, the Tables
+                window now shows the Options menu while Occupancy Blocks is selected.</li>
+            <li>An Occupancy Block now changes its occupancy sensor and length when the Block of the
+                same name, which Import Blocks as Occupancy Blocks made it from, has them changed.</li>
+            <li>Import Blocks as Occupancy Blocks now offers to put Layout Editor's signals on the
+                Portals, so they don't have to be entered again. A Portal that has been renamed is
+                found by its new name: editing a signal on it in the tabbed Occupancy Block tables
+                no longer fails.</li>
             <li></li>
         </ul>
 
@@ -706,6 +770,43 @@
                 report.
                 A client can also send back the train of an OBlock when the
                 train does not change. Before, the server could reject it.</li>
+            <li>JSON server: in the JSON schemas for Operations trains,
+                locations, tracks, kernels and car types, messages from a
+                client can now include the properties that only the server
+                sets. The server ignores them. The schemas for tracks now
+                allow spurs.</li>
+            <li>JSON server: a client can now send back an Operations train,
+                location or track that it got from the server. Before, the
+                server rejected a train that did not move, and a location or
+                track with no reporter. An empty or null reporter now clears
+                the reporter of a location or track. A null destination now
+                clears the destination of a car or engine that is not in a
+                built train.</li>
+            <li>JSON server: renaming an Operations kernel to the name that it
+                already has no longer deletes the kernel.</li>
+            <li>JSON server: creating an Operations track with an empty or null
+                type is now an error.</li>
+            <li>JSON server: in the JSON schemas for roster entries, roster
+                groups, consists, power, system connections and most of the
+                other types, messages from a client can now include the
+                properties that only the server sets. The server ignores
+                them.</li>
+            <li>JSON server: a client can now send back a system connection
+                that it got from the server. Before, the server rejected it if
+                the message had a token. If nothing in the connection is
+                different, the server no longer saves the profile or asks for a
+                restart.</li>
+            <li>JSON server: the JSON schemas for throttles now accept a speed
+                from a client, and functions up to F84. This change was in JMRI
+                5.19.2.</li>
+            <li>JSON server: a session logout with a token that is missing or
+                not logged in now gets an error. Before, the server replied as
+                if the logout worked. This change was in JMRI 5.19.2.</li>
+            <li>A new help page, <a href=
+                "https://www.jmri.org/help/en/html/doc/Technical/JsonSchema.shtml">JSON
+                Schema Usage</a>, tells authors of JSON clients how to get the
+                schemas and validate messages with them. It also tells JMRI
+                developers how to change and test a schema.</li>
             <li>Each login to the permission system, from a browser or a JSON client, gets a new
                 session ID that can't be predicted. A new help page, Web Access from the Internet,
                 says how to put a reverse proxy in front of the web server for HTTPS and a limit on
@@ -786,6 +887,11 @@
             <li>Simulated trains: Place Simulated Train, with Also tell train tracking it is here
                 ticked, gives train tracking the train's length and how it is detected, as well as
                 where it is.</li>
+            <li>Simulated trains: a loco's decoder now takes the CVs written to it on the main while
+                its train is placed (CV3, CV4, CV19, CV23 and CV24), as a real decoder does. A
+                consist made in the Consist Tool while trains run is followed, whichever connection
+                makes it: the locos follow the consist address, and their own address again once
+                taken out.</li>
             <li>API: new <code>jmri.BlockHolders</code>, which says what holds the track of a Block,
                 and <code>jmri.implementation.TrainHoldsBlockAhead</code>.</li>
             <li>API: <code>jmri.BlockPower</code> says whether a Block's track is powered, unpowered
@@ -801,5 +907,22 @@
                 <code>jmri.jmrit.trainrecord.BlockExits</code>.</li>
             <li>API: <code>jmri.jmrit.trainrecord.DetectorDelays</code>;
                 <code>TrainTrackingMeasurements.setDetectorDelay(Block, double)</code>.</li>
+            <li>API: new <code>jmri.jmrix.ThrottleSpeedLimits</code>, through which several holders
+                each set a speed limit on a locomotive, the lowest applying at once to running
+                locos.</li>
+            <li>API: new <code>jmri.jmrit.roster.FunctionRole</code>.</li>
+            <li>Installers: a PR's /build-installers build is also put on jmri.org, for testers
+                without a GitHub account, and removed 14 days after the PR's last build.</li>
+            <li>Speedometer: After speed matching, a loco's momentum (CV 3 and CV 4) is put back to
+                the values it had. It was left at 0.</li>
+            <li>Train tracking: JMRI no longer reads each tracked loco's roster file every second.
+                Dispatcher users had this in 5.19.2, as Dispatcher's trains are tracked.</li>
+            <li>Train tracking: Tools &gt; Train Tracking &gt; Advice now lists a train that runs
+                more than 10% faster, or slower, than its lead loco's speed profile gives, wherever
+                it has been compared. Profile the loco again.</li>
+            <li>Simulated Trains: A simulated loco put in a consist on a LocoNet Simulator no longer
+                sometimes ignores the consist's speed.</li>
+            <li>API: <code>TrainTrackingAdvice.getProfileDrift</code>, <code>setProfileDrift</code>
+                (a script can change the 10%).</li>
         </ul>
 

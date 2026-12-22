@@ -254,6 +254,9 @@ public class ActiveTrain implements PropertyChangeProvider {
     // Changed as Sections are allocated and released, and read by the train's
     // Block change handling on another thread: each read sees one whole list
     private final List<AllocatedSection> mAllocatedSections = new CopyOnWriteArrayList<>();
+    // the train's allocations made while it was allocating its Transit in reverse
+    private final java.util.Set<AllocatedSection> allocatedInReverse =
+            java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
     private Section mLastAllocatedSection = null;
     private Section mLastAllocOverrideSafe = null;
     private int mLastAllocatedSectionSeqNumber = 0;
@@ -1093,18 +1096,13 @@ public class ActiveTrain implements PropertyChangeProvider {
     public void addAllocatedSection(AllocatedSection as) {
         if (as != null) {
             mAllocatedSections.add(as);
+            if (mAllocationReversed) {
+                allocatedInReverse.add(as);
+            }
             setWaitingFor(null);
             if (as.getSection() == mNextSectionToAllocate) {
                 // this  is the next Section in the Transit, update pointers
-                mLastAllocatedSection = as.getSection();
-                mLastAllocOverrideSafe = null;
-                mLastAllocatedSectionSeqNumber = mNextSectionSeqNumber;
-                mNextSectionToAllocate = as.getNextSection();
-                mNextSectionSeqNumber = as.getNextSectionSequence();
-                mNextSectionDirection = getAllocationDirectionFromSectionAndSeq(
-                        mNextSectionToAllocate, mNextSectionSeqNumber);
-                as.setAllocationNumber(mNextAllocationNumber);
-                mNextAllocationNumber++;
+                goOnInto(as);
             } else {
                 // this is an extra allocated Section
                 as.setAllocationNumber(-1);
@@ -1131,6 +1129,99 @@ public class ActiveTrain implements PropertyChangeProvider {
         }
     }
 
+    /*
+     * The train's next Section in its Transit is now allocated to it: the
+     * Section after it is next.
+     */
+    private void goOnInto(AllocatedSection as) {
+        mLastAllocatedSection = as.getSection();
+        mLastAllocOverrideSafe = null;
+        mLastAllocatedSectionSeqNumber = mNextSectionSeqNumber;
+        mNextSectionToAllocate = as.getNextSection();
+        mNextSectionSeqNumber = as.getNextSectionSequence();
+        mNextSectionDirection = getAllocationDirectionFromSectionAndSeq(
+                mNextSectionToAllocate, mNextSectionSeqNumber);
+        as.setAllocationNumber(mNextAllocationNumber);
+        mNextAllocationNumber++;
+    }
+
+    /**
+     * The allocation this train holds of the next Section of its Transit, if
+     * it holds one from before it turned round: after reversing, or going
+     * back to its start, a train may still hold the Section it came through,
+     * while its tail is in it. A Section held from this way round, as when a
+     * train's route goes round a loop to where its own tail is, is not one:
+     * the train waits for its tail to leave it.
+     *
+     * <p>
+     * Only once the train has turned round: it runs the way its Sections
+     * are now allocated. Allocation turns round as soon as the last Section
+     * of the way it was going is allocated, while the train may still be on
+     * its way there, holding the Sections ahead of it; those are not behind
+     * it to go back through. The train turns round when it stops there, at
+     * the end of its Transit or back at its start.
+     *
+     * @param s   the Section asked for
+     * @param seq its sequence number in the Transit
+     * @return the train's allocation of it at that sequence number, if the
+     *         Section is the train's next, the train has held it since
+     *         before it turned round, and has turned round; otherwise null
+     */
+    AllocatedSection getAllocationToGoBackThrough(Section s, int seq) {
+        if (s == null || s != mNextSectionToAllocate || seq != mNextSectionSeqNumber
+                || mTransitReversed != mAllocationReversed) {
+            return null;
+        }
+        synchronized (sectionStateLock) {
+            for (AllocatedSection as : mAllocatedSections) {
+                if (as.getSection() == s && as.getSequence() == seq && !releasing.contains(as)
+                        && allocatedInReverse.contains(as) != mAllocationReversed) {
+                    return as;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Whether this train holds a Section.
+     *
+     * @param s the Section
+     * @return true if one of the train's allocations is of it
+     */
+    boolean holds(Section s) {
+        for (AllocatedSection as : mAllocatedSections) {
+            if (as.getSection() == s) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Go on through a Section this train holds already, as the next Section
+     * of its Transit: given a new allocation number, it is released after
+     * the Sections the train now leaves behind it.
+     *
+     * @param as the train's allocation of the Section, with its next Section
+     *           set for the way the train now goes
+     */
+    void goBackThrough(AllocatedSection as) {
+        if (mAllocationReversed) {
+            allocatedInReverse.add(as);
+        } else {
+            allocatedInReverse.remove(as);
+        }
+        setWaitingFor(null);
+        goOnInto(as);
+        if ((mStatus == WAITING) && mStarted) {
+            setStatus(RUNNING);
+        }
+        reserveInTrainRecord();
+        firePropertyChange(PROPERTY_SECTION_ALLOCATED, as, null);
+        refreshPanel();
+    }
+
     private void refreshPanel() {
         var editorManager = InstanceManager.getDefault(jmri.jmrit.display.EditorManager.class);
         for (var panel : editorManager.getAll(jmri.jmrit.display.layoutEditor.LayoutEditor.class)) {
@@ -1146,6 +1237,7 @@ public class ActiveTrain implements PropertyChangeProvider {
         boolean removed;
         synchronized (sectionStateLock) {
             removed = mAllocatedSections.remove(as);
+            allocatedInReverse.remove(as);
         }
         if (!removed) {
             log.error("Attempt to remove an unallocated Section {}", as.getSection().getDisplayName(USERSYS));

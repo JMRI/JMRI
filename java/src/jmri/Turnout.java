@@ -578,7 +578,9 @@ public interface Turnout extends DigitalIO, VariableControlSpanBean {
      * This lock is kept by JMRI and doesn't depend on the hardware. Commands
      * that reach the turnout from outside JMRI, such as from a cab or a push
      * button, are not stopped by it; {@link #setLocked(int, boolean)} with a
-     * system that supports it does that.
+     * system that supports it does that, and
+     * {@link #lock(Object, int, boolean)} can put the turnout back after
+     * such a change.
      * <p>
      * On a change of holders, fires Property Change
      * {@link #PROPERTY_LOCK_HOLDERS}.
@@ -596,6 +598,30 @@ public interface Turnout extends DigitalIO, VariableControlSpanBean {
     @InvokeOnLayoutThread
     default boolean lock(@Nonnull Object holder, int position) {
         return false;
+    }
+
+    /**
+     * Lock the turnout for a holder, as {@link #lock(Object, int)} does, and,
+     * if asked, put it back: while the holder holds it, a change to the other
+     * position that comes from outside JMRI, such as a command from a cab or
+     * another node seen on the bus, or points moved by hand that its feedback
+     * reports, is undone at once by commanding the turnout back, with a
+     * warning naming the turnout and its holders. A turnout held for a train
+     * is held this way.
+     *
+     * @param holder   the holder; see {@link #lock(Object, int)}
+     * @param position {@link #CLOSED} or {@link #THROWN}
+     * @param putBack  true to put the turnout back when it is changed from
+     *                 outside JMRI while this holder holds it
+     * @return true if the holder now holds the turnout in that position; false
+     *         if another holder holds it in the other position
+     * @throws IllegalArgumentException if position is neither CLOSED nor
+     *                                  THROWN
+     * @since 5.19.3
+     */
+    @InvokeOnLayoutThread
+    default boolean lock(@Nonnull Object holder, int position, boolean putBack) {
+        return lock(holder, position);
     }
 
     /**

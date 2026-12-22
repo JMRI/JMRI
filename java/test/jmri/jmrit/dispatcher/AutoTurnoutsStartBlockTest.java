@@ -45,6 +45,7 @@ public class AutoTurnoutsStartBlockTest {
     private Block northPlatform;
     private Block southPlatform;
     private Turnout stationWestEnd;
+    private boolean legsMoved;
 
     // facing the turnout: from the West Block, through the switch, to the North Platform
     @Test
@@ -130,6 +131,54 @@ public class AutoTurnoutsStartBlockTest {
         loadTrain(t, westSwitch);
         JUnitUtil.waitFor(() -> allocated(sw), "Section allocated");
         assertEquals(Turnout.CLOSED, stationWestEnd.getKnownState(), "turnout unchanged");
+    }
+
+    /**
+     * The turnout joins two tracks that are both in the train's Block (a loop
+     * or a siding within one Block), and the Block is entered along one of
+     * them. A train standing on the other needs the turnout the other way, and
+     * which it is on is not known: so the turnout is not checked, as before.
+     * It was checked against the track the Block is entered along, and a train
+     * on the other was told to set the turnout against itself.
+     */
+    @Test
+    public void testTurnoutJoiningTwoTracksOfTheBlockIsNotChecked() {
+        int forSouthLeg = stateTo(southPlatform);
+        bothLegsIntoTheSwitchBlock();
+        assertTrue(legsMoved, "the turnout was found on the panel");
+        Section sw = InstanceManager.getDefault(SectionManager.class).createNewSection("Test Switch One Entry");
+        assertNotNull(sw);
+        sw.addBlock(westSwitch);
+        sw.addToForwardList(new EntryPoint(westSwitch, westBlock, "West"));
+        sw.addToReverseList(new EntryPoint(westSwitch, northPlatform, "East"));
+        Section wb = InstanceManager.getDefault(SectionManager.class).createNewSection("Test West Block");
+        assertNotNull(wb);
+        wb.addBlock(westBlock);
+        wb.addToReverseList(new EntryPoint(westBlock, westSwitch, "East"));
+        Transit t = transit("Switch to West", sw, wb);
+        // the train stands on the South leg, with the turnout set for it
+        stationWestEnd.setCommandedState(forSouthLeg);
+        occupy(westSwitch);
+
+        loadTrain(t, westSwitch);
+        JUnitUtil.waitFor(() -> allocated(sw), "Section allocated");
+        assertEquals(forSouthLeg, stationWestEnd.getKnownState(), "turnout unchanged");
+    }
+
+    /** Put the track on both diverging legs of Station West End into the switch's Block. */
+    private void bothLegsIntoTheSwitchBlock() {
+        jmri.util.ThreadingUtil.runOnGUI(() -> {
+            for (jmri.jmrit.display.layoutEditor.LayoutEditor panel : InstanceManager.getDefault(
+                    jmri.jmrit.display.EditorManager.class).getAll(jmri.jmrit.display.layoutEditor.LayoutEditor.class)) {
+                for (jmri.jmrit.display.layoutEditor.LayoutTurnout lt : panel.getLayoutTurnouts()) {
+                    if (lt.getTurnout() == stationWestEnd) {
+                        ((jmri.jmrit.display.layoutEditor.TrackSegment) lt.getConnectB()).setLayoutBlock(lt.getLayoutBlock());
+                        ((jmri.jmrit.display.layoutEditor.TrackSegment) lt.getConnectC()).setLayoutBlock(lt.getLayoutBlock());
+                        legsMoved = true;
+                    }
+                }
+            }
+        });
     }
 
     // a train standing in the first Block of a two Block Section, facing the turnout

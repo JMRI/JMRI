@@ -18,7 +18,9 @@
  * {@code $id} is a name only and JMRI does not serve a schema at that URL. A
  * schema that JMRI sends includes, in its {@code $defs}, every other schema
  * that it refers to, so a client can validate a message with that schema
- * alone.
+ * alone. See <a href=
+ * "https://www.jmri.org/help/en/html/doc/Technical/JsonSchema.shtml">JSON Schema
+ * Usage</a> for how to use, change and test the schemas.
  * <p>
  * The data object types supported in a running JMRI instance for both RESTful
  * and socket interfaces can be listed at <a href=
@@ -39,9 +41,11 @@
  * method. <strong>Note to developers:</strong> this should be an idempotent
  * method.</dd>
  * <dt>{@value jmri.server.json.JSON#POST}</dt>
- * <dd>Modify the requested object.</dd>
+ * <dd>Change an existing object. Only the properties in the request
+ * change.</dd>
  * <dt>{@value jmri.server.json.JSON#PUT}</dt>
- * <dd>Create the requested object. <strong>Note to developers:</strong> this
+ * <dd>Create an object. To change an existing object, use
+ * <code>{@value jmri.server.json.JSON#POST}</code>. <strong>Note to developers:</strong> this
  * should be an idempotent method if the requested object already exists (i.e.,
  * this request should not modify an existing object if a new object cannot be
  * created).</dd>
