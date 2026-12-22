@@ -333,7 +333,10 @@
           command to reach the loco and the decoder to respond. The stop is planned that much
           sooner. The default, 1,500 ms, is what earlier versions always used. Set it lower for
           locos that respond sooner, and to 0 for simulated locos with no momentum, which
-          otherwise stop short of where they should.</p>
+          otherwise stop short of where they should. A stop by speed profile also allows for the
+          decoder's momentum (its CV4, or the Braking Test), so this time need not cover the
+          decoder slowing: if it was set longer to stop locos with momentum in time, it can be set
+          back to how long the command takes to reach the loco.</p>
         </li>
 
         <li>
