@@ -225,6 +225,119 @@ public class AutoTurnoutsTest {
         assertEquals(Turnout.CLOSED, b.getKnownState(), "not moved: the Block is occupied");
     }
 
+    // --- whether a turnout's state depends on which track of the standing Block the train is on ---
+
+    private final jmri.jmrit.display.layoutEditor.LayoutBlock standing = mock(jmri.jmrit.display.layoutEditor.LayoutBlock.class);
+    private final jmri.jmrit.display.layoutEditor.LayoutBlock from = mock(jmri.jmrit.display.layoutEditor.LayoutBlock.class);
+    private final jmri.jmrit.display.layoutEditor.LayoutBlock beyond = mock(jmri.jmrit.display.layoutEditor.LayoutBlock.class);
+
+    private static jmri.jmrit.display.layoutEditor.TrackSegment track(jmri.jmrit.display.layoutEditor.LayoutBlock in) {
+        jmri.jmrit.display.layoutEditor.TrackSegment t = mock(jmri.jmrit.display.layoutEditor.TrackSegment.class);
+        when(t.getLayoutBlock()).thenReturn(in);
+        return t;
+    }
+
+    /** A plain turnout with track on its throat and on its two legs. */
+    private static LayoutTurnout points(jmri.jmrit.display.layoutEditor.LayoutTrack throat,
+            jmri.jmrit.display.layoutEditor.LayoutTrack legB, jmri.jmrit.display.layoutEditor.LayoutTrack legC) {
+        LayoutTurnout lt = mock(LayoutTurnout.class);
+        when(lt.isTurnoutTypeTurnout()).thenReturn(true);
+        when(lt.getConnectA()).thenReturn(throat);
+        when(lt.getConnectB()).thenReturn(legB);
+        when(lt.getConnectC()).thenReturn(legC);
+        return lt;
+    }
+
+    /** Join the far end of one piece of track to the next with an anchor point. */
+    private static void anchor(LayoutTurnout lt, jmri.jmrit.display.layoutEditor.TrackSegment first,
+            jmri.jmrit.display.layoutEditor.TrackSegment next) {
+        jmri.jmrit.display.layoutEditor.PositionablePoint p = mock(jmri.jmrit.display.layoutEditor.PositionablePoint.class);
+        when(first.getConnect1()).thenReturn(lt);
+        when(first.getConnect2()).thenReturn(p);
+        when(p.getConnect1()).thenReturn(first);
+        when(p.getConnect2()).thenReturn(next);
+        if (next != null) {
+            when(next.getConnect1()).thenReturn(p);
+        }
+    }
+
+    // a leg leaves the Block: the Blocks on the route say which leg, so the turnout is checked, as in 5.19.2
+    @Test
+    public void testTurnoutWithALegInAnotherBlockIsChecked() {
+        assertFalse(AutoTurnouts.dependsOnTrackOfBlock(points(track(from), track(beyond), track(standing)), standing, from));
+        assertFalse(AutoTurnouts.dependsOnTrackOfBlock(points(track(from), track(standing), track(beyond)), standing, from));
+        assertFalse(AutoTurnouts.dependsOnTrackOfBlock(points(track(from), track(beyond), track(beyond)), standing, from));
+        // and whichever way the train meets it
+        assertFalse(AutoTurnouts.dependsOnTrackOfBlock(points(track(beyond), track(from), track(standing)), standing, from));
+    }
+
+    // both legs carry on in the Block, and the train comes to the turnout at its throat: checked, as in 5.19.2
+    @Test
+    public void testFacingTurnoutWithBothLegsInTheBlockIsChecked() {
+        // the Block's boundary is at the throat
+        assertFalse(AutoTurnouts.dependsOnTrackOfBlock(points(track(from), track(standing), track(standing)), standing, from));
+        // the Block's boundary is at an anchor point, a piece of track back from the throat
+        jmri.jmrit.display.layoutEditor.TrackSegment stub = track(standing);
+        LayoutTurnout lt = points(stub, track(standing), track(standing));
+        anchor(lt, stub, track(from));
+        assertFalse(AutoTurnouts.dependsOnTrackOfBlock(lt, standing, from));
+        // and two pieces of track back
+        jmri.jmrit.display.layoutEditor.TrackSegment stub1 = track(standing);
+        jmri.jmrit.display.layoutEditor.TrackSegment stub2 = track(standing);
+        LayoutTurnout lt2 = points(stub1, track(standing), track(standing));
+        anchor(lt2, stub1, stub2);
+        jmri.jmrit.display.layoutEditor.PositionablePoint p = mock(jmri.jmrit.display.layoutEditor.PositionablePoint.class);
+        when(stub2.getConnect2()).thenReturn(p);
+        when(p.getConnect1()).thenReturn(stub2);
+        jmri.jmrit.display.layoutEditor.TrackSegment outside = track(from);
+        when(p.getConnect2()).thenReturn(outside);
+        assertFalse(AutoTurnouts.dependsOnTrackOfBlock(lt2, standing, from));
+    }
+
+    // both legs carry on in the Block, and the train runs through it from a leg: which leg is not known
+    @Test
+    public void testTrailingTurnoutJoiningTwoTracksOfTheBlockIsNotChecked() {
+        // the throat's track leaves the Block for the Block the train goes to, not the one it came from
+        assertTrue(AutoTurnouts.dependsOnTrackOfBlock(points(track(beyond), track(standing), track(standing)), standing, from));
+        jmri.jmrit.display.layoutEditor.TrackSegment stub = track(standing);
+        LayoutTurnout lt = points(stub, track(standing), track(standing));
+        anchor(lt, stub, track(beyond));
+        assertTrue(AutoTurnouts.dependsOnTrackOfBlock(lt, standing, from));
+    }
+
+    // both legs carry on in the Block, and which way the train meets the turnout is not worked out: not checked
+    @Test
+    public void testTurnoutJoiningTwoTracksOfTheBlockNotWorkedOutIsNotChecked() {
+        // the throat's track meets another turnout
+        jmri.jmrit.display.layoutEditor.TrackSegment toTurnout = track(standing);
+        LayoutTurnout lt = points(toTurnout, track(standing), track(standing));
+        when(toTurnout.getConnect1()).thenReturn(lt);
+        when(toTurnout.getConnect2()).thenReturn(mock(LayoutTurnout.class));
+        assertTrue(AutoTurnouts.dependsOnTrackOfBlock(lt, standing, from));
+        // the throat's track ends, at an end bumper
+        jmri.jmrit.display.layoutEditor.TrackSegment toBumper = track(standing);
+        LayoutTurnout lt2 = points(toBumper, track(standing), track(standing));
+        anchor(lt2, toBumper, null);
+        assertTrue(AutoTurnouts.dependsOnTrackOfBlock(lt2, standing, from));
+        // nothing on the throat
+        assertTrue(AutoTurnouts.dependsOnTrackOfBlock(points(null, track(standing), track(standing)), standing, from));
+        // the entry's Block is not on the panel
+        assertTrue(AutoTurnouts.dependsOnTrackOfBlock(points(track(from), track(standing), track(standing)), standing, null));
+    }
+
+    // what the rule does not judge is checked as in 5.19.2
+    @Test
+    public void testRuleLeavesOtherTurnoutsAlone() {
+        // a crossover or a slip
+        LayoutTurnout xover = points(track(beyond), track(standing), track(standing));
+        when(xover.isTurnoutTypeTurnout()).thenReturn(false);
+        assertFalse(AutoTurnouts.dependsOnTrackOfBlock(xover, standing, from));
+        // a leg with nothing on it
+        assertFalse(AutoTurnouts.dependsOnTrackOfBlock(points(track(beyond), null, track(standing)), standing, from));
+        // the standing Block is not on a panel
+        assertFalse(AutoTurnouts.dependsOnTrackOfBlock(points(track(beyond), track(standing), track(standing)), null, from));
+    }
+
     // With the Block not occupied (a layout without occupancy detection), a wrong turnout is set.
     @Test
     public void testStandingBlockNotOccupiedTurnoutSet() {
