@@ -18,7 +18,9 @@ import jmri.TrainRecord;
  * a braking section towards the way it is going on, while the signal mast
  * that clears the section shows its stop aspect (or while no mast is set for
  * it). Such a train was stopped on purpose, by the track, and is not
- * stalled.
+ * stalled. The way it is going on is the way its paths are set; where none
+ * is, as when a turnout ahead is set against it, a braking section towards
+ * any neighbour on holds it.
  * <p>
  * Whether a train obeys braking sections is a roster attribute,
  * {@link #OBEYS_ATTRIBUTE}, set to {@code yes} on its lead loco's roster
@@ -59,16 +61,26 @@ public final class BrakingSections {
      *                 known
      * @return true if the train obeys braking sections, and the Block is one
      *         towards a neighbour it can go on to along a set path whose
-     *         clearing mast, if any, shows its stop aspect
+     *         clearing mast, if any, shows its stop aspect; where no path
+     *         on is set, as when a turnout ahead is set against the train,
+     *         towards any neighbour on
      */
     public static boolean isHeldByTrack(@Nonnull TrainRecord record, @Nonnull Block block,
             @CheckForNull Block cameFrom) {
         if (!obeys(record)) {
             return false;
         }
+        // with no way on set, the train can't tell which way it would go on: any braking section on holds it
+        boolean wayOnSet = false;
+        for (Path p : block.getPaths()) {
+            if (p.getBlock() != null && p.getBlock() != cameFrom && block.isPathSet(p)) {
+                wayOnSet = true;
+            }
+        }
         for (Path p : block.getPaths()) {
             Block towards = p.getBlock();
-            if (towards == null || towards == cameFrom || !block.isPathSet(p) || !block.isBrakingTowards(towards)) {
+            if (towards == null || towards == cameFrom || (wayOnSet && !block.isPathSet(p))
+                    || !block.isBrakingTowards(towards)) {
                 continue;
             }
             if (isAtStop(block.getBrakingClearedBy(towards))) {
