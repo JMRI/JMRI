@@ -1919,10 +1919,9 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
     }
 
     public void allocateNewActiveTrain(ActiveTrain at) {
-        if (at.getDelayedStart() == ActiveTrain.SENSORDELAY && at.getDelaySensor() != null) {
-            if (at.getDelaySensor().getState() != jmri.Sensor.ACTIVE) {
-                at.initializeDelaySensor();
-            }
+        if (at.getDelayedStart() == ActiveTrain.SENSORDELAY && at.getDelaySensor() != null && !at.getStarted()) {
+            // starts the train at once if the sensor is active already
+            at.initializeDelaySensor();
         }
         AllocationRequest ar = at.initializeFirstAllocation();
         if (ar == null) {

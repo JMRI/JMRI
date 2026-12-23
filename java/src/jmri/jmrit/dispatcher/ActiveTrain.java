@@ -840,33 +840,47 @@ public class ActiveTrain implements PropertyChangeProvider {
     private java.beans.PropertyChangeListener restartSensorListener = null;
     private java.beans.PropertyChangeListener restartAllocationSensorListener = null;
 
+    /**
+     * Start the train when its start sensor goes active, or at once if it is
+     * active already.
+     */
     public void initializeDelaySensor() {
         if (mStartSensor == null) {
             log.error("Call to initialise delay on start sensor, but none specified");
             return;
         }
         if (delaySensorListener == null) {
-            final ActiveTrain at = this;
             delaySensorListener = e -> {
                 if (Sensor.PROPERTY_KNOWN_STATE.equals(e.getPropertyName())
                         && ((Integer) e.getNewValue()) == Sensor.ACTIVE) {
-                    getDelaySensor().removePropertyChangeListener(delaySensorListener);
-                    mDispatcher.removeDelayedTrain(at);
-                    setStarted();
-                    mDispatcher.queueScanOfAllocationRequests();
-                    if (resetStartSensor) {
-                        try {
-                            getDelaySensor().setKnownState(Sensor.INACTIVE);
-                            log.debug("Start sensor {} set back to inActive", getDelaySensor().getDisplayName(USERSYS));
-                        } catch (jmri.JmriException ex) {
-                            log.error("Error resetting start sensor {} back to inActive",
-                                getDelaySensor().getDisplayName(USERSYS));
-                        }
-                    }
+                    startOnDelaySensor();
                 }
             };
         }
         getDelaySensor().addPropertyChangeListener(delaySensorListener);
+        if (getDelaySensor().getKnownState() == Sensor.ACTIVE) {
+            startOnDelaySensor();
+        }
+    }
+
+    /**
+     * The start sensor is active: start the train, and set the sensor back to
+     * inactive if asked to.
+     */
+    private void startOnDelaySensor() {
+        getDelaySensor().removePropertyChangeListener(delaySensorListener);
+        mDispatcher.removeDelayedTrain(this);
+        setStarted();
+        mDispatcher.queueScanOfAllocationRequests();
+        if (resetStartSensor) {
+            try {
+                getDelaySensor().setKnownState(Sensor.INACTIVE);
+                log.debug("Start sensor {} set back to inActive", getDelaySensor().getDisplayName(USERSYS));
+            } catch (jmri.JmriException ex) {
+                log.error("Error resetting start sensor {} back to inActive",
+                    getDelaySensor().getDisplayName(USERSYS));
+            }
+        }
     }
 
     public void initializeRestartSensor(Sensor restartSensor, boolean resetSensor) {
