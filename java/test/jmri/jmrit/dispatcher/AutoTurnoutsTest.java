@@ -1,6 +1,7 @@
 package jmri.jmrit.dispatcher;
 
 import java.awt.GraphicsEnvironment;
+import java.util.List;
 
 import jmri.Block;
 import jmri.InstanceManager;
@@ -223,6 +224,89 @@ public class AutoTurnoutsTest {
         JUnitAppender.assertWarnMessage("T1: turnout IT2 in Slip Block (IB1), where the train is standing, is not set "
             + InstanceManager.turnoutManagerInstance().getThrownText() + " for its route; set it by hand to let the train go");
         assertEquals(Turnout.CLOSED, b.getKnownState(), "not moved: the Block is occupied");
+    }
+
+    // --- a turnout with a second turnout, such as a crossover worked by two addresses ---
+
+    private LayoutTurnout twoAddresses(Turnout first, Turnout second, boolean inverted) {
+        LayoutTurnout lt = mock(LayoutTurnout.class);
+        when(lt.getTurnout()).thenReturn(first);
+        when(lt.getSecondTurnout()).thenReturn(second);
+        when(lt.isSecondTurnoutInverted()).thenReturn(inverted);
+        return lt;
+    }
+
+    @Test
+    public void testSecondTurnoutChecked() {
+        Turnout a = InstanceManager.turnoutManagerInstance().provideTurnout("IT1");
+        Turnout b = InstanceManager.turnoutManagerInstance().provideTurnout("IT2");
+        LayoutTurnout lt = twoAddresses(a, b, true);
+        AutoTurnouts t = new AutoTurnouts(null);
+        a.setCommandedState(Turnout.THROWN);
+        b.setCommandedState(Turnout.CLOSED);
+        List<LayoutTrackExpectedState<LayoutTurnout>> route = List.of(new LayoutTrackExpectedState<>(lt, Turnout.THROWN));
+        assertEquals(null, t.checkStateAgainstList(route), "both ends right: inverted, the far end closed");
+        b.setCommandedState(Turnout.THROWN);
+        assertEquals(b, t.checkStateAgainstList(route), "the far end wrong");
+    }
+
+    @Test
+    public void testStandingBlockSecondTurnoutChecked() {
+        Turnout a = InstanceManager.turnoutManagerInstance().provideTurnout("IT1");
+        Turnout b = InstanceManager.turnoutManagerInstance().provideTurnout("IT2");
+        LayoutTurnout lt = twoAddresses(a, b, false);
+        ActiveTrain at = mock(ActiveTrain.class);
+        when(at.getTrainName()).thenReturn("T1");
+        Block blk = new Block("IB1", "Crossover Block");
+        blk.setState(Block.OCCUPIED);
+        Section s = mock(Section.class);
+        when(s.getState()).thenReturn(Section.FREE);
+        AutoTurnouts t = new AutoTurnouts(null);
+        a.setCommandedState(Turnout.CLOSED);
+        b.setCommandedState(Turnout.THROWN);
+        assertFalse(t.standingBlockTurnoutOK(new LayoutTrackExpectedState<>(lt, Turnout.CLOSED), Turnout.CLOSED, true,
+                s, blk, at, false), "the far end wrong");
+        JUnitAppender.assertWarnMessage("T1: turnout IT2 in Crossover Block (IB1), where the train is standing, is not set "
+            + InstanceManager.turnoutManagerInstance().getClosedText() + " for its route; set it by hand to let the train go");
+    }
+
+    @Test
+    public void testTrainMovesItsOwnHoldOnBothEnds() {
+        Turnout a = InstanceManager.turnoutManagerInstance().provideTurnout("IT1");
+        Turnout b = InstanceManager.turnoutManagerInstance().provideTurnout("IT2");
+        LayoutTurnout lt = twoAddresses(a, b, false);
+        ActiveTrain train = mock(ActiveTrain.class);
+        when(train.getTrainName()).thenReturn("T1");
+        AutoTurnouts t = new AutoTurnouts(null);
+        AllocatedSection earlier = mock(AllocatedSection.class);
+        when(earlier.getActiveTrain()).thenReturn(train);
+        // the train's earlier Section needed the crossover straight
+        t.getHolds().hold(earlier, List.of(new LayoutTrackExpectedState<>(lt, Turnout.CLOSED)));
+        Section s = mock(Section.class);
+        when(s.getState()).thenReturn(Section.FREE); // being allocated
+        Block blk = new Block("IB1");
+        // now it needs it crossed: both ends move with it, none refused
+        assertTrue(t.checkOrSetTurnout(lt, a, Turnout.THROWN, false, true, s, blk, train, false));
+        assertEquals(Turnout.THROWN, a.getLockedPosition());
+        assertEquals(Turnout.THROWN, b.getLockedPosition(), "the far end's hold moved first");
+        t.getHolds().releaseAll();
+    }
+
+    @Test
+    public void testAnotherTrainsHoldOnTheFarEndRefuses() {
+        Turnout a = InstanceManager.turnoutManagerInstance().provideTurnout("IT1");
+        Turnout b = InstanceManager.turnoutManagerInstance().provideTurnout("IT2");
+        LayoutTurnout lt = twoAddresses(a, b, false);
+        ActiveTrain train = mock(ActiveTrain.class);
+        when(train.getTrainName()).thenReturn("T1");
+        AutoTurnouts t = new AutoTurnouts(null);
+        Object yard = "the yard";
+        b.lock(yard, Turnout.CLOSED);
+        Section s = mock(Section.class);
+        when(s.getState()).thenReturn(Section.FREE); // being allocated
+        assertFalse(t.checkOrSetTurnout(lt, a, Turnout.THROWN, false, true, s, new Block("IB1"), train, false),
+                "not set: half a crossover would be");
+        assertFalse(a.getCommandedState() == Turnout.THROWN, "the near end not commanded either");
     }
 
     // --- whether a turnout's state depends on which track of the standing Block the train is on ---

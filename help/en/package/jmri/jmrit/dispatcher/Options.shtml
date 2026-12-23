@@ -344,7 +344,11 @@
           train: the command is refused, and the log says which train holds the turnout, as does the
           Locked By column of the Turnout Table. A turnout changed from outside JMRI while it is held,
           by a cab, a push button, another node or by hand where its feedback shows it, is set back at
-          once, and the log says so. The turnouts that move a turntable or traverser are not held.
+          once, and the log says so. A turnout with a second turnout on the panel, such as a
+          crossover worked by two addresses, has both held. A turntable or traverser is held at the
+          ray or lane the train needs, from when its Section is allocated until the train has left
+          the Section with the turntable's or traverser's Block, the train taking its hold on to the
+          ray it leaves by; sent elsewhere from outside JMRI, it is sent back.
           Uncheck it if something else has to change turnouts in allocated Sections. Checked or not, a
           Section is not allocated while something else has one of its turnouts locked the other way;
           the train waits until it is unlocked.</p>

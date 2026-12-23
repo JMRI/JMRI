@@ -2,6 +2,10 @@ package jmri.jmrit.dispatcher;
 
 import java.util.ArrayList;
 import java.util.List;
+
+import javax.annotation.CheckForNull;
+import javax.annotation.Nonnull;
+
 import jmri.Block;
 import jmri.EntryPoint;
 import jmri.InstanceManager;
@@ -124,6 +128,12 @@ public class AutoTurnouts {
                     to = ((LayoutSlip) tes.getObject()).getTurnoutB();
                     if (to.getKnownState() != setting) {
                         return to;
+                    }
+                } else {
+                    // and of a second turnout, such as the far end of a crossover
+                    Turnout second = secondTurnout(tes.getObject(), to);
+                    if (second != null && second.getKnownState() != secondSetting(tes.getObject(), setting)) {
+                        return second;
                     }
                 }
              }
@@ -307,6 +317,14 @@ public class AutoTurnouts {
                             trustKnownTurnouts, set, s, curBlock, at, useTurnoutConnectionDelay)) {
                         turnoutsOK = false;
                     }
+                } else {
+                    // a second turnout, such as the far end of a crossover worked by two addresses, by the same rules
+                    LayoutTurnout lt = turnoutList.get(i).getObject();
+                    Turnout second = secondTurnout(lt, to);
+                    if (second != null && !checkOrSetTurnout(lt, second, secondSetting(lt, setting),
+                            trustKnownTurnouts, set, s, curBlock, at, useTurnoutConnectionDelay)) {
+                        turnoutsOK = false;
+                    }
                 }
             }
             standingBlock = false;
@@ -388,6 +406,11 @@ public class AutoTurnouts {
             return false;
         }
         if (!lockAllows(to, setting, at)) {
+            return false;
+        }
+        // the panel sets a turnout's second turnout with it: it must be free to follow
+        Turnout second = secondTurnout(layoutTurnout, to);
+        if (second != null && !lockAllows(second, secondSetting(layoutTurnout, setting), at)) {
             return false;
         }
         log.debug("{}: turnout {} commanded to {}", at.getTrainName(), to.getDisplayName(USERSYS),
@@ -544,6 +567,9 @@ public class AutoTurnouts {
         if (tes.getObject() instanceof LayoutSlip) {
             turnouts.add(((LayoutSlip) tes.getObject()).getTurnoutB());
             settings.add(((LayoutSlip) tes.getObject()).getTurnoutBState(tes.getExpectedState()));
+        } else if (secondTurnout(tes.getObject(), tes.getObject().getTurnout()) != null) {
+            turnouts.add(tes.getObject().getSecondTurnout());
+            settings.add(secondSetting(tes.getObject(), setting));
         }
         boolean ok = true;
         for (int i = 0; i < turnouts.size(); i++) {
@@ -573,6 +599,41 @@ public class AutoTurnouts {
             ok = false;
         }
         return ok;
+    }
+
+    /**
+     * The second turnout of a turnout drawn on a panel, such as the far end of
+     * a crossover worked by two addresses, which the panel sets with the
+     * first.
+     *
+     * @param lt the turnout as drawn
+     * @param to the turnout being set
+     * @return its second turnout, if to is the first; the first, if to is the
+     *         second; null if there is none, or for a slip
+     */
+    @CheckForNull
+    static Turnout secondTurnout(@Nonnull LayoutTurnout lt, @CheckForNull Turnout to) {
+        if (lt instanceof LayoutSlip || to == null) {
+            return null;
+        }
+        Turnout first = lt.getTurnout();
+        Turnout second = lt.getSecondTurnout();
+        if (second == null || second == first) {
+            return null;
+        }
+        if (to == first) {
+            return second;
+        }
+        return to == second ? first : null;
+    }
+
+    /**
+     * @param lt      the turnout as drawn
+     * @param setting the position of one of its two turnouts
+     * @return the position of the other that goes with it
+     */
+    static int secondSetting(@Nonnull LayoutTurnout lt, int setting) {
+        return lt.isSecondTurnoutInverted() ? Turnout.invertTurnoutState(setting) : setting;
     }
 
     // the turnouts of allocated Sections, locked for their trains
