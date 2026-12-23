@@ -566,6 +566,10 @@
                  Dispatcher's Options: an automatic train that runs on past its stopping sensor and
                  is leaving the Section it should have stopped in is given an emergency stop. Off
                  unless checked.</li>
+             <li>New option per train, Apply Brake Function at Each Stop: each time the train is
+                 sent speed 0, Dispatcher also turns on the functions the loco's Function Labels
+                 give the Brake role, and turns them off when it next sends a speed. For decoders
+                 that coast on at speed 0 until braked. Off unless checked.</li>
              <li></li>
         </ul>
 
