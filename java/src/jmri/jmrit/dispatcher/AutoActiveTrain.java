@@ -877,6 +877,7 @@ public class AutoActiveTrain implements ThrottleListener {
     private Turnout _turnoutStateNeeded = null;
     private PropertyChangeListener _turnoutStateListener = null;
     private boolean _stoppingByBlockOccupancy = false;    // if true, stop when _stoppingBlock goes UNOCCUPIED
+    private float _tailOnGhostMm = 0.0f;   // stopping by Block occupancy behind a ghost Block: its length, still to clear
     private boolean _stoppingUsingSpeedProfile = false;     // if true, using the speed profile against the roster entry to bring the loco to a stop in a specific distance
     // guards a stop that waits for _stopSensor, in case the sensor fails; null if none
     private volatile StopBackstop _backstop = null;
@@ -1271,7 +1272,7 @@ public class AutoActiveTrain implements ThrottleListener {
                 if (_needSetSpeed) {
                     _needSetSpeed = false;
                     setSpeedBySignal();
-                } else {
+                } else if (!stopClearOfGhost()) {
                     setStopNow();
                 }
             } else {
@@ -3065,6 +3066,36 @@ public class AutoActiveTrain implements ThrottleListener {
     }
 
     /**
+     * A train stopping when the Block behind it empties, where that Block is a
+     * ghost Block: Dispatcher watches the Block before the ghost, so when that
+     * empties the tail is only at the start of the ghost, still to run its
+     * length. Stopped at once, the train is left standing on the ghost, a
+     * turnout Block as a rule. A train that uses its speed profile, with
+     * speeds for its direction, is stopped over the ghost's length instead, so
+     * that it stands clear of it; it fits in the Section it stops in, as it
+     * does to be stopped this way.
+     *
+     * @return true if the train is stopped over the ghost's length; false to
+     *         stop it at once
+     */
+    private boolean stopClearOfGhost() {
+        float mm = _tailOnGhostMm;
+        _tailOnGhostMm = 0.0f;
+        if (mm <= 0.0f || !useSpeedProfile || re == null || re.getSpeedProfile() == null || _autoEngineer == null) {
+            return false;
+        }
+        RosterSpeedProfile profile = re.getSpeedProfile();
+        if (!(_autoEngineer.getIsForward() ? profile.hasForwardSpeeds() : profile.hasReverseSpeeds())) {
+            return false;
+        }
+        log.debug("{}: the tail is off the Block before the ghost Block, {}mm of the ghost still to clear: stopping over it",
+                _activeTrain.getTrainName(), mm);
+        _stoppingUsingSpeedProfile = true;
+        _autoEngineer.slowOverDistance(mm, false);
+        return true;
+    }
+
+    /**
      * The Block that empties as the train's tail leaves a Block: the Block
      * itself, or for a ghost Block held for a train, the Block before it,
      * which {@link #setStopByBlockOccupancy} watches instead. A train shorter
@@ -3086,8 +3117,11 @@ public class AutoActiveTrain implements ThrottleListener {
     private void setStopByBlockOccupancy(boolean ignoreNotOccupied) {
         // note: _stoppingBlock must be set before invoking this method
         Block beforeGhost = GhostHold.blockBefore(_stoppingBlock);
+        _tailOnGhostMm = 0.0f;
         if (beforeGhost != null) {
-            // a ghost Block is held until the train is clear of it: watch the Block the train came from
+            // a ghost Block is held until the train is clear of it: watch the Block the train came from.
+            // When that empties, the tail is only at the start of the ghost, its length still to clear.
+            _tailOnGhostMm = Math.max(0.0f, _stoppingBlock.getLengthMm());
             _stoppingBlock = beforeGhost;
         }
         //  verify that _stoppingBlock is actually occupied, if not stop immediately

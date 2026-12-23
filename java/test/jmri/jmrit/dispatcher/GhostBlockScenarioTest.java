@@ -742,6 +742,33 @@ public class GhostBlockScenarioTest {
         jmri.util.JUnitAppender.assertWarnMessage("Block \"West\" has no length; simulated trains take it as 300 mm.");
     }
 
+    /**
+     * A train that fits in its last Section and stops when the Block behind it
+     * empties, where that Block is a ghost: West, a turnout Block 250 mm long,
+     * before Main. Dispatcher watches Line4, the Block before the ghost, and
+     * stopped the train as Line4 emptied, with its tail only at the start of
+     * West: the 300 mm train stood 85 mm onto the turnout. With a speed
+     * profile it now runs on the ghost's length, and stands clear of it.
+     */
+    @Test
+    public void testStopsClearOfAGhostBlockBehind() throws IOException, NamedBean.BadNameException {
+        s.block("West").setIsGhost(true);
+        Transit t = roundToMain();
+        VirtualTrain train = s.place("Goods", SimulationTestLayouts.Loco.DIESEL, 300, "Line1", "East", 400);
+        TrainInfo info = s.trainInfo(t, SimulationTestLayouts.Loco.DIESEL, 300, "Line1", "Main");
+        info.setUseSpeedProfile(true);
+        info.setStopBySpeedProfile(false);
+        info.setMaxSpeed(0.6f);
+        ActiveTrain at = s.run(info);
+
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Main"), "train into Main");
+        s.waitForStop(at, train);
+        assertEquals(s.block("Main"), SimulationTestUtil.truth(train).getFrontBlock(), "stopped in Main: " + where());
+        assertTrue(SimulationTestUtil.truth(train).getFrontPositionMm() >= 295.0,
+                "its 300 mm all in Main, clear of the ghost: " + where() + " at "
+                + SimulationTestUtil.truth(train).getFrontPositionMm() + " mm");
+    }
+
     private static String where() {
         StringBuilder sb = new StringBuilder();
         for (jmri.jmrit.simulation.SimulationTruth.TrainTruth t : SimulationTestUtil.truth().getTrains()) {
