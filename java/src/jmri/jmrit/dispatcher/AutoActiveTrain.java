@@ -1078,10 +1078,23 @@ public class AutoActiveTrain implements ThrottleListener {
                 setNewCurrentSection(as);
             }
         } else if (as.getSection().getOccupancy() == Section.UNOCCUPIED) {
-            jmri.TransitSection ts = as.getTransitSection();
-            if (ts != null) {
-                _autoTrainAction.removeTransitSection(ts);
+            if (as == _currentAllocatedSection) {
+                // the head is in this Section and has not been seen in the next one, so the train has
+                // not left it: its detection has dropped out. Keep the Section's actions, a Load Train
+                // when the train stops there among them; they go when the train is seen in the next
+                // Section (setNewCurrentSection).
+                log.debug("{}: Section {} shows unoccupied with the head in it; its actions are kept",
+                        _activeTrain.getTrainName(), as.getSection().getDisplayName(USERSYS));
+                return;
             }
+            removeTransitSectionOf(as);
+        }
+    }
+
+    private void removeTransitSectionOf(AllocatedSection as) {
+        jmri.TransitSection ts = as.getTransitSection();
+        if (ts != null) {
+            _autoTrainAction.removeTransitSection(ts);
         }
     }
 
@@ -1699,6 +1712,12 @@ public class AutoActiveTrain implements ThrottleListener {
             _previousAllocatedSection = _currentAllocatedSection;
             _currentAllocatedSection = as;
             _nextSection = as.getNextSection();
+            if (_previousAllocatedSection != null
+                    && _previousAllocatedSection.getSection().getOccupancy() == Section.UNOCCUPIED) {
+                // the Section left showed unoccupied while the head was in it: its actions were kept
+                // then, and the train has now left it
+                removeTransitSectionOf(_previousAllocatedSection);
+            }
             TransitSection ts = as.getTransitSection();
             if (ts != null) {
                 _autoTrainAction.addTransitSection(ts);
@@ -3460,8 +3479,13 @@ public class AutoActiveTrain implements ThrottleListener {
 
     public void terminate() {
         // stop the train and release its throttle. Interrupting the actions
-        // ends any horn being sounded, which turns the horn off first.
-        _autoTrainAction.clearRemainingActions();
+        // ends any horn being sounded, which turns the horn off first. A train
+        // that has ended its trip first runs its actions for when it stops.
+        boolean tripEnded = _activeTrain.hasEndedTrip();
+        if (tripEnded) {
+            _autoTrainAction.runStopActionsAtTripEnd();
+        }
+        _autoTrainAction.clearRemainingActions(tripEnded);
         waitForHornsOff();
         // a terminated train has no stop tasks left to run, nor a stop to wait for
         _waitForTrainToStop = null;
