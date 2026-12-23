@@ -79,6 +79,14 @@
       fast for it, or a Block length that is too short. How much slower than its profile a train
       may run is set in <strong>Preferences &rArr; Train Tracking &rArr; How long a train
       may take to reach the next Block</strong>, from 1 to 5 times as long, 1.5 unless changed.
+      A train the track itself has stopped, in a braking section (see the Edit Block window's
+      <strong>Braking Section</strong>) whose <strong>cleared by</strong> mast shows its stop
+      aspect, or which has no such mast, is not reported stalled either, if its lead loco's
+      roster entry says it obeys braking sections: give the roster entry the attribute
+      <code>ObeysBrakingSections</code> with the value <code>yes</code> (in the roster entry's
+      Media tab). Without that attribute nothing changes. The braking section is the one towards
+      the Block the train's way on is set to; where no way on is set, as when a turnout ahead is
+      set against the train, a braking section towards any Block on holds it.
       To have a window open for each such train as well, turn it on in <strong>Preferences &gt;
       Messages &gt; Train Tracking Warnings</strong>; it is off unless turned on. In the window,
       <strong>Show Me</strong> opens the Block dialog and <strong>Later</strong> closes the
@@ -211,6 +219,27 @@
       they do, the latest crossing far from the rest counts in how much it varies, as the
       train may now be running differently. A train given another loco or make-up starts
       again.</p>
+
+      <p><span class="since">since 5.19.3</span>A train is compared with its speed profile only
+      once it has run the length of a Block at one speed command: not in the Block after the one
+      its speed was changed in, nor in the Block after the one it was placed in, where it may
+      still be picking up or losing speed. Once a train has been compared at least five times
+      and its arrivals agree (they vary by no more than 5%), train tracking works out where it
+      is within a Block from the speed it has been measured to run at, in place of the speed its
+      profile gives: a loco that is cold, or has a heavier train than it was profiled with, is
+      then shown where it is and not where its profile would have it. A train measured at less
+      than 70% or more than 140% of its profile is left at its profile's speeds, as something
+      else is wrong, such as another loco's profile or the wrong scale.</p>
+
+      <p><span class="since">since 5.19.3</span>Where train tracking has measured how late a
+      Block's detector reports a train arriving (the Blocks tab), it takes the train to have
+      entered the Block that much before its sensor reported. Unless a detector's own delay has
+      been entered, the figure is the least the delay can be, so the train is never put further
+      on than it is.</p>
+
+      <p><span class="since">since 5.19.3</span>Dispatcher can stop a train from where train
+      tracking has it: see <a href="../dispatcher/NewTrain.shtml#reckoninblock">Reckon Position in
+      Block</a> for an automatic train. Train tracking still commands nothing itself.</p>
 
       <p>Only detectors are measured from. A Block whose occupancy sensor is an internal
       sensor, set by a script, Logix or LogixNG rather than by hardware on the layout, is

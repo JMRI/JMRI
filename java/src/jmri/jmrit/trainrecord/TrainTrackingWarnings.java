@@ -47,7 +47,9 @@ import jmri.util.ThreadingUtil;
  * whether its place was confirmed or kept after the Block went empty.
  * Otherwise such a train is reported to the
  * {@link TrainRecordManager} as stalled, if a command to move is in force,
- * or lost. Only a train whose place is
+ * or lost, unless the track is holding it on purpose: it obeys braking
+ * sections and stands in one whose mast shows stop (see
+ * {@link BrakingSections}). Only a train whose place is
  * {@link Confidence#CONFIRMED confirmed} is checked: one kept in a Block
  * after the Block went empty, or one of several that could have entered a
  * Block, already has its own reason, and was not "not seen to leave". Nor is
@@ -297,6 +299,11 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
             List<TrainRecord.TrailEntry> trail = r.getTrail();
             double length = e == null || trail.isEmpty() ? 0
                     : TrainPositionEstimator.lengthOn(e.getBlock(), trail.get(trail.size() - 1).getFrom());
+            if (e != null && !trail.isEmpty()
+                    && BrakingSections.isHeldByTrack(r, e.getBlock(), trail.get(trail.size() - 1).getFrom())) {
+                pastEndSince.remove(r); // stopped on purpose, by the track: not stalled
+                continue;
+            }
             if (e == null || length <= 0 || e.getUnlimitedMinMm() < slower * length) {
                 pastEndSince.remove(r);
                 continue;

@@ -160,6 +160,85 @@ public class GhostBlockScenarioTest {
     }
 
     /**
+     * Dispatcher sets a ghost Block's sensor as the train's front enters the
+     * Block before it, and takes the front to be at the start of the ghost
+     * Block from then: a stop measured into the ghost Block is made a whole
+     * Block early, in Line4. With Reckon Position in Block, the front is
+     * where train tracking has it, still in Line4, and the train goes on to
+     * stop in the ghost Block.
+     */
+    @Test
+    public void testStopsInAGhostBlockWhenReckoning() throws IOException, NamedBean.BadNameException {
+        s.block("West").setIsGhost(true);
+        Section line12 = s.section("Line1-2", null, "Line1", "Line2");
+        Section line34 = s.section("Line3-4", null, "Line3", "Line4");
+        Section west = s.section("West", "Line4", "West");
+        Transit t = s.transit("Round to West", line12, line34, west);
+        VirtualTrain train = s.place("Goods", SimulationTestLayouts.Loco.DIESEL, 300, "Line1", "East", 400);
+        TrainInfo info = s.trainInfo(t, SimulationTestLayouts.Loco.DIESEL, 300, "Line1", "West");
+        info.setUseSpeedProfile(true);
+        info.setStopBySpeedProfile(true);
+        info.setMaxSpeed(0.6f);
+        info.setStopByDistanceMm(150.0f); // West is 250 mm
+        info.setReckonInBlock(true);
+        ActiveTrain at = s.run(info);
+
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("West"), "train into West");
+        s.waitForStop(at, train);
+        assertEquals(s.block("West"), SimulationTestUtil.truth(train).getFrontBlock(),
+                "stopped in the ghost Block: " + where());
+    }
+
+    /**
+     * A stop by distance into a ghost Block in the middle of the Section: Line2,
+     * second of Line1-2, entered from East, stopping 400 mm into Line2. The
+     * train is stopping by the time it reaches Line1, and Dispatcher didn't
+     * hold the ghost for a stopping train; once its tail left Line1 it was in
+     * no Block Dispatcher could see, taken to have disappeared, and given an
+     * emergency stop 100 mm short. Now the ghost is held for it, and it stops
+     * where it was to.
+     */
+    @Test
+    public void testStopsInAGhostBlockInTheMiddleOfItsSection() throws IOException, NamedBean.BadNameException {
+        stopsInAGhostBlockInTheMiddleOfItsSection(false);
+    }
+
+    /**
+     * The same, reckoning: train tracking's figure for the head, from the
+     * Block before the ghost.
+     */
+    @Test
+    public void testStopsInAGhostBlockInTheMiddleOfItsSectionWhenReckoning() throws IOException,
+            NamedBean.BadNameException {
+        stopsInAGhostBlockInTheMiddleOfItsSection(true);
+    }
+
+    private void stopsInAGhostBlockInTheMiddleOfItsSection(boolean reckon) throws IOException,
+            NamedBean.BadNameException {
+        s.block("Line2").setIsGhost(true);
+        Section main = s.section("Main", "West", "Main");
+        Section east = s.section("East", "Main|Loop", "East");
+        Section line12 = s.section("Line1-2", null, "Line1", "Line2");
+        Transit t = s.transit("Main to Line2", main, east, line12);
+        VirtualTrain train = s.place("Goods", SimulationTestLayouts.Loco.DIESEL, 300, "Main", "West", 600);
+        TrainInfo info = s.trainInfo(t, SimulationTestLayouts.Loco.DIESEL, 300, "Main", "Line2");
+        info.setUseSpeedProfile(true);
+        info.setStopBySpeedProfile(true);
+        info.setMaxSpeed(0.6f);
+        info.setStopByDistanceMm(1300.0f); // Line1 is 900 mm
+        info.setReckonInBlock(reckon);
+        ActiveTrain at = s.run(info);
+
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Line2"), "train into Line2");
+        s.waitForStop(at, train);
+        assertEquals(s.block("Line2"), SimulationTestUtil.truth(train).getFrontBlock(),
+                "stopped in the ghost Block: " + where());
+        assertEquals(400.0, SimulationTestUtil.truth(train).getFrontPositionMm(), 30.0,
+                "stopped 400 mm into it: " + where());
+        assertTrue(at.getStatus() != ActiveTrain.STOPPED, "not stopped as lost: " + s.events());
+    }
+
+    /**
      * The help says never to have two ghost Blocks in a row. If there are,
      * Dispatcher logs an error when the train is in the first and the second
      * is next, and stops the train, before the second. Before, it only logged
