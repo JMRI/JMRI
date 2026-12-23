@@ -535,7 +535,8 @@
              <li>A train stopping by distance (Stop by Distance, a Section's stop point, or short of
                  a Signal Mast) or by speed profile now allows for its decoder's momentum, and no
                  longer runs on past where it was to stop. Stop by Distance as in Earlier Versions,
-                 in Dispatcher's Options, keeps the earlier stops.</li>
+                 in Dispatcher's Options, keeps the earlier stops by distance; it doesn't change
+                 stops by speed profile.</li>
              <li>A Section's Transit actions, such as a Load Train "On Train Stop", are no longer
                  lost when the Section's detection drops out for a moment with the train in it. A
                  train that ends its trip now runs the "On Train Stop" actions still waiting in the
@@ -550,6 +551,21 @@
                  distance; a warning says the length looks wrong. A train stopping into a ghost
                  Block in its stop Section is no longer taken to have disappeared and given an
                  emergency stop.</li>
+             <li>A train stopping by speed profile that has stood in its Block since it entered it,
+                 such as at a signal, now stops at once when told to stop, instead of running on as
+                 if it had just entered the Block.</li>
+             <li>With Prevent Deadlock, an automatic train is no longer left to wait in a Section
+                 too short for it because the Section is marked safe in its Transit, or because the
+                 train had only just been started. Trains allocated To Safe Secs still do.</li>
+             <li>A train with a Sensor Delay start whose sensor is already active when the train is
+                 loaded now starts at once. Before, it never started.</li>
+             <li>New option Stop at Stopping Sensors as They First Report, in Dispatcher's Options:
+                 an automatic train stops the moment its stopping sensor first reports active,
+                 without waiting for the sensor's debounce delay. Off unless checked.</li>
+             <li>New option Emergency Stop a Train Its Stopping Sensor Has Not Stopped, in
+                 Dispatcher's Options: an automatic train that runs on past its stopping sensor and
+                 is leaving the Section it should have stopped in is given an emergency stop. Off
+                 unless checked.</li>
              <li></li>
         </ul>
 
@@ -663,6 +679,8 @@
             <li>A speed profile's change of speed over a distance, including Dispatcher's stop by
                 speed profile, is now planned in the speed steps the loco is sent, so it ends where
                 it was planned to. The difference is largest in 28 step mode.</li>
+            <li>Saving a roster entry after adding or changing an attribute in its Media tab no
+                longer fails with an error, leaving the entry unsaved.</li>
             <li></li>
         </ul>
 
@@ -951,6 +969,13 @@
             <li>Train tracking: Where a train is within its Block is now worked out from the speed
                 it has been measured to run at, once that is known, in place of its speed profile's,
                 and allows for the delay measured for the Block's detector.</li>
+            <li>Train tracking: With Tools &gt; Train Tracking &gt; Hold Blocks a Train May Still Be
+                In (off unless checked), a Block that part of a train may still be in, though its
+                detection shows it empty, is held by that train, and the Block dialog says so and
+                why. Dispatcher, Warrants and Entry/Exit don't keep off such Blocks yet.</li>
+            <li>Train tracking: When the detection of the Block a train's front is in drops out
+                while its rear is still in the Block behind, the train is kept there, and is no
+                longer taken to have left the Block and entered it again.</li>
             <li>API: new <code>jmri.BlockHolders</code>, which says what holds the track of a Block,
                 and <code>jmri.implementation.TrainHoldsBlockAhead</code>.</li>
             <li>API: <code>jmri.BlockPower</code> says whether a Block's track is powered, unpowered
@@ -988,5 +1013,7 @@
                 <code>SimulatedLoco.getMomentumSecondsPerUnit</code>.</li>
             <li>API: <code>Block.getBrakingClearedBy</code>, <code>setBrakingClearedBy</code>;
                 <code>jmri.jmrit.trainrecord.BrakingSections</code>.</li>
+            <li>API: <code>BlockHolders.Kind.TRAIN_MAY_BE_IN</code>;
+                <code>jmri.jmrit.trainrecord.TrainHolds</code>, <code>TrainExtent</code>.</li>
         </ul>
 
