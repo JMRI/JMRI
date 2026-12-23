@@ -532,6 +532,24 @@
              <li>A Transit made with Duplicate now has its own copies of the original's actions.
                  Before, the two Transits shared them, so changing an action in one (the train a
                  Load Train action loads, for example) changed it in the other.</li>
+             <li>A train stopping by distance (Stop by Distance, a Section's stop point, or short of
+                 a Signal Mast) or by speed profile now allows for its decoder's momentum, and no
+                 longer runs on past where it was to stop. Stop by Distance as in Earlier Versions,
+                 in Dispatcher's Options, keeps the earlier stops.</li>
+             <li>A Section's Transit actions, such as a Load Train "On Train Stop", are no longer
+                 lost when the Section's detection drops out for a moment with the train in it. A
+                 train that ends its trip now runs the "On Train Stop" actions still waiting in the
+                 Section it stopped in, and a Load TrainInfo action counting down its Delay then
+                 still loads its train.</li>
+             <li>For an automatic train with Reckon Position in Block, where its front is in its
+                 Block is now train tracking's figure, where it has one: a sensor's debounce delay
+                 no longer makes it stop late, a loco that runs faster or slower than its profile
+                 stops where it should once it has crossed five Blocks, and a stop in a ghost Block
+                 is made in it.</li>
+             <li>A Max Train Length set longer or shorter than the train no longer moves its stop by
+                 distance; a warning says the length looks wrong. A train stopping into a ghost
+                 Block in its stop Section is no longer taken to have disappeared and given an
+                 emergency stop.</li>
              <li></li>
         </ul>
 
@@ -926,6 +944,13 @@
                 and rear were swapped.</li>
             <li>Train tracking: A train already running when train tracking first learns of it has
                 an estimated position straight away, not only once its speed next changes.</li>
+            <li>Train tracking: A train stopped by the track in a braking section, such as by ABC at
+                a signal at danger, is no longer reported stalled, if its lead loco's roster entry
+                has the attribute ObeysBrakingSections = yes. On the Edit Block window a braking
+                section can name the signal mast that clears it.</li>
+            <li>Train tracking: Where a train is within its Block is now worked out from the speed
+                it has been measured to run at, once that is known, in place of its speed profile's,
+                and allows for the delay measured for the Block's detector.</li>
             <li>API: new <code>jmri.BlockHolders</code>, which says what holds the track of a Block,
                 and <code>jmri.implementation.TrainHoldsBlockAhead</code>.</li>
             <li>API: <code>jmri.BlockPower</code> says whether a Block's track is powered, unpowered
@@ -961,5 +986,7 @@
             <li>API: <code>DecoderMomentumUnits.secondsPerUnitAsDouble</code>,
                 <code>SimulatedLoco.Builder.momentumUnits</code>,
                 <code>SimulatedLoco.getMomentumSecondsPerUnit</code>.</li>
+            <li>API: <code>Block.getBrakingClearedBy</code>, <code>setBrakingClearedBy</code>;
+                <code>jmri.jmrit.trainrecord.BrakingSections</code>.</li>
         </ul>
 
