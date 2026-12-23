@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import javax.annotation.Nonnull;
@@ -64,16 +65,17 @@ class DeadlockAvoidance {
     private final Map<ActiveTrain, List<Object>> refusedAt = new HashMap<>();
     // trains reported as able to stop nowhere on their route
     private final Set<String> noPlaceReported = new HashSet<>();
-    // when each train was first refused as unsafe, since its last run
+    // when each train was first refused, since its last run
     private final Map<ActiveTrain, Long> waitingSince = new HashMap<>();
     // trains last refused because their run would leave trains waiting for each other
     private final Set<ActiveTrain> refusedUnsafe = new HashSet<>();
     // the Sections each waiting train last asked to run through
     private final Map<ActiveTrain, List<Section>> wantedBy = new HashMap<>();
-    // a train kept waiting too long, the Sections of its next run kept clear for it, and since when
+    // a train kept waiting too long, which the others now make way for, the Sections of its next run, and since when
     private ActiveTrain protectedFor = null;
     private final Set<Section> protectedSections = new HashSet<>();
     private long protectedAt = 0;
+    private long starvedMs = STARVED_MS;
 
     // what checks have found, for each set of trains and routes: the same arrangements come round
     // again and again, and each check builds on the ones before. A few sets are kept, for trains
@@ -87,8 +89,11 @@ class DeadlockAvoidance {
     };
     static final int CACHES_KEPT = 4;
 
-    static final long STARVED_MS = 30000;      // waiting this long gets a train's way kept clear
+    static final long STARVED_MS = 30000;      // waiting this long gets a train a turn
     static final long PROTECT_MS = 120000;     // for at most this long, then another may have a turn
+    static final int WAY_LIMIT = 500;          // the most arrangements searched for how it gets its turn
+    static final long WAY_LIMIT_MS = 200;      // the longest it is looked for
+    static final int WAY_CHECK_BUDGET = 5000;  // and the most each check of one of them may search
 
     /**
      * @param dispatcher       the Dispatcher
@@ -100,6 +105,15 @@ class DeadlockAvoidance {
         this.dispatcher = dispatcher;
         this.reservedSections = reservedSections;
         this.budget = budget;
+    }
+
+    /**
+     * For tests: how long a train waits before the others make way for it.
+     *
+     * @param ms the time in milliseconds
+     */
+    void setStarvedTime(long ms) {
+        starvedMs = ms;
     }
 
     /**
@@ -124,7 +138,7 @@ class DeadlockAvoidance {
         }
         Map<Route, Position> state = new LinkedHashMap<>();
         Map<ActiveTrain, Route> routes = new HashMap<>();
-        for (ActiveTrain t : dispatcher.getActiveTrainsList()) {
+        for (ActiveTrain t : activeTrains()) {
             Route r = routeOf(t);
             if (r != null) {
                 routes.put(t, r);
@@ -148,8 +162,10 @@ class DeadlockAvoidance {
         }
         List<Object> layout = snapshot(s, state, inTheWay);
         layout.add(protectedFor);
+        routes.keySet().stream().filter(DeadlockAvoidance::isStanding).map(ActiveTrain::getTrainName).sorted()
+                .forEach(layout::add);
         if (layout.equals(refusedAt.get(at))) {
-            starved(at, null, now, refusedUnsafe.contains(at));
+            starved(at, null, now);
             return false;   // nothing has changed since it was refused
         }
         DeadlockCheck check = new DeadlockCheck(inTheWay, budget);
@@ -163,13 +179,14 @@ class DeadlockAvoidance {
                 log.trace("{}: run {} is not free now", at.getTrainName(), names(m.getPath()));
                 continue;
             }
-            if (keptClear(at, m, check)) {
-                log.trace("{}: run {} is kept clear for {}", at.getTrainName(), names(m.getPath()),
+            Map<Route, Position> arrived = onceArrived(routes, state);
+            Map<Route, Position> after = new LinkedHashMap<>(arrived);
+            after.put(route, m.getTo());
+            if (keepsWaiting(at, m, check, routes, arrived, after)) {
+                log.trace("{}: run {} is not given, to make way for {}", at.getTrainName(), names(m.getPath()),
                         protectedFor.getTrainName());
                 continue;
             }
-            Map<Route, Position> after = new LinkedHashMap<>(state);
-            after.put(route, m.getTo());
             long t0 = System.nanoTime();
             last = future.check(after, cacheFor(after));
             if (log.isDebugEnabled()) {
@@ -212,7 +229,7 @@ class DeadlockAvoidance {
         } else {
             refusedUnsafe.remove(at);
         }
-        starved(at, wanted, now, last != null);
+        starved(at, wanted, now);
         if (last == null) {
             log.trace("{}: [{}] waits for its run to be free", at.getTrainName(), s.getDisplayName());
             return false;
@@ -277,46 +294,54 @@ class DeadlockAvoidance {
     }
 
     /*
-     * Note a train refused: once it has been kept waiting too long for its run
-     * to be free while others run, keep the Sections it wants clear until it
-     * can go. A run refused as unsafe is waiting on other trains moving, which
-     * keeping track clear can't bring about.
+     * Note a train refused: once it has been kept waiting too long while
+     * others run, the others make way for it until it can go.
      */
-    private void starved(ActiveTrain at, List<Section> wanted, long now, boolean unsafe) {
-        if (unsafe) {
-            // its run is free but would leave trains waiting for each other: keeping track clear
-            // can't help, and could keep away the trains it is waiting for, so let them move
-            waitingSince.remove(at);
-            if (protectedFor == at) {
-                log.debug("{}: no longer kept clear for, as its run is now waiting on other trains", at.getTrainName());
-                protectedFor = null;
-                protectedSections.clear();
-            }
-            return;
-        }
+    private void starved(ActiveTrain at, List<Section> wanted, long now) {
         Long since = waitingSince.putIfAbsent(at, now);
         if (wanted != null) {
             wantedBy.put(at, wanted);
         }
         List<Section> runWanted = wantedBy.get(at);
-        if (since == null || now - since < STARVED_MS || protectedFor != null || runWanted == null
+        if (since == null || now - since < starvedMs || protectedFor != null || runWanted == null
                 || runWanted.isEmpty()) {
             return;
         }
         protectedFor = at;
         protectedAt = now;
         protectedSections.addAll(runWanted);
-        log.info("{} has waited {} s for {}; other trains will not be given them until {} can go",
-                at.getTrainName(), (now - since) / 1000, names(protectedSections), at.getTrainName());
+        log.info("{} has waited {} s for {}; until it can go, other trains are given only track that doesn't"
+                + " make it wait longer", at.getTrainName(), (now - since) / 1000, names(protectedSections));
     }
 
     /*
-     * Whether a run would leave a train standing in Sections kept clear for
-     * another train kept waiting too long. Passing through them is allowed: a
-     * train in the way may need to, to get out of the way.
+     * Whether a run would make another train that has been kept waiting too long
+     * wait longer: with it given, more moves of the other trains are needed
+     * before that train can go. A run that brings its turn nearer, or makes no
+     * difference to it, is given. Keeping only the Sections it wants clear isn't
+     * enough: a train coming the other way has to be held at a place where the
+     * waiting train can get past it.
      */
-    private boolean keptClear(ActiveTrain at, Move move, DeadlockCheck check) {
+    private boolean keepsWaiting(ActiveTrain at, Move move, DeadlockCheck check, Map<ActiveTrain, Route> routes,
+            Map<Route, Position> before, Map<Route, Position> after) {
         if (protectedFor == null || protectedFor == at) {
+            return false;
+        }
+        Route waiting = routes.get(protectedFor);
+        DeadlockCheck way = new DeadlockCheck(Collections.emptyList(), WAY_CHECK_BUDGET);
+        int now = way.movesUntilItCanGo(waiting, before, cacheFor(before), Integer.MAX_VALUE, WAY_LIMIT,
+                WAY_LIMIT_MS);
+        if (now >= 0) {
+            int then = way.movesUntilItCanGo(waiting, after, cacheFor(after), now, WAY_LIMIT, WAY_LIMIT_MS);
+            log.trace("{}: {} can go after {} moves of the others now, {} (-1: more, -2: not known) with {} given",
+                    at.getTrainName(), protectedFor.getTrainName(), now, then, names(move.getPath()));
+            if (then != DeadlockCheck.NOT_KNOWN) {
+                return then == DeadlockCheck.NO_WAY;    // not within as few moves as now
+            }
+        }
+        // whether this run keeps it waiting isn't known. If its run was refused as unsafe it is waiting for other
+        // trains to move, so let them; if not, keep the track it wants clear, but let others pass through it
+        if (refusedUnsafe.contains(protectedFor)) {
             return false;
         }
         for (Section x : move.getTo().getHeld()) {
@@ -356,7 +381,7 @@ class DeadlockAvoidance {
      */
     Result checkNow(@Nonnull ActiveTrain at) {
         Map<Route, Position> state = new LinkedHashMap<>();
-        for (ActiveTrain t : dispatcher.getActiveTrainsList()) {
+        for (ActiveTrain t : activeTrains()) {
             Route r = routeOf(t);
             if (r != null) {
                 state.put(r, positionOf(t, r));
@@ -389,7 +414,7 @@ class DeadlockAvoidance {
      */
     void prepare(@Nonnull String trainName) {
         Map<Route, Position> state = new LinkedHashMap<>();
-        for (ActiveTrain t : dispatcher.getActiveTrainsList()) {
+        for (ActiveTrain t : activeTrains()) {
             if (!t.getTrainName().equals(trainName)) {
                 Route r = routeOf(t);
                 if (r != null) {
@@ -431,7 +456,7 @@ class DeadlockAvoidance {
      */
     private boolean allFree(List<Section> path, ActiveTrain at, DeadlockCheck check) {
         List<Section> others = new ArrayList<>();
-        for (ActiveTrain t : dispatcher.getActiveTrainsList()) {
+        for (ActiveTrain t : activeTrains()) {
             if (t != at) {
                 for (AllocatedSection as : t.getAllocatedSectionList()) {
                     others.add(as.getSection());
@@ -476,7 +501,7 @@ class DeadlockAvoidance {
         for (Position p : state.values()) {
             held.addAll(p.getHeld());
         }
-        for (ActiveTrain t : dispatcher.getActiveTrainsList()) {
+        for (ActiveTrain t : activeTrains()) {
             for (AllocatedSection as : t.getAllocatedSectionList()) {
                 held.add(as.getSection());
             }
@@ -733,6 +758,75 @@ class DeadlockAvoidance {
         }
         int progress = at.isAllocationReversed() ? (end - 1) + (end - seq) : seq - 1;
         return new Position(progress, held);
+    }
+
+    /**
+     * Where the trains are once each has run on to the end of the track it
+     * has been given, which it can do whatever the others do: it has let go
+     * of the Sections it only runs over on the way.
+     * <p>
+     * A train under automatic control that is moving is taken, as when it was
+     * given the track, to stop at the end of the last Section, and to hold what
+     * it covers there. One driven by hand may stop as soon as it is in the last
+     * Section, so it is taken to cover its length behind that one too. A train
+     * standing still is where it is, and one whose length or a Section's is
+     * not known may cover anything: each is taken to hold all it holds now.
+     *
+     * @param routes the trains and their routes
+     * @param state  where the trains are now
+     * @return where they are then, a new map
+     */
+    private Map<Route, Position> onceArrived(Map<ActiveTrain, Route> routes, Map<Route, Position> state) {
+        Map<Route, Position> arrived = new LinkedHashMap<>(state);
+        routes.forEach((t, r) -> {
+            Position p = state.get(r);
+            if (p == null || runEnds.containsKey(t) || r.getLength() <= 0 || isStanding(t)) {
+                return;     // where a run it has been given ends is where it holds only what it covers
+            }
+            boolean toTheEnd = isDrivenAutomatically(t);
+            List<Section> held = new ArrayList<>();
+            long covered = 0;
+            for (Section x : p.getHeld()) {
+                if (covered >= r.getLength()) {
+                    break;
+                }
+                if (toTheEnd || !held.isEmpty()) {
+                    if (x.getActualLength() <= 0) {
+                        return;
+                    }
+                    covered += x.getActualLength();
+                }
+                held.add(x);
+            }
+            arrived.put(r, new Position(p.getProgress(), held));
+        });
+        return arrived;
+    }
+
+    private static boolean isDrivenAutomatically(ActiveTrain at) {
+        return at.getAutoRun() && at.getMode() != ActiveTrain.MANUAL && at.getAutoActiveTrain() != null;
+    }
+
+    /*
+     * The Active Trains now. Dispatcher's own list can change as this goes
+     * through it, as when a train is terminated on another thread.
+     */
+    private List<ActiveTrain> activeTrains() {
+        List<ActiveTrain> trains = new ArrayList<>(dispatcher.getActiveTrainsList());
+        trains.removeIf(Objects::isNull);
+        return trains;
+    }
+
+    /*
+     * Whether a train under automatic control is standing still, or hasn't its throttle yet.
+     */
+    private static boolean isStanding(ActiveTrain at) {
+        AutoActiveTrain driver = at.getAutoActiveTrain();
+        if (driver == null || !isDrivenAutomatically(at)) {
+            return false;
+        }
+        AutoActiveTrain.AutoEngineer engineer = driver.getAutoEngineer();
+        return engineer == null || engineer.isStopped();
     }
 
     private static Section sectionHolding(ActiveTrain at, int seq) {

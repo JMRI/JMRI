@@ -209,6 +209,44 @@ public class DeadlockCheckTest {
         assertFalse(one.moves(b, state.get(b), state).isEmpty(), "B can move to Line3");
     }
 
+    private static int movesUntil(Route waiting, Map<Route, Position> state, int limit) {
+        return new DeadlockCheck(Collections.emptyList(), DeadlockCheck.DEFAULT_BUDGET)
+                .movesUntilItCanGo(waiting, state, new DeadlockCheck.ArrangementCache(), Integer.MAX_VALUE, limit,
+                        30000);
+    }
+
+    @Test
+    public void testMovesUntilAWaitingTrainCanGo() {
+        passingLoop();
+        Route a = clockwise("A");
+        Route b = anticlockwise("B");
+        Map<Route, Position> state = new LinkedHashMap<>();
+        state.put(b, at(1, s("Loop")));     // anticlockwise, waiting in the loop
+        // A comes round clockwise towards the loop: B can go once A is in Main
+        state.put(a, at(6, s("Line4")));
+        int before = movesUntil(b, state, 500);
+        assertTrue(before > 0, "not while A is on the plain line: " + before);
+        state.put(a, at(8, s("Main")));
+        assertEquals(0, movesUntil(b, state, 500), "with A in Main, B can go now");
+        state.put(a, at(3, s("Line1")));
+        assertTrue(movesUntil(b, state, 500) > before, "with A away again, it has the whole way round to come");
+    }
+
+    @Test
+    public void testNoWayFoundForAWaitingTrain() {
+        passingLoop();
+        Route a = clockwise("A");
+        Route b = anticlockwise("B");
+        Map<Route, Position> state = new LinkedHashMap<>();
+        state.put(b, at(1, s("Loop")));
+        state.put(a, at(3, s("Line1")));
+        assertEquals(DeadlockCheck.NOT_KNOWN, movesUntil(b, state, 2), "not found within 2 arrangements");
+        assertEquals(DeadlockCheck.NOT_KNOWN, new DeadlockCheck(Collections.emptyList(), 1).movesUntilItCanGo(b, state,
+                new DeadlockCheck.ArrangementCache(), Integer.MAX_VALUE, 500, 30000), "not known when a check gives up");
+        state.put(b, at(3, s("Line4")));    // already facing each other: neither can ever get past
+        assertEquals(DeadlockCheck.NO_WAY, movesUntil(b, state, 500));
+    }
+
     @Test
     public void testThreeFollowingRoundTheCircuit() {
         passingLoop();
