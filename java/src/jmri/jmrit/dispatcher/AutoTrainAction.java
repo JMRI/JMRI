@@ -58,6 +58,12 @@ public class AutoTrainAction {
     public AutoTrainAction(AutoActiveTrain aat) {
         _autoActiveTrain = aat;
         _activeTrain = aat.getActiveTrain();
+        if (_activeTrain != null && _activeTrain.getTransit() != null) {
+            // say now, not at the end of the trip, that a Load Train action can't load its train
+            for (String warning : LoadTrainActionCheck.check(_activeTrain.getTransit())) {
+                log.warn("Train {}: {}", _activeTrain.getTrainName(), warning);
+            }
+        }
     }
 
     // operational instance variables
