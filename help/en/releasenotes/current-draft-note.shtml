@@ -107,6 +107,8 @@
                 <li>Train tracking and the roster's running time now follow the speed and direction
                     of locos driven by any throttle on LocoNet (DT, UT and FRED throttles, other
                     programs), not only JMRI's own, as they already do on CBUS.</li>
+                <li>With a DCS240+ or DCS210+ command station, the Power Control window now offers
+                    Idle, as it does for the DCS240 and DCS210.</li>
                 <li></li>
             </ul>
 
@@ -514,6 +516,22 @@
              <li>With Prevent Deadlock on, the warning when a train is started no longer says the
                  trains can't all run their Transits when the check couldn't tell; it says the check
                  couldn't tell, and that trains may wait.</li>
+             <li>Trains started from scripts at the same moment could leave a Section listing a
+                 Block twice, after which trains through it could not be created. That no longer
+                 happens.</li>
+             <li>When an automatic train starts, a warning is written to the System Console for each
+                 Section where it ends a trip and nothing allows for its decoder's deceleration
+                 momentum (CV 4 in its roster entry): no stopping sensor the train uses, and no stop
+                 from its speed profile. Such a train can run on past the end of the Section.</li>
+             <li>A train starting in a Block that holds a turnout joining two tracks of that same
+                 Block (a yard, loop or siding within one Block) is no longer told to set the
+                 turnout against itself (5.19.2 did).</li>
+             <li>With Prevent Deadlock on, the check that trains can all keep running finishes on
+                 layouts with more looping trains, where it used to give up and allocate no more
+                 track.</li>
+             <li>A Transit made with Duplicate now has its own copies of the original's actions.
+                 Before, the two Transits shared them, so changing an action in one (the train a
+                 Load Train action loads, for example) changed it in the other.</li>
              <li></li>
         </ul>
 
@@ -602,6 +620,9 @@
         <ul>
             <li>In the Train Tracking preferences, the text now sits above each value and wraps, so
                 that long translations fit.</li>
+            <li>Lists of speed names (Dispatcher's Options, the Block, Occupancy Block and Turnout
+                tables) show the names in the order of the Speed Names table in the Warrants
+                preferences; they were in no order.</li>
             <li></li>
         </ul>
 
@@ -735,6 +756,8 @@
                 Portals, so they don't have to be entered again. A Portal that has been renamed is
                 found by its new name: editing a signal on it in the tabbed Occupancy Block tables
                 no longer fails.</li>
+            <li>The option Read momentum CVs in the decoder maker's units now also covers ZIMO,
+                Doehler &amp; Haass and Massoth eMOTION decoders.</li>
             <li></li>
         </ul>
 
@@ -893,6 +916,16 @@
                 consist made in the Consist Tool while trains run is followed, whichever connection
                 makes it: the locos follow the consist address, and their own address again once
                 taken out.</li>
+            <li>Train tracking: A Block's sensor changed in its Edit Block window, or from a Layout
+                Editor panel, is now followed straight away, not only after JMRI is restarted.</li>
+            <li>Train tracking and simulated trains read a decoder's momentum (CV 3 and CV 4) in its
+                maker's units: 0.896 s per unit as NMRA S-9.2.2 says, 0.25 s for ESU's V4 and 5
+                decoders, 0.9 s for ZIMO's, 1 s for Doehler &amp; Haass train decoders and 0.5 s for
+                Massoth eMOTION decoders.</li>
+            <li>Train tracking: A train that backs out of a single Block keeps its front; its front
+                and rear were swapped.</li>
+            <li>Train tracking: A train already running when train tracking first learns of it has
+                an estimated position straight away, not only once its speed next changes.</li>
             <li>API: new <code>jmri.BlockHolders</code>, which says what holds the track of a Block,
                 and <code>jmri.implementation.TrainHoldsBlockAhead</code>.</li>
             <li>API: <code>jmri.BlockPower</code> says whether a Block's track is powered, unpowered
@@ -925,5 +958,8 @@
                 sometimes ignores the consist's speed.</li>
             <li>API: <code>TrainTrackingAdvice.getProfileDrift</code>, <code>setProfileDrift</code>
                 (a script can change the 10%).</li>
+            <li>API: <code>DecoderMomentumUnits.secondsPerUnitAsDouble</code>,
+                <code>SimulatedLoco.Builder.momentumUnits</code>,
+                <code>SimulatedLoco.getMomentumSecondsPerUnit</code>.</li>
         </ul>
 
