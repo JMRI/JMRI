@@ -3334,17 +3334,38 @@ public class AutoActiveTrain implements ThrottleListener {
     private void cancelStoppingBySensor() {
         stopBackstop();
         if (_stopSensor != null) {
-            _stopSensor.removePropertyChangeListener(_stopSensorListener);
+            unwatchStopSensor();
             _stoppingBySensor = false;
-            _stopSensorListener = null;
             _stopSensor = null;
         }
     }
 
     /**
+     * Stop listening to the stopping sensor.
+     */
+    private void unwatchStopSensor() {
+        _stopSensor.removePropertyChangeListener(_stopSensorListener);
+        _stopSensorListener = null;
+        if (_stopSensorRawListener != null) {
+            _stopSensor.removeRawStateListener(_stopSensorRawListener);
+            _stopSensorRawListener = null;
+        }
+    }
+
+    // told of the stopping sensor's first report
+    private Sensor.RawStateListener _stopSensorRawListener = null;
+    // when the stopping sensor first reported active (System.nanoTime() scale), 0 if it hasn't
+    private volatile long _stopSensorFirstReportNanos = 0L;
+
+    /**
      * Stop the train when a stopping sensor goes active, or now if it is
      * already active. While waiting, a {@link StopBackstop} guards against
      * the sensor failing.
+     * <p>
+     * With Dispatcher's option to stop at stopping sensors as they first
+     * report, the sensor's first report of active stops the train, before
+     * any debounce delay it has going active. Either way the first report is
+     * timed, and a debug message says how long after it the train was told.
      *
      * @param sensor the stopping sensor
      * @param reckon true to reckon the distance travelled against the end of
@@ -3352,11 +3373,21 @@ public class AutoActiveTrain implements ThrottleListener {
      */
     private void armStopSensor(Sensor sensor, boolean reckon) {
         _stopSensor = sensor;
-        if (sensor.getKnownState() == Sensor.ACTIVE) {
+        boolean atFirstReport = _dispatcher.getStopSensorsAtFirstReport();
+        if (sensor.getKnownState() == Sensor.ACTIVE || (atFirstReport && sensor.getRawState() == Sensor.ACTIVE)) {
             setStopNow();
             return;
         }
         sensor.addPropertyChangeListener(_stopSensorListener = this::handleStopSensorChange);
+        // the sensor's first report is always timed, and stops the train where the option asks
+        _stopSensorFirstReportNanos = 0L;
+        _stopSensorRawListener = (s, oldState, newState, timeNanos) -> {
+            _stopSensorFirstReportNanos = (newState == Sensor.ACTIVE) ? timeNanos : 0L;
+            if (atFirstReport && newState == Sensor.ACTIVE) {
+                stopSensorWentActive(s);
+            }
+        };
+        sensor.addRawStateListener(_stopSensorRawListener);
         _stoppingBySensor = true;
         startBackstop(sensor, reckon);
     }
@@ -3427,7 +3458,8 @@ public class AutoActiveTrain implements ThrottleListener {
 
     /**
      * The stopping sensor has not stopped the train and it is about to leave
-     * the Section it should stop in: stop it now.
+     * the Section it should stop in: stop it now, with an emergency stop first
+     * if Dispatcher's option asks for one.
      *
      * @param reason why the backstop stopped the train
      */
@@ -3437,6 +3469,10 @@ public class AutoActiveTrain implements ThrottleListener {
                 _stopSensor == null ? "" : _stopSensor.getDisplayName(USERSYS), reason);
         _backstop = null;
         cancelStoppingBySensor();
+        if (_dispatcher.getEmergencyStopPastStoppingSensor()) {
+            // the train is where it should not be: stop it in the shortest distance its decoder gives
+            setSpeedImmediate(-1);
+        }
         setStopNow();
     }
 
@@ -3445,13 +3481,33 @@ public class AutoActiveTrain implements ThrottleListener {
      * stop the train or set a new speed and destroy itself
      * @param e  - the property change event
      */
-    private synchronized void handleStopSensorChange(java.beans.PropertyChangeEvent e) {
-        if (e.getPropertyName().equals("KnownState") && (int) e.getNewValue() == Sensor.ACTIVE) {
+    private void handleStopSensorChange(java.beans.PropertyChangeEvent e) {
+        if (e.getPropertyName().equals("KnownState") && (int) e.getNewValue() == Sensor.ACTIVE
+                && e.getSource() instanceof Sensor) {
+            stopSensorWentActive((Sensor) e.getSource());
+        }
+    }
+
+    /**
+     * The stopping sensor the train is waiting on has gone active, or has
+     * first reported active: stop the train or set a new speed, and stop
+     * listening to the sensor. Whichever of the two comes second finds the
+     * train no longer waiting on the sensor, and does nothing.
+     *
+     * @param reported the sensor that went active
+     */
+    private synchronized void stopSensorWentActive(Sensor reported) {
+        if (_stopSensor != null && _stopSensor == reported) {
             Sensor sensor = _stopSensor;
-            _stopSensor.removePropertyChangeListener(_stopSensorListener);
+            long firstReportNanos = _stopSensorFirstReportNanos;
+            unwatchStopSensor();
             _stoppingBySensor = false;
-            _stopSensorListener = null;
             _stopSensor = null;
+            if (firstReportNanos != 0L && log.isDebugEnabled()) {
+                // what stopping at the sensor's first report would save, or has saved
+                log.debug("{}: acting on stopping sensor {} {} ms after it first reported", _activeTrain.getTrainName(),
+                        sensor.getDisplayName(USERSYS), (System.nanoTime() - firstReportNanos) / 1000000L);
+            }
             if (_needSetSpeed) {
                 _needSetSpeed = false;
                 stopBackstop();

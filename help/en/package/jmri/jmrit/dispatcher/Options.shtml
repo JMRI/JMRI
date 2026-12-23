@@ -230,6 +230,29 @@
         </li>
 
         <li>
+          <a id="StopSensorsAtFirstReport" name="StopSensorsAtFirstReport"></a>
+          <p><span class="since">since 5.19.3</span>Check <strong>Stop at Stopping Sensors as They
+          First Report</strong> to stop an automatic train the moment its stopping sensor first
+          reports active. A sensor with a debounce delay going active (Sensor Table) is otherwise
+          acted on only when the delay has passed, and the train runs on for that long: at a crawl
+          of 30 mm/s, a 300 ms delay is 9 mm. The cost is that a false report, which the delay is
+          there to hide, also stops the train, short of where it should. Unchecked, the default,
+          a train stops when the sensor goes active after its delay, as before. A stopping sensor
+          with no debounce delay stops the train at the same moment either way.</p>
+        </li>
+
+        <li>
+          <a id="EmergencyStopPastStoppingSensor" name="EmergencyStopPastStoppingSensor"></a>
+          <p><span class="since">since 5.19.3</span>Check <strong>Emergency Stop a Train Its
+          Stopping Sensor Has Not Stopped</strong> to give an emergency stop to an automatic train
+          that has run on past its stopping sensor and is leaving the Section it should have
+          stopped in. Dispatcher already stops such a train and warns in the log; with this checked
+          it sends an emergency stop first, which most decoders obey without their deceleration
+          momentum (CV4), so the train stops in a shorter distance. Every other stop is as before.
+          Unchecked, the default, the train's speed is set to zero, as before.</p>
+        </li>
+
+        <li>
           <a id="UseDarkBlocks" name="UseDarkBlocks"></a>
           <p>Check <strong>Track Trains through Dark Blocks</strong> to run automatic trains through
           dark blocks, blocks in Sections with no occupancy sensor, as through <a href=
