@@ -86,7 +86,9 @@
       stopped.</p>
 
       <p>A Block that becomes occupied when no train could have entered it opens no window: it is
-      listed in the Warnings window. A train JMRI isn't following, or a parked train on a
+      listed in the Warnings window. <span class="since">since 5.19.3</span>That includes a Block
+      next to a train that was told to stop long enough before to have stopped: it is not taken
+      as that train moving into it, as by a fault or stock left there. A train JMRI isn't following, or a parked train on a
       detector that drops out, would otherwise open one at every Block. There,
       <strong>Nothing: Detector Stuck</strong> tells train tracking to take no notice of that
       Block's detector until it is trusted again, from the Warnings window or the Block dialog;

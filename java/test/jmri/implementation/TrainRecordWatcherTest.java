@@ -1300,6 +1300,30 @@ public class TrainRecordWatcherTest {
     }
 
     @Test
+    public void testAStandingTrainDoesNotEnterABlockThatShowsOccupied() {
+        // a fault (or stock left there) shows the Block ahead of a train standing for a while occupied
+        Block[] b = line("A", "B", "C");
+        TrainRecord r = train("T1", 3, 0.0f, nanos);
+        place(r, true, b[1]);
+        nanos += (long) ((TrainRecordWatcher.STOPPED_AFTER_SECONDS + 10) * 1e9);
+        occupy(b[2]);
+        assertEquals(List.of(b[1]), r.getBlocks(), "told to stop long ago: it can't have moved into C");
+        assertEquals(Confidence.CONFIRMED, r.getConfidence());
+        assertTrue(manager.getUnexplained().contains(b[2]), "C: occupied, with no train to explain it");
+        clear(b[2]);
+        assertFalse(manager.getUnexplained().contains(b[2]));
+    }
+
+    @Test
+    public void testATrainJustToldToStopMayStillEnterABlock() {
+        Block[] b = line("A", "B", "C");
+        TrainRecord r = train("T1", 3, 0.0f, nanos + 1_000_000_000L);
+        place(r, true, b[1]);
+        occupy(b[2]); // a second after it was told to stop: it may still be rolling
+        assertEquals(List.of(b[2], b[1]), r.getBlocks(), "it ran on into C as it stopped");
+    }
+
+    @Test
     public void testPlacedFromValue() {
         Block[] b = line("A", "B");
         RosterEntry e = new RosterEntry();
