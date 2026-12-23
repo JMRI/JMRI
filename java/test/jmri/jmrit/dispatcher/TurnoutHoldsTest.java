@@ -67,6 +67,23 @@ public class TurnoutHoldsTest {
     }
 
     @Test
+    public void testChangedFromOutsideJmriIsPutBack() {
+        command(t, Turnout.CLOSED);
+        AllocatedSection as = section(up);
+        holds.hold(as, needs(t, Turnout.CLOSED));
+        // its feedback reports it moved by hand, or a cab threw it
+        ThreadingUtil.runOnLayout(() -> ((jmri.implementation.AbstractTurnout) t).newKnownState(Turnout.THROWN));
+        JUnitUtil.waitFor(() -> t.getCommandedState() == Turnout.CLOSED, "put back under the train");
+        JUnitAppender.assertWarnMessage(
+                "Turnout IT1 was set Thrown from outside JMRI while held Closed by Dispatcher train \"Up\": put back Closed");
+
+        holds.release(as);
+        ThreadingUtil.runOnLayout(() -> ((jmri.implementation.AbstractTurnout) t).newKnownState(Turnout.THROWN));
+        JUnitUtil.waitFor(50);
+        assertEquals(Turnout.THROWN, t.getCommandedState(), "left alone once the Section is released");
+    }
+
+    @Test
     public void testTwoSectionsOfOneTrain() {
         AllocatedSection first = section(up);
         AllocatedSection second = section(up);

@@ -1,7 +1,14 @@
 package jmri.jmrit.roster;
 
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 import javax.annotation.CheckForNull;
 
+import jmri.InstanceManager;
+import jmri.jmrit.decoderdefn.DecoderFile;
+import jmri.jmrit.decoderdefn.DecoderIndexFile;
 
 /**
  * The time a decoder's momentum CVs (CV3 and CV4) stand for, by decoder.
@@ -12,8 +19,12 @@ import javax.annotation.CheckForNull;
  * LokSound Select, LokPilot 5 and LokSound 5 take CV × 0.25 s from stop to full
  * speed, as their manuals and JMRI's own decoder definitions
  * ({@code xml/decoders/esu/v4standardCVs.xml} and {@code v5standardCVs.xml})
- * say. Other decoders, including ESU's older families and the ESU-made models
- * of other brands, are taken to follow the standard.
+ * say. ZIMO's MX, MS and MN decoders take CV × 0.9 s, Doehler &amp; Haass's
+ * train decoders (DH05C to DH21A) CV × 1 s, and Massoth's eMOTION decoders
+ * CV × 0.5 s, as their manuals say; JMRI's decoder index gives the maker of a
+ * family. Other decoders, including ESU's older families, the ESU-made models
+ * of other brands and the makers' families whose manuals have not been
+ * checked, are taken to follow the standard.
  *
  * @author Keith Bruce Copyright (C) 2026
  * @since 5.19.2
@@ -25,6 +36,39 @@ public final class DecoderMomentumUnits {
 
     /** Seconds from stop to full speed for each unit of CV3 or CV4, ESU V4 and 5. */
     public static final float ESU_SECONDS_PER_UNIT = 0.25f;
+
+    /**
+     * Seconds from stop to full speed for each unit of CV3 or CV4, ZIMO.
+     *
+     * @since 5.19.3
+     */
+    public static final float ZIMO_SECONDS_PER_UNIT = 0.9f;
+
+    /**
+     * Seconds from stop to full speed for each unit of CV3 or CV4, Doehler
+     * &amp; Haass train decoders.
+     *
+     * @since 5.19.3
+     */
+    public static final float DOEHLER_HAASS_SECONDS_PER_UNIT = 1.0f;
+
+    /**
+     * Seconds from stop to full speed for each unit of CV3 or CV4, Massoth
+     * eMOTION.
+     *
+     * @since 5.19.3
+     */
+    public static final float MASSOTH_SECONDS_PER_UNIT = 0.5f;
+
+    /** Makers' names as in JMRI's decoder index. */
+    private static final String ZIMO = "Zimo"; // NOI18N
+    private static final String DOEHLER_HAASS = "Doehler und Haass"; // NOI18N
+    private static final String MASSOTH = "Massoth Elektronik, GmbH"; // NOI18N
+    private static final String DOEHLER_HAASS_TRAIN_FAMILIES = "Train Decoders"; // NOI18N
+    private static final String MASSOTH_EMOTION_FAMILY = "Massoth eMOTION"; // NOI18N
+
+    /** The maker of each family asked about, "" if the index doesn't know it. */
+    private static final Map<String, String> MAKERS = new ConcurrentHashMap<>();
 
     private static final String[] ESU_V4_FAMILIES = {
         "ESU LokPilot V4.0", "ESU LokSound V4.0", "ESU LokSound Select"};
@@ -62,7 +106,43 @@ public final class DecoderMomentumUnits {
                 }
             }
         }
+        String maker = makerOf(family);
+        if (ZIMO.equals(maker)) {
+            return ZIMO_SECONDS_PER_UNIT;
+        }
+        if (DOEHLER_HAASS.equals(maker) && family.startsWith(DOEHLER_HAASS_TRAIN_FAMILIES)) {
+            return DOEHLER_HAASS_SECONDS_PER_UNIT;
+        }
+        if (MASSOTH.equals(maker) && family.equals(MASSOTH_EMOTION_FAMILY)) {
+            return MASSOTH_SECONDS_PER_UNIT;
+        }
         return NMRA_SECONDS_PER_UNIT;
+    }
+
+    /**
+     * Seconds from stop to full speed for each unit of CV3 or CV4, for the
+     * decoder in a roster entry, as a double with the same decimal value, so
+     * that 0.896 is 0.896 and not 0.8960000276565552.
+     *
+     * @param re the roster entry; may be null
+     * @return the seconds per unit
+     * @since 5.19.3
+     */
+    public static double secondsPerUnitAsDouble(@CheckForNull RosterEntry re) {
+        return Double.parseDouble(Float.toString(secondsPerUnit(re)));
+    }
+
+    /**
+     * @param family a decoder family
+     * @return its maker, as JMRI's decoder index names it, or "" if the index
+     *         has no such family
+     */
+    private static String makerOf(String family) {
+        return MAKERS.computeIfAbsent(family, f -> {
+            List<DecoderFile> files = InstanceManager.getDefault(DecoderIndexFile.class)
+                    .matchingDecoderList(null, f, null, null, null, null);
+            return files.isEmpty() ? "" : files.get(0).getMfg();
+        });
     }
 
     /**

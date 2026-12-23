@@ -3,7 +3,7 @@ package jmri.jmrit.throttle.actions;
 import java.awt.event.*;
 
 import jmri.DccThrottle;
-import jmri.jmrit.throttle.interfaces.ThrottleControllersUIContainer;
+import jmri.jmrit.throttle.interfaces.ThrottleControllerUI;
 
 
 /**
@@ -23,16 +23,16 @@ import jmri.jmrit.throttle.interfaces.ThrottleControllersUIContainer;
  * @author Lionel Jeanson
  */
 
-public class ThrottleWindowInputsListener extends ThrottleWindowActions implements MouseWheelListener {
+public class ThrottleControllerUIMouseWheelListener extends ThrottleControllerUIActions implements MouseWheelListener {
 
-    public ThrottleWindowInputsListener(ThrottleControllersUIContainer tw) {
-        super(tw);
+    public ThrottleControllerUIMouseWheelListener(ThrottleControllerUI tf) {
+        super(tf);
     }
 
     @Override
     public void mouseWheelMoved(MouseWheelEvent e) {
         // Throttle commands
-        DccThrottle throttle = tw.getCurentThrottleController().getThrottle();
+        DccThrottle throttle = tf.getThrottle();
         if (throttle != null) {
             float multiplier;
             if (e.getWheelRotation() > 0) {

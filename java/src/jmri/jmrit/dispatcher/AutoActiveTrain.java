@@ -4,6 +4,7 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Set;
@@ -915,6 +916,26 @@ public class AutoActiveTrain implements ThrottleListener {
         return true;
     }
 
+    // whether this train has had its momentum warning: once, however often it gets a throttle
+    private boolean _warnedOfMomentumOverrun = false;
+
+    /**
+     * Warn, the first time the train gets its throttle, of each Section where
+     * its decoder's momentum may carry it past the end of a trip
+     * ({@link MomentumOverrunCheck}). The momentum is read from the loco's
+     * roster file, as train tracking reads it.
+     */
+    private void warnOfMomentumOverrun() {
+        if (_warnedOfMomentumOverrun || re == null) {
+            return;
+        }
+        _warnedOfMomentumOverrun = true;
+        double seconds = jmri.jmrit.trainrecord.TrainPositionEstimator.Momentum.fromRoster(re).getDecelerationSeconds();
+        for (String warning : MomentumOverrunCheck.check(_activeTrain, this, seconds)) {
+            log.warn(warning);
+        }
+    }
+
     // Throttle feedback method - Initiates running AutoEngineer with the new throttle
     @Override
     public void notifyThrottleFound(DccThrottle t) {
@@ -934,6 +955,7 @@ public class AutoActiveTrain implements ThrottleListener {
         // get off this thread ASAP, some throttles does not completely initialize
         // until this thread finishes
         jmri.util.ThreadingUtil.runOnLayoutDelayed(() -> {
+            warnOfMomentumOverrun();
             if (_autoEngineer != null) {
                 log.error("Second Trottle for same loco[{}] - ignoring", _address);
                 // at least make sure its going the right way...
@@ -1214,6 +1236,7 @@ public class AutoActiveTrain implements ThrottleListener {
             return;
         }
         if (as.getSection().getOccupancy() == Section.OCCUPIED) {
+            enteredUnseen(as);
             // Section changed to OCCUPIED - process if expected next Section
             if (as.getSection() == _nextSection) {
                 setNewCurrentSection(as);
@@ -1248,6 +1271,17 @@ public class AutoActiveTrain implements ThrottleListener {
             log.debug("{}: handleBlockStateChange to OCCUPIED section {}, block {}, length {}", _activeTrain.getTrainName(),
                     as.getSection().getDisplayName(USERSYS),
                     b.getDisplayName(USERSYS), getBlockLength(b));
+            if (b != _nextBlock && _nextBlock != null && _currentBlock != null
+                    && GhostHold.isHeld(_nextBlock) && _nextBlock.getState() == Block.OCCUPIED
+                    && b == blockAfterGhost(_nextBlock)) {
+                // the ghost Block ahead was held for this train, so showed occupied already: it went through it
+                log.debug("{}: went through ghost Block {}, held for it, into {}", _activeTrain.getTrainName(),
+                        _nextBlock.getDisplayName(USERSYS), b.getDisplayName(USERSYS));
+                _activeTrain.setCurrentBlock(_currentBlock, _nextBlock);
+                _previousBlock = _currentBlock;
+                _currentBlock = _nextBlock;
+                _nextBlock = b;
+            }
             if (b == _nextBlock || _nextBlock == null) {
                 _activeTrain.setCurrentBlock(_currentBlock, b);
                 _currentBlock = b;
@@ -1405,7 +1439,18 @@ public class AutoActiveTrain implements ThrottleListener {
                     setStopNow();
                 }
             } else {
-                if (b == _currentBlock && _nextBlock == null) {
+                if (b == _currentBlock && _previousBlock != null && _previousBlock.getState() == Block.OCCUPIED
+                        && _activeTrain.getBlockList().contains(_previousBlock)) {
+                    // the train's head is in the Block behind: the one that emptied was only still showing
+                    // occupied, its detector slow to clear, when the train was reckoned to be in it, as when
+                    // it reversed and its head was found by walking the occupied Blocks
+                    log.debug("{}: Block {} emptied with the train standing; its head is in {}",
+                            _activeTrain.getTrainName(), b.getDisplayName(USERSYS), _previousBlock.getDisplayName(USERSYS));
+                    _nextBlock = b;
+                    _currentBlock = _previousBlock;
+                    _previousBlock = null;
+                    _activeTrain.setNextBlock(_currentBlock, _nextBlock);
+                } else if (b == _currentBlock && _nextBlock == null) {
                     log.warn("{}:current block has gone inactive, disappeared leaving block[{}]",
                             _activeTrain.getActiveTrainName(),b.getDisplayName());
                     saveSpeedAndDirection();
@@ -1529,6 +1574,47 @@ public class AutoActiveTrain implements ThrottleListener {
     }
 
     private void addAllocatedSection(AllocatedSection as) {
+        boolean first = !_initialized;
+        addAllocatedSectionInternal(as);
+        if (!first) {
+            enterIfAlreadyIn(as);
+        }
+    }
+
+    /**
+     * A Section allocated while the train itself is in it, as when it ran on
+     * past the end of the Section before, is not entered again: the train is
+     * taken to have entered it, and each of its occupied Blocks in turn, as
+     * it would have if the Section had been allocated before it got there.
+     * Only where train tracking is sure the train alone is in it.
+     *
+     * @param as the Section just allocated
+     */
+    private void enterIfAlreadyIn(AllocatedSection as) {
+        if (as.getSection() != _nextSection || as.getSection().getOccupancy() != Section.OCCUPIED) {
+            return;
+        }
+        String how = _dispatcher.onlyThisTrain(_activeTrain, as.getSection());
+        if (how == null) {
+            return;
+        }
+        log.info("{}: already in Section {} when it was allocated ({}): taken to have entered it",
+                _activeTrain.getTrainName(), as.getSection().getDisplayName(USERSYS), how);
+        // not handleSectionOccupancyChange: the train's allocated list doesn't hold this Section yet, so that
+        // would pass it by, and the train would keep the Section before as its current one
+        setNewCurrentSection(as);
+        List<Block> blocks = new ArrayList<>(as.getSection().getBlockList());
+        if (as.getDirection() == Section.REVERSE) {
+            Collections.reverse(blocks);
+        }
+        for (Block b : blocks) {
+            if (b.getState() == Block.OCCUPIED && b == _nextBlock) {
+                handleBlockStateChange(as, b, Block.OCCUPIED);
+            }
+        }
+    }
+
+    private void addAllocatedSectionInternal(AllocatedSection as) {
         if (!_initialized) {
             // this is first allocated section, get things started
             _initialized = true;
@@ -1746,6 +1832,32 @@ public class AutoActiveTrain implements ThrottleListener {
         return (ix >= 0 && ix < blocks.size()) ? blocks.get(ix) : null;
     }
 
+    /**
+     * A train coming back through a Section it still holds, after reversing,
+     * finds that Section occupied already, by its own tail or by a ghost
+     * Block held for it, so its going occupied is never seen. When the
+     * Section after it goes occupied, the train has gone through it: make it
+     * the current Section first, so the train's current Section keeps up.
+     *
+     * @param as the allocated Section that has gone occupied
+     */
+    private void enteredUnseen(AllocatedSection as) {
+        if (_nextSection == null || as.getSection() == _nextSection) {
+            return;
+        }
+        for (AllocatedSection skipped : _activeTrain.getAllocatedSectionList()) {
+            if (skipped.getSection() == _nextSection) {
+                if (skipped.getSection().getOccupancy() == Section.OCCUPIED
+                        && skipped.getNextSection() == as.getSection()) {
+                    log.debug("{}: Section {} was occupied already as the train came into it",
+                            _activeTrain.getTrainName(), skipped.getSection().getDisplayName(USERSYS));
+                    setNewCurrentSection(skipped);
+                }
+                return;
+            }
+        }
+    }
+
     private void setNewCurrentSection(AllocatedSection as) {
         if (as.getSection() == _nextSection) {
             _previousAllocatedSection = _currentAllocatedSection;
@@ -1854,7 +1966,7 @@ public class AutoActiveTrain implements ThrottleListener {
                 _activeTrain.setStatus(ActiveTrain.STOPPED);
             } else if (!GhostHold.isHeld(_nextBlock)) {
                 new GhostHold(_nextBlock, _currentBlock, blockAfterGhost(_nextBlock),
-                        holdUntilClear(_nextBlock)).start();
+                        holdUntilClear(_nextBlock), _activeTrain).start();
             }
         }
     }
@@ -2920,7 +3032,7 @@ public class AutoActiveTrain implements ThrottleListener {
             if (_currentAllocatedSection.getSection().getNumBlocks() == 1) {
                 if (_previousAllocatedSection != null) {
                     Block tBlock = blockLeftBehind(_previousAllocatedSection);
-                    if ((tBlock != null) && (tBlock.getState() == Block.OCCUPIED)) {
+                    if ((tBlock != null) && (tailLeavesWhenEmpty(tBlock).getState() == Block.OCCUPIED)) {
                         _stoppingBlock = tBlock;
                         setStopByBlockOccupancy(true);
                     } else {
@@ -2974,7 +3086,8 @@ public class AutoActiveTrain implements ThrottleListener {
                     } else if (tstBlock == enterBlock) {
                         // train fits, but needs all available Blocks
                         Block previousSectionExitBlock = _previousAllocatedSection.getExitBlock();
-                        if ((previousSectionExitBlock != null) && (previousSectionExitBlock.getState() == Block.OCCUPIED)) {
+                        if ((previousSectionExitBlock != null)
+                                && (tailLeavesWhenEmpty(previousSectionExitBlock).getState() == Block.OCCUPIED)) {
                             _stoppingBlock = previousSectionExitBlock;
                             setStopByBlockOccupancy(true);
                         } else {
@@ -3023,6 +3136,10 @@ public class AutoActiveTrain implements ThrottleListener {
                 _activeTrain.setRestart(_activeTrain.getDelayReverseRestart(),_activeTrain.getReverseRestartDelay(),
                         _activeTrain.getReverseRestartSensor(),_activeTrain.getResetReverseRestartSensor());
                 _activeTrain.setTransitReversed(true);
+                // a ghost Block held for this train going the other way: it comes back through it
+                log.debug("{}: reverses at the end of its Transit; its route {}", _activeTrain.getTrainName(),
+                        _activeTrain.getBlockList());
+                GhostHold.turnBack(_activeTrain.getBlockList());
                 _activeTrain.reverseAllAllocatedSections();
                 setEngineDirection();
                 _previousBlock = null;
@@ -3054,6 +3171,10 @@ public class AutoActiveTrain implements ThrottleListener {
                     } else {
                         // then active train is delayed
                         _activeTrain.setTransitReversed(false);
+                        // a ghost Block held for this train coming back: it goes out through it again
+                        log.debug("{}: back at the start of its Transit; its route {}", _activeTrain.getTrainName(),
+                                _activeTrain.getBlockList());
+                        GhostHold.turnBack(_activeTrain.getBlockList());
                         _activeTrain.resetAllAllocatedSections();
                         _previousBlock = null;
                         _nextBlock = getNextBlock(_currentBlock,_currentAllocatedSection);
@@ -3261,6 +3382,22 @@ public class AutoActiveTrain implements ThrottleListener {
         } else {
             _activeTrain.setStatus(ActiveTrain.WAITING);
         }
+    }
+
+    /**
+     * The Block that empties as the train's tail leaves a Block: the Block
+     * itself, or for a ghost Block held for a train, the Block before it,
+     * which {@link #setStopByBlockOccupancy} watches instead. A train shorter
+     * than the ghost has left that Block already when it reaches the Section
+     * it stops in: it is past it, so it is stopped at once, not left to wait
+     * for the Block to empty again.
+     *
+     * @param b the Block the train leaves behind
+     * @return the Block to check is still occupied
+     */
+    private static Block tailLeavesWhenEmpty(Block b) {
+        Block beforeGhost = GhostHold.blockBefore(b);
+        return beforeGhost != null ? beforeGhost : b;
     }
 
     /*
@@ -3836,9 +3973,12 @@ public class AutoActiveTrain implements ThrottleListener {
         private static final java.util.Map<Block, GhostHold> HELD =
                 java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<>());
         private final Block ghost;
-        private final Block before;
+        private Block before;
         private Block after;
         private final boolean untilClear;
+        // the train it is held for; null if not known, when any train in the Block after it counts
+        @CheckForNull
+        private final ActiveTrain train;
         private boolean afterEntered = false;
 
         /**
@@ -3872,13 +4012,110 @@ public class AutoActiveTrain implements ThrottleListener {
          *                   false to clear it when the Block before empties
          */
         GhostHold(Block ghost, Block before, @CheckForNull Block after, boolean untilClear) {
+            this(ghost, before, after, untilClear, null);
+        }
+
+        /**
+         * @param ghost      the ghost or dark Block
+         * @param before     the Block the train comes from
+         * @param after      the Block the train goes into after it, if known
+         * @param untilClear true to hold it until the train is clear of it;
+         *                   false to clear it when the Block before empties
+         * @param train      the train it is held for: the Block after it
+         *                   counts as entered only while it is on that
+         *                   train's route, not when another train goes into
+         *                   it
+         */
+        GhostHold(Block ghost, Block before, @CheckForNull Block after, boolean untilClear,
+                @CheckForNull ActiveTrain train) {
             this.ghost = ghost;
             this.before = before;
             this.after = untilClear ? after : null;
             this.untilClear = untilClear;
+            this.train = train;
+        }
+
+        /**
+         * @return true if a Block is on the route of the train the ghost is
+         *         held for, or that train is not known
+         */
+        private boolean onTrainsRoute(Block b) {
+            return train == null || train.getBlockList().contains(b);
+        }
+
+        /**
+         * A train reverses: each ghost Block of its route that is held for it
+         * is now watched from the side the train is on, the Block next to the
+         * ghost on its route that it occupies, and stays occupied while the
+         * train comes back through it. The side is found from the layout as
+         * it is now, not from what the hold saw going the other way, which
+         * may not be complete when the train reverses.
+         *
+         * @param route the Blocks of the train's allocated Sections
+         */
+        static void turnBack(java.util.Collection<Block> route) {
+            List<GhostHold> holds;
+            synchronized (HELD) {
+                holds = new ArrayList<>(HELD.values());
+            }
+            for (GhostHold h : holds) {
+                if (!h.untilClear || !route.contains(h.ghost)) {
+                    log.debug("Ghost Block {} not turned round: until clear {}, on the route {}",
+                            h.ghost.getDisplayName(), h.untilClear, route.contains(h.ghost));
+                    continue;
+                }
+                Block trainSide = null;
+                Block otherSide = null;
+                for (Path p : h.ghost.getPaths()) {
+                    Block n = p.getBlock();
+                    if (n == null || n == h.ghost || !route.contains(n)) {
+                        continue;
+                    }
+                    if (trainSide == null && n.getState() == Block.OCCUPIED) {
+                        trainSide = n;
+                    } else if (otherSide == null) {
+                        otherSide = n;
+                    }
+                }
+                if (trainSide == null) {
+                    log.debug("Ghost Block {} not turned round: the train is in no Block next to it on its route"
+                            + " (before {}, after {})", h.ghost.getDisplayName(), h.before.getDisplayName(),
+                            h.after == null ? "none" : h.after.getDisplayName());
+                    continue;
+                }
+                if (otherSide == null && h.before != trainSide && h.before != h.ghost) {
+                    otherSide = h.before;
+                }
+                log.debug("Ghost Block {} turned round: was from {} to {}; now from {} to {}", h.ghost.getDisplayName(),
+                        h.before.getDisplayName(), h.after == null ? "none" : h.after.getDisplayName(),
+                        trainSide.getDisplayName(), otherSide == null ? "not known" : otherSide.getDisplayName());
+                h.watch(trainSide, otherSide);
+            }
+        }
+
+        /**
+         * Watch the ghost from these Blocks, the train coming from the first.
+         *
+         * @param newBefore the Block the train is in, next to the ghost
+         * @param newAfter  the Block it goes into after the ghost, if known
+         */
+        private void watch(Block newBefore, @CheckForNull Block newAfter) {
+            before.removePropertyChangeListener(this);
+            if (after != null) {
+                after.removePropertyChangeListener(this);
+            }
+            before = newBefore;
+            after = newAfter;
+            afterEntered = false;
+            before.addPropertyChangeListener(this);
+            if (after != null) {
+                after.addPropertyChangeListener(this);
+            }
         }
 
         void start() {
+            log.debug("Ghost Block {} held: from {} to {}, until clear {}", ghost.getDisplayName(),
+                    before.getDisplayName(), after == null ? "not known" : after.getDisplayName(), untilClear);
             HELD.put(ghost, this);
             before.addPropertyChangeListener(this);
             if (after != null) {
@@ -3892,6 +4129,10 @@ public class AutoActiveTrain implements ThrottleListener {
             if (!"state".equals(e.getPropertyName())) {
                 return;
             }
+            log.debug("Ghost Block {}: {} now {}; from {} ({}) to {} ({}), entered after {}", ghost.getDisplayName(),
+                    e.getSource() instanceof Block ? ((Block) e.getSource()).getDisplayName() : e.getSource(),
+                    e.getNewValue(), before.getDisplayName(), before.getState(),
+                    after == null ? "none" : after.getDisplayName(), after == null ? "" : after.getState(), afterEntered);
             if (!untilClear) {
                 if (before.getState() == Block.UNOCCUPIED) {
                     end(); // a ghost of no length: the train is past it
@@ -3902,9 +4143,10 @@ public class AutoActiveTrain implements ThrottleListener {
                 // not known when the ghost was set: the neighbour the train's front is in
                 for (Path p : ghost.getPaths()) {
                     Block n = p.getBlock();
-                    if (n != null && n != before && n.getState() == Block.OCCUPIED) {
+                    if (n != null && n != before && n.getState() == Block.OCCUPIED && onTrainsRoute(n)) {
                         after = n;
                         after.addPropertyChangeListener(this);
+                        log.debug("Ghost Block {}: the Block after it is {}", ghost.getDisplayName(), n.getDisplayName());
                         break;
                     }
                 }
@@ -3914,7 +4156,13 @@ public class AutoActiveTrain implements ThrottleListener {
                 }
             }
             if (after != null && after.getState() == Block.OCCUPIED) {
-                afterEntered = true;
+                ActiveTrain t = train;
+                if (t != null && !t.getBlockList().contains(after)) {
+                    log.debug("Ghost Block {}: {} is occupied, but not on {}'s route: another train",
+                            ghost.getDisplayName(), after.getDisplayName(), t.getTrainName());
+                } else {
+                    afterEntered = true;
+                }
             }
             if (before.getState() == Block.UNOCCUPIED && afterEntered
                     && after.getState() == Block.UNOCCUPIED) {
@@ -3923,6 +4171,8 @@ public class AutoActiveTrain implements ThrottleListener {
         }
 
         private void end() {
+            log.debug("Ghost Block {} released: from {} to {}", ghost.getDisplayName(), before.getDisplayName(),
+                    after == null ? "none" : after.getDisplayName());
             before.removePropertyChangeListener(this);
             if (after != null) {
                 after.removePropertyChangeListener(this);

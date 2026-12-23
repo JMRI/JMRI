@@ -10,6 +10,7 @@ import jmri.Section;
 import jmri.SectionManager;
 import jmri.Transit;
 import jmri.TransitSection;
+import jmri.TransitSectionAction;
 import jmri.util.JUnitUtil;
 
 import org.junit.Assert;
@@ -100,6 +101,75 @@ public class TransitTableActionTest extends AbstractTableActionBase<Transit> {
         jmri.util.swing.JemmyUtil.pressButton(new JFrameOperator(f2), Bundle.getMessage("ButtonCancel"));
         JUnitUtil.dispose(f2);
         JUnitUtil.dispose(f);
+    }
+
+    /**
+     * A Transit with one Section, which has a Load Train action.
+     */
+    private Transit transitWithAnAction() {
+        Transit t = InstanceManager.getDefault(jmri.TransitManager.class).createNewTransit("t1", "original");
+        Section section = InstanceManager.getDefault(SectionManager.class).createNewSection("TS3");
+        Block block = InstanceManager.getDefault(BlockManager.class).provideBlock("IB14");
+        block.setUserName("Block 14 UserName");
+        section.addBlock(block);
+        TransitSection ts = new TransitSection(section, 1, Section.FORWARD);
+        ts.addAction(new TransitSectionAction(TransitSectionAction.ENTRY, TransitSectionAction.LOADTRAININFO,
+                -1, -1, -1, "", "first.xml", ""));
+        t.addTransitSection(ts);
+        return t;
+    }
+
+    @Test
+    @DisabledIfSystemProperty( named = "java.awt.headless", matches = "true" )
+    public void testDuplicateHasItsOwnActions() {
+        Transit original = transitWithAnAction();
+        TransitTableAction tta = (TransitTableAction) a;
+        jmri.util.ThreadingUtil.runOnGUI( () -> {
+            tta.duplicatePressed(original.getSystemName());
+            tta._autoSystemName.setSelected(false);
+            tta.sysName.setText("t2");
+            tta.userName.setText("copy");
+            tta.createPressed(null);
+        });
+        Transit copy = InstanceManager.getDefault(jmri.TransitManager.class).getByUserName("copy");
+        Assertions.assertNotNull(copy, "the duplicate was created");
+        TransitSectionAction originals = original.getTransitSectionList().get(0).getTransitSectionActionList().get(0);
+        Assertions.assertEquals(1, copy.getTransitSectionList().get(0).getTransitSectionActionList().size());
+        TransitSectionAction copys = copy.getTransitSectionList().get(0).getTransitSectionActionList().get(0);
+        Assertions.assertNotSame(originals, copys, "the duplicate has an action of its own");
+        Assertions.assertEquals(TransitSectionAction.ENTRY, copys.getWhenCode());
+        Assertions.assertEquals(TransitSectionAction.LOADTRAININFO, copys.getWhatCode());
+        Assertions.assertEquals("first.xml", copys.getStringWhat());
+
+        // as Update Action does in the action's window
+        copys.setStringWhat("second.xml");
+        Assertions.assertEquals("first.xml", originals.getStringWhat(),
+                "changing the duplicate's action leaves the original's as it was");
+    }
+
+    @Test
+    @DisabledIfSystemProperty( named = "java.awt.headless", matches = "true" )
+    public void testActionsWindowOpenedTwiceThenClosed() throws ReflectiveOperationException {
+        Transit original = transitWithAnAction();
+        TransitTableAction tta = (TransitTableAction) a;
+        java.lang.reflect.Method open = TransitTableAction.class.getDeclaredMethod("addEditActionsPressed", int.class);
+        open.setAccessible(true);
+        java.lang.reflect.Field frame = TransitTableAction.class.getDeclaredField("actionTableFrame");
+        frame.setAccessible(true);
+        jmri.util.ThreadingUtil.runOnGUI( () -> {
+            tta.editPressed(original.getSystemName());
+            try {
+                // View/Add/Edit Actions pressed for a row, and again while its window is open
+                open.invoke(tta, 0);
+                open.invoke(tta, 0);
+                JFrame actions = (JFrame) frame.get(tta);
+                actions.dispatchEvent(new java.awt.event.WindowEvent(actions, java.awt.event.WindowEvent.WINDOW_CLOSING));
+                Assertions.assertNull(frame.get(tta), "the window closed, with no exception from a second listener");
+            } catch (ReflectiveOperationException ex) {
+                throw new IllegalStateException(ex);
+            }
+            tta.cancelPressed(null);
+        });
     }
 
     @Override

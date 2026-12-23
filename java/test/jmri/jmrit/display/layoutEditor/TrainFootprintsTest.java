@@ -386,6 +386,23 @@ public class TrainFootprintsTest {
     }
 
     @Test
+    public void testItsLocosRosterFileIsNotReadAtEachRedraw() throws java.io.IOException {
+        threeBlocksInALine();
+        jmri.jmrit.roster.RosterEntry entry = new jmri.jmrit.roster.RosterEntry("broken.xml");
+        java.io.File folder = new java.io.File(jmri.jmrit.roster.Roster.getDefault().getRosterFilesLocation());
+        jmri.util.FileUtil.createDirectory(folder);
+        java.nio.file.Files.write(new java.io.File(folder, "broken.xml").toPath(),
+                "<locomotive-config>".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        TrainRecord r = train("Mail", List.of(b2, b1));
+        ThreadingUtil.runOnLayout(() -> r.insertFirstRosterEntry(entry));
+        le.getTrainFootprints().setShown(true);
+
+        draw();
+        jmri.util.JUnitAppender.assertWarnMessageStartsWith("Can't read the momentum CVs from");
+        draw(); // read again, it would warn again, and fail the test at tearDown
+    }
+
+    @Test
     public void testHiddenTrackThatJoinsTakesNoLength() {
         // B2 (x 100 to 400) has a hidden middle piece, joining the ends of track drawn in rows
         Block[] b = new Block[1];

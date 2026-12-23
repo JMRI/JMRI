@@ -22,7 +22,9 @@ import jmri.util.ThreadingUtil;
 
 /**
  * Locks the turnouts of each train's allocated Sections in the positions the
- * train needs, so that nothing else in JMRI can change them under it.
+ * train needs, so that nothing else in JMRI can change them under it, and puts
+ * one back if it is changed from outside JMRI, such as from a cab, a push
+ * button or by hand.
  * <p>
  * The train holds the lock, not the Section: a turnout, such as a crossover,
  * can be needed by two of a train's Sections, and is unlocked when the last of
@@ -225,7 +227,7 @@ class TurnoutHolds {
 
     private synchronized void lock(ActiveTrain at, Turnout t, int position) {
         Holder h = holders.computeIfAbsent(at, Holder::new);
-        if (!t.lock(h, position)) {
+        if (!t.lock(h, position, true)) { // put back if changed from outside JMRI: it's held for a train
             // locked by something else since it was set
             log.warn("{}: turnout {} is not held for it: {} has it locked the other way", at.getTrainName(),
                     t.getDisplayName(), t.getLockHolders());

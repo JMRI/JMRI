@@ -7,6 +7,7 @@ import jmri.DccLocoAddress;
 import jmri.PowerManager;
 import jmri.jmrix.bachrus.Speed;
 import jmri.jmrix.bachrus.speedmatcher.SpeedMatcherConfig;
+import jmri.jmrix.bachrus.speedmatcher.StartingMomentum;
 
 /**
  * Configuration data for a speed step scale speed matcher
@@ -41,6 +42,8 @@ public class SpeedStepScaleSpeedMatcherConfig extends SpeedMatcherConfig {
      * @param warmUpReverseSeconds Number of seconds to warm up the locomotive
      *                             before trimming revers speed; set to 0 to
      *                             skip the reverse warm up
+     * @param startingMomentum     The locomotive's momentum, put back after
+     *                             speed matching
      * @param powerManager         PowerManager for turning on the DCC system
      *                             power
      * @param statusLabel          JLabel status label in the SpeedoConsoleFrame
@@ -56,11 +59,12 @@ public class SpeedStepScaleSpeedMatcherConfig extends SpeedMatcherConfig {
             boolean trimReverseSpeed,
             int warmUpForwardSeconds,
             int warmUpReverseSeconds,
+            StartingMomentum startingMomentum,
             PowerManager powerManager,
             JLabel statusLabel,
             JLabel actualMaxSpeedField,
             JButton startStopButton) {
-        super(address, speedUnit, trimReverseSpeed, warmUpForwardSeconds, warmUpReverseSeconds, powerManager, statusLabel, startStopButton);
+        super(address, speedUnit, trimReverseSpeed, warmUpForwardSeconds, warmUpReverseSeconds, startingMomentum, powerManager, statusLabel, startStopButton);
 
         this.targetMaxSpeedStep = targetMaxSpeedStep;
         this.actualMaxSpeedField = actualMaxSpeedField;

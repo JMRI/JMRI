@@ -59,6 +59,7 @@ public class ThrottleUICore implements AddressListener  {
     private final ThrottleManager throttleManager;
     private final ThrottleFrameManager throttleFrameManager = InstanceManager.getDefault(ThrottleFrameManager.class);
     private final ThrottleControllerUI myThrottleController;
+
     private final boolean withPopupMenu; // should panel show the contextual menu that enable customization
 
     private ControlPanel controlPanel;
@@ -85,13 +86,13 @@ public class ThrottleUICore implements AddressListener  {
         super();
         throttleManager = tm;
         myThrottleController = tc;
-        this.withPopupMenu = withPopupMenu;
+        this.withPopupMenu = withPopupMenu;        
         initGUI();
     }
 
     public ThrottleUICore(ThrottleManager tm, ThrottleControllerUI tc) {
         this(tm,tc,true);
-    }
+    }  
 
     public AddressPanel getAddressPanel() {
         return addressPanel;

@@ -24,6 +24,8 @@ public abstract class SpeedMatcherConfig {
     public int warmUpForwardSeconds;
     public int warmUpReverseSeconds;
 
+    public StartingMomentum startingMomentum;
+
     public JLabel statusLabel;
     public JButton startStopButton;
     //</editor-fold>
@@ -42,6 +44,8 @@ public abstract class SpeedMatcherConfig {
      * @param warmUpReverseSeconds Number of seconds to warm up the locomotive
      *                             before trimming revers speed; set to 0 to
      *                             skip the reverse warm up
+     * @param startingMomentum     The locomotive's momentum, put back after
+     *                             speed matching
      * @param powerManager         PowerManager for turning on the DCC system
      *                             power
      * @param statusLabel          JLabel status label in the SpeedoConsoleFrame
@@ -54,6 +58,7 @@ public abstract class SpeedMatcherConfig {
             boolean trimReverseSpeed,
             int warmUpForwardSeconds,
             int warmUpReverseSeconds,
+            StartingMomentum startingMomentum,
             PowerManager powerManager,
             JLabel statusLabel,
             JButton startStopButton
@@ -64,6 +69,8 @@ public abstract class SpeedMatcherConfig {
 
         this.warmUpForwardSeconds = warmUpForwardSeconds;
         this.warmUpReverseSeconds = warmUpReverseSeconds;
+
+        this.startingMomentum = startingMomentum;
 
         this.dccLocoAddress = address;
         this.powerManager = powerManager;

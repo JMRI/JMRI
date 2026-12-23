@@ -16,8 +16,7 @@ import jmri.*;
 import jmri.jmrit.catalog.NamedIcon;
 import jmri.jmrit.jython.Jynstrument;
 import jmri.jmrit.jython.JynstrumentFactory;
-import jmri.jmrit.throttle.actions.ThrottleWindowActionsFactory;
-import jmri.jmrit.throttle.actions.ThrottleWindowInputsListener;
+import jmri.jmrit.throttle.actions.ThrottleWindowActions;
 import jmri.jmrit.throttle.preferences.ThrottlesPreferences;
 import jmri.jmrit.throttle.buttons.LargePowerManagerButton;
 import jmri.jmrit.throttle.buttons.SmallPowerManagerButton;
@@ -93,7 +92,7 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
     private final PowerManager powerMgr;
     private SmallPowerManagerButton smallPowerMgmtButton;
 
-    private final ThrottleWindowActionsFactory myActionFactory;
+    private final ThrottleWindowActions myActions;
 
     private ArrayList<ThrottleFrame> throttleFrames = new ArrayList<>(5);
 
@@ -118,7 +117,7 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
         } else {
             this.throttleManager = InstanceManager.getDefault(jmri.ThrottleManager.class);
         }
-        myActionFactory = new ThrottleWindowActionsFactory(this);
+        myActions = new ThrottleWindowActions(this);
         powerMgr = InstanceManager.getNullableDefault(PowerManager.class);
         if (powerMgr == null) {
             log.info("No power manager instance found, panel not active");
@@ -175,13 +174,10 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
         installInputsListenerOnAllComponents(this);
         // to get something to put focus on
         getRootPane().setFocusable(true);
-
-        ActionMap am = myActionFactory.buildActionMap();
-        for (Object k : am.allKeys()) {
-            getRootPane().getActionMap().put(k, am.get(k));
+        // install actions
+        for (Object k : myActions.getActionMap().allKeys()) {
+            getRootPane().getActionMap().put(k, myActions.getActionMap().get(k));
         }
-        
-        addMouseWheelListener( new ThrottleWindowInputsListener(this) );
 
         this.addWindowListener(new WindowAdapter() {
             @Override
@@ -244,7 +240,7 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
         jbNew.setToolTipText(Bundle.getMessage("ThrottleToolBarNewToolTip"));
         jbNew.setVerticalTextPosition(JButton.BOTTOM);
         jbNew.setHorizontalTextPosition(JButton.CENTER);
-        jbNew.addActionListener(e -> newThrottleController());
+        jbNew.addActionListener(myActions.getActionMap().get("newThrottleController"));
         throttleToolBar.add(jbNew);
 
         jbClose = new JButton();
@@ -252,7 +248,7 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
         jbClose.setToolTipText(Bundle.getMessage("ThrottleToolBarCloseToolTip"));
         jbClose.setVerticalTextPosition(JButton.BOTTOM);
         jbClose.setHorizontalTextPosition(JButton.CENTER);
-        jbClose.addActionListener(e -> removeAndDisposeCurentThrottleFrame());
+        jbClose.addActionListener(myActions.getActionMap().get("closeCurrentThrottleController"));
         throttleToolBar.add(jbClose);
 
         throttleToolBar.addSeparator();
@@ -262,7 +258,7 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
         jbPreviousRunning.setVerticalTextPosition(JButton.BOTTOM);
         jbPreviousRunning.setHorizontalTextPosition(JButton.CENTER);
         jbPreviousRunning.setToolTipText(Bundle.getMessage("ThrottleToolBarPrevRunToolTip"));
-        jbPreviousRunning.addActionListener(e -> previousRunningThrottleFrame());
+        jbPreviousRunning.addActionListener(myActions.getActionMap().get("previousRunningThrottleFrame"));
         throttleToolBar.add(jbPreviousRunning);
 
         jbPrevious = new JButton();
@@ -270,7 +266,7 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
         jbPrevious.setVerticalTextPosition(JButton.BOTTOM);
         jbPrevious.setHorizontalTextPosition(JButton.CENTER);
         jbPrevious.setToolTipText(Bundle.getMessage("ThrottleToolBarPrevToolTip"));
-        jbPrevious.addActionListener(e -> previousThrottleFrame());
+        jbPrevious.addActionListener(myActions.getActionMap().get("previousThrottleFrame"));
         throttleToolBar.add(jbPrevious);
 
         jbNext = new JButton();
@@ -278,7 +274,7 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
         jbNext.setToolTipText(Bundle.getMessage("ThrottleToolBarNextToolTip"));
         jbNext.setVerticalTextPosition(JButton.BOTTOM);
         jbNext.setHorizontalTextPosition(JButton.CENTER);
-        jbNext.addActionListener(e -> nextThrottleFrame());
+        jbNext.addActionListener(myActions.getActionMap().get("nextThrottleFrame"));
         throttleToolBar.add(jbNext);
 
         jbNextRunning = new JButton();
@@ -286,7 +282,7 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
         jbNextRunning.setToolTipText(Bundle.getMessage("ThrottleToolBarNextRunToolTip"));
         jbNextRunning.setVerticalTextPosition(JButton.BOTTOM);
         jbNextRunning.setHorizontalTextPosition(JButton.CENTER);
-        jbNextRunning.addActionListener(e -> nextRunningThrottleFrame());
+        jbNextRunning.addActionListener(myActions.getActionMap().get("nextRunningThrottleFrame"));
         throttleToolBar.add(jbNextRunning);
 
         throttleToolBar.addSeparator();
@@ -425,29 +421,11 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
         JMenu fileMenu = new JMenu(Bundle.getMessage("MenuFile"));
 
         JMenuItem fileMenuLoad = new JMenuItem(Bundle.getMessage("ThrottleFileMenuLoadThrottle"));
-        fileMenuLoad.addActionListener(new AbstractAction() {
-
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                getCurentThrottleController().loadThrottleFile(null);
-            }
-        });
+        fileMenuLoad.addActionListener(myActions.getActionMap().get("loadThrottleController"));
         fileMenuSave = new JMenuItem(Bundle.getMessage("ThrottleFileMenuSaveThrottle"));
-        fileMenuSave.addActionListener(new AbstractAction() {
-
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                getCurentThrottleController().saveThrottle();
-            }
-        });
+        fileMenuSave.addActionListener(myActions.getActionMap().get("saveThrottleController"));
         JMenuItem fileMenuSaveAs = new JMenuItem(Bundle.getMessage("ThrottleFileMenuSaveAsThrottle"));
-        fileMenuSaveAs.addActionListener(new AbstractAction() {
-
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                getCurentThrottleController().saveThrottleAs();
-            }
-        });
+        fileMenuSaveAs.addActionListener(myActions.getActionMap().get("saveThrottleControllerAs"));
 
         jmri.jmrit.throttle.ThrottleCreationAction.addNewThrottleItemsToThrottleMenu(fileMenu);
         fileMenu.add(fileMenuLoad);
@@ -485,31 +463,11 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
         viewConsistFunctionsPanel.addItemListener(e -> getCurentThrottleController().setConsistFunctionsPanelVisible(e.getStateChange() == ItemEvent.SELECTED));
 
         viewAllButtons = new JMenuItem(Bundle.getMessage("ThrottleMenuViewAllFunctionButtons"));
-        viewAllButtons.addActionListener(new AbstractAction() {
-
-            @Override
-            public void actionPerformed(ActionEvent ev) {
-                getCurentThrottleController().resetFunctionPanelButton();
-            }
-        });
-
+        viewAllButtons.addActionListener(myActions.getActionMap().get("resetFunctionPanelButtons"));
         JMenuItem makeAllComponentsInBounds = new JMenuItem(Bundle.getMessage("ThrottleMenuViewMakeAllComponentsInBounds"));
-        makeAllComponentsInBounds.addActionListener(new AbstractAction() {
-
-            @Override
-            public void actionPerformed(ActionEvent ev) {
-                getCurentThrottleController().makeAllComponentsInBounds();
-            }
-        });
-
+        makeAllComponentsInBounds.addActionListener(myActions.getActionMap().get("getAllInnerComponentsInBounds"));
         JMenuItem switchViewMode = new JMenuItem(Bundle.getMessage("ThrottleMenuViewSwitchMode"));
-        switchViewMode.addActionListener(new AbstractAction() {
-
-            @Override
-            public void actionPerformed(ActionEvent ev) {
-                setEditMode(!isEditMode);
-            }
-        });
+        switchViewMode.addActionListener(myActions.getActionMap().get("switchEditMode"));
         JMenuItem viewThrottlesList = new JMenuItem(Bundle.getMessage("ThrottleMenuViewViewThrottleList"));
         viewThrottlesList.addActionListener(new ThrottlesListAction());
 
@@ -675,9 +633,9 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
         }
         throttlesPanel.remove((ThrottleFrame)tf);
         throttleFrames.remove(tf);
-        throttlesLayout.invalidateLayout(throttlesPanel);
-        updateGUI();
+        throttlesLayout.invalidateLayout(throttlesPanel);        
         updateCurentThrottleFrame();
+        updateGUI();
         pcs.firePropertyChange("ThrottleFrameRemoved", tf, getCurentThrottleController());
     }
 
@@ -816,7 +774,7 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
         }
     }
     
-    private void removeAndDisposeCurentThrottleFrame() {
+    public void closeCurentThrottleController() {
         ThrottleFrame tf = getCurentThrottleController();
         removeThrottleController(getCurentThrottleController());
         tf.dispose();
@@ -841,10 +799,13 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
     }
 
     @Override
-    public ThrottleControllerUI newThrottleController() {
+    public ThrottleControllerUI newThrottleController(int idx) {
+        if (idx>throttleFrames.size()) {
+            idx = throttleFrames.size();
+        }
         ThrottleFrame otf = getCurentThrottleController();
         ThrottleFrame tf = new ThrottleFrame(this, throttleManager);
-        throttleFrames.add(tf);
+        throttleFrames.add(idx,tf);
         String txt = "ThrottleJDesktopPane-" + throttleFrameManager.generateUniqueFrameID();
         tf.setTitle(txt);        
         throttlesPanel.add(tf, txt);  
@@ -855,6 +816,11 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
         updateGUI();
         pcs.firePropertyChange("ThrottleFrameNew", otf, getCurentThrottleController());
         return getCurentThrottleController();
+    }
+
+    @Override
+    public ThrottleControllerUI newThrottleController() {
+        return newThrottleController(throttleFrames.size());
     }
 
     public void toFront(String throttleFrameTitle) {
@@ -1018,7 +984,7 @@ public class ThrottleWindow extends JmriJFrame implements ThrottleControllersUIC
 
     private void applyPreferences() {
         ThrottlesPreferences preferences = InstanceManager.getDefault(ThrottlesPreferences.class);
-        // inputs
+        // install keyboard shortcuts
         ComponentInputMap im = new ComponentInputMap(getRootPane());
         for (Object k : this.getRootPane().getActionMap().allKeys()) {
             KeyStroke[] kss = preferences.getThrottlesKeyboardControls().getKeyStrokes((String)k);

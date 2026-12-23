@@ -49,9 +49,10 @@ public class DecoderStoppingCheckTest {
                 item(DecoderStoppingCheck.ZIMO_DISTANCE_STOPPING) + item(DecoderStoppingCheck.ZIMO_DISTANCE)
                 + item(DecoderStoppingCheck.ZIMO_START_DELAY));
         String all = String.join("\n", DecoderStoppingCheck.check(re));
-        // NMRA units: 10 x 0.896 s
-        assertThat(all).contains(Bundle.getMessage("CheckMomentum", 10, 20, String.format("%.1f", 8.96f),
-                String.format("%.1f", 17.92f), Bundle.getMessage("CheckUnitsNmra")));
+        // ZIMO's units: 10 x 0.9 s
+        assertThat(all).contains(Bundle.getMessage("CheckMomentum", 10, 20, String.format("%.1f", 9.0f),
+                String.format("%.1f", 18.0f), Bundle.getMessage("CheckUnitsMaker",
+                        DecoderMomentumUnits.ZIMO_SECONDS_PER_UNIT)));
         assertThat(all).contains(Bundle.getMessage("CheckZimoDistanceStopping", 2, 100));
         assertThat(all).contains(Bundle.getMessage("CheckZimoStartDelay", String.format("%.1f", 1.5f)));
         assertThat(all).contains(Bundle.getMessage("CheckConsistMomentum", 5, 0));

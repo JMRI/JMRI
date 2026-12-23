@@ -102,6 +102,10 @@
           sensor, its speed profile, or because it is long enough to hold the train), a Section
           marked safe in its Transit, or the end of its Transit. And it is given that track only if,
           with it given, every Active Train can still run its Transit, round again or to its end.
+          <span class="since">since 5.19.3</span>A train whose Train Info names a next train is
+          taken to run on into that train's Transit when it ends, and on into the next, for as long
+          as each starts by itself; before one that waits for a start sensor or a start time, it is
+          taken to stand where it ended.
           A train waiting for track gains one step of priority for each minute it waits, so that
           trains of higher priority go first but no train waits for ever.</p>
 
@@ -336,13 +340,14 @@
           <span class="since">since 5.19.3</span>
           <p>With <strong>Hold Turnouts in Allocated Sections</strong> checked, the default, each
           turnout a train needs in a Section allocated to it is locked in that position until the
-          Section is released. A panel, a Route, Logix, LogixNG or a script can't change it under
-          the train: the command is refused, and the log says which train holds the turnout, as does
-          the Locked By column of the Turnout Table. A turnout changed from outside JMRI, such as by
-          a cab, is not stopped by this. The turnouts that move a turntable or traverser are not
-          held. Uncheck it if something else has to change turnouts in
-          allocated Sections. Checked or not, a Section is not allocated while something else has
-          one of its turnouts locked the other way; the train waits until it is unlocked.</p>
+          Section is released. A panel, a Route, Logix, LogixNG or a script can't change it under the
+          train: the command is refused, and the log says which train holds the turnout, as does the
+          Locked By column of the Turnout Table. A turnout changed from outside JMRI while it is held,
+          by a cab, a push button, another node or by hand where its feedback shows it, is set back at
+          once, and the log says so. The turnouts that move a turntable or traverser are not held.
+          Uncheck it if something else has to change turnouts in allocated Sections. Checked or not, a
+          Section is not allocated while something else has one of its turnouts locked the other way;
+          the train waits until it is unlocked.</p>
         </li>
 
         <li>

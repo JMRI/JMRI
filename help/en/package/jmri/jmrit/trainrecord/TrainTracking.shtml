@@ -41,7 +41,11 @@
       <p id="stoppingTime">When several trains could have entered a Block and only one of them
       was moving, that one has entered it, provided the others had been told to stop long enough
       before to have stopped. A train has stopped two seconds after its decoders' deceleration
-      (CV4, stored in its locos' roster entries) would have stopped it from full speed. Where a
+      (CV4, stored in its locos' roster entries) would have stopped it from full speed, in the
+      decoder maker's units: 0.896 seconds per unit as NMRA S-9.2.2 says, 0.25 for ESU's V4 and 5
+      decoders, 0.9 for ZIMO's, 1 for Doehler &amp; Haass train decoders and 0.5 for Massoth
+      eMOTION decoders. Train tracking's estimate of where a train is uses the same units for
+      CV3 and CV4. <span class="since">since 5.19.3</span> Where a
       loco's deceleration isn't stored, the train is taken to have stopped 30 seconds after it was
       told to, which covers deceleration up to 33. To change this, set <strong>Preferences
       &rArr; Train Tracking &rArr; How long a train told to stop may take to stop</strong>, from 2
@@ -252,7 +256,11 @@
       it (its sensor may be wired to another Block, or swapped with a neighbour's); trains that
       can't be told apart entering a Block; trains often reaching a Block through two or more
       Blocks without detection; and a train whose measured length differs from one measurement
-      to the next. <strong>Show Me</strong> opens the Block dialog; <strong>Dismiss</strong>
+      to the next. <span class="since">since 5.19.3</span>It also lists a train that has run
+      more than 10% faster, or slower, than its lead loco's speed profile gives in every Block it
+      was compared in (at least five crossings, over at least two Blocks): the loco no longer runs
+      as it did when it was profiled. Profile it again; if it must run like other locos, as in a
+      consist, speed match it again. <strong>Show Me</strong> opens the Block dialog; <strong>Dismiss</strong>
       removes the advice until the pattern is seen three more times. It is only advice: nothing
       changes on the layout. To turn it off, use <strong>Preferences &gt; Messages &gt; Train
       Tracking Advice</strong>.</p>
