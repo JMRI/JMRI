@@ -633,7 +633,9 @@ public class AutoActiveTrain implements ThrottleListener {
         // train tracking still has the head in the Block it was last seen to enter: the Block before,
         // if the two join. Past that Block's length it has nothing more to go by.
         Block before = estimate.getBlock();
-        if (before == b) {
+        Block cameFrom = GhostHold.blockBefore(b);
+        if (before == b || (cameFrom != null && before != cameFrom)) {
+            // past the ghost Block already, or in a Block it wasn't entered from: nothing to go by
             return null;
         }
         boolean joined = false;
@@ -1391,6 +1393,10 @@ public class AutoActiveTrain implements ThrottleListener {
                     }
                     _activeTrain.setNextBlock(_currentBlock, _nextBlock);
                 }
+                if (isStopping()) {
+                    // a train stopping beyond a ghost Block ahead runs into it: hold it, as for a train running on
+                    checkForGhost();
+                }
             } else if (b != _currentBlock) {
                 // check to see if block is ahead of next block.
                 if (_dispatcher.getUseStrictTrainTracking() && isBlockAhead() != null) {
@@ -1953,7 +1959,7 @@ public class AutoActiveTrain implements ThrottleListener {
             log.trace("[{}]:cannot check for ghost.",getActiveTrain().getActiveTrainName());
             return;
         }
-        if ( !(getTargetSpeed() == 0.0f || isStopping())
+        if ((!(getTargetSpeed() == 0.0f || isStopping()) || stopRunsInto(_nextBlock))
                 && _nextBlock != null
                 && _currentBlock != null
                 && isUndetected(_nextBlock)) {
@@ -1969,6 +1975,31 @@ public class AutoActiveTrain implements ThrottleListener {
                         holdUntilClear(_nextBlock), _activeTrain).start();
             }
         }
+    }
+
+    /**
+     * Whether a train that is stopping goes on into a Block before it stops,
+     * so that a ghost Block there must be held for it as for a train running
+     * on: the Block is in the Section the train is stopping in by its speed
+     * profile and, where it stops by distance, starts before the place it
+     * stops at. Without the ghost Block held, the train runs into it unseen
+     * and, once it has left the Block before, is taken to have disappeared
+     * and is stopped at once. A train stopping at a stopping sensor is not
+     * known to go on into it, as where the sensor is isn't known: a ghost
+     * Block held for a train that stops short of it would stay occupied.
+     *
+     * @param next the Block ahead
+     * @return true if the train goes on into it
+     */
+    private boolean stopRunsInto(@CheckForNull Block next) {
+        AllocatedSection as = _currentAllocatedSection;
+        if (next == null || as == null || !as.getSection().containsBlock(next) || !_stoppingUsingSpeedProfile) {
+            return false;
+        }
+        if (_distanceStopSection == as) {
+            return _distanceStopMm > as.getActualLength() - as.getLengthRemaining(next);
+        }
+        return true;
     }
 
     /**
@@ -2709,12 +2740,15 @@ public class AutoActiveTrain implements ThrottleListener {
             return;
         }
         float headMm = Math.max(0.0f, as.getActualLength() - as.getLengthRemaining(b));
-        if (b.getIsGhost()) {
-            // not a fix: the head is not there yet
+        if (isUndetected(b)) {
+            // not a fix: Dispatcher set the Block occupied as the head entered the Block before it
             Float tracked = trackedHeadMm(as);
-            if (tracked != null) {
-                headMm = tracked;
+            if (tracked == null) {
+                log.debug("{}: head taken into {} as it entered the Block before: not a fix", _activeTrain.getTrainName(),
+                        b.getDisplayName(USERSYS));
+                return;
             }
+            headMm = tracked;
         }
         replanFromHead(as, headMm, "head entered " + b.getDisplayName(USERSYS));
     }
@@ -4151,6 +4185,21 @@ public class AutoActiveTrain implements ThrottleListener {
                     }
                 }
                 if (after == null) {
+                    if (wholeTrainOnGhost()) {
+                        // its front went into the ghost and it is in no other Block: it is on the ghost, as when
+                        // its route ends there and it stops in it. Hold it, and watch the far side for it going on.
+                        for (Path p : ghost.getPaths()) {
+                            Block n = p.getBlock();
+                            if (n != null && n != before) {
+                                after = n;
+                                after.addPropertyChangeListener(this);
+                                break;
+                            }
+                        }
+                        log.debug("Ghost Block {}: its train is in no other Block, so on it: held",
+                                ghost.getDisplayName());
+                        return;
+                    }
                     end(); // nothing either side of the ghost: the train is not on it
                     return;
                 }
@@ -4168,6 +4217,26 @@ public class AutoActiveTrain implements ThrottleListener {
                     && after.getState() == Block.UNOCCUPIED) {
                 end();
             }
+        }
+
+        /**
+         * @return true if the train the ghost is held for is known, the ghost
+         *         is still on its route, and it shows in no Block of its route
+         *         but the ghost: having come into the ghost, it is wholly on
+         *         it. A train whose route no longer has the ghost, as one
+         *         terminated and driven away, is not taken to be on it.
+         */
+        private boolean wholeTrainOnGhost() {
+            ActiveTrain t = train;
+            if (t == null || !t.getBlockList().contains(ghost)) {
+                return false;
+            }
+            for (Block b : t.getBlockList()) {
+                if (b != ghost && b.getState() == Block.OCCUPIED) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private void end() {
