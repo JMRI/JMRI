@@ -215,6 +215,7 @@ public class AutoActiveTrain implements ThrottleListener {
                 return;
             }
         }
+        noteStartFromStand(speed);
         _autoEngineer.setTargetSpeed(speed);
     }
 
@@ -225,8 +226,44 @@ public class AutoActiveTrain implements ThrottleListener {
             if (_autoTrainAction.isDelayedStart(distance, speed))
                 return;
         }
+        noteStartFromStand(speed);
         _autoEngineer.setTargetSpeed(distance, speed);
     }
+
+    /*
+     * A train that moves off from a stand has its head somewhere in its current
+     * Block, often at the far end, where it stopped for a signal; a stop planned
+     * from the start of that Block would run past it. Noted here until the head
+     * enters another Block.
+     */
+    private void noteStartFromStand(float speed) {
+        if (speed > 0.0f && _autoEngineer.isStopped() && _currentBlock != null) {
+            _stoodIn = _currentBlock;
+        }
+    }
+
+    /**
+     * How far the head can still go in its current Section before it must have
+     * stopped. From the start of the head's Block, as the Section gives it,
+     * unless the train has stood in that Block since its head entered it: then
+     * the head may be anywhere in the Block, so it is the distance reckoned to
+     * be left where the train reckons its head's position, and otherwise none.
+     *
+     * @return the distance, mm
+     */
+    private float lengthRemainingForHead() {
+        float fromBlockStart = _currentAllocatedSection.getLengthRemaining(_currentBlock);
+        if (_stoodIn == null || _stoodIn != _currentBlock) {
+            return fromBlockStart;
+        }
+        if (_headReckoner != null && _reckonInBlock) {
+            return Math.max(0.0f, fromBlockStart - reckonedIntoCurrentBlock());
+        }
+        return 0.0f;
+    }
+
+    // the Block the train has stood in since its head entered it, or null
+    private Block _stoodIn = null;
 
     public int getSavedStatus() {
         return _savedStatus;
@@ -1300,6 +1337,7 @@ public class AutoActiveTrain implements ThrottleListener {
             if (b == _nextBlock || _nextBlock == null) {
                 _activeTrain.setCurrentBlock(_currentBlock, b);
                 _currentBlock = b;
+                _stoodIn = null;
                 reckonFromBlockStart(b);
                 if (_backstop != null) {
                     _backstop.headEntered(b);
@@ -3671,12 +3709,15 @@ public class AutoActiveTrain implements ThrottleListener {
             } else {
                 setTargetSpeed(_speedRatio[speedState]);
             }
-        } else if (stopBySpeedProfile) {
+        } else if (stopBySpeedProfile && lengthRemainingForHead() > 0.0f) {
             // we are going to stop by profile
             _stoppingUsingSpeedProfile = true;
-            _autoEngineer.setTargetSpeed(_currentAllocatedSection.getLengthRemaining(_currentBlock)
-                    * stoppingDistanceAdjust, 0.0f);
+            _autoEngineer.setTargetSpeed(lengthRemainingForHead() * stoppingDistanceAdjust, 0.0f);
         } else {
+            if (stopBySpeedProfile && _stoodIn != null && _stoodIn == _currentBlock) {
+                log.debug("{}: has stood in {} since entering it, so its head may be at the end: stops now",
+                        _activeTrain.getTrainName(), _currentBlock.getDisplayName(USERSYS));
+            }
             _autoEngineer.setHalt(true);
             setTargetSpeed(0.0f);
         }

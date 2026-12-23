@@ -448,6 +448,10 @@
           <p><strong>Stop By Speed Profile</strong> The loco will begin to stop when it enters the
           Section and -if the profile is accurate and the block lengths are accurate- stop at the
           far end.</p>
+          <p><span class="since">since 5.19.3</span>A train that has moved off from a stand, such as at
+          a signal, and is told to stop before it enters another Block, stops at once: where it stood in
+          its Block is not known, so it may be at the far end. With <a href="#reckoninblock"><strong>Reckon Position
+          in Block</strong></a> it stops over the distance reckoned to be left.</p>
         </li>
 
         <li>
