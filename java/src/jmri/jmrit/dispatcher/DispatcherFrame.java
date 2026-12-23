@@ -246,6 +246,12 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                 log.error("JDOM Exception when reading train info file {}", traininfoFileName, jde);
                 return -3;
             }
+            if (info == null) {
+                // readTrainInfo returns null, with no exception, when there is no such file
+                log.error("Train info file \"{}\" is not in the train info folder: no train loaded",
+                        traininfoFileName);
+                return -2;
+            }
             return loadTrainFromTrainInfo(info, overRideType, overRideValue);
         } catch (RuntimeException ex) {
             log.error("Unexpected, uncaught exception loading traininfofile [{}]", traininfoFileName, ex);

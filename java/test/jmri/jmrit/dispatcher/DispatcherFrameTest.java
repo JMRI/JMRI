@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import jmri.InstanceManager;
 import jmri.jmrit.dispatcher.DispatcherFrame.TrainsFrom;
+import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
 
@@ -94,6 +95,25 @@ public class DispatcherFrameTest {
 
         // Find the window by name and close it.
         (new org.netbeans.jemmy.operators.JFrameOperator(Bundle.getMessage("TitleDispatcher"))).requestClose();
+        JUnitUtil.dispose(d);
+    }
+
+    @Test
+    @DisabledIfHeadless
+    public void testLoadingATrainInfoFileThatIsNotThereIsAnErrorNotAnException() {
+        assumeFalse( Boolean.getBoolean("jmri.skipTestsRequiringSeparateRunning"),
+            "Ignoring intermittent test");
+
+        DispatcherFrame d = InstanceManager.getDefault(DispatcherFrame.class);
+        JFrameOperator dw = new JFrameOperator(Bundle.getMessage("TitleDispatcher"));
+
+        // as a Load Train action does, with a file that was renamed or deleted since
+        assertEquals(-2, d.loadTrainFromTrainInfo("NoSuchTrain.xml", DispatcherFrame.OVERRIDETYPE_NONE, null),
+                "a file error");
+        JUnitAppender.assertErrorMessage(
+                "Train info file \"NoSuchTrain.xml\" is not in the train info folder: no train loaded");
+
+        dw.requestClose();
         JUnitUtil.dispose(d);
     }
 
