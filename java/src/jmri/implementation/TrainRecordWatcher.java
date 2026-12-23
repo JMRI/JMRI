@@ -1059,6 +1059,80 @@ public class TrainRecordWatcher {
     }
 
     /**
+     * The Blocks at one end that a train has been kept in as a drop-out, when
+     * it turns out to have backed away from them. A Block ahead shown occupied
+     * for a while with no train there, as by a fault, is taken to be the train
+     * running into it, and its emptying to be a drop-out under the train. If
+     * the train has since been told to go the other way, and the Block behind
+     * that one empties while the train is still seen behind it, the train has
+     * left them both.
+     *
+     * @param r      the train
+     * @param blocks its Blocks, front first
+     * @param i      the index of the Block that emptied
+     * @param now    when it emptied
+     * @return the Blocks beyond it to take the train out of, the one at its
+     *         end first; empty if the train isn't known to have backed away
+     */
+    @Nonnull
+    private List<Block> keptWhereItBackedAwayFrom(@Nonnull DefaultTrainRecord r, @Nonnull List<Block> blocks, int i,
+            long now) {
+        if (i == 0 || i == blocks.size() - 1) {
+            return List.of();
+        }
+        for (boolean atFirst : new boolean[]{true, false}) {
+            List<Block> beyond = new ArrayList<>(atFirst ? blocks.subList(0, i) : blocks.subList(i + 1, blocks.size()));
+            List<Block> behind = atFirst ? blocks.subList(i + 1, blocks.size()) : blocks.subList(0, i);
+            if (!atFirst) {
+                Collections.reverse(beyond);
+            }
+            TrainRecord.TrailEntry into = null;
+            for (TrainRecord.TrailEntry e : r.getTrail()) {
+                if (e.getBlock() == beyond.get(0)) {
+                    into = e;
+                }
+            }
+            if (into != null && beyond.stream().allMatch(b -> detector(b) != null && b.getState() != Block.OCCUPIED)
+                    && behind.stream().anyMatch(b -> detector(b) != null && b.getState() == Block.OCCUPIED
+                            && !placer.isUntrusted(b))
+                    && toldToTurnBack(r, into.getTimeNanos(), now)) {
+                return beyond;
+            }
+        }
+        return List.of();
+    }
+
+    /**
+     * @param r     a train
+     * @param since a moment
+     * @param until a later moment
+     * @return true if its lead loco was last told, by the second moment, to go
+     *         the other way from what it had been told by the first; false if
+     *         not, or if either isn't known
+     */
+    private static boolean toldToTurnBack(@Nonnull TrainRecord r, long since, long until) {
+        jmri.BasicRosterEntry entry = r.getFirstRosterEntry();
+        jmri.LocoAddress lead = entry == null ? null : entry.getDccLocoAddress();
+        if (lead == null) {
+            return false;
+        }
+        Boolean before = null;
+        Boolean after = null;
+        for (TrainRecord.SpeedCommand cmd : r.getCommands(lead)) {
+            if (cmd.getTimeNanos() > until) {
+                break;
+            }
+            if (!cmd.isRelease()) {
+                after = cmd.isForward();
+                if (cmd.getTimeNanos() <= since) {
+                    before = after;
+                }
+            }
+        }
+        return before != null && !before.equals(after);
+    }
+
+    /**
      * A Block went unoccupied.
      *
      * @param block     the Block
@@ -1090,6 +1164,16 @@ public class TrainRecordWatcher {
                 // there, and seen again when the Block shows occupied, still from when it first entered
                 if (r.getConfidence() == Confidence.CONFIRMED) {
                     r.setConfidence(Confidence.ESTIMATED, reason(Reason.Rule.KEPT_AFTER_DROPOUT, block, Instant.now()));
+                }
+                continue;
+            }
+            List<Block> neverThere = keptWhereItBackedAwayFrom(r, blocks, i, timeNanos);
+            if (!neverThere.isEmpty()) {
+                // kept in the Block ahead as a drop-out, but it has backed away from there and is seen behind this one
+                neverThere.forEach(b -> r.left(b, Reason.Rule.LEFT));
+                r.left(block, Reason.Rule.LEFT);
+                if (r.getConfidence() == Confidence.ESTIMATED) {
+                    r.setConfidence(Confidence.CONFIRMED, reason(Reason.Rule.LEFT, block, Instant.now()));
                 }
                 continue;
             }

@@ -109,7 +109,9 @@
       Block is still known. Before, the train was taken to have left the Block and entered it
       again, and its position in the Block counted from there. A Block ahead shown occupied for
       less than half a second, as by a flicker, is still taken as the front entering and leaving
-      it.</p>
+      it. One shown occupied for longer with nothing there is taken to be the train running into
+      it; if the train is then told to go the other way, and the Block behind that one empties
+      while the train is still seen further back, the train is taken out of both.</p>
 
       <p>A Block behind a train, not told to change direction, that shows occupied again just
       after the train's rear left it is taken as the rear seen again, not as the train

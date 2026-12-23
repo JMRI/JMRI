@@ -1056,6 +1056,55 @@ public class TrainRecordWatcherTest {
     }
 
     @Test
+    public void testATrainThatBacksAwayIsNotLeftInABlockAheadThatShowedOccupied() {
+        // T1, in F and G and told to run on, has H ahead show occupied for a second with nothing there: it is taken
+        // into H, and kept there as if H's detector had dropped out. It then backs off G: it is in F, where it is
+        // seen, not in H
+        Block[] b = line("E", "F", "G", "H");
+        for (Block x : b) {
+            x.setLength(1000);
+        }
+        TrainRecord r = train("T1", 3, 0.4f, nanos);
+        ThreadingUtil.runOnLayout(() -> r.setLength(TrainRecord.LengthSource.ENTERED, 600.0));
+        place(r, true, b[1]);
+        occupy(b[2]);
+        occupy(b[3]);
+        clear(b[3]);
+        assertEquals(List.of(b[3], b[2], b[1]), r.getBlocks(), "kept in H");
+        command(r, 0f, true);
+        command(r, 0.4f, false);
+        clear(b[2]);
+        assertEquals(List.of(b[1]), r.getBlocks(), "backed off G into F");
+        assertEquals(Confidence.CONFIRMED, r.getConfidence());
+        occupy(b[0]);
+        clear(b[1]);
+        assertEquals(List.of(b[0]), r.getBlocks(), "and on back into E");
+    }
+
+    @Test
+    public void testATrainStillToldToRunOnIsKeptAheadOfABlockThatEmpties() {
+        // as above, but T1 is still told to run on: G emptying is its rear leaving G, though F shows occupied
+        Block[] b = line("E", "F", "G", "H");
+        for (Block x : b) {
+            x.setLength(1000);
+        }
+        TrainRecord r = train("T1", 3, 0.4f, nanos);
+        ThreadingUtil.runOnLayout(() -> r.setLength(TrainRecord.LengthSource.ENTERED, 600.0));
+        place(r, true, b[1]);
+        occupy(b[2]);
+        occupy(b[3]);
+        clear(b[3]);
+        clear(b[2]);
+        assertEquals(List.of(b[3]), r.getBlocks(), "on in H, not seen");
+    }
+
+    /** A speed command to a train's lead loco now. */
+    private void command(TrainRecord r, float speed, boolean forward) {
+        ThreadingUtil.runOnLayout(() -> ((DefaultTrainRecord) r).commanded(new TrainRecord.SpeedCommand(
+                r.getFirstRosterEntry().getDccLocoAddress(), speed, forward, false, nanos, java.time.Instant.now())));
+    }
+
+    @Test
     public void testFrontBlockEmptyingIsTimedFromTheSensorsReport() {
         // G's sensor reports inactive a quarter of a second after T1 entered G, under the time a drop-out takes, and
         // its delay to inactive holds G occupied a while longer: G was shown occupied for a moment, and T1 has left it
