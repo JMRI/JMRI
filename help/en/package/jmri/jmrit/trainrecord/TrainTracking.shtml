@@ -215,21 +215,31 @@
       time has a profile that can be trusted between detectors; one whose arrivals vary widely
       does not. <span class="since">since 5.19.3</span>Both are taken from its latest 20
       crossings, the middle figure rather than the average, so that a crossing where it
-      stalled doesn't count against it once the next crossings show it was a one-off; until
-      they do, the latest crossing far from the rest counts in how much it varies, as the
-      train may now be running differently. A train given another loco or make-up starts
+      stalled doesn't count against it. A train given another loco or make-up starts
       again.</p>
 
       <p><span class="since">since 5.19.3</span>A train is compared with its speed profile only
       once it has run the length of a Block at one speed command: not in the Block after the one
       its speed was changed in, nor in the Block after the one it was placed in, where it may
-      still be picking up or losing speed. Once a train has been compared at least five times
-      and its arrivals agree (they vary by no more than 5%), train tracking works out where it
-      is within a Block from the speed it has been measured to run at, in place of the speed its
-      profile gives: a loco that is cold, or has a heavier train than it was profiled with, is
-      then shown where it is and not where its profile would have it. A train measured at less
-      than 70% or more than 140% of its profile is left at its profile's speeds, as something
-      else is wrong, such as another loco's profile or the wrong scale.</p>
+      still be picking up or losing speed. Once a train has been compared at least five times,
+      train tracking works out where it is within a Block from the speed it has been measured to
+      run at, in place of the speed its profile gives: a loco that is cold, or has a heavier
+      train than it was profiled with, is then shown where it is and not where its profile would
+      have it. The measured speed is used only as far as the train's arrivals are sure of it:
+      fully where they agree, in part where they vary, and not at all where they vary by more
+      than they differ from the profile, so arrivals that can't tell a train from its profile
+      leave the profile alone, and a train's speed doesn't come and go from one Block to the
+      next. A train that starts to run faster is followed within a few crossings. One that
+      starts to run slower is followed only as most of its latest crossings come to show it: a
+      late crossing or two is what a stall looks like, and a train taken to be slower than it is
+      would run past where it is to stop. A train measured at less than 70% or more than 140% of
+      its profile is left at its profile's speeds, as something else is wrong, such as another
+      loco's profile or the wrong scale.</p>
+
+      <p>A train's measured speed is its speed over the lengths entered for the Blocks it
+      crossed: where those are all entered 5% long, it is taken to run 5% faster than it does,
+      and it then stops 5% short of a distance measured on the layout. So enter Block lengths as
+      they measure on the layout, all in the same way.</p>
 
       <p><span class="since">since 5.19.3</span>Where train tracking has measured how late a
       Block's detector reports a train arriving (the Blocks tab), it takes the train to have

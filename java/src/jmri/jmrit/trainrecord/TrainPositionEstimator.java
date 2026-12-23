@@ -72,12 +72,12 @@ import org.jdom2.JDOMException;
  * train is heavier, or it has worn. Train tracking times each crossing of a
  * Block made at a steady speed against the time the profile gives (see
  * {@link TrainTrackingMeasurements.Arrivals}). Once a train has made
- * {@link #MEASURED_CROSSINGS} such crossings and they agree (see
- * {@link #speedRatio}), the estimate for its record takes every speed from
- * the profile times the ratio they give, so a train measured to run a tenth
- * slower than its profile is estimated a tenth less far on. Until then, and
- * for a train whose crossings disagree, the profile's speeds are used as they
- * are.
+ * {@link #MEASURED_CROSSINGS} such crossings, the estimate for its record
+ * takes every speed from the profile times the ratio they give (see
+ * {@link #speedRatio}), so a train measured to run a tenth slower than its
+ * profile is estimated a tenth less far on. Until then the profile's speeds
+ * are used as they are, and where a train's crossings vary, the ratio is
+ * moved from the profile's speeds only as far as they are sure of it.
  * <p>
  * A detector takes time to report, so the train was already in the Block when
  * its sensor first reported. Where train tracking has measured how late a
@@ -111,9 +111,10 @@ public final class TrainPositionEstimator {
     /**
      * The most a train's crossings may vary against its speed profile, as the
      * standard deviation of how late it arrived as a fraction of the time the
-     * profile gave, for the speed they give to be used. Crossings that vary
-     * more are not telling of one speed for the train: a Block's length is
-     * wrong, a detector is slow, or the loco is still warming up.
+     * profile gave, for its speed to count as measured (see
+     * {@link #isSpeedMeasured}). Crossings that vary more are not telling of
+     * one speed for the train: a Block's length is wrong, a detector is
+     * slow, or the loco is still warming up.
      *
      * @since 5.19.3
      */
@@ -295,38 +296,61 @@ public final class TrainPositionEstimator {
     /**
      * How fast a train runs against its lead loco's speed profile, from its
      * crossings of Blocks at a steady speed compared with the profile.
+     * <p>
+     * The ratio is moved from 1, the profile's own speeds, towards the ratio
+     * the crossings give only as far as they are sure of it. Where they have
+     * the train arriving late or early by d (see
+     * {@link TrainTrackingMeasurements.Arrivals#getLateNow()}), and that may
+     * be out by e (see
+     * {@link TrainTrackingMeasurements.Arrivals#getLateError()}), the share
+     * of d used is 1 - e&sup2; / d&sup2;, and none of it where d is no
+     * bigger than e. That is all the way where the crossings agree, part of
+     * the way where they vary, and not at all where what they give differs
+     * from the profile by no more than they vary. So the ratio doesn't come
+     * and go as crossings that vary pass a limit and fail it, and crossings
+     * that can't tell the train from its profile leave the profile alone.
      *
      * @param arrivals the train's crossings compared with its profile, or
      *                 null if none have been
      * @return its speed as a fraction of the speed its profile gives: 0.9
      *         for a tenth slower; 1 when it isn't known: there have been
-     *         fewer than {@link #MEASURED_CROSSINGS} crossings, they vary by
-     *         more than {@link #MEASURED_SPREAD}, or the ratio they give is
-     *         outside {@link #MEASURED_RATIO_MIN} to
+     *         fewer than {@link #MEASURED_CROSSINGS} crossings, or the ratio
+     *         they give is outside {@link #MEASURED_RATIO_MIN} to
      *         {@link #MEASURED_RATIO_MAX}
      * @since 5.19.3
      */
     public static double speedRatio(@CheckForNull TrainTrackingMeasurements.Arrivals arrivals) {
-        return isSpeedMeasured(arrivals) ? 1 / (1 + arrivals.getLate()) : 1;
+        if (arrivals == null || arrivals.getCount() < MEASURED_CROSSINGS) {
+            return 1;
+        }
+        double late = arrivals.getLateNow();
+        if (!isRatioUsable(1 / (1 + late))) {
+            return 1;
+        }
+        return 1 / (1 + late * TrainTrackingMeasurements.sure(late, arrivals.getLateError()));
+    }
+
+    private static boolean isRatioUsable(double ratio) {
+        return ratio >= MEASURED_RATIO_MIN && ratio <= MEASURED_RATIO_MAX;
     }
 
     /**
-     * Whether a train's crossings say how fast it runs against its lead
-     * loco's speed profile.
+     * Whether a train's crossings agree on how fast it runs against its lead
+     * loco's speed profile: there have been {@link #MEASURED_CROSSINGS}, they
+     * vary by no more than {@link #MEASURED_SPREAD}, and the ratio they give
+     * is within {@link #MEASURED_RATIO_MIN} to {@link #MEASURED_RATIO_MAX}.
      *
      * @param arrivals the train's crossings compared with its profile, or
      *                 null if none have been
-     * @return true if {@link #speedRatio} gives the speed measured, which may
-     *         be 1; false if it gives 1 for want of a measurement
+     * @return true if they agree, so that {@link #speedRatio} is the speed
+     *         measured, or close to it; false if what it gives is the
+     *         profile's speed, or only part of the way from it to a speed
+     *         its crossings don't agree on
      * @since 5.19.3
      */
     public static boolean isSpeedMeasured(@CheckForNull TrainTrackingMeasurements.Arrivals arrivals) {
-        if (arrivals == null || arrivals.getCount() < MEASURED_CROSSINGS
-                || !(arrivals.getSpread() <= MEASURED_SPREAD)) {
-            return false;
-        }
-        double ratio = 1 / (1 + arrivals.getLate());
-        return ratio >= MEASURED_RATIO_MIN && ratio <= MEASURED_RATIO_MAX;
+        return arrivals != null && arrivals.getCount() >= MEASURED_CROSSINGS
+                && arrivals.getSpread() <= MEASURED_SPREAD && isRatioUsable(1 / (1 + arrivals.getLateNow()));
     }
 
     /**

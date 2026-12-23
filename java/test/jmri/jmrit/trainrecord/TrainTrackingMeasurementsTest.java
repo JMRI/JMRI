@@ -239,39 +239,103 @@ public class TrainTrackingMeasurementsTest {
         assertEquals(0, arrivals.getSpread(), 1e-6, "nor make the train's speed look untrustworthy");
     }
 
-    @Test
-    public void testALatestCrossingFarOffIsNotReliedOnUntilTheNext() {
+    /** A train crossing B, 400 mm, for which its profile gives 2 s. */
+    private java.util.function.IntConsumer crossingsOfB(TrainRecord r, long start) {
         Block a = block("A", 1, 1000);
         Block b = block("B", 2, 400);
         Block c = block("C", 3, 600);
-        long start = System.nanoTime();
-        TrainRecord r = profiledTrain("Shunter", start, null);
         TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
         int[] n = {0};
-        // 400 mm at the profile's 200 mm/s is 2 s
-        java.util.function.IntConsumer cross = tenths -> {
+        return tenths -> {
             long from = start + (++n[0]) * 20 * S;
             ThreadingUtil.runOnLayout(() -> measurements.measure(r, b, a, c, from, from + tenths * S / 10));
         };
-        for (int i = 0; i < 5; i++) {
+    }
+
+    @Test
+    public void testOneCrossingFarOffChangesNothing() {
+        long start = System.nanoTime();
+        TrainRecord r = profiledTrain("Shunter", start, null);
+        java.util.function.IntConsumer cross = crossingsOfB(r, start);
+        for (int i = 0; i < 6; i++) {
             cross.accept(25); // 25% late
         }
-        TrainTrackingMeasurements.Arrivals arrivals = measurements.getArrivals(r);
-        assertEquals(0, arrivals.getSpread(), 1e-6);
-        cross.accept(20); // on time: a one-off, or the train now running faster?
+        TrainTrackingMeasurements.Arrivals arrivals = InstanceManager.getDefault(TrainTrackingMeasurements.class)
+                .getArrivals(r);
+        assertEquals(0.25, arrivals.getLateNow(), 1e-6);
+        cross.accept(20); // on time: a one-off, or the train now running faster? One crossing can't say
         assertEquals(0.25, arrivals.getLate(), 1e-6, "the median still");
-        assertEquals(0.25, arrivals.getSpread(), 1e-6, "but its speed isn't relied on until the next crossing shows which");
-        cross.accept(25);
-        assertEquals(0, arrivals.getSpread(), 1e-6, "a one-off: left out");
-        for (int i = 0; i < 4; i++) {
-            cross.accept(20);
-            assertEquals(0.25, arrivals.getSpread(), 1e-6, "running faster now: not relied on while the rest disagree");
-        }
-        cross.accept(20);
-        assertTrue(arrivals.getSpread() > 0.1, "half on time, half late: still not relied on");
-        cross.accept(20);
-        assertEquals(0, arrivals.getLate(), 1e-6, "most of the latest on time: learned again");
+        assertEquals(0, arrivals.getSpread(), 1e-6, "one crossing far off doesn't make the rest disagree");
+        assertEquals(0.25, arrivals.getLateNow(), 1e-6, "nor is the train taken to run differently");
+        cross.accept(80); // a stall
+        assertEquals(0.25, arrivals.getLateNow(), 1e-6, "nor by a stall");
         assertEquals(0, arrivals.getSpread(), 1e-6);
+    }
+
+    @Test
+    public void testATrainRunningFasterIsFollowedWithinAFewCrossings() {
+        long start = System.nanoTime();
+        TrainRecord r = profiledTrain("Shunter", start, null);
+        java.util.function.IntConsumer cross = crossingsOfB(r, start);
+        for (int i = 0; i < 10; i++) {
+            cross.accept(25); // 25% late
+        }
+        TrainTrackingMeasurements.Arrivals arrivals = InstanceManager.getDefault(TrainTrackingMeasurements.class)
+                .getArrivals(r);
+        cross.accept(20);
+        cross.accept(20);
+        assertEquals(0.25, arrivals.getLateNow(), 1e-6, "two on time of the latest five: not yet");
+        cross.accept(20);
+        assertEquals(0.25, arrivals.getLate(), 1e-6, "most of its latest crossings were late");
+        assertEquals(0, arrivals.getLateNow(), 1e-6, "but most of the latest five were on time: it runs faster now");
+    }
+
+    @Test
+    public void testATrainRunningSlowerIsFollowedOnlyAsMostOfItsCrossingsAgree() {
+        long start = System.nanoTime();
+        TrainRecord r = profiledTrain("Shunter", start, null);
+        java.util.function.IntConsumer cross = crossingsOfB(r, start);
+        for (int i = 0; i < 10; i++) {
+            cross.accept(20); // on time
+        }
+        TrainTrackingMeasurements.Arrivals arrivals = InstanceManager.getDefault(TrainTrackingMeasurements.class)
+                .getArrivals(r);
+        for (int i = 0; i < 9; i++) {
+            cross.accept(25); // 25% late: stalls, or the train now running slower?
+            assertEquals(0, arrivals.getLateNow(), 1e-6, "late crossings are not followed while most were on time");
+        }
+        cross.accept(25);
+        assertEquals(0.125, arrivals.getLateNow(), 1e-6, "half and half");
+        cross.accept(25);
+        assertEquals(0.25, arrivals.getLateNow(), 1e-6, "most of its latest crossings were late: it runs slower now");
+    }
+
+    @Test
+    public void testHowFarLatenessMayBeOutGoesByTheBlocksCrossed() {
+        Block[] blocks = {block("A", 1, 1000), block("B", 2, 400), block("C", 3, 600), block("D", 4, 600)};
+        TrainTrackingMeasurements.Arrivals one = new TrainTrackingMeasurements.Arrivals(null);
+        TrainTrackingMeasurements.Arrivals four = new TrainTrackingMeasurements.Arrivals(null);
+        double[] took = {2.0, 2.1, 2.2, 2.3, 2.0, 2.1, 2.2, 2.3};
+        for (int i = 0; i < took.length; i++) {
+            one.add(blocks[0], 2.0, took[i]);
+            four.add(blocks[i % 4], 2.0, took[i]);
+        }
+        assertEquals(one.getSpread(), four.getSpread(), 1e-9);
+        assertTrue(one.getSpread() > 0.05, "the crossings vary: " + one.getSpread());
+        assertEquals(1.2533 * one.getSpread(), one.getLateError(), 1e-9, "the error of a median of one Block's crossings");
+        assertEquals(one.getLateError() / 2, four.getLateError(), 1e-9, "of four Blocks': half that");
+        assertEquals(0, new TrainTrackingMeasurements.Arrivals(null).getLateError(), 0, "nothing crossed");
+    }
+
+    @Test
+    public void testHowMuchOfADifferenceIsGoneBy() {
+        assertEquals(1, TrainTrackingMeasurements.sure(0.1, 0), 0, "no error: all of it");
+        assertEquals(0.99, TrainTrackingMeasurements.sure(1, 0.1), 1e-9, "ten times its error: nearly all");
+        assertEquals(0.75, TrainTrackingMeasurements.sure(-0.2, 0.1), 1e-9, "twice its error: three quarters");
+        assertEquals(0, TrainTrackingMeasurements.sure(0.1, 0.1), 0, "no bigger than its error: none");
+        assertEquals(0, TrainTrackingMeasurements.sure(0.1, 0.3), 0);
+        assertEquals(0, TrainTrackingMeasurements.sure(0, 0.1), 0, "no difference");
+        assertEquals(0, TrainTrackingMeasurements.sure(0, 0), 0);
     }
 
     @Test

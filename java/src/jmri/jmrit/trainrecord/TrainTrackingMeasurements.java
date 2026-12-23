@@ -4,9 +4,11 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -894,6 +896,13 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
      */
     public static final int ARRIVALS_KEPT = 20;
     /**
+     * How many of a train's latest crossings are looked at for whether it
+     * has started to run faster.
+     *
+     * @since 5.19.3
+     */
+    public static final int ARRIVALS_LATEST = 5;
+    /**
      * The largest scatter, in seconds, of a way through's crossings about
      * its fit, once crossings far off it have been left out, at which its
      * detector offset is taken to be measured: the same as a group's in
@@ -908,6 +917,8 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
     static final double OUTLIER_FLOOR_SECONDS = 0.05;
     /** The standard deviation of normally scattered values over their median absolute deviation. */
     private static final double MAD_TO_SD = 1.4826;
+    /** The standard error of the median of normally scattered values over that of their mean. */
+    private static final double MEDIAN_TO_MEAN_ERROR = 1.2533;
 
     private static final class Key {
 
@@ -1400,6 +1411,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         private final TrainRecord record;
         private int count = 0;
         private final ArrayDeque<Double> recent = new ArrayDeque<>(); // the latest crossings' lateness
+        private final ArrayDeque<Block> recentBlocks = new ArrayDeque<>(); // and the Blocks they were of
         private final Map<Block, double[]> byBlock = new LinkedHashMap<>(); // how many, and their lateness summed
 
         Arrivals(TrainRecord record) {
@@ -1420,8 +1432,10 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
             block[1] += late;
             count++;
             recent.addLast(late);
+            recentBlocks.addLast(crossed);
             while (recent.size() > ARRIVALS_KEPT) {
                 recent.removeFirst();
+                recentBlocks.removeFirst();
             }
         }
 
@@ -1488,25 +1502,89 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
          * How much the lateness of the latest {@link #ARRIVALS_KEPT}
          * crossings varies, unmoved by a few far off the rest (see
          * {@link #getLate()}): their median absolute deviation, scaled to a
-         * standard deviation; or, if more, how far the latest crossing is
-         * from their median. A latest crossing far from the rest is a stall
-         * or a slipping loco, or the train now running differently: until
-         * the next crossing shows which, the train's speed is not to be
-         * relied on. A crossing far off that the next ones don't follow is
-         * then left out, as a stall should be.
+         * standard deviation. A crossing far off the rest, as a stall or a
+         * slipping loco makes one, doesn't count in it.
          *
          * @return the spread as a fraction; 0 with fewer than two crossings.
          *         A train whose arrivals vary widely is one whose speed model
          *         can't be trusted far between fixes
          */
         public double getSpread() {
-            List<Double> late = new ArrayList<>(recent);
-            if (late.size() < 2) {
-                return 0;
-            }
-            double latest = late.get(late.size() - 1);
-            return Math.max(robustSpread(late), Math.abs(latest - median(late)));
+            return robustSpread(new ArrayList<>(recent));
         }
+
+        /**
+         * How late the train is taken to arrive now. This is
+         * {@link #getLate()}, unless the median of its latest
+         * {@link #ARRIVALS_LATEST} crossings is earlier than that by more
+         * than a median of so few crossings may be out (as
+         * {@link #getLateError()}, for the Blocks they were of), when it is
+         * earlier too, by the part of the difference that error can't
+         * account for. So a train that starts to run faster is taken to
+         * within a few crossings, while one that starts to run slower is
+         * only as most of its latest {@link #ARRIVALS_KEPT} crossings come
+         * to say so. A crossing or two made late is what a stall looks like,
+         * and a train taken to be slower than it is runs past where it is to
+         * stop; one taken to be faster stops short.
+         *
+         * @return how late, as a fraction of the time predicted, as
+         *         {@link #getLate()} gives it
+         * @since 5.19.3
+         */
+        public double getLateNow() {
+            double late = getLate();
+            if (recent.size() <= ARRIVALS_LATEST) {
+                return late;
+            }
+            List<Double> all = new ArrayList<>(recent);
+            double latest = median(all.subList(all.size() - ARRIVALS_LATEST, all.size()));
+            if (latest >= late) {
+                return late;
+            }
+            List<Block> blocks = new ArrayList<>(recentBlocks);
+            double earlier = late - latest;
+            double error = medianError(blocks.subList(blocks.size() - ARRIVALS_LATEST, blocks.size()));
+            return late - earlier * sure(earlier, error);
+        }
+
+        /**
+         * How far {@link #getLate()} may be from how late the train really
+         * runs: the standard error of a median, from {@link #getSpread()} and
+         * how many Blocks the latest crossings were of. It is the Blocks that
+         * count and not the crossings: crossings of one Block share whatever
+         * is wrong with it, its length or its detector's delay.
+         *
+         * @return the error as a fraction; 0 with fewer than two crossings
+         * @since 5.19.3
+         */
+        public double getLateError() {
+            return medianError(recentBlocks);
+        }
+
+        private double medianError(Collection<Block> crossed) {
+            int blocks = new HashSet<>(crossed).size();
+            return blocks == 0 ? 0 : MEDIAN_TO_MEAN_ERROR * getSpread() / Math.sqrt(blocks);
+        }
+    }
+
+    /**
+     * How much of a measured difference to go by, given how far out the
+     * measurement may be. A difference no bigger than its error is no
+     * difference, and none of it is used; of a bigger one, the part its
+     * error could account for is left out: three quarters of one twice its
+     * error is used, and nearly all of one many times it. Used in place of a
+     * limit that a measurement either passes or fails, which makes a figure
+     * near the limit come and go from one crossing to the next.
+     *
+     * @param difference the difference measured
+     * @param error      its standard error
+     * @return the share of the difference to use, 0 to 1: 1 less the square
+     *         of the error over the difference
+     */
+    static double sure(double difference, double error) {
+        double d = difference * difference;
+        double e = error * error;
+        return d > e ? 1 - e / d : 0;
     }
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(TrainTrackingMeasurements.class);

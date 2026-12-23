@@ -512,9 +512,53 @@ public class TrainPositionEstimatorTest {
         assertEquals(160, wheels.getMinMm(), 1, "its first detected wheel too");
         assertEquals(160, wheels.getMaxSpeed(), 1, "and its speed");
 
-        // a crossing on time: the six no longer agree, so there is no one speed to go by
+        // a crossing on time: one crossing can't say whether the train now runs faster
         crossB(r, start, 30, 2.0);
-        assertEquals(220, frontMm(r, entered + S), 1, "crossings that disagree are not used");
+        assertEquals(180, frontMm(r, entered + S), 1, "one crossing far off the rest changes nothing");
+        crossB(r, start, 40, 2.0);
+        crossB(r, start, 50, 2.0);
+        assertEquals(220, frontMm(r, entered + S), 1, "most of its latest five on time: it runs faster now");
+    }
+
+    /** A train's crossings of one Block for which its profile gives 2 s. */
+    private static TrainTrackingMeasurements.Arrivals crossings(double... seconds) {
+        Block b = new Block("IB20");
+        TrainTrackingMeasurements.Arrivals arrivals = new TrainTrackingMeasurements.Arrivals(null);
+        for (double s : seconds) {
+            arrivals.add(b, 2.0, s);
+        }
+        return arrivals;
+    }
+
+    /**
+     * Crossings that vary move the ratio from the profile's speeds only as
+     * far as they are sure: there is no limit for them to pass or fail, so a
+     * train's speed doesn't come and go from one crossing to the next.
+     */
+    @Test
+    public void testSpeedRatioOnlyAsFarAsCrossingsAreSure() {
+        // each 10% late by the median
+        double agree = TrainPositionEstimator.speedRatio(crossings(2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2, 2.2));
+        double vary = TrainPositionEstimator.speedRatio(crossings(2.12, 2.28, 2.2, 2.14, 2.26, 2.2, 2.16, 2.24));
+        double varyMore = TrainPositionEstimator.speedRatio(crossings(2.08, 2.32, 2.2, 2.1, 2.3, 2.2, 2.12, 2.28));
+        double disagree = TrainPositionEstimator.speedRatio(crossings(2.0, 2.4, 2.0, 2.4, 2.0, 2.4, 2.0, 2.4));
+        assertEquals(1 / 1.1, agree, 1e-9, "crossings that agree: the speed they give");
+        assertTrue(vary > agree + 0.01 && vary < 0.95, "crossings that vary: most of the way to it: " + vary);
+        assertTrue(varyMore > vary + 0.01 && varyMore < 0.99, "that vary more: less of the way: " + varyMore);
+        assertEquals(1, disagree, 0, "that vary by more than they differ from the profile: the profile's speed");
+        assertTrue(TrainPositionEstimator.isSpeedMeasured(crossings(2.12, 2.28, 2.2, 2.14, 2.26, 2.2, 2.16, 2.24)));
+        assertFalse(TrainPositionEstimator.isSpeedMeasured(crossings(2.0, 2.4, 2.0, 2.4, 2.0, 2.4, 2.0, 2.4)));
+    }
+
+    /**
+     * Crossings that scatter about the profile's own time can't tell the
+     * train from its profile, and leave the profile's speeds alone.
+     */
+    @Test
+    public void testCrossingsThatCannotTellTheTrainFromItsProfile() {
+        TrainTrackingMeasurements.Arrivals arrivals = crossings(2.06, 1.95, 2.1, 1.9, 2.04, 1.97, 2.08, 1.93, 2.02);
+        assertEquals(0.01, arrivals.getLate(), 1e-6, "1% late, by the median");
+        assertEquals(1, TrainPositionEstimator.speedRatio(arrivals), 0, "which they are far from sure of");
     }
 
     /**
