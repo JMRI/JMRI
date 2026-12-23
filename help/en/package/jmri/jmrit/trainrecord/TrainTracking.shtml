@@ -212,6 +212,27 @@
       prediction every time has a profile that can be trusted between detectors; one whose
       arrivals vary widely does not.</p>
 
+      <p><span class="since">since 5.19.3</span>A train is compared with its speed profile only
+      once it has run the length of a Block at one speed command: not in the Block after the one
+      its speed was changed in, nor in the Block after the one it was placed in, where it may
+      still be picking up or losing speed. Once a train has been compared at least five times
+      and its arrivals agree (they vary by no more than 5%), train tracking works out where it
+      is within a Block from the speed it has been measured to run at, in place of the speed its
+      profile gives: a loco that is cold, or has a heavier train than it was profiled with, is
+      then shown where it is and not where its profile would have it. A train measured at less
+      than 70% or more than 140% of its profile is left at its profile's speeds, as something
+      else is wrong, such as another loco's profile or the wrong scale.</p>
+
+      <p><span class="since">since 5.19.3</span>Where train tracking has measured how late a
+      Block's detector reports a train arriving (the Blocks tab), it takes the train to have
+      entered the Block that much before its sensor reported. Unless a detector's own delay has
+      been entered, the figure is the least the delay can be, so the train is never put further
+      on than it is.</p>
+
+      <p><span class="since">since 5.19.3</span>Dispatcher can stop a train from where train
+      tracking has it: see <a href="../dispatcher/NewTrain.shtml#reckoninblock">Reckon Position in
+      Block</a> for an automatic train. Train tracking still commands nothing itself.</p>
+
       <p>Only detectors are measured from. A Block whose occupancy sensor is an internal
       sensor, set by a script, Logix or LogixNG rather than by hardware on the layout, is
       followed but not measured. With simulated trains, where there is no layout hardware, the

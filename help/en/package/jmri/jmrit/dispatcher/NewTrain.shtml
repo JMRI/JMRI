@@ -481,6 +481,17 @@
           when, by reckoning from its speed profile, it reaches the end of the section, or as soon as
           it enters a free block beyond it. See
           <a href="Dispatcher.shtml#automatic">Running trains automatically</a>.</p>
+          <p>A train whose tail is detected (<strong>Entire Train</strong> or <strong>Head and
+          Tail</strong>) also places its front when its tail leaves a Block: the front is then the
+          train's <strong>Max Train Length</strong> beyond that Block. A length set longer than the
+          train stops it short, and one set shorter stops it past its point, by the difference.
+          <span class="since">since 5.19.3</span>Where <a href="../trainrecord/TrainTracking.shtml">train
+          tracking</a> has an estimate for the front, from when it entered its Block, the tail
+          leaving a Block is not used if it puts the front further from that estimate than an error
+          in the train's speed can explain, and a warning in the log says that the train looks
+          shorter or longer than its length. A stop measured to the <strong>Tail</strong> still uses it,
+          as the tail leaving a Block places the tail whatever the length. Set the length to the
+          train's own.</p>
         </li>
 
         <li id="moreoptions">
@@ -524,6 +535,25 @@
           that stopped part way along a Block and then has to stop again in the same Section stops
           short. The reckoning starts again each time the front enters a Block, and is not used
           after the train reverses, until it enters the next Block.</p>
+
+          <p><span class="since">since 5.19.3</span>Where <a href=
+          "../trainrecord/TrainTracking.shtml">train tracking</a> has an estimate for the train, the
+          reckoning is train tracking's. It counts from the moment the Block's sensor first
+          reported, not from when Dispatcher came to hear of it, so a sensor's debounce delay no
+          longer makes the train stop late. It follows the decoder's momentum. And once the train
+          has crossed five Blocks at a steady speed, it runs the train at the speed those crossings
+          measured, so a loco that runs faster or slower than its speed profile still stops where it
+          should. Each fix while the train is stopping by distance (its front entering a Block, or
+          its tail leaving one) then plans the rest of the stop from where train tracking has the
+          front, unless the fix itself puts it further on. Train tracking has no estimate for a
+          train whose lead loco has no speed profile, or before its front has been seen to enter a
+          Block; the train then reckons for itself, as above.</p>
+
+          <p>A <a href="../beantable/BlockTable.shtml">ghost Block</a>'s sensor is set by
+          Dispatcher as the front enters the Block before it, so a stop measured into a ghost Block
+          was made a whole Block early. With this option and train tracking's estimate, the front
+          is taken to be where it is, in the Block before, and the train stops in the ghost
+          Block.</p>
         </li>
 
         <li id="allowstartdelay">
