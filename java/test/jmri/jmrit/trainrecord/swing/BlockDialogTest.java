@@ -192,6 +192,76 @@ public class BlockDialogTest {
     }
 
     @Test
+    public void testSaysWhenABlockMayStillHoldPartOfATrain() {
+        // a Head Only train 600 mm long, its head moved on from A through B into C, all 500 mm: its rear may be in A
+        List<Block> abc = new java.util.ArrayList<>();
+        long[] nanos = {1_000_000_000L};
+        for (String name : new String[]{"A", "B", "C"}) {
+            Block b = InstanceManager.getDefault(BlockManager.class).provideBlock("IB" + name);
+            b.setUserName(name);
+            b.setLength(500);
+            b.setSensor(InstanceManager.getDefault(jmri.SensorManager.class).provideSensor("IS" + name).getSystemName());
+            if (!abc.isEmpty()) {
+                Block before = abc.get(abc.size() - 1);
+                before.addPath(new jmri.Path(b, 0, 0));
+                b.addPath(new jmri.Path(before, 0, 0));
+            }
+            abc.add(b);
+        }
+        java.util.function.BiConsumer<Block, Integer> set = (b, state) -> {
+            nanos[0] += 1_000_000_000L;
+            long time = nanos[0];
+            ThreadingUtil.runOnLayout(() -> ((jmri.implementation.AbstractSensor) b.getSensor())
+                    .setOwnState(state, time));
+        };
+        Block a = abc.get(0);
+        set.accept(a, jmri.Sensor.ACTIVE);
+        TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
+        TrainRecord r = ThreadingUtil.runOnGUIwithReturn(() -> {
+            TrainRecord t = manager.newRecord("Pickup goods");
+            t.setDetection(TrainRecord.Detection.HEAD_ONLY);
+            t.setLength(TrainRecord.LengthSource.ENTERED, 600.0);
+            t.place(List.of(a), true);
+            return t;
+        });
+        jmri.jmrit.trainrecord.TrainHolds holds = new jmri.jmrit.trainrecord.TrainHolds(manager, true);
+        InstanceManager.setDefault(jmri.jmrit.trainrecord.TrainHolds.class, holds);
+        for (int i = 1; i < 3; i++) {
+            set.accept(abc.get(i), jmri.Sensor.ACTIVE);
+            set.accept(abc.get(i - 1), jmri.Sensor.INACTIVE);
+        }
+        JUnitUtil.waitFor(() -> holds.getMayStillHold(a).contains(r), "A may still hold the train's rear");
+
+        ThreadingUtil.runOnGUI(() -> BlockDialog.open(a, true));
+        JFrameOperator f = new JFrameOperator(Bundle.getMessage("BlockDialogTitle", "A (IBA)"));
+        new JLabelOperator(f, Bundle.getMessage("BlockDialogMayStillHold", "Pickup goods"));
+        String why = ThreadingUtil.runOnGUIwithReturn(() -> {
+            for (java.awt.Component c : allComponents(f.getContentPane())) {
+                if (c instanceof javax.swing.JTextArea) {
+                    return ((javax.swing.JTextArea) c).getText();
+                }
+            }
+            return "";
+        });
+        assertEquals(List.of(Bundle.getMessage("BlockDialogNoTrainWhy"),
+                Bundle.getMessage("BlockDialogMayStillHoldRear", "Pickup goods", 600)), List.of(why.split("\n")),
+                "no train recorded here, and why the train may still be");
+        JUnitUtil.dispose(f.getWindow());
+        holds.dispose();
+    }
+
+    private static List<java.awt.Component> allComponents(java.awt.Container c) {
+        List<java.awt.Component> found = new java.util.ArrayList<>();
+        for (java.awt.Component k : c.getComponents()) {
+            found.add(k);
+            if (k instanceof java.awt.Container) {
+                found.addAll(allComponents((java.awt.Container) k));
+            }
+        }
+        return found;
+    }
+
+    @Test
     public void testEditValue() {
         Block a = InstanceManager.getDefault(BlockManager.class).provideBlock("IB2");
         a.setValue("Old");
@@ -259,7 +329,9 @@ public class BlockDialogTest {
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();
+        JUnitUtil.resetProfileManager();
         JUnitUtil.initInternalSensorManager();
+        JUnitUtil.initInternalTurnoutManager();
     }
 
     @AfterEach

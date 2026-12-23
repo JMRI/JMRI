@@ -336,6 +336,35 @@
       with its trains where they started, ready to replay again. A recording made before 5.19.3
       has no starting state, so there is nothing to return to.</p>
 
+      <h2 id="hold">Blocks a train may still be in</h2>
+
+      <p><span class="since">since 5.19.3</span>A train detected only in part leaves Blocks that show empty while some of it is still
+      there: the coaches behind a loco detected Head Only, for example. With <strong>Tools &gt;
+      Train Tracking &gt; Hold Blocks a Train May Still Be In</strong> checked (off unless
+      checked), train tracking gives each Block the trains a part of which may still be in it,
+      and the Block dialog says so (<em>May still hold part of ...</em>), with why. The Block
+      stays empty as its detector shows it. Such a Block is held by the train, like a Block held
+      by Dispatcher or a Warrant, but Dispatcher, Warrants and Entry/Exit don't keep off it
+      yet.</p>
+
+      <p>How far a train reaches is worked out from its length (the longest length any source
+      gives it, such as Max Train Length in Dispatcher), less what its detection covers. The part
+      it can't see is laid back along the Blocks the train came through, from its trailing end,
+      or along the paths that are set, from its leading end, when it is pushed. Each Block counts
+      the length of the way through it, from its Routes tab, else its own length; a Block with no
+      length counts as nothing, so more Blocks are held rather than fewer. A train whose length
+      isn't known is taken to be no longer than its detected part.</p>
+
+      <p>A Block can read empty while a train is still in it, if the train's detection drops out
+      for a moment. So for a train whose length is known, however it is detected, its rear is
+      taken to be its length behind its front, and a Block behind its front is held until the
+      front has surely gone far enough on for the rear to have left it. How far the front has
+      surely gone is the least it can have gone, from its lead loco's speed profile slowed by the
+      arrival allowance (Preferences &gt; Train Tracking), the speeds it was commanded, its
+      momentum and start delay, and its Brake, Drive Hold, Shunting and Load functions; with no
+      profile, the Block is held until the front reaches a Block far enough on. A train that
+      stops holds the Blocks behind it until it moves on.</p>
+
       <h2 id="blockTable">The Block Table</h2>
 
       <p>The Block Table has a <strong>Train</strong> column, showing the trains train tracking

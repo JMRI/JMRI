@@ -4,7 +4,9 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
@@ -17,10 +19,14 @@ import jmri.InvokeOnLayoutThread;
 import jmri.LocoAddress;
 import jmri.Path;
 import jmri.TrainRecord;
+import jmri.TrainRecord.FunctionChange;
 import jmri.TrainRecord.SpeedCommand;
 import jmri.TrainRecord.TrailEntry;
+import jmri.implementation.TrainTrackingPreferences;
 import jmri.jmrit.XmlFile;
 import jmri.jmrit.roster.DecoderMomentumUnits;
+import jmri.jmrit.roster.DecoderStartDelay;
+import jmri.jmrit.roster.FunctionRole;
 import jmri.jmrit.roster.Roster;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.jmrit.roster.RosterSpeedProfile;
@@ -227,13 +233,29 @@ public final class TrainPositionEstimator {
          */
         @Nonnull
         public static Momentum fromRoster(@Nonnull RosterEntry entry) {
+            int[] cvs = rosterCvs(entry);
+            if (cvs.length == 0) {
+                return NONE;
+            }
+            return fromCvs(Math.max(0, cvs[0]), Math.max(0, cvs[1]),
+                    DecoderMomentumUnits.secondsPerUnitAsDouble(entry));
+        }
+
+        /**
+         * CV3 and CV4 as the roster entry's file has them.
+         *
+         * @return the two values, -1 for one not in the file; none if there
+         *         is no file or it has no values
+         */
+        @Nonnull
+        static int[] rosterCvs(@Nonnull RosterEntry entry) {
             String fileName = entry.getFileName();
             if (fileName == null || fileName.isEmpty()) {
-                return NONE;
+                return new int[0];
             }
             File file = new File(Roster.getDefault().getRosterFilesLocation() + fileName);
             if (!file.isFile()) {
-                return NONE;
+                return new int[0];
             }
             Element root;
             try {
@@ -241,24 +263,23 @@ public final class TrainPositionEstimator {
                 }.rootFromFile(file);
             } catch (IOException | JDOMException e) {
                 log.warn("Can't read the momentum CVs from {}: {}", file, e.getMessage());
-                return NONE;
+                return new int[0];
             }
             Element values = root.getChild("locomotive");
             values = values == null ? null : values.getChild("values");
             if (values == null) {
-                return NONE;
+                return new int[0];
             }
-            int cv3 = 0;
-            int cv4 = 0;
+            int[] cvs = {-1, -1};
             for (Element cv : values.getChildren("CVvalue")) {
                 String name = cv.getAttributeValue("name");
                 if ("3".equals(name)) {
-                    cv3 = parse(cv.getAttributeValue("value"));
+                    cvs[0] = parse(cv.getAttributeValue("value"));
                 } else if ("4".equals(name)) {
-                    cv4 = parse(cv.getAttributeValue("value"));
+                    cvs[1] = parse(cv.getAttributeValue("value"));
                 }
             }
-            return fromCvs(cv3, cv4, DecoderMomentumUnits.secondsPerUnitAsDouble(entry));
+            return cvs;
         }
 
         private static int parse(@CheckForNull String value) {
@@ -422,6 +443,226 @@ public final class TrainPositionEstimator {
                 detected.getUnlimitedMinMm() + overhang.getMinMm(), detected.getMaxMm() + overhang.getMaxMm(),
                 detected.getBestMm() + (overhang.getMinMm() + overhang.getMaxMm()) / 2,
                 detected.isLimitedByBlock(), detected.getMinSpeed(), detected.getMaxSpeed(), detected.getTimeNanos());
+    }
+
+    /**
+     * The functions whose roles stop the loco, or may hold it at a speed it
+     * had, whatever it is commanded: while one is on, a lower bound counts no
+     * distance.
+     */
+    private static final Set<FunctionRole> HOLDING_ROLES =
+            EnumSet.of(FunctionRole.BRAKE, FunctionRole.DRIVE_HOLD, FunctionRole.SHUNTING);
+
+    /**
+     * A lower bound on how far a train's leading end has gone into the Block
+     * it was last seen to enter: a distance it has surely run, for those who
+     * let track behind a train go only when its rear has surely left. The
+     * estimate's own least distance is not one: it takes the loco to run as
+     * its speed profile says, and a momentum CV not in its roster file as 0.
+     * This takes, instead:
+     * <ul>
+     * <li>the speed profile's speeds divided by the arrival allowance of
+     * Preferences &gt; Train Tracking (a train may run that much slower), or,
+     * once the train has been timed over enough Blocks against its profile,
+     * its own speed: the profile's, slower by how late it has arrived on
+     * average and twice the spread of that, and never faster than the
+     * profile;</li>
+     * <li>its acceleration at the slower of the decoder's own units and the
+     * NMRA's, with a CV3 not in the roster file taken as 255, the most, and
+     * with CV3 taken as 255 while a function with the Load role is on; and
+     * any slowing as at once;</li>
+     * <li>from rest, no distance for the decoder's start delay, as its
+     * settings give it; and, where they don't say, no distance at all after
+     * a start from rest since the Block was entered, until the train is next
+     * seen to enter one;</li>
+     * <li>no distance while a function with the Brake, Drive Hold or
+     * Shunting role is on, nor after the loco is released unless every cab's
+     * commands to it will be heard.</li>
+     * </ul>
+     * Where there is no estimate (see the class description), the lower
+     * bound is 0.
+     *
+     * @param record   the record
+     * @param nowNanos the moment, on the {@link System#nanoTime()} scale
+     * @return the distance in millimetres, 0 or more, the overhang at the
+     *         leading end included, into the Block of the record's last trail
+     *         entry
+     * @since 5.19.3
+     */
+    @InvokeOnLayoutThread
+    public static double leastGoneMm(@Nonnull TrainRecord record, long nowNanos) {
+        if (!record.isPlaced() || record.getLeadingEnd() == null) {
+            return 0;
+        }
+        List<TrailEntry> trail = record.getTrail();
+        if (trail.isEmpty()) {
+            return 0;
+        }
+        TrailEntry fix = trail.get(trail.size() - 1);
+        TrainRecord.End end = fix.getEnd();
+        BasicRosterEntry basic = record.getFirstRosterEntry();
+        if (fix.getFrom() == null || end == null || !(basic instanceof RosterEntry)) {
+            return 0;
+        }
+        RosterEntry entry = (RosterEntry) basic;
+        RosterSpeedProfile profile = entry.getSpeedProfile();
+        LocoAddress lead = entry.getDccLocoAddress();
+        TrainOverhang overhang = TrainOverhang.of(record, end);
+        if (profile == null || lead == null || overhang == null) {
+            return 0;
+        }
+        List<FunctionChange> functions = record.getFunctionChanges(lead);
+        List<SpeedCommand> commands = leastCommands(record.getCommands(lead), functions, entry,
+                DecoderStartDelay.fromRoster(entry), fix.getTimeNanos());
+        if (commands == null) {
+            return 0; // started from rest since, with a start delay not known
+        }
+        double factor = leastSpeedFactor(record);
+        TrainPositionEstimate least = estimate(fix.getBlock(), fix.getFrom(), end, fix.getTimeNanos(), commands,
+                (setting, forward) -> (float) (profile.getSpeed(setting, forward) * factor),
+                leastMomentum(entry, functions), nowNanos);
+        return least == null ? 0 : Math.max(0, least.getMinMm() + overhang.getMinMm());
+    }
+
+    /**
+     * The share of its profile's speed a train surely runs at.
+     *
+     * @param record the record
+     * @return more than 0, no more than 1
+     */
+    static double leastSpeedFactor(@Nonnull TrainRecord record) {
+        TrainTrackingMeasurements.Arrivals arrivals = InstanceManager.getOptionalDefault(TrainTrackingMeasurements.class)
+                .map(m -> m.getArrivals(record)).orElse(null);
+        if (arrivals != null && arrivals.getCount() >= TrainTrackingAdvice.PROFILE_CROSSINGS
+                && arrivals.getBlocks().size() >= TrainTrackingAdvice.PROFILE_BLOCKS) {
+            double late = 1 + arrivals.getLate() + 2 * arrivals.getSpread();
+            if (late > 0) {
+                return Math.min(1, 1 / late);
+            }
+        }
+        double allowance = InstanceManager.getOptionalDefault(TrainTrackingPreferences.class)
+                .map(TrainTrackingPreferences::getArrivalAllowance)
+                .orElse(TrainTrackingPreferences.DEFAULT_ARRIVAL_ALLOWANCE);
+        return 1 / Math.max(TrainTrackingPreferences.MIN_ARRIVAL_ALLOWANCE, allowance);
+    }
+
+    /**
+     * The momentum for a lower bound: accelerating at the slower of the
+     * decoder's units and the NMRA's, with CV3 taken as 255 where the roster
+     * file doesn't have it or a Load function has been on; slowing at once.
+     */
+    @Nonnull
+    static Momentum leastMomentum(@Nonnull RosterEntry entry, @Nonnull List<FunctionChange> functions) {
+        int[] cvs = Momentum.rosterCvs(entry);
+        int cv3 = cvs.length == 0 || cvs[0] < 0 ? 255 : Math.min(255, cvs[0]);
+        for (FunctionChange f : functions) {
+            if (f.isOn() && entry.getFunctionRoles(f.getFunction()).contains(FunctionRole.LOAD)) {
+                cv3 = 255;
+            }
+        }
+        double perUnit = Math.max(SECONDS_PER_CV_UNIT, DecoderMomentumUnits.secondsPerUnit(entry));
+        return new Momentum(cv3 * perUnit, 0);
+    }
+
+    /**
+     * The commands as the loco surely obeys them, for a lower bound: speed 0
+     * while a holding function is on, or after a release not followed, and a
+     * start from rest put off by the decoder's start delay.
+     *
+     * @param commands   the commands for the lead loco, oldest first
+     * @param functions  its function changes, oldest first
+     * @param entry      its roster entry
+     * @param delayMs    its start delay, ms; less than 0 if not known
+     * @param fixNanos   when the Block was entered
+     * @return the commands, or null if it started from rest after fixNanos
+     *         with its start delay not known
+     */
+    @CheckForNull
+    static List<SpeedCommand> leastCommands(@Nonnull List<SpeedCommand> commands,
+            @Nonnull List<FunctionChange> functions, @Nonnull RosterEntry entry, float delayMs, long fixNanos) {
+        if (commands.isEmpty()) {
+            return commands;
+        }
+        // every moment something changes, in order: a command, or a holding function turned on or off
+        List<Object> events = new ArrayList<>(commands);
+        for (FunctionChange f : functions) {
+            if (holds(entry, f.getFunction())) {
+                events.add(f);
+            }
+        }
+        events.sort(Comparator.comparingLong(TrainPositionEstimator::timeOf)); // stable: commands first at a tie
+        Set<Integer> held = new java.util.HashSet<>();
+        SpeedCommand commanded = null;
+        boolean releasedUnheard = false;
+        boolean moving = false; // surely running, its start delay passed
+        SpeedCommand pending = null; // a start from rest, waiting for its start delay to pass
+        List<SpeedCommand> out = new ArrayList<>();
+        for (Object e : events) {
+            long t = timeOf(e);
+            if (pending != null && pending.getTimeNanos() <= t) {
+                out.add(pending);
+                pending = null;
+                moving = true;
+            }
+            if (e instanceof FunctionChange) {
+                FunctionChange f = (FunctionChange) e;
+                if (f.isOn()) {
+                    held.add(f.getFunction());
+                } else {
+                    held.remove(f.getFunction());
+                }
+            } else {
+                SpeedCommand c = (SpeedCommand) e;
+                if (c.isRelease()) {
+                    releasedUnheard = !c.isHeardAfter();
+                } else {
+                    commanded = c;
+                    releasedUnheard = false;
+                }
+            }
+            if (commanded == null) {
+                continue;
+            }
+            float speed = held.isEmpty() && !releasedUnheard && !commanded.isEmergencyStop()
+                    ? Math.max(0, commanded.getSpeedSetting()) : 0;
+            if (speed <= 0) {
+                pending = null; // a start not yet made is called off
+                moving = false;
+                out.add(least(commanded, 0, t));
+            } else if (moving) {
+                out.add(least(commanded, speed, t));
+            } else if (pending != null) {
+                pending = least(commanded, speed, pending.getTimeNanos()); // still waiting to start
+            } else {
+                // a start from rest
+                if (t > fixNanos && delayMs < 0) {
+                    return null;
+                }
+                out.add(least(commanded, 0, t));
+                pending = least(commanded, speed, t + (long) (Math.max(0, delayMs) * 1e6));
+            }
+        }
+        if (pending != null) {
+            out.add(pending);
+        }
+        return out;
+    }
+
+    private static SpeedCommand least(@Nonnull SpeedCommand c, float speed, long timeNanos) {
+        return new SpeedCommand(c.getAddress(), speed, c.isForward(), false, timeNanos, c.getTime());
+    }
+
+    private static boolean holds(@Nonnull RosterEntry entry, int function) {
+        for (FunctionRole r : entry.getFunctionRoles(function)) {
+            if (HOLDING_ROLES.contains(r)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static long timeOf(@Nonnull Object e) {
+        return e instanceof FunctionChange ? ((FunctionChange) e).getTimeNanos() : ((SpeedCommand) e).getTimeNanos();
     }
 
     /**
