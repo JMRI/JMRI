@@ -216,8 +216,16 @@
           slowed by distance, so a train with a speed factor below 100% ran on past its stopping
           point and one above 100% stopped short; read a speed profile's overrun times as seconds
           rather than milliseconds; and held an approach a little above the minimum reliable speed.
-          Unchecked, the default, trains stop where their speed profile says. Trains with a speed
-          factor of 100% and no overrun times stop in the same place either way.</p>
+          <span class="since">since 5.19.3</span>Earlier versions also took a decoder to follow
+          each speed command at once, so a loco with momentum (CV4) ran on past its stopping
+          point: a few centimetres with a little momentum, into the next Block with a lot.
+          Unchecked, the default, trains stop where their speed profile says, slowing sooner for
+          their decoder's momentum: the braking the speed profile's braking test measured, or else
+          the CV4 in the roster entry, unless a function the roster entry says turns momentum off
+          is on. Where a decoder's momentum can't stop the train in the distance there is, the
+          train is told to stop at once and JMRI's log says how far it will run. Trains with a
+          speed factor of 100%, no overrun times and no momentum stop in the same place either
+          way.</p>
         </li>
 
         <li>
@@ -325,7 +333,10 @@
           command to reach the loco and the decoder to respond. The stop is planned that much
           sooner. The default, 1,500 ms, is what earlier versions always used. Set it lower for
           locos that respond sooner, and to 0 for simulated locos with no momentum, which
-          otherwise stop short of where they should.</p>
+          otherwise stop short of where they should. A stop by speed profile also allows for the
+          decoder's momentum (its CV4, or the Braking Test), so this time need not cover the
+          decoder slowing: if it was set longer to stop locos with momentum in time, it can be set
+          back to how long the command takes to reach the loco.</p>
         </li>
 
         <li>
