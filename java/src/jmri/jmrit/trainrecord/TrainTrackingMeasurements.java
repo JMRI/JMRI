@@ -2,6 +2,7 @@ package jmri.jmrit.trainrecord;
 
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -127,6 +128,8 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
     private final List<ObjectNode> pending = new ArrayList<>();
     private final PropertyChangeListener managerListener = this::managerChanged;
     private final PropertyChangeListener recordListener = this::recordChanged;
+    // another loco, or another train behind it: what its arrivals said was of the train before
+    private final PropertyChangeListener makeUpListener = e -> arrivals.remove(e.getSource());
 
     /**
      * Measure the default {@link TrainRecordManager}'s records.
@@ -162,6 +165,8 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
     private void listenTo(TrainRecord r) {
         r.addPropertyChangeListener(TrainRecord.PROPERTY_TRAIL, recordListener);
         r.addPropertyChangeListener(TrainRecord.PROPERTY_HISTORY, recordListener);
+        r.addPropertyChangeListener(TrainRecord.PROPERTY_ROSTER_ENTRIES, makeUpListener);
+        r.addPropertyChangeListener(TrainRecord.PROPERTY_TRAIN_COMPONENTS, makeUpListener);
     }
 
     private void managerChanged(PropertyChangeEvent e) {
@@ -174,6 +179,8 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
             arrivals.remove(r);
             r.removePropertyChangeListener(TrainRecord.PROPERTY_TRAIL, recordListener);
             r.removePropertyChangeListener(TrainRecord.PROPERTY_HISTORY, recordListener);
+            r.removePropertyChangeListener(TrainRecord.PROPERTY_ROSTER_ENTRIES, makeUpListener);
+            r.removePropertyChangeListener(TrainRecord.PROPERTY_TRAIN_COMPONENTS, makeUpListener);
         }
     }
 
@@ -567,6 +574,8 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         for (TrainRecord r : manager.getRecords()) {
             r.removePropertyChangeListener(TrainRecord.PROPERTY_TRAIL, recordListener);
             r.removePropertyChangeListener(TrainRecord.PROPERTY_HISTORY, recordListener);
+            r.removePropertyChangeListener(TrainRecord.PROPERTY_ROSTER_ENTRIES, makeUpListener);
+            r.removePropertyChangeListener(TrainRecord.PROPERTY_TRAIN_COMPONENTS, makeUpListener);
         }
         measurements.clear();
         dropOuts.clear();
@@ -806,6 +815,37 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
     static final int MIN_FIT_CROSSINGS = 3;
     /** How many times the longest profile time must be of the shortest, to fit from. */
     static final double MIN_FIT_SPREAD = 1.5;
+    /**
+     * How many of a way through's latest crossings compared with a profile
+     * its fit is made from: older crossings are forgotten, so a detector
+     * replaced or a debounce changed is learned again.
+     *
+     * @since 5.19.3
+     */
+    public static final int FIT_CROSSINGS_KEPT = 40;
+    /**
+     * How many of a train's latest crossings its speed against its profile is
+     * taken from: older ones are forgotten, so a loco that has warmed up, or
+     * a train made heavier, is learned again.
+     *
+     * @since 5.19.3
+     */
+    public static final int ARRIVALS_KEPT = 20;
+    /**
+     * The largest scatter, in seconds, of a way through's crossings about
+     * its fit, once crossings far off it have been left out, at which its
+     * detector offset is taken to be measured: the same as a group's in
+     * {@link DetectorDelays#CONSISTENT_RESIDUAL_SECONDS}.
+     *
+     * @since 5.19.3
+     */
+    public static final double FIT_SCATTER_SECONDS = DetectorDelays.CONSISTENT_RESIDUAL_SECONDS;
+    /** A crossing further than this many robust deviations off the fit is left out of it. */
+    static final double OUTLIER_DEVIATIONS = 3.0;
+    /** Nor is one within this many seconds of the fit taken as off it, however close the others are. */
+    static final double OUTLIER_FLOOR_SECONDS = 0.05;
+    /** The standard deviation of normally scattered values over their median absolute deviation. */
+    private static final double MAD_TO_SD = 1.4826;
 
     private static final class Key {
 
@@ -844,13 +884,9 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         private double speedSum = 0;
         private int compared = 0;
         private double ratioSum = 0;
-        // for the fit of measured time against the profile's time
-        private double sumX = 0;
-        private double sumY = 0;
-        private double sumXX = 0;
-        private double sumXY = 0;
-        private double minX = Double.MAX_VALUE;
-        private double maxX = 0;
+        // the latest crossings compared, as the profile's time and the time taken, for the fit
+        private final ArrayDeque<double[]> recent = new ArrayDeque<>();
+        private Fit fit = null;
 
         Measurement(Block block, Block from, Block to) {
             this.block = block;
@@ -874,20 +910,25 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
             if (profile != null) {
                 compared++;
                 ratioSum += speed / profile;
-                double x = lengthMm / profile; // the time the profile gives
-                sumX += x;
-                sumY += seconds;
-                sumXX += x * x;
-                sumXY += x * seconds;
-                minX = Math.min(minX, x);
-                maxX = Math.max(maxX, x);
+                keep(lengthMm / profile, seconds); // the time the profile gives, and the time taken
             }
+        }
+
+        private void keep(double x, double seconds) {
+            recent.addLast(new double[]{x, seconds});
+            while (recent.size() > FIT_CROSSINGS_KEPT) {
+                recent.removeFirst();
+            }
+            fit = null;
         }
 
         void store(ObjectNode n) {
             n.put("crossings", crossings).put("speedSum", speedSum).put("compared", compared) // NOI18N
-                    .put("ratioSum", ratioSum).put("sumX", sumX).put("sumY", sumY).put("sumXX", sumXX) // NOI18N
-                    .put("sumXY", sumXY).put("minX", minX).put("maxX", maxX); // NOI18N
+                    .put("ratioSum", ratioSum); // NOI18N
+            ArrayNode a = n.putArray("recent"); // NOI18N
+            for (double[] c : recent) {
+                a.addArray().add(c[0]).add(c[1]);
+            }
         }
 
         /**
@@ -906,31 +947,80 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
             if (k > 0) {
                 compared += k;
                 ratioSum += n.path("ratioSum").asDouble(); // NOI18N
-                sumX += n.path("sumX").asDouble(); // NOI18N
-                sumY += n.path("sumY").asDouble(); // NOI18N
-                sumXX += n.path("sumXX").asDouble(); // NOI18N
-                sumXY += n.path("sumXY").asDouble(); // NOI18N
-                minX = Math.min(minX, n.path("minX").asDouble(Double.MAX_VALUE)); // NOI18N
-                maxX = Math.max(maxX, n.path("maxX").asDouble(0)); // NOI18N
+                // the latest crossings, older than this session's: kept before any made since
+                List<double[]> earlier = new ArrayList<>();
+                for (JsonNode crossing : n.path("recent")) { // NOI18N
+                    double x = crossing.path(0).asDouble();
+                    double y = crossing.path(1).asDouble();
+                    if (x > 0 && y > 0) {
+                        earlier.add(new double[]{x, y});
+                    }
+                }
+                List<double[]> since = new ArrayList<>(recent);
+                recent.clear();
+                earlier.forEach(e -> keep(e[0], e[1]));
+                since.forEach(e -> keep(e[0], e[1]));
             }
+        }
+
+        /**
+         * The fit of the latest crossings' times against the profile's
+         * times, with any crossing far off it left out: one that a stall, a
+         * slipping loco or a train held up made slow must not move it.
+         */
+        private Fit fit() {
+            if (fit == null) {
+                fit = Fit.of(new ArrayList<>(recent));
+            }
+            return fit;
         }
 
         /**
          * Whether the crossings compared with a profile were at speeds far
          * enough apart, and enough of them, to tell a fixed time offset
-         * from a speed that differs from the profile.
+         * from a speed that differs from the profile, and agree. The fit is
+         * made from the latest {@link #FIT_CROSSINGS_KEPT} crossings, leaving
+         * out any far off it, as a stall or a train held up makes one; the
+         * rest must lie within {@link #FIT_SCATTER_SECONDS} of it.
          *
          * @return true if {@link #getDetectorOffset()} and
          *         {@link #getAgainstProfileWithoutOffset()} have values
          * @since 5.19.2
          */
         public boolean isFitted() {
-            return compared >= MIN_FIT_CROSSINGS && maxX >= MIN_FIT_SPREAD * minX
-                    && compared * sumXX - sumX * sumX > 0;
+            Fit f = fit();
+            return f != null && f.scatter <= FIT_SCATTER_SECONDS;
+        }
+
+        /**
+         * How far the latest crossings, less any far off it, scatter about
+         * the fit: their root mean square distance from it, in seconds.
+         * Above {@link #FIT_SCATTER_SECONDS} the crossings disagree, as they
+         * do where trains' profiles are out by different amounts, and no
+         * detector offset is given.
+         *
+         * @return the scatter in seconds; NaN if too few crossings, or at too
+         *         few speeds, have been compared to fit
+         * @since 5.19.3
+         */
+        public double getFitScatter() {
+            Fit f = fit();
+            return f == null ? Double.NaN : f.scatter;
+        }
+
+        /**
+         * @return how many of the latest crossings compared the fit is made
+         *         from, those far off it left out; 0 if too few, or at too
+         *         few speeds, to fit
+         * @since 5.19.3
+         */
+        public int getFitCrossings() {
+            Fit f = fit();
+            return f == null ? 0 : f.n;
         }
 
         private double slope() {
-            return (compared * sumXY - sumX * sumY) / (compared * sumXX - sumX * sumX);
+            return fit().slope;
         }
 
         /**
@@ -950,7 +1040,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
             if (!isFitted()) {
                 return Double.NaN;
             }
-            return (sumY - slope() * sumX) / compared;
+            return fit().intercept;
         }
 
         /**
@@ -1034,6 +1124,114 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         }
         double mean = sum / n;
         return Math.sqrt(Math.max(0, (sumSquares - n * mean * mean) / (n - 1)));
+    }
+
+    /** The median of some values; NaN if there are none. */
+    static double median(@Nonnull List<Double> values) {
+        if (values.isEmpty()) {
+            return Double.NaN;
+        }
+        List<Double> v = new ArrayList<>(values);
+        Collections.sort(v);
+        int n = v.size();
+        return n % 2 == 1 ? v.get(n / 2) : (v.get(n / 2 - 1) + v.get(n / 2)) / 2;
+    }
+
+    /**
+     * How much some values spread, unmoved by a few far off the rest: their
+     * median absolute deviation from their median, scaled to be the standard
+     * deviation for values normally scattered.
+     */
+    static double robustSpread(@Nonnull List<Double> values) {
+        if (values.size() < 2) {
+            return 0;
+        }
+        double m = median(values);
+        List<Double> deviations = new ArrayList<>();
+        values.forEach(v -> deviations.add(Math.abs(v - m)));
+        return MAD_TO_SD * median(deviations);
+    }
+
+    /**
+     * A straight line fitted to crossings, the time taken against the time
+     * the profile gives, by least squares, then again without the crossings
+     * far off the first line.
+     */
+    private static final class Fit {
+
+        private final int n;
+        private final double slope;
+        private final double intercept;
+        private final double scatter;
+
+        private Fit(int n, double slope, double intercept, double scatter) {
+            this.n = n;
+            this.slope = slope;
+            this.intercept = intercept;
+            this.scatter = scatter;
+        }
+
+        /**
+         * @param crossings each the profile's time and the time taken
+         * @return the fit, or null if there are too few crossings, or they
+         *         are at too few speeds, once those far off are left out
+         */
+        @CheckForNull
+        static Fit of(@Nonnull List<double[]> crossings) {
+            List<double[]> kept = crossings;
+            Fit fit = line(kept);
+            // a crossing far off pulls the line towards it, so look again once it is left out
+            for (int round = 0; round < 3 && fit != null; round++) {
+                Fit f = fit;
+                List<Double> misses = new ArrayList<>();
+                kept.forEach(c -> misses.add(c[1] - f.slope * c[0] - f.intercept));
+                double centre = median(misses);
+                double limit = Math.max(OUTLIER_FLOOR_SECONDS, OUTLIER_DEVIATIONS * robustSpread(misses));
+                List<double[]> closer = new ArrayList<>();
+                for (int i = 0; i < kept.size(); i++) {
+                    if (Math.abs(misses.get(i) - centre) <= limit) {
+                        closer.add(kept.get(i));
+                    }
+                }
+                if (closer.size() == kept.size()) {
+                    break;
+                }
+                kept = closer;
+                fit = line(kept);
+            }
+            return fit;
+        }
+
+        @CheckForNull
+        private static Fit line(@Nonnull List<double[]> crossings) {
+            int n = crossings.size();
+            double sx = 0;
+            double sy = 0;
+            double sxx = 0;
+            double sxy = 0;
+            double lo = Double.MAX_VALUE;
+            double hi = 0;
+            for (double[] c : crossings) {
+                sx += c[0];
+                sy += c[1];
+                sxx += c[0] * c[0];
+                sxy += c[0] * c[1];
+                lo = Math.min(lo, c[0]);
+                hi = Math.max(hi, c[0]);
+            }
+            double d = n * sxx - sx * sx;
+            if (n < MIN_FIT_CROSSINGS || hi < MIN_FIT_SPREAD * lo || !(d > 0)) {
+                return null;
+            }
+            double slope = (n * sxy - sx * sy) / d;
+            double intercept = (sy - slope * sx) / n;
+            double squares = 0;
+            for (double[] c : crossings) {
+                double miss = c[1] - slope * c[0] - intercept;
+                squares += miss * miss;
+            }
+            return new Fit(n, slope, intercept, Math.sqrt(squares / n));
+        }
     }
 
     /**
@@ -1139,8 +1337,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
 
         private final TrainRecord record;
         private int count = 0;
-        private double sum = 0;
-        private double sumSquares = 0;
+        private final ArrayDeque<Double> recent = new ArrayDeque<>(); // the latest crossings' lateness
         private final Map<Block, double[]> byBlock = new LinkedHashMap<>(); // how many, and their lateness summed
 
         Arrivals(TrainRecord record) {
@@ -1160,8 +1357,10 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
             block[0]++;
             block[1] += late;
             count++;
-            sum += late;
-            sumSquares += late * late;
+            recent.addLast(late);
+            while (recent.size() > ARRIVALS_KEPT) {
+                recent.removeFirst();
+            }
         }
 
         /**
@@ -1180,12 +1379,16 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         }
 
         /**
-         * @return how late the train arrived on average, as a fraction of
-         *         the time predicted: 0.1 for 10% later, -0.1 for 10%
-         *         earlier
+         * How late the train arrives: the median of its latest
+         * {@link #ARRIVALS_KEPT} crossings, so that a crossing a stall or a
+         * slipping loco made late doesn't move it, and a train that now runs
+         * differently is soon learned again.
+         *
+         * @return how late, as a fraction of the time predicted: 0.1 for 10%
+         *         later, -0.1 for 10% earlier; 0 if none
          */
         public double getLate() {
-            return count == 0 ? 0 : sum / count;
+            return count == 0 ? 0 : median(new ArrayList<>(recent));
         }
 
         /**
@@ -1220,13 +1423,27 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         }
 
         /**
-         * @return how much the lateness varies, its standard deviation as a
-         *         fraction; 0 with fewer than two crossings. A train whose
-         *         arrivals vary widely is one whose speed model can't be
-         *         trusted far between fixes
+         * How much the lateness of the latest {@link #ARRIVALS_KEPT}
+         * crossings varies, unmoved by a few far off the rest (see
+         * {@link #getLate()}): their median absolute deviation, scaled to a
+         * standard deviation; or, if more, how far the latest crossing is
+         * from their median. A latest crossing far from the rest is a stall
+         * or a slipping loco, or the train now running differently: until
+         * the next crossing shows which, the train's speed is not to be
+         * relied on. A crossing far off that the next ones don't follow is
+         * then left out, as a stall should be.
+         *
+         * @return the spread as a fraction; 0 with fewer than two crossings.
+         *         A train whose arrivals vary widely is one whose speed model
+         *         can't be trusted far between fixes
          */
         public double getSpread() {
-            return spread(count, sum, sumSquares);
+            List<Double> late = new ArrayList<>(recent);
+            if (late.size() < 2) {
+                return 0;
+            }
+            double latest = late.get(late.size() - 1);
+            return Math.max(robustSpread(late), Math.abs(latest - median(late)));
         }
     }
 

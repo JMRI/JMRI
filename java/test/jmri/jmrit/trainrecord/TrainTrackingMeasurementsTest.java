@@ -171,6 +171,125 @@ public class TrainTrackingMeasurementsTest {
                 jmri.jmrit.trainrecord.swing.MeasurementsFrame.detectorOffset(m));
     }
 
+    // a way through B crossed at a spread of speeds, the far detector 0.3 s late, 80% of the profile's speed
+    private static void crossings(Measurement m, int count, double offset) {
+        double[] profiles = {100, 150, 200, 300, 400};
+        for (int i = 0; i < count; i++) {
+            double profile = profiles[i % profiles.length];
+            m.add(400 / (0.8 * profile) + offset, 400, profile);
+        }
+    }
+
+    @Test
+    public void testAStallDoesNotMoveTheDetectorOffset() {
+        Measurement m = new Measurement(block("B", 2, 400), block("A", 1, 1000), block("C", 3, 600));
+        crossings(m, 9, 0.3);
+        // a train stalled on dirty track for 8 s on its way through, its speed command unchanged
+        m.add(400 / (0.8 * 200) + 0.3 + 8.0, 400, 200.0);
+        crossings(m, 3, 0.3);
+        assertTrue(m.isFitted(), "the stalled crossing is left out, the rest agree");
+        assertEquals(0.3, m.getDetectorOffset(), 1e-9, "not moved by it");
+        assertEquals(0.8, m.getAgainstProfileWithoutOffset(), 1e-9);
+        assertEquals(12, m.getFitCrossings(), "fitted without it");
+        assertEquals(13, m.getCompared(), "though it was compared");
+    }
+
+    @Test
+    public void testOldCrossingsAreForgotten() {
+        Measurement m = new Measurement(block("B", 2, 400), block("A", 1, 1000), block("C", 3, 600));
+        crossings(m, 30, 0.3);
+        assertEquals(0.3, m.getDetectorOffset(), 1e-9);
+        // a longer debounce set on C's sensor: its reports come 0.2 s later from now on
+        crossings(m, TrainTrackingMeasurements.FIT_CROSSINGS_KEPT, 0.5);
+        assertEquals(0.5, m.getDetectorOffset(), 1e-9, "learned again from the latest crossings");
+    }
+
+    @Test
+    public void testCrossingsThatDisagreeGiveNoOffset() {
+        Measurement m = new Measurement(block("B", 2, 400), block("A", 1, 1000), block("C", 3, 600));
+        java.util.Random random = new java.util.Random(4);
+        double[] profiles = {100, 150, 200, 300, 400};
+        for (int i = 0; i < 20; i++) {
+            // two trains whose profiles are out by different amounts, as a train and its loco can be
+            double against = i % 2 == 0 ? 0.8 : 1.1;
+            m.add(400 / (against * profiles[i % 5]) + 0.3 + 0.02 * random.nextGaussian(), 400, profiles[i % 5]);
+        }
+        assertTrue(m.getFitScatter() > TrainTrackingMeasurements.FIT_SCATTER_SECONDS, "scattered: " + m.getFitScatter());
+        assertFalse(m.isFitted(), "no offset from crossings that disagree");
+        assertTrue(Double.isNaN(m.getDetectorOffset()));
+    }
+
+    @Test
+    public void testAStallDoesNotSpoilATrainsArrivals() {
+        Block a = block("A", 1, 1000);
+        Block b = block("B", 2, 400);
+        Block c = block("C", 3, 600);
+        long start = System.nanoTime();
+        TrainRecord r = profiledTrain("Shunter", start, null);
+        TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
+        // 400 mm at the profile's 200 mm/s is 2 s: each crossing 2.2 s, 10% late, but one stalled for 6 s
+        for (int i = 0; i < 12; i++) {
+            long from = start + (i + 1) * 20 * S;
+            long took = (i == 5 ? 82 : 22) * S / 10;
+            ThreadingUtil.runOnLayout(() -> measurements.measure(r, b, a, c, from, from + took));
+        }
+        TrainTrackingMeasurements.Arrivals arrivals = measurements.getArrivals(r);
+        assertEquals(12, arrivals.getCount());
+        assertEquals(0.1, arrivals.getLate(), 1e-6, "10% late: the stall doesn't move it");
+        assertEquals(0, arrivals.getSpread(), 1e-6, "nor make the train's speed look untrustworthy");
+    }
+
+    @Test
+    public void testALatestCrossingFarOffIsNotReliedOnUntilTheNext() {
+        Block a = block("A", 1, 1000);
+        Block b = block("B", 2, 400);
+        Block c = block("C", 3, 600);
+        long start = System.nanoTime();
+        TrainRecord r = profiledTrain("Shunter", start, null);
+        TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
+        int[] n = {0};
+        // 400 mm at the profile's 200 mm/s is 2 s
+        java.util.function.IntConsumer cross = tenths -> {
+            long from = start + (++n[0]) * 20 * S;
+            ThreadingUtil.runOnLayout(() -> measurements.measure(r, b, a, c, from, from + tenths * S / 10));
+        };
+        for (int i = 0; i < 5; i++) {
+            cross.accept(25); // 25% late
+        }
+        TrainTrackingMeasurements.Arrivals arrivals = measurements.getArrivals(r);
+        assertEquals(0, arrivals.getSpread(), 1e-6);
+        cross.accept(20); // on time: a one-off, or the train now running faster?
+        assertEquals(0.25, arrivals.getLate(), 1e-6, "the median still");
+        assertEquals(0.25, arrivals.getSpread(), 1e-6, "but its speed isn't relied on until the next crossing shows which");
+        cross.accept(25);
+        assertEquals(0, arrivals.getSpread(), 1e-6, "a one-off: left out");
+        for (int i = 0; i < 4; i++) {
+            cross.accept(20);
+            assertEquals(0.25, arrivals.getSpread(), 1e-6, "running faster now: not relied on while the rest disagree");
+        }
+        cross.accept(20);
+        assertTrue(arrivals.getSpread() > 0.1, "half on time, half late: still not relied on");
+        cross.accept(20);
+        assertEquals(0, arrivals.getLate(), 1e-6, "most of the latest on time: learned again");
+        assertEquals(0, arrivals.getSpread(), 1e-6);
+    }
+
+    @Test
+    public void testArrivalsForgottenWithAnotherLoco() {
+        Block a = block("A", 1, 1000);
+        Block b = block("B", 2, 400);
+        Block c = block("C", 3, 600);
+        long start = System.nanoTime();
+        TrainRecord r = profiledTrain("Shunter", start, null);
+        TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
+        ThreadingUtil.runOnLayout(() -> measurements.measure(r, b, a, c, start + S, start + 3 * S));
+        assertNotNull(measurements.getArrivals(r));
+        RosterEntry other = new RosterEntry();
+        other.setId("Other");
+        ThreadingUtil.runOnLayout(() -> r.setRosterEntries(List.of(other)));
+        assertNull(measurements.getArrivals(r), "what it learned was the other loco's");
+    }
+
     @Test
     public void testNoDetectorOffsetFromOneSpeed() {
         Block a = block("A", 1, 1000);
@@ -413,8 +532,8 @@ public class TrainTrackingMeasurementsTest {
         assertNotNull(arrivals);
         assertSame(r, arrivals.getRecord());
         assertEquals(2, arrivals.getCount());
-        assertEquals(0.125, arrivals.getLate(), 0.0001, "12.5% late on average");
-        assertEquals(Math.sqrt(2 * 0.125 * 0.125), arrivals.getSpread(), 0.0001);
+        assertEquals(0.125, arrivals.getLate(), 0.0001, "12.5% late: the median of the two");
+        assertEquals(1.4826 * 0.125, arrivals.getSpread(), 0.0001, "each 0.125 from it");
         assertEquals(List.of(arrivals), measurements.getArrivals());
 
         // before the command: no prediction to compare with

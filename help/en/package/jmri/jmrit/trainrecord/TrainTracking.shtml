@@ -184,7 +184,10 @@
       would make it. <strong>Against Profile, Offset Removed</strong> is how the trains' speed
       compares with their profiles once that time is taken out. An offset of a few hundredths of
       a second is normal; a larger one points at the detector, and a percentage well away
-      from 100% at the profile or the Block's length.</p>
+      from 100% at the profile or the Block's length.
+      <span class="since">since 5.19.3</span>They are worked out from the latest 40 crossings,
+      leaving out any far from the rest, as one where a train stalled or was held up; they are
+      left blank where the rest don't agree within a tenth of a second.</p>
 
       <p>The <strong>Boundaries</strong> tab is for each boundary a train's rear has crossed:
       how much later the Block left behind was known to be empty than the train's passing
@@ -199,10 +202,15 @@
       ends entered, and a steady speed command while it passed.</p>
 
       <p>The <strong>Trains</strong> tab is for each train whose crossings could be compared
-      with its speed profile: how much later, on average, it arrived at each next Block than
-      its profile predicted, and how much that varies. A train that arrives close to its
-      prediction every time has a profile that can be trusted between detectors; one whose
-      arrivals vary widely does not.</p>
+      with its speed profile: how much later it arrived at each next Block than its profile
+      predicted, and how much that varies. A train that arrives close to its prediction every
+      time has a profile that can be trusted between detectors; one whose arrivals vary widely
+      does not. <span class="since">since 5.19.3</span>Both are taken from its latest 20
+      crossings, the middle figure rather than the average, so that a crossing where it
+      stalled doesn't count against it once the next crossings show it was a one-off; until
+      they do, the latest crossing far from the rest counts in how much it varies, as the
+      train may now be running differently. A train given another loco or make-up starts
+      again.</p>
 
       <p>Only detectors are measured from. A Block whose occupancy sensor is an internal
       sensor, set by a script, Logix or LogixNG rather than by hardware on the layout, is
