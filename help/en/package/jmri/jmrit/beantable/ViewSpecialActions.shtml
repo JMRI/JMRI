@@ -76,10 +76,15 @@
         <li><strong>On Block Exit</strong>
         </li>
 
-        <li><strong>On Train Stop</strong>
+        <li><strong>On Train Stop</strong> - <span class="since">since 5.19.4</span> When the Train
+        has stopped, all the Actions for it are run, in the order they are listed, each at once or
+        after its own delay. It has stopped when an Action or its operator stops it, when it pauses,
+        when its trip ends, or when it has stood for a second. A Train whose speed is 0 only for the
+        moment it takes Dispatcher to allocate it the next Section, or a signal to clear, has not.
         </li>
 
-        <li><strong>On Train Start</strong>
+        <li><strong>On Train Start</strong> - When the Train starts for the first time, or after such
+        a stop.
         </li>
 
         <li><strong>On Sensor ACTIVE</strong>

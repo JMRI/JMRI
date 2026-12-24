@@ -4089,6 +4089,7 @@ public class AutoActiveTrain implements ThrottleListener {
                 _autoEngineer.abort();
                 // the operator takes the loco over: with its brake off
                 stopFollowingSpeedWithBrakeFunctions(true);
+                _autoEngineer.stopFollowingSpeed();
                 InstanceManager.throttleManagerInstance().releaseThrottle(_throttle, this);
                 _autoEngineer = null;
                 _throttle = null;
@@ -4185,6 +4186,7 @@ public class AutoActiveTrain implements ThrottleListener {
             // there is nothing to wait for
             _autoEngineer.stopForGood();
             stopFollowingSpeedWithBrakeFunctions(false);
+            _autoEngineer.stopFollowingSpeed();
             InstanceManager.throttleManagerInstance().releaseThrottle(_throttle, this);
         }
     }
@@ -4256,7 +4258,7 @@ public class AutoActiveTrain implements ThrottleListener {
                 }
                 // the stop tasks change the train, its Sections and sensors: do them on the layout
                 // thread (Swing thread), where the train's events are handled under the same lock
-                jmri.util.ThreadingUtil.runOnLayoutEventually(() -> runStopTasks(this));
+                jmri.util.ThreadingUtil.runOnLayoutEventually(() -> endWaitForStop(this));
             } catch (InterruptedException e) {
                 log.warn("Waiting for train to stop interrupted - stop tasks not executing");
             } catch (Exception e) {
@@ -4266,6 +4268,26 @@ public class AutoActiveTrain implements ThrottleListener {
 
         private final int _delay = 91;
         private int _task = 0;
+        private boolean _actionsRun = false; // on the layout thread only
+    }
+
+    /**
+     * The train that a wait is for has stopped. If its trip ends here, or
+     * turns back, perhaps at once, its actions for when it stops are run
+     * first. As one of them may have terminated the train, or handed it over
+     * to be driven by hand, the wait then looks at the train again before the
+     * stop task is run. Called on the layout thread (Swing thread).
+     *
+     * @param wait the wait
+     */
+    private void endWaitForStop(WaitForTrainToStop wait) {
+        if (_waitForTrainToStop != wait || wait._task == NO_TASK || wait._actionsRun) {
+            runStopTasks(wait);
+            return;
+        }
+        wait._actionsRun = true;
+        _autoTrainAction.trainHasStopped();
+        jmri.util.ThreadingUtil.newThread(wait, "Wait for stop " + _activeTrain.getActiveTrainName()).start();
     }
 
     /**
@@ -4652,6 +4674,7 @@ public class AutoActiveTrain implements ThrottleListener {
 
         AutoEngineer(DccThrottle throttle, RosterEntry rosterEntry) {
             this.throttle = throttle;
+            followSpeed();
             this.rosterEntry = rosterEntry;
         }
 
@@ -4924,6 +4947,9 @@ public class AutoActiveTrain implements ThrottleListener {
          */
         synchronized void setToldToRun(boolean run) {
             toldToRun = run;
+            if (run) {
+                stoppedByAction = false;
+            }
         }
 
         /**
@@ -4957,6 +4983,7 @@ public class AutoActiveTrain implements ThrottleListener {
             if (!maySetSpeedForAction(speed, stopStillToCome)) {
                 return false;
             }
+            stoppedByAction = speed <= 0.0f;
             setSpeedImmediate(speed);
             return true;
         }
@@ -4976,6 +5003,7 @@ public class AutoActiveTrain implements ThrottleListener {
             if (!maySetSpeedForAction(speed, stopStillToCome)) {
                 return false;
             }
+            stoppedByAction = speed <= 0.0f;
             if (distance < 0.0f) {
                 setTargetSpeed(speed);
             } else {
@@ -5301,6 +5329,78 @@ public class AutoActiveTrain implements ThrottleListener {
             throttle.setSpeedSetting(targetSpeed);
         }
 
+        // the highest speed setting that is taken to be stopped
+        private static final float STOPPED_SETTING = 0.0004f;
+
+        /**
+         * How long a train that Dispatcher has stopped must stand, in ms,
+         * before the actions for when it stops, or next starts, take it to
+         * have stopped.
+         */
+        static final int STOP_LASTS_MS = 1000;
+
+        // whether the throttle has a speed, whether it has had one yet, and when it last went to 0
+        private volatile boolean running = false;
+        private volatile boolean hasRun = false;
+        private volatile long stoppedAtNanos = System.nanoTime();
+        // true from when a Transit action tells the train to stop until it is next told to run
+        private volatile boolean stoppedByAction = false;
+
+        // From the throttle itself: a speed profile sends its speeds straight to it. This takes no lock, as
+        // speeds are sent by threads holding the engineer's and the throttle's.
+        private final PropertyChangeListener speedFollower = e -> {
+            if (Throttle.SPEEDSETTING.equals(e.getPropertyName()) && e.getNewValue() instanceof Float) {
+                if ((Float) e.getNewValue() > STOPPED_SETTING) {
+                    running = true;
+                    hasRun = true;
+                } else if (running) {
+                    stoppedAtNanos = System.nanoTime();
+                    running = false;
+                }
+            }
+        };
+
+        private void followSpeed() {
+            throttle.addPropertyChangeListener(speedFollower);
+            if (throttle.getSpeedSetting() > STOPPED_SETTING) {
+                // its operator gave it back moving
+                running = true;
+                hasRun = true;
+            }
+        }
+
+        /**
+         * Stop following the throttle's speed, so that the throttle can be
+         * released. This takes no lock, as removing a throttle's last
+         * listener may take its manager's.
+         */
+        void stopFollowingSpeed() {
+            throttle.removePropertyChangeListener(speedFollower);
+        }
+
+        /**
+         * Whether a stopped train may be so only for the moment. Dispatcher
+         * sets a train's speed to 0 as it enters a Section if the next one
+         * isn't its own yet, or the signal ahead is at stop, and most often
+         * sets it running again a small part of a second later, when the next
+         * Section has been allocated to it or the signal has cleared.
+         *
+         * @return true if the train was told to stop less than
+         *         {@link #STOP_LASTS_MS} ago, and not by a Transit action
+         */
+        public boolean isStopMomentary() {
+            return !stoppedByAction
+                    && (running || System.nanoTime() - stoppedAtNanos < STOP_LASTS_MS * 1_000_000L);
+        }
+
+        /**
+         * @return true if the train has been given a speed since it was given
+         *         its throttle
+         */
+        public boolean hasRun() {
+            return hasRun;
+        }
+
         /**
          * Check if train is moving or stopped.
          *
@@ -5309,7 +5409,8 @@ public class AutoActiveTrain implements ThrottleListener {
         public synchronized boolean isStopped() {
             // when stopping by speed profile you must refresh the throttle speed.
             // with momentum braking, the decoder is still slowing the train for a time
-            return throttle.getSpeedSetting() <= 0.0004f && (!coasting || System.nanoTime() - coastUntilNanos >= 0);
+            return throttle.getSpeedSetting() <= STOPPED_SETTING
+                    && (!coasting || System.nanoTime() - coastUntilNanos >= 0);
         }
 
         /**
