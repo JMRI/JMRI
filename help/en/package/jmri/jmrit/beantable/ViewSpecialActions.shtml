@@ -53,7 +53,8 @@
       performed and <strong><em>what</em></strong> action to be performed. Any
       <strong><em>When</em></strong> event may be combined with any <strong><em>What</em></strong>
       action. This flexibility provides for a wide variety of Special Actions. An Action is
-      initiated when the Train enters the Section with the Action request. To decide <em>when</em>
+      initiated when the Train enters the Section with the Action request, or, in the Section where
+      the Train starts, as the Train is activated. To decide <em>when</em>
       to perform the Action after the Section is entered, the program looks at the
       <strong><em>When</em></strong> event.</p>
       <img src="images/AddEditAction.png" width="322" height="247" alt="Add action">
@@ -89,7 +90,8 @@
 
         <li><strong>Delay Start</strong> - The delay is the time between the time the engine
         is commanded to start and when it will start. <strong>Delay Start Action</strong> are
-        executed during this period.
+        executed during this period. If the signal ahead goes to stop during it, the Train stays
+        when the time is up, and starts when it is next told to.
         </li>
 
         <li><strong>Delay Start Action</strong> - The delay is measured from when <strong>Delay Start</strong>
@@ -115,7 +117,8 @@
         When a Train is run in automatic mode, the program will never exceed this maximum speed.
         For example, this item may be used to force an automatic train to run slower through a
         town. Setting maximum speed does not affect the current speed of the Train if it is less
-        than the specified maximum speed (percentage).<br>
+        than the specified maximum speed (percentage). If it is more, the Train slows to the
+        maximum speed.<br>
         <img src="images/AddEditWhatMaxSpeed.png" height="169" width="461" alt=
         "max speed action"></li>
 
@@ -124,13 +127,23 @@
         under When.<br>
         How long it takes the Train to reach the new speed after that depends upon the locomotive
         decoder. The new speed may be either lower or higher than the previous value, but will not
-        be allowed to exceed the maximum speed.</li>
+        be allowed to exceed the maximum speed.<br>
+        The speed holds until Dispatcher next sets the Train's speed itself: as the Train enters
+        the next Block, as the signals or the track allocated ahead of it change and, with
+        <strong>Apply Lowest Occupied Track Speed</strong> chosen in Dispatcher's options, as the
+        Train leaves a Block.<br>
+        A speed above zero is not applied while Dispatcher has the Train stopping or stopped, as
+        when it waits for the Section ahead or at a signal, nor while you have stopped it: an
+        Action can stop a Train then, but not set it going. On its way to a stopping sensor, or to
+        where it stops as the Block behind it empties, an Action can slow the Train but not speed
+        it up. A Train that only an Action has stopped can be set going by a later one.</li>
 
         <li><strong>Ramp Train Speed</strong> - Set the current train speed to the target
         percentage by ramping to the target value using the default ramp rate of the automatically
         running Train. If the default ramp rate of the Train is RAMP_NONE, this action is
         equivalent to <strong>Set Train Speed</strong>. The new speed may be either lower or higher
-        than the previous value, but will not be allowed to exceed the maximum speed.</li>
+        than the previous value, but will not be allowed to exceed the maximum speed. It is applied
+        when <strong>Set Train Speed</strong> would be.</li>
 
         <li><strong>Go to Manual Mode</strong> - Drop out of automatic mode to allow a human
         engineer to perform work with a manual throttle. This action supports the scenario where a
@@ -140,7 +153,8 @@
         <strong>Done Sensor</strong> allows an operator remote from the dispatcher to notify the
         dispatcher that work has been completed and automatic running can be resumed. When the
         <strong>Done Sensor</strong> goes active, the status of the Train is changed from WORKING
-        to READY. For more information on this action, see <strong><a href=
+        to READY. It then goes on at the speed Dispatcher has for it where it is, or waits if it may
+        not go on yet. For more information on this action, see <strong><a href=
         "../dispatcher/Dispatcher.shtml">Dispatcher</a></strong>. <strong>Note:</strong> When the
         Train is in manual mode, the computer does not have a throttle for the train available, so
         delayed actions that happen then and require a throttle are ignored.<br>
