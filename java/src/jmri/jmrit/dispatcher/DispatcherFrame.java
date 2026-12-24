@@ -3200,8 +3200,9 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                     for (AllocatedSection as : sectionsToCheck) {
                         foundOne = false;
                         if (as.getExited() && (as.getSection().getOccupancy() != Section.OCCUPIED)
-                                && (as.getAllocationNumber() != -1)) {
-                            // possible candidate for deallocation - check order
+                                && (as.getAllocationNumber() != -1) && !as.getActiveTrain().isTerminating()) {
+                            // possible candidate for deallocation (terminating a train releases its Sections
+                            // itself, its occupied Section perhaps first) - check order
                             foundOne = (as.getAllocationNumber() == firstAllocationNumber.get(as.getActiveTrain()));
 
                             // The train must have one occupied section.
