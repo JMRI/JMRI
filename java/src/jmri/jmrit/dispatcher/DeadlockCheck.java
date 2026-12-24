@@ -58,9 +58,18 @@ public class DeadlockCheck {
     /** The default number of arrangements searched before giving up. */
     public static final int DEFAULT_BUDGET = 200000;
 
-    /** The waiting train can't go within the number of moves asked about. */
+    /**
+     * The waiting train can't go within the number of moves asked about.
+     *
+     * @since 5.19.4
+     */
     public static final int NO_WAY = -1;
-    /** Whether the waiting train can go wasn't found out within the limits. */
+
+    /**
+     * Whether the waiting train can go wasn't found out within the limits.
+     *
+     * @since 5.19.4
+     */
     public static final int NOT_KNOWN = -2;
 
     /** One Section a train may use at a step of its route. */
@@ -434,6 +443,7 @@ public class DeadlockCheck {
      * @return the number of moves, 0 if it can move with the trains as they
      *         are; {@link #NO_WAY} if it can't within that many moves; or
      *         {@link #NOT_KNOWN} if the limits were reached before that was known
+     * @since 5.19.4
      */
     public int movesUntilItCanGo(@Nonnull Route waiting, @Nonnull Map<Route, Position> start,
             @Nonnull ArrangementCache cache, int most, int limit, long limitMs) {
