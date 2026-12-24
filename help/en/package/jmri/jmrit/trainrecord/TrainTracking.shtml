@@ -149,16 +149,30 @@
       of each Block as it leaves it. Dispatcher, Warrants and Entry/Exit always keep off this
       track, whatever their own options.</p>
 
-      <p>Where another train or system already holds a Block next to the train, the train does
-      not take it: its locos are limited to speed 0 going that way, whatever the throttle asks
-      for, until the Block is free, and the throttle window and the session log say which Block
-      and who holds it. Driven the other way, it can back away. Until the train has been seen to
-      move into a Block, which way each loco takes it isn't known, so its locos are then held
-      back either way. When the limit is lifted, the loco is taken back up to the speed asked for
-      in steps. The locos slow down as their decoders' deceleration allows, so a train driven fast
-      may stop past the end of its Block. Only throttles that JMRI works are limited: its
-      throttle windows, WiThrottle and Engine Driver, and scripts. A handheld plugged into the
-      command station is not. It is off unless ticked.</p>
+      <p>Where another train or system already holds track ahead of the train, the train does
+      not take it: its locos are held back going that way, whatever the throttle asks for, until
+      that track is free, and the throttle window and the session log say which Block and who
+      holds it. Driven the other way, it can back away. Until the train has been seen to move
+      into a Block, which way each loco takes it isn't known, so its locos are then held back
+      either way. When a limit is lifted or raised, the loco is taken back up to the speed asked
+      for in steps. Only throttles that JMRI works are limited: its throttle windows, WiThrottle
+      and Engine Driver, and scripts. A handheld plugged into the command station is not. It is
+      off unless ticked.</p>
+
+      <p id="manualTrainsStop">A train whose place in its Block is known is stopped in time,
+      not at once. Its place is known when its lead loco has a speed profile in the roster, the
+      Blocks have lengths, and the train has been seen to enter the Block its leading end is in.
+      On the move it then holds further ahead than the next Block: as far as it needs to stop
+      from the speed it is going, or has been sent, and half as far again, from the speed
+      profile and the decoder's deceleration (CV4) in the roster. Where a Block another holds is
+      within the distance it would need to stop from full speed, its locos are limited to the
+      highest speed from which it can still stop short of that Block, and to 0 once it must
+      stop to do so. It is brought to a stand about 40 mm short of that Block, by where train
+      tracking takes its leading end to be at the furthest, and is held there until the Block
+      is free. A train standing further back can draw up to it. Without a speed profile, or
+      before the train has been seen to enter a Block, its locos are limited to 0 at once when
+      the Block next to it is held by another, and slow as their decoders' deceleration allows,
+      so a train driven fast may then stop past the end of its Block.</p>
 
       <h2 id="trainPositions">Train Positions</h2>
 

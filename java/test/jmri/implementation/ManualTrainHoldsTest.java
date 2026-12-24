@@ -7,6 +7,8 @@ import java.util.Set;
 
 import jmri.*;
 import jmri.jmrit.roster.RosterEntry;
+import jmri.jmrit.roster.RosterSpeedProfile;
+import jmri.jmrit.trainrecord.TrainPositionEstimator;
 import jmri.jmrix.ThrottleSpeedLimits;
 import jmri.jmrix.debugthrottle.DebugThrottle;
 import jmri.jmrix.internal.InternalSystemConnectionMemo;
@@ -204,6 +206,49 @@ public class ManualTrainHoldsTest {
         assertTrue(holds.isActive());
         prefs.setManualTrainsHoldTrack(false);
         assertFalse(holds.isActive());
+    }
+
+    /**
+     * A loco that runs at 500 mm/s at full speed forward and 400 in reverse,
+     * its speed in step with its setting, whose decoder takes 2 seconds over
+     * the whole range. Told to stop at a setting s, forward, it runs on for
+     * 0.3 seconds at 500s mm/s, then slows for 2s seconds at 250s mm/s on
+     * average: 150s + 500s&sup2; mm.
+     */
+    @Test
+    public void testHowFarItRunsOnAndTheSpeedItCanStopFrom() {
+        RosterSpeedProfile profile = new RosterSpeedProfile(new RosterEntry("Linear"));
+        for (int i = 1; i <= 10; i++) {
+            profile.setSpeed(i * 100, i * 50.0f, i * 40.0f);
+        }
+        TrainPositionEstimator.Momentum twoSeconds = new TrainPositionEstimator.Momentum(0, 2);
+        ManualTrainHolds.Braking forward = new ManualTrainHolds.Braking(profile, true, 1.0, twoSeconds);
+        assertEquals(650.0, forward.from(1.0), 3.0);
+        assertEquals(440.0, forward.from(0.8), 3.0);
+        assertEquals(200.0, forward.from(0.5), 2.0);
+        assertEquals(0.0, forward.from(0.0), 0.0);
+        assertEquals(0.5, forward.setting(250.0), 0.002);
+        assertEquals(0.0, forward.setting(0.0), 0.0);
+        assertEquals(1.0, forward.setting(900.0), 0.0, "faster than it goes");
+
+        assertEquals(1.0f, forward.settingToStopWithin(660.0), 0.0f, "room to stop from full speed");
+        float from440 = forward.settingToStopWithin(440.0);
+        assertTrue(from440 >= 0.78f && from440 <= 0.80f, "about 0.8, never over: " + from440);
+        assertEquals(0.0f, forward.settingToStopWithin(0.0), 0.0f);
+        assertEquals(0.0f, forward.settingToStopWithin(-25.0), 0.0f);
+        for (double room = 10.0; room < 650.0; room += 10.0) {
+            float setting = forward.settingToStopWithin(room);
+            assertTrue(forward.from(setting) <= room, "stops within " + room + " from " + setting);
+            assertTrue(forward.from(setting + 0.011f) > room, "and from no more: " + room + " from " + setting);
+        }
+
+        // slower in reverse, so it stops in less: 120s + 400s squared
+        assertEquals(520.0, new ManualTrainHolds.Braking(profile, false, 1.0, twoSeconds).from(1.0), 3.0);
+        // measured to run a tenth slower than its profile
+        assertEquals(585.0, new ManualTrainHolds.Braking(profile, true, 0.9, twoSeconds).from(1.0), 3.0);
+        // no momentum: only the time it takes to be told
+        assertEquals(150.0, new ManualTrainHolds.Braking(profile, true, 1.0,
+                TrainPositionEstimator.Momentum.NONE).from(1.0), 0.5);
     }
 
     @BeforeEach
