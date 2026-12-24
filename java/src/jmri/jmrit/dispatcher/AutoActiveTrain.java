@@ -412,6 +412,10 @@ public class AutoActiveTrain implements ThrottleListener {
         _maxSpeed = speed;
         if (_autoEngineer != null ) {
             _autoEngineer.setSpeedLimits(_minReliableOperatingSpeed, _maxSpeed, _speedFactor);
+            if (!_stoppingUsingSpeedProfile) {
+                // a train going faster slows to it now; one slowing to a stop over a distance goes on with that
+                _autoEngineer.slowToMaximum();
+            }
         }
     }
 
@@ -1246,6 +1250,7 @@ public class AutoActiveTrain implements ThrottleListener {
                     setSpeedBySignal();
                 }
             }
+            _autoTrainAction.throttleReady();
         }, 500);
     }
 
@@ -4977,6 +4982,19 @@ public class AutoActiveTrain implements ThrottleListener {
                 setTargetSpeed(distance, speed);
             }
             return true;
+        }
+
+        /**
+         * Slow the train to its maximum speed, if it is going, or speeding up,
+         * to more.
+         */
+        synchronized void slowToMaximum() {
+            if (targetSpeed > 0.0f && speedFactor > 0.0f) {
+                float asked = targetSpeed / speedFactor;
+                if (targetSpeed - applyMaxThrottleAndFactor(asked) > 0.0001f) {
+                    setTargetSpeed(asked);
+                }
+            }
         }
 
         /**

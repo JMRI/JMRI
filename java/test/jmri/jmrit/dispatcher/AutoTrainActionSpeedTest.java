@@ -1,6 +1,8 @@
 package jmri.jmrit.dispatcher;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
 
@@ -62,6 +64,26 @@ public class AutoTrainActionSpeedTest {
     private void running(float speed) {
         engineer.setToldToRun(true);
         engineer.setTargetSpeed(speed);
+    }
+
+    @ParameterizedTest(name = "action {0}")
+    @ValueSource(ints = {SET, RAMP})
+    public void testSpeedFactorIsAppliedOnce(int what) {
+        engineer.setSpeedLimits(0.0f, 1.0f, 0.5f);
+        aat.setSpeedFactor(0.5f);
+        running(1.0f);
+        assertEquals(0.2f, after(what, 40), 0.0001f, "40% x 0.5");
+    }
+
+    @ParameterizedTest(name = "action {0}")
+    @ValueSource(ints = {SET, RAMP})
+    public void testMaximumSpeedIsAppliedAfterTheSpeedFactor(int what) {
+        engineer.setSpeedLimits(0.0f, 0.6f, 0.5f);
+        aat.setSpeedFactor(0.5f);
+        running(1.0f);
+        assertEquals(0.5f, after(what, 100), 0.0001f, "100% x 0.5, under the maximum of 0.6");
+        engineer.setSpeedLimits(0.0f, 0.3f, 0.5f);
+        assertEquals(0.3f, after(what, 100), 0.0001f, "limited to the maximum of 0.3");
     }
 
     @ParameterizedTest(name = "action {0}")
@@ -137,6 +159,57 @@ public class AutoTrainActionSpeedTest {
             JUnitUtil.waitFor(() -> !acting.isAlive(), "action done while the train is locked");
         }
         assertEquals(0.3f, throttle.getSpeedSetting(), 0.0001f, "set going again");
+    }
+
+    /**
+     * An action that needs the throttle and comes due before a train just
+     * activated has one, as on entering the Section it starts in, is done when
+     * it has. Later, with the train handed over to an operator, it is ignored.
+     */
+    @Test
+    public void testActionsDueBeforeTheThrottleComes() throws Exception {
+        setField("_autoEngineer", null);
+        TransitSectionAction function = new TransitSectionAction(TransitSectionAction.ENTRY,
+                TransitSectionAction.LOCOFUNCTION, 0, 5, 0, "", "On");
+        ts.addAction(function);
+        aat.getAutoTrainAction().addTransitSection(ts);
+        assertFalse(throttle.getFunction(5), "no throttle yet");
+
+        setField("_autoEngineer", engineer);
+        aat.getAutoTrainAction().throttleReady();
+        assertTrue(throttle.getFunction(5), "done once it has its throttle");
+
+        setField("_autoEngineer", null);
+        aat.getAutoTrainAction().executeAction(action(SET, 30));
+        aat.getAutoTrainAction().executeAction(action(ESTOP, 0));
+        setField("_autoEngineer", engineer);
+        aat.getAutoTrainAction().throttleReady();
+        assertEquals(0.0f, throttle.getSpeedSetting(), 0.0f, "ignored without a throttle, later");
+    }
+
+    @Test
+    public void testMaximumSpeedSlowsAFasterTrain() throws Exception {
+        running(0.8f);
+        after(TransitSectionAction.SETMAXSPEED, 50);
+        assertEquals(0.5f, throttle.getSpeedSetting(), 0.0001f, "slowed to it at once");
+        after(TransitSectionAction.SETMAXSPEED, 90);
+        assertEquals(0.5f, throttle.getSpeedSetting(), 0.0001f, "not sped up by a higher one");
+
+        setField("_stoppingUsingSpeedProfile", true);
+        after(TransitSectionAction.SETMAXSPEED, 30);
+        assertEquals(0.5f, throttle.getSpeedSetting(), 0.0001f, "slowing to a stop: left to that");
+    }
+
+    @Test
+    public void testMaximumSpeedAllowsForTheSpeedFactor() {
+        engineer.setSpeedLimits(0.0f, 1.0f, 0.5f);
+        aat.setSpeedFactor(0.5f);
+        running(0.8f);
+        assertEquals(0.4f, throttle.getSpeedSetting(), 0.0001f, "0.8 x 0.5");
+        after(TransitSectionAction.SETMAXSPEED, 50);
+        assertEquals(0.4f, throttle.getSpeedSetting(), 0.0001f, "under it already");
+        after(TransitSectionAction.SETMAXSPEED, 30);
+        assertEquals(0.3f, throttle.getSpeedSetting(), 0.0001f, "slowed to it");
     }
 
     @BeforeEach

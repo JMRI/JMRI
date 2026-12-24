@@ -22,6 +22,7 @@ import jmri.util.junit.annotations.DisabledIfHeadless;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
@@ -40,6 +41,8 @@ public class TransitActionsScenarioTest {
 
     private DispatcherScenario s;
     private Transit transit;
+    /** The Transit's Section of the one Block Line2, where the train starts. */
+    private TransitSection line2;
     /** The Transit's Section of Line3 and Line4. */
     private TransitSection line34;
     private VirtualTrain goods;
@@ -47,6 +50,7 @@ public class TransitActionsScenarioTest {
     private void transit() throws NamedBean.BadNameException, IOException {
         transit = s.transit("Out", s.section("Line2", "Line1", "Line2"), s.section("Line3-4", null, "Line3", "Line4"),
                 s.section("West", "Line4", "West"), s.section("Main", "West", "Main"));
+        line2 = transit.getTransitSectionList().get(0);
         line34 = transit.getTransitSectionList().get(1);
         goods = s.place("Goods", SimulationTestLayouts.Loco.DIESEL, LENGTH_MM, "Line2", "Line1", 400);
     }
@@ -146,6 +150,37 @@ public class TransitActionsScenarioTest {
             assertTrue(throttle.getFunction(f),
                     "F" + f + " (on Line3's entry 5 and 6, its exit 7 and 8, the Section's exit 9 and 10)");
         }
+    }
+
+    /**
+     * A maximum speed below the speed the train is going at slows it there and
+     * then, whatever the action is set for, not when Dispatcher next sets its
+     * speed, in the next Block.
+     */
+    @ParameterizedTest(name = "when {0}, block {1}, delay {2} ms")
+    @CsvSource({"1, '', 0", "3, Line3, 0", "1, '', 200"})
+    public void testMaximumSpeedSlowsTheTrainInTheBlockItIsSetIn(int when, String block, int delayMs) throws Exception {
+        transit();
+        line34.addAction(action(when, block, delayMs, TransitSectionAction.SETMAXSPEED, 50));
+        assertEquals(0.5f, speedOnEntering("Line4"), 0.001f, "at the maximum speed set in Line3");
+    }
+
+    /**
+     * Actions with no delay for entering the Section the train starts in are
+     * done, though it has no throttle yet as it is placed there. A speed is
+     * the one it starts at, once its start delay is up.
+     */
+    @Test
+    public void testActionsInTheSectionTheTrainStartsIn() throws Exception {
+        transit();
+        line2.addAction(action(TransitSectionAction.ENTRY, "", 0, TransitSectionAction.LOCOFUNCTION, 5));
+        line2.addAction(action(TransitSectionAction.ENTRY, "", 0, TransitSectionAction.SETCURRENTSPEED, 60));
+        line2.addAction(action(TransitSectionAction.PRESTARTDELAY, "", 1500, TransitSectionAction.PRESTARTRESUME, 0));
+        ActiveTrain at = run();
+        s.waitFor(() -> throttle(at) != null && throttle(at).getFunction(5), "F5 on");
+        assertEquals(0.0f, throttle(at).getSpeedSetting(), 0.0f, "waiting for its start delay");
+        s.waitFor(() -> throttle(at).getSpeedSetting() > 0.0f, "started");
+        assertEquals(0.6f, throttle(at).getSpeedSetting(), 0.001f, "at the speed set for the Section");
     }
 
     @BeforeEach

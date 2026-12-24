@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -439,6 +440,55 @@ public class AutoTrainAction {
                 _activeTrain.getTrainName(), tsa.getDataWhat1(), tsa.getTargetTransitSection().getSectionName());
     }
 
+    // actions due before the train had its throttle, which they need; null once it has had one
+    private List<TransitSectionAction> _awaitingThrottle = new ArrayList<>();
+
+    /**
+     * Keep an action for when the train has its throttle, if it needs one and
+     * the train, just activated, has not been given one yet: as the actions
+     * for entering the Section it starts in. Later, a train without a
+     * throttle is being driven by an operator, and the action is ignored.
+     *
+     * @param tsa the action
+     * @return true if it was kept
+     */
+    private boolean keptForThrottle(TransitSectionAction tsa) {
+        if (_awaitingThrottle == null || _autoActiveTrain.getAutoEngineer() != null) {
+            return false;
+        }
+        switch (tsa.getWhatCode()) {
+            case TransitSectionAction.SETCURRENTSPEED:
+            case TransitSectionAction.RAMPTRAINSPEED:
+            case TransitSectionAction.ESTOP:
+            case TransitSectionAction.SETLIGHT:
+            case TransitSectionAction.STARTBELL:
+            case TransitSectionAction.STOPBELL:
+            case TransitSectionAction.SOUNDHORN:
+            case TransitSectionAction.SOUNDHORNPATTERN:
+            case TransitSectionAction.LOCOFUNCTION:
+                _awaitingThrottle.add(tsa);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * The train has been given a throttle, and its speed set: run the actions
+     * kept for that, those cleared meanwhile apart.
+     */
+    protected synchronized void throttleReady() {
+        List<TransitSectionAction> kept = _awaitingThrottle;
+        _awaitingThrottle = null;
+        if (kept != null) {
+            for (TransitSectionAction tsa : kept) {
+                if (_activeActionList.contains(tsa)) {
+                    executeAction(tsa);
+                }
+            }
+        }
+    }
+
     /**
      * Run an action for a Section's entry that sets the train's speed, once
      * the train has handled the Block change that brought it into the
@@ -542,6 +592,9 @@ public class AutoTrainAction {
             log.error("executeAction called with null TransitSectionAction");
             return;
         }
+        if (keptForThrottle(tsa)) {
+            return;
+        }
         Sensor s = null;
         float temp = 0.0f;
         switch (tsa.getWhatCode()) {
@@ -612,12 +665,8 @@ public class AutoTrainAction {
             case TransitSectionAction.SETCURRENTSPEED:
                 // set current speed either higher or lower than current value
                 log.trace("Set Current Speed Section:[{}]",tsa.getTargetTransitSection().getSectionName());
-                temp = tsa.getDataWhat1();
-                float spd = temp * 0.01f;
-                if (spd > _autoActiveTrain.getMaxSpeed()) {
-                    spd = _autoActiveTrain.getMaxSpeed();
-                }
-                if (!_autoActiveTrain.setSpeedForAction(spd * _autoActiveTrain.getSpeedFactor())) {
+                // its speed factor and maximum speed are applied as the speed is set
+                if (!_autoActiveTrain.setSpeedForAction(tsa.getDataWhat1() * 0.01f)) {
                     speedNotSet(tsa);
                 }
                 completedAction(tsa);
@@ -625,12 +674,7 @@ public class AutoTrainAction {
             case TransitSectionAction.RAMPTRAINSPEED:
                 // set current speed to target using specified ramp rate
                 log.trace("Set Ramp Speed Section:[{}]",tsa.getTargetTransitSection().getSectionName());
-                temp = tsa.getDataWhat1();
-                float spdx = temp * 0.01f;
-                if (spdx > _autoActiveTrain.getMaxSpeed()) {
-                    spdx = _autoActiveTrain.getMaxSpeed();
-                }
-                if (!_autoActiveTrain.rampToSpeedForAction(spdx * _autoActiveTrain.getSpeedFactor())) {
+                if (!_autoActiveTrain.rampToSpeedForAction(tsa.getDataWhat1() * 0.01f)) {
                     speedNotSet(tsa);
                 }
                 completedAction(tsa);
