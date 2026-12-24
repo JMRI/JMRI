@@ -332,61 +332,122 @@ public final class TrainExtent {
      */
     private static void behind(TrainRecord record, Block endBlock, End end, double lengthMm,
             Map<Block, Entry> found) {
-        List<TrainRecord.TrailEntry> trail = record.getTrail();
-        Block current = endBlock;
+        List<Block> back = new Way(record.getTrail()).onFrom(endBlock, end);
         double left = lengthMm;
-        for (int i = trail.size() - 1; i >= 0 && left > 0; i--) {
-            TrainRecord.TrailEntry e = trail.get(i);
-            if (e.getBlock() != current) {
-                continue;
+        for (int i = 1; i < back.size() && left > 0; i++) {
+            Block block = back.get(i);
+            found.putIfAbsent(block, new Entry(block, Kind.MAY_STILL_BE_HERE, end, lengthMm));
+            Block to = back.get(i - 1);
+            Block from = i + 1 < back.size() ? back.get(i + 1) : null;
+            left -= from == null ? block.getLengthMm() : block.getRouteLengthMm(from, to);
+        }
+    }
+
+    /**
+     * The Blocks a train has gone along, in the order they lie along its way,
+     * worked out from its trail. Going to and fro over a Block doesn't put it
+     * there again; going round to it again does. Where an end of the train
+     * has taken another way out of a Block than before, the way it took last
+     * is kept.
+     */
+    private static final class Way {
+
+        /** The Blocks, from the end of the train that didn't lead last towards the one that did. */
+        private final List<Block> blocks = new ArrayList<>();
+        /** The end that led last. */
+        private End led = End.FRONT;
+        /** Where, in the Blocks, the last one it entered is. */
+        private int at = 0;
+
+        Way(@Nonnull List<TrainRecord.TrailEntry> trail) {
+            boolean moved = false;
+            for (TrainRecord.TrailEntry e : trail) {
+                Block from = e.getFrom();
+                if (from == null) {
+                    blocks.add(e.getBlock()); // placing lists the Blocks the train was put in, rear first
+                    at = blocks.size() - 1;
+                    continue;
+                }
+                if (blocks.isEmpty()) {
+                    blocks.add(from);
+                }
+                End by = e.getEnd() == End.REAR ? End.REAR : End.FRONT;
+                if (by != led) {
+                    turnRound();
+                    led = by;
+                    at = nearest(from, 1); // on from the other end of the train
+                } else if (!moved && nearest(from, -1) == 0) {
+                    turnRound(); // which end was its front wasn't known, and it was the other one
+                    at = blocks.size() - 1;
+                } else if (!isJoined(blocks.get(at), from) || (at > 0 && blocks.get(at - 1) == from)) {
+                    at = nearest(from, -1); // the last Block it entered, or one it has gone back to since
+                }
+                moved = true;
+                goInto(from); // it is in it already, unless that Block didn't see it pass
+                goInto(e.getBlock());
             }
-            Block before = e.getFrom();
-            if (before == null) {
-                // the train was placed in this Block: the Blocks it was placed in with it, rear first
-                // in the trail, are behind it in that order
-                before = placedBehind(trail, i);
-                if (before == null) {
-                    return;
+        }
+
+        private void turnRound() {
+            Collections.reverse(blocks);
+            at = blocks.size() - 1 - at;
+        }
+
+        /**
+         * @return where the nearest such Block is, or else the nearest joined
+         *         to it, going one way along the Blocks from where the end
+         *         that led is; that place itself if there is none
+         */
+        private int nearest(Block block, int step) {
+            for (int i = at; i >= 0 && i < blocks.size(); i += step) {
+                if (blocks.get(i) == block) {
+                    return i;
                 }
             }
-            if (!found.containsKey(before)) {
-                found.put(before, new Entry(before, Kind.MAY_STILL_BE_HERE, end, lengthMm));
+            for (int i = at; i >= 0 && i < blocks.size(); i += step) {
+                if (isJoined(blocks.get(i), block)) {
+                    return i;
+                }
             }
-            left -= wayThrough(trail, i, before, current);
-            current = before;
+            return at;
         }
-    }
 
-    /**
-     * The Block a train was placed in just behind the one at a trail entry
-     * that placing made: placing lists the train's Blocks in the trail rear
-     * first, all at one moment, with no Block entered from.
-     */
-    @CheckForNull
-    private static Block placedBehind(List<TrainRecord.TrailEntry> trail, int i) {
-        if (i == 0) {
-            return null;
+        private static boolean isJoined(Block one, Block other) {
+            return one.getPaths().stream().anyMatch(p -> p.getBlock() == other);
         }
-        TrainRecord.TrailEntry here = trail.get(i);
-        TrainRecord.TrailEntry prior = trail.get(i - 1);
-        if (prior.getFrom() != null || prior.getTimeNanos() != here.getTimeNanos()) {
-            return null;
-        }
-        return prior.getBlock();
-    }
 
-    /**
-     * The length of the way a train took through a Block it came through: from
-     * the Block it entered it from, if the trail says, to the Block it went on
-     * to.
-     */
-    private static double wayThrough(List<TrainRecord.TrailEntry> trail, int after, Block block, Block to) {
-        for (int j = after - 1; j >= 0; j--) {
-            TrainRecord.TrailEntry e = trail.get(j);
-            if (e.getBlock() == block) {
-                return e.getFrom() == null ? block.getLengthMm() : block.getRouteLengthMm(e.getFrom(), to);
+        private void goInto(Block next) {
+            if (blocks.get(at) == next) {
+                return;
+            }
+            at++;
+            if (at == blocks.size() || blocks.get(at) != next) {
+                blocks.subList(at, blocks.size()).clear();
+                blocks.add(next);
             }
         }
-        return block.getLengthMm();
+
+        /**
+         * @param block a Block the train is in
+         * @param end   the end of the train to go on towards
+         * @return that Block and those the way goes on through from it, in
+         *         order; empty if the train hasn't gone through that Block
+         */
+        @Nonnull
+        List<Block> onFrom(@Nonnull Block block, @Nonnull End end) {
+            int i = blocks.isEmpty() ? -1 : blocks.subList(0, at + 1).lastIndexOf(block);
+            if (i < 0) {
+                i = blocks.indexOf(block);
+            }
+            if (i < 0) {
+                return List.of();
+            }
+            if (end == led) {
+                return blocks.subList(i, blocks.size());
+            }
+            List<Block> list = new ArrayList<>(blocks.subList(0, i + 1));
+            Collections.reverse(list);
+            return list;
+        }
     }
 }

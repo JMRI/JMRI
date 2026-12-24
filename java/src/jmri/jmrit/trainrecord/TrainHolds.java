@@ -23,6 +23,7 @@ import jmri.TrainRecord;
 import jmri.TrainRecordManager;
 import jmri.UserPreferencesManager;
 import jmri.beans.PropertyChangeSupport;
+import jmri.util.LoggingUtil;
 import jmri.util.ThreadingUtil;
 
 /**
@@ -242,8 +243,15 @@ public class TrainHolds extends PropertyChangeSupport
             return;
         }
         Set<Block> now = new LinkedHashSet<>();
-        for (TrainExtent.Entry e : TrainExtent.of(r)) {
-            now.add(e.getBlock());
+        try {
+            for (TrainExtent.Entry e : TrainExtent.of(r)) {
+                now.add(e.getBlock());
+            }
+        } catch (RuntimeException ex) {
+            // no less is held for this train than before, and the other trains' Blocks are still held
+            LoggingUtil.warnOnce(log, "Can't work out where train {} may be", r.getName(), ex);
+            now.addAll(published.getOrDefault(r, Set.of()));
+            now.addAll(r.getBlocks());
         }
         publish(r, now);
     }
@@ -334,4 +342,7 @@ public class TrainHolds extends PropertyChangeSupport
         }
         InstanceManager.getDefault(BlockHolders.class).removeSource(this);
     }
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(TrainHolds.class);
+
 }
