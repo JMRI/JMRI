@@ -609,6 +609,10 @@
           the Stopping Speed before the report it is to take at that speed, it slows harder, as
           far as its decoder's momentum allows.</p>
 
+          <p>A speed set by a Transit action while the train comes up to a stop is a limit: it can
+          slow the train, but not speed it up again. Once the train is stopping in the Section it
+          stops in, such a speed is not set.</p>
+
           <p>The train starts to slow as soon as it must, whatever Section its front is in: it no
           longer waits for its front to enter the Section it stops in. It knows where it stops as
           soon as that Section is allocated to it: at the end of its trip, its <strong>Stop by

@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import jmri.Block;
 import jmri.InstanceManager;
@@ -16,8 +17,11 @@ import jmri.NamedBean;
 import jmri.Section;
 import jmri.Sensor;
 import jmri.SensorManager;
+import jmri.Throttle;
 import jmri.TrackPosition;
 import jmri.Transit;
+import jmri.TransitSection;
+import jmri.TransitSectionAction;
 import jmri.jmrit.roster.Roster;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.jmrit.simulation.SimulatedLayout;
@@ -352,6 +356,53 @@ public class StopApproachScenarioTest {
         for (float setting : sent.subList(slowed, sent.size())) {
             assertTrue(setting < 0.45f, "not sent a speed near its line speed once slowed for its stop: " + sent);
         }
+    }
+
+    /** Have an action set the train's speed to half throttle, a time after its head enters a Section. */
+    private void addSpeedAction(Section in, int delayMs) {
+        for (TransitSection ts : transit.getTransitSectionList()) {
+            if (ts.getSection() == in) {
+                ts.addAction(new TransitSectionAction(TransitSectionAction.ENTRY, TransitSectionAction.SETCURRENTSPEED,
+                        delayMs, 50, 0, "", ""));
+            }
+        }
+    }
+
+    /**
+     * A Transit action that sets the train's speed as it comes up to its stop
+     * sets a limit: the train goes on coming up to its stop, and is not sped
+     * up. Before, the action's speed was kept until the next fix, and the
+     * train entered Main, where it stops after 150 mm, at about 175 mm/s.
+     */
+    @Test
+    public void testAnActionsSpeedIsALimit() throws IOException, NamedBean.BadNameException {
+        lay();
+        addSpeedAction(west, 1500);
+        setOut(150.0f, true);
+        List<Float> sent = new CopyOnWriteArrayList<>();
+        s.waitFor(() -> trace.sample() == s.block("West"), "train into West");
+        at.getAutoActiveTrain().getThrottle().addPropertyChangeListener(Throttle.SPEEDSETTING,
+                e -> sent.add((Float) e.getNewValue()));
+        runToStopInMain();
+        assertEquals(150.0, SimulationTestUtil.truth(train).getFrontPositionMm(), 12.0, "stopped at its point");
+        assertEquals(CAUTION, trace.speedIn("West", 200.0), 8.0, "at the Stopping Speed after the action");
+        assertTrue(trace.speedIn("Main", 10.0) < 60.0, "and slower still into Main: " + trace.speedIn("Main", 10.0));
+        assertTrue(sent.stream().allMatch(f -> f < 0.2f), "never sent the action's speed: " + sent);
+    }
+
+    /**
+     * Once the train is stopping in the Section it stops in, an action's speed
+     * is not set. Before, it was, until the next fix.
+     */
+    @Test
+    public void testAnActionsSpeedIsNotSetOnceStopping() throws IOException, NamedBean.BadNameException {
+        lay();
+        addSpeedAction(main, 3500);
+        setOut(900.0f, true);
+        runToStopInMain();
+        assertEquals(900.0, SimulationTestUtil.truth(train).getFrontPositionMm(), 15.0, "stopped at its point");
+        assertEquals(CAUTION, trace.speedIn("Main", 500.0), 8.0, "at the Stopping Speed after the action");
+        assertEquals(CAUTION, trace.speedIn("Main", 700.0), 8.0, "and still, 200 mm before the stop");
     }
 
     private VirtualTrain runToMain(float stopMm, boolean approach) throws IOException, NamedBean.BadNameException {

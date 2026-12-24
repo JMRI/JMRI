@@ -586,6 +586,8 @@ public class AutoActiveTrain implements ThrottleListener {
     private float _approachRunsAt = 0.0f;
     // changed whenever the wait for the train to begin slowing for a stop ahead is started or dropped
     private int _approachWait = 0;
+    // the speed the train was told to run at when its approach was last planned
+    private float _approachTold = 0.0f;
 
     /**
      * Allow for the start delay kept in the train's speed profile: after a
@@ -3535,14 +3537,14 @@ public class AutoActiveTrain implements ThrottleListener {
                     (sameStop && hadSpeed) ? ranAt : 0.0f, stopping);
             if (run == ApproachRun.NOW
                     && _autoEngineer.approachOverDistance(distance, fixes, true, told, caution, stopping)) {
-                rememberStopAhead(stopping, stopMm, destination);
+                rememberStopAhead(stopping, stopMm, told, destination);
                 _approachHasSpeed = true;
                 log.debug("{}: {}: stop ahead {}mm into Section {}, {}mm to go: approaching", _activeTrain.getTrainName(),
                         why, stopMm, stopping.getSection().getDisplayName(USERSYS), remainingMm);
                 return true;
             }
             if (run.speed > 0.0f) {
-                rememberStopAhead(stopping, stopMm, destination);
+                rememberStopAhead(stopping, stopMm, told, destination);
                 final int wait = ++_approachWait;
                 jmri.util.ThreadingUtil.runOnLayoutDelayed(() -> timeToSlowForStopAhead(wait),
                         (int) Math.min(run.waitMs, Integer.MAX_VALUE));
@@ -3583,12 +3585,25 @@ public class AutoActiveTrain implements ThrottleListener {
         return false;
     }
 
-    private void rememberStopAhead(AllocatedSection stopping, float stopMm, boolean destination) {
+    /**
+     * The train's speed has been set. Where that wasn't by its approach to a
+     * stop ahead, as by a Transit action, which sets it straight, the
+     * approach is planned again: it goes on, with the speed set as its limit.
+     */
+    private synchronized void speedSet() {
+        if (_stopPlaceAhead && _autoEngineer != null && (_approachHasSpeed != _autoEngineer.approachHasSpeed()
+                || Float.compare(_approachTold, _autoEngineer.getToldSpeed()) != 0)) {
+            approachStopAhead(-1.0f, null, null, "speed set");
+        }
+    }
+
+    private void rememberStopAhead(AllocatedSection stopping, float stopMm, float told, boolean destination) {
         _distanceStopSection = stopping;
         _distanceStopMm = stopMm;
         _distanceStopToMinimum = true;
         _distanceStopFromTail = destination && _stopByDistanceMm > 0.0f && _stopByDistanceRefTail;
         _stopPlaceAhead = true;
+        _approachTold = told;
     }
 
     /**
@@ -5708,8 +5723,20 @@ public class AutoActiveTrain implements ThrottleListener {
             }
         }
 
+        /**
+         * Have the train look at its approach to a stop ahead, if it has one,
+         * once its speed has been set: later, as this may hold the engineer's
+         * lock, and the train's is taken before that.
+         */
+        private void lookAtApproachLater() {
+            if (decoderFollower != null) {
+                jmri.util.ThreadingUtil.runOnLayoutEventually(AutoActiveTrain.this::speedSet);
+            }
+        }
+
         public synchronized void stopAllTimers() {
             approachHasSpeed = false;
+            lookAtApproachLater();
             if (speedProfileStoppingIsRunning) {
                 re.getSpeedProfile().cancelSpeedChange();
                 speedProfileStoppingIsRunning = false;
@@ -5847,6 +5874,18 @@ public class AutoActiveTrain implements ThrottleListener {
                 return;
             }
             log.trace("{}: setting speed directly to {}%", _activeTrain.getTrainName(), (int) (speed * 100));
+            if (approachHasSpeed && speed > 0.0f) {
+                if (toldSpeed <= 0.0f) {
+                    log.debug("{}: stopping, speed {} not set", _activeTrain.getTrainName(), speed);
+                    return;
+                }
+                if (applyMaxThrottleAndFactor(speed) >= throttle.getSpeedSetting()) {
+                    // approaching a stop ahead: a limit to keep to, and not a reason to go faster now
+                    toldSpeed = speed;
+                    lookAtApproachLater();
+                    return;
+                }
+            }
             stopAllTimers();
             approachStop = null;
             toldSpeed = Math.max(0.0f, speed);
