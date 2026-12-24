@@ -108,6 +108,19 @@ public class DispatcherKeepOffWarrantTrackTest {
     }
 
     @Test
+    public void testAlwaysKeepsOffAManualTrainsTrack() {
+        // Manual Trains Hold Track as They Go makes these: no option of Dispatcher's is needed
+        Block blk = section.getBlockList().get(0);
+        jmri.BlockHolders.Source manual = track -> track == blk
+                ? java.util.List.of(new jmri.BlockHolders.Holding("M", jmri.BlockHolders.Kind.MANUAL_TRAIN, "manual train M"))
+                : java.util.List.of();
+        InstanceManager.getDefault(jmri.BlockHolders.class).addSource(manual);
+        assertEquals("manual train M", d.getOtherHolding(section).getDescription());
+        InstanceManager.getDefault(jmri.BlockHolders.class).removeSource(manual);
+        assertNull(d.getOtherHolding(section));
+    }
+
+    @Test
     public void testOwnSectionsAreNotOtherHoldings() {
         Section other = InstanceManager.getDefault(SectionManager.class).createNewSection("Other");
         other.addBlock(section.getBlockList().get(0));

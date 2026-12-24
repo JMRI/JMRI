@@ -495,10 +495,6 @@ public class OBlock extends jmri.Block implements java.beans.PropertyChangeListe
     @CheckForNull
     static jmri.BlockHolders.Holding otherHolding(@Nonnull OBlock block, @Nonnull Warrant warrant) {
         WarrantPreferences prefs = WarrantPreferences.getDefault();
-        if (!prefs.getKeepOffDispatcherTrack() && !prefs.getKeepOffTrackAheadOfTrains()
-                && !prefs.getKeepOffEntryExitRoutes()) {
-            return null;
-        }
         return InstanceManager.getDefault(jmri.BlockHolders.class).getHolding(block, h -> {
             switch (h.getKind()) {
                 case DISPATCHER:
@@ -509,6 +505,10 @@ public class OBlock extends jmri.Block implements java.beans.PropertyChangeListe
                     return prefs.getKeepOffTrackAheadOfTrains()
                             && !(h.getHolder() instanceof jmri.TrainRecord
                                     && isWarrantsTrain((jmri.TrainRecord) h.getHolder(), warrant));
+                case MANUAL_TRAIN:
+                    // always: there is none unless manual trains hold track
+                    return !(h.getHolder() instanceof jmri.TrainRecord
+                            && isWarrantsTrain((jmri.TrainRecord) h.getHolder(), warrant));
                 default:
                     return false;
             }

@@ -243,18 +243,17 @@ public class EntryExitPairs extends VetoableChangeSupport implements Manager<Des
      */
     @javax.annotation.CheckForNull
     jmri.BlockHolders.Holding heldElsewhere(@Nonnull List<LayoutBlock> blocks) {
-        if (!keepOffHeldTrack) {
-            return null;
-        }
         jmri.BlockHolders holders = InstanceManager.getDefault(jmri.BlockHolders.class);
         for (LayoutBlock lb : blocks) {
             jmri.Block b = lb.getBlock();
             if (b == null) {
                 continue;
             }
-            jmri.BlockHolders.Holding h = holders.getHolding(b, x -> x.getKind() == jmri.BlockHolders.Kind.DISPATCHER
-                    || x.getKind() == jmri.BlockHolders.Kind.WARRANT
-                    || x.getKind() == jmri.BlockHolders.Kind.MOVING_TRAIN);
+            // a manual train's track always: there is none unless manual trains hold track
+            jmri.BlockHolders.Holding h = holders.getHolding(b, x -> x.getKind() == jmri.BlockHolders.Kind.MANUAL_TRAIN
+                    || (keepOffHeldTrack && (x.getKind() == jmri.BlockHolders.Kind.DISPATCHER
+                            || x.getKind() == jmri.BlockHolders.Kind.WARRANT
+                            || x.getKind() == jmri.BlockHolders.Kind.MOVING_TRAIN)));
             if (h != null) {
                 return h;
             }

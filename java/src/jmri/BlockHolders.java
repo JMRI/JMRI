@@ -51,6 +51,14 @@ public class BlockHolders implements InstanceManagerAutoDefault {
          * show it, while train tracking's option to hold such Blocks is on.
          */
         TRAIN_MAY_BE_IN,
+        /**
+         * Track a manual train holds as it goes: the Blocks it is in and the
+         * Block ahead. Dispatcher, Warrants and Entry/Exit always keep off it.
+         * There is none unless Manual Trains Hold Track as They Go is chosen.
+         *
+         * @since 5.19.4
+         */
+        MANUAL_TRAIN,
         /** Anything else. */
         OTHER
     }

@@ -284,6 +284,46 @@ public class ControlPanelTest {
     }
 
     @Test
+    public void testASpeedLimitIsShownWithItsReason() {
+        setupControlPanel();
+        getThrottle();
+        assertEquals("", ThreadingUtil.runOnGUIwithReturn(() -> panel.getLimitText()), "not limited, nothing shown");
+        jmri.jmrix.ThrottleSpeedLimits limits = InstanceManager.getDefault(jmri.jmrix.ThrottleSpeedLimits.class);
+        Object holder = new Object();
+        limits.setLimit(holder, throttle.getLocoAddress(), 0.0f, "B-12 is held by Up Freight");
+        JUnitUtil.waitFor(() -> "Held at stop: B-12 is held by Up Freight".equals(
+                ThreadingUtil.runOnGUIwithReturn(() -> panel.getLimitText())), "the stop and why shown");
+        limits.setLimit(holder, throttle.getLocoAddress(), 0.25f, "a caution");
+        JUnitUtil.waitFor(() -> "Limited to 25%: a caution".equals(
+                ThreadingUtil.runOnGUIwithReturn(() -> panel.getLimitText())), "a lower speed and why shown");
+        limits.setLimit(new Object(), new jmri.DccLocoAddress(99, false), 0.0f, "another loco");
+        JUnitUtil.waitFor(100);
+        assertEquals("Limited to 25%: a caution", ThreadingUtil.runOnGUIwithReturn(() -> panel.getLimitText()),
+                "another loco's limit is not shown");
+        limits.clearLimit(holder, throttle.getLocoAddress());
+        JUnitUtil.waitFor(() -> "".equals(ThreadingUtil.runOnGUIwithReturn(() -> panel.getLimitText())),
+                "hidden once lifted");
+    }
+
+    @Test
+    public void testALimitForOneDirectionIsShownGoingThatWay() {
+        setupControlPanel();
+        getThrottle();
+        throttle.setIsForward(true);
+        jmri.jmrix.ThrottleSpeedLimits limits = InstanceManager.getDefault(jmri.jmrix.ThrottleSpeedLimits.class);
+        limits.setLimit(this, throttle.getLocoAddress(), 0.0f, "B-12 is held by Up Freight", true);
+        JUnitUtil.waitFor(() -> "Held at stop: B-12 is held by Up Freight".equals(
+                ThreadingUtil.runOnGUIwithReturn(() -> panel.getLimitText())), "shown going forward");
+        throttle.setIsForward(false);
+        JUnitUtil.waitFor(() -> "".equals(ThreadingUtil.runOnGUIwithReturn(() -> panel.getLimitText())),
+                "not shown in reverse, which it isn't held back from");
+        throttle.setIsForward(true);
+        JUnitUtil.waitFor(() -> !"".equals(ThreadingUtil.runOnGUIwithReturn(() -> panel.getLimitText())),
+                "shown again going forward");
+        limits.clearLimit(this, throttle.getLocoAddress());
+    }
+
+    @Test
     public void testMomentumSavedAndRestored() {
         setupControlPanel();
         panel.setMomentum(3.5f, 7.0f);

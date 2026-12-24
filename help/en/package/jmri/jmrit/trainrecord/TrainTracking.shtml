@@ -134,6 +134,32 @@
       <p>Train tracking can't see a train lifted off the track or put back by hand. Tell it
       where the train is with <strong>Train here</strong> in the Block dialog.</p>
 
+      <h2 id="manualTrains">Manual trains</h2>
+
+      <p><span class="since">since 5.19.4</span>With <strong>Preferences &rArr; Train Tracking
+      &rArr; Manual trains hold track as they go</strong> ticked, a train no one runs
+      automatically, such as one placed by dropping its loco marker on a Block and driven with a
+      throttle, holds the Blocks it is in and the Block beyond the end it is going, along the
+      paths that are set; while it stands, the Block beyond its front. If train tracking doesn't
+      know which end is its front, it holds the Blocks beyond both ends. Where detection sees
+      only part of the train, such as its loco, it also holds every Block the rest of it may
+      still be in, though that Block reads empty: this is worked out from the train's length,
+      as for <a href="#hold">Blocks a train may still be in</a>, whether or not that option is
+      on, and a train with no length is taken to be no longer than what is detected. It lets go
+      of each Block as it leaves it. Dispatcher, Warrants and Entry/Exit always keep off this
+      track, whatever their own options.</p>
+
+      <p>Where another train or system already holds a Block next to the train, the train does
+      not take it: its locos are limited to speed 0 going that way, whatever the throttle asks
+      for, until the Block is free, and the throttle window and the session log say which Block
+      and who holds it. Driven the other way, it can back away. Until the train has been seen to
+      move into a Block, which way each loco takes it isn't known, so its locos are then held
+      back either way. When the limit is lifted, the loco is taken back up to the speed asked for
+      in steps. The locos slow down as their decoders' deceleration allows, so a train driven fast
+      may stop past the end of its Block. Only throttles that JMRI works are limited: its
+      throttle windows, WiThrottle and Engine Driver, and scripts. A handheld plugged into the
+      command station is not. It is off unless ticked.</p>
+
       <h2 id="trainPositions">Train Positions</h2>
 
       <p><span class="since">since 5.19.2</span><strong>Tools &gt; Train Tracking &gt; Train

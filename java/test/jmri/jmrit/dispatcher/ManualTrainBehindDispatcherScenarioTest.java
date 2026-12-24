@@ -1,0 +1,396 @@
+package jmri.jmrit.dispatcher;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.List;
+
+import jmri.DccThrottle;
+import jmri.InstanceManager;
+import jmri.NamedBean;
+import jmri.Section;
+import jmri.Sensor;
+import jmri.SensorManager;
+import jmri.TrainRecord;
+import jmri.TrainRecordManager;
+import jmri.Transit;
+import jmri.implementation.TrainTrackingPreferences;
+import jmri.jmrit.roster.Roster;
+import jmri.jmrit.simulation.Detection;
+import jmri.jmrit.simulation.SimulatedLoco;
+import jmri.jmrit.simulation.SimulationTestLayouts;
+import jmri.jmrit.simulation.SimulationTestUtil;
+import jmri.jmrit.simulation.VirtualTrain;
+import jmri.jmrix.ThrottleSpeedLimits;
+import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
+import jmri.util.junit.annotations.DisabledIfHeadless;
+
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * A manual train, placed by train tracking and driven with a throttle, behind
+ * an automatic train that Dispatcher runs, on one track. With Manual Trains
+ * Hold Track as They Go on, the manual train is refused the Block Dispatcher
+ * holds, stopped by a speed limit before it, and goes on by itself once
+ * Dispatcher lets the Block go.
+ * <p>
+ * Runs on {@link SimulationTestLayouts#loopWithPassingLoop()}: the automatic
+ * train stands in Line3, the manual train comes up from Line1 behind it.
+ *
+ * @author Keith Bruce Copyright (C) 2026
+ */
+@DisabledIfHeadless
+@Timeout(180)
+public class ManualTrainBehindDispatcherScenarioTest {
+
+    private DispatcherScenario s;
+
+    @Test
+    public void testStoppedBeforeDispatchersTrackThenGoesOn() throws IOException, NamedBean.BadNameException {
+        InstanceManager.getDefault(TrainTrackingPreferences.class).setManualTrainsHoldTrack(true);
+
+        // the automatic train: allocated Line3 at once, waiting for its start sensor
+        SimulationTestLayouts.Loco auto = SimulationTestLayouts.Loco.DIESEL;
+        Section line3 = s.section("Line3", "Line2", "Line3");
+        Section line4 = s.section("Line4", "Line3", "Line4");
+        Section west = s.section("West", "Line4", "West");
+        Section main = s.section("Main", "West", "Main");
+        Transit t = s.transit("Up", line3, line4, west, main);
+        VirtualTrain autoTrain = s.place("Auto", auto, 200, "Line3", "Line2", 600);
+        Sensor go = InstanceManager.getDefault(SensorManager.class).provideSensor("IS_AUTO_GO");
+        TrainInfo info = s.trainInfo(t, auto, 200, "Line3", "Main");
+        info.setDelayedStart(ActiveTrain.SENSORDELAY);
+        info.setDelaySensorName(go.getSystemName());
+        ActiveTrain at = s.run(info);
+        s.waitFor(() -> line3.getState() == Section.FORWARD, "Dispatcher holds Line3");
+
+        // the manual train: placed by train tracking in Line1, driven up the line behind
+        SimulationTestLayouts.Loco manual = SimulationTestLayouts.Loco.TANK;
+        VirtualTrain manualTrain = s.place("Manual", manual, 150, "Line1", "East", 300);
+        placeRecord(manual, "Line1");
+        DccThrottle throttle = SimulationTestUtil.throttle(manual.getAddress().getNumber());
+        throttle.setIsForward(true);
+        throttle.setSpeedSetting(0.5f);
+
+        // refused Line3, it stops in Line2
+        SimulationTestUtil.waitForFrontIn(manualTrain, s.block("Line2"));
+        ThrottleSpeedLimits limits = InstanceManager.getDefault(ThrottleSpeedLimits.class);
+        s.waitFor(() -> limits.getSpeedLimit(manual.getAddress()) == 0.0f, "the manual train limited to 0");
+        s.waitFor(() -> SimulationTestUtil.truth(manualTrain).getSpeedMmPerSecond() == 0.0, "the manual train stopped");
+        assertFalse(SimulationTestUtil.truth(manualTrain).getBlocks().contains(s.block("Line3")),
+                "stopped before Line3: " + SimulationTestUtil.truth(manualTrain).getBlocks());
+        assertEquals(0.0f, throttle.getSpeedSetting(), 0.001f, "the speed sent is the limit");
+
+        // the automatic train goes; once Dispatcher lets Line3 go, the manual train goes on by itself
+        // Dispatcher sets the start sensor back as the train starts, so it isn't waited for
+        ThreadingUtil.runOnLayout(() -> go.setCommandedState(Sensor.ACTIVE));
+        s.waitFor(() -> SimulationTestUtil.truth(autoTrain).getBlocks().contains(s.block("West")),
+                "the automatic train leaves Line3");
+        s.waitFor(() -> SimulationTestUtil.truth(manualTrain).getBlocks().contains(s.block("Line3")),
+                "the manual train goes on into Line3");
+        assertTrue(Float.isNaN(limits.getSpeedLimit(manual.getAddress()))
+                || limits.getSpeedLimit(manual.getAddress()) > 0.0f, "the limit lifted");
+        assertEquals(0.5f, throttle.getSpeedSetting(), 0.001f, "the driver's speed back, the throttle untouched");
+        throttle.setSpeedSetting(0.0f);
+        s.waitForStop(at, autoTrain);
+        InstanceManager.getDefault(jmri.ThrottleManager.class).releaseThrottle(throttle, null);
+    }
+
+    /**
+     * A manual train stopped before track Dispatcher holds can be driven back
+     * the way it came: it is held back only going towards that track.
+     */
+    @Test
+    public void testBacksAwayFromTrackItIsRefused() throws IOException, NamedBean.BadNameException {
+        InstanceManager.getDefault(TrainTrackingPreferences.class).setManualTrainsHoldTrack(true);
+        SimulationTestLayouts.Loco auto = SimulationTestLayouts.Loco.DIESEL;
+        Section line3 = s.section("Line3", "Line2", "Line3");
+        Section line4 = s.section("Line4", "Line3", "Line4");
+        Transit t = s.transit("Up", line3, line4);
+        s.place("Auto", auto, 200, "Line3", "Line2", 600);
+        Sensor go = InstanceManager.getDefault(SensorManager.class).provideSensor("IS_AUTO_GO");
+        TrainInfo info = s.trainInfo(t, auto, 200, "Line3", "Line4");
+        info.setDelayedStart(ActiveTrain.SENSORDELAY);
+        info.setDelaySensorName(go.getSystemName());
+        s.run(info);
+        s.waitFor(() -> line3.getState() == Section.FORWARD, "Dispatcher holds Line3");
+
+        SimulationTestLayouts.Loco manual = SimulationTestLayouts.Loco.TANK;
+        VirtualTrain manualTrain = s.place("Manual", manual, 150, "Line1", "East", 300);
+        placeRecord(manual, "Line1");
+        DccThrottle throttle = SimulationTestUtil.throttle(manual.getAddress().getNumber());
+        throttle.setIsForward(true);
+        throttle.setSpeedSetting(0.5f);
+        ThrottleSpeedLimits limits = InstanceManager.getDefault(ThrottleSpeedLimits.class);
+        SimulationTestUtil.waitForFrontIn(manualTrain, s.block("Line2"));
+        s.waitFor(() -> SimulationTestUtil.truth(manualTrain).getSpeedMmPerSecond() == 0.0, "stopped before Line3");
+        assertEquals(0.0f, limits.getSpeedLimit(manual.getAddress(), true), 0.0001f, "held back going forward");
+        assertTrue(Float.isNaN(limits.getSpeedLimit(manual.getAddress(), false)), "free in reverse");
+
+        // driven back: it goes, back the way it came
+        throttle.setIsForward(false);
+        s.waitFor(() -> SimulationTestUtil.truth(manualTrain).getSpeedMmPerSecond() != 0.0, "it backs away");
+        s.waitFor(() -> SimulationTestUtil.truth(manualTrain).getBlocks().contains(s.block("Line1")),
+                "back into Line1");
+        assertFalse(SimulationTestUtil.truth(manualTrain).getBlocks().contains(s.block("Line3")),
+                "never into Line3: " + SimulationTestUtil.truth(manualTrain).getBlocks());
+        throttle.setSpeedSetting(0.0f);
+        InstanceManager.getDefault(jmri.ThrottleManager.class).releaseThrottle(throttle, null);
+    }
+
+    /**
+     * A manual train driven rear first towards track Dispatcher holds is
+     * stopped before it too: the Block beyond its rear is the one it is
+     * refused, and its loco is held back in reverse only.
+     */
+    @Test
+    public void testDrivenRearFirstIsStoppedBeforeDispatchersTrack() throws IOException, NamedBean.BadNameException {
+        InstanceManager.getDefault(TrainTrackingPreferences.class).setManualTrainsHoldTrack(true);
+        SimulationTestLayouts.Loco auto = SimulationTestLayouts.Loco.DIESEL;
+        Section line1 = s.section("Line1", "East", "Line1");
+        Section line2 = s.section("Line2", "Line1", "Line2");
+        Transit t = s.transit("Up", line1, line2);
+        s.place("Auto", auto, 200, "Line1", "East", 400);
+        Sensor go = InstanceManager.getDefault(SensorManager.class).provideSensor("IS_AUTO_GO");
+        TrainInfo info = s.trainInfo(t, auto, 200, "Line1", "Line2");
+        info.setDelayedStart(ActiveTrain.SENSORDELAY);
+        info.setDelaySensorName(go.getSystemName());
+        s.run(info);
+        s.waitFor(() -> line1.getState() == Section.FORWARD, "Dispatcher holds Line1");
+
+        // the manual train stands in Line3, its front towards Line4, and is driven back towards Line1
+        SimulationTestLayouts.Loco manual = SimulationTestLayouts.Loco.TANK;
+        VirtualTrain manualTrain = s.place("Manual", manual, 150, "Line3", "Line2", 300);
+        placeRecord(manual, "Line3");
+        DccThrottle throttle = SimulationTestUtil.throttle(manual.getAddress().getNumber());
+        throttle.setIsForward(false);
+        throttle.setSpeedSetting(0.5f);
+        ThrottleSpeedLimits limits = InstanceManager.getDefault(ThrottleSpeedLimits.class);
+        s.waitFor(() -> SimulationTestUtil.truth(manualTrain).getBlocks().contains(s.block("Line2")),
+                "backs into Line2");
+        s.waitFor(() -> SimulationTestUtil.truth(manualTrain).getSpeedMmPerSecond() == 0.0
+                && limits.getSpeedLimit(manual.getAddress(), false) == 0.0f, "stopped, held back in reverse");
+        assertFalse(SimulationTestUtil.truth(manualTrain).getBlocks().contains(s.block("Line1")),
+                "stopped before Line1: " + SimulationTestUtil.truth(manualTrain).getBlocks());
+        assertTrue(Float.isNaN(limits.getSpeedLimit(manual.getAddress(), true)), "free going forward");
+        throttle.setSpeedSetting(0.0f);
+        InstanceManager.getDefault(jmri.ThrottleManager.class).releaseThrottle(throttle, null);
+    }
+
+    /**
+     * Two manual trains on one track. The one ahead, placed and not yet moved,
+     * holds the Blocks on both sides of it, as which way it faces isn't known,
+     * so the one behind is stopped a Block back. Once the one ahead moves off,
+     * the one behind follows, a Block behind it.
+     */
+    @Test
+    public void testTwoManualTrainsTheFirstHasTheBlock() throws IOException {
+        InstanceManager.getDefault(TrainTrackingPreferences.class).setManualTrainsHoldTrack(true);
+        SimulationTestLayouts.Loco aheadLoco = SimulationTestLayouts.Loco.DIESEL;
+        SimulationTestLayouts.Loco behindLoco = SimulationTestLayouts.Loco.TANK;
+        VirtualTrain ahead = s.place("Ahead", aheadLoco, 200, "Line3", "Line2", 600);
+        placeRecord(aheadLoco, "Line3");
+        VirtualTrain behind = s.place("Behind", behindLoco, 150, "Line1", "East", 300);
+        placeRecord(behindLoco, "Line1");
+
+        DccThrottle behindThrottle = SimulationTestUtil.throttle(behindLoco.getAddress().getNumber());
+        behindThrottle.setIsForward(true);
+        behindThrottle.setSpeedSetting(0.5f);
+        ThrottleSpeedLimits limits = InstanceManager.getDefault(ThrottleSpeedLimits.class);
+        s.waitFor(() -> limits.getSpeedLimit(behindLoco.getAddress()) == 0.0f, "the train behind limited to 0");
+        s.waitFor(() -> SimulationTestUtil.truth(behind).getSpeedMmPerSecond() == 0.0, "the train behind stopped");
+        assertFalse(SimulationTestUtil.truth(behind).getBlocks().contains(s.block("Line2")),
+                "stopped before Line2, which the train ahead holds: " + SimulationTestUtil.truth(behind).getBlocks());
+
+        // the train ahead is driven on, out of Line3: the train behind goes on by itself
+        DccThrottle aheadThrottle = SimulationTestUtil.throttle(aheadLoco.getAddress().getNumber());
+        aheadThrottle.setIsForward(true);
+        aheadThrottle.setSpeedSetting(0.5f);
+        s.waitFor(() -> !SimulationTestUtil.truth(ahead).getBlocks().contains(s.block("Line3")),
+                "the train ahead leaves Line3");
+        s.waitFor(() -> SimulationTestUtil.truth(behind).getBlocks().contains(s.block("Line3")),
+                "the train behind goes on into Line3");
+        aheadThrottle.setSpeedSetting(0.0f);
+        behindThrottle.setSpeedSetting(0.0f);
+        InstanceManager.getDefault(jmri.ThrottleManager.class).releaseThrottle(aheadThrottle, null);
+        InstanceManager.getDefault(jmri.ThrottleManager.class).releaseThrottle(behindThrottle, null);
+    }
+
+    /**
+     * A train Dispatcher has in manual mode, driven by a person through the
+     * Sections allocated to it, is not stopped by its own Sections.
+     */
+    @Test
+    public void testDispatchersManualModeTrainIsNotStoppedByItsOwnSections()
+            throws IOException, NamedBean.BadNameException {
+        InstanceManager.getDefault(TrainTrackingPreferences.class).setManualTrainsHoldTrack(true);
+        SimulationTestLayouts.Loco loco = SimulationTestLayouts.Loco.TANK;
+        Section line3 = s.section("Line3", "Line2", "Line3");
+        Section line4 = s.section("Line4", "Line3", "Line4");
+        Section west = s.section("West", "Line4", "West");
+        Section main = s.section("Main", "West", "Main");
+        Transit t = s.transit("Up", line3, line4, west, main);
+        VirtualTrain train = s.place("Driven", loco, 150, "Line3", "Line2", 600);
+        TrainInfo info = s.trainInfo(t, loco, 150, "Line3", "Main");
+        info.setAutoRun(false); // Dispatcher's manual mode: a person drives it
+        ActiveTrain at = s.run(info);
+        s.waitFor(() -> line4.getState() == Section.FORWARD, "Dispatcher allocates the train's Sections ahead");
+        s.waitFor(() -> at.getTrainRecord() != null && at.getTrainRecord().isPlaced(), "train tracking follows it");
+
+        DccThrottle throttle = SimulationTestUtil.throttle(loco.getAddress().getNumber());
+        throttle.setIsForward(true);
+        throttle.setSpeedSetting(0.5f);
+        s.waitFor(() -> SimulationTestUtil.truth(train).getBlocks().contains(s.block("West")),
+                "driven on through its own Sections to West");
+        assertTrue(Float.isNaN(InstanceManager.getDefault(ThrottleSpeedLimits.class).getSpeedLimit(loco.getAddress())),
+                "never limited by its own Sections");
+        throttle.setSpeedSetting(0.0f);
+        InstanceManager.getDefault(jmri.ThrottleManager.class).releaseThrottle(throttle, null);
+    }
+
+    /**
+     * The other way about: an automatic train behind a manual train. While
+     * the manual train stands in Line3, Dispatcher doesn't give its train
+     * Line2, which the manual train holds. As the manual train is driven on,
+     * the automatic train is given the track behind it, and follows it to
+     * the end of its own Transit. At no time are the two in one Block.
+     */
+    @Test
+    public void testDispatchersTrainWaitsBehindAManualTrain() throws IOException, NamedBean.BadNameException {
+        InstanceManager.getDefault(TrainTrackingPreferences.class).setManualTrainsHoldTrack(true);
+        SimulationTestLayouts.Loco manual = SimulationTestLayouts.Loco.TANK;
+        VirtualTrain manualTrain = s.place("Manual", manual, 150, "Line3", "Line2", 600);
+        placeRecord(manual, "Line3");
+
+        SimulationTestLayouts.Loco auto = SimulationTestLayouts.Loco.DIESEL;
+        Section line1 = s.section("Line1", "East", "Line1");
+        Section line2 = s.section("Line2", "Line1", "Line2");
+        Section line3 = s.section("Line3", "Line2", "Line3");
+        Section line4 = s.section("Line4", "Line3", "Line4");
+        Transit t = s.transit("Up", line1, line2, line3, line4);
+        VirtualTrain autoTrain = s.place("Auto", auto, 200, "Line1", "East", 400);
+        ActiveTrain at = s.run(s.trainInfo(t, auto, 200, "Line1", "Line4"));
+
+        // the manual train, placed and not yet moved, holds the Blocks on both sides of it
+        JUnitUtil.waitFor(2000);
+        assertEquals(Section.FREE, line2.getState(), "Line2 is not given to Dispatcher's train: " + s.events());
+        assertEquals(s.block("Line1"), SimulationTestUtil.truth(autoTrain).getFrontBlock(), "which waits in Line1");
+        assertEquals(0.0, SimulationTestUtil.truth(autoTrain).getSpeedMmPerSecond(), 0.0001);
+
+        // driven on round to Main, the manual train lets the track behind it go, and the automatic train follows
+        DccThrottle throttle = SimulationTestUtil.throttle(manual.getAddress().getNumber());
+        throttle.setIsForward(true);
+        throttle.setSpeedSetting(0.5f);
+        s.waitFor(() -> apart(manualTrain, autoTrain)
+                && SimulationTestUtil.truth(manualTrain).getFrontBlock() == s.block("Main"), "the manual train into Main");
+        throttle.setSpeedSetting(0.0f);
+        s.waitFor(() -> apart(manualTrain, autoTrain)
+                && SimulationTestUtil.truth(autoTrain).getFrontBlock() == s.block("Line4"),
+                "the automatic train follows to Line4");
+        s.waitForStop(at, autoTrain);
+        assertTrue(apart(manualTrain, autoTrain), "never in one Block");
+        assertFalse(SimulationTestUtil.truth(autoTrain).isCrashed());
+        InstanceManager.getDefault(jmri.ThrottleManager.class).releaseThrottle(throttle, null);
+    }
+
+    /**
+     * A manual train 500 mm long, of which detection sees only the loco at
+     * its head. Driven from Line2 into Line3 and stopped with its head
+     * 250 mm in, half of it still stands in Line2, which reads empty. It
+     * holds Line2, so Dispatcher's train, waiting in Line1, is not sent into
+     * the back of it. Once it has been driven clear, Dispatcher's train
+     * comes on.
+     */
+    @Test
+    public void testDispatchersTrainIsNotSentIntoStockDetectionCannotSee() throws IOException,
+            NamedBean.BadNameException {
+        InstanceManager.getDefault(TrainTrackingPreferences.class).setManualTrainsHoldTrack(true);
+        SimulationTestLayouts.Loco manual = SimulationTestLayouts.Loco.TANK;
+        VirtualTrain manualTrain = VirtualTrain.builder("Manual")
+                .loco(SimulatedLoco.builder(SimulationTestLayouts.rosterEntry(manual)).length(120).build())
+                .length(500).detection(Detection.headOnly()).build();
+        SimulationTestUtil.place(manualTrain, s.block("Line2"), s.block("Line1"), 600);
+        JUnitUtil.waitFor(() -> s.block("Line2").getState() == jmri.Block.OCCUPIED, "the manual train shown in Line2");
+        TrainRecord record = InstanceManager.getDefault(TrainRecordManager.class).newRecord(manual.getId());
+        ThreadingUtil.runOnLayout(() -> {
+            record.setRosterEntries(List.<jmri.BasicRosterEntry>of(Roster.getDefault().getEntryForId(manual.getId())));
+            record.setDetection(TrainRecord.Detection.HEAD_ONLY);
+            record.setLength(TrainRecord.LengthSource.ENTERED, 500.0);
+            record.place(List.of(s.block("Line2")), true);
+        });
+        DccThrottle throttle = SimulationTestUtil.throttle(manual.getAddress().getNumber());
+        throttle.setIsForward(true);
+        throttle.setSpeedSetting(0.4f);
+        s.waitFor(() -> SimulationTestUtil.truth(manualTrain).getFrontBlock() == s.block("Line3")
+                && SimulationTestUtil.truth(manualTrain).getFrontPositionMm() >= 230.0, "the manual train's head into Line3");
+        throttle.setSpeedSetting(0.0f);
+        s.waitFor(() -> SimulationTestUtil.truth(manualTrain).getSpeedMmPerSecond() == 0.0, "the manual train stopped");
+        assertTrue(SimulationTestUtil.truth(manualTrain).getBlocks().contains(s.block("Line2")),
+                "its stock still in Line2: " + SimulationTestUtil.truth(manualTrain).getBlocks());
+        s.waitFor(() -> s.block("Line2").getState() == jmri.Block.UNOCCUPIED, "Line2 reads empty");
+
+        SimulationTestLayouts.Loco auto = SimulationTestLayouts.Loco.DIESEL;
+        Section line1 = s.section("Line1", "East", "Line1");
+        Section line2 = s.section("Line2", "Line1", "Line2");
+        Transit t = s.transit("Up", line1, line2);
+        VirtualTrain autoTrain = s.place("Auto", auto, 200, "Line1", "East", 400);
+        ActiveTrain at = s.run(s.trainInfo(t, auto, 200, "Line1", "Line2"));
+        JUnitUtil.waitFor(2500);
+        assertEquals(Section.FREE, line2.getState(), "Line2 is not given to Dispatcher's train: " + s.events());
+        assertEquals(0.0, SimulationTestUtil.truth(autoTrain).getSpeedMmPerSecond(), 0.0001, "which waits in Line1");
+
+        // driven clear of Line2, and on into Line4, the manual train lets it go
+        throttle.setSpeedSetting(0.4f);
+        s.waitFor(() -> SimulationTestUtil.truth(manualTrain).getFrontBlock() == s.block("Line4")
+                && SimulationTestUtil.truth(manualTrain).getFrontPositionMm() >= 300.0, "the manual train on into Line4");
+        throttle.setSpeedSetting(0.0f);
+        s.waitFor(() -> SimulationTestUtil.truth(autoTrain).getFrontBlock() == s.block("Line2"),
+                "Dispatcher's train comes on into Line2");
+        s.waitForStop(at, autoTrain);
+        assertTrue(apart(manualTrain, autoTrain), "never in one Block");
+        assertFalse(SimulationTestUtil.truth(autoTrain).isCrashed());
+        InstanceManager.getDefault(jmri.ThrottleManager.class).releaseThrottle(throttle, null);
+    }
+
+    /** @return true if no Block has a part of both trains in it, as the simulator has them */
+    private static boolean apart(VirtualTrain one, VirtualTrain other) {
+        List<jmri.Block> blocks = SimulationTestUtil.truth(one).getBlocks();
+        for (jmri.Block b : SimulationTestUtil.truth(other).getBlocks()) {
+            if (blocks.contains(b)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Make a record for a loco's train and place it, front known, as dropping its marker does. */
+    private void placeRecord(SimulationTestLayouts.Loco loco, String block) {
+        TrainRecord record = InstanceManager.getDefault(TrainRecordManager.class).newRecord(loco.getId());
+        ThreadingUtil.runOnLayout(() -> {
+            record.setRosterEntries(List.<jmri.BasicRosterEntry>of(Roster.getDefault().getEntryForId(loco.getId())));
+            record.place(List.of(s.block(block)), true);
+        });
+    }
+
+    @BeforeEach
+    public void setUp(@TempDir File folder) throws IOException {
+        JUnitUtil.setUp();
+        // no options left by another test
+        OptionsFile.setDefaultFileName(new File(folder, "dispatcheroptions.xml").getPath());
+        s = new DispatcherScenario(folder, SimulationTestLayouts::loopWithPassingLoop);
+    }
+
+    @AfterEach
+    public void tearDown() {
+        // the holds stop listening only when turned off
+        InstanceManager.getDefault(TrainTrackingPreferences.class).setManualTrainsHoldTrack(false);
+        s.dispose();
+        JUnitUtil.deregisterBlockManagerShutdownTask();
+        JUnitUtil.tearDown();
+    }
+}

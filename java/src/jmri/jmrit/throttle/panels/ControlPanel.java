@@ -21,6 +21,7 @@ import jmri.jmrit.roster.RosterEntry;
 import jmri.jmrit.throttle.ThrottleFrameManager;
 import jmri.jmrit.throttle.interfaces.AddressListener;
 import jmri.jmrit.throttle.preferences.ThrottlesPreferences;
+import jmri.jmrix.ThrottleSpeedLimits;
 import jmri.util.FileUtil;
 import jmri.util.MouseInputAdapterInstaller;
 import jmri.util.swing.JmriMouseAdapter;
@@ -173,7 +174,64 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
         throttleManager = tm;
         initGUI(withPopupMenu);
         InstanceManager.getDefault(ThrottlesPreferences.class).addPropertyChangeListener(this);
+        InstanceManager.getDefault(ThrottleSpeedLimits.class).addPropertyChangeListener(
+                ThrottleSpeedLimits.PROPERTY_LIMIT, limitListener);
         applyPreferences();
+    }
+
+    /**
+     * Shows why the loco is limited, while it is: the speed it is limited to
+     * and the reason. Hidden when it is not limited.
+     */
+    private final JLabel limitLabel = new JLabel();
+
+    private final PropertyChangeListener limitListener = e -> {
+        DccThrottle t = throttle;
+        if (t != null && t.getLocoAddress().equals(e.getNewValue())) {
+            ThreadingUtil.runOnGUIEventually(this::showLimit);
+        }
+    };
+
+    /**
+     * Show or hide the loco's speed limit and its reason.
+     */
+    void showLimit() {
+        DccThrottle t = throttle;
+        showLimit(t != null && t.getIsForward());
+    }
+
+    /**
+     * Show or hide the loco's speed limit and its reason, for a direction:
+     * a limit may apply one way only, such as towards track another train
+     * holds.
+     *
+     * @param forward the direction the throttle is set to
+     */
+    private void showLimit(boolean forward) {
+        DccThrottle t = throttle;
+        ThrottleSpeedLimits limits = InstanceManager.getDefault(ThrottleSpeedLimits.class);
+        float limit = t == null ? Float.NaN : limits.getSpeedLimit(t.getLocoAddress(), forward);
+        String reason = t == null ? null : limits.getReason(t.getLocoAddress(), forward);
+        if (Float.isNaN(limit) || reason == null) {
+            limitLabel.setText("");
+            limitLabel.setToolTipText(null);
+            limitLabel.setVisible(false);
+            return;
+        }
+        String text = limit <= 0.0f
+                ? Bundle.getMessage("SpeedLimitStop", reason)
+                : Bundle.getMessage("SpeedLimitTo", Math.round(limit * 100), reason);
+        limitLabel.setText(text);
+        limitLabel.setToolTipText(text);
+        limitLabel.setVisible(true);
+    }
+
+    /**
+     * @return the text shown for the loco's speed limit, or empty if it is
+     *         not limited
+     */
+    public String getLimitText() {
+        return limitLabel.isVisible() ? limitLabel.getText() : "";
     }
 
     /*
@@ -197,6 +255,8 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
     public void dispose() {
         cancelMomentum();
         InstanceManager.getDefault(ThrottlesPreferences.class).removePropertyChangeListener(this);
+        InstanceManager.getDefault(ThrottleSpeedLimits.class).removePropertyChangeListener(
+                ThrottleSpeedLimits.PROPERTY_LIMIT, limitListener);
         if (addressPanel != null) {
             addressPanel.removeAddressListener(this);
             addressPanel = null;
@@ -679,6 +739,10 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
         speedControlPanel.setLayout(new BoxLayout(speedControlPanel, BoxLayout.X_AXIS));
         speedControlPanel.setOpaque(false);
         speedPanel.add(speedControlPanel, BorderLayout.CENTER);
+
+        limitLabel.setVisible(false);
+        limitLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        speedPanel.add(limitLabel, BorderLayout.SOUTH);
 
         sliderPanel = new JPanel();
         sliderPanel.setOpaque(false);
@@ -1179,6 +1243,7 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
         } else if (e.getPropertyName().equals(Throttle.ISFORWARD)) {
             boolean Forward = ((Boolean) e.getNewValue());
             setIsForward(Forward);
+            showLimit(Forward); // a limit may apply one way only
             throttleFrameManager.getThrottlesListPanel().getTableModel().fireThrottleChanged(throttle);
         } else if (e.getPropertyName().equals(switchSliderFunction)) {
             if ((Boolean) e.getNewValue()) { // switch only if displaying sliders
@@ -1552,6 +1617,7 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
             prevShuntingFn = null;
         }
         setEnabled(false);
+        showLimit();
     }
 
     private void addressThrottleFound() {
@@ -1560,6 +1626,7 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
         setSpeedStepsMode(throttle.getSpeedStepMode());
         setSpeedValues(throttle.getSpeedIncrement(), throttle.getSpeedSetting());
         throttle.addPropertyChangeListener(this);
+        showLimit();
     }
 
     @Override
