@@ -1404,6 +1404,16 @@ public class AutoActiveTrain implements ThrottleListener {
                 return;
             }
             removeTransitSectionOf(as);
+            if (!as.hasHadHead()) {
+                // it is ahead of the train: a false detection there has gone, and the train has neither entered it nor
+                // left it
+                as.reset();
+                if (waitingOnAllocation && as.getSection() == _nextSection) {
+                    // the train was waiting for it
+                    waitingOnAllocation = false;
+                    setSpeedBySignal();
+                }
+            }
         }
     }
 
@@ -2162,6 +2172,7 @@ public class AutoActiveTrain implements ThrottleListener {
         if (as.getSection() == _nextSection) {
             _previousAllocatedSection = _currentAllocatedSection;
             _currentAllocatedSection = as;
+            as.setHasHadHead();
             _nextSection = as.getNextSection();
             if (_previousAllocatedSection != null
                     && _previousAllocatedSection.getSection().getOccupancy() == Section.UNOCCUPIED) {

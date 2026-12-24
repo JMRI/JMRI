@@ -54,6 +54,11 @@ public class FalseDetectionAheadScenarioTest {
         JUnitUtil.waitFor(() -> s.block(block).getState() == Block.OCCUPIED, block + " shows occupied");
     }
 
+    private void clear(String block) {
+        SimulationTestUtil.layout().getFaults().clearPhantom(s.block(block));
+        JUnitUtil.waitFor(() -> s.block(block).getState() == Block.UNOCCUPIED, block + " shows clear");
+    }
+
     private Block front() {
         return SimulationTestUtil.truth(train).getFrontBlock();
     }
@@ -156,6 +161,37 @@ public class FalseDetectionAheadScenarioTest {
         assertTrue(releasedFirst.get(), "Section it left was released first");
         assertEquals(s.block("Line2"), front(), "stands in its destination");
         assertWarnedOnceAbout("Line1", "East", "Line1");
+    }
+
+    /**
+     * A false detection in the next Section but one that has gone before the
+     * train is near it changes nothing. Before, the train stopped at the end
+     * of the Section before it, and stood for good.
+     */
+    @Test
+    public void testMomentaryDetectionFurtherAhead() throws Exception {
+        ActiveTrain at = run(false);
+        waitUntilUnderWay();
+        falselyOccupied("Main");
+        clear("Main");
+        assertEndsInMain(at);
+    }
+
+    /**
+     * A train waits for a Section ahead that shows occupied, and goes on when
+     * it clears. Before, it stood for good.
+     */
+    @Test
+    public void testWaitsForTheSectionAheadToClear() throws Exception {
+        ActiveTrain at = run(false);
+        waitUntilUnderWay();
+        falselyOccupied("Main");
+        s.waitForStop(at, train);
+        assertEquals(s.block("West"), front(), "waits in West");
+        assertEquals(ActiveTrain.WAITING, at.getStatus(), "status");
+
+        clear("Main");
+        assertEndsInMain(at);
     }
 
     /**

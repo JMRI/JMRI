@@ -102,6 +102,7 @@ public class AllocatedSection {
     private volatile int mDirection;
     private boolean mEntered = false;
     private boolean mExited = false;
+    private volatile boolean mHasHadHead = false;
     private int mAllocationNumber = 0;     // used to keep track of allocation order
     private Sensor mForwardStoppingSensor = null;
     private Sensor mReverseStoppingSensor = null;
@@ -290,12 +291,34 @@ public class AllocatedSection {
         return mSection.getActualLength();
     }
 
+    /**
+     * Take the train to have entered this Section only if it is occupied now,
+     * and not to have left it.
+     */
     public void reset() {
         mExited = false;
         mEntered = false;
         if (mSection.getOccupancy() == Section.OCCUPIED) {
             mEntered = true;
         }
+    }
+
+    /**
+     * Note that Dispatcher has the head of the train in this Section.
+     */
+    void setHasHadHead() {
+        mHasHadHead = true;
+    }
+
+    /**
+     * A Section that shows occupied has been entered, by the train or by a
+     * false detection ahead of it. This tells the two apart.
+     *
+     * @return true once Dispatcher has had the head of the train in this
+     *         Section
+     */
+    boolean hasHadHead() {
+        return mHasHadHead;
     }
 
     private synchronized void handleSectionChange(PropertyChangeEvent e) {
