@@ -3869,9 +3869,10 @@ public class AutoActiveTrain implements ThrottleListener {
         if (speedState > STOP_SPEED) {
             cancelStopInCurrentSection();
             if (_currentRampRate == RAMP_SPEEDPROFILE && useSpeedProfile) {
-                // we are going to ramp up  / down using section length and speed profile
+                // we are going to ramp up  / down using section length and speed profile, to the speed of the
+                // state with the train's speed factor, as below; the speed profile keeps it within the train's limits
                 _autoEngineer.setTargetSpeed(_currentAllocatedSection.getLengthRemaining(_currentBlock)
-                        * stoppingDistanceAdjust, speedState);
+                        * stoppingDistanceAdjust, _speedRatio[speedState] * _speedFactor);
             } else {
                 setTargetSpeed(_speedRatio[speedState]);
             }
