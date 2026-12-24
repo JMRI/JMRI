@@ -25,8 +25,9 @@ import jmri.ThrottleSpeedLimiter;
  * When a limit is set or lifted, the locomotive's throttles send their speed
  * again at once, so a locomotive already running above a new limit is slowed
  * to it, and one whose limit is lifted or raised is taken back up to the speed
- * asked for in steps, full speed in 10 seconds, not in one jump. A stop or
- * emergency stop is never changed.
+ * asked for in steps, full speed in 10 seconds, not in one jump. The speed
+ * asked for is the last one, whether of the throttle or of another cab whose
+ * command the layout has reported. A stop or emergency stop is never changed.
  * <p>
  * A limit can apply to one direction only, so that a locomotive held back from
  * going one way, such as towards track another train holds, can still be

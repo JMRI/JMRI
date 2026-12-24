@@ -172,8 +172,15 @@ abstract public class AbstractThrottle extends PropertyChangeSupport implements 
     // counts speed requests and limit changes; a ramp step made for an older count is not sent
     private final java.util.concurrent.atomic.AtomicInteger rampCount = new java.util.concurrent.atomic.AtomicInteger();
 
-    // the speed the ramp last sent
-    private volatile float rampSpeed;
+    /**
+     * How long the layout may take to report a speed sent, in milliseconds.
+     * Until then a throttle's speed setting may still be an earlier speed.
+     */
+    static final int REPORT_MS = 1000;
+
+    // the speed last sent, as limited, or NaN before the first; and when it was sent
+    private float lastSent = Float.NaN;
+    private long lastSentNanos;
 
     /**
      * Send again the speed last requested, limited as the
@@ -183,6 +190,10 @@ abstract public class AbstractThrottle extends PropertyChangeSupport implements 
      * {@link #RAMP_STEP} every {@link #RAMP_STEP_MS} ms, not in one jump. A new
      * speed request, or another change of limit, ends the ramp and starts from
      * there.
+     * <p>
+     * If another cab sharing the locomotive has set its speed since, as the
+     * layout has reported, that is the speed last requested: a locomotive it
+     * has stopped or slowed is left as it is.
      *
      * @since 5.19.3
      */
@@ -197,24 +208,14 @@ abstract public class AbstractThrottle extends PropertyChangeSupport implements 
      */
     private void reapplySpeedLimit(boolean forward) {
         int count;
+        boolean again;
         synchronized (this) {
             count = rampCount.incrementAndGet(); // a ramp step for an older count is not sent (see rampStep)
+            again = sendLimited(forward, false);
         }
-        float requested = requestedSpeed;
-        if (!(requested > 0)) {
-            return;
+        if (again) {
+            jmri.util.ThreadingUtil.runOnLayoutDelayed(() -> rampStep(count), RAMP_STEP_MS);
         }
-        float target = applySpeedLimit(requested, forward);
-        float sent = getSpeedSetting();
-        if (Math.abs(target - sent) < 0.0001f) {
-            return; // already there
-        }
-        if (!(sent >= 0) || target < sent) {
-            sendSpeedSetting(target, false, false);
-            return;
-        }
-        rampSpeed = sent;
-        rampStep(count);
     }
 
     /**
@@ -225,26 +226,84 @@ abstract public class AbstractThrottle extends PropertyChangeSupport implements 
      * @param count the count the ramp was started for
      */
     private void rampStep(int count) {
-        float next;
-        float target;
+        boolean again;
         // checked and sent under the throttle's lock, which setSpeedSetting takes to end a ramp, so a step can't
         // be sent after a newer speed request
         synchronized (this) {
             if (count != rampCount.get() || !active) {
                 return; // a new request or limit since, or the throttle is gone
             }
-            float requested = requestedSpeed;
-            if (!(requested > 0)) {
-                return;
-            }
-            target = applySpeedLimit(requested);
-            next = Math.min(target, rampSpeed + RAMP_STEP);
-            rampSpeed = next;
-            sendSpeedSetting(next, false, false);
+            again = sendLimited(isForward, true);
         }
-        if (next < target) {
+        if (again) {
             jmri.util.ThreadingUtil.runOnLayoutDelayed(() -> rampStep(count), RAMP_STEP_MS);
         }
+    }
+
+    /**
+     * Send the speed last requested, as limited now: a lower speed at once, a
+     * higher one a step nearer. Called with this throttle's lock held.
+     * <p>
+     * A speed setting other than the speed last sent is another cab's, once
+     * the layout has had time to report that one. Until then it may be an
+     * earlier speed, so the locomotive is only slowed, never started or sped
+     * up, and this is called again.
+     *
+     * @param forward the direction to apply the limits for
+     * @param step    true to take a step up, false only to say if one is due
+     * @return true to be called again in {@link #RAMP_STEP_MS}
+     */
+    private boolean sendLimited(boolean forward, boolean step) {
+        float from = lastSent;
+        if (!isSameSpeed(speedSetting, lastSent)) {
+            if (!Float.isNaN(lastSent) && System.nanoTime() - lastSentNanos < REPORT_MS * 1000000L) {
+                float limited = applySpeedLimit(lastSent, forward);
+                if (limited < Math.min(speedSetting, lastSent)) {
+                    send(limited);
+                }
+                return true;
+            }
+            requestedSpeed = speedSetting;
+            from = speedSetting;
+        }
+        float target = applySpeedLimit(requestedSpeed, forward);
+        if (!(requestedSpeed > 0) || Math.abs(target - from) < 0.0001f) {
+            return false; // stopped, or already there
+        }
+        if (target < from) {
+            send(target);
+            return false;
+        }
+        if (step) {
+            send(Math.min(target, from + RAMP_STEP));
+        }
+        return lastSent < target;
+    }
+
+    private void send(float limited) {
+        noteSent(limited);
+        sendSpeedSetting(limited, false, false);
+    }
+
+    /**
+     * Note a speed, already limited, as the one last sent: just before it is,
+     * so that a limit set meanwhile on another thread is applied to it.
+     */
+    private synchronized void noteSent(float limited) {
+        lastSent = limited;
+        lastSentNanos = System.nanoTime();
+    }
+
+    /**
+     * Whether two speeds are the same to the locomotive, though the layout may
+     * have rounded one of them to a speed step. Two stops are, and two
+     * emergency stops.
+     */
+    private boolean isSameSpeed(float a, float b) {
+        if (a > 0 && b > 0) {
+            return Math.abs(a - b) <= 1.5f / Math.max(14, getSpeedStepMode().numSteps);
+        }
+        return Math.signum(a) == Math.signum(b);
     }
 
     /**
@@ -436,7 +495,9 @@ abstract public class AbstractThrottle extends PropertyChangeSupport implements 
      * The speed last requested through {@link #setSpeedSetting(float)},
      * {@link #setSpeedSetting(float, boolean, boolean)} or
      * {@link #setSpeedSettingAgain(float)}, before any limit: what the user,
-     * or the program driving the loco, asked for.
+     * or the program driving the loco, asked for. Or the speed another cab
+     * has set since, once a limit has been applied to it
+     * ({@link #sendLimited(boolean, boolean)}).
      */
     private volatile float requestedSpeed = 0.0f;
 
@@ -470,11 +531,26 @@ abstract public class AbstractThrottle extends PropertyChangeSupport implements 
      */
     @Override
     public final void setSpeedSetting(float speed, boolean allowDuplicates, boolean allowDuplicatesOnStop) {
+        float limited;
         synchronized (this) {
             rampCount.incrementAndGet(); // a ramp back up from a limit ends here (see rampStep)
             requestedSpeed = speed;
+            limited = applySpeedLimit(speed);
+            noteSent(limited);
         }
-        sendSpeedSetting(applySpeedLimit(speed), allowDuplicates, allowDuplicatesOnStop);
+        sendSpeedSetting(limited, allowDuplicates, allowDuplicatesOnStop);
+    }
+
+    /**
+     * Another cab has commanded a stop: for systems whose messages tell its
+     * commands from this throttle's own. Where a limit already holds the
+     * locomotive at 0 the speed setting can't show that, and lifting the limit
+     * would start it.
+     *
+     * @since 5.19.4
+     */
+    protected final void stoppedByAnotherCab() {
+        requestedSpeed = 0.0f;
     }
 
     /**

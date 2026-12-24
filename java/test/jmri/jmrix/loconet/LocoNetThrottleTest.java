@@ -907,6 +907,33 @@ public class LocoNetThrottleTest extends jmri.jmrix.AbstractThrottleTest {
     }
 
     private LocoNetInterfaceScaffold lnis;
+    /**
+     * A locomotive another throttle using the same slot has stopped stays
+     * stopped when a speed limit on it is set and lifted.
+     */
+    @Test
+    public void testStoppedByAnotherThrottleStaysStopped() {
+        LocoNetThrottle t = new LocoNetThrottle(memo, slotmanager.slot(3));
+        t.setSpeedSetting(0.5f);
+        slotmanager.message(lnis.outbound.lastElement()); // the layout's echo of it
+        Assert.assertEquals("this throttle's own", 0.5f, t.getSpeedSetting(), 0.01f);
+        LocoNetMessage stop = new LocoNetMessage(4);
+        stop.setOpCode(LnConstants.OPC_LOCO_SPD);
+        stop.setElement(1, 3);
+        stop.setElement(2, 0);
+        slotmanager.message(stop);
+        Assert.assertEquals("stopped by the other", 0.0f, t.getSpeedSetting(), 0.0f);
+
+        int sent = lnis.outbound.size();
+        jmri.jmrix.ThrottleSpeedLimits limits = new jmri.jmrix.ThrottleSpeedLimits();
+        limits.setLimit(this, t.getLocoAddress(), 0.4f, "held");
+        limits.clearLimit(this, t.getLocoAddress());
+        JUnitUtil.waitFor(1750); // longer than it takes to be sure the stop isn't an old report
+        Assert.assertEquals("nothing sent", sent, lnis.outbound.size());
+        Assert.assertEquals("still stopped", 0.0f, t.getSpeedSetting(), 0.0f);
+        t.throttleDispose();
+    }
+
     private SlotManager slotmanager;
     private LocoNetSystemConnectionMemo memo = null;
 

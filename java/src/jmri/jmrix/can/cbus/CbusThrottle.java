@@ -390,6 +390,9 @@ public class CbusThrottle extends AbstractThrottle {
             firePropertyChange(SPEEDSETTING, oldSpeed, this.speedSetting);
             record(this.speedSetting); // float
         }
+        if (!(this.speedSetting > 0)) {
+            stoppedByAnotherCab(); // though a speed limit may have stopped it already
+        }
     }
 
     /**
