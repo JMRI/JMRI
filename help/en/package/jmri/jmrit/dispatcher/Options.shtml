@@ -100,7 +100,8 @@
           trains each holding half of a single line. A train is given track from one place it can
           stop to the next, all at once or not at all: a Section it can stop in (by its stopping
           sensor, its speed profile, or because it is long enough to hold the train), a Section
-          marked safe in its Transit, or the end of its Transit. And it is given that track only if,
+          marked safe in its Transit if the train is allocated to safe Sections, or the end of its
+          Transit. And it is given that track only if,
           with it given, every Active Train can still run its Transit, round again or to its end.
           <span class="since">since 5.19.3</span>A train whose Train Info names a next train is
           taken to run on into that train's Transit when it ends, and on into the next, for as long
@@ -216,8 +217,39 @@
           slowed by distance, so a train with a speed factor below 100% ran on past its stopping
           point and one above 100% stopped short; read a speed profile's overrun times as seconds
           rather than milliseconds; and held an approach a little above the minimum reliable speed.
-          Unchecked, the default, trains stop where their speed profile says. Trains with a speed
-          factor of 100% and no overrun times stop in the same place either way.</p>
+          <span class="since">since 5.19.3</span>Earlier versions also took a decoder to follow
+          each speed command at once, so a loco with momentum (CV4) ran on past its stopping
+          point: a few centimetres with a little momentum, into the next Block with a lot.
+          Unchecked, the default, trains stop where their speed profile says, slowing sooner for
+          their decoder's momentum: the braking the speed profile's braking test measured, or else
+          the CV4 in the roster entry, unless a function the roster entry says turns momentum off
+          is on. Where a decoder's momentum can't stop the train in the distance there is, the
+          train is told to stop at once and JMRI's log says how far it will run. Trains with a
+          speed factor of 100%, no overrun times and no momentum stop in the same place either
+          way.</p>
+        </li>
+
+        <li>
+          <a id="StopSensorsAtFirstReport" name="StopSensorsAtFirstReport"></a>
+          <p><span class="since">since 5.19.3</span>Check <strong>Stop at Stopping Sensors as They
+          First Report</strong> to stop an automatic train the moment its stopping sensor first
+          reports active. A sensor with a debounce delay going active (Sensor Table) is otherwise
+          acted on only when the delay has passed, and the train runs on for that long: at a crawl
+          of 30 mm/s, a 300 ms delay is 9 mm. The cost is that a false report, which the delay is
+          there to hide, also stops the train, short of where it should. Unchecked, the default,
+          a train stops when the sensor goes active after its delay, as before. A stopping sensor
+          with no debounce delay stops the train at the same moment either way.</p>
+        </li>
+
+        <li>
+          <a id="EmergencyStopPastStoppingSensor" name="EmergencyStopPastStoppingSensor"></a>
+          <p><span class="since">since 5.19.3</span>Check <strong>Emergency Stop a Train Its
+          Stopping Sensor Has Not Stopped</strong> to give an emergency stop to an automatic train
+          that has run on past its stopping sensor and is leaving the Section it should have
+          stopped in. Dispatcher already stops such a train and warns in the log; with this checked
+          it sends an emergency stop first, which most decoders obey without their deceleration
+          momentum (CV4), so the train stops in a shorter distance. Every other stop is as before.
+          Unchecked, the default, the train's speed is set to zero, as before.</p>
         </li>
 
         <li>
@@ -325,7 +357,10 @@
           command to reach the loco and the decoder to respond. The stop is planned that much
           sooner. The default, 1,500 ms, is what earlier versions always used. Set it lower for
           locos that respond sooner, and to 0 for simulated locos with no momentum, which
-          otherwise stop short of where they should.</p>
+          otherwise stop short of where they should. A stop by speed profile also allows for the
+          decoder's momentum (its CV4, or the Braking Test), so this time need not cover the
+          decoder slowing: if it was set longer to stop locos with momentum in time, it can be set
+          back to how long the command takes to reach the loco.</p>
         </li>
 
         <li>

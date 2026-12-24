@@ -80,11 +80,89 @@ public class ThrottleSpeedLimitsTest {
         throttle.setSpeedSetting(0.6f);
         assertEquals(0.25f, throttle.getSpeedSetting(), 0.0001f, "a new speed is limited too");
 
+        java.util.List<Float> sent = speedsSent();
+        limits.clearLimit(this, loco);
+        JUnitUtil.waitFor(() -> Math.abs(throttle.getSpeedSetting() - 0.6f) < 0.0001f, "back to the speed last asked for");
+        assertRampedUp(sent, 0.25f, 0.6f);
+    }
+
+    @Test
+    public void testALimitOfZeroStopsItAndARaisedLimitRampsUpToIt() {
+        throttle.setSpeedSetting(0.6f);
         limits.setLimit(this, loco, 0.0f, "stopped");
         assertEquals(0.0f, throttle.getSpeedSetting(), 0.0001f, "a limit of 0 stops it");
 
+        java.util.List<Float> sent = speedsSent();
+        limits.setLimit(this, loco, 0.3f, "slow");
+        JUnitUtil.waitFor(() -> Math.abs(throttle.getSpeedSetting() - 0.3f) < 0.0001f, "up to the raised limit");
+        assertRampedUp(sent, 0.0f, 0.3f);
+    }
+
+    @Test
+    public void testANewSpeedAskedForEndsTheRamp() {
+        throttle.setSpeedSetting(0.8f);
+        limits.setLimit(this, loco, 0.1f, "held");
         limits.clearLimit(this, loco);
-        assertEquals(0.6f, throttle.getSpeedSetting(), 0.0001f, "back to the speed last asked for");
+        JUnitUtil.waitFor(() -> throttle.getSpeedSetting() > 0.1f, "the ramp has started");
+        throttle.setSpeedSetting(0.3f);
+        assertEquals(0.3f, throttle.getSpeedSetting(), 0.0001f, "the speed asked for, at once");
+        java.util.List<Float> sent = speedsSent();
+        // the ramp would send its next step within RAMP_STEP_MS; wait four times that, and see none
+        JUnitUtil.waitFor(4 * AbstractThrottle.RAMP_STEP_MS);
+        assertTrue(sent.isEmpty(), "no ramp step after the new speed: " + sent);
+        assertEquals(0.3f, throttle.getSpeedSetting(), 0.0001f);
+    }
+
+    /**
+     * @return the speeds the throttle sends from now on, as it tells its listeners
+     */
+    private java.util.List<Float> speedsSent() {
+        java.util.List<Float> sent = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        throttle.addPropertyChangeListener(jmri.Throttle.SPEEDSETTING, e -> sent.add((Float) e.getNewValue()));
+        return sent;
+    }
+
+    /**
+     * The speeds sent rose in more than one step from a speed to another, and none went down or past the last.
+     */
+    private static void assertRampedUp(java.util.List<Float> sent, float from, float to) {
+        java.util.List<Float> steps = new java.util.ArrayList<>(sent);
+        assertTrue(steps.size() > 1, "in steps, not one jump: " + steps);
+        float before = from;
+        for (float s : steps) {
+            assertTrue(s > before && s <= to + 0.0001f, "each step higher, none past " + to + ": " + steps);
+            before = s;
+        }
+        assertEquals(to, steps.get(steps.size() - 1), 0.0001f, "ends at " + to);
+    }
+
+    @Test
+    public void testALimitForOneDirectionLeavesTheOtherFree() {
+        throttle.setIsForward(true);
+        throttle.setSpeedSetting(0.6f);
+        limits.setLimit(this, loco, 0.0f, "held ahead", true);
+        assertEquals(0.0f, throttle.getSpeedSetting(), 0.0001f, "stopped going forward");
+        assertEquals("held ahead", limits.getReason(loco, true));
+        assertNull(limits.getReason(loco, false), "nothing limits it in reverse");
+        assertTrue(Float.isNaN(limits.getSpeedLimit(loco, false)));
+        assertEquals(0.0f, limits.getSpeedLimit(loco), 0.0001f, "either way, the lowest limit is still given");
+
+        throttle.setIsForward(false);
+        JUnitUtil.waitFor(() -> Math.abs(throttle.getSpeedSetting() - 0.6f) < 0.0001f, "free to back away");
+
+        throttle.setIsForward(true);
+        assertEquals(0.0f, throttle.getSpeedSetting(), 0.0001f, "stopped at once going forward again");
+
+        limits.setLimit(this, loco, 0.0f, "held behind", false);
+        JUnitUtil.waitFor(() -> Math.abs(throttle.getSpeedSetting() - 0.6f) < 0.0001f, "the limit moved to reverse");
+    }
+
+    @Test
+    public void testADirectionChangeWithNoLimiterSendsNothingMore() {
+        throttle.setSpeedSetting(0.6f);
+        java.util.List<Float> sent = speedsSent();
+        throttle.setIsForward(!throttle.getIsForward());
+        assertTrue(sent.isEmpty(), "no speed sent again: " + sent);
     }
 
     @Test

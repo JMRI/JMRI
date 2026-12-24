@@ -261,15 +261,21 @@ public class RosterMediaPane extends JPanel {
         }
 
         public void updateModel(RosterEntry r) {
-            for (KeyValueModel kv : attributes) {
-                if ((kv.key.length() > 0) && // only update if key value defined, will do the remove to
-                        ((r.getAttribute(kv.key) == null) || (kv.value.compareTo(r.getAttribute(kv.key)) != 0))) {
-                    r.putAttribute(kv.key, kv.value);
+            // putting an attribute tells propertyChange, which would change the list being gone through
+            isUpdatingModel = true;
+            try {
+                for (KeyValueModel kv : attributes) {
+                    if ((kv.key.length() > 0) && // only update if key value defined, will do the remove to
+                            ((r.getAttribute(kv.key) == null) || (kv.value.compareTo(r.getAttribute(kv.key)) != 0))) {
+                        r.putAttribute(kv.key, kv.value);
+                    }
                 }
+                //remove undefined keys
+                // not very efficient algorithm!
+                r.getAttributes().removeIf(s -> !keyExist(s));
+            } finally {
+                isUpdatingModel = false;
             }
-            //remove undefined keys
-            // not very efficient algorithm!
-            r.getAttributes().removeIf(s -> !keyExist(s));
             wasModified = false;
         }
 
