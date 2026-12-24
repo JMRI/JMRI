@@ -12,10 +12,17 @@ import java.util.List;
 
 import jmri.DccThrottle;
 import jmri.InstanceManager;
+import jmri.NamedBean;
+import jmri.SignalMast;
+import jmri.SignalMastManager;
+import jmri.Throttle;
 import jmri.Timebase;
 import jmri.Transit;
 import jmri.TransitSection;
 import jmri.TransitSectionAction;
+import jmri.implementation.SignalSpeedMap;
+import jmri.implementation.VirtualSignalMast;
+import jmri.jmrit.display.layoutEditor.PositionablePoint;
 import jmri.jmrit.simulation.SimulationTestLayouts;
 import jmri.jmrit.simulation.SimulationTestUtil;
 import jmri.jmrit.simulation.VirtualTrain;
@@ -121,6 +128,55 @@ public class TrainSettingsScenarioTest {
         ThreadingUtil.runOnGUI(() -> s.dispatcher().activeTrainsTableModel.setValueAt(null,
                 s.dispatcher().getActiveTrainsList().indexOf(at),
                 DispatcherFrame.ActiveTrainsTableModel.ISHELDCHECKBOX_COLUMN));
+    }
+
+    /**
+     * A train run by Signal Masts slows to the Stopping Speed before it stops
+     * at its destination, where no mast has an icon on a panel. Before, it ran
+     * at full speed until it was told to stop, as the masts' maximum line
+     * speed, taken from the icons alone, was 0.
+     */
+    @Test
+    public void testMastsWithoutIconsSlowForAStop() throws Exception {
+        signalMasts("Line3", "Line4", "Clear");
+        s.dispatcher().setSignalType(DispatcherFrame.SIGNALMAST);
+        s.dispatcher().setStoppingSpeedName("Slow");
+        assertEquals(List.of(), s.layout().getEditor().getSignalMastList(), "no mast has an icon");
+        VirtualTrain train = place();
+        ActiveTrain at = s.run(trainInfo());
+        List<Float> speeds = Collections.synchronizedList(new ArrayList<>());
+        throttle(at).addPropertyChangeListener(Throttle.SPEEDSETTING, e -> speeds.add((Float) e.getNewValue()));
+
+        s.waitFor(() -> at.getStatus() == ActiveTrain.DONE, "trip ended");
+        s.waitForStop(at, train);
+        assertEquals(s.block("Main"), SimulationTestUtil.truth(train).getFrontBlock(), "stopped in Main");
+        float slow = InstanceManager.getDefault(SignalSpeedMap.class).getSpeed("Slow") / 100.0f;
+        assertEquals(List.of(1.0f, slow, 0.0f), new ArrayList<>(speeds),
+                "full speed, the Stopping Speed as it comes into Main, and stop");
+    }
+
+    /**
+     * Put a Signal Mast each way at the boundary of two Blocks, as the Layout
+     * Editor's tools do with Add to Panel unticked.
+     */
+    private void signalMasts(String first, String second, String aspect) throws NamedBean.BadUserNameException {
+        for (PositionablePoint p : s.layout().getEditor().getPositionablePoints()) {
+            if (p.getConnect1() == null || p.getConnect2() == null
+                    || !List.of(p.getConnect1().getBlockName(), p.getConnect2().getBlockName())
+                            .containsAll(List.of(first, second))) {
+                continue;
+            }
+            SignalMast east = new VirtualSignalMast("IF$vsm:basic:one-searchlight($0001)", first + " to " + second);
+            SignalMast west = new VirtualSignalMast("IF$vsm:basic:one-searchlight($0002)", second + " to " + first);
+            for (SignalMast mast : List.of(east, west)) {
+                InstanceManager.getDefault(SignalMastManager.class).register(mast);
+                mast.setAspect(aspect);
+            }
+            p.setEastBoundSignalMast(east.getDisplayName());
+            p.setWestBoundSignalMast(west.getDisplayName());
+            return;
+        }
+        throw new IllegalArgumentException("no boundary between " + first + " and " + second);
     }
 
     @BeforeEach

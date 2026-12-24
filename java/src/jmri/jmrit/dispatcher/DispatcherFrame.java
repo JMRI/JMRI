@@ -44,6 +44,7 @@ import jmri.Section;
 import jmri.SectionManager;
 import jmri.Sensor;
 import jmri.SignalMast;
+import jmri.SignalMastManager;
 import jmri.Timebase;
 import jmri.Transit;
 import jmri.TransitManager;
@@ -51,6 +52,7 @@ import jmri.TransitSection;
 import jmri.Turnout;
 import jmri.NamedBean.DisplayOptions;
 import jmri.Transit.TransitType;
+import jmri.implementation.SignalSpeedMap;
 import jmri.jmrit.dispatcher.TaskAllocateRelease.TaskAction;
 import jmri.jmrit.dispatcher.ActiveTrain.TrainDetection;
 import jmri.jmrit.display.EditorManager;
@@ -3594,7 +3596,23 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         return _StoppingSpeedName;
     }
 
+    /**
+     * Get the speed that is full throttle where a train run by Signal Masts
+     * has no mast ahead of it: the highest any aspect of their signal systems
+     * gives. From the masts with an icon on a panel; where no mast has one, as
+     * a mast put at a Block boundary needn't, from every mast.
+     *
+     * @return the speed, above 0
+     */
     protected float getMaximumLineSpeed() {
+        if (maximumLineSpeed <= 0.0f) {
+            for (SignalMast mast : InstanceManager.getDefault(SignalMastManager.class).getNamedBeanSet()) {
+                maximumLineSpeed = Math.max(maximumLineSpeed, mast.getSignalSystem().getMaximumLineSpeed());
+            }
+        }
+        if (maximumLineSpeed <= 0.0f) {
+            maximumLineSpeed = InstanceManager.getDefault(SignalSpeedMap.class).getSpeed("Maximum");
+        }
         return maximumLineSpeed;
     }
 
