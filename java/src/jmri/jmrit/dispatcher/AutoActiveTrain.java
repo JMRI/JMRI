@@ -107,6 +107,7 @@ public class AutoActiveTrain implements ThrottleListener {
     private int _savedStatus = ActiveTrain.RUNNING;
     private int _currentRampRate = RAMP_NONE; // current Ramp Rate
     private boolean _pausingActive = false;   // true if train pausing thread is active
+    private int _taskAfterPause = NO_TASK;    // what is to be done where the train ran on to as it paused
     private DispatcherFrame _dispatcher;
 
     // persistent instance variables (saved with train info)
@@ -3353,6 +3354,10 @@ public class AutoActiveTrain implements ThrottleListener {
         if (((_autoEngineer != null) && _autoEngineer.isStopped()) || isStopping()) {
             log.debug("{}: train is already stopped or stopping.", _activeTrain.getTrainName());
             // ignore if train is already stopped or if stopping is in progress
+            if (_pausingActive && task != NO_TASK) {
+                // it has run on, as it stopped for a pause, to where its trip ends: do this when the pause is up
+                _taskAfterPause = task;
+            }
             return;
         }
 
@@ -4318,10 +4323,18 @@ public class AutoActiveTrain implements ThrottleListener {
          * it, setting its status and starting it again, is done on the layout
          * thread (Swing thread), where the train's sensor and Block events are
          * handled under the same lock.
+         * <p>
+         * A pause once begun runs its time and sets the train going again, also
+         * where the train has left the Section the pause was for, as when it ran on
+         * while stopping: leaving a Section cancels its actions, which interrupts
+         * this thread. Only terminating the train ends it. A train its operator has
+         * stopped meanwhile stays stopped when the pause is up, and one given to
+         * its operator to run by hand stays so.
          */
         @Override
         public void run() {
             // set to pause at a fast ramp rate
+            _taskAfterPause = NO_TASK;
             _pausingActive = true;
             jmri.util.ThreadingUtil.runOnLayout(() -> {
                 // TODO: use stop in section or block?
@@ -4331,8 +4344,7 @@ public class AutoActiveTrain implements ThrottleListener {
             });
             // wait for train to stop
             boolean waitNow = true;
-            boolean keepGoing = true;
-            while (waitNow) {
+            while (waitNow && !_activeTrain.isTerminating()) {
                 try {
                     Thread.sleep(101);
                     if (_autoEngineer != null) {
@@ -4343,47 +4355,73 @@ public class AutoActiveTrain implements ThrottleListener {
                         waitNow = false;
                     }
                 } catch (InterruptedException e) {
-                    log.trace("InterruptedException while waiting to stop for pause-indicates action cancelled.", e);
-                    waitNow = false;
-                    keepGoing = false;
+                    log.trace("InterruptedException while waiting to stop for pause: the train has left the Section", e);
                 }
             }
-            jmri.util.ThreadingUtil.runOnLayout(() -> _activeTrain.setStatus(ActiveTrain.PAUSED));
-            if (keepGoing) {
-                // wait for specified fast clock time
-                Timebase _clock = InstanceManager.getDefault(jmri.Timebase.class);
-                java.beans.PropertyChangeListener _clockListener = (java.beans.PropertyChangeEvent e) -> {
-                    _fastMinutes--;
-                };
-                _clock.addMinuteChangeListener(_clockListener);
-                // wait for fast minutes to tick away
-                waitNow = true;
-                while (waitNow) {
-                    try {
-                        Thread.sleep(501);
-                        if (_fastMinutes <= 0) {
-                            waitNow = false;
-                        }
-                    } catch (InterruptedException e) {
-                        log.trace("InterruptedException indicates action cancelled.", e);
-                        keepGoing = false;
+            jmri.util.ThreadingUtil.runOnLayout(this::showPaused);
+            // wait for specified fast clock time
+            Timebase _clock = InstanceManager.getDefault(jmri.Timebase.class);
+            java.beans.PropertyChangeListener _clockListener = (java.beans.PropertyChangeEvent e) -> {
+                _fastMinutes--;
+            };
+            _clock.addMinuteChangeListener(_clockListener);
+            // wait for fast minutes to tick away
+            waitNow = true;
+            while (waitNow && !_activeTrain.isTerminating()) {
+                try {
+                    Thread.sleep(501);
+                    if (_fastMinutes <= 0) {
+                        waitNow = false;
                     }
+                } catch (InterruptedException e) {
+                    log.trace("InterruptedException while paused: the train has left the Section", e);
                 }
-                _clock.removeMinuteChangeListener(_clockListener);
             }
-            final boolean resume = keepGoing;
-            jmri.util.ThreadingUtil.runOnLayoutEventually(() -> {
-                _pausingActive = false;
-                if (resume) {
-                    // this thread was not interrupted
-                    //   resume running - restore speed, status, and ramp rate
-                    setCurrentRampRate(_savedRampRate);
-                    // Set speed by signal also works if signal missing
-                    // so we dont need to restore a previous value.
-                    _activeTrain.setStatus(ActiveTrain.RUNNING);
-                    setSpeedBySignal();
-                }
-            });
+            _clock.removeMinuteChangeListener(_clockListener);
+            jmri.util.ThreadingUtil.runOnLayoutEventually(this::goOn);
+        }
+
+        /**
+         * @return true if the train has ended, or been given to its operator by
+         *         Go to Manual Mode: its status is no longer the pause's to set.
+         *         Resume Auto Running needs the status it has
+         */
+        private boolean isOver() {
+            int status = _activeTrain.getStatus();
+            return _activeTrain.isTerminating() || status == ActiveTrain.WORKING || status == ActiveTrain.READY;
+        }
+
+        private void showPaused() {
+            if (isOver()) {
+                return;
+            }
+            if (_activeTrain.getStatus() == ActiveTrain.STOPPED) {
+                // its operator stopped it as it was stopping: it pauses if it is resumed before the pause is up
+                setSavedStatus(ActiveTrain.PAUSED);
+            } else {
+                _activeTrain.setStatus(ActiveTrain.PAUSED);
+            }
+        }
+
+        private void goOn() {
+            _pausingActive = false;
+            if (isOver()) {
+                return;
+            }
+            setCurrentRampRate(_savedRampRate);
+            if (_activeTrain.getStatus() == ActiveTrain.STOPPED) {
+                // stopped meanwhile, by its operator or as track power went off: it goes on when it is resumed
+                setSavedStatus(ActiveTrain.RUNNING);
+                return;
+            }
+            _activeTrain.setStatus(ActiveTrain.RUNNING);
+            if (_taskAfterPause != NO_TASK) {
+                executeStopTasks(_taskAfterPause);
+            } else {
+                // Set speed by signal also works if signal missing
+                // so we dont need to restore a previous value.
+                setSpeedBySignal();
+            }
         }
         private int _fastMinutes = 0;
         private int _savedRampRate = RAMP_NONE;
