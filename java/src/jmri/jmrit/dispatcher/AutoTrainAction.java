@@ -159,7 +159,11 @@ public class AutoTrainAction {
                         break;
                     case TransitSectionAction.ENTRY:
                         // on entry to Section - if here Section was entered
-                        checkDelay(tsa);
+                        if (tsa.getDataWhen() <= 0 && setsSpeed(tsa)) {
+                            executeAfterBlockChanges(tsa);
+                        } else {
+                            checkDelay(tsa);
+                        }
                         break;
                     case TransitSectionAction.EXIT:
                         // on exit from Section
@@ -405,6 +409,24 @@ public class AutoTrainAction {
     }
 
     /**
+     * Whether an action sets the train's speed itself, so that Dispatcher
+     * setting the train's speed afterwards undoes it.
+     *
+     * @param tsa the action
+     * @return true if it does
+     */
+    private static boolean setsSpeed(TransitSectionAction tsa) {
+        switch (tsa.getWhatCode()) {
+            case TransitSectionAction.SETCURRENTSPEED:
+            case TransitSectionAction.RAMPTRAINSPEED:
+            case TransitSectionAction.ESTOP:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /**
      * Note that a speed an action asked for was not set: Dispatcher is
      * stopping the train or holding it stopped, or its operator has stopped it
      * or is driving it. It is not tried again.
@@ -415,6 +437,46 @@ public class AutoTrainAction {
         log.info("{}: the Transit action to set its speed to {}% in Section {} is not applied: "
                 + "the train is stopping, or is to stand, or is not running automatically",
                 _activeTrain.getTrainName(), tsa.getDataWhat1(), tsa.getTargetTransitSection().getSectionName());
+    }
+
+    /**
+     * Run an action for a Section's entry that sets the train's speed, once
+     * the train has handled the Block change that brought it into the
+     * Section. Handling that change, Dispatcher sets the train's own speed for
+     * the Block entered, which undid a speed set as the Section was entered:
+     * the Section's change is handled first, on the thread that reports it,
+     * and the Block's a few milliseconds later, from the train's queue of
+     * Block changes. The Block's change joins that queue during the event
+     * being handled now, so the action goes round the layout thread's queue
+     * (Swing thread) and then joins the train's queue behind it. It runs as an
+     * action for the Block's entry does: on the train's Block change thread,
+     * after the change has been handled. An action cleared meanwhile is not
+     * run.
+     *
+     * @param tsa the action
+     */
+    private void executeAfterBlockChanges(TransitSectionAction tsa) {
+        jmri.util.ThreadingUtil.runOnLayoutEventually(() -> queueBehindBlockChanges(tsa));
+    }
+
+    /**
+     * Run an action on the train's Block change thread, after the Block
+     * changes waiting in the train's queue have been handled. An action
+     * cleared meanwhile is not run.
+     *
+     * @param tsa the action
+     */
+    private void queueBehindBlockChanges(TransitSectionAction tsa) {
+        _activeTrain.queueBlockStateChange(() -> {
+            synchronized (this) {
+                if (_activeActionList.contains(tsa)) {
+                    executeAction(tsa);
+                } else {
+                    log.trace("Action Code[{}] cleared before the train's Block changes were handled",
+                            tsa.getWhatCode());
+                }
+            }
+        });
     }
 
     // this method is called when an event has occurred, to check if action should be delayed.
@@ -780,7 +842,11 @@ public class AutoTrainAction {
         jmri.util.ThreadingUtil.runOnLayoutEventually(() -> {
             synchronized (this) {
                 _delaying.remove(tsa);
-                if (_activeActionList.contains(tsa) || _loadsAfterTripEnd.remove(tsa)) {
+                if (tsa.getWhenCode() == TransitSectionAction.ENTRY && setsSpeed(tsa)
+                        && _activeActionList.contains(tsa)) {
+                    // the delay may be so short that the Block's change is still waiting to be handled
+                    queueBehindBlockChanges(tsa);
+                } else if (_activeActionList.contains(tsa) || _loadsAfterTripEnd.remove(tsa)) {
                     executeAction(tsa);
                 } else {
                     log.trace("Action Code[{}] cleared before its delay was up", tsa.getWhatCode());

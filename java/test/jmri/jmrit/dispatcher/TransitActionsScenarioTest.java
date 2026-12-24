@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.concurrent.atomic.AtomicReference;
 
+import jmri.Block;
 import jmri.DccThrottle;
 import jmri.NamedBean;
 import jmri.Transit;
@@ -19,6 +21,8 @@ import jmri.util.junit.annotations.DisabledIfHeadless;
 
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Transit actions run on the simulated loop: a train runs from Line2 round to
@@ -62,6 +66,60 @@ public class TransitActionsScenarioTest {
     private static DccThrottle throttle(ActiveTrain at) {
         AutoActiveTrain aat = at == null ? null : at.getAutoActiveTrain();
         return aat == null ? null : aat.getThrottle();
+    }
+
+    /**
+     * Run the train, and find the throttle's speed setting as a Block goes
+     * occupied. This listens to the Block from before the train is loaded, so
+     * ahead of Dispatcher's own listeners: the setting is the one the train
+     * ran up to the Block at, before Dispatcher has handled its entry.
+     */
+    private float speedOnEntering(String blockName) {
+        AtomicReference<ActiveTrain> train = new AtomicReference<>();
+        AtomicReference<Float> speed = new AtomicReference<>();
+        Block block = s.block(blockName);
+        block.addPropertyChangeListener(e -> {
+            DccThrottle throttle = throttle(train.get());
+            if ("state".equals(e.getPropertyName()) && block.getState() == Block.OCCUPIED && throttle != null) {
+                speed.compareAndSet(null, throttle.getSpeedSetting());
+            }
+        });
+        train.set(run());
+        s.waitFor(() -> speed.get() != null, "front into " + blockName);
+        return speed.get();
+    }
+
+    /**
+     * A speed set as the train enters the Section, with no delay, holds until
+     * it enters the Section's next Block. Before, Dispatcher set the train's
+     * own speed for the Block it had just entered a few milliseconds after the
+     * action, which undid it.
+     */
+    @ParameterizedTest(name = "what {0}")
+    @ValueSource(ints = {TransitSectionAction.SETCURRENTSPEED, TransitSectionAction.RAMPTRAINSPEED})
+    public void testSpeedSetOnSectionEntryHolds(int what) throws Exception {
+        transit();
+        line34.addAction(action(TransitSectionAction.ENTRY, "", 0, what, 40));
+        assertEquals(0.4f, speedOnEntering("Line4"), 0.001f, "still at the speed set on entering the Section");
+    }
+
+    /**
+     * A speed of 0, or an emergency stop, as the train enters the Section
+     * stops it there. As Dispatcher has it running, a later action sets it
+     * going again: a timed stop made with two actions.
+     */
+    @ParameterizedTest(name = "what {0}")
+    @ValueSource(ints = {TransitSectionAction.SETCURRENTSPEED, TransitSectionAction.ESTOP})
+    public void testStopOnSectionEntryThenSetGoing(int what) throws Exception {
+        transit();
+        line34.addAction(action(TransitSectionAction.ENTRY, "", 0, what, 0));
+        line34.addAction(action(TransitSectionAction.ENTRY, "", 5000, TransitSectionAction.SETCURRENTSPEED, 60));
+        ActiveTrain at = run();
+        s.waitFor(() -> SimulationTestUtil.truth(goods).getFrontBlock() == s.block("Line3")
+                && throttle(at).getSpeedSetting() <= 0.0f
+                && SimulationTestUtil.truth(goods).getSpeedMmPerSecond() == 0.0, "stopped in Line3");
+        s.waitFor(() -> throttle(at).getSpeedSetting() > 0.0f, "set going");
+        assertEquals(0.6f, throttle(at).getSpeedSetting(), 0.001f, "at the later action's speed");
     }
 
     /**
