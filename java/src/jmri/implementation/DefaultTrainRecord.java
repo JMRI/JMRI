@@ -110,6 +110,7 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
     private final Deque<TrailEntry> trail = new ArrayDeque<>();
     private Confidence confidence = null;
     private final Deque<SpeedCommand> commands = new ArrayDeque<>();
+    private final Deque<FunctionChange> functionChanges = new ArrayDeque<>();
 
     /**
      * Make a record: one component with no length, no locos, detected as
@@ -657,6 +658,48 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
             }
         }
         return null;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    @Nonnull
+    public List<FunctionChange> getFunctionChanges(@Nonnull LocoAddress address) {
+        List<FunctionChange> list = new ArrayList<>();
+        for (FunctionChange f : functionChanges) {
+            if (f.isFor(address)) {
+                list.add(f);
+            }
+        }
+        return list;
+    }
+
+    /**
+     * A function of one of the train's locos turned on or off. A change to
+     * the state the function already has, as last heard, is not kept. Called
+     * by the {@link TrainRecordSpeedWatcher}.
+     *
+     * @param change the change
+     * @since 5.19.3
+     */
+    @InvokeOnLayoutThread
+    void functionChanged(@Nonnull FunctionChange change) {
+        if (disposed) {
+            return;
+        }
+        for (Iterator<FunctionChange> i = functionChanges.descendingIterator(); i.hasNext();) {
+            FunctionChange f = i.next();
+            if (f.isFor(change.getAddress()) && f.getFunction() == change.getFunction()) {
+                if (f.isOn() == change.isOn()) {
+                    return;
+                }
+                break;
+            }
+        }
+        functionChanges.addLast(change);
+        while (functionChanges.size() > FUNCTION_CHANGES_LENGTH) {
+            functionChanges.removeFirst();
+        }
+        firePropertyChange(PROPERTY_FUNCTION, null, change);
     }
 
     /**

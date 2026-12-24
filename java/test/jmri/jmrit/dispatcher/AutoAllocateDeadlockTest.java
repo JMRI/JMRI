@@ -69,6 +69,7 @@ public class AutoAllocateDeadlockTest {
         when(at.getTrainName()).thenReturn(name);
         when(at.getTransit()).thenReturn(transit);
         when(at.getMode()).thenReturn(ActiveTrain.AUTOMATIC);
+        when(at.getAutoRun()).thenReturn(true);
         when(at.getAllocateMethod()).thenReturn(ActiveTrain.ALLOCATE_AS_FAR_AS_IT_CAN);
         when(at.getSignalType()).thenReturn(DispatcherFrame.SECTIONSALLOCATED);
         when(at.getStarted()).thenReturn(true);
@@ -169,6 +170,70 @@ public class AutoAllocateDeadlockTest {
         AllocationRequest eToS1 = request(e, s1, 2);
         scan(eToS1);
         verify(df, never()).allocateSection(eq(eToS1), any());
+    }
+
+    /**
+     * E alone, with loop B full of stock that has no Active Train, so that
+     * there is nowhere beyond the single line to stop for now. S1, the first
+     * Section of the line, is marked safe in E's Transit, but E can't stop in it.
+     */
+    private AllocationRequest requestForSafeSectionItCannotStopIn() {
+        trains.remove(w);
+        occupancy.put(b1, Section.OCCUPIED);
+        occupancy.put(b2, Section.OCCUPIED);
+        e.getTransit().getTransitSectionListBySeq(2).get(0).setSafe(true);
+        return request(e, s1, 2);
+    }
+
+    /**
+     * A train not allocated by safe Sections isn't given a Section too short
+     * for it to wait in just because it is marked safe: it would be told to
+     * stop there, and run on into track it doesn't have.
+     */
+    @Test
+    public void testSafeMarkIsNoPlaceForATrainThatCannotStopThere() {
+        AllocationRequest eToS1 = requestForSafeSectionItCannotStopIn();
+        scan(eToS1);
+        verify(df, never()).allocateSection(eq(eToS1), any());
+    }
+
+    /**
+     * The same while the train waits for its throttle: its mode isn't
+     * automatic until it has one, but no one is driving it.
+     */
+    @Test
+    public void testNoPlaceThereWhileWaitingForItsThrottle() {
+        when(e.getMode()).thenReturn(ActiveTrain.DISPATCHED);
+        AllocationRequest eToS1 = requestForSafeSectionItCannotStopIn();
+        scan(eToS1);
+        verify(df, never()).allocateSection(eq(eToS1), any());
+    }
+
+    @Test
+    public void testATrainDrivenByHandCanStopAnywhere() {
+        when(e.getMode()).thenReturn(ActiveTrain.MANUAL);
+        AllocationRequest eToS1 = requestForSafeSectionItCannotStopIn();
+        scan(eToS1);
+        verify(df).allocateSection(eToS1, null);
+    }
+
+    @Test
+    public void testRunPastASafeSectionGivenWhenItsEndIsFree() {
+        AllocationRequest eToS1 = requestForSafeSectionItCannotStopIn();
+        occupancy.put(b1, Section.UNOCCUPIED);
+        scan(eToS1);
+        verify(df).allocateSection(eToS1, null);
+        AllocationRequest eToS2 = request(e, s2, 3);
+        scan(eToS2);
+        verify(df).allocateSection(eToS2, null);    // the rest of the same run
+    }
+
+    @Test
+    public void testSafeMarkIsAPlaceForATrainAllocatedBySafeSections() {
+        when(e.getAllocateMethod()).thenReturn(ActiveTrain.ALLOCATE_BY_SAFE_SECTIONS);
+        AllocationRequest eToS1 = requestForSafeSectionItCannotStopIn();
+        scan(eToS1);
+        verify(df).allocateSection(eToS1, null);
     }
 
     @BeforeEach

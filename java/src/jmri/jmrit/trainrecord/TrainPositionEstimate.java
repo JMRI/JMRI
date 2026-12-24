@@ -27,6 +27,7 @@ public final class TrainPositionEstimate {
     private final double minMm;
     private final double unlimitedMinMm;
     private final double maxMm;
+    private final double bestMm;
     private final boolean limitedByBlock;
     private final double minSpeed;
     private final double maxSpeed;
@@ -74,8 +75,39 @@ public final class TrainPositionEstimate {
     public TrainPositionEstimate(@Nonnull Block block, @Nonnull TrainRecord.End end, double minMm,
             double unlimitedMinMm, double maxMm, boolean limitedByBlock, double minSpeed, double maxSpeed,
             long timeNanos) {
+        this(block, end, minMm, unlimitedMinMm, maxMm, (minMm + maxMm) / 2, limitedByBlock, minSpeed, maxSpeed,
+                timeNanos);
+    }
+
+    /**
+     * @param block          the Block the leading end entered
+     * @param end            the end of the train that leads
+     * @param minMm          the least distance it can have gone into the
+     *                       Block, in millimetres
+     * @param unlimitedMinMm the least distance as its speed alone gives it,
+     *                       before the Block's length limited it, in
+     *                       millimetres; no less than minMm
+     * @param maxMm          the most, in millimetres
+     * @param bestMm         the likeliest distance, in millimetres, from
+     *                       minMm to maxMm
+     * @param limitedByBlock true if the train's detected part was taken to
+     *                       have gone no further than the Block's length, as
+     *                       it hasn't been seen to enter the next Block
+     * @param minSpeed       the least speed it can now be moving at, in
+     *                       millimetres per second
+     * @param maxSpeed       the most, in millimetres per second
+     * @param timeNanos      the moment, on the {@link System#nanoTime()}
+     *                       scale
+     * @since 5.19.3
+     */
+    public TrainPositionEstimate(@Nonnull Block block, @Nonnull TrainRecord.End end, double minMm,
+            double unlimitedMinMm, double maxMm, double bestMm, boolean limitedByBlock, double minSpeed,
+            double maxSpeed, long timeNanos) {
         if (!(minMm >= 0) || !(maxMm >= minMm) || !(unlimitedMinMm >= minMm)) {
             throw new IllegalArgumentException("not a range of distances: " + minMm + " to " + maxMm);
+        }
+        if (!(bestMm >= minMm) || !(bestMm <= maxMm)) {
+            throw new IllegalArgumentException("likeliest distance " + bestMm + " is not from " + minMm + " to " + maxMm);
         }
         if (!(minSpeed >= 0) || !(maxSpeed >= minSpeed)) {
             throw new IllegalArgumentException("not a range of speeds: " + minSpeed + " to " + maxSpeed);
@@ -85,6 +117,7 @@ public final class TrainPositionEstimate {
         this.minMm = minMm;
         this.unlimitedMinMm = unlimitedMinMm;
         this.maxMm = maxMm;
+        this.bestMm = bestMm;
         this.limitedByBlock = limitedByBlock;
         this.minSpeed = minSpeed;
         this.maxSpeed = maxSpeed;
@@ -134,6 +167,21 @@ public final class TrainPositionEstimate {
      */
     public double getMaxMm() {
         return maxMm;
+    }
+
+    /**
+     * The one figure to use where a range won't do, as for stopping a train:
+     * the distance as the decoder's momentum gives it. The range runs from
+     * that to the distance with no momentum at all, and decoders do have the
+     * momentum their CVs say. An estimate made without this figure gives the
+     * middle of its range.
+     *
+     * @return the likeliest distance its leading end has gone into the Block,
+     *         in millimetres, from {@link #getMinMm()} to {@link #getMaxMm()}
+     * @since 5.19.3
+     */
+    public double getBestMm() {
+        return bestMm;
     }
 
     /**

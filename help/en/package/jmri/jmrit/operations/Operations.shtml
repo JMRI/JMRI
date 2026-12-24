@@ -6528,6 +6528,13 @@ Command sequences should also be enclose in "strong" formatting.    jerryg2003 2
       selected for the train in the <a href="#Trains">Trains</a> window or if the train fails to
       build.
 
+      <h5>Build Selected Trains</h5>
+      This acton is the same as the "Build" button found at the bottom row of the Trains window. It
+      always builds the trains in chronological order based on the train's departure time. This
+      acton will only build a train if it's selected in the build column of the Trains window. This
+      acton will never fail, however a message pop up will occur if a train fails to build and the
+      Trains window "Messages" checkbox is selected.
+
       <h5>Preview or Print Train Manifest</h5>
       This action's name and function depends on the "Preview" checkbox in the <a href="#Trains">Trains</a>
       window. If the "Preview" checkbox is selected, then the action becomes "Preview Train
@@ -6558,6 +6565,14 @@ Command sequences should also be enclose in "strong" formatting.    jerryg2003 2
       You must choose a train using the "Train" menu. This action will fail if a train isn't
       selected from the "Train" menu, of if there isn't an Excel program configured and enabled.
       Failure info messages are sent to the system console.
+
+      <h5>Run Excel for Selected Trains</h5>
+      This acton is the same as the "Run" button found at the bottom row of the Trains window. It
+      will always run the excel program for trains in chronological order based on the train's
+      departure time. This acton will only run excel for a train if it's selected in the build
+      column of the Trains window. This acton will fail if the excel program isn't properly
+      configured. Error message pop ups will occur if the Trains window "Messages" checkbox is
+      selected and a train wasn't built.
 
       <h5>Move Train</h5>
       This action will move the selected train to the next location in a train's route, or terminate

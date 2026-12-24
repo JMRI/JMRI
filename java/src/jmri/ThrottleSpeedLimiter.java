@@ -31,4 +31,22 @@ public interface ThrottleSpeedLimiter {
      */
     float getSpeedLimit(@Nonnull LocoAddress address);
 
+    /**
+     * The highest speed a throttle may command for a locomotive going one
+     * way. A limit can hold a locomotive back from going one way only, such
+     * as towards track another train holds, and leave it free to back away.
+     * Throttles built on {@link jmri.jmrix.AbstractThrottle} ask this, with
+     * their direction, on the same terms as {@link #getSpeedLimit(LocoAddress)}.
+     * <p>
+     * This default gives the locomotive's limit whichever way it goes.
+     *
+     * @param address the locomotive's address
+     * @param forward true for the throttle's forward direction
+     * @return the limit, as {@link #getSpeedLimit(LocoAddress)} returns it
+     * @since 5.19.3
+     */
+    default float getSpeedLimit(@Nonnull LocoAddress address, boolean forward) {
+        return getSpeedLimit(address);
+    }
+
 }
