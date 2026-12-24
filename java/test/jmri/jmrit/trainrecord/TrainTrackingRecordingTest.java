@@ -426,7 +426,8 @@ public class TrainTrackingRecordingTest {
                 "100\traw\tIS1\tACTIVE", "100\traw\tIS1\tINACTIVE", "100\traw\tIS1\tACTIVE"),
                 StandardCharsets.UTF_8);
         TrainTrackingRecording.replay(file, 0).join(10_000);
-        JUnitUtil.waitFor(() -> s.getKnownState() == Sensor.ACTIVE, "the lasting change taken after the debounce");
+        // wait for the listener, not the state: a Sensor sets its state before it tells its listeners
+        JUnitUtil.waitFor(() -> !known.isEmpty(), "the lasting change taken after the debounce");
         assertEquals(List.of(Sensor.ACTIVE), known, "the pulse made no change of known state");
     }
 
