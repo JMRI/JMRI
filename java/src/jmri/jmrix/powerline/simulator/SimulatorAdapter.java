@@ -31,9 +31,9 @@ public class SimulatorAdapter extends SerialPortController implements Runnable {
 
     // internal ends of the pipes
 
-    //private DataOutputStream outpipe = null; // feed pin
+    private DataOutputStream outpipe = null; // feed pin
 
-    //private DataInputStream inpipe = null; // feed pout
+    private DataInputStream inpipe = null; // read from pout
 
     public SimulatorAdapter() {
         super(new SpecificSystemConnectionMemo());
@@ -41,10 +41,12 @@ public class SimulatorAdapter extends SerialPortController implements Runnable {
 
     @Override
     public String openPort(String portName, String appName) {
-        try (PipedOutputStream tempPipeI = new ImmediatePipedOutputStream();
-            PipedOutputStream tempPipeO = new ImmediatePipedOutputStream()) {
-
+        try {
+            PipedOutputStream tempPipeI = new ImmediatePipedOutputStream();
             pout = new DataOutputStream(tempPipeI);
+            inpipe = new DataInputStream(new PipedInputStream(tempPipeI));
+            PipedOutputStream tempPipeO = new ImmediatePipedOutputStream();
+            outpipe = new DataOutputStream(tempPipeO);
             pin = new DataInputStream(new PipedInputStream(tempPipeO));
             opened = true;
             return null; // indicates OK return
