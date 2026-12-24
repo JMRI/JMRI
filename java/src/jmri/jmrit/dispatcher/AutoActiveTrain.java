@@ -2341,11 +2341,26 @@ public class AutoActiveTrain implements ThrottleListener {
         return false;
     }
 
+    /**
+     * The Section ahead is allocated to a train that is to stop as the Block
+     * behind it empties. If that Block has just emptied, and the train has not
+     * been told of it yet, it is given its speed again when it is, in place of
+     * stopping, unless the stop has a task to run.
+     */
+    private void runOnWhenTailClears() {
+        WaitForTrainToStop wait = _waitForTrainToStop;
+        if (_stoppingByBlockOccupancy && _stoppingBlock != null && _stoppingBlock.getState() == Block.UNOCCUPIED
+                && wait != null && wait._task == NO_TASK) {
+            _needSetSpeed = true;
+        }
+    }
+
     private void setSpeedBySectionsAllocated() {
         if (!canSpeedBeSetOrChecked()) {
             log.trace("[{}]:cannot set speed.",getActiveTrain().getActiveTrainName());
             return;
         }
+        runOnWhenTailClears();
 
         if (_stoppingByBlockOccupancy && (_stoppingBlock != null && _stoppingBlock.getState() == Block.UNOCCUPIED))
             // we are awaiting a delayed stop
@@ -2791,6 +2806,7 @@ public class AutoActiveTrain implements ThrottleListener {
         cancelStoppingBySensor();
         _stoppingByBlockOccupancy = false;
         _stoppingBlock = null;
+        _needSetSpeed = false; // it was for this stop
         _stoppingUsingSpeedProfile = false;
         forgetStopByDistance();
         if (_autoEngineer != null) {

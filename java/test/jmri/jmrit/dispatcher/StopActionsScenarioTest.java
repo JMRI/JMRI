@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import jmri.Block;
 import jmri.DccThrottle;
 import jmri.InstanceManager;
 import jmri.Sensor;
@@ -123,6 +124,39 @@ public class StopActionsScenarioTest {
         synchronized (ran) {
             return new ArrayList<>(ran);
         }
+    }
+
+    /**
+     * A train is slowing to stop as its tail leaves the Block behind, for want
+     * of the next Section. That Section is allocated just as the Block empties,
+     * before the train has been told of it: the train runs on. Before, it
+     * stopped, and stood with the track ahead allocated to it.
+     */
+    @Test
+    public void testRunsOnWhereTheNextSectionIsAllocatedAsItsTailClears() throws Exception {
+        toMain();
+        TrainInfo info = info("Line2", "Main");
+        info.setAllocationMethod(1);
+        run(info);
+        waitForFrontIn("Line3");
+        s.waitFor(() -> isAllocated("Line4"), "Line4 allocated");
+        at.holdAllocation(true);
+        waitForFrontIn("Line4");
+        AutoActiveTrain train = at.getAutoActiveTrain();
+        s.waitFor(() -> setting() > 0.0f && setting() < 0.2f, "slowing to stop in Line4");
+        synchronized (train) { // it is not told of anything meanwhile
+            s.waitFor(() -> s.block("Line3").getState() == Block.UNOCCUPIED, "Line3 empty");
+            at.holdAllocation(false);
+            InstanceManager.getDefault(DispatcherFrame.class).queueScanOfAllocationRequests();
+            s.waitFor(() -> isAllocated("West"), "West allocated");
+            train.setSpeedBySignal();
+        }
+        waitForFrontIn("Main");
+    }
+
+    private boolean isAllocated(String section) {
+        return at.getAllocatedSectionList().stream()
+                .anyMatch(as -> section.equals(as.getSection().getUserName()));
     }
 
     /**
