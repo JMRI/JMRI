@@ -643,6 +643,13 @@
           as ringing the bell or sounding the horn will be skipped.</p>
         </li>
 
+        <li id="fnumbers">
+          <p><strong>F-Numbers</strong> are the throttle functions that <strong>Actions</strong> use
+          for the train's light, bell and horn: 0, 1 and 2 unless you change them.
+          <span class="since">since 5.19.4</span>The bell and horn use the train's numbers; before,
+          only the light did, and the bell was always 1 and the horn 2.</p>
+        </li>
+
         <li>
           <p>Check <strong>Run in reverse</strong> if the locomotive is to be run in reverse
           through the Transit. This should not be confused with the direction through the Transit,

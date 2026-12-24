@@ -444,7 +444,10 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                 // Physics: runtime parameters from TrainInfo
                 aat.setAdditionalTrainWeightMetricTonnes(info.getAdditionalTrainWeightMetricTonnes());
                 aat.setRollingResistanceCoeff(info.getRollingResistanceCoeff());
+                aat.setDriverPowerPercent(info.getDriverPowerPercent());
                 aat.setFunctionLight(info.getFNumberLight());
+                aat.setFunctionBell(info.getFNumberBell());
+                aat.setFunctionHorn(info.getFNumberHorn());
                 getAutoTrainsFrame().addAutoActiveTrain(aat);
                 if (!aat.initialize()) {
                     log.error("ERROR initializing autorunning for train {}", at.getTrainName());
