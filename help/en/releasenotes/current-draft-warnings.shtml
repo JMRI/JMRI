@@ -1,15 +1,6 @@
 
     <!-- contains new warnings for the release under development -->
     <li>
-        <strong>Dispatcher: the turnouts of a Section allocated to a train are
-        now locked until the Section is released.</strong>
-        A panel, a Route, a Logix, a LogixNG or a script can no longer change
-        a turnout the train needs there: the command is refused, and the log
-        says which train holds the turnout. One changed from outside JMRI,
-        such as by a cab or a push button, is set back at once. If something
-        on your layout has to change turnouts in allocated Sections, uncheck
-        Hold Turnouts in Allocated Sections in Dispatcher's Options. See the
-        Dispatcher section of the release notes.
     </li>
     <li>
     </li>
