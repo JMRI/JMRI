@@ -79,6 +79,14 @@
       fast for it, or a Block length that is too short. How much slower than its profile a train
       may run is set in <strong>Preferences &rArr; Train Tracking &rArr; How long a train
       may take to reach the next Block</strong>, from 1 to 5 times as long, 1.5 unless changed.
+      A train the track itself has stopped, in a braking section (see the Edit Block window's
+      <strong>Braking Section</strong>) whose <strong>cleared by</strong> mast shows its stop
+      aspect, or which has no such mast, is not reported stalled either, if its lead loco's
+      roster entry says it obeys braking sections: give the roster entry the attribute
+      <code>ObeysBrakingSections</code> with the value <code>yes</code> (in the roster entry's
+      Media tab). Without that attribute nothing changes. The braking section is the one towards
+      the Block the train's way on is set to; where no way on is set, as when a turnout ahead is
+      set against the train, a braking section towards any Block on holds it.
       To have a window open for each such train as well, turn it on in <strong>Preferences &gt;
       Messages &gt; Train Tracking Warnings</strong>; it is off unless turned on. In the window,
       <strong>Show Me</strong> opens the Block dialog and <strong>Later</strong> closes the
@@ -100,6 +108,18 @@
       first and the Block after the empty one becomes occupied later, as with a short train. A
       train kept in a Block that emptied is not taken to be seen again there if another train,
       told to move, could have come in.</p>
+
+      <p><span class="since">since 5.19.3</span>The Block a train's front is in, with its rear
+      still in the Block behind, that shows empty while the train is told to run on into it, half
+      a second or more after the front entered it, is a detector dropping out: the front can't
+      have left it backwards. The train is kept there, Position estimated, and seen again when the
+      Block shows occupied, still from when its front first entered it, so where it is in the
+      Block is still known. Before, the train was taken to have left the Block and entered it
+      again, and its position in the Block counted from there. A Block ahead shown occupied for
+      less than half a second, as by a flicker, is still taken as the front entering and leaving
+      it. One shown occupied for longer with nothing there is taken to be the train running into
+      it; if the train is then told to go the other way, and the Block behind that one empties
+      while the train is still seen further back, the train is taken out of both.</p>
 
       <p>A Block behind a train, not told to change direction, that shows occupied again just
       after the train's rear left it is taken as the rear seen again, not as the train
@@ -209,6 +229,27 @@
       prediction every time has a profile that can be trusted between detectors; one whose
       arrivals vary widely does not.</p>
 
+      <p><span class="since">since 5.19.3</span>A train is compared with its speed profile only
+      once it has run the length of a Block at one speed command: not in the Block after the one
+      its speed was changed in, nor in the Block after the one it was placed in, where it may
+      still be picking up or losing speed. Once a train has been compared at least five times
+      and its arrivals agree (they vary by no more than 5%), train tracking works out where it
+      is within a Block from the speed it has been measured to run at, in place of the speed its
+      profile gives: a loco that is cold, or has a heavier train than it was profiled with, is
+      then shown where it is and not where its profile would have it. A train measured at less
+      than 70% or more than 140% of its profile is left at its profile's speeds, as something
+      else is wrong, such as another loco's profile or the wrong scale.</p>
+
+      <p><span class="since">since 5.19.3</span>Where train tracking has measured how late a
+      Block's detector reports a train arriving (the Blocks tab), it takes the train to have
+      entered the Block that much before its sensor reported. Unless a detector's own delay has
+      been entered, the figure is the least the delay can be, so the train is never put further
+      on than it is.</p>
+
+      <p><span class="since">since 5.19.3</span>Dispatcher can stop a train from where train
+      tracking has it: see <a href="../dispatcher/NewTrain.shtml#reckoninblock">Reckon Position in
+      Block</a> for an automatic train. Train tracking still commands nothing itself.</p>
+
       <p>Only detectors are measured from. A Block whose occupancy sensor is an internal
       sensor, set by a script, Logix or LogixNG rather than by hardware on the layout, is
       followed but not measured. With simulated trains, where there is no layout hardware, the
@@ -311,6 +352,35 @@
       replay, if it is still running, and puts back the state the recording started with,
       with its trains where they started, ready to replay again. A recording made before 5.19.3
       has no starting state, so there is nothing to return to.</p>
+
+      <h2 id="hold">Blocks a train may still be in</h2>
+
+      <p><span class="since">since 5.19.3</span>A train detected only in part leaves Blocks that show empty while some of it is still
+      there: the coaches behind a loco detected Head Only, for example. With <strong>Tools &gt;
+      Train Tracking &gt; Hold Blocks a Train May Still Be In</strong> checked (off unless
+      checked), train tracking gives each Block the trains a part of which may still be in it,
+      and the Block dialog says so (<em>May still hold part of ...</em>), with why. The Block
+      stays empty as its detector shows it. Such a Block is held by the train, like a Block held
+      by Dispatcher or a Warrant, but Dispatcher, Warrants and Entry/Exit don't keep off it
+      yet.</p>
+
+      <p>How far a train reaches is worked out from its length (the longest length any source
+      gives it, such as Max Train Length in Dispatcher), less what its detection covers. The part
+      it can't see is laid back along the Blocks the train came through, from its trailing end,
+      or along the paths that are set, from its leading end, when it is pushed. Each Block counts
+      the length of the way through it, from its Routes tab, else its own length; a Block with no
+      length counts as nothing, so more Blocks are held rather than fewer. A train whose length
+      isn't known is taken to be no longer than its detected part.</p>
+
+      <p>A Block can read empty while a train is still in it, if the train's detection drops out
+      for a moment. So for a train whose length is known, however it is detected, its rear is
+      taken to be its length behind its front, and a Block behind its front is held until the
+      front has surely gone far enough on for the rear to have left it. How far the front has
+      surely gone is the least it can have gone, from its lead loco's speed profile slowed by the
+      arrival allowance (Preferences &gt; Train Tracking), the speeds it was commanded, its
+      momentum and start delay, and its Brake, Drive Hold, Shunting and Load functions; with no
+      profile, the Block is held until the front reaches a Block far enough on. A train that
+      stops holds the Blocks behind it until it moves on.</p>
 
       <h2 id="blockTable">The Block Table</h2>
 

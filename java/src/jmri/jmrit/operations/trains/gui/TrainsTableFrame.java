@@ -20,7 +20,6 @@ import jmri.jmrit.operations.setup.gui.*;
 import jmri.jmrit.operations.trains.Train;
 import jmri.jmrit.operations.trains.TrainManager;
 import jmri.jmrit.operations.trains.excel.SetupExcelProgramFrameAction;
-import jmri.jmrit.operations.trains.excel.TrainCustomManifest;
 import jmri.jmrit.operations.trains.schedules.*;
 import jmri.jmrit.operations.trains.tools.*;
 import jmri.swing.JTablePersistenceManager;
@@ -351,7 +350,7 @@ public class TrainsTableFrame extends OperationsFrame implements java.beans.Prop
             openFile();
         }
         if (ae.getSource() == runFileButton) {
-            runExcel();
+            trainManager.runSelectedTrains(getSortByList());
         }
         if (ae.getSource() == switchListsButton) {
             if (tslef != null) {
@@ -389,46 +388,6 @@ public class TrainsTableFrame extends OperationsFrame implements java.beans.Prop
                 }
             }
         }
-    }
-
-    private void runExcel() {
-        // Run on thread since addCsvFile(file) can wait for excel program to complete
-        Thread runExcel = jmri.util.ThreadingUtil.newThread(() -> {
-            // Processes the CSV Manifest files using an external custom program.
-            TrainCustomManifest tcm = InstanceManager.getDefault(TrainCustomManifest.class);
-            if (!tcm.doesExcelFileExist()) {
-                log.warn("Manifest creator file not found!, directory path: {}, file name: {}",
-                        tcm.getDirectoryPathName(),
-                        tcm.getFileName());
-                JmriJOptionPane.showMessageDialog(this,
-                        Bundle.getMessage("LoadDirectoryNameFileName",
-                                tcm.getDirectoryPathName(), tcm.getFileName()),
-                        Bundle.getMessage("ManifestCreatorNotFound"), JmriJOptionPane.ERROR_MESSAGE);
-                return;
-            }
-            List<Train> trains = getSortByList();
-            for (Train train : trains) {
-                if (train.isBuildEnabled()) {
-                    if (!train.isBuilt() && trainManager.isBuildMessagesEnabled()) {
-                        int response = JmriJOptionPane.showConfirmDialog(this,
-                                Bundle.getMessage("NeedToBuildBeforeRunFile",
-                                        train.getName()),
-                                Bundle.getMessage("ErrorTitle"), JmriJOptionPane.OK_CANCEL_OPTION);
-                        if (response != JmriJOptionPane.OK_OPTION) {
-                            break;
-                        }
-                    } else if (train.isBuilt()) {
-                        // Add csv manifest file to our collection to be processed.
-                        tcm.addCsvFile(train.createCsvManifestFile());
-                        train.setPrinted(true);
-                    }
-                }
-            }
-            // Now run the user specified custom Manifest processor program
-            tcm.process();
-        });
-        runExcel.setName("Run Excel program"); // NOI18N
-        runExcel.start();
     }
 
     SortOrder _status = SortOrder.ASCENDING;

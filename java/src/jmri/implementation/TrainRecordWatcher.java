@@ -64,7 +64,12 @@ import jmri.util.ThreadingUtil;
  * several trains could have, each is {@link Confidence#AMBIGUOUS} as
  * above.</li>
  * <li>When a Block a train is in goes unoccupied and the train is still in
- * other Blocks, it has left that Block if the Block is at one of its ends.
+ * other Blocks, it has left that Block if the Block is at one of its ends,
+ * unless it is the Block its leading end was last seen to enter, half a
+ * second or more before, and the train is told to run on into it: the
+ * leading end can't have left it
+ * backwards, so the train is kept there, {@link Confidence#ESTIMATED}, as
+ * for a drop-out below, and seen again when the Block shows occupied.
  * If it was the train's only Block, or one between others, the train is
  * kept there, {@link Confidence#ESTIMATED}: a drop-out and a departure onto
  * undetected track can't be told apart here. If the train is then seen to
@@ -479,6 +484,13 @@ public class TrainRecordWatcher {
         }
         return found;
     }
+
+    /**
+     * How long, in seconds, the leading end must have been in a Block for
+     * the Block emptying, with the train still in the Block behind and
+     * running on into it, to be taken as its detector dropping out.
+     */
+    static final double IN_FOR_DROP_OUT_SECONDS = 0.5;
 
     /**
      * How long after a train is told to stop it is taken to have stopped, in
@@ -1044,9 +1056,116 @@ public class TrainRecordWatcher {
     }
 
     /**
-     * A Block went unoccupied.
+     * Whether a train in more than one Block is running on into the Block its
+     * leading end is in: the leading end was last seen to enter it, at least
+     * {@link #IN_FOR_DROP_OUT_SECONDS} ago, the train has been told no other
+     * direction since, and is told to move. A Block ahead shown occupied for
+     * less than that is taken to have been shown occupied for a moment, as by
+     * a flicker, rather than to have had its detector drop out under the
+     * train.
+     *
+     * @param r      the train
+     * @param blocks its Blocks, front first
+     * @param block  one of its Blocks at an end
+     * @param now    when the Block emptied
+     * @return true if the Block is the one its leading end is in and it is
+     *         running on into it; false if not, or not known
      */
-    private void unoccupied(Block block) {
+    private boolean runningInto(@Nonnull DefaultTrainRecord r, @Nonnull List<Block> blocks, @Nonnull Block block,
+            long now) {
+        TrainRecord.End leading = r.isFrontKnown() ? r.getLeadingEnd() : null;
+        List<TrainRecord.TrailEntry> trail = r.getTrail();
+        if (leading == null || trail.isEmpty()) {
+            return false;
+        }
+        Block leadingBlock = leading == TrainRecord.End.FRONT ? blocks.get(0) : blocks.get(blocks.size() - 1);
+        TrainRecord.TrailEntry last = trail.get(trail.size() - 1);
+        return block == leadingBlock && last.getBlock() == block && last.getEnd() == leading
+                && now - last.getTimeNanos() >= (long) (IN_FOR_DROP_OUT_SECONDS * 1e9)
+                && sameDirectionSince(r, last.getTimeNanos(), now) && Boolean.TRUE.equals(isMoving(r, now));
+    }
+
+    /**
+     * The Blocks at one end that a train has been kept in as a drop-out, when
+     * it turns out to have backed away from them. A Block ahead shown occupied
+     * for a while with no train there, as by a fault, is taken to be the train
+     * running into it, and its emptying to be a drop-out under the train. If
+     * the train has since been told to go the other way, and the Block behind
+     * that one empties while the train is still seen behind it, the train has
+     * left them both.
+     *
+     * @param r      the train
+     * @param blocks its Blocks, front first
+     * @param i      the index of the Block that emptied
+     * @param now    when it emptied
+     * @return the Blocks beyond it to take the train out of, the one at its
+     *         end first; empty if the train isn't known to have backed away
+     */
+    @Nonnull
+    private List<Block> keptWhereItBackedAwayFrom(@Nonnull DefaultTrainRecord r, @Nonnull List<Block> blocks, int i,
+            long now) {
+        if (i == 0 || i == blocks.size() - 1) {
+            return List.of();
+        }
+        for (boolean atFirst : new boolean[]{true, false}) {
+            List<Block> beyond = new ArrayList<>(atFirst ? blocks.subList(0, i) : blocks.subList(i + 1, blocks.size()));
+            List<Block> behind = atFirst ? blocks.subList(i + 1, blocks.size()) : blocks.subList(0, i);
+            if (!atFirst) {
+                Collections.reverse(beyond);
+            }
+            TrainRecord.TrailEntry into = null;
+            for (TrainRecord.TrailEntry e : r.getTrail()) {
+                if (e.getBlock() == beyond.get(0)) {
+                    into = e;
+                }
+            }
+            if (into != null && beyond.stream().allMatch(b -> detector(b) != null && b.getState() != Block.OCCUPIED)
+                    && behind.stream().anyMatch(b -> detector(b) != null && b.getState() == Block.OCCUPIED
+                            && !placer.isUntrusted(b))
+                    && toldToTurnBack(r, into.getTimeNanos(), now)) {
+                return beyond;
+            }
+        }
+        return List.of();
+    }
+
+    /**
+     * @param r     a train
+     * @param since a moment
+     * @param until a later moment
+     * @return true if its lead loco was last told, by the second moment, to go
+     *         the other way from what it had been told by the first; false if
+     *         not, or if either isn't known
+     */
+    private static boolean toldToTurnBack(@Nonnull TrainRecord r, long since, long until) {
+        jmri.BasicRosterEntry entry = r.getFirstRosterEntry();
+        jmri.LocoAddress lead = entry == null ? null : entry.getDccLocoAddress();
+        if (lead == null) {
+            return false;
+        }
+        Boolean before = null;
+        Boolean after = null;
+        for (TrainRecord.SpeedCommand cmd : r.getCommands(lead)) {
+            if (cmd.getTimeNanos() > until) {
+                break;
+            }
+            if (!cmd.isRelease()) {
+                after = cmd.isForward();
+                if (cmd.getTimeNanos() <= since) {
+                    before = after;
+                }
+            }
+        }
+        return before != null && !before.equals(after);
+    }
+
+    /**
+     * A Block went unoccupied.
+     *
+     * @param block     the Block
+     * @param timeNanos when its sensor reported it empty
+     */
+    private void unoccupied(Block block, long timeNanos) {
         placer.unexplained(block, false);
         unexplained.remove(block);
         if (placer.isUntrusted(block)) {
@@ -1066,6 +1185,25 @@ public class TrainRecordWatcher {
                 continue;
             }
             boolean atEnd = (i == 0 || i == blocks.size() - 1);
+            if (blocks.size() > 1 && atEnd && runningInto(r, blocks, block, timeNanos)) {
+                // the Block its leading end is in emptied while the train runs on into it, still in the Block
+                // behind: the leading end can't have left it backwards, so its detector has dropped out. It is kept
+                // there, and seen again when the Block shows occupied, still from when it first entered
+                if (r.getConfidence() == Confidence.CONFIRMED) {
+                    r.setConfidence(Confidence.ESTIMATED, reason(Reason.Rule.KEPT_AFTER_DROPOUT, block, Instant.now()));
+                }
+                continue;
+            }
+            List<Block> neverThere = keptWhereItBackedAwayFrom(r, blocks, i, timeNanos);
+            if (!neverThere.isEmpty()) {
+                // kept in the Block ahead as a drop-out, but it has backed away from there and is seen behind this one
+                neverThere.forEach(b -> r.left(b, Reason.Rule.LEFT));
+                r.left(block, Reason.Rule.LEFT);
+                if (r.getConfidence() == Confidence.ESTIMATED) {
+                    r.setConfidence(Confidence.CONFIRMED, reason(Reason.Rule.LEFT, block, Instant.now()));
+                }
+                continue;
+            }
             if (blocks.size() > 1 && atEnd) {
                 enterAtOtherEnd(r, i == 0);
                 r.left(block, Reason.Rule.LEFT);
@@ -1732,6 +1870,9 @@ public class TrainRecordWatcher {
         private Instant rawActiveTime = null;
         /** The detector has stopped seeing a train, but its delay to inactive still shows it occupied. */
         private boolean rawEmpty = false;
+        // when the sensor first reported inactive, until the Block shows empty
+        private boolean rawInactive = false;
+        private long rawInactiveNanos = 0;
         private final PropertyChangeListener blockListener = this::blockChanged;
         private final PropertyChangeListener sensorListener = this::sensorChanged;
         private final Sensor.RawStateListener rawListener = this::rawChanged;
@@ -1762,6 +1903,7 @@ public class TrainRecordWatcher {
             sensor = s;
             rawActiveTime = null;
             rawEmpty = false;
+            rawInactive = false;
             if (sensor != null) {
                 sensor.addPropertyChangeListener(sensorListener);
                 sensor.addRawStateListener(rawListener);
@@ -1792,7 +1934,7 @@ public class TrainRecordWatcher {
             if (s.getKnownState() == Sensor.ACTIVE) {
                 occupied(block, nowNanos, now);
             } else if (s.getKnownState() == Sensor.INACTIVE) {
-                unoccupied(block);
+                unoccupied(block, nowNanos);
             }
         }
 
@@ -1837,6 +1979,7 @@ public class TrainRecordWatcher {
                 }
                 if (newState == Sensor.ACTIVE) {
                     rawEmpty = false;
+                    rawInactive = false;
                     if (rawActiveTime == null) {
                         rawActiveNanos = timeNanos;
                         rawActiveTime = now;
@@ -1845,6 +1988,10 @@ public class TrainRecordWatcher {
                     rawActiveTime = null; // a flicker the debounce hid, or the sensor going inactive
                 } else if (newState == Sensor.INACTIVE) {
                     rawEmpty = true; // its delay to inactive still shows the Block occupied
+                }
+                if (newState == Sensor.INACTIVE && !rawInactive) {
+                    rawInactive = true;
+                    rawInactiveNanos = timeNanos;
                 }
             });
         }
@@ -1868,8 +2015,10 @@ public class TrainRecordWatcher {
                     occupied(block, t, wall);
                 } else if (state == Sensor.INACTIVE) {
                     rawActiveTime = null;
+                    long t = rawInactive ? rawInactiveNanos : nowNanos;
+                    rawInactive = false;
                     rawEmpty = false;
-                    unoccupied(block);
+                    unoccupied(block, t);
                 }
             });
         }

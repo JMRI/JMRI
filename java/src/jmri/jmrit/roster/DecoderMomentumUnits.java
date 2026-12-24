@@ -159,4 +159,28 @@ public final class DecoderMomentumUnits {
         }
         return secondsPerUnit(re.getDecoderFamily(), re.getDecoderModel());
     }
+
+    /**
+     * The time the decoder in a roster entry takes to bring its loco from
+     * full speed to a stand: its CV4, as the roster entry's file has it (as
+     * DecoderPro last read or wrote it), in the decoder's own units. CV24,
+     * which adjusts it for a decoder in a consist, is not used: a roster
+     * entry can't say what the decoders in a consist apply.
+     *
+     * @param re the roster entry; may be null
+     * @return the seconds; 0 if the decoder has no momentum to slow by, or
+     *         the roster entry's CV values can't be had
+     * @since 5.19.3
+     */
+    public static float decelerationSeconds(@CheckForNull RosterEntry re) {
+        if (re == null || jmri.InstanceManager.getNullableDefault(RosterConfigManager.class) == null) {
+            return 0.0f; // no roster entry, or no roster to have its file
+        }
+        java.util.Map<String, Integer> cvs = new java.util.HashMap<>();
+        if (!DecoderStartDelay.read(re, cvs, new java.util.HashSet<>())) {
+            return 0.0f;
+        }
+        Integer cv4 = cvs.get("4");
+        return cv4 == null ? 0.0f : Math.max(0, Math.min(255, cv4)) * secondsPerUnit(re);
+    }
 }

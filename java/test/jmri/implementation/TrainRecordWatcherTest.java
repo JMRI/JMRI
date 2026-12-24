@@ -79,7 +79,12 @@ public class TrainRecordWatcherTest {
 
     /** Set a sensor's state on the layout thread, at the next test time. */
     private long set(Sensor s, int state) {
-        nanos += 1_000_000_000L;
+        return set(s, state, 1_000_000_000L);
+    }
+
+    /** Set a sensor's state on the layout thread, a given time after the last change. */
+    private long set(Sensor s, int state, long afterNanos) {
+        nanos += afterNanos;
         long t = nanos;
         ThreadingUtil.runOnLayout(() -> ((AbstractSensor) s).setOwnState(state, t));
         return t;
@@ -1143,16 +1148,119 @@ public class TrainRecordWatcherTest {
     }
 
     @Test
+    public void testFrontBlockEmptyingUnderARunningTrainIsADropOut() {
+        // T1, told to run forward, enters G from F; a second later G empties while F still shows the rear: G's
+        // detector has dropped out. T1 is kept in G, and seen again when G shows occupied, without entering it again
+        Block[] b = line("E", "F", "G", "H");
+        TrainRecord r = train("T1", 3, 0.4f, nanos);
+        place(r, true, b[1]);
+        long entered = occupy(b[2]);
+        assertEquals(List.of(b[2], b[1]), r.getBlocks());
+        clear(b[2]);
+        assertEquals(List.of(b[2], b[1]), r.getBlocks(), "kept in G");
+        assertEquals(Confidence.ESTIMATED, r.getConfidence());
+        assertEquals(TrainRecord.Reason.Rule.KEPT_AFTER_DROPOUT, r.getConfidenceReason().getRule());
+        clear(b[1]);
+        assertEquals(List.of(b[2]), r.getBlocks(), "the rear has left F");
+        occupy(b[2]);
+        assertEquals(Confidence.CONFIRMED, r.getConfidence(), "seen again");
+        assertSame(b[2], last(r).getBlock());
+        assertEquals(entered, last(r).getTimeNanos(), "still from when it entered G");
+        assertEquals(2, r.getTrail().size(), "F, then G once");
+        occupy(b[3]);
+        assertEquals(List.of(b[3], b[2]), r.getBlocks(), "on into H");
+    }
+
+    @Test
+    public void testATrainThatBacksAwayIsNotLeftInABlockAheadThatShowedOccupied() {
+        // T1, in F and G and told to run on, has H ahead show occupied for a second with nothing there: it is taken
+        // into H, and kept there as if H's detector had dropped out. It then backs off G: it is in F, where it is
+        // seen, not in H
+        Block[] b = line("E", "F", "G", "H");
+        for (Block x : b) {
+            x.setLength(1000);
+        }
+        TrainRecord r = train("T1", 3, 0.4f, nanos);
+        ThreadingUtil.runOnLayout(() -> r.setLength(TrainRecord.LengthSource.ENTERED, 600.0));
+        place(r, true, b[1]);
+        occupy(b[2]);
+        occupy(b[3]);
+        clear(b[3]);
+        assertEquals(List.of(b[3], b[2], b[1]), r.getBlocks(), "kept in H");
+        command(r, 0f, true);
+        command(r, 0.4f, false);
+        clear(b[2]);
+        assertEquals(List.of(b[1]), r.getBlocks(), "backed off G into F");
+        assertEquals(Confidence.CONFIRMED, r.getConfidence());
+        occupy(b[0]);
+        clear(b[1]);
+        assertEquals(List.of(b[0]), r.getBlocks(), "and on back into E");
+    }
+
+    @Test
+    public void testATrainStillToldToRunOnIsKeptAheadOfABlockThatEmpties() {
+        // as above, but T1 is still told to run on: G emptying is its rear leaving G, though F shows occupied
+        Block[] b = line("E", "F", "G", "H");
+        for (Block x : b) {
+            x.setLength(1000);
+        }
+        TrainRecord r = train("T1", 3, 0.4f, nanos);
+        ThreadingUtil.runOnLayout(() -> r.setLength(TrainRecord.LengthSource.ENTERED, 600.0));
+        place(r, true, b[1]);
+        occupy(b[2]);
+        occupy(b[3]);
+        clear(b[3]);
+        clear(b[2]);
+        assertEquals(List.of(b[3]), r.getBlocks(), "on in H, not seen");
+    }
+
+    /** A speed command to a train's lead loco now. */
+    private void command(TrainRecord r, float speed, boolean forward) {
+        ThreadingUtil.runOnLayout(() -> ((DefaultTrainRecord) r).commanded(new TrainRecord.SpeedCommand(
+                r.getFirstRosterEntry().getDccLocoAddress(), speed, forward, false, nanos, java.time.Instant.now())));
+    }
+
+    @Test
+    public void testFrontBlockEmptyingIsTimedFromTheSensorsReport() {
+        // G's sensor reports inactive a quarter of a second after T1 entered G, under the time a drop-out takes, and
+        // its delay to inactive holds G occupied a while longer: G was shown occupied for a moment, and T1 has left it
+        Block[] b = line("E", "F", "G");
+        TrainRecord r = train("T1", 3, 0.4f, nanos);
+        place(r, true, b[1]);
+        occupy(b[2]);
+        Sensor g = sensor(b[2]);
+        g.setUseDefaultTimerSettings(false);
+        g.setSensorDebounceGoingInActiveTimer(1500);
+        set(g, Sensor.INACTIVE, 250_000_000L);
+        JUnitUtil.waitFor(() -> g.getKnownState() == Sensor.INACTIVE, "G reported inactive after its delay");
+        JUnitUtil.waitFor(() -> r.getBlocks().equals(List.of(b[1])), "left G");
+        assertEquals(Confidence.CONFIRMED, r.getConfidence());
+    }
+
+    @Test
+    public void testFrontBlockEmptyingUnderAStoppedTrainIsLeft() {
+        // T1 was told to stop long ago: G emptying is the front leaving it, as before
+        Block[] b = line("E", "F", "G");
+        TrainRecord r = train("T1", 3, 0f, nanos);
+        place(r, true, b[1]);
+        occupy(b[2]);
+        nanos += (long) (TrainRecordWatcher.STOPPED_AFTER_SECONDS * 1e9);
+        clear(b[2]);
+        assertEquals(List.of(b[1]), r.getBlocks(), "left G");
+        assertEquals(Confidence.CONFIRMED, r.getConfidence());
+    }
+
+    @Test
     public void testBlockAheadShownOccupiedForAMomentLeavesTheDirectionKnown() {
-        // H, ahead of T1 in G, shows occupied for a moment; then F, behind T1 and ahead of T2 in E, goes occupied:
-        // T2 entered it, T1 still heading away from it
+        // H, ahead of T1 in G, shows occupied for a moment, less than a drop-out under T1 would take; then F, behind
+        // T1 and ahead of T2 in E, goes occupied: T2 entered it, T1 still heading away from it
         Block[] b = line("D", "E", "F", "G", "H");
         TrainRecord t1 = train("T1", 3, 0.4f, nanos);
         place(t1, true, b[2]);
         occupy(b[3]);
         clear(b[2]);
         occupy(b[4]);
-        clear(b[4]);
+        set(sensor(b[4]), Sensor.INACTIVE, (long) (TrainRecordWatcher.IN_FOR_DROP_OUT_SECONDS * 1e9) / 2);
         assertEquals(List.of(b[3]), t1.getBlocks());
         TrainRecord t2 = train("T2", 4, 0.4f, nanos);
         place(t2, true, b[0]);
