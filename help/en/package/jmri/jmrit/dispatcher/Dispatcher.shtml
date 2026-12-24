@@ -996,7 +996,7 @@
       need the whole Section, the Block in this Section just before the part it needs. If the train
       won't fit, or its detection is <strong>Head Only</strong>, it is stopped when it enters the
       Section.<br>
-      <span class="since">since 5.19.3</span>When the Block behind is a <a href=
+      <span class="since">since 5.19.4</span>When the Block behind is a <a href=
       "../beantable/BlockTable.shtml">ghost Block</a>, Dispatcher watches the Block before it, so
       when that empties the train's end is only at the start of the ghost. A train with <strong>Use
       Speed Profile</strong> then slows over the ghost's length, and stands clear of it; without, it
