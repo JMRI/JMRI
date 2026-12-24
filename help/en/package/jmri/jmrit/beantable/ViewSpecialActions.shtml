@@ -81,10 +81,11 @@
         <li><strong>On Train Start</strong>
         </li>
 
-        <li><strong>On Sensor ACTIVE</strong>
+        <li><strong>On Sensor ACTIVE</strong> - When the specified Sensor goes active while the
+        Train is in the Section, or at once if it is active as the Train enters.
         </li>
 
-        <li><strong>On Sensor INACTIVE</strong>
+        <li><strong>On Sensor INACTIVE</strong> - The same for the Sensor going, or being, inactive.
         </li>
 
         <li><strong>Delay Start</strong> - The delay is the time between the time the engine

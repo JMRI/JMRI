@@ -195,9 +195,7 @@ public class AutoTrainAction {
             log.error("Sensor with name - {} - was not found.", tsa.getStringWhen());
             return false;
         }
-        int now = s.getKnownState();
-        if (((now == Sensor.ACTIVE) && (tsa.getWhenCode() == TransitSectionAction.SENSORACTIVE))
-                || ((now == Sensor.INACTIVE) && (tsa.getWhenCode() == TransitSectionAction.SENSORINACTIVE))) {
+        if (isAsWaitedFor(s, tsa)) {
             // Sensor is already in the requested state, so execute action immediately
             return false;
         }
@@ -219,12 +217,22 @@ public class AutoTrainAction {
         return true;
     }
 
+    /**
+     * @return true if a Sensor is in the state an action is to run at
+     */
+    private static boolean isAsWaitedFor(Sensor s, TransitSectionAction tsa) {
+        return s.getKnownState()
+                == (tsa.getWhenCode() == TransitSectionAction.SENSORACTIVE ? Sensor.ACTIVE : Sensor.INACTIVE);
+    }
+
     public void handleSensorChange(String sName) {
         // find waiting Transit Section Action
         for (int i = 0; i < _activeActionList.size(); i++) {
             if (_activeActionList.get(i).getWaitingForSensor()) {
                 TransitSectionAction tsa = _activeActionList.get(i);
-                if (tsa.getStringWhen().equals(sName)) {
+                // a Sensor whose state wasn't known can change to the other state first: the action waits on
+                if (tsa.getStringWhen().equals(sName)
+                        && (tsa.getTriggerSensor() == null || isAsWaitedFor(tsa.getTriggerSensor(), tsa))) {
                     // have the waiting action
                     tsa.setWaitingForSensor(false);
                     if (tsa.getSensorListener() != null) {
@@ -289,6 +297,7 @@ public class AutoTrainAction {
                 _waitingForStop.remove(t);
                 _delaying.remove(t);
                 _activeActionList.remove(ix);
+                t.disposeSensorListener();
                 t=null;
             }
         }
