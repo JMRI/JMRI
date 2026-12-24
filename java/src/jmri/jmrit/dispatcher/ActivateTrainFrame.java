@@ -2284,6 +2284,7 @@ public class ActivateTrainFrame extends JmriJFrame {
     private final JCheckBox reckonInBlockCheckBox = new JCheckBox(Bundle.getMessage("ReckonInBlockLabel"));
     private final JCheckBox allowStartDelayCheckBox = new JCheckBox(Bundle.getMessage("AllowStartDelayLabel"));
     private final JTextField functionsOffAtStartField = new JTextField(6);
+    private final JCheckBox brakeFunctionAtStopsCheckBox = new JCheckBox(Bundle.getMessage("BrakeFunctionAtStopsLabel"));
     // the options above are shown only when asked for, in a column of their own
     private final JCheckBox moreOptionsBox = new JCheckBox(Bundle.getMessage("MoreOptionsLabel"));
     private final JPanel pa2c = new JPanel();
@@ -3193,6 +3194,9 @@ public class ActivateTrainFrame extends JmriJFrame {
         functionsOff.add(functionsOffAtStartField);
         functionsOffAtStartField.setToolTipText(Bundle.getMessage("FunctionsOffAtStartHint"));
         column.add(functionsOff);
+        brakeFunctionAtStopsCheckBox.setToolTipText(Bundle.getMessage("BrakeFunctionAtStopsHint"));
+        brakeFunctionAtStopsCheckBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        column.add(brakeFunctionAtStopsCheckBox);
         pa2d.add(column); // the column is centred in the window, its lines aligned left
         initiatePane.add(pa2d);
     }
@@ -3205,7 +3209,8 @@ public class ActivateTrainFrame extends JmriJFrame {
         return momentumBrakingCheckBox.isSelected()
                 || reckonInBlockCheckBox.isSelected()
                 || allowStartDelayCheckBox.isSelected()
-                || !functionsOffAtStartField.getText().isBlank();
+                || !functionsOffAtStartField.getText().isBlank()
+                || brakeFunctionAtStopsCheckBox.isSelected();
     }
 
     private void showHideAutoRunItems(boolean value) {
@@ -3305,6 +3310,7 @@ public class ActivateTrainFrame extends JmriJFrame {
         reckonInBlockCheckBox.setSelected(info.getReckonInBlock());
         allowStartDelayCheckBox.setSelected(info.getAllowStartDelay());
         functionsOffAtStartField.setText(info.getFunctionsOffAtStart());
+        brakeFunctionAtStopsCheckBox.setSelected(info.getBrakeFunctionAtStops());
         moreOptionsBox.setSelected(moreOptionsInUse());
         overrideStopSensorCheckBox.setSelected(!info.getUseStopSensor());
         updateStopByDistanceEnable();
@@ -3389,6 +3395,7 @@ public class ActivateTrainFrame extends JmriJFrame {
             info.setAllowStartDelay(false);
         }       
         info.setFunctionsOffAtStart(functionsOffAtStartField.getText());
+        info.setBrakeFunctionAtStops(brakeFunctionAtStopsCheckBox.isSelected());
 
          // Persist inverse of “Override stop sensor” (unchecked = use sensors)
          info.setUseStopSensor(!overrideStopSensorCheckBox.isSelected());

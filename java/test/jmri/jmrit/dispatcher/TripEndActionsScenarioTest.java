@@ -94,7 +94,8 @@ public class TripEndActionsScenarioTest {
 
         s.waitFor(() -> !s.dispatcher().getActiveTrainsList().contains(at), "trip ended and terminated");
         assertEquals(s.block("Main"), SimulationTestUtil.truth(train).getFrontBlock(), "stopped in Main");
-        assertEquals(Sensor.ACTIVE, arrived.getKnownState(), "the stop's action ran before the train was terminated");
+        // Dispatcher takes the train off its list just before it runs the stop's actions, on another thread
+        s.waitFor(() -> arrived.getKnownState() == Sensor.ACTIVE, "the stop's action ran as the train was terminated");
         s.waitFor(() -> backTrain() != null, "return trip loaded once the delay was up");
         s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("East"), "return trip under way");
     }
