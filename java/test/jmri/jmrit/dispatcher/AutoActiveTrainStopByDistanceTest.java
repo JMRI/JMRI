@@ -293,6 +293,35 @@ public class AutoActiveTrainStopByDistanceTest {
     }
 
     /**
+     * With Dispatcher's option, the train stops when its stopping sensor
+     * first reports, not when the sensor's debounce delay going active has
+     * passed: here a delay of 2 s.
+     */
+    @Test
+    public void testStopsAsTheStoppingSensorFirstReports() {
+        startTrain();
+        jmri.util.ThreadingUtil.runOnGUI(() -> dispatcher.setStopSensorsAtFirstReport(true));
+        stopSensor.setUseDefaultTimerSettings(false);
+        stopSensor.setSensorDebounceGoingActiveTimer(2000);
+        runToFinalSection();
+        JUnitUtil.waitFor(() -> Math.abs(speed() - MIN_RELIABLE) < 0.01f,
+                () -> "did not slow to the minimum reliable speed, speed " + speed());
+        jmri.util.ThreadingUtil.runOnLayout(() -> {
+            try {
+                stopSensor.setKnownState(Sensor.ACTIVE);
+            } catch (jmri.JmriException ex) {
+                throw new IllegalStateException(ex);
+            }
+        });
+        // the sensor goes active 2 s after it first reports, so 300 ms tells the two apart
+        JUnitUtil.waitFor(300);
+        assertEquals(Sensor.INACTIVE, stopSensor.getKnownState(), "the sensor's delay has not passed");
+        assertEquals(0.0f, speed(), TOLERANCE, "stopped at the sensor's first report");
+        JUnitUtil.waitFor(() -> stopSensor.getKnownState() == Sensor.ACTIVE, "the sensor went active");
+        finish();
+    }
+
+    /**
      * While the train approaches its stop, it keeps following its own Blocks:
      * each Block its head enters in the final Section is registered.
      */
@@ -316,6 +345,7 @@ public class AutoActiveTrainStopByDistanceTest {
     @Test
     public void testStopsWhenItEntersAFreeBlockBeyondItsSection() {
         startTrain();
+        java.util.List<Float> speeds = speedsGiven();
         runToFinalSection();
         JUnitUtil.waitFor(() -> Math.abs(speed() - MIN_RELIABLE) < 0.01f,
                 () -> "did not slow to the minimum reliable speed, speed " + speed());
@@ -327,7 +357,44 @@ public class AutoActiveTrainStopByDistanceTest {
         JUnitUtil.waitFor(() -> speed() < TOLERANCE,
                 () -> "did not stop on entering the Block beyond its Section, speed " + speed());
         jmri.util.JUnitAppender.assertWarnMessageStartsWith("AAA: stopping sensor IS_STOP_B7 has not stopped the train");
+        Assertions.assertFalse(speeds.stream().anyMatch(s -> s < 0), "no emergency stop without the option: " + speeds);
         finish();
+    }
+
+    /**
+     * As above with Dispatcher's option for an emergency stop: the train is
+     * given an emergency stop, then speed zero. Without the option (above) it
+     * is given no emergency stop.
+     */
+    @Test
+    public void testEmergencyStopWhenItEntersAFreeBlockBeyondItsSection() {
+        startTrain();
+        jmri.util.ThreadingUtil.runOnGUI(() -> dispatcher.setEmergencyStopPastStoppingSensor(true));
+        java.util.List<Float> speeds = speedsGiven();
+        runToFinalSection();
+        JUnitUtil.waitFor(() -> Math.abs(speed() - MIN_RELIABLE) < 0.01f,
+                () -> "did not slow to the minimum reliable speed, speed " + speed());
+        headInto(6);
+        set(5, Sensor.INACTIVE);
+        headInto(7);
+        set(6, Sensor.INACTIVE);
+        Assertions.assertFalse(speeds.stream().anyMatch(s -> s < 0), "no emergency stop on the way: " + speeds);
+        JUnitUtil.setBeanStateAndWait(block8Sensor, Sensor.ACTIVE);  // stopping sensor never fired
+        JUnitUtil.waitFor(() -> speeds.stream().anyMatch(s -> s < 0),
+                () -> "no emergency stop on entering the Block beyond its Section, speeds " + speeds);
+        jmri.util.JUnitAppender.assertWarnMessageStartsWith("AAA: stopping sensor IS_STOP_B7 has not stopped the train");
+        finish();
+    }
+
+    /** The speed settings the train's throttle is given from now on, in order. */
+    private java.util.List<Float> speedsGiven() {
+        java.util.List<Float> speeds = new java.util.concurrent.CopyOnWriteArrayList<>();
+        aat.getThrottle().addPropertyChangeListener(e -> {
+            if (jmri.Throttle.SPEEDSETTING.equals(e.getPropertyName())) {
+                speeds.add(((Number) e.getNewValue()).floatValue());
+            }
+        });
+        return speeds;
     }
 
     /**

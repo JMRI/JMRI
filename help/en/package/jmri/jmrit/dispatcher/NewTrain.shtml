@@ -513,10 +513,11 @@
         </li>
 
         <li id="moreoptions">
-          <p><span class="since">since 5.19.2</span><strong>More Starting and Stopping Options</strong>: check it to show the four
+          <p><span class="since">since 5.19.2</span><strong>More Starting and Stopping Options</strong>: check it to show the five
           options that follow, one per line, and uncheck it to hide them again. It is checked
           when a train is loaded that uses any of them, so a setting in use is never hidden. The
-          first three need a speed profile; Functions Off at Start does not.</p>
+          first three need a speed profile; Functions Off at Start and Apply Brake Function at
+          Each Stop do not.</p>
         </li>
 
         <li id="momentumbraking">
@@ -597,6 +598,25 @@
           the Momentum off, Brake or Drive hold role, and the options are shown so you see them.
           Choosing another loco replaces them; numbers you typed are kept, and a saved train keeps
           its own.</p>
+        </li>
+
+        <li id="brakefunctionatstops">
+          <p><span class="since">since 5.19.3</span><strong>Apply Brake Function at Each
+          Stop</strong>, off unless checked: for decoders set up to coast when the throttle is
+          closed, and to slow only when a brake function is on (ESU's independent brake, Zimo's
+          brake key, SoundTraxx's brake function). With speed 0 alone such a loco runs on, well past
+          where Dispatcher stops it. Checked, each time the train is sent speed 0 (or an emergency
+          stop) Dispatcher also turns on the functions that the loco's
+          <a href="../../../../manual/DecoderPro3/Adv_FunctionLabel.shtml">Function Labels</a> give
+          the Brake role, and turns them off when it next sends the train a speed. A loco with no
+          Brake role function is run as without the option, with a warning in the log when it
+          starts. The brake is left on when the train ends, and turned off when the train is handed
+          to you for manual working. It suits a brake that is a function left on; a brake worked by
+          repeated presses of a key (TCS WOWSound's train brake) is not worked by this. Stops by
+          distance don't yet count on the brake: where the train comes to rest after speed 0 depends
+          on the decoder's brake rate. Nor does Brake with Decoder Momentum: its Braking Test
+          measured the loco without the brake, so with both checked the train stops shorter than
+          planned.</p>
         </li>
 
         <li>

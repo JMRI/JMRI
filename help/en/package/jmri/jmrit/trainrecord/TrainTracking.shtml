@@ -109,6 +109,18 @@
       train kept in a Block that emptied is not taken to be seen again there if another train,
       told to move, could have come in.</p>
 
+      <p><span class="since">since 5.19.3</span>The Block a train's front is in, with its rear
+      still in the Block behind, that shows empty while the train is told to run on into it, half
+      a second or more after the front entered it, is a detector dropping out: the front can't
+      have left it backwards. The train is kept there, Position estimated, and seen again when the
+      Block shows occupied, still from when its front first entered it, so where it is in the
+      Block is still known. Before, the train was taken to have left the Block and entered it
+      again, and its position in the Block counted from there. A Block ahead shown occupied for
+      less than half a second, as by a flicker, is still taken as the front entering and leaving
+      it. One shown occupied for longer with nothing there is taken to be the train running into
+      it; if the train is then told to go the other way, and the Block behind that one empties
+      while the train is still seen further back, the train is taken out of both.</p>
+
       <p>A Block behind a train, not told to change direction, that shows occupied again just
       after the train's rear left it is taken as the rear seen again, not as the train
       reversing, so the train's direction is still known.</p>

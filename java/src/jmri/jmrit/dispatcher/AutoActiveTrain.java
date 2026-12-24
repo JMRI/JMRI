@@ -569,6 +569,115 @@ public class AutoActiveTrain implements ThrottleListener {
             t.setFunction(f, false);
         }
     }
+
+    /**
+     * Set whether the functions the loco's roster entry gives the Brake role
+     * are turned on each time the train is sent speed 0 (or an emergency
+     * stop), and off again when it is next sent a speed: for decoders that
+     * coast on at speed 0 until braked. Takes effect when the train gets its
+     * throttle.
+     *
+     * @param on true to work the brake functions with each stop
+     * @since 5.19.3
+     */
+    public void setBrakeFunctionAtStops(boolean on) {
+        _brakeFunctionAtStops = on;
+    }
+
+    /**
+     * Get whether the loco's brake functions are worked with each stop.
+     *
+     * @return true if they are
+     * @since 5.19.3
+     */
+    public boolean getBrakeFunctionAtStops() {
+        return _brakeFunctionAtStops;
+    }
+
+    private boolean _brakeFunctionAtStops = false;
+    // the brake functions being worked, and the listener that works them; null when none
+    private List<Integer> _brakeFunctions = null;
+    private java.beans.PropertyChangeListener _brakeFunctionListener = null;
+    // whether the brake functions were last turned on (TRUE), off (FALSE) or not yet touched (null)
+    private Boolean _brakeFunctionsOn = null;
+    private final Object _brakeFunctionLock = new Object();
+
+    /**
+     * Start working the loco's brake functions with the speeds sent to the
+     * throttle, where the train asks for it and the roster entry gives a
+     * function the Brake role. Nothing is sent until the first speed is: a
+     * train waiting to start is left as it is.
+     *
+     * @param t the train's throttle
+     */
+    private void followSpeedWithBrakeFunctions(DccThrottle t) {
+        if (!_brakeFunctionAtStops || _brakeFunctionListener != null) {
+            return;
+        }
+        List<Integer> functions = (re == null) ? new ArrayList<>()
+                : re.getFunctionsWithRole(jmri.jmrit.roster.FunctionRole.BRAKE);
+        if (functions.isEmpty()) {
+            log.warn("{}: Apply Brake Function at Each Stop is on, but the roster entry gives no function the Brake role;"
+                    + " no function will be worked", _activeTrain.getTrainName());
+            return;
+        }
+        synchronized (_brakeFunctionLock) {
+            _brakeFunctions = functions;
+            _brakeFunctionsOn = null;
+        }
+        _brakeFunctionListener = e -> {
+            if (Throttle.SPEEDSETTING.equals(e.getPropertyName()) && e.getNewValue() instanceof Float) {
+                workBrakeFunctions(t, ((Float) e.getNewValue()) <= 0.0f);
+            }
+        };
+        t.addPropertyChangeListener(_brakeFunctionListener);
+    }
+
+    /**
+     * Turn the loco's brake functions on or off, if they are not already so.
+     *
+     * @param t  the train's throttle
+     * @param on true to brake
+     */
+    private void workBrakeFunctions(DccThrottle t, boolean on) {
+        List<Integer> functions;
+        // not this train's own lock: speeds are sent by threads holding the engineer's
+        synchronized (_brakeFunctionLock) {
+            functions = _brakeFunctions;
+            if (functions == null || Boolean.valueOf(on).equals(_brakeFunctionsOn)) {
+                return;
+            }
+            _brakeFunctionsOn = on;
+            for (int f : functions) {
+                t.setFunction(f, on);
+            }
+        }
+        log.debug("{}: brake function{} {} turned {}", _activeTrain.getTrainName(), functions.size() == 1 ? "" : "s",
+                functions, on ? "on with the stop" : "off for the start");
+    }
+
+    /**
+     * Stop working the brake functions.
+     *
+     * @param release true to turn them off first, as when the operator takes
+     *                the stopped loco over; false to leave them as they are,
+     *                which for a train ended as it stops is on
+     */
+    private void stopFollowingSpeedWithBrakeFunctions(boolean release) {
+        DccThrottle t = _throttle;
+        if (_brakeFunctionListener != null && t != null) {
+            t.removePropertyChangeListener(_brakeFunctionListener);
+            if (release) {
+                workBrakeFunctions(t, false);
+            }
+        }
+        synchronized (_brakeFunctionLock) {
+            _brakeFunctionListener = null;
+            _brakeFunctions = null;
+            _brakeFunctionsOn = null;
+        }
+    }
+
     // until when, by System.nanoTime(), the train is taken to be still waiting to move
     private volatile long _startDelayUntilNanos = 0;
 
@@ -1009,6 +1118,7 @@ public class AutoActiveTrain implements ThrottleListener {
                 _autoEngineer.setSpeedLimits(_minReliableOperatingSpeed, _maxSpeed, _speedFactor);
             }
             turnFunctionsOffAtStart();
+            followSpeedWithBrakeFunctions(t);
             if (_resumingAutomatic) {
                 _resumingAutomatic = false;
                 _activeTrain.setStatus(ActiveTrain.RUNNING);
@@ -3334,17 +3444,38 @@ public class AutoActiveTrain implements ThrottleListener {
     private void cancelStoppingBySensor() {
         stopBackstop();
         if (_stopSensor != null) {
-            _stopSensor.removePropertyChangeListener(_stopSensorListener);
+            unwatchStopSensor();
             _stoppingBySensor = false;
-            _stopSensorListener = null;
             _stopSensor = null;
         }
     }
 
     /**
+     * Stop listening to the stopping sensor.
+     */
+    private void unwatchStopSensor() {
+        _stopSensor.removePropertyChangeListener(_stopSensorListener);
+        _stopSensorListener = null;
+        if (_stopSensorRawListener != null) {
+            _stopSensor.removeRawStateListener(_stopSensorRawListener);
+            _stopSensorRawListener = null;
+        }
+    }
+
+    // told of the stopping sensor's first report
+    private Sensor.RawStateListener _stopSensorRawListener = null;
+    // when the stopping sensor first reported active (System.nanoTime() scale), 0 if it hasn't
+    private volatile long _stopSensorFirstReportNanos = 0L;
+
+    /**
      * Stop the train when a stopping sensor goes active, or now if it is
      * already active. While waiting, a {@link StopBackstop} guards against
      * the sensor failing.
+     * <p>
+     * With Dispatcher's option to stop at stopping sensors as they first
+     * report, the sensor's first report of active stops the train, before
+     * any debounce delay it has going active. Either way the first report is
+     * timed, and a debug message says how long after it the train was told.
      *
      * @param sensor the stopping sensor
      * @param reckon true to reckon the distance travelled against the end of
@@ -3352,11 +3483,21 @@ public class AutoActiveTrain implements ThrottleListener {
      */
     private void armStopSensor(Sensor sensor, boolean reckon) {
         _stopSensor = sensor;
-        if (sensor.getKnownState() == Sensor.ACTIVE) {
+        boolean atFirstReport = _dispatcher.getStopSensorsAtFirstReport();
+        if (sensor.getKnownState() == Sensor.ACTIVE || (atFirstReport && sensor.getRawState() == Sensor.ACTIVE)) {
             setStopNow();
             return;
         }
         sensor.addPropertyChangeListener(_stopSensorListener = this::handleStopSensorChange);
+        // the sensor's first report is always timed, and stops the train where the option asks
+        _stopSensorFirstReportNanos = 0L;
+        _stopSensorRawListener = (s, oldState, newState, timeNanos) -> {
+            _stopSensorFirstReportNanos = (newState == Sensor.ACTIVE) ? timeNanos : 0L;
+            if (atFirstReport && newState == Sensor.ACTIVE) {
+                stopSensorWentActive(s);
+            }
+        };
+        sensor.addRawStateListener(_stopSensorRawListener);
         _stoppingBySensor = true;
         startBackstop(sensor, reckon);
     }
@@ -3427,7 +3568,8 @@ public class AutoActiveTrain implements ThrottleListener {
 
     /**
      * The stopping sensor has not stopped the train and it is about to leave
-     * the Section it should stop in: stop it now.
+     * the Section it should stop in: stop it now, with an emergency stop first
+     * if Dispatcher's option asks for one.
      *
      * @param reason why the backstop stopped the train
      */
@@ -3437,6 +3579,10 @@ public class AutoActiveTrain implements ThrottleListener {
                 _stopSensor == null ? "" : _stopSensor.getDisplayName(USERSYS), reason);
         _backstop = null;
         cancelStoppingBySensor();
+        if (_dispatcher.getEmergencyStopPastStoppingSensor()) {
+            // the train is where it should not be: stop it in the shortest distance its decoder gives
+            setSpeedImmediate(-1);
+        }
         setStopNow();
     }
 
@@ -3445,13 +3591,33 @@ public class AutoActiveTrain implements ThrottleListener {
      * stop the train or set a new speed and destroy itself
      * @param e  - the property change event
      */
-    private synchronized void handleStopSensorChange(java.beans.PropertyChangeEvent e) {
-        if (e.getPropertyName().equals("KnownState") && (int) e.getNewValue() == Sensor.ACTIVE) {
+    private void handleStopSensorChange(java.beans.PropertyChangeEvent e) {
+        if (e.getPropertyName().equals("KnownState") && (int) e.getNewValue() == Sensor.ACTIVE
+                && e.getSource() instanceof Sensor) {
+            stopSensorWentActive((Sensor) e.getSource());
+        }
+    }
+
+    /**
+     * The stopping sensor the train is waiting on has gone active, or has
+     * first reported active: stop the train or set a new speed, and stop
+     * listening to the sensor. Whichever of the two comes second finds the
+     * train no longer waiting on the sensor, and does nothing.
+     *
+     * @param reported the sensor that went active
+     */
+    private synchronized void stopSensorWentActive(Sensor reported) {
+        if (_stopSensor != null && _stopSensor == reported) {
             Sensor sensor = _stopSensor;
-            _stopSensor.removePropertyChangeListener(_stopSensorListener);
+            long firstReportNanos = _stopSensorFirstReportNanos;
+            unwatchStopSensor();
             _stoppingBySensor = false;
-            _stopSensorListener = null;
             _stopSensor = null;
+            if (firstReportNanos != 0L && log.isDebugEnabled()) {
+                // what stopping at the sensor's first report would save, or has saved
+                log.debug("{}: acting on stopping sensor {} {} ms after it first reported", _activeTrain.getTrainName(),
+                        sensor.getDisplayName(USERSYS), (System.nanoTime() - firstReportNanos) / 1000000L);
+            }
             if (_needSetSpeed) {
                 _needSetSpeed = false;
                 stopBackstop();
@@ -3807,6 +3973,8 @@ public class AutoActiveTrain implements ThrottleListener {
                 _autoEngineer.setHalt(true);
                 waitUntilStopped();
                 _autoEngineer.abort();
+                // the operator takes the loco over: with its brake off
+                stopFollowingSpeedWithBrakeFunctions(true);
                 InstanceManager.throttleManagerInstance().releaseThrottle(_throttle, this);
                 _autoEngineer = null;
                 _throttle = null;
@@ -3902,6 +4070,7 @@ public class AutoActiveTrain implements ThrottleListener {
             // stopped at once, and nothing can set a speed from now on, so
             // there is nothing to wait for
             _autoEngineer.stopForGood();
+            stopFollowingSpeedWithBrakeFunctions(false);
             InstanceManager.throttleManagerInstance().releaseThrottle(_throttle, this);
         }
     }

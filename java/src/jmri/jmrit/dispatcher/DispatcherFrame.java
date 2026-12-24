@@ -246,6 +246,12 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                 log.error("JDOM Exception when reading train info file {}", traininfoFileName, jde);
                 return -3;
             }
+            if (info == null) {
+                // readTrainInfo returns null, with no exception, when there is no such file
+                log.error("Train info file \"{}\" is not in the train info folder: no train loaded",
+                        traininfoFileName);
+                return -2;
+            }
             return loadTrainFromTrainInfo(info, overRideType, overRideValue);
         } catch (RuntimeException ex) {
             log.error("Unexpected, uncaught exception loading traininfofile [{}]", traininfoFileName, ex);
@@ -434,6 +440,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                 aat.setReckonInBlock(info.getReckonInBlock());
                 aat.setAllowStartDelay(info.getAllowStartDelay());
                 aat.setFunctionsOffAtStart(info.getFunctionsOffAtStart());
+                aat.setBrakeFunctionAtStops(info.getBrakeFunctionAtStops());
                 // Physics: runtime parameters from TrainInfo
                 aat.setAdditionalTrainWeightMetricTonnes(info.getAdditionalTrainWeightMetricTonnes());
                 aat.setRollingResistanceCoeff(info.getRollingResistanceCoeff());
@@ -570,6 +577,8 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
     private boolean _useStrictTrainTracking = true;
     private boolean _WaitWhereTrainsCanStop = false;
     private boolean _StopByDistanceAsBefore = false;
+    private boolean _stopSensorsAtFirstReport = false;
+    private boolean _emergencyStopPastStoppingSensor = false;
     private boolean _useDarkBlocks = false;
     private boolean _useTurnoutConnectionDelay = false;
     private boolean _ShortActiveTrainNames = false;
@@ -3743,6 +3752,54 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
     protected void setStopByDistanceAsBefore(boolean set) {
         _StopByDistanceAsBefore = set;
+    }
+
+    /**
+     * Whether an automatic train waiting for its stopping sensor stops when
+     * the sensor first reports active, before any debounce delay the sensor
+     * has going active.
+     *
+     * @return true to stop at the sensor's first report; false, the default,
+     *         to stop when the sensor goes active after its delay, as before
+     * @since 5.19.3
+     */
+    protected boolean getStopSensorsAtFirstReport() {
+        return _stopSensorsAtFirstReport;
+    }
+
+    /**
+     * Set whether an automatic train stops at its stopping sensor's first
+     * report. It applies to stops begun after it is set.
+     *
+     * @param set true to stop at the sensor's first report
+     * @since 5.19.3
+     */
+    protected void setStopSensorsAtFirstReport(boolean set) {
+        _stopSensorsAtFirstReport = set;
+    }
+
+    /**
+     * Whether an automatic train that its stopping sensor has not stopped,
+     * and that is leaving the Section it should have stopped in, is given an
+     * emergency stop.
+     *
+     * @return true for an emergency stop; false, the default, to set its
+     *         speed to zero, as before
+     * @since 5.19.3
+     */
+    protected boolean getEmergencyStopPastStoppingSensor() {
+        return _emergencyStopPastStoppingSensor;
+    }
+
+    /**
+     * Set whether an automatic train that runs on past its stopping sensor is
+     * given an emergency stop.
+     *
+     * @param set true for an emergency stop
+     * @since 5.19.3
+     */
+    protected void setEmergencyStopPastStoppingSensor(boolean set) {
+        _emergencyStopPastStoppingSensor = set;
     }
 
     /**
