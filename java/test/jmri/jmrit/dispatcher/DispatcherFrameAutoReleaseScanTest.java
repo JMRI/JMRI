@@ -124,6 +124,25 @@ public class DispatcherFrameAutoReleaseScanTest {
                 "trains of allocated Sections looked up " + trainLookups.get() + " times, limit " + limit);
     }
 
+    /**
+     * Terminating a train releases its Sections one after another, its
+     * occupied Section perhaps first. A check made meanwhile, as from the auto
+     * allocator's thread, leaves the train alone, and does not warn that it
+     * has no occupied Section.
+     */
+    @Test
+    public void testATrainBeingTerminatedIsLeftAlone() {
+        addTrain(0);
+        List<AllocatedSection> list = trains.get(0);
+        list.subList(HEAD - 1, list.size()).clear(); // the occupied Section, and those ahead, released
+        d.getAllocatedSectionsList().addAll(list);
+        when(list.get(0).getActiveTrain().isTerminating()).thenReturn(true);
+
+        d.checkAutoRelease();
+        assertEquals(list, d.getAllocatedSectionsList(), "left to its termination");
+        // a warning would fail the test in JUnitUtil.tearDown
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();
