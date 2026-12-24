@@ -136,7 +136,11 @@
 
       <p>A Block behind a train, not told to change direction, that shows occupied again just
       after the train's rear left it is taken as the rear seen again, not as the train
-      reversing, so the train's direction is still known.</p>
+      reversing, so the train's direction is still known.
+      <span class="since">since 5.19.4</span>Where both ends of a Block join the same neighbour,
+      as on a circuit of two Blocks, or in a reversing loop that is one Block, a train that comes
+      to that neighbour again has gone on round to it, its front still leading, if it was not told
+      to change direction or the points now lie for the other way in.</p>
 
       <p>A train shorter than a Block can't be on both sides of it. So when a Block in the middle
       of a train empties and the train is shorter than that Block, the train has left every

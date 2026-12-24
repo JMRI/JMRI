@@ -1385,6 +1385,115 @@ public class TrainRecordWatcherTest {
     }
 
     @Test
+    public void testRoundACircuitOfTwoBlocks() {
+        // A and B join at both ends: the train goes round and round, its front always leading
+        Block a = block("A");
+        Block b = block("B");
+        join(a, b);
+        join(a, b);
+        TrainRecord r = train("T1", 3, 0.4f, nanos);
+        place(r, true, a);
+        for (int lap = 0; lap < 3; lap++) {
+            occupy(b);
+            assertEquals(List.of(b, a), r.getBlocks(), "its front in B");
+            assertEquals(End.FRONT, last(r).getEnd());
+            assertEquals(End.FRONT, r.getLeadingEnd());
+            clear(a);
+            occupy(a);
+            assertEquals(List.of(a, b), r.getBlocks(), "round to A, front first");
+            assertEquals(End.FRONT, last(r).getEnd());
+            assertEquals(End.FRONT, r.getLeadingEnd());
+            clear(b);
+        }
+        // the Block its rear has just left shows occupied for a moment: its rear is seen there again
+        assertEquals(List.of(a), r.getBlocks());
+        set(sensor(b), Sensor.ACTIVE, 100_000_000L);
+        assertEquals(List.of(a, b), r.getBlocks(), "its rear in B");
+        assertEquals(End.FRONT, r.getLeadingEnd());
+        assertEquals(End.REAR, last(r).getEnd());
+        clear(b);
+        // told to turn back, it goes back out the way it came in
+        command(r, 0.4f, false);
+        occupy(b);
+        assertEquals(List.of(a, b), r.getBlocks(), "backed into B");
+        assertEquals(End.REAR, r.getLeadingEnd());
+    }
+
+    @Test
+    public void testThroughAReversingLoopThatIsOneBlock() {
+        // the loop's two ends join T, by its turnout closed and thrown; nothing is known of what drives the train
+        Block[] b = line("A", "T");
+        Block loop = block("LOOP");
+        Turnout points = InstanceManager.getDefault(TurnoutManager.class).provideTurnout("IT1");
+        points.setCommandedState(Turnout.CLOSED);
+        for (int state : new int[]{Turnout.CLOSED, Turnout.THROWN}) {
+            Path in = new Path(loop, 0, 0);
+            in.addSetting(new BeanSetting(points, "IT1", state));
+            b[1].addPath(in);
+            loop.addPath(new Path(b[1], 0, 0));
+        }
+        TrainRecord r = manager.newRecord("T1");
+        place(r, true, b[0]);
+        occupy(b[1]);
+        clear(b[0]);
+        occupy(loop);
+        clear(b[1]);
+        assertEquals(List.of(loop), r.getBlocks());
+        ThreadingUtil.runOnLayout(() -> points.setCommandedState(Turnout.THROWN));
+        nanos = System.nanoTime() + TurnoutTimes.NO_FEEDBACK_TRAVEL_NANOS; // once they have moved
+        occupy(b[1]);
+        assertEquals(List.of(b[1], loop), r.getBlocks(), "round the loop: its front in T");
+        assertEquals(End.FRONT, r.getLeadingEnd());
+        clear(loop);
+        occupy(b[0]);
+        assertEquals(List.of(b[0], b[1]), r.getBlocks(), "and out the way it came, front first");
+        assertEquals(End.FRONT, r.getLeadingEnd());
+    }
+
+    @Test
+    public void testBackOutOfAReversingLoopThatIsOneBlock() {
+        // as above, but the points aren't moved: it has come back out as it went in
+        Block[] b = line("A", "T");
+        Block loop = block("LOOP");
+        Turnout points = InstanceManager.getDefault(TurnoutManager.class).provideTurnout("IT1");
+        points.setCommandedState(Turnout.CLOSED);
+        for (int state : new int[]{Turnout.CLOSED, Turnout.THROWN}) {
+            Path in = new Path(loop, 0, 0);
+            in.addSetting(new BeanSetting(points, "IT1", state));
+            b[1].addPath(in);
+            loop.addPath(new Path(b[1], 0, 0));
+        }
+        TrainRecord r = manager.newRecord("T1");
+        place(r, true, b[0]);
+        occupy(b[1]);
+        clear(b[0]);
+        occupy(loop);
+        clear(b[1]);
+        occupy(b[1]);
+        assertEquals(List.of(loop, b[1]), r.getBlocks(), "its rear in T");
+        assertEquals(End.REAR, r.getLeadingEnd());
+    }
+
+    @Test
+    public void testJoinedAtBothEnds() {
+        Block a = block("A");
+        Block b = block("B");
+        Block c = block("C");
+        join(a, b);
+        assertFalse(TrainRecordWatcher.isJoinedAtBothEnds(a, b), "at one end");
+        join(a, b);
+        assertTrue(TrainRecordWatcher.isJoinedAtBothEnds(a, b));
+        join(a, c); // both legs of a turnout into B, say, and on into C
+        assertFalse(TrainRecordWatcher.isJoinedAtBothEnds(a, b), "not known to be at both ends");
+        assertTrue(TrainRecordWatcher.isJoinedAtBothEnds(b, a));
+        Block d = block("D");
+        d.addPath(new Path(a, Path.EAST, Path.WEST));
+        d.addPath(new Path(a, Path.WEST, Path.EAST));
+        d.addPath(new Path(c, Path.WEST, Path.EAST));
+        assertTrue(TrainRecordWatcher.isJoinedAtBothEnds(d, a), "one path east, one west");
+    }
+
+    @Test
     public void testTwoTrainsDrivenOffOneBehindTheOther() {
         // T1 in B and T2 in D, both just put down, are told to run forward: C, between them, shows occupied, and
         // nothing says which way either goes. Then T2 enters E: it is going away from C, so T1 is what entered it

@@ -108,6 +108,8 @@ public class TrainRecordWatcher {
     private final Set<Block> unexplained = new HashSet<>();
     /** Trains not seen to move before, taken to have entered a Block for want of any other, as they were before. */
     private final Map<DefaultTrainRecord, Guess> guesses = new HashMap<>();
+    /** For a train last seen to enter a Block whose two ends join the Block it came from, how the points lay then. */
+    private final Map<DefaultTrainRecord, WayIn> cameInBy = new HashMap<>();
     private final PropertyChangeListener blockManagerListener = this::blockManagerChanged;
     private final PropertyChangeListener instanceManagerListener = this::instanceManagerChanged;
     private TurnoutTimes turnoutTimes;
@@ -217,6 +219,7 @@ public class TrainRecordWatcher {
         unexplained.clear();
         beforeAmbiguity.clear();
         guesses.clear();
+        cameInBy.clear();
     }
 
     private void instanceManagerChanged(PropertyChangeEvent e) {
@@ -272,6 +275,7 @@ public class TrainRecordWatcher {
         ambiguous.values().removeIf(List::isEmpty);
         beforeAmbiguity.keySet().removeIf(r -> !r.isPlaced() || r.isDisposed());
         guesses.keySet().removeIf(r -> !r.isPlaced() || r.isDisposed());
+        cameInBy.keySet().removeIf(r -> !r.isPlaced() || r.isDisposed());
     }
 
     /**
@@ -396,7 +400,8 @@ public class TrainRecordWatcher {
             List<Block> fromFirst = joinedBySetPathAt(first, block, timeNanos) ? List.of() : null;
             List<Block> fromLast = last != first && joinedBySetPathAt(last, block, timeNanos) ? List.of() : null;
             if (fromFirst != null || fromLast != null) {
-                candidates.add(new Candidate(r, block, fromFirst, fromLast, timeNanos, time));
+                candidates.add(new Candidate(r, block, fromFirst, fromLast, timeNanos, time,
+                        first == last && hasGoneRoundTo(r, block, timeNanos)));
             }
         }
         if (kept != null) {
@@ -480,11 +485,12 @@ public class TrainRecordWatcher {
                     keptBeyond(block, timeNanos, false, Block.OCCUPIED), "kept");
             DefaultTrainRecord r = k.getKey();
             moveInto(r, k.getValue(), timeNanos, time);
-            enter(block, new Candidate(r, block, List.of(), null, timeNanos, time), false);
+            enter(block, new Candidate(r, block, List.of(), null, timeNanos, time, false), false);
         } else {
             placer.unexplained(block, true);
             unexplained.add(block);
         }
+        noteWayInto(block, timeNanos);
         settleByWayGone(timeNanos);
     }
 
@@ -757,7 +763,7 @@ public class TrainRecordWatcher {
             if (into == null || into.getFrom() == null || !sameDirectionSince(r, into.getTimeNanos(), timeNanos)) {
                 return null;
             }
-            return into.getFrom() == block;
+            return into.getFrom() == block && !c.goneRound;
         }
         TrainRecord.TrailEntry last = trail.get(trail.size() - 1);
         if (!sameDirectionSince(r, last.getTimeNanos(), timeNanos)) {
@@ -796,6 +802,111 @@ public class TrainRecordWatcher {
             return false;
         }
         return (into.getEnd() == TrainRecord.End.REAR) != (into.getFrom() == next);
+    }
+
+    /**
+     * Whether a train in one Block, both ends of which join the Block it came
+     * from, has gone on through it and round to that Block again, as on a
+     * circuit of two Blocks, or through a reversing loop that is one Block,
+     * rather than back out the way it came in. It has if the points now lie
+     * for another way between the two than when it came in; or if it has been
+     * told no other direction since, unless the Block it came from had only
+     * just been shown empty, when its rear is seen there again.
+     *
+     * @param r         a train in one Block
+     * @param next      the Block now occupied
+     * @param timeNanos when it went occupied
+     * @return true if it has gone round; false if not, or not known
+     */
+    private boolean hasGoneRoundTo(@Nonnull DefaultTrainRecord r, @Nonnull Block next, long timeNanos) {
+        Block here = r.getBlocks().get(0);
+        TrainRecord.TrailEntry into = lastInto(r, here);
+        if (into == null || into.getFrom() != next || !isJoinedAtBothEnds(here, next)) {
+            return false;
+        }
+        WayIn in = cameInBy.get(r);
+        Set<Path> then = in == null || in.timeNanos != into.getTimeNanos() ? Set.of() : in.paths;
+        Set<Path> now = pathsSetByPoints(here, next, timeNanos);
+        if (!then.isEmpty() && !now.isEmpty() && Collections.disjoint(then, now)) {
+            return true;
+        }
+        Watched w = watched.get(next);
+        return sameDirectionSince(r, into.getTimeNanos(), timeNanos) && Boolean.TRUE.equals(isMoving(r, timeNanos))
+                && (w == null || timeNanos - w.emptiedNanos >= (long) (IN_FOR_DROP_OUT_SECONDS * 1e9));
+    }
+
+    /**
+     * Keep how the points lay for a train that has just entered a Block both
+     * ends of which join the Block it came from, for
+     * {@link #hasGoneRoundTo}.
+     */
+    private void noteWayInto(@Nonnull Block block, long timeNanos) {
+        for (DefaultTrainRecord r : records.get()) {
+            List<TrainRecord.TrailEntry> trail = r.getTrail();
+            TrainRecord.TrailEntry last = trail.isEmpty() ? null : trail.get(trail.size() - 1);
+            if (last != null && last.getBlock() == block && last.getTimeNanos() == timeNanos) {
+                Block from = last.getFrom();
+                if (from != null && isJoinedAtBothEnds(block, from)) {
+                    cameInBy.put(r, new WayIn(timeNanos, pathsSetByPoints(block, from, timeNanos)));
+                } else {
+                    cameInBy.remove(r);
+                }
+            }
+        }
+    }
+
+    /**
+     * @return the paths between two Blocks, either way, that need points set,
+     *         and were set at that time
+     */
+    @Nonnull
+    private Set<Path> pathsSetByPoints(@Nonnull Block one, @Nonnull Block other, long timeNanos) {
+        Set<Path> set = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (Block b : List.of(one, other)) {
+            for (Path p : b.getPaths()) {
+                if (p.getBlock() == (b == one ? other : one) && !p.getSettings().isEmpty() && setAt(p, timeNanos)) {
+                    set.add(p);
+                }
+            }
+        }
+        return set;
+    }
+
+    /**
+     * @param block a Block
+     * @param next  a neighbour
+     * @return true if both ends of the Block join that neighbour: two of its
+     *         paths lead there, and no path leads anywhere else, or the two
+     *         leave it in different directions
+     */
+    static boolean isJoinedAtBothEnds(@Nonnull Block block, @Nonnull Block next) {
+        int paths = 0;
+        int others = 0;
+        Set<Integer> directions = new HashSet<>();
+        for (Path p : block.getPaths()) {
+            if (p.getBlock() == next) {
+                paths++;
+                directions.add(p.getToBlockDirection());
+            } else if (p.getBlock() != null) {
+                others++;
+            }
+        }
+        return paths > 1 && (others == 0 || (directions.size() > 1 && !directions.contains(Path.NONE)));
+    }
+
+    /**
+     * @return the trail's entry for when the train last entered a Block, or
+     *         null if it has none
+     */
+    @CheckForNull
+    private static TrainRecord.TrailEntry lastInto(@Nonnull TrainRecord r, @Nonnull Block block) {
+        TrainRecord.TrailEntry into = null;
+        for (TrainRecord.TrailEntry e : r.getTrail()) {
+            if (e.getBlock() == block) {
+                into = e;
+            }
+        }
+        return into;
     }
 
     /**
@@ -934,7 +1045,7 @@ public class TrainRecordWatcher {
             List<Block> fromFirst = darkRoute(first, block, blocks);
             List<Block> fromLast = last != first ? darkRoute(last, block, blocks) : null;
             if (fromFirst != null || fromLast != null) {
-                candidates.add(new Candidate(r, block, fromFirst, fromLast, timeNanos, time));
+                candidates.add(new Candidate(r, block, fromFirst, fromLast, timeNanos, time, false));
             }
         }
         return candidates;
@@ -1879,6 +1990,20 @@ public class TrainRecordWatcher {
     }
 
     /**
+     * How the points lay when a train entered a Block.
+     */
+    private static final class WayIn {
+
+        final long timeNanos;
+        final Set<Path> paths;
+
+        WayIn(long timeNanos, Set<Path> paths) {
+            this.timeNanos = timeNanos;
+            this.paths = paths;
+        }
+    }
+
+    /**
      * A train as it was before it was taken to have entered a Block.
      */
     private static final class Guess {
@@ -1908,6 +2033,7 @@ public class TrainRecordWatcher {
         private final List<Block> fromLast;
         final long timeNanos;
         final Instant time;
+        final boolean goneRound;
 
         /**
          * @param record    the train
@@ -1920,12 +2046,16 @@ public class TrainRecordWatcher {
          *                  more than one
          * @param timeNanos when
          * @param time      when, as a wall-clock time
+         * @param goneRound true for a train in one Block that has gone on
+         *                  through it, to its other end, back to the Block it
+         *                  came from
          */
         Candidate(DefaultTrainRecord record, Block block, @CheckForNull List<Block> fromFirst,
-                @CheckForNull List<Block> fromLast, long timeNanos, Instant time) {
+                @CheckForNull List<Block> fromLast, long timeNanos, Instant time, boolean goneRound) {
             this.record = record;
+            this.goneRound = goneRound;
             boolean atRear = fromFirst != null && record.getBlocks().size() == 1
-                    && isAtRearOfOneBlock(record, fromFirst.isEmpty() ? block : fromFirst.get(0));
+                    && isAtRearOfOneBlock(record, fromFirst.isEmpty() ? block : fromFirst.get(0)) != goneRound;
             this.fromFirst = atRear ? null : fromFirst;
             this.fromLast = atRear ? fromFirst : fromLast;
             this.atFirst = this.fromFirst != null;
@@ -1993,6 +2123,8 @@ public class TrainRecordWatcher {
         // when the sensor first reported inactive, until the Block shows empty
         private boolean rawInactive = false;
         private long rawInactiveNanos = 0;
+        /** When the Block was last shown empty; long ago if it hasn't been since it was watched. */
+        private long emptiedNanos = Long.MIN_VALUE / 2;
         private final PropertyChangeListener blockListener = this::blockChanged;
         private final PropertyChangeListener sensorListener = this::sensorChanged;
         private final Sensor.RawStateListener rawListener = this::rawChanged;
@@ -2138,6 +2270,7 @@ public class TrainRecordWatcher {
                     long t = rawInactive ? rawInactiveNanos : nowNanos;
                     rawInactive = false;
                     rawEmpty = false;
+                    emptiedNanos = t;
                     unoccupied(block, t);
                 }
             });
