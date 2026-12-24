@@ -1142,6 +1142,10 @@ public class AutoActiveTrain implements ThrottleListener {
                 if (_currentAllocatedSection != null) {
                     setSpeedBySignal();
                 }
+            } else if (_currentAllocatedSection != null) {
+                log.debug("{}: has its throttle, and had Sections allocated by hand before",
+                        _activeTrain.getTrainName());
+                setSpeedBySignal();
             }
         }, 500);
     }
