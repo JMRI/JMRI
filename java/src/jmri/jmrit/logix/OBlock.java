@@ -515,7 +515,7 @@ public class OBlock extends jmri.Block implements java.beans.PropertyChangeListe
         });
     }
 
-    private static boolean isWarrantsTrain(jmri.TrainRecord r, Warrant warrant) {
+    static boolean isWarrantsTrain(jmri.TrainRecord r, Warrant warrant) {
         if (r.getName().equals(warrant.getTrainName())) {
             return true;
         }

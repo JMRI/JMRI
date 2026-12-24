@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Predicate;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
@@ -71,6 +72,7 @@ public class BlockHolders implements InstanceManagerAutoDefault {
         private final Object holder;
         private final Kind kind;
         private final String description;
+        private final Predicate<TrainRecord> forTrain;
 
         /**
          * @param holder      the object that holds the track, such as an
@@ -80,9 +82,37 @@ public class BlockHolders implements InstanceManagerAutoDefault {
          *                    W1"
          */
         public Holding(@Nonnull Object holder, @Nonnull Kind kind, @Nonnull String description) {
+            this(holder, kind, description, train -> holder instanceof HolderForTrain
+                    && ((HolderForTrain) holder).isHolderFor(train));
+        }
+
+        /**
+         * @param holder      the object that holds the track, such as an
+         *                    Active Train or a Warrant
+         * @param kind        what kind of thing it is
+         * @param description how to name it in a message, such as "Warrant
+         *                    W1"
+         * @param forTrain    tells whether it holds the track for a train: a
+         *                    Warrant for the train it runs, a route for the
+         *                    train at its entry
+         * @since 5.19.4
+         */
+        public Holding(@Nonnull Object holder, @Nonnull Kind kind, @Nonnull String description,
+                @Nonnull Predicate<TrainRecord> forTrain) {
             this.holder = Objects.requireNonNull(holder);
             this.kind = Objects.requireNonNull(kind);
             this.description = Objects.requireNonNull(description);
+            this.forTrain = Objects.requireNonNull(forTrain);
+        }
+
+        /**
+         * @param train a train
+         * @return true if the track is held by this train, or for it, so that
+         *         it is the train's to use
+         * @since 5.19.4
+         */
+        public boolean isFor(@Nonnull TrainRecord train) {
+            return holder == train || forTrain.test(train);
         }
 
         @Nonnull
@@ -104,6 +134,22 @@ public class BlockHolders implements InstanceManagerAutoDefault {
         public String toString() {
             return description;
         }
+    }
+
+    /**
+     * A holder that holds track for a train, such as Dispatcher's Active
+     * Train, to which it allocates Sections: that track is the train's to use
+     * for as long as it is held, whatever else is known of the train then.
+     *
+     * @since 5.19.4
+     */
+    public interface HolderForTrain {
+
+        /**
+         * @param train a train
+         * @return true if this holds its track for that train
+         */
+        boolean isHolderFor(@Nonnull TrainRecord train);
     }
 
     /**
@@ -226,7 +272,7 @@ public class BlockHolders implements InstanceManagerAutoDefault {
      * @return the first holding that counts, or null if there is none
      */
     @CheckForNull
-    public Holding getHolding(@Nonnull Block track, @Nonnull java.util.function.Predicate<Holding> keepOff) {
+    public Holding getHolding(@Nonnull Block track, @Nonnull Predicate<Holding> keepOff) {
         for (Holding h : getHoldings(track)) {
             if (keepOff.test(h)) {
                 return h;

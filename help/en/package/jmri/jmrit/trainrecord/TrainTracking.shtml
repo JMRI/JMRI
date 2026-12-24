@@ -136,28 +136,66 @@
 
       <h2 id="manualTrains"><span class="since">since 5.19.4</span>Manual trains</h2>
 
-      <p>With <strong>Preferences &rArr; Train Tracking
-      &rArr; Manual trains hold track as they go</strong> ticked, a train no one runs
-      automatically, such as one placed by dropping its loco marker on a Block and driven with a
-      throttle, holds the Blocks it is in and the Block beyond the end it is going, along the
-      paths that are set; while it stands, the Block beyond its front. If train tracking doesn't
-      know which end is its front, it holds the Blocks beyond both ends. Where detection sees
-      only part of the train, such as its loco, it also holds every Block the rest of it may
-      still be in, though that Block reads empty: this is worked out from the train's length,
-      as for <a href="#hold">Blocks a train may still be in</a>, whether or not that option is
-      on, and a train with no length is taken to be no longer than what is detected. It lets go
-      of each Block as it leaves it. Dispatcher, Warrants and Entry/Exit always keep off this
-      track, whatever their own options.</p>
+      <p>With <strong>Preferences &rArr; Train Tracking &rArr; Manual trains hold track as they
+      go</strong> ticked, a train no one runs automatically, such as one placed by dropping its
+      loco marker on a Block and driven with a throttle, holds track. Dispatcher, Warrants and
+      Entry/Exit always keep off that track, whatever their own options. It is off unless ticked.
+      The train holds:</p>
 
-      <p>Where another train or system already holds track ahead of the train, the train does
-      not take it: its locos are held back going that way, whatever the throttle asks for, until
-      that track is free, and the throttle window and the session log say which Block and who
-      holds it. Driven the other way, it can back away. Until the train has been seen to move
-      into a Block, which way each loco takes it isn't known, so its locos are then held back
-      either way. When a limit is lifted or raised, the loco is taken back up to the speed asked
-      for in steps. Only throttles that JMRI works are limited: its throttle windows, WiThrottle
-      and Engine Driver, and scripts. A handheld plugged into the command station is not. It is
-      off unless ticked.</p>
+      <ul>
+        <li>the Blocks it is in. Where detection sees only part of the train, such as its loco, it
+        also holds every Block the rest of it may still be in, though that Block reads empty: this
+        is worked out from the train's length, as for <a href="#hold">Blocks a train may still be
+        in</a>, whether or not that option is on. A train with no length is taken to be no longer
+        than what is detected;</li>
+
+        <li>on the move, the Block beyond the end it is going, along the paths that are set; beyond
+        both ends where train tracking doesn't know which way it is going. A train JMRI doesn't
+        hear the speed of, as when it is driven from a cab JMRI can't listen to, is taken to be on
+        the move for two minutes after it is seen to go into a Block. Standing, a train holds no
+        track ahead, so one parked in a loop doesn't keep others off the way past it.</li>
+      </ul>
+
+      <p>Where another train or system already holds the track ahead, the train doesn't take it: its
+      locos are held back going that way, whatever the throttle asks for, until that track is free.
+      The throttle window and the session log say which Block it is and who holds it. Driven the
+      other way, the train can back away. The same goes for:</p>
+
+      <ul>
+        <li>track that crosses its way on the level: the other line of a level crossing with a
+        Block for each, or the other diagonal of a double crossover that is thrown and has a Block
+        for each of its four legs;</li>
+
+        <li>the Block it would run out into at a turnout set against it;</li>
+
+        <li>a Block that a train which train tracking follows is in, whether or not that train holds
+        it;</li>
+
+        <li>a Block it has run on into that another holds, or that another train has come into: it
+        can be driven back out, and not on.</li>
+      </ul>
+
+      <p>Sections Dispatcher has allocated to the train and not released yet, Blocks its own Warrant
+      has allocated, and an Entry/Exit route set from the Block it is in, are the train's to use.
+      Such a route can be set for it though the train holds track the route uses. A train Dispatcher
+      runs automatically is Dispatcher's. Once it has ended its Transit, is terminated or is put in
+      manual mode it is a manual train, and one still on the move holds the track it needs to stop
+      before Dispatcher gives any of it to another train. Put back in automatic mode while on the
+      move, a train keeps the track ahead that it held until it has had time to stop.</p>
+
+      <p>Until the train has been seen to move into a Block, which way each loco takes it isn't
+      known. Its locos are then held back either way: to 15% speed if another holds the track one
+      way only, so that the train can be driven off the other way. Driven towards the track another
+      holds, it is stopped only as it comes into it. A consist driven by its own address is held
+      back either way too. When a limit is lifted or raised, the loco is taken back up to the speed
+      asked for in steps. Only throttles that JMRI works are limited: its throttle windows,
+      WiThrottle and Engine Driver, and scripts. A handheld plugged into the command station is
+      not.</p>
+
+      <p>A Block shown occupied with no train that train tracking knows of doesn't hold a train back,
+      so a loco can be driven up to stock standing there. To bring a train into a Block where one
+      that train tracking follows stands, such as to couple up to it, first press <strong>Clear
+      Block</strong> in that Block's dialog.</p>
 
       <p id="manualTrainsStop">A train whose place in its Block is known is stopped in time,
       not at once. Its place is known when its lead loco has a speed profile in the roster, the
@@ -169,10 +207,18 @@
       highest speed from which it can still stop short of that Block, and to 0 once it must
       stop to do so. It is brought to a stand about 40 mm short of that Block, by where train
       tracking takes its leading end to be at the furthest, and is held there until the Block
-      is free. A train standing further back can draw up to it. Without a speed profile, or
-      before the train has been seen to enter a Block, its locos are limited to 0 at once when
-      the Block next to it is held by another, and slow as their decoders' deceleration allows,
-      so a train driven fast may then stop past the end of its Block.</p>
+      is free. A train standing further back can draw up to it.</p>
+
+      <p>Without a speed profile, or before the train has been seen to enter a Block, or once it has
+      turned back, where in its Block it is isn't known, and it may be at the far end. So it is
+      kept to the highest speed from which it can stop in the free Blocks beyond its own, a loco
+      with no speed profile being taken to run at 500 mm a second at full speed, and is limited
+      to 0 when the Block next to it is held by another. It then slows as its decoder's
+      deceleration (CV4) allows: without that in the roster, or where the Blocks have no lengths, a
+      train driven fast may stop past the end of its Block.</p>
+
+      <p>Taking the tick away lifts every limit, so a train held back whose throttle is still open
+      sets off: close the throttles first.</p>
 
       <h2 id="trainPositions">Train Positions</h2>
 

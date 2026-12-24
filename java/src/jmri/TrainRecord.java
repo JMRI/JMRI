@@ -69,6 +69,13 @@ public interface TrainRecord extends PropertyChangeProvider {
      * them.
      */
     String PROPERTY_BLOCKS = "blocks"; // NOI18N
+    /**
+     * The Blocks reserved for the train, or whether it is kept to them, has
+     * changed.
+     *
+     * @since 5.19.4
+     */
+    String PROPERTY_RESERVED_BLOCKS = "reservedBlocks"; // NOI18N
     /** Property name for a new entry in the trail; the new value is the entry. */
     String PROPERTY_TRAIL = "trail"; // NOI18N
     /** Property name for a change of confidence. */

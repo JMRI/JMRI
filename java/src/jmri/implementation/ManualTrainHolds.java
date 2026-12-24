@@ -15,12 +15,15 @@ import javax.annotation.Nonnull;
 
 import jmri.Block;
 import jmri.BlockHolders;
+import jmri.ConsistManager;
+import jmri.DccLocoAddress;
 import jmri.InstanceManager;
 import jmri.InstanceManagerAutoDefault;
 import jmri.LocoAddress;
 import jmri.Path;
 import jmri.TrainRecord;
 import jmri.TrainRecordManager;
+import jmri.jmrit.display.layoutEditor.LayoutCrossings;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.jmrit.roster.RosterSpeedProfile;
 import jmri.jmrit.trainrecord.RosterMomentum;
@@ -33,25 +36,38 @@ import jmri.util.ThreadingUtil;
 
 /**
  * Manual trains hold track as they go: a train no one runs automatically
- * holds the Blocks it is in and the Block ahead of it, if no one else holds
- * that Block, and is stopped before track another holds.
+ * holds the Blocks it is in and, on the move, the Block ahead of it, if no
+ * one else holds that Block, and is stopped before track another holds.
  * <p>
  * A <em>manual train</em> is a train record that is placed, knows which end is
  * its front, and is not kept to reserved Blocks (so Dispatcher isn't running
  * it automatically): a train placed by dropping its loco marker on a Block and
- * driven with a throttle, for example.
+ * driven with a throttle, for example. A train Dispatcher stops running
+ * automatically becomes one at once ({@link TrainRecord#PROPERTY_RESERVED_BLOCKS}),
+ * before Dispatcher gives any track it needs to another. One it runs again
+ * keeps track ahead that isn't reserved for it until it has had time to stop.
  * <ul>
  * <li>It holds every Block it is in, and every Block a part of it that
  * detection can't see may still be in ({@link TrainExtent}): the stock behind
  * a loco that is all its detectors see, for example.</li>
- * <li>It holds the Block ahead, each Block joined to its leading end by a Path
- * that is set, other than the Block it came from, when no one else holds that
- * track. A Block it already holds stays held. A Block Dispatcher has reserved
- * for this same train (in Dispatcher's manual mode) is its own.</li>
- * <li>When the Block ahead is held by another, the train is refused it, and its
- * locos are limited to speed 0 through {@link ThrottleSpeedLimits}, with the
- * reason, so a throttle JMRI holds can't drive it on. The limit is lifted when
- * the way ahead is free and held for it.</li>
+ * <li>On the move, it holds the Block ahead, each Block joined to its leading
+ * end by a Path that is set, other than the Block it came from, when no one
+ * else holds that track and no other train is in it; both ways where it isn't
+ * known which way it is going. A Block it already holds stays held. One held
+ * for this same train, as a Section Dispatcher has allocated to it and not
+ * released yet, is its own ({@link BlockHolders.Holding#isFor}). Standing, it holds
+ * no track but what it is on, so that a train parked in a loop doesn't keep
+ * others off the way past it; it takes the Block ahead as its loco is told to
+ * move.</li>
+ * <li>When the Block ahead is held by another, or track that crosses it on the
+ * level is ({@link LayoutCrossings}), the train is refused it, and its locos
+ * are limited to speed 0 through {@link ThrottleSpeedLimits}, with the reason,
+ * so a throttle JMRI holds can't drive it on. The limit is lifted when the way
+ * ahead is free and held for it. So it is before a turnout set against it,
+ * where another holds the track it would run out onto, and in a Block it is in
+ * that another holds or has come into: it can go back, not on. Until it has
+ * been seen to move into a Block, which way its throttle takes it isn't known,
+ * so where only one way is another's it can creep ({@link #CREEP}).</li>
  * <li>A train whose place in its Block is known, from its lead loco's speed
  * profile ({@link TrainPositionEstimator}), is stopped in time rather than at
  * once. On the move it holds ahead, Block after Block, as far as it needs to
@@ -62,6 +78,10 @@ import jmri.util.ThreadingUtil;
  * its decoder's momentum ({@link Braking}), and to 0 once it must stop to do
  * so: it is brought to a stand close to that Block, not wherever it was
  * when it was refused, and held there until the Block is free.</li>
+ * <li>A train whose place isn't known may be anywhere in its Block. It is taken
+ * to be at the far end, and is limited to the speed from which it can stop in
+ * the free Blocks beyond, so that it isn't still going fast when it comes into
+ * the last of them and is stopped.</li>
  * <li>A Block is let go of once the train is no longer in it and it is not
  * ahead, and the other systems are told, through
  * {@link BlockHolders#released(Iterable)}.</li>
@@ -108,22 +128,45 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
      * again as its speed varies.
      */
     static final double KEEP_FACTOR = 2.0;
+    /**
+     * How long after it was seen to go into a Block a train JMRI doesn't hear
+     * the speed of is taken to be on the move, in seconds: as long as a train
+     * at a crawl, 10 mm/s, takes over a Block 1.2 m long.
+     */
+    static final double UNHEARD_SECONDS = 120.0;
+    /**
+     * The speed a loco with no speed profile is taken to run at at full
+     * speed, in mm/s, where it has to be known how far it needs to stop: about
+     * 100 mph in HO.
+     */
+    static final float ASSUMED_SPEED_MMS = 500.0f;
+    /**
+     * The speed setting a train is limited to while it isn't known which way
+     * its throttle takes it and another holds the track one way.
+     */
+    static final float CREEP = 0.15f;
     /** A limit this high is no limit. */
     private static final float NO_LIMIT = 1.0f;
 
     // read by other systems on any thread through getHoldings: each value is an unmodifiable copy
     private final Map<TrainRecord, Set<Block>> held = new java.util.concurrent.ConcurrentHashMap<>();
+    // the Blocks each manual train is in, or a part of it that can't be seen may be in
+    private final Map<TrainRecord, Set<Block>> mayBeIn = new HashMap<>();
     private final Map<TrainRecord, String> refused = new HashMap<>();
     private final Map<TrainRecord, Set<LocoAddress>> limited = new HashMap<>();
     // each loco's decoder momentum, from its roster file
     private final RosterMomentum momenta = new RosterMomentum();
     // the Block each train has had to be stopped for: it is held at 0 until that Block is free
     private final Map<TrainRecord, Block> stoppedFor = new HashMap<>();
+    // the trains Dispatcher runs again that still keep track they held when driven by hand, and since when
+    private final Map<TrainRecord, Long> takenOver = new HashMap<>();
+    // the trains whose holdings couldn't be worked out at the last look, so that it is logged once
+    private final Set<TrainRecord> failed = new HashSet<>();
     private final Set<TrainRecord> watched = new HashSet<>();
     private final PropertyChangeListener recordListener = this::recordChanged;
     private final PropertyChangeListener managerListener = e -> update();
     private javax.swing.Timer timer;
-    private boolean started = false;
+    private volatile boolean started = false; // asked on any thread
     private boolean updating = false;
     // true if the last look found a train closing on track it is refused
     private boolean closing = false;
@@ -185,12 +228,10 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
         for (Set<Block> blocks : held.values()) {
             letGo.addAll(blocks);
         }
+        Set<TrainRecord> trains = new HashSet<>(held.keySet());
+        trains.addAll(limited.keySet());
         held.clear();
-        refused.clear();
-        stoppedFor.clear();
-        for (TrainRecord r : new ArrayList<>(limited.keySet())) {
-            setLimited(r, null);
-        }
+        trains.forEach(this::forget);
         if (!letGo.isEmpty()) {
             InstanceManager.getDefault(BlockHolders.class).released(letGo);
         }
@@ -198,6 +239,11 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
 
     private void recordChanged(PropertyChangeEvent e) {
         ThreadingUtil.runOnLayoutEventually(this::update);
+    }
+
+    /** @return true if the last look found a train closing on track it is refused, so that the next is sooner */
+    boolean isClosing() {
+        return closing;
     }
 
     /**
@@ -218,17 +264,22 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
                     r.addPropertyChangeListener(recordListener);
                 }
             }
+            watched.removeIf(r -> {
+                if (records.contains(r)) {
+                    return false;
+                }
+                r.removePropertyChangeListener(recordListener);
+                return true;
+            });
             for (TrainRecord r : new ArrayList<>(held.keySet())) {
                 if (!records.contains(r)) {
                     letGo.addAll(held.remove(r));
-                    refused.remove(r);
-                    stoppedFor.remove(r);
-                    setLimited(r, null);
+                    forget(r);
                 }
             }
             closing = false;
             for (TrainRecord r : records) {
-                letGo.addAll(update(r));
+                letGo.addAll(lookAt(r));
             }
             int interval = closing ? CLOSING_INTERVAL : RECHECK_INTERVAL;
             if (timer != null && timer.getDelay() != interval) {
@@ -245,9 +296,59 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
     }
 
     /**
+     * Look at one train's holdings again. Should working out where it may be
+     * fail, that is logged once, and the other trains are looked after as
+     * ever. The train itself is then treated as one whose place isn't known:
+     * it keeps all the track it holds, takes the Block ahead if no one else
+     * holds it, and is stopped at once before track another holds.
+     *
+     * @return the Blocks the train has let go of
+     */
+    private List<Block> lookAt(TrainRecord r) {
+        try {
+            List<Block> letGo = update(r, true);
+            failed.remove(r);
+            return letGo;
+        } catch (RuntimeException ex) {
+            sayFailed(r, ex);
+        }
+        try {
+            return update(r, false);
+        } catch (RuntimeException ex) {
+            log.debug("Manual train {} left as it was at the last look", r.getName(), ex);
+            return List.of();
+        }
+    }
+
+    private void sayFailed(TrainRecord r, RuntimeException ex) {
+        if (failed.add(r)) {
+            log.error("Manual train {}: where it may be could not be worked out. It keeps the track it holds"
+                    + " until it can be, and is stopped at once before track another holds.", r.getName(), ex);
+        }
+    }
+
+    /**
+     * Let go of everything but its Blocks that is kept for a train.
+     */
+    private void forget(TrainRecord r) {
+        mayBeIn.remove(r);
+        refused.remove(r);
+        stoppedFor.remove(r);
+        failed.remove(r);
+        takenOver.remove(r);
+        try {
+            setLimited(r, null);
+        } catch (RuntimeException ex) {
+            log.error("Manual train {}: its limit could not be let go of", r.getName(), ex);
+        }
+    }
+
+    /**
+     * @param full true to work out where its unseen stock may be and its place
+     *             in its Block; false for a train where that has failed
      * @return the Blocks this train has let go of
      */
-    private List<Block> update(TrainRecord r) {
+    private List<Block> update(TrainRecord r, boolean full) {
         Set<Block> before = held.getOrDefault(r, Set.of());
         Set<Block> now = new LinkedHashSet<>();
         String frontRefusal = null;
@@ -256,34 +357,79 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
         float rearLimit = 0.0f;
         Ahead ahead = null;
         if (isManual(r)) {
-            Sides sides = sides(r);
+            takenOver.remove(r);
+            Sides sides = sides(r, full ? TrainExtent.of(r) : List.of());
+            mayBeIn.put(r, sides.in);
             now.addAll(sides.in);
-            // the way it is going, or, while it stands, the way its front faces; both if it isn't known which is
-            // its front
-            Boolean frontFirst = goingFrontFirst(r);
-            boolean holdFront = !r.isFrontKnown() || !Boolean.FALSE.equals(frontFirst);
-            boolean holdRear = !r.isFrontKnown() || Boolean.FALSE.equals(frontFirst);
-            frontRefusal = take(r, sides.front, holdFront, before, now);
-            rearRefusal = take(r, sides.rear, holdRear, before, now);
-            // stock it pushes that its detectors can't see may be in another's track already
-            if (frontRefusal == null && holdFront) {
-                frontRefusal = inAnothers(r, sides.mayBeInAtFront);
+            if (!full) {
+                now.addAll(before); // a part of it may still be in any of these
             }
-            if (rearRefusal == null && holdRear) {
-                rearRefusal = inAnothers(r, sides.mayBeInAtRear);
-            }
+            // on the move it holds the way it is going, or both ways where that isn't known; standing, neither, but
+            // it is held back either way where another has the track, so that it isn't started into it
+            long nanos = System.nanoTime();
+            boolean going = isOnTheMove(r, nanos) || mayBeOnTheMove(r, nanos);
+            Boolean frontFirst = goingFrontFirst(r, nanos);
+            boolean front = going && !Boolean.FALSE.equals(frontFirst);
+            boolean rear = going && !Boolean.TRUE.equals(frontFirst);
+            frontRefusal = take(r, sides.front, front, before, now);
+            rearRefusal = take(r, sides.rear, rear, before, now);
             // where its place in its Block is known: stopped in time, not at once
-            ahead = lookAhead(r, sides, before, now);
+            ahead = full ? lookAhead(r, sides, before, now) : null;
             if (ahead != null && ahead.end == TrainRecord.End.FRONT) {
                 frontRefusal = ahead.reason;
                 frontLimit = ahead.limit;
-            } else if (ahead != null) {
+            } else if (frontRefusal == null) {
+                frontRefusal = take(r, sides.frontNotSet, front, before, now);
+            }
+            if (ahead != null && ahead.end == TrainRecord.End.REAR) {
                 rearRefusal = ahead.reason;
                 rearLimit = ahead.limit;
+            } else if (rearRefusal == null) {
+                rearRefusal = take(r, sides.rearNotSet, rear, before, now);
+            }
+            if (full && ahead == null) {
+                // where it isn't: kept to a speed it can stop from in the free Blocks beyond its own, either way
+                Ahead a = frontRefusal != null ? null
+                        : lookAheadUnplaced(r, TrainRecord.End.FRONT, sides, front, nanos, before, now);
+                if (a != null) {
+                    frontRefusal = a.reason;
+                    frontLimit = a.limit;
+                }
+                a = rearRefusal != null ? null
+                        : lookAheadUnplaced(r, TrainRecord.End.REAR, sides, rear, nanos, before, now);
+                if (a != null) {
+                    rearRefusal = a.reason;
+                    rearLimit = a.limit;
+                }
+            }
+            // another's track it is in already: it has run on into it, or the other has, or it was put there; or
+            // stock it pushes, that its detectors can't see, may be
+            String inAtFront = inAnothers(r, sides, TrainRecord.End.FRONT);
+            if (inAtFront != null) {
+                frontRefusal = inAtFront;
+                frontLimit = 0.0f;
+            }
+            String inAtRear = inAnothers(r, sides, TrainRecord.End.REAR);
+            if (inAtRear != null) {
+                rearRefusal = inAtRear;
+                rearLimit = 0.0f;
+            }
+            boolean stopped = (frontRefusal != null && !(frontLimit > 0.0f)) || (rearRefusal != null && !(rearLimit > 0.0f));
+            if (stopped && r.getLeadingEnd() == null && hasAWayOut(r, sides)) {
+                // not seen to move yet, so which way its throttle takes it isn't known: it can creep, to show which
+                String reason = Bundle.getMessage("ManualTrainWayNotKnown",
+                        frontRefusal != null ? frontRefusal : rearRefusal);
+                frontRefusal = reason;
+                rearRefusal = reason;
+                frontLimit = CREEP;
+                rearLimit = CREEP;
             }
             if (ahead != null && ahead.closing) {
                 closing = true;
             }
+        } else {
+            mayBeIn.remove(r);
+            now.addAll(keptWhenTakenOver(r, before));
         }
         if (ahead == null) {
             stoppedFor.remove(r);
@@ -310,8 +456,33 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
     }
 
     /**
+     * What a train keeps once it isn't a manual train any more, as Dispatcher
+     * runs it again: if it was on the move it may run on into Blocks it held
+     * that aren't reserved for it, though Dispatcher stops it, so it keeps
+     * them until it has stopped, or has had the time to. After that, what
+     * Dispatcher reserves for it is all it has, as for any other train
+     * Dispatcher runs.
+     *
+     * @param before the Blocks it held before
+     * @return the Blocks it keeps
+     */
+    private Set<Block> keptWhenTakenOver(TrainRecord r, Set<Block> before) {
+        Set<Block> keep = new LinkedHashSet<>(before);
+        keep.removeIf(b -> isReservedFor(r, b));
+        long nanos = System.nanoTime();
+        if (!keep.isEmpty() && !r.isDisposed() && r.isPlaced() && isOnTheMove(r, nanos)
+                && (nanos - takenOver.computeIfAbsent(r, x -> nanos)) / 1.0e9
+                        < decelerationSeconds(r) + HOLD_SECONDS) {
+            return keep;
+        }
+        takenOver.remove(r);
+        return Set.of();
+    }
+
+    /**
      * Take the Blocks beyond one end of a train that no one else holds, and
-     * say why it is refused that way, if it is.
+     * say why it is refused that way, if it is. One it holds already stays its
+     * own, unless another train has got into it.
      *
      * @param hold   true to hold those Blocks for it: the way it is going
      * @param before the Blocks it held before
@@ -322,13 +493,7 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
     private String take(TrainRecord r, Set<Block> beyond, boolean hold, Set<Block> before, Set<Block> now) {
         String refusal = null;
         for (Block b : beyond) {
-            if (before.contains(b)) {
-                if (hold) {
-                    now.add(b);
-                }
-                continue;
-            }
-            BlockHolders.Holding other = heldByAnother(r, b);
+            BlockHolders.Holding other = before.contains(b) ? trainIn(r, b) : anothers(r, b);
             if (other == null) {
                 if (hold) {
                     now.add(b);
@@ -341,18 +506,61 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
     }
 
     /**
-     * @return why the train is refused the way a part of it that can't be
-     *         seen reaches, if another holds a Block that part may be in
+     * Why a train is held back at one end because a Block it is in at that end
+     * is another's: it has run on into it, or another train has. It can be
+     * driven out the other way. For a train wholly in one Block, that is the
+     * end the other train came in at, if it came in later; otherwise the end
+     * of this one that went in first; and either way where that isn't known.
+     *
+     * @param end the end
+     * @return the reason, or null if it isn't held back there for that
      */
     @CheckForNull
-    private String inAnothers(TrainRecord r, Set<Block> mayBeIn) {
-        for (Block b : mayBeIn) {
-            BlockHolders.Holding other = heldByAnother(r, b);
-            if (other != null) {
+    private String inAnothers(TrainRecord r, Sides sides, TrainRecord.End end) {
+        boolean front = end == TrainRecord.End.FRONT;
+        List<Block> blocks = r.getBlocks();
+        Block atEnd = blocks.get(front ? 0 : blocks.size() - 1);
+        Set<Block> all = new LinkedHashSet<>(List.of(atEnd));
+        all.addAll(front ? sides.mayBeInAtFront : sides.mayBeInAtRear);
+        for (Block b : all) {
+            BlockHolders.Holding other = anothers(r, b);
+            if (other != null && (blocks.size() > 1 || b != atEnd || isTowards(r, sides, end, other))) {
                 return Bundle.getMessage("ManualTrainRefused", b.getDisplayName(), other.getDescription());
             }
         }
         return null;
+    }
+
+    /**
+     * Whether what holds the one Block a train is in, too, is towards an end
+     * of the train, as far as is known.
+     */
+    private static boolean isTowards(TrainRecord r, Sides sides, TrainRecord.End end, BlockHolders.Holding other) {
+        boolean front = end == TrainRecord.End.FRONT;
+        Block in = r.getBlocks().get(0);
+        TrainRecord.TrailEntry mine = entryInto(r, in);
+        TrainRecord.TrailEntry its = other.getHolder() instanceof TrainRecord
+                ? entryInto((TrainRecord) other.getHolder(), in) : null;
+        if (mine != null && its != null && its.getTimeNanos() - mine.getTimeNanos() > 0) {
+            boolean atFront = sides.front.contains(its.getFrom()) || sides.frontNotSet.contains(its.getFrom());
+            boolean atRear = sides.rear.contains(its.getFrom()) || sides.rearNotSet.contains(its.getFrom());
+            if (atFront != atRear) {
+                return atFront == front;
+            }
+        }
+        return mine == null || mine.getEnd() == null || (mine.getEnd() == TrainRecord.End.FRONT) == front;
+    }
+
+    /** @return true if a Block beyond either end of a train is neither held by another nor has a train in it */
+    private boolean hasAWayOut(TrainRecord r, Sides sides) {
+        for (Set<Block> beyond : List.of(sides.front, sides.frontNotSet, sides.rear, sides.rearNotSet)) {
+            for (Block b : beyond) {
+                if (anothers(r, b) == null) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -377,7 +585,7 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
         boolean front = frontReason != null && frontLimit < NO_LIMIT;
         boolean rear = rearReason != null && rearLimit < NO_LIMIT;
         if ((front || rear) && !r.isDisposed()) {
-            for (LocoAddress a : r.getLocoAddresses()) {
+            for (LocoAddress a : drivenBy(r)) {
                 Boolean frontWay = frontDirection(r, a);
                 now.add(a);
                 if (frontWay == null || (front && rear)) {
@@ -407,9 +615,28 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
     }
 
     /**
-     * What lies ahead of a train whose place in its Block is known: how fast
-     * it may go, and why.
+     * The addresses a throttle may drive a train by: each of its locos' own,
+     * and that of each consist one of them is in. Train tracking doesn't hear
+     * which way a consist is driven by its own address, so it is limited
+     * either way.
      */
+    private static Set<LocoAddress> drivenBy(TrainRecord r) {
+        Set<LocoAddress> addresses = new LinkedHashSet<>(r.getLocoAddresses());
+        if (InstanceManager.containsDefault(ConsistManager.class)) {
+            ConsistManager consists = InstanceManager.getDefault(ConsistManager.class);
+            for (LocoAddress consist : consists.getConsistList()) {
+                for (LocoAddress loco : r.getLocoAddresses()) {
+                    if (loco instanceof DccLocoAddress
+                            && consists.getConsist(consist).contains((DccLocoAddress) loco)) {
+                        addresses.add(consist);
+                    }
+                }
+            }
+        }
+        return addresses;
+    }
+
+    /** What lies ahead of a train: how fast it may go, and why. */
     private static final class Ahead {
 
         /** The end of the train that leads. */
@@ -435,11 +662,14 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
         final Block block;
         final Block from;
         final double toIt;
+        /** False if the road isn't set to it: nothing beyond it is looked at. */
+        final boolean set;
 
-        Step(Block block, Block from, double toIt) {
+        Step(Block block, Block from, double toIt, boolean set) {
             this.block = block;
             this.from = from;
             this.toIt = toIt;
+            this.set = set;
         }
     }
 
@@ -473,7 +703,7 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
                 }
             }
         }
-        if (driven == null) {
+        if (profile == null || driven == null) {
             return null;
         }
         TrainPositionEstimator.Momentum momentum = momenta.of(first);
@@ -489,7 +719,7 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
                 || !(frontLeads ? sides.mayBeInAtFront : sides.mayBeInAtRear).isEmpty()) {
             return null;
         }
-        Braking braking = new Braking(profile, driven.isForward(), TrainPositionEstimator.speedRatio(
+        Braking braking = new Braking(profile::getSpeed, driven.isForward(), TrainPositionEstimator.speedRatio(
                 InstanceManager.getDefault(TrainTrackingMeasurements.class).getArrivals(r)), momentum);
         if (!(braking.speed(1.0) > 0.0)) {
             return null; // no speeds that way in its profile
@@ -509,52 +739,26 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
                 ? braking.from(heading) * HOLD_FACTOR + braking.speed(heading) * HOLD_SECONDS + STOP_SHORT_MM : 0.0;
         // looked at: as far as it would need to stop from full speed, and as far as it holds or keeps
         double sight = Math.max(braking.from(1.0) + STOP_SHORT_MM, reach * KEEP_FACTOR);
-        double nearest = Double.POSITIVE_INFINITY;
-        Block refusedBlock = null;
-        BlockHolders.Holding holding = null;
-        Set<Block> seen = new HashSet<>(sides.in);
-        java.util.ArrayDeque<Step> walk = new java.util.ArrayDeque<>();
+        java.util.ArrayDeque<Step> way = new java.util.ArrayDeque<>();
         for (Block b : frontLeads ? sides.front : sides.rear) {
-            walk.add(new Step(b, in, Math.max(0.0, in.getRouteLengthMm(from, b) - est.getMaxMm())));
+            way.add(new Step(b, in, Math.max(0.0, throughMm(in, from, b) - est.getMaxMm()), true));
         }
-        while (!walk.isEmpty()) {
-            Step step = walk.poll();
-            if (!seen.add(step.block)) {
-                continue;
-            }
-            if (!now.contains(step.block)) { // not the Block ahead, taken already
-                BlockHolders.Holding other = heldByAnother(r, step.block);
-                if (other != null) {
-                    if (step.toIt < nearest) {
-                        nearest = step.toIt;
-                        refusedBlock = step.block;
-                        holding = other;
-                    }
-                    continue;
-                }
-                if (step.toIt < reach || (before.contains(step.block) && step.toIt < reach * KEEP_FACTOR)) {
-                    now.add(step.block);
-                }
-            }
-            for (Block on : joined(step.block, seen)) {
-                double through = step.block.getRouteLengthMm(step.from, on);
-                // a Block with no length: how far on the next is isn't known, so it isn't looked at from here
-                if (through > 0.0 && step.toIt + through < sight) {
-                    walk.add(new Step(on, step.block, step.toIt + through));
-                }
-            }
+        for (Block b : frontLeads ? sides.frontNotSet : sides.rearNotSet) {
+            way.add(new Step(b, in, Math.max(0.0, throughMm(in, from, b) - est.getMaxMm()), false));
         }
-        if (refusedBlock == null || holding == null) {
+        Refused nearest = walk(r, way, sides.in, sight, reach, before, now);
+        if (nearest == null) {
             stoppedFor.remove(r);
             return new Ahead(est.getEnd(), NO_LIMIT, null, false);
         }
-        double room = nearest - STOP_SHORT_MM;
+        Block refusedBlock = nearest.block;
+        double room = nearest.toIt - STOP_SHORT_MM;
         float limit;
         if (stoppedFor.get(r) == refusedBlock) {
             limit = 0.0f; // stopped for it already: held until it is free
         } else if (need >= room) {
             limit = 0.0f; // it must stop now to stop short of it
-            log.debug("{}: {} mm to {}, {} mm to stop from {} mm/s: stopped", r.getName(), nearest,
+            log.debug("{}: {} mm to {}, {} mm to stop from {} mm/s: stopped", r.getName(), nearest.toIt,
                     refusedBlock.getDisplayName(), need, speed);
         } else {
             limit = braking.settingToStopWithin(room);
@@ -567,9 +771,153 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
         if (limit >= NO_LIMIT) {
             return new Ahead(est.getEnd(), NO_LIMIT, null, false); // nothing near enough to hold it back
         }
-        boolean near = speed > 0.0 && room < need * 2.0 + speed * 2.0 * RECHECK_INTERVAL / 1000.0;
-        return new Ahead(est.getEnd(), limit, Bundle.getMessage("ManualTrainRefused", refusedBlock.getDisplayName(),
-                holding.getDescription()), near);
+        // by the speed it is heading for: one that gathers speed quickly is there before the next look
+        boolean near = heading > 0.0
+                && room < braking.from(heading) * 2.0 + braking.speed(heading) * 2.0 * RECHECK_INTERVAL / 1000.0;
+        return new Ahead(est.getEnd(), limit, nearest.reason(), near);
+    }
+
+    /** The nearest Block on the way ahead of a train that another holds. */
+    private static final class Refused {
+
+        final Block block;
+        final double toIt;
+        final BlockHolders.Holding holding;
+
+        Refused(Block block, double toIt, BlockHolders.Holding holding) {
+            this.block = block;
+            this.toIt = toIt;
+            this.holding = holding;
+        }
+
+        String reason() {
+            return Bundle.getMessage("ManualTrainRefused", block.getDisplayName(), holding.getDescription());
+        }
+    }
+
+    /**
+     * Go along the way ahead of a train, as the turnouts lie, holding the
+     * Blocks no one else holds as far as it is to hold.
+     *
+     * @param way    the Blocks just beyond its leading end
+     * @param in     the Blocks it is in
+     * @param sight  how far to look, mm
+     * @param reach  how far to hold, mm
+     * @param before the Blocks it held before
+     * @param now    the Blocks it holds now, added to
+     * @return the nearest Block another holds, or null if there is none
+     */
+    @CheckForNull
+    private Refused walk(TrainRecord r, java.util.ArrayDeque<Step> way, Set<Block> in, double sight, double reach,
+            Set<Block> before, Set<Block> now) {
+        Refused nearest = null;
+        Set<Block> seen = new HashSet<>(in);
+        while (!way.isEmpty()) {
+            Step step = way.poll();
+            if (!seen.add(step.block)) {
+                continue;
+            }
+            if (!now.contains(step.block)) { // not the Block ahead, taken already
+                BlockHolders.Holding other = anothers(r, step.block);
+                if (other != null) {
+                    if (nearest == null || step.toIt < nearest.toIt) {
+                        nearest = new Refused(step.block, step.toIt, other);
+                    }
+                    continue;
+                }
+                if (step.toIt < reach || (before.contains(step.block) && step.toIt < reach * KEEP_FACTOR)) {
+                    now.add(step.block);
+                }
+            }
+            if (!step.set) {
+                continue;
+            }
+            for (Block on : joined(step.block, seen)) {
+                double through = throughMm(step.block, step.from, on);
+                // a Block with no length: how far on the next is isn't known, so it isn't looked at from here
+                if (through > 0.0 && step.toIt + through < sight) {
+                    way.add(new Step(on, step.block, step.toIt + through, true));
+                }
+            }
+            for (Block on : notSet(step.block, seen)) {
+                double through = throughMm(step.block, step.from, on);
+                if (leadsOn(step.block, step.from, on) && through > 0.0 && step.toIt + through < sight) {
+                    way.add(new Step(on, step.block, step.toIt + through, false));
+                }
+            }
+        }
+        return nearest;
+    }
+
+    /**
+     * Look ahead of one end of a train whose place in its Block isn't known,
+     * or that has no speed profile, so that it isn't driven fast into a Block
+     * too short to stop in with another's track beyond. It may be anywhere in
+     * its Block, so it is taken to be at the far end of it, and a loco with no
+     * speed profile to run at up to {@link #ASSUMED_SPEED_MMS}. It is limited
+     * to the speed from which it can stop in the free Blocks from there to the
+     * nearest another holds; and, going that way, holds as far from there as
+     * one whose place is known does.
+     *
+     * @param end    the end that leads, or would
+     * @param hold   true if it is, or may be, going that way
+     * @param before the Blocks it held before
+     * @param now    the Blocks it holds now, added to
+     * @return what lies ahead that it is held back for, or null
+     */
+    @CheckForNull
+    private Ahead lookAheadUnplaced(TrainRecord r, TrainRecord.End end, Sides sides, boolean hold, long nowNanos,
+            Set<Block> before, Set<Block> now) {
+        jmri.BasicRosterEntry first = r.getFirstRosterEntry();
+        if (first == null) {
+            return null; // no loco to hold back
+        }
+        TrainPositionEstimator.Momentum momentum = momenta.of(first);
+        TrainRecord.SpeedCommand last = r.getLastCommand();
+        boolean forward = last == null || last.isForward();
+        RosterSpeedProfile profile = first instanceof RosterEntry ? ((RosterEntry) first).getSpeedProfile() : null;
+        Braking braking = new Braking(profile != null && profile.getSpeed(1.0f, forward) > 0.0f ? profile::getSpeed
+                : (setting, way) -> setting * ASSUMED_SPEED_MMS, forward, 1.0, momentum);
+        double setting = hold ? highestSetting(r, nowNanos) : 0.0;
+        double reach = setting <= 0.0 ? 0.0
+                : braking.from(setting) * HOLD_FACTOR + braking.speed(setting) * HOLD_SECONDS + STOP_SHORT_MM;
+        double sight = Math.max(braking.from(1.0) + STOP_SHORT_MM, reach * KEEP_FACTOR);
+        java.util.ArrayDeque<Step> way = new java.util.ArrayDeque<>();
+        for (Block b : end == TrainRecord.End.FRONT ? sides.front : sides.rear) {
+            for (Path p : b.getPaths()) {
+                if (sides.in.contains(p.getBlock()) && p.checkPathSet()) {
+                    way.add(new Step(b, p.getBlock(), 0.0, true));
+                }
+            }
+        }
+        Refused nearest = walk(r, way, sides.in, sight, reach, before, now);
+        float limit = nearest == null ? NO_LIMIT : braking.settingToStopWithin(nearest.toIt - STOP_SHORT_MM);
+        return nearest == null || limit >= NO_LIMIT ? null
+                : new Ahead(end, limit, nearest.reason(), false);
+    }
+
+    /**
+     * The highest speed setting any of a train's decoders may still be at, by
+     * the commands heard for its locos and how fast each comes down from one
+     * to a lower.
+     */
+    private double highestSetting(TrainRecord r, long nowNanos) {
+        double seconds = decelerationSeconds(r);
+        double highest = 0.0;
+        for (LocoAddress a : r.getLocoAddresses()) {
+            TrainRecord.SpeedCommand before = null;
+            for (TrainRecord.SpeedCommand c : r.getCommands(a)) {
+                if (before != null && seconds > 0.0) {
+                    highest = Math.max(highest, before.getSpeedSetting()
+                            - (nowNanos - c.getTimeNanos()) / 1.0e9 / seconds);
+                }
+                before = c;
+            }
+            if (before != null && !(before.isRelease() && !before.isHeardAfter())) {
+                highest = Math.max(highest, before.getSpeedSetting());
+            }
+        }
+        return Math.min(1.0, highest);
     }
 
     /**
@@ -582,20 +930,20 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
     static final class Braking {
 
         private static final int STEPS = 20;
-        private final RosterSpeedProfile profile;
+        private final TrainPositionEstimator.SpeedTable profile;
         private final boolean forward;
         private final double ratio;
         private final double decelerationSeconds;
 
         /**
-         * @param profile  the lead loco's speed profile
+         * @param profile  the lead loco's speeds, from its speed profile
          * @param forward  the direction the loco is driven
          * @param ratio    the train's speed as a fraction of the speed its
          *                 profile gives (see
          *                 {@link TrainPositionEstimator#speedRatio})
          * @param momentum the loco's decoder momentum
          */
-        Braking(@Nonnull RosterSpeedProfile profile, boolean forward, double ratio,
+        Braking(@Nonnull TrainPositionEstimator.SpeedTable profile, boolean forward, double ratio,
                 @Nonnull TrainPositionEstimator.Momentum momentum) {
             this.profile = profile;
             this.forward = forward;
@@ -685,15 +1033,89 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
     }
 
     /**
+     * Whether a train is on the move, by the speeds its locos have been
+     * commanded: one now, or one until so lately that its decoder's momentum,
+     * at its CV4, may still be running it on.
+     *
+     * @param r        a train record
+     * @param nowNanos the moment, on the {@link System#nanoTime()} scale
+     * @return true if it is or may be; false if it stands, or no command that
+     *         tells has been heard for it
+     */
+    boolean isOnTheMove(@Nonnull TrainRecord r, long nowNanos) {
+        for (LocoAddress a : r.getLocoAddresses()) {
+            TrainRecord.SpeedCommand last = null;
+            double was = 0.0; // the speed setting before it was told to stop
+            for (TrainRecord.SpeedCommand c : r.getCommands(a)) {
+                if (last != null && last.getSpeedSetting() > 0.0f) {
+                    was = last.getSpeedSetting();
+                }
+                last = c;
+            }
+            if (last == null || (last.isRelease() && !last.isHeardAfter())) {
+                continue; // what it is doing isn't known
+            }
+            if (last.getSpeedSetting() > 0.0f || (was > 0.0
+                    && (nowNanos - last.getTimeNanos()) / 1.0e9 < was * decelerationSeconds(r) + HOLD_SECONDS)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether a train JMRI doesn't hear the speed of may be on the move, as
+     * when it is driven from a cab JMRI can't listen to: it is, for
+     * {@link #UNHEARD_SECONDS} after it was seen to go into a Block.
+     *
+     * @param r        a train record
+     * @param nowNanos the moment, on the {@link System#nanoTime()} scale
+     * @return true if it may be; false if it hasn't been seen to move lately,
+     *         or its speed is heard, and it wasn't seen to move after it
+     *         should have stopped
+     */
+    boolean mayBeOnTheMove(@Nonnull TrainRecord r, long nowNanos) {
+        List<TrainRecord.TrailEntry> trail = r.getTrail();
+        if (trail.isEmpty() || trail.get(trail.size() - 1).getFrom() == null) {
+            return false; // not seen to move since it was placed
+        }
+        long moved = trail.get(trail.size() - 1).getTimeNanos();
+        if ((nowNanos - moved) / 1.0e9 >= UNHEARD_SECONDS) {
+            return false;
+        }
+        for (LocoAddress a : r.getLocoAddresses()) {
+            TrainRecord.SpeedCommand last = r.getLastCommand(a);
+            if (last != null && !(last.isRelease() && !last.isHeardAfter())
+                    && (moved - last.getTimeNanos()) / 1.0e9 < decelerationSeconds(r) + HOLD_SECONDS) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** @return how long the slowest of a train's decoders takes from full speed to a stop, in seconds */
+    private double decelerationSeconds(TrainRecord r) {
+        double longest = 0.0;
+        for (jmri.BasicRosterEntry e : r.getRosterEntries()) {
+            longest = Math.max(longest, momenta.of(e).getDecelerationSeconds());
+        }
+        return longest;
+    }
+
+    /**
      * Where a train is, and the Blocks beyond each end of it.
      * <p>
      * It is in the Blocks its record has it in, and may be in those a part of
      * it that detection can't see reaches ({@link TrainExtent}). The Blocks
      * beyond an end are those joined, by a Path that is set, to the Block at
      * that end or to a Block that end's unseen part may be in, other than the
-     * Blocks the train is or may be in. For a train in one Block, the Block it
-     * came from is beyond its rear, and the others beyond its front; if it
-     * isn't known where it came from, all are beyond its front.
+     * Blocks the train is or may be in. For a train in one Block, the others
+     * are beyond the end that went in first, and the Block it came from beyond
+     * its other end, or beyond both where that Block is at both ends of this
+     * one; if it isn't known where it came from, all are beyond its front.
+     * <p>
+     * Where the road isn't set on from an end, as at a turnout set for another
+     * track, the Blocks the train would run into there are kept apart.
      */
     static final class Sides {
         final Set<Block> in = new LinkedHashSet<>();
@@ -701,17 +1123,23 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
         final Set<Block> mayBeInAtRear = new LinkedHashSet<>();
         final Set<Block> front = new LinkedHashSet<>();
         final Set<Block> rear = new LinkedHashSet<>();
+        final Set<Block> frontNotSet = new LinkedHashSet<>();
+        final Set<Block> rearNotSet = new LinkedHashSet<>();
     }
 
     @Nonnull
     static Sides sides(@Nonnull TrainRecord r) {
+        return sides(r, TrainExtent.of(r));
+    }
+
+    private static Sides sides(TrainRecord r, List<TrainExtent.Entry> extent) {
         Sides sides = new Sides();
         List<Block> blocks = r.getBlocks(); // front first
         if (blocks.isEmpty()) {
             return sides;
         }
         sides.in.addAll(blocks);
-        for (TrainExtent.Entry e : TrainExtent.of(r)) {
+        for (TrainExtent.Entry e : extent) {
             sides.in.add(e.getBlock());
             if (e.getKind() == TrainExtent.Kind.MAY_STILL_BE_HERE) {
                 (e.getEnd() == TrainRecord.End.FRONT ? sides.mayBeInAtFront : sides.mayBeInAtRear).add(e.getBlock());
@@ -719,27 +1147,40 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
         }
         if (blocks.size() > 1) {
             sides.front.addAll(joined(blocks.get(0), sides.in));
+            sides.frontNotSet.addAll(notSet(blocks.get(0), sides.in));
             sides.rear.addAll(joined(blocks.get(blocks.size() - 1), sides.in));
+            sides.rearNotSet.addAll(notSet(blocks.get(blocks.size() - 1), sides.in));
         } else {
             Block in = blocks.get(0);
-            Block from = cameFrom(r, in);
+            TrainRecord.TrailEntry into = entryInto(r, in);
+            Block from = into == null ? null : into.getFrom();
+            boolean rearFirst = into != null && into.getEnd() == TrainRecord.End.REAR;
             for (Block b : joined(in, sides.in)) {
-                if (b == from) {
-                    sides.rear.add(b);
-                } else {
+                boolean both = b == from && isAtBothEnds(in, b);
+                if (both || (b == from) == rearFirst) {
                     sides.front.add(b);
                 }
+                if (both || (b == from) != rearFirst) {
+                    sides.rear.add(b);
+                }
+            }
+            for (Block b : notSet(in, sides.in)) {
+                boolean whereItCameIn = b == from || (from != null && !leadsOn(in, from, b));
+                (whereItCameIn == rearFirst ? sides.frontNotSet : sides.rearNotSet).add(b);
             }
         }
         for (Block b : sides.mayBeInAtFront) {
             sides.front.addAll(joined(b, sides.in));
+            sides.frontNotSet.addAll(notSet(b, sides.in));
         }
         for (Block b : sides.mayBeInAtRear) {
             sides.rear.addAll(joined(b, sides.in));
+            sides.rearNotSet.addAll(notSet(b, sides.in));
         }
         return sides;
     }
 
+    /** The Blocks joined to a Block by a Path that is set, other than some. */
     private static Set<Block> joined(Block from, Set<Block> except) {
         Set<Block> found = new LinkedHashSet<>();
         for (Path p : from.getPaths()) {
@@ -752,23 +1193,59 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
     }
 
     /**
-     * The Blocks ahead of a train: beyond its front end. Kept for the tests of
-     * the first version; see {@link #sides(TrainRecord)}.
-     *
-     * @param r the train's record
-     * @return the Blocks beyond its front
+     * The Blocks a train would run into from a Block though the road isn't set
+     * to them: those joined to it by a Path that isn't set, at an end of it
+     * where no other is set. A train coming to a turnout from a leg it isn't
+     * set for goes on into its Block; one coming to the turnout's throat goes
+     * the way it is set.
      */
-    @Nonnull
-    static Set<Block> blocksAhead(@Nonnull TrainRecord r) {
-        return sides(r).front;
+    private static Set<Block> notSet(Block from, Set<Block> except) {
+        Set<Block> set = joined(from, Set.of());
+        Set<Block> found = new LinkedHashSet<>();
+        for (Path p : from.getPaths()) {
+            Block b = p.getBlock();
+            if (b != null && !except.contains(b) && !set.contains(b)
+                    && set.stream().allMatch(other -> leadsOn(from, other, b))) {
+                found.add(b);
+            }
+        }
+        return found;
+    }
+
+    /** @return true if there is a way through a Block between two others, however its turnouts are set */
+    private static boolean leadsOn(Block block, Block from, Block to) {
+        return from != to && block.getWaysThrough().contains(new Block.WayThrough(from, to));
+    }
+
+    /**
+     * Whether a Block is joined to the same neighbour at both its ends, as on
+     * a circuit of two Blocks, or a reversing loop that is one Block.
+     */
+    static boolean isAtBothEnds(Block block, Block neighbour) {
+        return block.getPaths().stream().filter(p -> p.getBlock() == neighbour && p.checkPathSet()).count() > 1;
+    }
+
+    /**
+     * The length of the way through a Block from one neighbour to another; the
+     * Block's own where one neighbour is at both its ends.
+     */
+    static double throughMm(Block block, Block from, Block to) {
+        return from == to ? block.getLengthMm() : block.getRouteLengthMm(from, to);
     }
 
     @CheckForNull
     private static Block cameFrom(TrainRecord r, Block in) {
+        TrainRecord.TrailEntry into = entryInto(r, in);
+        return into == null ? null : into.getFrom();
+    }
+
+    /** @return when, and by which end, the train last went into a Block; null if that isn't in its trail */
+    @CheckForNull
+    private static TrainRecord.TrailEntry entryInto(TrainRecord r, Block in) {
         List<TrainRecord.TrailEntry> trail = r.getTrail();
         for (int i = trail.size() - 1; i >= 0; i--) {
             if (trail.get(i).getBlock() == in) {
-                return trail.get(i).getFrom();
+                return trail.get(i);
             }
         }
         return null;
@@ -811,32 +1288,137 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
     }
 
     /**
-     * @return true if the train is being driven front first, false if rear
-     *         first, null if it is standing or that isn't known
+     * Which way a train on the move is going: as its loco is being driven or,
+     * told to stop, was; where that isn't heard, as the train was last seen to
+     * go.
+     *
+     * @param r        the train's record
+     * @param nowNanos the moment, on the {@link System#nanoTime()} scale
+     * @return true if front first, false if rear first, null if not known: as
+     *         when its loco has been told to turn back so lately that its
+     *         momentum may still be running it on the way it was going
      */
     @CheckForNull
-    static Boolean goingFrontFirst(@Nonnull TrainRecord r) {
-        TrainRecord.SpeedCommand last = r.getLastCommand();
-        if (last == null || last.isRelease() || !(last.getSpeedSetting() > 0.0f)) {
+    Boolean goingFrontFirst(@Nonnull TrainRecord r, long nowNanos) {
+        TrainRecord.End leading = r.isFrontKnown() ? r.getLeadingEnd() : null;
+        if (leading == null) {
             return null;
         }
-        Boolean frontWay = frontDirection(r, last.getAddress());
-        return frontWay == null ? null : frontWay == last.isForward();
+        TrainRecord.SpeedCommand last = r.getLastCommand();
+        List<TrainRecord.SpeedCommand> commands = last == null ? List.of() : r.getCommands(last.getAddress());
+        TrainRecord.SpeedCommand driven = null;
+        for (TrainRecord.SpeedCommand c : commands) {
+            if (c.isRelease() && !c.isHeardAfter()) {
+                driven = null; // something not heard may have driven it since
+            } else if (!c.isRelease() && c.getSpeedSetting() > 0.0f) {
+                driven = c;
+            }
+        }
+        if (driven == null) {
+            return leading == TrainRecord.End.FRONT;
+        }
+        double seconds = decelerationSeconds(r);
+        TrainRecord.SpeedCommand before = null;
+        for (TrainRecord.SpeedCommand c : commands) {
+            if (before != null && before.getSpeedSetting() > 0.0f && before.isForward() != driven.isForward()
+                    && (nowNanos - c.getTimeNanos()) / 1.0e9 < before.getSpeedSetting() * seconds + HOLD_SECONDS) {
+                return null;
+            }
+            before = c;
+        }
+        Boolean frontWay = frontDirection(r, driven.getAddress());
+        return frontWay == null ? null : frontWay == driven.isForward();
     }
 
     /**
-     * Who else holds a Block's track: any holding other than this train's own,
-     * which are its own holdings here and, for a train Dispatcher has in
-     * manual mode, the Blocks Dispatcher has reserved for it.
+     * What keeps a train out of a Block: another that holds its track, or a
+     * train that is in it without holding it, as one of Dispatcher's that has
+     * run past the end of its Sections.
+     */
+    @CheckForNull
+    private BlockHolders.Holding anothers(TrainRecord r, Block b) {
+        BlockHolders.Holding other = heldByAnother(r, b);
+        return other != null ? other : trainIn(r, b);
+    }
+
+    /**
+     * Who else holds a Block's track, or track that crosses it on the level:
+     * any holding other than this train's own, which are its own holdings here
+     * and those held for it, such as the Sections Dispatcher has allocated to
+     * it and hasn't released yet.
      */
     @CheckForNull
     private BlockHolders.Holding heldByAnother(TrainRecord r, Block b) {
-        for (Block mine : r.getReservedBlocks()) {
-            if (BlockHolders.isSameTrack(b, mine)) {
-                return null;
+        if (isReservedFor(r, b)) {
+            return null;
+        }
+        BlockHolders holders = InstanceManager.getDefault(BlockHolders.class);
+        BlockHolders.Holding other = holders.getHolding(b, h -> isAnothers(h, r));
+        if (other != null) {
+            return other;
+        }
+        for (Block across : LayoutCrossings.getBlocksCrossing(b)) {
+            other = isReservedFor(r, across) ? null : holders.getHolding(across, h -> isAnothers(h, r));
+            if (other != null) {
+                return new BlockHolders.Holding(other.getHolder(), other.getKind(),
+                        Bundle.getMessage("HeldAcross", other.getDescription(), across.getDisplayName()));
             }
         }
-        return InstanceManager.getDefault(BlockHolders.class).getHolding(b, h -> h.getHolder() != r);
+        return null;
+    }
+
+    /**
+     * Whether a holding keeps a train off: it isn't its own, or held for it as
+     * a route set for it is. That another train is about to enter a Block
+     * doesn't: each manual train holds here what it is granted, and Dispatcher
+     * and Warrants allocate theirs.
+     */
+    private static boolean isAnothers(BlockHolders.Holding h, TrainRecord r) {
+        return h.getKind() != BlockHolders.Kind.MOVING_TRAIN && !h.isFor(r);
+    }
+
+    /**
+     * Another train that is in a Block, or in one whose track crosses it on
+     * the level, whether or not it has a right to it.
+     *
+     * @return that train, as a holding; null if there is none
+     */
+    @CheckForNull
+    private BlockHolders.Holding trainIn(TrainRecord r, Block b) {
+        TrainRecord in = otherTrainIn(r, b);
+        if (in != null) {
+            return new BlockHolders.Holding(in, BlockHolders.Kind.OTHER,
+                    Bundle.getMessage("HeldByTrainInIt", in.getName()));
+        }
+        for (Block across : LayoutCrossings.getBlocksCrossing(b)) {
+            in = otherTrainIn(r, across);
+            if (in != null) {
+                return new BlockHolders.Holding(in, BlockHolders.Kind.OTHER,
+                        Bundle.getMessage("HeldByTrainAcross", in.getName(), across.getDisplayName()));
+            }
+        }
+        return null;
+    }
+
+    @CheckForNull
+    private TrainRecord otherTrainIn(TrainRecord r, Block b) {
+        TrainRecordManager trm = InstanceManager.getNullableDefault(TrainRecordManager.class);
+        for (TrainRecord other : trm == null ? List.<TrainRecord>of() : trm.getRecords()) {
+            if (other != r && !other.isDisposed() && (other.getBlocks().stream().anyMatch(
+                    x -> BlockHolders.isSameTrack(b, x)) || mayBeIn.getOrDefault(other, Set.of()).contains(b))) {
+                return other;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isReservedFor(TrainRecord r, Block b) {
+        for (Block mine : r.getReservedBlocks()) {
+            if (BlockHolders.isSameTrack(b, mine)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

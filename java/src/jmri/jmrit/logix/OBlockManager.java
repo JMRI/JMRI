@@ -45,7 +45,8 @@ public class OBlockManager extends AbstractManager<OBlock>
                 Warrant w = ob.getWarrant();
                 if (w != null && jmri.BlockHolders.isSameTrack(track, ob)) {
                     list.add(new jmri.BlockHolders.Holding(w, jmri.BlockHolders.Kind.WARRANT,
-                            Bundle.getMessage("HeldByWarrant", w.getDisplayName(), w.getTrainName())));
+                            Bundle.getMessage("HeldByWarrant", w.getDisplayName(), w.getTrainName()),
+                            r -> OBlock.isWarrantsTrain(r, w)));
                 }
             }
             return list;
