@@ -112,7 +112,11 @@
       is taken to have gone into that Block, and the warning ends. Where an empty Block lies
       between, its detector didn't see the train pass (a dead spot, or a faulty detector), and
       the train's <strong>Why?</strong> says so. The same holds when the train's Block empties
-      first and the Block after the empty one becomes occupied later, as with a short train. A
+      first and the Block after the empty one becomes occupied later, as with a short train.
+      <span class="since">since 5.19.4</span>A Block ahead that has shown occupied since before
+      the train was placed may be where its front is, as when a train that stands across two
+      Blocks is placed in the one its rear is in, or may hold stock it is leaving behind. So the
+      train is taken to have gone through that Block once the Block after it shows occupied too. A
       train kept in a Block that emptied is not taken to be seen again there if another train,
       told to move, could have come in.</p>
 
