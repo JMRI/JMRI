@@ -45,6 +45,13 @@
       stopped. Each stopped train must be restarted individually by clicking its
       <strong>Resume</strong> button.</p>
 
+      <p><span class="since">since 5.19.4</span>A train stopped by Dispatcher's option
+      <a href="Options.shtml#StopForBlockAheadTooSoon">Stop for a Block Ahead Occupied Too
+      Soon</a> goes on by itself when the Block ahead clears. If its <strong>Resume</strong>
+      button is pressed while that Block still shows occupied, you are asked whether it is this
+      train that is in the Block: <strong>Yes</strong> takes the train to be in it and resumes
+      it; <strong>No</strong> leaves it stopped.</p>
+
       <p>Once an AutoTrain has completed its run, the <strong>Stop</strong> button changes to
       <strong>Restart</strong>. Pressing this causes the AutoTrain to begin running again.</p>
 

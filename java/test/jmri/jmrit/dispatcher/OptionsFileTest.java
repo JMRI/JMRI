@@ -224,6 +224,37 @@ public class OptionsFileTest {
         }
     }
 
+    @Test
+    public void testStopForBlockAheadTooSoonIsOffUnlessSavedOn(@TempDir File tempDir) throws Exception {
+        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        // a copy of an options file written before the option existed
+        File file = new File(tempDir, "dispatcheroptions.xml");
+        Files.copy(new File("java/test/jmri/jmrit/dispatcher/dispatcheroptions.xml").toPath(), file.toPath());
+        OptionsFile.setDefaultFileName(file.getPath());
+        try {
+            DispatcherFrame d = InstanceManager.getDefault(DispatcherFrame.class);
+            Assert.assertFalse("off when the file does not say", d.getStopForBlockAheadTooSoon());
+
+            OptionsFile options = InstanceManager.getDefault(OptionsFile.class);
+            d.setStopForBlockAheadTooSoon(true);
+            options.writeDispatcherOptions(d);
+            d.setStopForBlockAheadTooSoon(false);
+            options.readDispatcherOptions(d);
+            Assert.assertTrue("on when saved on", d.getStopForBlockAheadTooSoon());
+
+            d.setStopForBlockAheadTooSoon(false);
+            options.writeDispatcherOptions(d);
+            d.setStopForBlockAheadTooSoon(true);
+            options.readDispatcherOptions(d);
+            Assert.assertFalse("off when saved off", d.getStopForBlockAheadTooSoon());
+
+            (new org.netbeans.jemmy.operators.JFrameOperator(Bundle.getMessage("TitleDispatcher"))).requestClose();
+            JUnitUtil.dispose(d);
+        } finally {
+            OptionsFile.setDefaultFileName("java/test/jmri/jmrit/dispatcher/dispatcheroptions.xml");
+        }
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();
