@@ -29,12 +29,6 @@ public class SimulatorAdapter extends SerialPortController implements Runnable {
     private DataOutputStream pout = null; // this is provided to classes who want to write to us
     private DataInputStream pin = null; // this is provided to classes who want data from us
 
-    // internal ends of the pipes
-
-    private DataOutputStream outpipe = null; // feed pin
-
-    private DataInputStream inpipe = null; // read from pout
-
     public SimulatorAdapter() {
         super(new SpecificSystemConnectionMemo());
     }
@@ -44,9 +38,7 @@ public class SimulatorAdapter extends SerialPortController implements Runnable {
         try {
             PipedOutputStream tempPipeI = new ImmediatePipedOutputStream();
             pout = new DataOutputStream(tempPipeI);
-            inpipe = new DataInputStream(new PipedInputStream(tempPipeI));
             PipedOutputStream tempPipeO = new ImmediatePipedOutputStream();
-            outpipe = new DataOutputStream(tempPipeO);
             pin = new DataInputStream(new PipedInputStream(tempPipeO));
             opened = true;
             return null; // indicates OK return
