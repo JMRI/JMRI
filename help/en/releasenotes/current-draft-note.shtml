@@ -593,14 +593,14 @@
                 <li></li>
             </ul>
 
-   <h3>Switchboard Editor</h3>
-        <a id="SW" name="SW"></a>
+   <h3>Simulated Trains</h3>
+        <a id="SimT" name="SimT"></a>
         <ul>
             <li></li>
         </ul>
 
-   <h3>Simulated Trains</h3>
-        <a id="SimT" name="SimT"></a>
+   <h3>Switchboard Editor</h3>
+        <a id="SW" name="SW"></a>
         <ul>
             <li></li>
         </ul>
