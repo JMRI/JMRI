@@ -1,6 +1,7 @@
 package jmri.jmrit.dispatcher;
 
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.File;
@@ -118,6 +119,67 @@ public class DispatcherKeepOffWarrantTrackTest {
         assertEquals("manual train M", d.getOtherHolding(section).getDescription());
         InstanceManager.getDefault(jmri.BlockHolders.class).removeSource(manual);
         assertNull(d.getOtherHolding(section));
+    }
+
+    /**
+     * Track a manual train holds, and track a train may still be in, keep off
+     * every other train, but not the train that holds it: one of Dispatcher's
+     * that a person drives, or one with its own tail there.
+     */
+    @Test
+    public void testATrainsOwnTrackDoesNotKeepItOff() {
+        Block blk = section.getBlockList().get(0);
+        jmri.TrainRecord own = mock(jmri.TrainRecord.class);
+        when(train.getTrainRecord()).thenReturn(own);
+        ActiveTrain other = mock(ActiveTrain.class);
+        d.getActiveTrainsList().add(train);
+        for (jmri.BlockHolders.Kind kind : new jmri.BlockHolders.Kind[]{jmri.BlockHolders.Kind.MANUAL_TRAIN,
+                jmri.BlockHolders.Kind.TRAIN_MAY_BE_IN}) {
+            jmri.BlockHolders.Source source = track -> track == blk
+                    ? java.util.List.of(new jmri.BlockHolders.Holding(own, kind, "Train")) : java.util.List.of();
+            InstanceManager.getDefault(jmri.BlockHolders.class).addSource(source);
+            assertNull(d.getOtherHolding(section, train), "its own track: " + kind);
+            assertNotNull(d.getOtherHolding(section, other), "another of Dispatcher's keeps off it: " + kind);
+            InstanceManager.getDefault(jmri.BlockHolders.class).removeSource(source);
+        }
+        d.getActiveTrainsList().remove(train);
+    }
+
+    /**
+     * A manual train takes track in a Section while Dispatcher is allocating
+     * it, which takes time where it has turnouts to set. Dispatcher looks
+     * again once it has marked the Section as its train's, and leaves it.
+     * While it is marked, anything else that asks is told Dispatcher holds it.
+     */
+    @Test
+    public void testTrackTakenWhileItsSectionIsBeingAllocated() {
+        d.setAutoAllocate(true); // no dialog
+        d.setKeepOffWarrantTrack(true); // so that it looks for what others hold
+        Block blk = section.getBlockList().get(0);
+        JUnitUtil.setBeanStateAndWait(java.util.Objects.requireNonNull(blk.getSensor()), jmri.Sensor.INACTIVE);
+        jmri.BlockHolders holders = InstanceManager.getDefault(jmri.BlockHolders.class);
+        java.util.List<jmri.BlockHolders.Holding> seen = new java.util.ArrayList<>();
+        int[] asked = {0};
+        jmri.BlockHolders.Source manual = track -> {
+            if (track != blk || ++asked[0] == 1) {
+                return java.util.List.of(); // free when Dispatcher first looks
+            }
+            if (asked[0] == 2) {
+                seen.addAll(holders.getHoldings(blk));
+            }
+            return java.util.List.of(new jmri.BlockHolders.Holding("M", jmri.BlockHolders.Kind.MANUAL_TRAIN,
+                    "manual train M"));
+        };
+        holders.addSource(manual);
+        AllocationRequest ar = new AllocationRequest(section, 1, Section.FORWARD, train);
+        assertNull(d.allocateSection(ar, null), "not allocated");
+        assertEquals(Section.FREE, section.getState(), "Section still free");
+        verify(train).setWaitingFor("Section Main, held by manual train M");
+        assertTrue(seen.stream().anyMatch(h -> h.getKind() == jmri.BlockHolders.Kind.DISPATCHER
+                && h.getDescription().equals("Section Main (Dispatcher, for Train)")), "held by Dispatcher then: " + seen);
+        assertTrue(holders.getHoldings(blk).stream().noneMatch(
+                h -> h.getKind() == jmri.BlockHolders.Kind.DISPATCHER), "and no longer");
+        holders.removeSource(manual);
     }
 
     @Test

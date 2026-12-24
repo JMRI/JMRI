@@ -486,7 +486,10 @@
             may be standing on, so set it by hand and the train will go. A turnout that joins two
             tracks which are both in the starting Block is checked only where the train comes to it
             from the Block's edge at its throat: otherwise Dispatcher can't tell which of the two
-            tracks the train is standing on, so set such turnouts yourself before the train starts.</li>
+            tracks the train is standing on, so set such turnouts yourself before the train starts.
+            <span class="since">since 5.19.4</span>Where something other than Dispatcher holds track
+            in the Section it needs, such as a train driven by hand or a Warrant that Dispatcher
+            keeps off, it says which Section and what holds it.</li>
 
             <li><strong>WORKING</strong> - Performing work under control of a human engineer. This
             is the status an Active Train assumes when an engineer is picking up or setting out

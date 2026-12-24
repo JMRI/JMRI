@@ -442,8 +442,12 @@
       checked), train tracking gives each Block the trains a part of which may still be in it,
       and the Block dialog says so (<em>May still hold part of ...</em>), with why. The Block
       stays empty as its detector shows it. Such a Block is held by the train, like a Block held
-      by Dispatcher or a Warrant, but Dispatcher, Warrants and Entry/Exit don't keep off it
-      yet.</p>
+      by Dispatcher or a Warrant. <span class="since">since 5.19.4</span>Dispatcher doesn't give
+      a train a Section with such a Block in it, whichever way of running trains the one that may
+      still be there belongs to: its status says what it waits for, such as "WAITING: Section Main,
+      held by train "47012" (part of it may still be in it)", and it is given the Section once that
+      train has gone, or the option is turned off. A train doesn't wait for its own tail. Warrants
+      and Entry/Exit don't keep off such a Block yet.</p>
 
       <p>How far a train reaches is worked out from its length (the longest length any source
       gives it, such as Max Train Length in Dispatcher), less what its detection covers. The part
