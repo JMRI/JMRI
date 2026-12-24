@@ -1,6 +1,7 @@
 package jmri.jmrit.dispatcher;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -24,6 +25,8 @@ import jmri.util.junit.annotations.DisabledIfHeadless;
 
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * Scenarios for ghost Blocks, as the Block Table help describes them: a Block
@@ -846,6 +849,54 @@ public class GhostBlockScenarioTest {
         assertTrue(SimulationTestUtil.truth(train).getFrontPositionMm() >= 295.0,
                 "its 300 mm all in Main, clear of the ghost: " + where() + " at "
                 + SimulationTestUtil.truth(train).getFrontPositionMm() + " mm");
+        s.waitFor(() -> s.block("West").getState() == Block.UNOCCUPIED, "the ghost let go of");
+    }
+
+    /**
+     * A train that stops by its speed profile well into its last Section has
+     * left the ghost behind it, which is let go of once the train stands.
+     * Before, the ghost showed occupied for as long as the train stood there.
+     * A train too long to have left it still holds it.
+     *
+     * @param length the train's length, mm; Main is 1200 mm, and the train
+     *               stops with its front near the end of it
+     * @param clear  whether it is then clear of the ghost
+     */
+    @ParameterizedTest(name = "{index}: {0} mm, clear of the ghost: {1}")
+    @CsvSource({"300, true", "600, true", "1400, false"})
+    public void testGhostLetGoOfOnceTheTrainStandsBeyondIt(int length, boolean clear)
+            throws IOException, NamedBean.BadNameException {
+        s.block("West").setIsGhost(true);
+        Transit t = s.transit("Into Main", s.section("Line2-3-4", null, "Line2", "Line3", "Line4"),
+                s.section("West", "Line4", "West"), s.section("Main", "West", "Main"));
+        VirtualTrain train = s.place("Goods", SimulationTestLayouts.Loco.DIESEL, length, "Line2", "Line1", 600);
+        TrainInfo info = s.trainInfo(t, SimulationTestLayouts.Loco.DIESEL, length, "Line2", "Main");
+        info.setUseSpeedProfile(true);
+        info.setStopBySpeedProfile(true);
+        info.setStopBySpeedProfileAdjust(0.95f);
+        info.setMaxSpeed(0.6f);
+        info.setTerminateWhenDone(false);
+        List<String> ghost = new ArrayList<>();
+        s.block("West").addPropertyChangeListener(e -> {
+            if ("state".equals(e.getPropertyName()) && s.block("West").getState() == Block.UNOCCUPIED) {
+                ghost.add(where());
+            }
+        });
+        ActiveTrain at = s.run(info);
+
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Main"), "train into Main");
+        s.waitForStop(at, train);
+        s.waitFor(() -> at.getStatus() == ActiveTrain.DONE, "its trip ended");
+        assertEquals(!clear, SimulationTestUtil.truth(train).getBlocks().contains(s.block("West")),
+                "on the ghost: " + where() + " at "
+                + SimulationTestUtil.truth(train).getFrontPositionMm() + " mm");
+        if (clear) {
+            s.waitFor(() -> s.block("West").getState() == Block.UNOCCUPIED, "the ghost let go of");
+            assertFalse(ghost.get(0).contains(" West"), "with the train off it: " + ghost);
+        } else {
+            JUnitUtil.waitFor(500);
+            assertEquals(Block.OCCUPIED, s.block("West").getState(), "the ghost still held: " + where());
+        }
     }
 
     private static String where() {
