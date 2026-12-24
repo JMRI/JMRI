@@ -11,11 +11,14 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import jmri.Block;
 import jmri.BlockManager;
 import jmri.InstanceManager;
+import jmri.Path;
 import jmri.Sensor;
 import jmri.SensorManager;
 import jmri.TrainRecord;
+import jmri.TrainRecordManager;
 import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
 
@@ -85,6 +88,103 @@ public class TrainHeadPositionTest {
         assertNull(head.estimate(lastFix(r) + 2 * S), "disposed");
         assertEquals(1, head.getSpeedRatio(), 0);
         assertFalse(head.isSpeedMeasured());
+    }
+
+    /**
+     * How late a Block behind the leading end is known to be empty is kept
+     * for whoever asks off the layout thread, and still after the train has
+     * left the Block: Dispatcher asks as the Block goes empty, when the
+     * record may already have left it.
+     */
+    @Test
+    public void testHowLateABlockBehindIsKnownEmpty() {
+        TrainRecord r = TrainPositionEstimatorTest.trainIntoB(System.nanoTime() - 2 * S); // in A and B, front in B
+        BlockManager bm = InstanceManager.getDefault(BlockManager.class);
+        Block a = Objects.requireNonNull(bm.getBlock("IB1"));
+        Block b = Objects.requireNonNull(bm.getBlock("IB2"));
+        TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
+        TrainHeadPosition head = ThreadingUtil.runOnGUIwithReturn(() -> new TrainHeadPosition(r, null));
+        assertNull(head.getEmptyLateness(a), "nothing given or measured");
+        assertFalse(ThreadingUtil.isLayoutThread(), "not on the layout thread");
+
+        // A measured three times going empty 0.4 s later than the train's passing explained
+        TrainTrackingTestFigures.boundary(measurements, a, b, 0.4);
+        assertEquals(0.4, Objects.requireNonNull(head.getEmptyLateness(a)), 0.001, "as measured at the boundary");
+
+        // A's detector is given to report it empty 0.3 s late, and its sensor waits another 0.2 s
+        Sensor aSensor = Objects.requireNonNull(a.getSensor());
+        ThreadingUtil.runOnLayout(() -> {
+            aSensor.setUseDefaultTimerSettings(false);
+            aSensor.setSensorDebounceGoingInActiveTimer(200);
+            measurements.setDetectorEmptyDelay(a, 0.3);
+        });
+        assertEquals(0.5, Objects.requireNonNull(head.getEmptyLateness(a)), 0.001, "the detector's delay and the sensor's");
+        assertNull(head.getEmptyLateness(b), "the Block the leading end is in has none");
+
+        // the train leaves A: still known, for whoever acts on A going empty
+        ThreadingUtil.runOnLayout(() -> aSensor.setCommandedState(Sensor.INACTIVE));
+        JUnitUtil.waitFor(() -> ThreadingUtil.runOnGUIwithReturn(() -> r.getBlocks().size()) == 1, "the train left A");
+        assertEquals(0.5, Objects.requireNonNull(head.getEmptyLateness(a)), 0.001, "kept after the train has left A");
+
+        ThreadingUtil.runOnLayout(head::dispose);
+        assertNull(head.getEmptyLateness(a), "disposed");
+    }
+
+    /**
+     * A train running rear first leaves the Block its front is in behind it:
+     * that is the Block whose lateness going empty is wanted.
+     */
+    @Test
+    public void testHowLateABlockBehindATrainRunningRearFirstIsKnownEmpty() {
+        JUnitUtil.initConnectionConfigManager(); // no layout hardware: the internal sensors are detectors
+        Block a = TrainPositionEstimatorTest.detected("A", 1, 1000);
+        Block b = TrainPositionEstimatorTest.detected("B", 2, 1000);
+        Block z = TrainPositionEstimatorTest.detected("Z", 3, 1000);
+        for (Block[] pair : new Block[][]{{z, a}, {a, b}}) {
+            pair[0].addPath(new Path(pair[1], 0, 0));
+            pair[1].addPath(new Path(pair[0], 0, 0));
+        }
+        SensorManager sm = InstanceManager.getDefault(SensorManager.class);
+        // standing in A and B, its front in B, then its rear enters Z
+        TrainRecord r = ThreadingUtil.runOnGUIwithReturn(() -> {
+            sm.provideSensor("IS1").setCommandedState(Sensor.ACTIVE);
+            sm.provideSensor("IS2").setCommandedState(Sensor.ACTIVE);
+            TrainRecord t = InstanceManager.getDefault(TrainRecordManager.class).newRecord("Shunter");
+            t.place(List.of(b, a), true);
+            return t;
+        });
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS3").setCommandedState(Sensor.ACTIVE));
+        JUnitUtil.waitFor(() -> ThreadingUtil.runOnGUIwithReturn(r::getLeadingEnd) == TrainRecord.End.REAR,
+                "the rear entered Z");
+        assertEquals(List.of(b, a, z), ThreadingUtil.runOnGUIwithReturn(r::getBlocks), "front first");
+        TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
+        ThreadingUtil.runOnLayout(() -> {
+            measurements.setDetectorEmptyDelay(a, 0.3);
+            measurements.setDetectorEmptyDelay(b, 0.4);
+            measurements.setDetectorEmptyDelay(z, 0.5);
+        });
+        TrainHeadPosition head = ThreadingUtil.runOnGUIwithReturn(() -> new TrainHeadPosition(r, null));
+        assertEquals(0.4, Objects.requireNonNull(head.getEmptyLateness(b)), 0.001, "the Block it leaves first");
+        assertEquals(0.3, Objects.requireNonNull(head.getEmptyLateness(a)), 0.001);
+        assertNull(head.getEmptyLateness(z), "the Block its leading end, the rear, is in");
+        ThreadingUtil.runOnLayout(head::dispose);
+    }
+
+    /**
+     * How far the train has run in the last while counts what it ran before
+     * its leading end entered the Block it is in now, which the estimate of
+     * where it is doesn't.
+     */
+    @Test
+    public void testHowFarItHasRunInTheLastWhile() {
+        // at 200 mm/s since ten seconds ago, and into B just now
+        TrainRecord r = TrainPositionEstimatorTest.trainIntoB(System.nanoTime() - 10 * S);
+        TrainHeadPosition head = ThreadingUtil.runOnGUIwithReturn(() -> new TrainHeadPosition(r, null));
+        assertEquals(1000, Objects.requireNonNull(head.getRunInLast(5)), 1, "5 s at 200 mm/s, most of it in A");
+        assertEquals(0, Objects.requireNonNull(head.getRunInLast(0)), 0.0);
+        assertNull(head.getRunInLast(3600), "its speed that long ago isn't known");
+        ThreadingUtil.runOnLayout(head::dispose);
+        assertNull(head.getRunInLast(5), "disposed");
     }
 
     @BeforeEach

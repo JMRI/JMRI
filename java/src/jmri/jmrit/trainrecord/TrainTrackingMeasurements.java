@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
@@ -86,11 +87,12 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  * <p>
  * When a train's rear end leaves a Block, the time since its leading end
  * crossed the same boundary, less the time the train's detected part took
- * to pass it at the speed its profile gives, is how much later JMRI knew
+ * to pass it at its speed, is how much later JMRI knew
  * the Block behind was empty than it knew the Block ahead was occupied (see
  * {@link Boundary}). Detectors usually report empty later than occupied,
  * and many delay it on purpose, so this is the time a Block is held after a
- * train has gone.
+ * train has gone. It is measured only of a train running at a steady speed,
+ * as a crossing is.
  * <p>
  * Each crossing compared with a profile is also a prediction: the time the
  * profile gives for it against the time it took. Kept for each train (see
@@ -100,7 +102,10 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  * The fitted offsets are differences between two detectors. Joined up,
  * they give each detector's delay relative to the others, and given one
  * detector's own delay (an anchor, see {@link #setDetectorDelay}), every
- * other's outright (see {@link #getDetectorDelays()}).
+ * other's outright (see {@link #getDetectorDelays()}). How late a detector
+ * reports its Block empty can be given too (see
+ * {@link #setDetectorEmptyDelay}), or is had from the Block's boundaries
+ * (see {@link #getEmptyLateness}).
  * <p>
  * What is measured is kept between sessions, per profile (see
  * {@link TrainTrackingMeasurementsStore}). A figure is kept against the
@@ -133,6 +138,13 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
     private final Set<TrailEntry> guessed = Collections.newSetFromMap(new WeakHashMap<>());
     /** Detectors whose own delay in reporting a train arriving is known some other way, in seconds. */
     private final Map<Block, Double> anchors = new LinkedHashMap<>();
+    /** Detectors whose own delay in reporting their Block empty has been given, in seconds. */
+    private final Map<Block, Double> emptyAnchors = new LinkedHashMap<>();
+    /** The Blocks trains have entered: those listened to. */
+    private final Set<Block> followed = new HashSet<>();
+    /** When each of those that is empty went empty, on the {@link System#nanoTime()} scale. */
+    private final Map<Block, Long> emptied = new ConcurrentHashMap<>();
+    private final PropertyChangeListener blockListener = this::blockChanged;
     /** Figures from an earlier session whose Blocks haven't been loaded yet, as stored. */
     private final List<ObjectNode> pending = new ArrayList<>();
     private final PropertyChangeListener managerListener = this::managerChanged;
@@ -230,15 +242,32 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
                 }
                 break;
             case LEFT:
-                if (b != null) {
-                    // told as it happens: measured on the trail's steady clock, as crossings are, not
+                if (b != null && b.getState() != Block.OCCUPIED) {
+                    // told as it happens, unless the Block was seen empty before and the train was kept in it, as
+                    // one still seen behind it is: measured on the trail's steady clock, as crossings are, not
                     // the reason's wall-clock time, which can be adjusted and on some systems moves in
-                    // steps of a millisecond or more
-                    left(r, b, System.nanoTime());
+                    // steps of a millisecond or more. (A Block still shown occupied, for its sensor's delay going
+                    // inactive, isn't known empty yet.)
+                    Long before = emptied.get(b);
+                    left(r, b, before == null ? System.nanoTime() : before);
                 }
                 break;
             default:
                 break;
+        }
+    }
+
+    /**
+     * A Block a train has entered went occupied or empty. The train's record
+     * may hear of it before this does: no time is known yet then, and it is
+     * the present.
+     */
+    private void blockChanged(PropertyChangeEvent e) {
+        Block b = (Block) e.getSource();
+        if (b.getState() == Block.UNOCCUPIED) {
+            emptied.put(b, System.nanoTime());
+        } else {
+            emptied.remove(b);
         }
     }
 
@@ -255,6 +284,9 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
      * came from at that Block's other boundary, it has crossed that Block.
      */
     private void entered(TrainRecord r, TrailEntry now) {
+        if (followed.add(now.getBlock())) {
+            now.getBlock().addPropertyChangeListener(Block.PROPERTY_STATE, blockListener);
+        }
         // the record sets the Block's reason before it tells of the trail entry
         Reason why = r.getReason(now.getBlock());
         if (why != null && isGuessedTime(why.getRule())) {
@@ -281,21 +313,39 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         if (before == null || from == null || from == now.getBlock() || guessed.contains(before)) {
             return;
         }
-        // when the same end entered the Block before the one crossed, if it was seen to
+        measure(r, crossed, from, now.getBlock(), before.getTimeNanos(), now.getTimeNanos(),
+                steadyFrom(r, trail, before));
+    }
+
+    /**
+     * Since when a train's speed command must not have changed for the train
+     * to have been at the speed commanded as its end entered a Block: since
+     * that end entered the Block before, so that the train has had a Block's
+     * length to reach it, or since a moment before, where its decoder had
+     * brought it there sooner.
+     *
+     * @param r     the train's record
+     * @param trail its trail
+     * @param entry the entry into the Block
+     * @return the moment, on the {@link System#nanoTime()} scale;
+     *         {@link Long#MIN_VALUE}, when no command is known to have been
+     *         in force, where its end wasn't seen to enter the Block before
+     */
+    private long steadyFrom(TrainRecord r, List<TrailEntry> trail, TrailEntry entry) {
         TrailEntry earlier = null;
-        for (int i = trail.indexOf(before) - 1; i >= 0; i--) {
+        for (int i = trail.indexOf(entry) - 1; i >= 0; i--) {
             TrailEntry t = trail.get(i);
-            if (t.getBlock() == from && t.getEnd() == now.getEnd()) {
+            if (t.getBlock() == entry.getFrom() && t.getEnd() == entry.getEnd()) {
                 earlier = t;
                 break;
             }
         }
         long steadyFrom = earlier == null || guessed.contains(earlier) ? Long.MIN_VALUE : earlier.getTimeNanos();
-        if (wasAtCommandedSpeed(r, before.getTimeNanos())) {
+        if (wasAtCommandedSpeed(r, entry.getTimeNanos())) {
             // at that speed since then: its command must not have changed after
-            steadyFrom = Math.max(steadyFrom, before.getTimeNanos() - (long) (SETTLED_SECONDS * 1e9));
+            steadyFrom = Math.max(steadyFrom, entry.getTimeNanos() - (long) (SETTLED_SECONDS * 1e9));
         }
-        measure(r, crossed, from, now.getBlock(), before.getTimeNanos(), now.getTimeNanos(), steadyFrom);
+        return steadyFrom;
     }
 
     /**
@@ -352,11 +402,25 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         Measurement m = measurements.computeIfAbsent(new Key(crossed, from, to),
                 k -> new Measurement(k.block, k.from, k.to));
         m.add(seconds, length, profile);
-        if (profile != null) {
-            arrivals.computeIfAbsent(r, Arrivals::new).add(crossed, length / profile, seconds);
+        // the train itself took that long less how much later the next detector reports than this one, where given
+        double took = seconds - givenDifference(to, crossed);
+        if (profile != null && took > 0) {
+            arrivals.computeIfAbsent(r, Arrivals::new).add(crossed, length / profile, took);
         }
         firePropertyChange(PROPERTY_MEASUREMENT, null, m);
         return m;
+    }
+
+    /**
+     * @return how much later one detector reports a train arriving than
+     *         another, in seconds, where both their own delays have been
+     *         given; otherwise 0: what is worked out from crossings isn't
+     *         sure enough to set a train's speed by
+     */
+    private double givenDifference(Block later, Block earlier) {
+        Double a = anchors.get(later);
+        Double b = anchors.get(earlier);
+        return a == null || b == null ? 0 : a - b;
     }
 
     /**
@@ -373,7 +437,8 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
      *         Block, or was only taken later to have crossed, one of the
      *         two Blocks has no detector, the train's
      *         detected length isn't known, or its speed can't be had from
-     *         a steady command and its profile
+     *         its profile and a command it had reached before it crossed
+     *         and kept to until the Block was left
      */
     @CheckForNull
     Boundary left(@Nonnull TrainRecord r, @Nonnull Block behind, long leftNanos) {
@@ -398,13 +463,15 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         if (passNanos <= 0 || detected == null) {
             return null;
         }
-        Double speed = profileSpeed(r, crossing.getTimeNanos(), crossing.getTimeNanos() + passNanos);
-        if (speed == null) {
+        Double profile = profileSpeed(r, Math.min(steadyFrom(r, trail, crossing), crossing.getTimeNanos()), leftNanos);
+        if (profile == null) {
             return null;
         }
+        // its own speed, where it has been measured against its profile
+        double speed = profile * TrainPositionEstimator.speedRatio(arrivals.get(r));
         bindPending();
         Boundary m = boundaries.computeIfAbsent(new Key(null, behind, ahead), k -> new Boundary(k.from, k.to));
-        m.add(passNanos / 1e9 - detected / speed);
+        m.add(passNanos / 1e9 - detected / speed, emptyDebounceSeconds(behind));
         firePropertyChange(PROPERTY_MEASUREMENT, null, m);
         return m;
     }
@@ -643,6 +710,147 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
     }
 
     /**
+     * Give a detector's own delay in reporting its Block empty: how long
+     * after a train's last detected wheels have left the Block the detector
+     * says so. Many detectors hold a Block occupied for a time on purpose, so
+     * that a moment's poor contact doesn't show it empty. It doesn't include
+     * the debounce of the Block's Sensor in JMRI, which JMRI knows.
+     *
+     * @param block   the Block whose detector it is
+     * @param seconds the delay, 0 or more
+     * @throws IllegalArgumentException if the delay is negative or not a
+     *                                  number
+     * @since 5.19.4
+     */
+    public void setDetectorEmptyDelay(@Nonnull Block block, double seconds) {
+        Objects.requireNonNull(block, "block");
+        if (!(seconds >= 0) || Double.isInfinite(seconds)) {
+            throw new IllegalArgumentException("a detector's delay must be 0 or more seconds: " + seconds);
+        }
+        bindPending();
+        emptyAnchors.put(block, seconds);
+        firePropertyChange(PROPERTY_MEASUREMENT, null, null);
+    }
+
+    /**
+     * Forget a detector's own delay given with
+     * {@link #setDetectorEmptyDelay}.
+     *
+     * @param block the Block whose detector it is
+     * @since 5.19.4
+     */
+    public void clearDetectorEmptyDelay(@Nonnull Block block) {
+        bindPending();
+        if (emptyAnchors.remove(block) != null) {
+            firePropertyChange(PROPERTY_MEASUREMENT, null, null);
+        }
+    }
+
+    /**
+     * @return the detectors whose own delay in reporting their Block empty
+     *         has been given, and the delay in seconds; a copy
+     * @since 5.19.4
+     */
+    @Nonnull
+    public Map<Block, Double> getGivenDetectorEmptyDelays() {
+        bindPending();
+        return new LinkedHashMap<>(emptyAnchors);
+    }
+
+    /**
+     * How much later JMRI knows a Block is empty than a train's last
+     * detected wheels left it, as far as that is known: its detector's own
+     * delay and the debounce of its Sensor in JMRI together. Whatever acts on
+     * a Block going empty, such as a train's place worked out from its tail
+     * leaving the Block, is that late.
+     * <p>
+     * The detector's own delay is the one given (see
+     * {@link #setDetectorEmptyDelay}). With none given it is the one measured
+     * at the boundary with the Block ahead, or, where that hasn't been
+     * measured enough, at another of the Block's boundaries, since it is the
+     * same detector whichever way the train went on (see
+     * {@link #getMeasuredDetectorEmptyDelay}).
+     *
+     * @param behind the Block that went empty
+     * @param ahead  the Block the train went on into; null if not known
+     * @return the lateness in seconds, 0 or more; null if neither given nor
+     *         measured
+     * @since 5.19.4
+     */
+    @CheckForNull
+    public Double getEmptyLateness(@Nonnull Block behind, @CheckForNull Block ahead) {
+        bindPending();
+        Double own = emptyAnchors.get(behind);
+        if (own == null) {
+            Boundary m = ahead == null ? null : boundaries.get(new Key(null, behind, ahead));
+            own = m != null && m.isConsistent() ? Double.valueOf(measuredOwnDelay(m))
+                    : getMeasuredDetectorEmptyDelay(behind);
+        }
+        return own == null ? null : own + emptyDebounceSeconds(behind);
+    }
+
+    /**
+     * A detector's own delay in reporting its Block empty, as measured at
+     * the Block's boundaries. At each boundary out of the Block whose
+     * measurements agree (see {@link Boundary#isConsistent()}), it is the
+     * boundary's emptying delay, less the delay of the Block's Sensor going
+     * inactive, which that includes, and with the neighbour's own delay in
+     * reporting a train arriving, which the boundary was timed from, as far
+     * as that is known (see {@link DetectorDelays#getUsableDelay}). Of
+     * several boundaries, the least, so one measured long doesn't put the
+     * delay up.
+     *
+     * @param block the Block whose detector it is
+     * @return the delay in seconds, 0 or more: the least it can be, unless
+     *         the neighbour's delay is known outright; null if none of the
+     *         Block's boundaries has been measured enough
+     * @since 5.19.4
+     */
+    @CheckForNull
+    public Double getMeasuredDetectorEmptyDelay(@Nonnull Block block) {
+        Boundary m = leastMeasured(block);
+        return m == null ? null : measuredOwnDelay(m);
+    }
+
+    /**
+     * @param block a Block
+     * @return true if {@link #getMeasuredDetectorEmptyDelay} is its
+     *         detector's own delay, the delay of the neighbour's detector it
+     *         was timed from being known outright; false if it is the least
+     *         it can be, or hasn't been measured
+     * @since 5.19.4
+     */
+    public boolean isMeasuredEmptyDelayOutright(@Nonnull Block block) {
+        Boundary m = leastMeasured(block);
+        return m != null && getDetectorDelays().isKnownOutright(m.getAhead());
+    }
+
+    /** The boundary out of a Block that shows its detector the least late, of those that agree; null if none. */
+    @CheckForNull
+    private Boundary leastMeasured(Block block) {
+        bindPending();
+        Boundary least = null;
+        for (Boundary m : boundaries.values()) {
+            if (m.getBehind() == block && m.isConsistent()
+                    && (least == null || measuredOwnDelay(m) < measuredOwnDelay(least))) {
+                least = m;
+            }
+        }
+        return least;
+    }
+
+    /** The own delay of the detector of the Block behind a boundary, as measured there: 0 or more. */
+    private double measuredOwnDelay(Boundary m) {
+        Double arriving = getDetectorDelays().getUsableDelay(m.getAhead());
+        return Math.max(0, m.ownDelay() + (arriving == null ? 0 : arriving));
+    }
+
+    private static double emptyDebounceSeconds(Block block) {
+        Sensor sensor = block.getSensor();
+        return sensor == null ? 0 : Math.max(0, sensor.getSensorDebounceGoingInActiveTimer()) / 1000.0;
+    }
+
+    /**
      * Each detector's delay in reporting a train arriving, from the fitted
      * offsets and any delays given.
      *
@@ -683,6 +891,9 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
             r.removePropertyChangeListener(TrainRecord.PROPERTY_ROSTER_ENTRIES, makeUpListener);
             r.removePropertyChangeListener(TrainRecord.PROPERTY_TRAIN_COMPONENTS, makeUpListener);
         }
+        followed.forEach(b -> b.removePropertyChangeListener(Block.PROPERTY_STATE, blockListener));
+        followed.clear();
+        emptied.clear();
         measurements.clear();
         dropOuts.clear();
         boundaries.clear();
@@ -690,6 +901,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         notSeenIn.clear();
         guessed.clear();
         anchors.clear();
+        emptyAnchors.clear();
         pending.clear();
         detectorDelays = null;
     }
@@ -704,6 +916,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
     private static final String BOUNDARY = "boundary"; // NOI18N
     private static final String DROP_OUTS = "dropOuts"; // NOI18N
     private static final String GIVEN_DELAY = "givenDelay"; // NOI18N
+    private static final String GIVEN_EMPTY_DELAY = "givenEmptyDelay"; // NOI18N
     private static final String BLOCK = "block"; // NOI18N
     private static final String FROM = "from"; // NOI18N
     private static final String TO = "to"; // NOI18N
@@ -742,6 +955,12 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         }
         for (Map.Entry<Block, Double> e : anchors.entrySet()) {
             ObjectNode n = named(list, GIVEN_DELAY, e.getKey(), null, null, e.getKey());
+            if (n != null) {
+                n.put("seconds", e.getValue()); // NOI18N
+            }
+        }
+        for (Map.Entry<Block, Double> e : emptyAnchors.entrySet()) {
+            ObjectNode n = named(list, GIVEN_EMPTY_DELAY, e.getKey(), null, null, e.getKey());
             if (n != null) {
                 n.put("seconds", e.getValue()); // NOI18N
             }
@@ -889,6 +1108,16 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
                 }
                 anchors.putIfAbsent(block, seconds); // one given in this session stands
                 return Binding.BOUND;
+            case GIVEN_EMPTY_DELAY:
+                if (block == null) {
+                    return n.has(BLOCK) ? Binding.WAIT : Binding.DROP;
+                }
+                double emptySeconds = n.path("seconds").asDouble(-1); // NOI18N
+                if (emptySeconds < 0 || Double.isInfinite(emptySeconds)) {
+                    return Binding.DROP;
+                }
+                emptyAnchors.putIfAbsent(block, emptySeconds); // one given in this session stands
+                return Binding.BOUND;
             default:
                 return Binding.DROP;
         }
@@ -945,6 +1174,21 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
      * @since 5.19.4
      */
     public static final int ARRIVALS_LATEST = 5;
+    /**
+     * How many of a boundary's latest measurements its emptying delay is
+     * taken from: older ones are forgotten, so a detector replaced is learned
+     * again.
+     *
+     * @since 5.19.4
+     */
+    public static final int BOUNDARY_KEPT = 20;
+    /**
+     * How many of those a boundary needs before its emptying delay is relied
+     * on (see {@link Boundary#isConsistent()}).
+     *
+     * @since 5.19.4
+     */
+    public static final int BOUNDARY_MIN = 3;
     /**
      * The largest scatter, in seconds, of a way through's crossings about
      * its fit, once crossings far off it have been left out, at which its
@@ -1160,6 +1404,27 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         }
 
         /**
+         * How much of {@link #getDetectorOffset()} its crossings are sure of,
+         * for whatever acts on it. The offset is where the line fitted to
+         * the crossings meets a crossing that takes no time, a long way from
+         * any made, so detectors that vary by a few hundredths of a second
+         * from one train to the next can move it by a tenth. Used as it is,
+         * that would put a train where it isn't, on a layout whose detectors
+         * are all alike. So the part that chance could account for is left
+         * out (see {@link #sure}): less of it is, the more crossings there
+         * are, the closer they lie to the line, and the more their speeds
+         * differ.
+         *
+         * @return the offset to use, in seconds, between 0 and the offset
+         *         measured; NaN unless {@link #isFitted()}
+         * @since 5.19.4
+         */
+        public double getSureDetectorOffset() {
+            double offset = getDetectorOffset();
+            return Double.isNaN(offset) ? offset : offset * sure(offset, fit().interceptError);
+        }
+
+        /**
          * The trains' speed through the Block, as a fraction of the speed
          * the profile gives, with {@link #getDetectorOffset()} taken out: how
          * far the profile itself is out here.
@@ -1279,12 +1544,14 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         private final double slope;
         private final double intercept;
         private final double scatter;
+        private final double interceptError; // how far out the intercept may be
 
-        private Fit(int n, double slope, double intercept, double scatter) {
+        private Fit(int n, double slope, double intercept, double scatter, double interceptError) {
             this.n = n;
             this.slope = slope;
             this.intercept = intercept;
             this.scatter = scatter;
+            this.interceptError = interceptError;
         }
 
         /**
@@ -1346,7 +1613,11 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
                 double miss = c[1] - slope * c[0] - intercept;
                 squares += miss * miss;
             }
-            return new Fit(n, slope, intercept, Math.sqrt(squares / n));
+            // the intercept's standard error, and more where few crossings show the scatter it comes from:
+            // three can lie close to a line by chance
+            int spare = n - 2;
+            double error = Math.sqrt(squares / spare * sxx / d) * (spare + 1) / spare;
+            return new Fit(n, slope, intercept, Math.sqrt(squares / n), error);
         }
     }
 
@@ -1361,6 +1632,13 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
      * the neighbour's reports occupied, debounce included, plus any error in
      * the train's length or profile; over several trains and speeds those
      * errors show as the spread.
+     * <p>
+     * The delay and its spread are taken from the latest
+     * {@link #BOUNDARY_KEPT} measurements, the middle one rather than the
+     * average, so that a train that stalled across the boundary doesn't move
+     * them, and a detector replaced is learned again. They are kept without
+     * the debounce of the Block's Sensor going inactive at the time, so a
+     * change of that counts at once.
      *
      * @since 5.19.2
      */
@@ -1371,20 +1649,37 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         private int count = 0;
         private double sum = 0;
         private double sumSquares = 0;
+        // the latest measurements, each less the debounce of the Block's Sensor going inactive at the time
+        private final ArrayDeque<Double> recent = new ArrayDeque<>();
 
         Boundary(Block behind, Block ahead) {
             this.behind = behind;
             this.ahead = ahead;
         }
 
-        void add(double seconds) {
+        /**
+         * One train.
+         *
+         * @param seconds  how much later the Block behind was known empty
+         *                 than its passing explains
+         * @param debounce how much of that is the debounce of the Block's
+         *                 Sensor going inactive
+         */
+        void add(double seconds, double debounce) {
             count++;
             sum += seconds;
             sumSquares += seconds * seconds;
+            recent.addLast(seconds - debounce);
+            while (recent.size() > BOUNDARY_KEPT) {
+                recent.removeFirst();
+            }
         }
 
         void store(ObjectNode n) {
+            // the sums as well as the latest measurements: a version from before 5.19.4 reads only the sums
             n.put("count", count).put("sum", sum).put("sumSquares", sumSquares); // NOI18N
+            ArrayNode latest = n.putArray("recent"); // NOI18N
+            recent.forEach(latest::add);
         }
 
         /**
@@ -1400,6 +1695,16 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
             count += c;
             sum += n.path("sum").asDouble(); // NOI18N
             sumSquares += n.path("sumSquares").asDouble(); // NOI18N
+            // they were made before this session's: put them first
+            List<Double> earlier = new ArrayList<>();
+            for (JsonNode v : n.path("recent")) { // NOI18N
+                if (v.isNumber() && Double.isFinite(v.asDouble())) {
+                    earlier.add(v.asDouble());
+                }
+            }
+            for (int i = earlier.size() - 1; i >= 0 && recent.size() < BOUNDARY_KEPT; i--) {
+                recent.addFirst(earlier.get(i));
+            }
         }
 
         /**
@@ -1426,19 +1731,46 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         }
 
         /**
-         * @return the average delay, in seconds; positive where the Block
-         *         behind is known empty later than the passing explains
+         * @return the delay, in seconds: the middle one of the latest
+         *         {@link #BOUNDARY_KEPT} measurements, with the debounce the
+         *         Block's Sensor has now; positive where the
+         *         Block behind is known empty later than the passing
+         *         explains. Of measurements kept by a version before 5.19.4,
+         *         of which only sums were kept, their average.
          */
         public double getEmptyDelay() {
+            if (!recent.isEmpty()) {
+                return ownDelay() + emptyDebounceSeconds(behind);
+            }
             return count == 0 ? 0 : sum / count;
         }
 
+        /** The middle one of the latest measurements, without the Sensor's debounce; NaN if none is kept. */
+        double ownDelay() {
+            return median(new ArrayList<>(recent));
+        }
+
         /**
-         * @return how much the delay varies: its standard deviation in
-         *         seconds, 0 with fewer than two measurements
+         * @return how much the delay varies, in seconds, unmoved by a few
+         *         measurements far from the rest; 0 with fewer than two
+         *         measurements
          */
         public double getSpread() {
+            if (!recent.isEmpty()) {
+                return robustSpread(new ArrayList<>(recent));
+            }
             return spread(count, sum, sumSquares);
+        }
+
+        /**
+         * @return true if the delay can be relied on: at least
+         *         {@link #BOUNDARY_MIN} of its latest measurements are
+         *         kept, and they agree to within
+         *         {@link #FIT_SCATTER_SECONDS}
+         * @since 5.19.4
+         */
+        public boolean isConsistent() {
+            return recent.size() >= BOUNDARY_MIN && getSpread() <= FIT_SCATTER_SECONDS;
         }
     }
 

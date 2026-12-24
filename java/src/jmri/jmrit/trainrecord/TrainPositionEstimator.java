@@ -481,20 +481,16 @@ public final class TrainPositionEstimator {
     /**
      * When a train's first detected wheel entered a Block, from its trail
      * entry: when the Block's sensor first reported, less the time its
-     * detector has been measured to take to report (see
-     * {@link DetectorDelays}), where the detectors it was measured against
-     * agree. That figure is the least the delay can be unless a detector's
-     * own delay has been given, so the moment is never put too early.
+     * detector takes to report, as given or as measured (see
+     * {@link DetectorDelays#getUsableDelay}). The figure measured is the
+     * least the delay can be unless a detector's own delay has been given,
+     * and only as much of it as the crossings it comes from are sure of.
      */
     @InvokeOnLayoutThread
     private static long enteredNanos(TrailEntry fix) {
-        DetectorDelays delays = InstanceManager.getDefault(TrainTrackingMeasurements.class).getDetectorDelays();
-        Double delay = delays.getDelay(fix.getBlock());
-        DetectorDelays.Group group = delays.getGroup(fix.getBlock());
-        if (delay == null || group == null || !group.isConsistent()) {
-            return fix.getTimeNanos();
-        }
-        return fix.getTimeNanos() - (long) (delay * 1.0e9);
+        Double delay = InstanceManager.getDefault(TrainTrackingMeasurements.class).getDetectorDelays()
+                .getUsableDelay(fix.getBlock());
+        return delay == null ? fix.getTimeNanos() : fix.getTimeNanos() - (long) (delay * 1.0e9);
     }
 
     /**
@@ -836,6 +832,20 @@ public final class TrainPositionEstimator {
         TrainPositionEstimate estimate(long nowNanos) {
             return TrainPositionEstimator.estimate(block, from, end, fixNanos, commands, speeds, momentum, nowNanos);
         }
+
+        /**
+         * How far the train ran between two moments, wherever it was: the
+         * first may be from before its leading end entered the Block.
+         *
+         * @return the distance in millimetres, by the likeliest run (with
+         *         its decoder's momentum); null if its speed at the first
+         *         moment isn't known, or its direction has changed since
+         */
+        @CheckForNull
+        Double runMm(long fromNanos, long toNanos) {
+            Ramp ramp = TrainPositionEstimator.run(commands, speeds, momentum, fromNanos, Math.max(fromNanos, toNanos));
+            return ramp == null ? null : ramp.distanceWithMomentum;
+        }
     }
 
     /**
@@ -895,35 +905,10 @@ public final class TrainPositionEstimator {
             @Nonnull TrainRecord.End end, long fixNanos, @Nonnull List<SpeedCommand> commands,
             @Nonnull SpeedTable speeds, @Nonnull Momentum momentum, long nowNanos) {
         long now = Math.max(nowNanos, fixNanos);
-        List<SpeedCommand> cs = new ArrayList<>(commands);
-        cs.removeIf(c -> c.getTimeNanos() > now);
-        cs.sort(Comparator.comparingLong(SpeedCommand::getTimeNanos)); // stable: arrival order kept for ties
-        int atFix = -1;
-        for (int i = 0; i < cs.size(); i++) {
-            if (cs.get(i).getTimeNanos() <= fixNanos) {
-                atFix = i;
-            }
+        Ramp ramp = run(commands, speeds, momentum, fixNanos, now);
+        if (ramp == null) {
+            return null;
         }
-        if (atFix < 0) {
-            return null; // the speed when it entered isn't known
-        }
-        boolean forward = cs.get(atFix).isForward();
-        for (int i = atFix + 1; i < cs.size(); i++) {
-            if (!cs.get(i).isRelease() && cs.get(i).isForward() != forward) {
-                return null; // the direction has changed: it may have reversed
-            }
-        }
-        if (!(speeds.getSpeed(1f, forward) > 0)) {
-            return null; // no speeds for this direction
-        }
-
-        Ramp ramp = new Ramp(cs.get(0), speeds, forward, momentum, fixNanos, now);
-        for (int i = 1; i < cs.size(); i++) {
-            ramp.advanceTo(cs.get(i).getTimeNanos());
-            ramp.apply(cs.get(i));
-        }
-        ramp.advanceTo(now);
-
         double withMomentum = ramp.distanceWithMomentum;
         double without = ramp.distanceWithout;
         double min = Math.min(withMomentum, without);
@@ -942,6 +927,49 @@ public final class TrainPositionEstimator {
         double best = Math.max(min, Math.min(withMomentum, max));
         return new TrainPositionEstimate(block, end, min, unlimitedMin, max, best, limited,
                 Math.min(speedNow, speedTarget), Math.max(speedNow, speedTarget), now);
+    }
+
+    /**
+     * Run a loco from one moment to another as its commands and its decoder's
+     * momentum have it.
+     *
+     * @return the run, with the distances covered between the two moments;
+     *         null if no command was in force at the first, the direction has
+     *         changed since, or the speed table has no speeds for the
+     *         direction
+     */
+    @CheckForNull
+    private static Ramp run(@Nonnull List<SpeedCommand> commands, @Nonnull SpeedTable speeds,
+            @Nonnull Momentum momentum, long fromNanos, long toNanos) {
+        List<SpeedCommand> cs = new ArrayList<>(commands);
+        cs.removeIf(c -> c.getTimeNanos() > toNanos);
+        cs.sort(Comparator.comparingLong(SpeedCommand::getTimeNanos)); // stable: arrival order kept for ties
+        int atFirst = -1;
+        for (int i = 0; i < cs.size(); i++) {
+            if (cs.get(i).getTimeNanos() <= fromNanos) {
+                atFirst = i;
+            }
+        }
+        if (atFirst < 0) {
+            return null; // the speed at the first moment isn't known
+        }
+        boolean forward = cs.get(atFirst).isForward();
+        for (int i = atFirst + 1; i < cs.size(); i++) {
+            if (!cs.get(i).isRelease() && cs.get(i).isForward() != forward) {
+                return null; // the direction has changed: it may have reversed
+            }
+        }
+        if (!(speeds.getSpeed(1f, forward) > 0)) {
+            return null; // no speeds for this direction
+        }
+
+        Ramp ramp = new Ramp(cs.get(0), speeds, forward, momentum, fromNanos, toNanos);
+        for (int i = 1; i < cs.size(); i++) {
+            ramp.advanceTo(cs.get(i).getTimeNanos());
+            ramp.apply(cs.get(i));
+        }
+        ramp.advanceTo(toNanos);
+        return ramp;
     }
 
     /**

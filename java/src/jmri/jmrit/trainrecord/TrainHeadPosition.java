@@ -1,6 +1,12 @@
 package jmri.jmrit.trainrecord;
 
 import java.beans.PropertyChangeListener;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import javax.annotation.CheckForNull;
@@ -8,6 +14,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.concurrent.ThreadSafe;
 
 import jmri.BasicRosterEntry;
+import jmri.Block;
 import jmri.InstanceManager;
 import jmri.InvokeOnLayoutThread;
 import jmri.TrainRecord;
@@ -40,6 +47,9 @@ public final class TrainHeadPosition {
     private final TrainTrackingMeasurements measurements;
     private final PropertyChangeListener listener = e -> refresh();
     private volatile TrainPositionEstimator.DetectedInputs inputs = null;
+    // how late each Block behind the leading end is known to be empty, seconds; the latest Blocks only
+    private volatile Map<Block, Double> emptyLateness = Collections.emptyMap();
+    private static final int LATENESS_KEPT = 12;
 
     // the lead loco the momentum was read for: its roster file is read once
     private BasicRosterEntry momentumFor = null;
@@ -59,6 +69,7 @@ public final class TrainHeadPosition {
         this.fixListener = fixListener;
         measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
         inputs = gather();
+        emptyLateness = lateness();
         record.addPropertyChangeListener(listener);
         measurements.addPropertyChangeListener(listener);
     }
@@ -80,10 +91,79 @@ public final class TrainHeadPosition {
         TrainPositionEstimator.DetectedInputs before = inputs;
         TrainPositionEstimator.DetectedInputs now = gather();
         inputs = now;
+        emptyLateness = lateness();
         if (fixListener != null && now != null
                 && (before == null || before.block != now.block || before.reportedNanos != now.reportedNanos)) {
             fixListener.run();
         }
+    }
+
+    /**
+     * For each Block the train is in behind its leading end, how late JMRI
+     * will know it has emptied, where that is known. Blocks the train has
+     * since left are kept for a while: whoever acts on a Block going empty
+     * may ask just after the record has left it.
+     */
+    @InvokeOnLayoutThread
+    private Map<Block, Double> lateness() {
+        Map<Block, Double> now = new LinkedHashMap<>(emptyLateness);
+        List<Block> blocks = new ArrayList<>(record.getBlocks()); // front first
+        if (record.getLeadingEnd() == TrainRecord.End.REAR) {
+            Collections.reverse(blocks); // running rear first, its front's Block empties first
+        }
+        for (int i = 0; i + 1 < blocks.size(); i++) {
+            Block behind = blocks.get(i + 1);
+            Double late = measurements.getEmptyLateness(behind, blocks.get(i));
+            now.remove(behind);
+            if (late != null) {
+                now.put(behind, late);
+            }
+        }
+        for (Iterator<Block> it = now.keySet().iterator(); now.size() > LATENESS_KEPT;) {
+            it.next();
+            it.remove();
+        }
+        return Collections.unmodifiableMap(now);
+    }
+
+    /**
+     * How much later JMRI knows a Block has gone empty behind the train than
+     * the train's last detected wheels left it: its detector's own delay and
+     * its Sensor's debounce together, where train tracking has been given the
+     * detector's delay or has measured it (see
+     * {@link TrainTrackingMeasurements#getEmptyLateness}). May be called on
+     * any thread.
+     *
+     * @param block a Block the train is in behind its leading end, or was
+     *              until lately
+     * @return the lateness in seconds; null if it isn't known
+     * @since 5.19.4
+     */
+    @CheckForNull
+    public Double getEmptyLateness(@Nonnull Block block) {
+        return emptyLateness.get(block);
+    }
+
+    /**
+     * Estimate how far the train has run in the last while, from the speed
+     * commands for its lead loco, its decoder's momentum and the speed it has
+     * been measured to run at. Unlike the estimate of where it is, this
+     * doesn't start from its leading end entering its Block, which may have
+     * been later. May be called on any thread.
+     *
+     * @param seconds how long, up to the present moment
+     * @return the distance in millimetres; null if there is no estimate, or
+     *         the train's speed that long ago isn't known
+     * @since 5.19.4
+     */
+    @CheckForNull
+    public Double getRunInLast(double seconds) {
+        TrainPositionEstimator.DetectedInputs from = inputs;
+        if (from == null) {
+            return null;
+        }
+        long now = System.nanoTime();
+        return from.runMm(now - (long) (seconds * 1.0e9), now);
     }
 
     /**
@@ -133,5 +213,6 @@ public final class TrainHeadPosition {
         record.removePropertyChangeListener(listener);
         measurements.removePropertyChangeListener(listener);
         inputs = null;
+        emptyLateness = Collections.emptyMap();
     }
 }

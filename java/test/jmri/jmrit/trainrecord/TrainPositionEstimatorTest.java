@@ -416,7 +416,7 @@ public class TrainPositionEstimatorTest {
         assertNull(TrainPositionEstimator.estimate(r, Momentum.NONE, entered + 2 * S), "no speed profile");
     }
 
-    private static Block detected(String name, int number, float length) {
+    static Block detected(String name, int number, float length) {
         Block b = new Block("IB" + number, name);
         b.setLength(length);
         InstanceManager.getDefault(SensorManager.class).provideSensor("IS" + number);

@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Map;
 
 import jmri.Block;
 import jmri.BlockManager;
@@ -38,6 +40,8 @@ public class TrainTrackingMeasurementsTest {
     private static final long S = 1_000_000_000L;
     private static final long MS = 1_000_000L;
     private SensorManager sm;
+    /** What tells the record of a {@link #profiledTrain} of a speed command. */
+    private jmri.LocoSpeedSource.Listener commands;
 
     private Block block(String name, int number, float length) {
         Block b = new Block("IB" + number, name);
@@ -51,6 +55,24 @@ public class TrainTrackingMeasurementsTest {
     private static void join(Block a, Block b) {
         a.addPath(new Path(b, 0, 0));
         b.addPath(new Path(a, 0, 0));
+    }
+
+    /**
+     * A train placed in a yard runs out of it into A, front first: it enters
+     * A at its boundary, and has a Block's length to reach its speed before
+     * its front leaves A.
+     */
+    private void runInto(TrainRecord r, Block a) {
+        Block yard = block("Yard", 9, 1000);
+        join(yard, a);
+        ThreadingUtil.runOnGUI(() -> {
+            sm.provideSensor("IS9").setCommandedState(Sensor.ACTIVE);
+            r.place(List.of(yard), true);
+        });
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS1").setCommandedState(Sensor.ACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().size() == 2, "the front entered A");
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS9").setCommandedState(Sensor.INACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().equals(List.of(a)), "the rear left the yard");
     }
 
     @Test
@@ -567,6 +589,7 @@ public class TrainTrackingMeasurementsTest {
         jmri.LocoSpeedSource source = new jmri.LocoSpeedSource() {
             @Override
             public void addLocoSpeedListener(jmri.LocoSpeedSource.Listener listener) {
+                commands = listener;
                 listener.speedCommanded(new jmri.DccLocoAddress(7, false), 0.5f, true, commandNanos);
             }
 
@@ -778,10 +801,7 @@ public class TrainTrackingMeasurementsTest {
                 List.of(new TrainRecord.TrainComponent("08", 300.0, 20.0, 20.0)));
         TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
         assertEquals(260, TrainTrackingMeasurements.detectedLength(r), 0.001);
-        ThreadingUtil.runOnGUI(() -> {
-            sm.provideSensor("IS1").setCommandedState(Sensor.ACTIVE);
-            r.place(List.of(a), true);
-        });
+        runInto(r, a);
         ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.ACTIVE));
         JUnitUtil.waitFor(() -> r.getBlocks().size() == 2, "the front entered B");
         TrainRecord.TrailEntry crossing = r.getTrail().get(r.getTrail().size() - 1);
@@ -798,13 +818,235 @@ public class TrainTrackingMeasurementsTest {
         assertEquals(0, m.getSpread(), 0.0, "one measurement doesn't vary");
         ThreadingUtil.runOnLayout(() -> measurements.left(r, a, crossing.getTimeNanos() + 1600 * MS));
         assertEquals(2, m.getCount());
-        assertEquals(0.4, m.getEmptyDelay(), 0.001);
-        assertEquals(Math.sqrt(0.02), m.getSpread(), 0.001);
+        assertEquals(0.4, m.getEmptyDelay(), 0.001, "the middle of the two");
+        assertEquals(1.4826 * 0.1, m.getSpread(), 0.001, "each 0.1 from it");
+        assertFalse(m.isConsistent(), "two measurements are too few to rely on");
         assertEquals(List.of(m), measurements.getBoundaries());
 
         // and when A goes empty on the layout, it is measured again
         ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS1").setCommandedState(Sensor.INACTIVE));
         JUnitUtil.waitFor(() -> m.getCount() == 3, "A going empty was measured");
+    }
+
+    /**
+     * A boundary's emptying delay is relied on once three of its latest
+     * measurements agree, and a train that stalled across the boundary
+     * doesn't move it. How late JMRI knows the Block is empty comes from
+     * the delay given for its detector, with its sensor's own delay, and
+     * otherwise from what was measured.
+     */
+    @Test
+    public void testHowLateABlockIsKnownToBeEmpty() {
+        Block a = block("A", 1, 1000);
+        Block b = block("B", 2, 400);
+        join(a, b);
+        // 260 mm detected, 1.3 s to pass at 200 mm/s
+        TrainRecord r = profiledTrain("Shunter", System.nanoTime(),
+                List.of(new TrainRecord.TrainComponent("08", 300.0, 20.0, 20.0)));
+        TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
+        runInto(r, a);
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.ACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().size() == 2, "the front entered B");
+        TrainRecord.TrailEntry crossing = r.getTrail().get(r.getTrail().size() - 1);
+        assertNull(ThreadingUtil.runOnGUIwithReturn(() -> measurements.getEmptyLateness(a, b)),
+                "nothing given or measured");
+
+        // A known empty 0.5 s, then 0.52 s, more than the passing explains: not yet relied on
+        TrainTrackingMeasurements.Boundary m = ThreadingUtil.runOnGUIwithReturn(
+                () -> measurements.left(r, a, crossing.getTimeNanos() + 1800 * MS));
+        ThreadingUtil.runOnLayout(() -> measurements.left(r, a, crossing.getTimeNanos() + 1820 * MS));
+        assertFalse(m.isConsistent());
+        assertNull(ThreadingUtil.runOnGUIwithReturn(() -> measurements.getEmptyLateness(a, b)));
+        // a third that agrees
+        ThreadingUtil.runOnLayout(() -> measurements.left(r, a, crossing.getTimeNanos() + 1780 * MS));
+        assertTrue(m.isConsistent());
+        assertEquals(0.5, ThreadingUtil.runOnGUIwithReturn(() -> measurements.getEmptyLateness(a, b)), 0.001);
+        assertEquals(0.5, ThreadingUtil.runOnGUIwithReturn(() -> measurements.getMeasuredDetectorEmptyDelay(a)), 0.001,
+                "A's detector's own delay: its sensor has none");
+        assertEquals(0.5, ThreadingUtil.runOnGUIwithReturn(() -> measurements.getEmptyLateness(a, null)), 0.001,
+                "the same detector, whichever way the train went on");
+        assertNull(ThreadingUtil.runOnGUIwithReturn(() -> measurements.getEmptyLateness(b, a)), "B's was not measured");
+        assertNull(ThreadingUtil.runOnGUIwithReturn(() -> measurements.getMeasuredDetectorEmptyDelay(b)));
+
+        // a train that stalled across the boundary for five seconds doesn't move it
+        ThreadingUtil.runOnLayout(() -> measurements.left(r, a, crossing.getTimeNanos() + 6800 * MS));
+        assertEquals(4, m.getCount());
+        assertEquals(0.51, m.getEmptyDelay(), 0.001, "the middle of the four");
+        assertTrue(m.isConsistent());
+        assertEquals(0.51, ThreadingUtil.runOnGUIwithReturn(() -> measurements.getEmptyLateness(a, b)), 0.001);
+
+        // only its latest measurements count
+        for (int i = 0; i < TrainTrackingMeasurements.BOUNDARY_KEPT; i++) {
+            ThreadingUtil.runOnLayout(() -> measurements.left(r, a, crossing.getTimeNanos() + 1500 * MS));
+        }
+        assertEquals(0.2, m.getEmptyDelay(), 0.001, "the detector now reports sooner");
+
+        // the detector's own delay given: that, with its sensor's delay going inactive
+        ThreadingUtil.runOnLayout(() -> measurements.setDetectorEmptyDelay(a, 0.35));
+        assertEquals(0.35, ThreadingUtil.runOnGUIwithReturn(() -> measurements.getEmptyLateness(a, b)), 0.001);
+        assertEquals(0.35, ThreadingUtil.runOnGUIwithReturn(() -> measurements.getEmptyLateness(a, null)), 0.001,
+                "whichever way the train went on");
+        ThreadingUtil.runOnLayout(() -> {
+            sm.provideSensor("IS1").setUseDefaultTimerSettings(false);
+            sm.provideSensor("IS1").setSensorDebounceGoingInActiveTimer(250);
+        });
+        assertEquals(0.6, ThreadingUtil.runOnGUIwithReturn(() -> measurements.getEmptyLateness(a, b)), 0.001);
+        // what was measured is the detector's own delay: the sensor's, changed since, is added as it is now
+        assertEquals(0.2, ThreadingUtil.runOnGUIwithReturn(() -> measurements.getMeasuredDetectorEmptyDelay(a)), 0.001);
+        assertEquals(0.45, m.getEmptyDelay(), 0.001, "how late JMRI knows it, with the sensor's delay");
+        assertEquals(Map.of(a, 0.35), measurements.getGivenDetectorEmptyDelays());
+        assertThrows(IllegalArgumentException.class, () -> measurements.setDetectorEmptyDelay(a, -0.1));
+        assertThrows(IllegalArgumentException.class, () -> measurements.setDetectorEmptyDelay(a, Double.NaN));
+
+        // forgotten: what was measured again
+        ThreadingUtil.runOnLayout(() -> measurements.clearDetectorEmptyDelay(a));
+        assertTrue(measurements.getGivenDetectorEmptyDelays().isEmpty());
+        assertEquals(0.45, ThreadingUtil.runOnGUIwithReturn(() -> measurements.getEmptyLateness(a, b)), 0.001);
+
+        // B's detector is known to report a train 0.1 s late: A was timed from that, so it is later by as much
+        assertFalse(ThreadingUtil.runOnGUIwithReturn(() -> measurements.isMeasuredEmptyDelayOutright(a)),
+                "the least it can be");
+        ThreadingUtil.runOnLayout(() -> measurements.setDetectorDelay(b, 0.1));
+        assertEquals(0.3, ThreadingUtil.runOnGUIwithReturn(() -> measurements.getMeasuredDetectorEmptyDelay(a)), 0.001);
+        assertTrue(ThreadingUtil.runOnGUIwithReturn(() -> measurements.isMeasuredEmptyDelayOutright(a)));
+        // a train's passing measured with the sensor's delay in force: that part isn't the detector's
+        for (int i = 0; i < TrainTrackingMeasurements.BOUNDARY_KEPT; i++) {
+            ThreadingUtil.runOnLayout(() -> measurements.left(r, a, crossing.getTimeNanos() + 1650 * MS));
+        }
+        assertEquals(0.1, m.ownDelay(), 0.001, "0.35 s later than the passing explains, 0.25 s of it the sensor's");
+    }
+
+    /**
+     * How long a Block is held is measured only of a train that had reached
+     * the speed commanded before it crossed out of the Block: one that set
+     * off, or changed speed, in the Block before is slower, or faster, over
+     * the boundary than its speed command says, every time it does so, which
+     * would look like a detector's delay.
+     */
+    @Test
+    public void testABlockHeldIsMeasuredOnlyAtASteadySpeed() {
+        Block a = block("A", 1, 1000);
+        Block b = block("B", 2, 400);
+        join(a, b);
+        List<TrainRecord.TrainComponent> make = List.of(new TrainRecord.TrainComponent("08", 300.0, 20.0, 20.0));
+        TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
+        TrainRecord r = profiledTrain("Shunter", System.nanoTime(), make);
+        runInto(r, a);
+        // told to run slower with its front in A already: it may still be slowing as it crosses into B
+        ThreadingUtil.runOnLayout(
+                () -> commands.speedCommanded(new jmri.DccLocoAddress(7, false), 0.25f, true, System.nanoTime()));
+        JUnitUtil.waitFor(() -> r.getCommands().size() == 2, "the new speed reached the record");
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.ACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().size() == 2, "the front entered B");
+        TrainRecord.TrailEntry crossing = r.getTrail().get(r.getTrail().size() - 1);
+        assertNull(ThreadingUtil.runOnGUIwithReturn(() -> measurements.left(r, a, crossing.getTimeNanos() + 3 * S)));
+        assertTrue(measurements.getBoundaries().isEmpty(), "nothing measured");
+    }
+
+    /**
+     * The time a train's detected part took to pass is reckoned at the
+     * speed the train has been measured to run at, not at its profile's: a
+     * train a tenth slower than its profile isn't taken for a detector that
+     * is late.
+     */
+    @Test
+    public void testABlockHeldIsMeasuredAtTheTrainsOwnSpeed() {
+        Block a = block("A", 1, 1000);
+        Block b = block("B", 2, 400);
+        Block c = block("C", 3, 600);
+        join(a, b);
+        join(b, c);
+        long start = System.nanoTime();
+        TrainRecord r = profiledTrain("Shunter", start,
+                List.of(new TrainRecord.TrainComponent("08", 300.0, 20.0, 20.0)));
+        TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
+        runInto(r, a);
+        // 400 mm at 180 mm/s, a tenth slower than its profile, five times
+        for (int i = 0; i < TrainPositionEstimator.MEASURED_CROSSINGS; i++) {
+            long from = start + (1 + 3 * i) * S;
+            ThreadingUtil.runOnLayout(() -> measurements.measure(r, b, a, c, from, from + 400 * S / 180));
+        }
+        assertEquals(0.9, TrainPositionEstimator.speedRatio(measurements.getArrivals(r)), 0.001);
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.ACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().size() == 2, "the front entered B");
+        TrainRecord.TrailEntry crossing = r.getTrail().get(r.getTrail().size() - 1);
+        TrainTrackingMeasurements.Boundary m = ThreadingUtil.runOnGUIwithReturn(
+                () -> measurements.left(r, a, crossing.getTimeNanos() + 260 * S / 180));
+        assertNotNull(m);
+        assertEquals(0, m.getEmptyDelay(), 0.001, "gone just when it had passed");
+    }
+
+    /**
+     * A short Block that goes empty while the slower detector of the Block
+     * behind still shows that occupied is left, for the train's record, only
+     * once that one empties too. How long it was held is measured from when
+     * it went empty itself.
+     */
+    @Test
+    public void testABlockSeenEmptyBeforeTheOneBehindItIsMeasuredFromThen() {
+        Block a = block("A", 1, 1000);
+        Block b = block("B", 2, 200);
+        Block c = block("C", 3, 600);
+        join(a, b);
+        join(b, c);
+        TrainRecord r = profiledTrain("Shunter", System.nanoTime(),
+                List.of(new TrainRecord.TrainComponent("08", 300.0, 20.0, 20.0)));
+        TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
+        runInto(r, a);
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.ACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().size() == 2, "the front entered B");
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS3").setCommandedState(Sensor.ACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().size() == 3, "the front entered C");
+        TrainRecord.TrailEntry crossing = r.getTrail().get(r.getTrail().size() - 1);
+
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.INACTIVE));
+        JUnitUtil.waitFor(() -> b.getState() == Block.UNOCCUPIED, "B went empty");
+        long after = System.nanoTime();
+        assertEquals(3, r.getBlocks().size(), "the train is still seen behind B, so it is kept there");
+        JUnitUtil.waitFor(() -> System.nanoTime() > after + 200 * MS, "the detector of A is slower");
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS1").setCommandedState(Sensor.INACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().equals(List.of(c)), "the rear left A, and B with it");
+
+        TrainTrackingMeasurements.Boundary out = measurements.getBoundaries().stream()
+                .filter(m -> m.getBehind() == b).findFirst().orElseThrow();
+        assertEquals(1, out.getCount());
+        // 260 mm at 200 mm/s: 1.3 s to pass
+        assertTrue(out.getEmptyDelay() <= (after - crossing.getTimeNanos()) / 1e9 - 1.3,
+                "B was held until it went empty, not until A did: " + out.getEmptyDelay());
+    }
+
+    /**
+     * Where the delays of the detectors at both ends of a Block have been
+     * given, a crossing timed between them is put right by the difference
+     * before it is compared with the train's profile: the later detector
+     * didn't make the train slow.
+     */
+    @Test
+    public void testDelaysGivenAreTakenOffACrossingsTime() {
+        Block a = block("A", 1, 1000);
+        Block b = block("B", 2, 400);
+        Block c = block("C", 3, 600);
+        long start = System.nanoTime();
+        TrainRecord r = profiledTrain("Shunter", start, null);
+        TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
+        ThreadingUtil.runOnLayout(() -> {
+            measurements.setDetectorDelay(b, 0.1);
+            // 400 mm at 200 mm/s, 2 s, and C's detector 0.5 s later than B's: only B's delay is known
+            measurements.measure(r, b, a, c, start + S, start + S + 2500 * MS);
+        });
+        TrainTrackingMeasurements.Arrivals arrivals = measurements.getArrivals(r);
+        assertNotNull(arrivals);
+        assertEquals(0.25, arrivals.getLate(), 0.0001, "taken as it was timed");
+
+        ThreadingUtil.runOnLayout(() -> {
+            measurements.setDetectorDelay(c, 0.6);
+            for (int i = 0; i < 5; i++) {
+                measurements.measure(r, b, a, c, start + S, start + S + 2500 * MS);
+            }
+        });
+        assertEquals(0, arrivals.getLate(), 0.0001, "the train ran as its profile says");
+        assertEquals(160, measurements.getMeasurements(b).get(0).getAverageSpeed(), 0.001,
+                "the Block's own figures stay as timed: the detectors' offset is worked out from them");
     }
 
     @Test
@@ -815,22 +1057,23 @@ public class TrainTrackingMeasurementsTest {
         TrainRecord r = profiledTrain("Shunter", System.nanoTime(),
                 List.of(new TrainRecord.TrainComponent("08", 300.0, 20.0, 20.0)));
         TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
-        ThreadingUtil.runOnGUI(() -> {
-            sm.provideSensor("IS1").setCommandedState(Sensor.ACTIVE);
-            r.place(List.of(a), true);
-        });
+        runInto(r, a);
         ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.ACTIVE));
         JUnitUtil.waitFor(() -> r.getBlocks().size() == 2, "the front entered B");
         TrainRecord.TrailEntry crossing = r.getTrail().get(r.getTrail().size() - 1);
         long after = crossing.getTimeNanos() + 2 * MS;
         JUnitUtil.waitFor(() -> System.nanoTime() > after, "time passed since the crossing");
 
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS1").setCommandedState(Sensor.INACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().equals(List.of(b)), "the rear left A");
+        assertEquals(1, measurements.getBoundaries().size(), "A's holding time was measured");
+        assertEquals(1, measurements.getBoundaries().get(0).getCount());
+
         // the wall clock may not have moved on since the crossing: some systems' clocks move in steps of a
         // millisecond or more, and it can be adjusted. The time between is the steady clock's.
         ThreadingUtil.runOnLayout(() -> measurements.reason(r,
                 new Reason(Reason.Rule.LEFT, a, null, null, List.of(), crossing.getTime())));
-        assertEquals(1, measurements.getBoundaries().size(), "A's holding time was measured");
-        assertEquals(1, measurements.getBoundaries().get(0).getCount());
+        assertEquals(2, measurements.getBoundaries().get(0).getCount(), "measured, whatever the wall clock says");
     }
 
     @Test
@@ -843,10 +1086,7 @@ public class TrainTrackingMeasurementsTest {
         TrainRecord r = profiledTrain("Shunter", start, List.of(new TrainRecord.TrainComponent("08", 300.0)));
         assertNull(TrainTrackingMeasurements.detectedLength(r));
         TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
-        ThreadingUtil.runOnGUI(() -> {
-            sm.provideSensor("IS1").setCommandedState(Sensor.ACTIVE);
-            r.place(List.of(a), true);
-        });
+        runInto(r, a);
         ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.ACTIVE));
         JUnitUtil.waitFor(() -> r.getBlocks().size() == 2, "the front entered B");
         TrainRecord.TrailEntry crossing = r.getTrail().get(r.getTrail().size() - 1);
