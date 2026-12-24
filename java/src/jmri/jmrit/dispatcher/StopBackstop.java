@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.TimerTask;
 import java.util.function.DoubleSupplier;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
 
 import javax.annotation.CheckForNull;
@@ -18,13 +19,15 @@ import jmri.Section;
 
 /**
  * Guards a stop that waits for a stopping sensor, in case the sensor never
- * goes active. While the train approaches its stop, it must not leave the
- * Section it is stopping in. The backstop stops it if it does:
+ * goes active, or for the Block behind the train to empty, in case it never
+ * does. While the train approaches its stop, it must not leave the Section it
+ * is stopping in. The backstop stops it if it does:
  * <ul>
  * <li><b>A Block beyond the Section goes occupied.</b> Each Block just beyond
  * the end of the Section, in the direction of travel, is watched if it is
  * unoccupied and not allocated to another train when the stop starts. Nothing
- * else should enter it, so its going occupied means this train has run past
+ * else should enter it, unless it is allocated to another train meanwhile
+ * ({@link #ignoreBlocks}), so its going occupied means this train has run past
  * its stop. This is exact, and needs no estimate.</li>
  * <li><b>Its head enters a Block outside the Section</b> that is reported to
  * the train, such as one allocated to it beyond the Section.</li>
@@ -37,7 +40,8 @@ import jmri.Section;
  * its going occupied cannot be seen.</li>
  * </ul>
  * Every such stop is reported, since the stopping sensor has failed or is in
- * the wrong place.
+ * the wrong place, or the Block behind has a detector that sticks or something
+ * left in it.
  * <p>
  * The backstop does nothing while the sensor works: the train stops on the
  * sensor first. The Blocks beyond are then still watched, and the train's head
@@ -65,6 +69,8 @@ final class StopBackstop {
     private double travelledMm = 0.0;
     private long lastReckonNanos;
     private boolean finished = false;
+    /** The Blocks beyond the Section whose going occupied is another train's doing. */
+    private volatile Predicate<Block> ignored = b -> false;
     /** Once the stopping sensor has stopped the train: told of a run past the Section. */
     private Consumer<String> afterSensor = null;
 
@@ -96,7 +102,7 @@ final class StopBackstop {
         for (Block b : beyond) {
             PropertyChangeListener l = e -> {
                 if ("state".equals(e.getPropertyName()) && e.getNewValue() instanceof Integer
-                        && (Integer) e.getNewValue() == Block.OCCUPIED) {
+                        && (Integer) e.getNewValue() == Block.OCCUPIED && !ignored.test(b)) {
                     fire("Block " + b.getDisplayName() + " beyond the stopping Section went occupied");
                 }
             };
@@ -155,6 +161,17 @@ final class StopBackstop {
             travelledMm = 0.0;
             lastReckonNanos = System.nanoTime();
         }
+    }
+
+    /**
+     * Take no notice of some Blocks beyond the Section going occupied.
+     *
+     * @param which tells, as a Block goes occupied, whether to ignore it, such
+     *              as one that has been allocated to another train since the
+     *              stop started
+     */
+    void ignoreBlocks(@Nonnull Predicate<Block> which) {
+        ignored = which;
     }
 
     /**

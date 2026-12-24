@@ -50,6 +50,16 @@ public class StopBackstopTest {
         assertTrue(backstop.isFinished());
     }
 
+    /** The Block beyond is another train's by the time it goes occupied: that train is the one entering it. */
+    @Test
+    public void testBlockBeyondEnteredByAnotherTrain() throws JmriException {
+        backstop = new StopBackstop(section, List.of(n), a, block -> 1000.0, null, stops::add);
+        backstop.ignoreBlocks(block -> block == n);
+        n.setState(Block.OCCUPIED);
+        assertEquals(List.of(), stops, "not stopped");
+        assertTrue(!backstop.isFinished(), "still guarding");
+    }
+
     /** Told to stop 90 mm into Block A, with 100 mm from there to the end of the Section, it has 10 mm to go. */
     @Test
     public void testReckonsFromWhereTheHeadIs() {

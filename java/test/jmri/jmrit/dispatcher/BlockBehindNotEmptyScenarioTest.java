@@ -1,0 +1,157 @@
+package jmri.jmrit.dispatcher;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.File;
+
+import jmri.Block;
+import jmri.jmrit.simulation.Detection;
+import jmri.jmrit.simulation.SimulatedLoco;
+import jmri.jmrit.simulation.SimulationTestLayouts;
+import jmri.jmrit.simulation.SimulationTestUtil;
+import jmri.jmrit.simulation.SimulationTruth;
+import jmri.jmrit.simulation.VirtualTrain;
+import jmri.util.JUnitAppender;
+import jmri.util.JUnitUtil;
+import jmri.util.junit.annotations.DisabledIfHeadless;
+
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * A train to be stopped as the Block behind it empties is stopped before it
+ * leaves its Section where that Block never does. Run on the simulated loop,
+ * from Line4 through West, 250 mm long, to Main, 1200 mm, where its trip ends.
+ *
+ * @author Keith Bruce Copyright (C) 2026
+ */
+@DisabledIfHeadless
+@Timeout(120)
+public class BlockBehindNotEmptyScenarioTest {
+
+    private static final SimulationTestLayouts.Loco DIESEL = SimulationTestLayouts.Loco.DIESEL;
+
+    private DispatcherScenario s;
+    private VirtualTrain goods;
+    private ActiveTrain at;
+    private double fasterPercent = 0; // than the loco's speed profile gives
+
+    private boolean isFrontIn(String block) {
+        return SimulationTestUtil.truth(goods).getFrontBlock() == s.block(block);
+    }
+
+    private void runToMain(double lengthMm, boolean headAndTail, boolean useSpeedProfile) throws Exception {
+        run(s.transit("To Main", s.section("Line3-4", null, "Line3", "Line4"),
+                s.section("West", "Line4", "West"), s.section("Main", "West", "Main")),
+                "Line3", "Line4", "Main", lengthMm, headAndTail, useSpeedProfile);
+    }
+
+    private void run(jmri.Transit transit, String behindStart, String start, String end, double lengthMm,
+            boolean headAndTail, boolean useSpeedProfile) throws Exception {
+        VirtualTrain.Builder b = VirtualTrain.builder("Goods").loco(SimulatedLoco.builder(
+                SimulationTestLayouts.rosterEntry(DIESEL)).length(200).build()).length(lengthMm)
+                .speedFactorPercent(fasterPercent);
+        if (headAndTail) {
+            b.detection(Detection.headAndTail(60));
+        }
+        goods = b.build();
+        SimulationTestUtil.place(goods, s.block(start), s.block(behindStart), 600);
+        JUnitUtil.waitFor(() -> s.block(start).getState() == Block.OCCUPIED, "train shown in " + start);
+        s.dispatcher().setStoppingSpeedName("Slow"); // 31%, to be quicker about it
+        TrainInfo info = s.trainInfo(transit, DIESEL, lengthMm, start, end);
+        info.setMaxSpeed(0.5f);
+        info.setUseSpeedProfile(useSpeedProfile);
+        if (headAndTail) {
+            info.setTrainDetection(ActiveTrain.TrainDetection.TRAINDETECTION_HEADANDTAIL);
+        }
+        at = s.run(info);
+    }
+
+    /** @return true if the train stands, or has run on through East */
+    private boolean isStandingOrGone() {
+        return isFrontIn("Line1") || (at.getStatus() == ActiveTrain.DONE
+                && SimulationTestUtil.truth(goods).getSpeedMmPerSecond() == 0.0);
+    }
+
+    /**
+     * West's detector sticks as the train goes through it. By its speed profile,
+     * it is stopped before the end of Main.
+     */
+    @Test
+    public void testBlockBehindSticks() throws Exception {
+        runToMain(300, false, true);
+        s.waitFor(() -> isFrontIn("West"), "in West");
+        SimulationTestUtil.layout().getFaults().phantom(s.block("West"));
+        s.waitFor(this::isStandingOrGone, "stopped");
+        assertTrue(isFrontIn("Main"), "its front stands in Main");
+        JUnitAppender.suppressMessagesContaining("may carry it past the end of Section");
+        JUnitAppender.assertWarnMessageStartsWith("SimDiesel: Block West (IBWest) behind the train has not emptied");
+    }
+
+    /**
+     * With only head and tail detected, Line4, two Blocks behind, is taken for
+     * the train's tail as it sticks. A train that doesn't use a speed profile is
+     * stopped as its front enters East, the Block beyond Main.
+     */
+    @Test
+    public void testBlockFurtherBehindSticks() throws Exception {
+        runToMain(300, true, false);
+        s.waitFor(() -> isFrontIn("West"), "in West");
+        SimulationTestUtil.layout().getFaults().phantom(s.block("Line4"));
+        s.waitFor(this::isStandingOrGone, "stopped");
+        assertTrue(isFrontIn("East"), "its front stands in East");
+        // 126 mm/s when it is stopped, from which its decoder takes it on about 65 mm
+        assertTrue(SimulationTestUtil.truth(goods).getFrontPositionMm() < 100, "only just in East, "
+                + SimulationTestUtil.truth(goods).getFrontPositionMm() + " mm");
+        JUnitAppender.suppressMessagesContaining("may carry it past the end of Section");
+        JUnitAppender.assertWarnMessageStartsWith("SimDiesel: Block Line4 (IBLine4) behind the train has not emptied");
+    }
+
+    /**
+     * A train nearly as long as Main, with another standing just beyond it, is
+     * stopped as West empties, not before: not even where it runs a tenth slower
+     * than its speed profile gives, so that it is reckoned to be further on.
+     */
+    @Test
+    public void testTrainAsLongAsTheSection() throws Exception {
+        s.place("Other", SimulationTestLayouts.Loco.TANK, 100, "East", "Main", 230);
+        fasterPercent = -10;
+        runToMain(1100, false, true);
+        s.waitFor(() -> at.getStatus() == ActiveTrain.DONE
+                && SimulationTestUtil.truth(goods).getSpeedMmPerSecond() == 0.0, "stopped");
+        SimulationTruth.TrainTruth t = SimulationTestUtil.truth(goods);
+        assertEquals(java.util.Set.of(s.block("Main")), java.util.Set.copyOf(t.getBlocks()), "the Blocks it stands in");
+        assertNull(JUnitAppender.checkForMessageStartingWith("SimDiesel: Block "), "no word of a Block that didn't empty");
+    }
+
+    /**
+     * The first Block of the Section it stops in has not been given a length, so
+     * nothing is reckoned: it is stopped as that Block empties, in the next.
+     */
+    @Test
+    public void testBlockWithNoLength() throws Exception {
+        run(s.transit("To Line4", s.section("Line2", "Line1", "Line2"), s.section("Line3-4", null, "Line3", "Line4")),
+                "Line1", "Line2", "Line4", 300, false, true);
+        s.block("Line3").setLength(0);
+        s.waitFor(() -> at.getStatus() == ActiveTrain.DONE
+                && SimulationTestUtil.truth(goods).getSpeedMmPerSecond() == 0.0, "stopped");
+        assertEquals(java.util.Set.of(s.block("Line4")),
+                java.util.Set.copyOf(SimulationTestUtil.truth(goods).getBlocks()), "the Blocks it stands in");
+        assertNull(JUnitAppender.checkForMessageStartingWith("SimDiesel: Block "), "no word of a Block that didn't empty");
+    }
+
+    @BeforeEach
+    public void setUp(@TempDir File folder) throws Exception {
+        JUnitUtil.setUp();
+        s = new DispatcherScenario(folder, SimulationTestLayouts::loopWithPassingLoop);
+    }
+
+    @AfterEach
+    public void tearDown() {
+        s.dispose();
+        JUnitUtil.deregisterBlockManagerShutdownTask();
+        JUnitUtil.tearDown();
+    }
+}

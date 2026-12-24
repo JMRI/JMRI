@@ -688,7 +688,11 @@
           if it doesn't need the whole section, the Block in this section just before the part it
           needs. Otherwise the train will stop on entry to the section.  Note: This uses
           <em>debounce timings</em>,
-          which -if large- can result in the train over running the block if it only just fits.</p>
+          which -if large- can result in the train over running the block if it only just fits.
+          <span class="since">since 5.19.4</span>If the Block behind never becomes UNOCCUPIED, as
+          when its detector sticks or a wagon is left in it, the train is stopped before it leaves
+          the section, or as it enters a free Block beyond it, and a warning in the System Console
+          names the Block.</p>
 
           <p id="momentumOverrun">A loco whose decoder has deceleration momentum (CV4) keeps moving
           for a time after it is told to stop, so a train stopped in this way can run on past the
