@@ -397,6 +397,9 @@ public class ActiveTrain implements PropertyChangeProvider {
                 reserveInTrainRecord();
                 firePropertyChange(PROPERTY_STATUS, old, mStatus);
                 if (mStatus == DONE) {
+                    if (terminateWhenFinished) {
+                        endTrip();
+                    }
                     mDispatcher.terminateActiveTrain(this,terminateWhenFinished,true);
                 }
             }
@@ -837,33 +840,47 @@ public class ActiveTrain implements PropertyChangeProvider {
     private java.beans.PropertyChangeListener restartSensorListener = null;
     private java.beans.PropertyChangeListener restartAllocationSensorListener = null;
 
+    /**
+     * Start the train when its start sensor goes active, or at once if it is
+     * active already.
+     */
     public void initializeDelaySensor() {
         if (mStartSensor == null) {
             log.error("Call to initialise delay on start sensor, but none specified");
             return;
         }
         if (delaySensorListener == null) {
-            final ActiveTrain at = this;
             delaySensorListener = e -> {
                 if (Sensor.PROPERTY_KNOWN_STATE.equals(e.getPropertyName())
                         && ((Integer) e.getNewValue()) == Sensor.ACTIVE) {
-                    getDelaySensor().removePropertyChangeListener(delaySensorListener);
-                    mDispatcher.removeDelayedTrain(at);
-                    setStarted();
-                    mDispatcher.queueScanOfAllocationRequests();
-                    if (resetStartSensor) {
-                        try {
-                            getDelaySensor().setKnownState(Sensor.INACTIVE);
-                            log.debug("Start sensor {} set back to inActive", getDelaySensor().getDisplayName(USERSYS));
-                        } catch (jmri.JmriException ex) {
-                            log.error("Error resetting start sensor {} back to inActive",
-                                getDelaySensor().getDisplayName(USERSYS));
-                        }
-                    }
+                    startOnDelaySensor();
                 }
             };
         }
         getDelaySensor().addPropertyChangeListener(delaySensorListener);
+        if (getDelaySensor().getKnownState() == Sensor.ACTIVE) {
+            startOnDelaySensor();
+        }
+    }
+
+    /**
+     * The start sensor is active: start the train, and set the sensor back to
+     * inactive if asked to.
+     */
+    private void startOnDelaySensor() {
+        getDelaySensor().removePropertyChangeListener(delaySensorListener);
+        mDispatcher.removeDelayedTrain(this);
+        setStarted();
+        mDispatcher.queueScanOfAllocationRequests();
+        if (resetStartSensor) {
+            try {
+                getDelaySensor().setKnownState(Sensor.INACTIVE);
+                log.debug("Start sensor {} set back to inActive", getDelaySensor().getDisplayName(USERSYS));
+            } catch (jmri.JmriException ex) {
+                log.error("Error resetting start sensor {} back to inActive",
+                    getDelaySensor().getDisplayName(USERSYS));
+            }
+        }
     }
 
     public void initializeRestartSensor(Sensor restartSensor, boolean resetSensor) {
@@ -1848,6 +1865,29 @@ public class ActiveTrain implements PropertyChangeProvider {
      */
     protected boolean isTerminating() {
         return mTerminating || getMode() == TERMINATED;
+    }
+
+    private volatile boolean tripEnded = false;
+
+    /**
+     * The train has ended its trip by itself: it has reached the end of its
+     * Transit (DONE) with Terminate when Done, or a Transit action has
+     * terminated it. Terminating it
+     * then first runs its actions for when the train stops that were waiting
+     * for it to stop, and keeps any Load Train Info action counting down its
+     * delay, which still loads its train when the delay is up.
+     */
+    protected void endTrip() {
+        tripEnded = true;
+    }
+
+    /**
+     * @return true if the train has ended its trip by itself; false if it is
+     *         still on it, or was terminated from outside, as from the Active
+     *         Trains table
+     */
+    public boolean hasEndedTrip() {
+        return tripEnded;
     }
 
     public void terminate() {

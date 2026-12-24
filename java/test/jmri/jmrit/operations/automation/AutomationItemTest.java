@@ -1,8 +1,5 @@
 package jmri.jmrit.operations.automation;
 
-import org.junit.Assert;
-import org.junit.jupiter.api.Test;
-
 import jmri.InstanceManager;
 import jmri.jmrit.operations.OperationsTestCase;
 import jmri.jmrit.operations.automation.actions.*;
@@ -11,6 +8,9 @@ import jmri.jmrit.operations.routes.RouteLocation;
 import jmri.jmrit.operations.trains.Train;
 import jmri.jmrit.operations.trains.schedules.TrainSchedule;
 import jmri.jmrit.operations.trains.schedules.TrainScheduleManager;
+
+import org.junit.Assert;
+import org.junit.jupiter.api.Test;
 
 public class AutomationItemTest extends OperationsTestCase {
 
@@ -37,8 +37,8 @@ public class AutomationItemTest extends OperationsTestCase {
         
         // static tests
         Assert.assertEquals("Do Nothing", AutomationItem.getActionByCode(0x0000).getName()); // there isn't a code 0x0000 action
-        Assert.assertEquals("Number of actions", 36, AutomationItem.getActionComboBox().getItemCount());
-        Assert.assertEquals("Number of actions", 36, AutomationItem.getActionList().size());
+        Assert.assertEquals("Number of actions", 38, AutomationItem.getActionComboBox().getItemCount());
+        Assert.assertEquals("Number of actions", 38, AutomationItem.getActionList().size());
     }
 
     @Test
