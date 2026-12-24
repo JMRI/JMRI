@@ -1,9 +1,9 @@
 package jmri.jmrit.dispatcher;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -78,8 +78,8 @@ public class AutoTrainAction {
     private final Set<TransitSectionAction> _stopSeen = new HashSet<>();
     // the thread watching the train for them, null if none are waiting
     private Thread _trainWatch = null;
-    // actions counting down their delay, with the threads doing it
-    private final Map<TransitSectionAction, Thread> _delaying = new HashMap<>();
+    // actions counting down their delay, in the order they began to, with when each is due, by System.nanoTime()
+    private final Map<TransitSectionAction, Long> _delaying = new LinkedHashMap<>();
     // Load Train Info actions still counting down their delay when the train ended its trip
     private final Set<TransitSectionAction> _loadsAfterTripEnd = new HashSet<>();
 
@@ -536,7 +536,7 @@ public class AutoTrainAction {
             Runnable r = new TSActionDelay(tsa, delay);
             Thread t = jmri.util.ThreadingUtil.newThread( r, "Check Delay on Action");
             tsa.setWaitingThread(t);
-            _delaying.put(tsa, t);
+            _delaying.put(tsa, System.nanoTime() + delay * 1_000_000L);
             t.start();
         }
     }
@@ -856,27 +856,42 @@ public class AutoTrainAction {
      * Run an action whose delay is up. The thread that waited holds no lock;
      * the action changes the train and may set sensors, so it runs on the
      * layout thread (Swing thread), where the train's Block changes are
-     * handled under this object's lock. An action cleared while this was
-     * waiting to run, which also interrupts its thread, is not run, apart from
-     * a Load Train Info action kept when the train ended its trip.
+     * handled under this object's lock. Threads given the same delay wake in
+     * any order, so any action due before this one whose thread is still to
+     * get here is run first: actions for one event with the same delay run in
+     * the order the Transit lists them. An action cleared while this was
+     * waiting to run, which also interrupts its thread, is not run.
      *
      * @param tsa the action
      */
     private void runAfterDelay(TransitSectionAction tsa) {
         jmri.util.ThreadingUtil.runOnLayoutEventually(() -> {
             synchronized (this) {
-                _delaying.remove(tsa);
-                if (tsa.getWhenCode() == TransitSectionAction.ENTRY && setsSpeed(tsa)
-                        && _activeActionList.contains(tsa)) {
-                    // the delay may be so short that the Block's change is still waiting to be handled
-                    queueBehindBlockChanges(tsa);
-                } else if (_activeActionList.contains(tsa) || _loadsAfterTripEnd.remove(tsa)) {
-                    executeAction(tsa);
-                } else {
-                    log.trace("Action Code[{}] cleared before its delay was up", tsa.getWhatCode());
+                Long due = _delaying.get(tsa);
+                if (due == null) {
+                    log.trace("Action Code[{}] has been run, or was cleared before its delay was up", tsa.getWhatCode());
+                    return;
+                }
+                for (TransitSectionAction t : new ArrayList<>(_delaying.keySet())) {
+                    Long itsDue = _delaying.get(t);
+                    // none if one before it has ended the train's trip, and so cleared it
+                    if (itsDue != null && itsDue - due <= 0) {
+                        _delaying.remove(t);
+                        runDelayed(t);
+                    }
                 }
             }
         });
+    }
+
+    private void runDelayed(TransitSectionAction tsa) {
+        // a Load Train Info action kept when the train ended its trip is no longer in the active list
+        if (_activeActionList.contains(tsa) && tsa.getWhenCode() == TransitSectionAction.ENTRY && setsSpeed(tsa)) {
+            // the delay may be so short that the Block's change is still waiting to be handled
+            queueBehindBlockChanges(tsa);
+        } else if (_activeActionList.contains(tsa) || _loadsAfterTripEnd.remove(tsa)) {
+            executeAction(tsa);
+        }
     }
 
     /**
