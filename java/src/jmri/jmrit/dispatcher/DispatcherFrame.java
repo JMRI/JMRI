@@ -120,9 +120,9 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         setDefaultCloseOperation(javax.swing.WindowConstants.HIDE_ON_CLOSE);
 
         editorManager = InstanceManager.getDefault(EditorManager.class);
+        autoTurnouts = new AutoTurnouts(this);
         initializeOptions();
         openDispatcherWindow();
-        autoTurnouts = new AutoTurnouts(this);
         InstanceManager.getDefault(jmri.SectionManager.class).initializeBlockingSensors();
         getActiveTrainFrame();
 
