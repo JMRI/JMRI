@@ -48,6 +48,13 @@
       <p>Once an AutoTrain has completed its run, the <strong>Stop</strong> button changes to
       <strong>Restart</strong>. Pressing this causes the AutoTrain to begin running again.</p>
 
+      <p><span class="since">since 5.19.4</span>A train that was on its way to a stop, such as the
+      end of its trip, goes on to it when it is resumed, at Dispatcher's <strong>Stopping
+      Speed</strong>, from where <a href="../trainrecord/TrainTracking.shtml">train tracking</a> has
+      its front. If you moved the train by hand while it was stopped, put it back where it was
+      before you resume it. A train given back with <strong>To Auto</strong> (below) goes on in the
+      same way.</p>
+
       <p>If the dispatcher clicks the <strong>To Manual</strong> button for Amtrak 139, its line in
       the pane changes to:</p>
       <img src="images/AutoTrainsB.png" width="576" height="176" alt="Auto train manual mode">
