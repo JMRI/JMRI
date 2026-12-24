@@ -130,7 +130,7 @@
       Block behind it. A Block behind that still shows occupied is then listed as occupied with
       no train to explain it: its detector may be stuck on, or stock may have been left there.
       This needs the train's length (its Max Train Length in Dispatcher, say) and the Block's.
-      <span class="since">since 5.19.3</span>The exception is a train behind it that ran into
+      <span class="since">since 5.19.4</span>The exception is a train behind it that ran into
       that Block while it still showed occupied, as close-following trains do where Blocks are
       permissive: its own Block emptied with no new Block shown occupied, so it was kept there.
       Unless it was told to stop long enough before its Block emptied to have stopped, it is now
