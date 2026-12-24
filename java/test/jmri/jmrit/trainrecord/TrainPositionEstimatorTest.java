@@ -531,6 +531,93 @@ public class TrainPositionEstimatorTest {
     }
 
     /**
+     * A train's speed against its profile is taken from its first crossings:
+     * from the first where they have it faster, and once they are of three
+     * Blocks where they have it slower. Each crossing here is predicted to
+     * take 2 seconds.
+     */
+    @Test
+    public void testSpeedRatioFromTheFirstCrossings() {
+        Block b1 = new Block("IB21");
+        Block b2 = new Block("IB22");
+        Block b3 = new Block("IB23");
+        TrainTrackingMeasurements.Arrivals faster = new TrainTrackingMeasurements.Arrivals(null);
+        faster.add(b1, 2.0, 1.8);
+        assertEquals(1 / (1 - 0.1 * 0.75), TrainPositionEstimator.speedRatio(faster), 1e-9,
+                "10% early in one Block, taken to be out by 5%: three quarters of it is used");
+        faster.add(b2, 2.0, 1.8);
+        assertEquals(1 / (1 - 0.1 * 0.875), TrainPositionEstimator.speedRatio(faster), 1e-9,
+                "in two Blocks, out by 5% over root 2: seven eighths");
+        assertFalse(TrainPositionEstimator.isSpeedMeasured(faster), "not yet its measured speed");
+
+        TrainTrackingMeasurements.Arrivals little = new TrainTrackingMeasurements.Arrivals(null);
+        little.add(b1, 2.0, 1.94);
+        assertEquals(1, TrainPositionEstimator.speedRatio(little), 0,
+                "one crossing 3% early is within what one Block may be out by: nothing changes");
+
+        TrainTrackingMeasurements.Arrivals slower = new TrainTrackingMeasurements.Arrivals(null);
+        slower.add(b1, 2.0, 2.2);
+        assertEquals(1, TrainPositionEstimator.speedRatio(slower), 0, "10% late in one Block: not taken as slower yet");
+        slower.add(b2, 2.0, 2.2);
+        assertEquals(1 / (1 + 0.1 * 0.875), TrainPositionEstimator.speedRatio(slower), 1e-9,
+                "in two Blocks that agree, out by 5% over root 2: seven eighths");
+        slower.add(b3, 2.0, 2.2);
+        assertEquals(1 / (1 + 0.1 * (1 - 0.25 / 3)), TrainPositionEstimator.speedRatio(slower), 1e-9,
+                "in three Blocks, out by 5% over root 3: eleven twelfths");
+
+        TrainTrackingMeasurements.Arrivals stalled = new TrainTrackingMeasurements.Arrivals(null);
+        stalled.add(b1, 2.0, 2.0);
+        stalled.add(b2, 2.0, 3.0);
+        assertEquals(1, TrainPositionEstimator.speedRatio(stalled), 0,
+                "on time in one Block and 50% late in the other: two that disagree so far say nothing");
+
+        TrainTrackingMeasurements.Arrivals oneBlock = new TrainTrackingMeasurements.Arrivals(null);
+        for (int i = 0; i < TrainPositionEstimator.MEASURED_CROSSINGS - 1; i++) {
+            oneBlock.add(b1, 2.0, 2.2);
+        }
+        assertEquals(1, TrainPositionEstimator.speedRatio(oneBlock), 0, "late four times in one Block: not yet");
+        oneBlock.add(b1, 2.0, 2.2);
+        assertEquals(1 / 1.1, TrainPositionEstimator.speedRatio(oneBlock), 1e-9, "five times: as before");
+
+        TrainTrackingMeasurements.Arrivals stall = new TrainTrackingMeasurements.Arrivals(null);
+        stall.add(b1, 2.0, 2.0);
+        stall.add(b2, 2.0, 3.0);
+        stall.add(b3, 2.0, 2.0);
+        assertEquals(1, TrainPositionEstimator.speedRatio(stall), 0, "a stall in one Block of three: the middle one counts");
+    }
+
+    /**
+     * A decoder has brought its loco to the speed commanded once its
+     * momentum has had the time: here 4 seconds from a stand to full speed
+     * and 2 seconds back.
+     */
+    @Test
+    public void testAtCommandedSpeedOnceMomentumHasBroughtItThere() {
+        Momentum m = new Momentum(4, 2);
+        List<SpeedCommand> start = List.of(cmd(0, 0f, true), cmd(1, 0.5f, true));
+        assertFalse(TrainPositionEstimator.isAtCommandedSpeed(start, m, (long) (2.9 * S)), "half speed takes 2 s");
+        assertTrue(TrainPositionEstimator.isAtCommandedSpeed(start, m, (long) (3.1 * S)));
+        assertTrue(TrainPositionEstimator.isAtCommandedSpeed(start, Momentum.NONE, S + 1), "no momentum: at once");
+        assertFalse(TrainPositionEstimator.isAtCommandedSpeed(start, m, S / 2),
+                "only the first command known by then: what it came from isn't");
+        assertFalse(TrainPositionEstimator.isAtCommandedSpeed(start.subList(1, 2), m, 20 * S),
+                "the first command known, however long ago");
+
+        List<SpeedCommand> slowed = List.of(cmd(0, 0f, true), cmd(1, 0.5f, true), cmd(10, 0.25f, true));
+        assertFalse(TrainPositionEstimator.isAtCommandedSpeed(slowed, m, (long) (10.4 * S)), "a quarter down takes 0.5 s");
+        assertTrue(TrainPositionEstimator.isAtCommandedSpeed(slowed, m, (long) (10.6 * S)));
+        assertTrue(TrainPositionEstimator.isAtCommandedSpeed(slowed, m, (long) (9.9 * S)), "before it was slowed");
+
+        List<SpeedCommand> stopped = List.of(cmd(0, 0f, true), cmd(1, 0.5f, true), cmd(1.5, -1f, true));
+        assertTrue(TrainPositionEstimator.isAtCommandedSpeed(stopped, m, (long) (1.6 * S)), "an emergency stop: at once");
+
+        // turned round at half speed: to a stand and off again, taken as no longer than both ramps in full, 6 s
+        List<SpeedCommand> turned = List.of(cmd(0, 0f, true), cmd(1, 0.5f, true), cmd(10, 0.5f, false));
+        assertFalse(TrainPositionEstimator.isAtCommandedSpeed(turned, m, (long) (15.9 * S)), "still taken as turning");
+        assertTrue(TrainPositionEstimator.isAtCommandedSpeed(turned, m, (long) (16.1 * S)));
+    }
+
+    /**
      * Crossings that vary move the ratio from the profile's speeds only as
      * far as they are sure: there is no limit for them to pass or fail, so a
      * train's speed doesn't come and go from one crossing to the next.

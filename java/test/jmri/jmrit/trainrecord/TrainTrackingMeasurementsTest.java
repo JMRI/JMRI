@@ -655,6 +655,92 @@ public class TrainTrackingMeasurementsTest {
                 "and only those two are arrivals to go by");
     }
 
+    /**
+     * A loco whose roster file gives its decoder's momentum is compared with
+     * its speed profile in the first Block it enters, if its decoder had
+     * brought it to the speed commanded a second or more before it entered:
+     * here CV3 is 1, so half speed from a stand takes under half a second.
+     * Entered sooner than that after the command, the Block is not compared.
+     */
+    @Test
+    public void testComparedInTheFirstBlockOnceItsDecoderHasBroughtItToSpeed() throws java.io.IOException {
+        java.io.File dir = new java.io.File(jmri.jmrit.roster.Roster.getDefault().getRosterFilesLocation());
+        jmri.util.FileUtil.createDirectory(dir);
+        java.nio.file.Files.write(new java.io.File(dir, "light.xml").toPath(),
+                ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                + "<locomotive-config><locomotive id=\"light\" fileName=\"light.xml\" dccAddress=\"7\">"
+                + "<values><CVvalue name=\"3\" value=\"1\"/><CVvalue name=\"4\" value=\"1\"/></values>"
+                + "</locomotive></locomotive-config>\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        Block[] line = new Block[6];
+        for (int i = 0; i < line.length; i++) {
+            line[i] = block("Block" + (i + 1), i + 1, 400);
+            if (i > 0) {
+                join(line[i - 1], line[i]);
+            }
+        }
+        RosterEntry loco = new RosterEntry("light.xml");
+        loco.setId("light");
+        loco.setDccAddress("7");
+        RosterSpeedProfile speeds = new RosterSpeedProfile(loco);
+        speeds.setSpeed(1000, 400, 400);
+        speeds.setSpeed(500, 200, 200);
+        loco.setSpeedProfile(speeds);
+        TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
+        TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
+        TrainRecord r = ThreadingUtil.runOnGUIwithReturn(() -> {
+            sm.provideSensor("IS1").setCommandedState(Sensor.ACTIVE);
+            TrainRecord t = manager.newRecord("light");
+            t.setRosterEntries(List.of(loco));
+            t.place(List.of(line[0]), true);
+            return t;
+        });
+        jmri.DccLocoAddress address = new jmri.DccLocoAddress(7, false);
+        jmri.LocoSpeedSource.Listener[] toRecord = new jmri.LocoSpeedSource.Listener[1];
+        jmri.LocoSpeedSource source = new jmri.LocoSpeedSource() {
+            @Override
+            public void addLocoSpeedListener(jmri.LocoSpeedSource.Listener listener) {
+                toRecord[0] = listener;
+                listener.speedCommanded(address, 0.0f, true, System.nanoTime());
+            }
+
+            @Override
+            public void removeLocoSpeedListener(jmri.LocoSpeedSource.Listener listener) {
+            }
+        };
+        ThreadingUtil.runOnLayout(() -> InstanceManager.store(source, jmri.LocoSpeedSource.class));
+        JUnitUtil.waitFor(() -> r.getLastCommand() != null, "the stand reached the record");
+        long started = System.nanoTime();
+        ThreadingUtil.runOnLayout(() -> toRecord[0].speedCommanded(address, 0.5f, true, started));
+        JUnitUtil.waitFor(() -> r.getCommands().size() == 2, "the start reached the record");
+
+        // into Block2 at once, then on into Block3 and Block4
+        for (int i = 2; i <= 4; i++) {
+            int n = i;
+            ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS" + n).setCommandedState(Sensor.ACTIVE));
+            JUnitUtil.waitFor(() -> r.getBlocks().size() == n, "the front entered Block" + n);
+        }
+        assertEquals(0, measurements.getMeasurements(line[1]).get(0).getCompared(),
+                "Block2, entered as it started: it was still picking up speed, not compared");
+        assertEquals(1, measurements.getMeasurements(line[2]).get(0).getCompared(),
+                "Block3: it has had Block2's length at the speed commanded, compared as before");
+
+        // a new speed; its decoder needs a quarter of a second, and a second more is waited: 2 seconds is well past
+        int commands = r.getCommands().size();
+        long slowed = System.nanoTime();
+        ThreadingUtil.runOnLayout(() -> toRecord[0].speedCommanded(address, 0.25f, true, slowed));
+        JUnitUtil.waitFor(() -> r.getCommands().size() > commands, "the new command reached the record");
+        JUnitUtil.waitFor(() -> System.nanoTime() - slowed > 2_000_000_000L, "two seconds at the new speed");
+        for (int i = 5; i <= 6; i++) {
+            int n = i;
+            ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS" + n).setCommandedState(Sensor.ACTIVE));
+            JUnitUtil.waitFor(() -> r.getBlocks().size() == n, "the front entered Block" + n);
+        }
+        assertEquals(0, measurements.getMeasurements(line[3]).get(0).getCompared(),
+                "Block4, where its speed command changed: not compared");
+        assertEquals(1, measurements.getMeasurements(line[4]).get(0).getCompared(),
+                "Block5, entered with its decoder long at the new speed: compared, though it is the Block after");
+    }
+
     @Test
     public void testArrivalsAgainstPrediction() {
         Block a = block("A", 1, 1000);
@@ -818,8 +904,10 @@ public class TrainTrackingMeasurementsTest {
     }
 
     @BeforeEach
-    public void setUp() {
+    public void setUp(@org.junit.jupiter.api.io.TempDir java.io.File tempDir) throws java.io.IOException {
         JUnitUtil.setUp();
+        JUnitUtil.resetProfileManager(new jmri.profile.NullProfile(tempDir));
+        JUnitUtil.initRosterConfigManager();
         JUnitUtil.initInternalSensorManager();
         // no connections, so no layout hardware: the internal sensors are simulated trains' detectors
         JUnitUtil.initConnectionConfigManager();

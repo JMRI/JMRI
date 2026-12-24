@@ -233,11 +233,21 @@
       <p><span class="since">since 5.19.3</span>A train is compared with its speed profile only
       once it has run the length of a Block at one speed command: not in the Block after the one
       its speed was changed in, nor in the Block after the one it was placed in, where it may
-      still be picking up or losing speed. Once a train has been compared at least five times,
-      train tracking works out where it is within a Block from the speed it has been measured to
-      run at, in place of the speed its profile gives: a loco that is cold, or has a heavier
-      train than it was profiled with, is then shown where it is and not where its profile would
-      have it. The measured speed is used only as far as the train's arrivals are sure of it:
+      still be picking up or losing speed. <span class="since">since 5.19.4</span>Where its
+      loco's roster file gives its decoder's momentum (CV3 and CV4), it is compared sooner than
+      that: in any Block it entered a second or more after its decoder, by those CVs, had
+      brought it to the speed commanded. Train tracking works out where a train is within a
+      Block from the speed it has been measured to run at, in place of the speed its profile
+      gives: a loco that is cold, or has a heavier train than it was profiled with, is then
+      shown where it is and not where its profile would have it. A train measured to run faster
+      than its profile is taken to do so from the first Block it is compared in. One measured to
+      run slower is taken to only once it has been compared in two Blocks, or five times, and
+      then only as far as those crossings agree: a late crossing is also what a stall looks
+      like, or a decoder that picks up speed more slowly than its CVs say, and a train taken to
+      be slower than it is would run past where it is to stop. Until a train has been compared five times, its measured speed is taken to be
+      out by at least 5% for one Block, less for each Block more, so one crossing a little off
+      its profile changes nothing. The measured speed is used only as far as the train's
+      arrivals are sure of it:
       fully where they agree, in part where they vary, and not at all where they vary by more
       than they differ from the profile, so arrivals that can't tell a train from its profile
       leave the profile alone, and a train's speed doesn't come and go from one Block to the

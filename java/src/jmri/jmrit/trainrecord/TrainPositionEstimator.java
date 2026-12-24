@@ -115,6 +115,28 @@ public final class TrainPositionEstimator {
     public static final int MEASURED_CROSSINGS = 5;
 
     /**
+     * How many Blocks a train must have been compared with its speed profile
+     * in before it is taken to run slower than its profile, where it hasn't
+     * been compared {@link #MEASURED_CROSSINGS} times. One crossing made
+     * late may be a stall; two that disagree are little gone by (see
+     * {@link #speedRatio}).
+     *
+     * @since 5.19.4
+     */
+    public static final int MEASURED_BLOCKS_SLOWER = 2;
+
+    /**
+     * How far out a train's speed against its profile is taken to be while
+     * it has been compared fewer than {@link #MEASURED_CROSSINGS} times, if
+     * in one Block only, as a fraction: a Block's length as entered and its
+     * detectors' delays are in every crossing of it. It falls with the
+     * square root of the number of Blocks.
+     *
+     * @since 5.19.4
+     */
+    public static final double MEASURED_FEW_ERROR = 0.05;
+
+    /**
      * The most a train's crossings may vary against its speed profile, as the
      * standard deviation of how late it arrived as a fraction of the time the
      * profile gave, for its speed to count as measured (see
@@ -330,25 +352,92 @@ public final class TrainPositionEstimator {
      * from the profile by no more than they vary. So the ratio doesn't come
      * and go as crossings that vary pass a limit and fail it, and crossings
      * that can't tell the train from its profile leave the profile alone.
+     * <p>
+     * A train its crossings have running faster than its profile is taken to
+     * do so from the first of them. One they have running slower is taken to
+     * only once it has been compared in {@link #MEASURED_BLOCKS_SLOWER}
+     * Blocks, or {@link #MEASURED_CROSSINGS} times: a crossing made late is
+     * also what a stall looks like, or a decoder that picks up speed more
+     * slowly than its CVs in the roster say, and a train taken to be slower
+     * than it is runs past where it is to stop. Until there have been
+     * {@link #MEASURED_CROSSINGS} crossings they are taken to be out by at
+     * least {@link #MEASURED_FEW_ERROR} over the square root of the number
+     * of Blocks they were of, so one crossing a little off the profile
+     * changes nothing.
      *
      * @param arrivals the train's crossings compared with its profile, or
      *                 null if none have been
      * @return its speed as a fraction of the speed its profile gives: 0.9
-     *         for a tenth slower; 1 when it isn't known: there have been
-     *         fewer than {@link #MEASURED_CROSSINGS} crossings, or the ratio
-     *         they give is outside {@link #MEASURED_RATIO_MIN} to
+     *         for a tenth slower; 1 when it isn't known: no crossing has
+     *         been compared, they have it slower from fewer than
+     *         {@link #MEASURED_BLOCKS_SLOWER} Blocks and fewer than
+     *         {@link #MEASURED_CROSSINGS} crossings, or the ratio they give
+     *         is outside {@link #MEASURED_RATIO_MIN} to
      *         {@link #MEASURED_RATIO_MAX}
      * @since 5.19.3
      */
     public static double speedRatio(@CheckForNull TrainTrackingMeasurements.Arrivals arrivals) {
-        if (arrivals == null || arrivals.getCount() < MEASURED_CROSSINGS) {
+        if (arrivals == null) {
             return 1;
         }
+        int blocks = arrivals.getRecentBlocks();
+        if (blocks == 0) {
+            return 1;
+        }
+        boolean few = arrivals.getCount() < MEASURED_CROSSINGS;
         double late = arrivals.getLateNow();
-        if (!isRatioUsable(1 / (1 + late))) {
+        if ((late > 0 && few && blocks < MEASURED_BLOCKS_SLOWER) || !isRatioUsable(1 / (1 + late))) {
             return 1;
         }
-        return 1 / (1 + late * TrainTrackingMeasurements.sure(late, arrivals.getLateError()));
+        double error = arrivals.getLateError();
+        if (few) {
+            error = Math.max(error, MEASURED_FEW_ERROR / Math.sqrt(blocks));
+        }
+        return 1 / (1 + late * TrainTrackingMeasurements.sure(late, error));
+    }
+
+    /**
+     * Whether a decoder had brought its loco to the speed last commanded by
+     * a moment, as its commands and its momentum give it.
+     *
+     * @param commands the speed commands for the loco, oldest first
+     * @param momentum the decoder's momentum
+     * @param atNanos  the moment, on the {@link System#nanoTime()} scale
+     * @return true if it had; false if it was still on its way there, if
+     *         the command in force then is the first one known, with
+     *         nothing before it to say what speed the loco came from, or if
+     *         it was turned round less than the time its momentum takes to
+     *         stop from full speed and reach it again before
+     * @since 5.19.4
+     */
+    public static boolean isAtCommandedSpeed(@Nonnull List<SpeedCommand> commands, @Nonnull Momentum momentum,
+            long atNanos) {
+        List<SpeedCommand> cs = new ArrayList<>(commands);
+        cs.removeIf(c -> c.getTimeNanos() > atNanos || c.isRelease());
+        cs.sort(Comparator.comparingLong(SpeedCommand::getTimeNanos));
+        if (cs.size() < 2) {
+            return false;
+        }
+        // turned round: it came to a stand and set off again, which takes no longer than both its ramps in full
+        int from = 0;
+        for (int i = 1; i < cs.size(); i++) {
+            if (cs.get(i).isForward() != cs.get(i - 1).isForward()) {
+                from = i;
+            }
+        }
+        if (from > 0) {
+            double turning = momentum.getDecelerationSeconds() + momentum.getAccelerationSeconds();
+            if ((atNanos - cs.get(from).getTimeNanos()) / 1e9 < turning) {
+                return false;
+            }
+        }
+        Ramp ramp = new Ramp(cs.get(from), (setting, forward) -> setting, true, momentum, atNanos, atNanos);
+        for (int i = from + 1; i < cs.size(); i++) {
+            ramp.advanceTo(cs.get(i).getTimeNanos());
+            ramp.apply(cs.get(i));
+        }
+        ramp.advanceTo(atNanos);
+        return Math.abs(ramp.setting - ramp.target) < 1e-6;
     }
 
     private static boolean isRatioUsable(double ratio) {

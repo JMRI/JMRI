@@ -291,6 +291,10 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
             }
         }
         long steadyFrom = earlier == null || guessed.contains(earlier) ? Long.MIN_VALUE : earlier.getTimeNanos();
+        if (wasAtCommandedSpeed(r, before.getTimeNanos())) {
+            // at that speed since then: its command must not have changed after
+            steadyFrom = Math.max(steadyFrom, before.getTimeNanos() - (long) (SETTLED_SECONDS * 1e9));
+        }
         measure(r, crossed, from, now.getBlock(), before.getTimeNanos(), now.getTimeNanos(), steadyFrom);
     }
 
@@ -439,6 +443,45 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         }
         return without.getMaxMm();
     }
+
+    /**
+     * Whether a train's lead loco was running at the speed commanded as it
+     * entered a Block: its decoder, by its momentum in its roster file, had
+     * brought it there {@link #SETTLED_SECONDS} or more before. Its crossing
+     * of the Block can then be compared with its speed profile though it
+     * hasn't run a Block's length at that command.
+     *
+     * @param r            the train's record
+     * @param enteredNanos when it entered the Block
+     * @return true if it was; false if it was still picking up or losing
+     *         speed, or that can't be told: its loco has no roster file to
+     *         give its decoder's momentum, or no command before the one it
+     *         ran at is known
+     */
+    private boolean wasAtCommandedSpeed(TrainRecord r, long enteredNanos) {
+        BasicRosterEntry entry = r.getFirstRosterEntry();
+        if (!(entry instanceof RosterEntry)) {
+            return false;
+        }
+        String file = ((RosterEntry) entry).getFileName();
+        LocoAddress lead = entry.getDccLocoAddress();
+        return file != null && !file.isEmpty() && lead != null
+                && TrainPositionEstimator.isAtCommandedSpeed(r.getCommands(lead), momenta.of(entry),
+                        enteredNanos - (long) (SETTLED_SECONDS * 1e9));
+    }
+
+    /**
+     * How long before it enters a Block a loco must have been at the speed
+     * commanded, by its decoder's momentum, for its crossing of the Block to
+     * be compared with its speed profile, in seconds: decoders don't all
+     * pick up speed just as their CVs say.
+     *
+     * @since 5.19.4
+     */
+    public static final double SETTLED_SECONDS = 1.0;
+
+    // each loco's decoder momentum, from its roster file
+    private final RosterMomentum momenta = new RosterMomentum();
 
     /**
      * The speed the lead loco's profile gives for the one command to it in
@@ -1452,6 +1495,15 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
          */
         public int getCount() {
             return count;
+        }
+
+        /**
+         * @return how many different Blocks its latest
+         *         {@link #ARRIVALS_KEPT} crossings were of
+         * @since 5.19.4
+         */
+        public int getRecentBlocks() {
+            return new HashSet<>(recentBlocks).size();
         }
 
         /**
