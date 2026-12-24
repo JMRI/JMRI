@@ -71,6 +71,8 @@ public final class DispatcherScenario {
     public DispatcherScenario(@Nonnull File folder,
             @Nonnull java.util.function.Supplier<SimulationTestLayout> layout) throws IOException {
         SimulationTestLayouts.setUpProfile(folder);
+        // an earlier test may have left Dispatcher reading its own options file
+        OptionsFile.setDefaultFileName(new File(folder, "dispatcheroptions.xml").getPath());
         File signal = new File(FileUtil.getUserFilesPath(), "signal");
         FileUtil.createDirectory(signal);
         Files.copy(new File(FileUtil.getProgramPath(), "java/test/jmri/jmrit/dispatcher/signal/WarrantPreferences.xml")

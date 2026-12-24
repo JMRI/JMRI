@@ -50,8 +50,13 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  * the next: the time between the two, and the length of that way through
  * the Block (its route length, or the Block's length where none is set),
  * give its average speed. Where the train's lead loco has a speed profile
- * and its speed command didn't change during the crossing, the speed the
- * profile gives for that command is kept too, so the two can be compared.
+ * and its speed command didn't change during the crossing, nor since its
+ * leading end entered the Block before, the speed the profile gives for
+ * that command is kept too, so the two can be compared. A train whose speed
+ * command has just changed is still changing speed, as its decoder's
+ * momentum lets it: it is given the length of a Block to reach the speed
+ * commanded before it is compared, and a train that was not seen to enter
+ * the Block before, as one placed there, is not compared in the next.
  * <p>
  * A train's entry into a Block is only measured from when its time is the
  * time the train got there. Where train tracking worked out only later that
@@ -101,7 +106,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  * sensor is now another one (a new detector, or one on another connection),
  * since the figure was that detector's.
  * <p>
- * It only measures: nothing uses the measurements yet.
+ * A train's arrivals set the speed its position is estimated at (see
+ * {@link TrainPositionEstimator#speedRatio}); train tracking's advice and
+ * set-up checks read the rest.
  *
  * @author Keith Bruce Copyright (C) 2026
  * @since 5.19.2
@@ -265,7 +272,17 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         if (before == null || from == null || from == now.getBlock() || guessed.contains(before)) {
             return;
         }
-        measure(r, crossed, from, now.getBlock(), before.getTimeNanos(), now.getTimeNanos());
+        // when the same end entered the Block before the one crossed, if it was seen to
+        TrailEntry earlier = null;
+        for (int i = trail.indexOf(before) - 1; i >= 0; i--) {
+            TrailEntry t = trail.get(i);
+            if (t.getBlock() == from && t.getEnd() == now.getEnd()) {
+                earlier = t;
+                break;
+            }
+        }
+        long steadyFrom = earlier == null || guessed.contains(earlier) ? Long.MIN_VALUE : earlier.getTimeNanos();
+        measure(r, crossed, from, now.getBlock(), before.getTimeNanos(), now.getTimeNanos(), steadyFrom);
     }
 
     /**
@@ -284,6 +301,31 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
     @CheckForNull
     Measurement measure(@Nonnull TrainRecord r, @Nonnull Block crossed, @Nonnull Block from, @Nonnull Block to,
             long fromNanos, long toNanos) {
+        return measure(r, crossed, from, to, fromNanos, toNanos, fromNanos);
+    }
+
+    /**
+     * A train's leading end crossed a Block, having run at one speed command
+     * since a moment before it entered it.
+     *
+     * @param r               the train's record
+     * @param crossed         the Block
+     * @param from            the Block it entered it from
+     * @param to              the Block it left it for
+     * @param fromNanos       when it entered it
+     * @param toNanos         when it entered the next
+     * @param steadyFromNanos the moment since when its speed command must
+     *                        not have changed for the crossing to be compared
+     *                        with its speed profile: when it entered the
+     *                        Block before, so that it has had a Block's
+     *                        length to reach the speed commanded
+     * @return the Block's measurement for that way through it, or null if
+     *         nothing could be measured: no time passed, the way through has
+     *         no length, or the Block or the next has no detector
+     */
+    @CheckForNull
+    Measurement measure(@Nonnull TrainRecord r, @Nonnull Block crossed, @Nonnull Block from, @Nonnull Block to,
+            long fromNanos, long toNanos, long steadyFromNanos) {
         if (!TrainTrackingDetectors.isDetector(crossed) || !TrainTrackingDetectors.isDetector(to)) {
             return null; // one of the two moments wasn't a detector's
         }
@@ -293,7 +335,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         if (seconds <= 0 || length <= 0) {
             return null;
         }
-        Double profile = profileSpeed(r, fromNanos, toNanos);
+        Double profile = profileSpeed(r, Math.min(steadyFromNanos, fromNanos), toNanos);
         Measurement m = measurements.computeIfAbsent(new Key(crossed, from, to),
                 k -> new Measurement(k.block, k.from, k.to));
         m.add(seconds, length, profile);
@@ -557,7 +599,26 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
      */
     @Nonnull
     public DetectorDelays getDetectorDelays() {
-        return new DetectorDelays(getMeasurements(), anchors);
+        bindPending();
+        DetectorDelays delays = detectorDelays;
+        if (delays == null) {
+            delays = new DetectorDelays(getMeasurements(), anchors);
+            detectorDelays = delays;
+        }
+        return delays;
+    }
+
+    // worked out when first asked for, and again after anything measured or given changes
+    private DetectorDelays detectorDelays = null;
+
+    /**
+     * Tell the listeners of a change. Whatever changes here was measured or
+     * given, so the detector delays worked out from it are dropped first.
+     */
+    @Override
+    public void firePropertyChange(String propertyName, Object oldValue, Object newValue) {
+        detectorDelays = null;
+        super.firePropertyChange(propertyName, oldValue, newValue);
     }
 
     /** {@inheritDoc} */
@@ -576,6 +637,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         guessed.clear();
         anchors.clear();
         pending.clear();
+        detectorDelays = null;
     }
 
     // Kept between sessions: see TrainTrackingMeasurementsStore

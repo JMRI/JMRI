@@ -233,6 +233,7 @@ public class BlockEditAction extends BeanEditAction<Block> {
     final JTable routesTable = new JTable(routesModel);
     private final JPanel brakingPanel = new JPanel();
     final java.util.Map<Block, JCheckBox> brakingBoxes = new java.util.LinkedHashMap<>();
+    final java.util.Map<Block, NamedBeanComboBox<SignalMast>> brakingMasts = new java.util.LinkedHashMap<>();
 
     /**
      * The length of each way through the Block, where it differs from the
@@ -269,14 +270,32 @@ public class BlockEditAction extends BeanEditAction<Block> {
         }
         routesModel.load(bean);
         brakingBoxes.clear();
+        brakingMasts.clear();
         brakingPanel.removeAll();
         for (Path p : bean.getPaths()) {
             Block towards = p.getBlock();
             if (towards != null && towards != bean && !brakingBoxes.containsKey(towards)) {
                 JCheckBox box = new JCheckBox(Bundle.getMessage("BlockBrakingTowards", towards.getDisplayName()));
                 box.setSelected(bean.isBrakingTowards(towards));
+                String clearedBy = bean.getBrakingClearedBy(towards);
+                NamedBeanComboBox<SignalMast> mast = new NamedBeanComboBox<>(
+                    InstanceManager.getDefault(SignalMastManager.class),
+                    clearedBy == null ? null : InstanceManager.getDefault(SignalMastManager.class).getSignalMast(clearedBy),
+                    DisplayOptions.DISPLAYNAME);
+                mast.setAllowNull(true);
+                mast.setToolTipText(Bundle.getMessage("BlockBrakingClearedByText"));
+                mast.setEnabled(box.isSelected());
+                box.addActionListener(e -> mast.setEnabled(box.isSelected()));
+                JComboBoxUtil.setupComboBoxMaxRows(mast);
+                JPanel row = new JPanel();
+                row.setLayout(new BoxLayout(row, BoxLayout.X_AXIS));
+                row.add(box);
+                row.add(new JLabel(Bundle.getMessage("BlockBrakingClearedBy")));
+                row.add(mast);
+                row.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
                 brakingBoxes.put(towards, box);
-                brakingPanel.add(box);
+                brakingMasts.put(towards, mast);
+                brakingPanel.add(row);
             }
         }
         if (brakingBoxes.isEmpty()) {
@@ -299,6 +318,12 @@ public class BlockEditAction extends BeanEditAction<Block> {
             }
         }
         brakingBoxes.forEach((towards, box) -> bean.setBrakingTowards(towards, box.isSelected()));
+        brakingMasts.forEach((towards, mast) -> {
+            SignalMast m = mast.getSelectedItem();
+            if (bean.isBrakingTowards(towards)) {
+                bean.setBrakingClearedBy(towards, m == null ? null : m.getSystemName());
+            }
+        });
     }
 
     /**

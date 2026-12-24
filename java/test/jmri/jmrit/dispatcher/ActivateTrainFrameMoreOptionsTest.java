@@ -91,6 +91,23 @@ public class ActivateTrainFrameMoreOptionsTest {
 
     @Test
     @DisabledIfHeadless
+    public void testBrakeFunctionAtStopsIsAMoreOptionNeedingNoSpeedProfile() {
+        JRadioButtonOperator user = new JRadioButtonOperator(newTrain, Bundle.getMessage("TrainsFromUser"));
+        user.doClick();
+        user.getQueueTool().waitEmpty();
+        Component brake = box(Bundle.getMessage("BrakeFunctionAtStopsLabel"));
+        click(Bundle.getMessage("AutoRun"));
+        assertFalse(gui(brake::isShowing), "hidden until More Options is asked for");
+        click(Bundle.getMessage("MoreOptionsLabel"));
+        assertTrue(gui(brake::isShowing), "shown with the other options");
+        assertTrue(gui(brake::isEnabled), "doesn't need a speed profile");
+        assertFalse(gui(((javax.swing.JCheckBox) brake)::isSelected), "off unless checked");
+        assertEquals(gui(() -> box(Bundle.getMessage("MomentumBrakingLabel")).getLocationOnScreen().x),
+                gui(() -> brake.getLocationOnScreen().x), "in the options' column");
+    }
+
+    @Test
+    @DisabledIfHeadless
     public void testFunctionsOffAtStartOfferedFromRoles() {
         RosterEntry sound = loco("Sound Loco", 44);
         sound.setFunctionRoles(9, EnumSet.of(FunctionRole.DRIVE_HOLD));

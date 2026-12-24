@@ -56,6 +56,68 @@ public class OptionsFileTest {
     }
 
     @Test
+    public void testStopSensorsAtFirstReportIsOffUnlessSavedOn(@TempDir File tempDir) throws Exception {
+        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        // a copy of an options file written before the option existed
+        File file = new File(tempDir, "dispatcheroptions.xml");
+        Files.copy(new File("java/test/jmri/jmrit/dispatcher/dispatcheroptions.xml").toPath(), file.toPath());
+        OptionsFile.setDefaultFileName(file.getPath());
+        try {
+            DispatcherFrame d = InstanceManager.getDefault(DispatcherFrame.class);
+            Assert.assertFalse("off when the file does not say", d.getStopSensorsAtFirstReport());
+
+            OptionsFile options = InstanceManager.getDefault(OptionsFile.class);
+            d.setStopSensorsAtFirstReport(true);
+            options.writeDispatcherOptions(d);
+            d.setStopSensorsAtFirstReport(false);
+            options.readDispatcherOptions(d);
+            Assert.assertTrue("on when saved on", d.getStopSensorsAtFirstReport());
+
+            d.setStopSensorsAtFirstReport(false);
+            options.writeDispatcherOptions(d);
+            d.setStopSensorsAtFirstReport(true);
+            options.readDispatcherOptions(d);
+            Assert.assertFalse("off when saved off", d.getStopSensorsAtFirstReport());
+
+            (new org.netbeans.jemmy.operators.JFrameOperator(Bundle.getMessage("TitleDispatcher"))).requestClose();
+            JUnitUtil.dispose(d);
+        } finally {
+            OptionsFile.setDefaultFileName("java/test/jmri/jmrit/dispatcher/dispatcheroptions.xml");
+        }
+    }
+
+    @Test
+    public void testEmergencyStopPastStoppingSensorIsOffUnlessSavedOn(@TempDir File tempDir) throws Exception {
+        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        // a copy of an options file written before the option existed
+        File file = new File(tempDir, "dispatcheroptions.xml");
+        Files.copy(new File("java/test/jmri/jmrit/dispatcher/dispatcheroptions.xml").toPath(), file.toPath());
+        OptionsFile.setDefaultFileName(file.getPath());
+        try {
+            DispatcherFrame d = InstanceManager.getDefault(DispatcherFrame.class);
+            Assert.assertFalse("off when the file does not say", d.getEmergencyStopPastStoppingSensor());
+
+            OptionsFile options = InstanceManager.getDefault(OptionsFile.class);
+            d.setEmergencyStopPastStoppingSensor(true);
+            options.writeDispatcherOptions(d);
+            d.setEmergencyStopPastStoppingSensor(false);
+            options.readDispatcherOptions(d);
+            Assert.assertTrue("on when saved on", d.getEmergencyStopPastStoppingSensor());
+
+            d.setEmergencyStopPastStoppingSensor(false);
+            options.writeDispatcherOptions(d);
+            d.setEmergencyStopPastStoppingSensor(true);
+            options.readDispatcherOptions(d);
+            Assert.assertFalse("off when saved off", d.getEmergencyStopPastStoppingSensor());
+
+            (new org.netbeans.jemmy.operators.JFrameOperator(Bundle.getMessage("TitleDispatcher"))).requestClose();
+            JUnitUtil.dispose(d);
+        } finally {
+            OptionsFile.setDefaultFileName("java/test/jmri/jmrit/dispatcher/dispatcheroptions.xml");
+        }
+    }
+
+    @Test
     public void testStopResponseTimeIsAsBeforeUnlessSaved(@TempDir File tempDir) throws Exception {
         Assume.assumeFalse(GraphicsEnvironment.isHeadless());
         // a copy of an options file written before the option existed
