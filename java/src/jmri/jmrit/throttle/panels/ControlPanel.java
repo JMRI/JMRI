@@ -229,6 +229,7 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
     /**
      * @return the text shown for the loco's speed limit, or empty if it is
      *         not limited
+     * @since 5.19.4
      */
     public String getLimitText() {
         return limitLabel.isVisible() ? limitLabel.getText() : "";

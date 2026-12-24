@@ -134,9 +134,9 @@
       <p>Train tracking can't see a train lifted off the track or put back by hand. Tell it
       where the train is with <strong>Train here</strong> in the Block dialog.</p>
 
-      <h2 id="manualTrains">Manual trains</h2>
+      <h2 id="manualTrains"><span class="since">since 5.19.4</span>Manual trains</h2>
 
-      <p><span class="since">since 5.19.4</span>With <strong>Preferences &rArr; Train Tracking
+      <p>With <strong>Preferences &rArr; Train Tracking
       &rArr; Manual trains hold track as they go</strong> ticked, a train no one runs
       automatically, such as one placed by dropping its loco marker on a Block and driven with a
       throttle, holds the Blocks it is in and the Block beyond the end it is going, along the
