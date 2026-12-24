@@ -4516,6 +4516,8 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                         return;
                     }
                     at.holdAllocation(false);
+                    // the request it was held from is looked at now, not when something else changes
+                    queueScanOfAllocationRequests();
                 }
             }
         }

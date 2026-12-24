@@ -1,6 +1,8 @@
 package jmri.jmrit.dispatcher;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
@@ -9,12 +11,16 @@ import java.util.Collections;
 import java.util.List;
 
 import jmri.DccThrottle;
+import jmri.InstanceManager;
+import jmri.Timebase;
 import jmri.Transit;
 import jmri.TransitSection;
 import jmri.TransitSectionAction;
 import jmri.jmrit.simulation.SimulationTestLayouts;
+import jmri.jmrit.simulation.SimulationTestUtil;
 import jmri.jmrit.simulation.VirtualTrain;
 import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
 
 import org.junit.jupiter.api.*;
@@ -80,6 +86,41 @@ public class TrainSettingsScenarioTest {
         s.waitFor(() -> functions.contains("F6 off") || functions.contains("F2 off"), "horn sounded");
         assertEquals(List.of("F5 on", "F6 on", "F6 off"), new ArrayList<>(functions), "bell and horn");
         assertEquals(0.4f, at.getAutoActiveTrain().getDriverPowerPercent(), 0.001f, "driver power");
+    }
+
+    /**
+     * A train held with its Held box in the Active Trains table goes on as
+     * the box is unticked. Before, it stood until something else had Dispatcher
+     * look at its waiting requests, such as another train's Section being
+     * released, or the next minute of the fast clock.
+     */
+    @Test
+    public void testHeldUntickedLetsTheTrainGoOn() throws Exception {
+        InstanceManager.getDefault(Timebase.class).setRun(false);
+        s.dispatcher().setStoppingSpeedName("Medium");
+        TrainInfo info = trainInfo();
+        info.setAllocationMethod(1); // one Section ahead
+        VirtualTrain train = place();
+        ActiveTrain at = s.run(info);
+        s.waitFor(() -> at.getAllocatedSectionList().size() == 2, "Line3 and Line4 allocated");
+        tickHeld(at);
+        assertTrue(at.holdAllocation(), "held");
+        s.waitFor(() -> at.getAllocatedSectionList().size() == 1 && at.getStatus() == ActiveTrain.WAITING,
+                "stops in Line4, the last Section it has");
+        s.waitForStop(at, train);
+        assertEquals(s.block("Line4"), SimulationTestUtil.truth(train).getFrontBlock(), "stands in Line4");
+        // nothing Dispatcher still had to do is what sets it going again
+        s.dispatcher().queueWaitForEmpty();
+
+        tickHeld(at);
+        assertFalse(at.holdAllocation(), "no longer held");
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("West"), "goes on into West");
+    }
+
+    private void tickHeld(ActiveTrain at) {
+        ThreadingUtil.runOnGUI(() -> s.dispatcher().activeTrainsTableModel.setValueAt(null,
+                s.dispatcher().getActiveTrainsList().indexOf(at),
+                DispatcherFrame.ActiveTrainsTableModel.ISHELDCHECKBOX_COLUMN));
     }
 
     @BeforeEach
