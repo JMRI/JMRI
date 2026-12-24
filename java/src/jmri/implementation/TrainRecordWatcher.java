@@ -27,6 +27,7 @@ import jmri.Sensor;
 import jmri.TrainRecord;
 import jmri.TrainRecord.Confidence;
 import jmri.TrainRecord.Reason;
+import jmri.jmrit.trainrecord.TrainPositionEstimator;
 import jmri.util.ThreadingUtil;
 
 /**
@@ -68,7 +69,8 @@ import jmri.util.ThreadingUtil;
  * <li>When a Block a train is in goes unoccupied and the train is still in
  * other Blocks, it has left that Block if the Block is at one of its ends,
  * unless it is the Block its leading end was last seen to enter, half a
- * second or more before, and the train is told to run on into it: the
+ * second or more before, or when it should have reached it by its speed
+ * profile, and the train is told to run on into it: the
  * leading end can't have left it
  * backwards, so the train is kept there, {@link Confidence#ESTIMATED}, as
  * for a drop-out below, and seen again when the Block shows occupied.
@@ -1191,7 +1193,8 @@ public class TrainRecordWatcher {
      * direction since, and is told to move. A Block ahead shown occupied for
      * less than that is taken to have been shown occupied for a moment, as by
      * a flicker, rather than to have had its detector drop out under the
-     * train.
+     * train; unless the train should have reached it by then (see
+     * {@link TrainPositionEstimator#shouldHaveReachedLastBlock}).
      *
      * @param r      the train
      * @param blocks its Blocks, front first
@@ -1210,8 +1213,9 @@ public class TrainRecordWatcher {
         Block leadingBlock = leading == TrainRecord.End.FRONT ? blocks.get(0) : blocks.get(blocks.size() - 1);
         TrainRecord.TrailEntry last = trail.get(trail.size() - 1);
         return block == leadingBlock && last.getBlock() == block && last.getEnd() == leading
-                && now - last.getTimeNanos() >= (long) (IN_FOR_DROP_OUT_SECONDS * 1e9)
-                && sameDirectionSince(r, last.getTimeNanos(), now) && Boolean.TRUE.equals(isMoving(r, now));
+                && sameDirectionSince(r, last.getTimeNanos(), now) && Boolean.TRUE.equals(isMoving(r, now))
+                && (now - last.getTimeNanos() >= (long) (IN_FOR_DROP_OUT_SECONDS * 1e9)
+                        || TrainPositionEstimator.shouldHaveReachedLastBlock(r));
     }
 
     /**

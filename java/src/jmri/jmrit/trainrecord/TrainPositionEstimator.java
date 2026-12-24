@@ -685,6 +685,43 @@ public final class TrainPositionEstimator {
     }
 
     /**
+     * How much of the way through the Block before it a train's first detected
+     * wheel is to be reckoned to have run, for it to have reached the Block it
+     * was last seen to enter.
+     */
+    private static final double REACHED = 0.75;
+
+    /**
+     * Whether a train should have reached the Block it was last seen to enter
+     * by when it was seen to: by the speeds its lead loco was sent since it
+     * entered the Block before that one, and its speed profile, it had run
+     * three quarters or more of the way through it. If so, a Block that is
+     * soon shown empty again wasn't shown occupied by mistake.
+     *
+     * @param record the record
+     * @return true if so; false if not, or if it can't be told, as with no
+     *         estimate (see the class description) or a Block with no length
+     * @since 5.19.4
+     */
+    @InvokeOnLayoutThread
+    public static boolean shouldHaveReachedLastBlock(@Nonnull TrainRecord record) {
+        List<TrailEntry> trail = record.getTrail();
+        BasicRosterEntry entry = record.getFirstRosterEntry();
+        if (trail.size() < 2 || !(entry instanceof RosterEntry)) {
+            return false;
+        }
+        TrailEntry last = trail.get(trail.size() - 1);
+        TrailEntry before = trail.get(trail.size() - 2);
+        double length = lengthOn(before.getBlock(), before.getFrom());
+        if (before.getBlock() != last.getFrom() || before.getEnd() != last.getEnd() || !(length > 0)) {
+            return false;
+        }
+        DetectedInputs inputs = detectedInputs(record, before, Momentum.fromRoster((RosterEntry) entry));
+        TrainPositionEstimate then = inputs == null ? null : inputs.estimate(last.getTimeNanos());
+        return then != null && then.getBestMm() >= length * REACHED;
+    }
+
+    /**
      * What an estimate of where a record's first detected wheel is, at its
      * leading end, is made from, as the record stands. It doesn't change, so
      * an estimate can be made from it on any thread, for any later moment,
@@ -737,14 +774,17 @@ public final class TrainPositionEstimator {
     @CheckForNull
     @InvokeOnLayoutThread
     static DetectedInputs detectedInputs(@Nonnull TrainRecord record, @Nonnull Momentum momentum) {
+        List<TrailEntry> trail = record.getTrail();
+        return trail.isEmpty() ? null : detectedInputs(record, trail.get(trail.size() - 1), momentum);
+    }
+
+    // as above, from when the train entered one of the Blocks of its trail
+    @CheckForNull
+    @InvokeOnLayoutThread
+    private static DetectedInputs detectedInputs(TrainRecord record, TrailEntry fix, Momentum momentum) {
         if (!record.isPlaced() || record.getLeadingEnd() == null) {
             return null;
         }
-        List<TrailEntry> trail = record.getTrail();
-        if (trail.isEmpty()) {
-            return null;
-        }
-        TrailEntry fix = trail.get(trail.size() - 1);
         BasicRosterEntry entry = record.getFirstRosterEntry();
         if (fix.getFrom() == null || fix.getEnd() == null || !(entry instanceof RosterEntry)) {
             return null;

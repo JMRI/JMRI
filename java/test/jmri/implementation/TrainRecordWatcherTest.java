@@ -1177,6 +1177,62 @@ public class TrainRecordWatcherTest {
         assertEquals(Confidence.CONFIRMED, r.getConfidence());
     }
 
+    /** A train told to run forward at 0.5, 200 mm/s by its lead loco's speed profile. */
+    private TrainRecord profiled(String name, int address) {
+        TrainRecord r = manager.newRecord(name);
+        RosterEntry entry = new RosterEntry();
+        entry.setId(name);
+        entry.setDccAddress(Integer.toString(address));
+        jmri.jmrit.roster.RosterSpeedProfile profile = new jmri.jmrit.roster.RosterSpeedProfile(entry);
+        profile.setSpeed(1000, 400, 400);
+        profile.setSpeed(500, 200, 200);
+        entry.setSpeedProfile(profile);
+        ThreadingUtil.runOnLayout(() -> r.insertFirstRosterEntry(entry));
+        command(r, 0.5f, true);
+        return r;
+    }
+
+    @Test
+    public void testFrontBlockEmptyingAtOnceIsADropOutWhereTheTrainShouldHaveReachedIt() {
+        // T1 runs at 200 mm/s through F, 1000 mm long, and G shows occupied five seconds after it entered F, as it
+        // should. G empties a quarter of a second later, F still showing the rear: T1 is in G, its detector dropped out
+        Block[] b = line("E", "F", "G", "H");
+        for (Block x : b) {
+            x.setLength(1000);
+        }
+        TrainRecord r = profiled("T1", 3);
+        place(r, true, b[0]);
+        occupy(b[1]);
+        clear(b[0]);
+        set(sensor(b[2]), Sensor.ACTIVE, 4_000_000_000L);
+        assertEquals(List.of(b[2], b[1]), r.getBlocks());
+        set(sensor(b[2]), Sensor.INACTIVE, 250_000_000L);
+        assertEquals(List.of(b[2], b[1]), r.getBlocks(), "kept in G");
+        assertEquals(Confidence.ESTIMATED, r.getConfidence());
+        clear(b[1]);
+        assertEquals(List.of(b[2]), r.getBlocks(), "the rear has left F");
+        occupy(b[3]);
+        assertEquals(List.of(b[3]), r.getBlocks(), "on into H");
+        assertEquals(Confidence.CONFIRMED, r.getConfidence());
+    }
+
+    @Test
+    public void testFrontBlockEmptyingAtOnceIsLeftWhereTheTrainCantHaveReachedIt() {
+        // as above, but G shows occupied a second after T1 entered F: T1 is 200 mm into F, and has 800 mm to go
+        Block[] b = line("E", "F", "G", "H");
+        for (Block x : b) {
+            x.setLength(1000);
+        }
+        TrainRecord r = profiled("T1", 3);
+        place(r, true, b[0]);
+        occupy(b[1]);
+        occupy(b[2]);
+        assertEquals(List.of(b[2], b[1], b[0]), r.getBlocks());
+        set(sensor(b[2]), Sensor.INACTIVE, 250_000_000L);
+        assertEquals(List.of(b[1], b[0]), r.getBlocks(), "G was shown occupied for a moment: it is still in F");
+        assertEquals(Confidence.CONFIRMED, r.getConfidence());
+    }
+
     @Test
     public void testATrainPutDownBesideAnotherIsNotTheOtherMovingOn() {
         // nothing is known of what drives T1, standing in B: when C shows occupied T1 is taken to have entered it. Then
