@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.DoubleSupplier;
+import java.util.function.ToDoubleFunction;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
@@ -243,24 +244,71 @@ public class AutoActiveTrain implements ThrottleListener {
     }
 
     /**
-     * How far the head can still go in its current Section before it must have
-     * stopped. From the start of the head's Block, as the Section gives it,
-     * unless the train has stood in that Block since its head entered it: then
-     * the head may be anywhere in the Block, so it is the distance reckoned to
-     * be left where the train reckons its head's position, and otherwise none.
+     * The distance to stop over by speed profile, in the current Section, from
+     * where the head is ({@link #furthestIntoBlock()}). As the head enters a Block,
+     * it is the share asked for of the length from there to the end of the
+     * Section. Decided further along the Block, the stop is made no further on
+     * than that, and over no more than the same share of what is left.
+     *
+     * @param share the share of the length to stop in
+     * @return the distance, mm; 0 or less to stop at once
+     */
+    private float lengthToStopIn(float share) {
+        float into = furthestIntoBlock();
+        float fromBlockStart = _currentAllocatedSection.getLengthRemaining(_currentBlock);
+        return Math.min(fromBlockStart * share - into, (fromBlockStart - into) * share);
+    }
+
+    /**
+     * How far the head may be into its Block, for a stop that is planned now:
+     * where that isn't known, at the far end of it. The stop is then made in the
+     * Blocks beyond, if it has any left, and at once if not.
      *
      * @return the distance, mm
      */
-    private float lengthRemainingForHead() {
-        float fromBlockStart = _currentAllocatedSection.getLengthRemaining(_currentBlock);
-        if (_stoodIn == null || _stoodIn != _currentBlock) {
-            return fromBlockStart;
-        }
-        if (_headReckoner != null && _reckonInBlock) {
-            return Math.max(0.0f, fromBlockStart - reckonedIntoCurrentBlock());
-        }
-        return 0.0f;
+    private float furthestIntoBlock() {
+        Float into = headIntoBlock();
+        return into == null ? _currentBlock.getLengthMm() : into;
     }
+
+    /**
+     * How far the head is into its Block, for a stop that is planned now. Most
+     * stops are decided as the head enters a Block, and planned from the start
+     * of it. One decided later, such as for a signal that goes to stop with the
+     * train part way along the Block before it, has to be made in what is left:
+     * planned from the start of the Block, the train would run on past the
+     * place by as much as it had gone.
+     * <p>
+     * A train that reckons its position has its head where that puts it. Any
+     * other is taken to be as far on as train tracking says it can be, unless
+     * it has moved off from a stand in this Block.
+     *
+     * @return the distance, mm; null if it isn't known
+     */
+    @CheckForNull
+    private Float headIntoBlock() {
+        Block b = _currentBlock;
+        if (b == null || !_currentAllocatedSection.getSection().containsBlock(b)) {
+            return 0.0f; // the head is only now coming into the Section
+        }
+        if (_reckonInBlock) {
+            HeadReckoner r = _headReckoner;
+            boolean known = trackedIntoCurrentBlock() != null
+                    || (r != null && _throttle != null && r.isReckoningIn(b, _throttle.getIsForward()));
+            return known ? (Float) reckonedIntoCurrentBlock() : null;
+        }
+        if (b == _stoodIn) {
+            return null;
+        }
+        if (_headEntering || _trackedHead == null) {
+            return 0.0f; // train tracking follows a train from the first Block it is seen to enter
+        }
+        Float furthest = trackedIntoCurrentBlock(TrainPositionEstimate::getMaxMm);
+        return furthest == null ? null : (Float) Math.max(0.0f, furthest);
+    }
+
+    // true while the head's entry into a Block is being dealt with: it is at the start of the Block
+    private volatile boolean _headEntering = false;
 
     // the Block the train has stood in since its head entered it, or null
     private Block _stoodIn = null;
@@ -708,7 +756,7 @@ public class AutoActiveTrain implements ThrottleListener {
     private void reckonFromBlockStart(Block b) {
         // train tracking's estimate checks the tail fixes of a train that isn't reckoning too
         followTrainTracking();
-        if (!_reckonInBlock || re == null || re.getSpeedProfile() == null || _throttle == null) {
+        if (!_reckonInBlock || !_headEntering || re == null || re.getSpeedProfile() == null || _throttle == null) {
             return;
         }
         followTrainTracking();
@@ -764,9 +812,22 @@ public class AutoActiveTrain implements ThrottleListener {
      */
     @CheckForNull
     private Float trackedIntoCurrentBlock() {
+        return _reckonInBlock ? trackedIntoCurrentBlock(TrainPositionEstimate::getBestMm) : null;
+    }
+
+    /**
+     * How far train tracking puts the head into the Block Dispatcher has it
+     * in, as {@link #trackedIntoCurrentBlock()}, whether the train reckons its
+     * position or not.
+     *
+     * @param figure the figure of its estimate to go by
+     * @return the distance, mm; null if train tracking has none
+     */
+    @CheckForNull
+    private Float trackedIntoCurrentBlock(ToDoubleFunction<TrainPositionEstimate> figure) {
         TrainHeadPosition tracked = _trackedHead;
         Block b = _currentBlock;
-        if (!_reckonInBlock || tracked == null || b == null) {
+        if (tracked == null || b == null) {
             return null;
         }
         TrainPositionEstimate estimate = tracked.estimate(System.nanoTime());
@@ -774,7 +835,7 @@ public class AutoActiveTrain implements ThrottleListener {
             return null;
         }
         if (!b.getIsGhost()) {
-            return estimate.getBlock() == b ? (float) estimate.getBestMm() : null;
+            return estimate.getBlock() == b ? (float) figure.applyAsDouble(estimate) : null;
         }
         // train tracking still has the head in the Block it was last seen to enter: the Block before,
         // if the two join. Past that Block's length it has nothing more to go by.
@@ -791,7 +852,7 @@ public class AutoActiveTrain implements ThrottleListener {
         if (!joined || before.getLengthMm() <= 0.0f || estimate.isLimitedByBlock()) {
             return null;
         }
-        return (float) estimate.getBestMm() - before.getLengthMm();
+        return (float) figure.applyAsDouble(estimate) - before.getLengthMm();
     }
 
     /**
@@ -1424,9 +1485,18 @@ public class AutoActiveTrain implements ThrottleListener {
      * @param state the state the Block changed to, which may no longer be its
      *              current state
      */
+    protected void handleBlockStateChange(AllocatedSection as, Block b, int state) {
+        _headEntering = state == Block.OCCUPIED;
+        try {
+            blockStateChanged(as, b, state);
+        } finally {
+            _headEntering = false;
+        }
+    }
+
     @SuppressFBWarnings(value = "IS2_INCONSISTENT_SYNC",
             justification = "OK to not sync here, no conflict expected")
-    protected void handleBlockStateChange(AllocatedSection as, Block b, int state) {
+    private void blockStateChanged(AllocatedSection as, Block b, int state) {
         //Block oldPreviousBlock = _previousBlock;
         if (state == Block.OCCUPIED) {
             // Block changed to OCCUPIED - train has entered this block
@@ -1776,7 +1846,7 @@ public class AutoActiveTrain implements ThrottleListener {
         }
         for (Block b : blocks) {
             if (b.getState() == Block.OCCUPIED && b == _nextBlock) {
-                handleBlockStateChange(as, b, Block.OCCUPIED);
+                blockStateChanged(as, b, Block.OCCUPIED); // its head may be some way into it by now
             }
         }
     }
@@ -2030,6 +2100,7 @@ public class AutoActiveTrain implements ThrottleListener {
             _previousAllocatedSection = _currentAllocatedSection;
             _currentAllocatedSection = as;
             _nextSection = as.getNextSection();
+            watchStopSensorOf(as);
             if (_previousAllocatedSection != null
                     && _previousAllocatedSection.getSection().getOccupancy() == Section.UNOCCUPIED) {
                 // the Section left showed unoccupied while the head was in it: its actions were kept
@@ -2744,8 +2815,8 @@ public class AutoActiveTrain implements ThrottleListener {
                 mast.getDisplayName(USERSYS));
         _distanceStopMm = shortOfMastMm;
         _distanceStopToMinimum = false;
-        float headMm = (_currentBlock == null) ? 0.0f : Math.max(0.0f,
-                _currentAllocatedSection.getActualLength() - _currentAllocatedSection.getLengthRemaining(_currentBlock));
+        float headMm = furthestIntoBlock() + ((_currentBlock == null) ? 0.0f : Math.max(0.0f,
+                _currentAllocatedSection.getActualLength() - _currentAllocatedSection.getLengthRemaining(_currentBlock)));
         replanFromHead(_currentAllocatedSection, headMm, "stopping for Signal Mast " + mast.getDisplayName(USERSYS));
         return true;
     }
@@ -2821,11 +2892,10 @@ public class AutoActiveTrain implements ThrottleListener {
                     _activeTrain.getTrainName(), distanceMm, sectionLength);
             distanceMm = sectionLength;
         }
-        // the head is taken to be at the start of the Block it is in
+        // the Blocks of the Section behind the one the head is in, and how far it is into that
         float covered = (_currentBlock == null) ? 0.0f
                 : Math.max(0.0f, sectionLength - _currentAllocatedSection.getLengthRemaining(_currentBlock));
-        // or, where reckoning, part way along it
-        covered += reckonedIntoCurrentBlock();
+        covered += furthestIntoBlock();
         logTrainTrackingsFigure();
         float remainingMm = Math.max(0.0f, distanceMm - covered);
         log.debug("{}: stop by distance {}mm, {}mm still to go, then {}", _activeTrain.getTrainName(),
@@ -3235,7 +3305,7 @@ public class AutoActiveTrain implements ThrottleListener {
                     _activeTrain.getTrainName(), _stopSensor.getDisplayName(USERSYS));
         }
         if (_stopSensor != null && _useStopSensor) {
-            if (_stopSensor.getKnownState() != Sensor.ACTIVE) {
+            if (!isReached(_stopSensor)) {
                 setDecreasedSpeedBeforeStop();
             }
             armStopSensor(_stopSensor, false);
@@ -3331,7 +3401,12 @@ public class AutoActiveTrain implements ThrottleListener {
                         }
                         _stoppingBlock = _currentAllocatedSection.getSection().
                                 getBlockBySequenceNumber(xSeqNumber);
-                        setStopByBlockOccupancy(true);
+                        if (hasLeft(_stoppingBlock)) {
+                            // told to stop part way along the track it needs: its tail is clear already
+                            setStopNow();
+                        } else {
+                            setStopByBlockOccupancy(true);
+                        }
                     }
                 }
             }
@@ -3372,6 +3447,7 @@ public class AutoActiveTrain implements ThrottleListener {
                 GhostHold.turnBack(_activeTrain.getBlockList());
                 _activeTrain.reverseAllAllocatedSections();
                 setEngineDirection();
+                watchStopSensorOf(_currentAllocatedSection);
                 _previousBlock = null;
                 // Set current block to head of train in reverse.
                 _nextBlock = getNextBlock(_currentBlock,_currentAllocatedSection);
@@ -3416,6 +3492,7 @@ public class AutoActiveTrain implements ThrottleListener {
                         }
                         _activeTrain.setNextBlock(_currentBlock, null);
                         setEngineDirection();
+                        watchStopSensorOf(_currentAllocatedSection);
                         _activeTrain.setRestart(_activeTrain.getDelayedRestart(),_activeTrain.getRestartDelay(),
                                 _activeTrain.getRestartSensor(), _activeTrain.getResetRestartSensor());
                         if ((_nextSection != null) && !_activeTrain.isInAllocatedList(_nextSection)) {
@@ -3484,7 +3561,7 @@ public class AutoActiveTrain implements ThrottleListener {
     private void armStopSensor(Sensor sensor, boolean reckon) {
         _stopSensor = sensor;
         boolean atFirstReport = _dispatcher.getStopSensorsAtFirstReport();
-        if (sensor.getKnownState() == Sensor.ACTIVE || (atFirstReport && sensor.getRawState() == Sensor.ACTIVE)) {
+        if (isReached(sensor)) {
             setStopNow();
             return;
         }
@@ -3500,6 +3577,55 @@ public class AutoActiveTrain implements ThrottleListener {
         sensor.addRawStateListener(_stopSensorRawListener);
         _stoppingBySensor = true;
         startBackstop(sensor, reckon);
+    }
+
+    /**
+     * @param sensor a stopping sensor
+     * @return true if the train is at it, or has passed it in its Section
+     */
+    private boolean isReached(Sensor sensor) {
+        return sensor.getKnownState() == Sensor.ACTIVE
+                || (_dispatcher.getStopSensorsAtFirstReport() && sensor.getRawState() == Sensor.ACTIVE)
+                || (_stopSensorPassed && sensor == _sectionStopSensor);
+    }
+
+    // the stopping sensor of the train's current Section, for the way it goes through it; null if it has none
+    private Sensor _sectionStopSensor = null;
+    // true once that sensor has gone active with the train in the Section
+    private volatile boolean _stopSensorPassed = false;
+    private final PropertyChangeListener _sectionStopSensorListener = e -> {
+        if ("KnownState".equals(e.getPropertyName()) && Integer.valueOf(Sensor.ACTIVE).equals(e.getNewValue())) {
+            _stopSensorPassed = true;
+        }
+    };
+
+    /**
+     * Watch a Section's stopping sensor for the train passing it, from when the
+     * train comes into the Section. One that is active only as the loco passes
+     * it, such as a reed switch, doesn't show that by the time the train is told
+     * to stop, as when its signal goes to stop after that: waiting for it, the
+     * train would run on out of the Section. A sensor that is the detector of a
+     * Block beyond the Section isn't watched: other trains work that.
+     *
+     * @param as the Section, as allocated; null to watch none
+     */
+    private synchronized void watchStopSensorOf(@CheckForNull AllocatedSection as) {
+        if (_sectionStopSensor != null) {
+            _sectionStopSensor.removePropertyChangeListener(_sectionStopSensorListener);
+        }
+        _sectionStopSensor = null;
+        _stopSensorPassed = false;
+        if (as == null) {
+            return;
+        }
+        Sensor sensor = as.getDirection() == Section.REVERSE ? as.getSection().getReverseStoppingSensor()
+                : as.getSection().getForwardStoppingSensor();
+        if (sensor == null || StopBackstop.blocksBeyond(as.getSection(), as.getDirection()).stream()
+                .anyMatch(b -> b.getSensor() == sensor)) {
+            return;
+        }
+        _sectionStopSensor = sensor;
+        sensor.addPropertyChangeListener(_sectionStopSensorListener);
     }
 
     /**
@@ -3536,14 +3662,34 @@ public class AutoActiveTrain implements ThrottleListener {
         }
         DoubleSupplier speed = null;
         boolean forward = getForward();
-        if (reckon && !sensorIsBeyond && re != null && re.getSpeedProfile() != null && _throttle != null
-                && (forward ? re.getSpeedProfile().hasForwardSpeeds() : re.getSpeedProfile().hasReverseSpeeds())) {
+        if (reckon && !sensorIsBeyond && hasSpeedsFor(forward)) {
             RosterSpeedProfile profile = re.getSpeedProfile();
             DccThrottle throttle = _throttle;
             speed = () -> profile.getSpeed(throttle.getSpeedSetting(), forward);
         }
-        _backstop = new StopBackstop(section, beyond, _currentBlock, stopping::getLengthRemaining, speed,
-                this::stopByBackstop);
+        guard(new StopBackstop(section, beyond, _currentBlock, stopping::getLengthRemaining, speed,
+                this::stopByBackstop));
+    }
+
+    /**
+     * Put a backstop to work, reckoning from where the head is.
+     */
+    private void guard(StopBackstop backstop) {
+        _backstop = backstop;
+        Float into = headIntoBlock();
+        if (into != null) {
+            backstop.headIsInto(into);
+        }
+    }
+
+    /**
+     * @param forward the direction of travel
+     * @return true if the train has a throttle and a speed profile that gives
+     *         its speeds that way
+     */
+    private boolean hasSpeedsFor(boolean forward) {
+        return _throttle != null && re != null && re.getSpeedProfile() != null
+                && (forward ? re.getSpeedProfile().hasForwardSpeeds() : re.getSpeedProfile().hasReverseSpeeds());
     }
 
     private void stopBackstop() {
@@ -3686,6 +3832,27 @@ public class AutoActiveTrain implements ThrottleListener {
         return beforeGhost != null ? beforeGhost : b;
     }
 
+    /**
+     * Whether the train has left a Block of its current Section behind it: its
+     * head is in a Block further on, and its tail has left this one.
+     *
+     * @param b the Block
+     * @return true if it is behind the train; false if the train is still in
+     *         it, or has yet to come to it
+     */
+    private boolean hasLeft(Block b) {
+        Section section = _currentAllocatedSection.getSection();
+        if (_currentBlock == null || !section.containsBlock(_currentBlock)) {
+            return false; // the head is only now coming into the Section
+        }
+        int ahead = section.getBlockSequenceNumber(_currentBlock) - section.getBlockSequenceNumber(b);
+        if (_currentAllocatedSection.getDirection() == Section.REVERSE) {
+            ahead = -ahead;
+        }
+        return ahead > 0 && tailLeavesWhenEmpty(b).getState() != Block.OCCUPIED
+                && isTailClearOfBlock(_activeTrain.getTrainDetection(), b, _activeTrain.getAllocatedSectionList());
+    }
+
     /*
      * When multi block stopping, the stopping block may not be occupied yet.
      */
@@ -3794,7 +3961,10 @@ public class AutoActiveTrain implements ThrottleListener {
                     _dispatcher.getStoppingSpeedName());
         }
         if (getThrottleSettingFromSpeed(signalSpeed) < getTargetSpeed()) {
-            if (useSpeedProfile) {
+            if (useSpeedProfile && _currentRampRate == RAMP_SPEEDPROFILE) {
+                // over 75 percent of what is left
+                setTargetSpeed(lengthToStopIn(_stopBySpeedProfileAdjust * 0.75f), getThrottleSettingFromSpeed(signalSpeed));
+            } else if (useSpeedProfile) {
                 // use 75 percent or normal amount, dont clear isstopping for ramping.
                 setTargetSpeedByProfile(signalSpeed,_stopBySpeedProfileAdjust*0.75f,false);
             } else {
@@ -3866,6 +4036,7 @@ public class AutoActiveTrain implements ThrottleListener {
                             _currentAllocatedSection.getTransitSection().getFwdStopPerCent());
         log.debug("stoppingDistanceAdjust[{}] isReversed[{}] stopBySpeedProfileAdjust[{}]",stoppingDistanceAdjust,
                 _activeTrain.isTransitReversed(),_stopBySpeedProfileAdjust );
+        float stopOver = stopBySpeedProfile ? lengthToStopIn(stoppingDistanceAdjust) : 0.0f;
         if (speedState > STOP_SPEED) {
             cancelStopInCurrentSection();
             if (_currentRampRate == RAMP_SPEEDPROFILE && useSpeedProfile) {
@@ -3875,14 +4046,14 @@ public class AutoActiveTrain implements ThrottleListener {
             } else {
                 setTargetSpeed(_speedRatio[speedState]);
             }
-        } else if (stopBySpeedProfile && lengthRemainingForHead() > 0.0f) {
+        } else if (stopOver > 0.0f) {
             // we are going to stop by profile
             _stoppingUsingSpeedProfile = true;
-            _autoEngineer.setTargetSpeed(lengthRemainingForHead() * stoppingDistanceAdjust, 0.0f);
+            _autoEngineer.setTargetSpeed(stopOver, 0.0f);
         } else {
-            if (stopBySpeedProfile && _stoodIn != null && _stoodIn == _currentBlock) {
-                log.debug("{}: has stood in {} since entering it, so its head may be at the end: stops now",
-                        _activeTrain.getTrainName(), _currentBlock.getDisplayName(USERSYS));
+            if (stopBySpeedProfile) {
+                log.debug("{}: its head may be as far into {} as it is to stop: stops now", _activeTrain.getTrainName(),
+                        _currentBlock == null ? "" : _currentBlock.getDisplayName(USERSYS));
             }
             _autoEngineer.setHalt(true);
             setTargetSpeed(0.0f);
@@ -3906,7 +4077,12 @@ public class AutoActiveTrain implements ThrottleListener {
             } else if (useSpeedProfile && _stopBySpeedProfile) {
                 setTargetSpeed(0.0f);
                 _stoppingUsingSpeedProfile = true;
-                _autoEngineer.setTargetSpeed(_currentAllocatedSection.getLengthRemaining(_currentBlock)  * stopBySpeedProfileAdjust, 0.0f);
+                float stopOver = lengthToStopIn(stopBySpeedProfileAdjust);
+                if (stopOver > 0.0f) {
+                    _autoEngineer.setTargetSpeed(stopOver, 0.0f);
+                } else {
+                    _autoEngineer.setHalt(true);
+                }
             } else {
                 _autoEngineer.slowToStop(false);
                 setTargetSpeed(0.0f);
@@ -4082,6 +4258,7 @@ public class AutoActiveTrain implements ThrottleListener {
         _controllingSignalMast = null;
         _conSignalMastListener = null;
         stopWaitingForTurnout();
+        watchStopSensorOf(null);
     }
 
     // the wait for the train to stop whose stop tasks are still to run, null if none

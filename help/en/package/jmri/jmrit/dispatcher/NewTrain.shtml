@@ -466,6 +466,12 @@
           a signal, and is told to stop before it enters another Block, stops at once: where it stood in
           its Block is not known, so it may be at the far end. With <a href="#reckoninblock"><strong>Reckon Position
           in Block</strong></a> it stops over the distance reckoned to be left.</p>
+          <p><span class="since">since 5.19.4</span>A train told to stop part way along a Block, as when the
+          signal ahead goes to stop, stops over what is left of the Block from where <a href=
+          "../trainrecord/TrainTracking.shtml">train tracking</a> has its front. Where that isn't
+          known, as when it has moved off from a stand in the Block, it stops in the Blocks of its Section
+          beyond that one, or at once if there are none. The same goes for a stop by distance and at a
+          Section's <strong>Stop Point</strong>.</p>
         </li>
 
         <li>
@@ -550,10 +556,11 @@
           <p><span class="since">since 5.19.2</span><strong>Reckon Position in Block</strong>, off
           unless checked: the train reckons how far its front is into its Block from its speed
           profile, from when it entered the Block. When it stops by distance, it starts from there.
-          Without it, the front of the train is taken to be at the start of its Block, so a train
-          that stopped part way along a Block and then has to stop again in the same Section stops
-          short. The reckoning starts again each time the front enters a Block, and is not used
-          after the train reverses, until it enters the next Block.</p>
+          Without it, a stop planned as the front enters a Block is planned from the start of the
+          Block, and a train that stopped part way along a Block and then has to stop again before
+          it leaves it stops in the Blocks of its Section beyond that one, or at once if there are none,
+          short of its place. The reckoning starts again each time the front enters a Block, and is not
+          used after the train reverses, until it enters the next Block.</p>
 
           <p><span class="since">since 5.19.3</span>Where <a href=
           "../trainrecord/TrainTracking.shtml">train tracking</a> has an estimate for the train, the

@@ -158,6 +158,16 @@ final class StopBackstop {
     }
 
     /**
+     * The train was told to stop with its head part way along its Block: reckon
+     * from there, not from the start of the Block.
+     *
+     * @param mm how far the head is into its Block
+     */
+    synchronized void headIsInto(double mm) {
+        travelledMm = mm;
+    }
+
+    /**
      * The stopping sensor has stopped the train. From now on there is nothing
      * to reckon, but the Blocks beyond the Section are still watched and the
      * train's head followed: if the train runs on past the end of the Section,
