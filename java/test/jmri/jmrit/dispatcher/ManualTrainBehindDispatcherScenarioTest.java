@@ -8,6 +8,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import jmri.DccThrottle;
 import jmri.InstanceManager;
@@ -920,9 +921,15 @@ public class ManualTrainBehindDispatcherScenarioTest {
         VirtualTrain manualTrain = s.place("Manual", manual, 200, "Line1", "Line2", 800); // its front towards East
         TrainRecord record = placeRecord(manual, "Line1");
 
+        List<Integer> mainAsWestGiven = new CopyOnWriteArrayList<>();
+        west.addPropertyChangeListener(e -> {
+            if (west.getState() == Section.FORWARD) {
+                mainAsWestGiven.add(main.getState());
+            }
+        });
         ActiveTrain at = s.run(info);
-        s.waitFor(() -> west.getState() == Section.FORWARD, "Dispatcher gives its train West");
-        assertEquals(Section.FREE, main.getState(), "and Main later");
+        s.waitFor(() -> !mainAsWestGiven.isEmpty(), "Dispatcher gives its train West");
+        assertEquals(Section.FREE, mainAsWestGiven.get(0), "and Main later");
         DccThrottle throttle = SimulationTestUtil.throttle(manual.getAddress().getNumber());
         throttle.setIsForward(true);
         throttle.setSpeedSetting(0.6f);

@@ -220,6 +220,19 @@
       <p>Taking the tick away lifts every limit, so a train held back whose throttle is still open
       sets off: close the throttles first.</p>
 
+      <p id="manualTrainsTurnouts">The turnouts on its way are held for it as they lie, as
+      Dispatcher holds those of its own trains. Nothing in JMRI can then change one, and one
+      changed from outside JMRI, such as from a cab, a push button or by hand, is put back at once;
+      both are written to the session log. While the train is on the move, that is every turnout on
+      its way in the Blocks it is in, those ahead of it too, as where in the Block the train is,
+      and where the turnout, isn't known; and, if the train's place in its Block is known, those in
+      a Block ahead from when it can no longer stop short of that Block. So the road ahead can be
+      set while the train can still stop before it. While the train stands, only a turnout in a
+      Block it stands right across is held, with some of it in the Block on either side: its driver
+      can set any other. The Turnout Table's <strong>Locked By</strong> column names the train, and
+      its <strong>Locked</strong> box can release the turnout. A train JMRI doesn't hear the speed
+      of is taken to be standing.</p>
+
       <h2 id="trainPositions">Train Positions</h2>
 
       <p><span class="since">since 5.19.2</span><strong>Tools &gt; Train Tracking &gt; Train

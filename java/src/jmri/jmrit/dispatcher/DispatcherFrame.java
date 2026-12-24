@@ -128,10 +128,10 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         initializeOptions();
         openDispatcherWindow();
         autoTurnouts = new AutoTurnouts(this);
-        // told when other systems let go of track; it looks again only as its options, or manual trains, need
-        InstanceManager.getDefault(jmri.BlockHolders.class).addSource(_holdersSource);
         InstanceManager.getDefault(jmri.SectionManager.class).initializeBlockingSensors();
         getActiveTrainFrame();
+        // told when other systems let go of track; it looks again only as its options, or manual trains, need
+        InstanceManager.getDefault(jmri.BlockHolders.class).addSource(_holdersSource);
 
         if (fastClock == null) {
             log.error("Failed to instantiate a fast clock when constructing Dispatcher");

@@ -747,6 +747,32 @@ public class ManualTrainHoldsTest {
         assertFalse(holds.isActive());
     }
 
+    /**
+     * A turnout on its way is held while it is on the move, and let go of when
+     * it has stood long enough to have stopped.
+     */
+    @Test
+    public void testHoldsTheTurnoutOnItsWayWhileOnTheMove() {
+        holds.setActive(true);
+        JUnitUtil.waitFor(() -> holds.getHeld(record).equals(Set.of(a, b)), "holds A and B");
+        assertTrue(holds.getHeldTurnouts(record).isEmpty(), "standing, short of C: its driver can set IT1");
+        commanded(0.4f, false, false, System.nanoTime());
+        JUnitUtil.waitFor(() -> holds.getHeldTurnouts(record).equals(java.util.Map.of(t, Turnout.CLOSED)), "on the move");
+        ThreadingUtil.runOnLayout(() -> t.setCommandedState(Turnout.THROWN));
+        assertEquals(Turnout.CLOSED, t.getKnownState(), "not thrown under it");
+        jmri.util.JUnitAppender.assertWarnMessageStartsWith("Turnout IT1 not set");
+        commanded(0.0f, false, false, System.nanoTime());
+        JUnitUtil.waitFor(() -> holds.getHeldTurnouts(record).isEmpty(), "standing again");
+        ThreadingUtil.runOnLayout(() -> t.setCommandedState(Turnout.THROWN));
+        assertEquals(Turnout.THROWN, t.getKnownState());
+
+        ThreadingUtil.runOnLayout(() -> t.setCommandedState(Turnout.CLOSED));
+        commanded(0.4f, false, false, System.nanoTime());
+        JUnitUtil.waitFor(() -> t.isLocked(), "held again");
+        holds.setActive(false);
+        assertFalse(t.isLocked(), "turned off, it lets go");
+    }
+
     @Test
     public void testWhetherItIsOnTheMove() {
         long now = System.nanoTime();

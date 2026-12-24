@@ -82,6 +82,9 @@ import jmri.util.ThreadingUtil;
  * to be at the far end, and is limited to the speed from which it can stop in
  * the free Blocks beyond, so that it isn't still going fast when it comes into
  * the last of them and is stopped.</li>
+ * <li>The turnouts on its way are held as they lie, so that none is changed
+ * under it, or ahead of it once it can no longer stop short of it
+ * ({@link ManualTrainTurnouts}).</li>
  * <li>A Block is let go of once the train is no longer in it and it is not
  * ahead, and the other systems are told, through
  * {@link BlockHolders#released(Iterable)}.</li>
@@ -170,6 +173,8 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
     private boolean updating = false;
     // true if the last look found a train closing on track it is refused
     private boolean closing = false;
+    // the turnouts on each train's way, held as they lie
+    private final ManualTrainTurnouts turnouts = new ManualTrainTurnouts();
 
     /**
      * Start or stop holding track for manual trains.
@@ -337,9 +342,10 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
         failed.remove(r);
         takenOver.remove(r);
         try {
+            turnouts.release(r);
             setLimited(r, null);
         } catch (RuntimeException ex) {
-            log.error("Manual train {}: its limit could not be let go of", r.getName(), ex);
+            log.error("Manual train {}: its limit or its turnouts could not be let go of", r.getName(), ex);
         }
     }
 
@@ -427,8 +433,13 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
             if (ahead != null && ahead.closing) {
                 closing = true;
             }
+            if (full) {
+                turnouts.update(r, new LinkedHashSet<>(r.getBlocks()), sides.in, isOnTheMove(r, nanos),
+                        ahead == null ? null : ahead.reach, now);
+            }
         } else {
             mayBeIn.remove(r);
+            turnouts.release(r);
             now.addAll(keptWhenTakenOver(r, before));
         }
         if (ahead == null) {
@@ -647,12 +658,16 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
         final String reason;
         /** True if it is on the move and near where it must slow. */
         final boolean closing;
+        /** What it can't stop short of, for the turnouts there; null if its place isn't known. */
+        final ManualTrainTurnouts.Reach reach;
 
-        Ahead(TrainRecord.End end, float limit, @CheckForNull String reason, boolean closing) {
+        Ahead(TrainRecord.End end, float limit, @CheckForNull String reason, boolean closing,
+                @CheckForNull ManualTrainTurnouts.Reach reach) {
             this.end = end;
             this.limit = limit;
             this.reason = reason;
             this.closing = closing;
+            this.reach = reach;
         }
     }
 
@@ -737,6 +752,9 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
         double heading = Math.max(settingNow, sent);
         double reach = heading > 0.0
                 ? braking.from(heading) * HOLD_FACTOR + braking.speed(heading) * HOLD_SECONDS + STOP_SHORT_MM : 0.0;
+        // the turnouts it can't stop short of, should one be changed just after this look
+        ManualTrainTurnouts.Reach cannotStopShortOf = new ManualTrainTurnouts.Reach(in, from, est.getMaxMm(),
+                braking.from(heading) + braking.speed(heading) * HOLD_SECONDS + STOP_SHORT_MM);
         // looked at: as far as it would need to stop from full speed, and as far as it holds or keeps
         double sight = Math.max(braking.from(1.0) + STOP_SHORT_MM, reach * KEEP_FACTOR);
         java.util.ArrayDeque<Step> way = new java.util.ArrayDeque<>();
@@ -749,7 +767,7 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
         Refused nearest = walk(r, way, sides.in, sight, reach, before, now);
         if (nearest == null) {
             stoppedFor.remove(r);
-            return new Ahead(est.getEnd(), NO_LIMIT, null, false);
+            return new Ahead(est.getEnd(), NO_LIMIT, null, false, cannotStopShortOf);
         }
         Block refusedBlock = nearest.block;
         double room = nearest.toIt - STOP_SHORT_MM;
@@ -769,12 +787,12 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
             stoppedFor.put(r, refusedBlock);
         }
         if (limit >= NO_LIMIT) {
-            return new Ahead(est.getEnd(), NO_LIMIT, null, false); // nothing near enough to hold it back
+            return new Ahead(est.getEnd(), NO_LIMIT, null, false, cannotStopShortOf); // nothing near enough to hold it back
         }
         // by the speed it is heading for: one that gathers speed quickly is there before the next look
         boolean near = heading > 0.0
                 && room < braking.from(heading) * 2.0 + braking.speed(heading) * 2.0 * RECHECK_INTERVAL / 1000.0;
-        return new Ahead(est.getEnd(), limit, nearest.reason(), near);
+        return new Ahead(est.getEnd(), limit, nearest.reason(), near, cannotStopShortOf);
     }
 
     /** The nearest Block on the way ahead of a train that another holds. */
@@ -893,7 +911,7 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
         Refused nearest = walk(r, way, sides.in, sight, reach, before, now);
         float limit = nearest == null ? NO_LIMIT : braking.settingToStopWithin(nearest.toIt - STOP_SHORT_MM);
         return nearest == null || limit >= NO_LIMIT ? null
-                : new Ahead(end, limit, nearest.reason(), false);
+                : new Ahead(end, limit, nearest.reason(), false, null);
     }
 
     /**
@@ -1437,6 +1455,16 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
     @Nonnull
     public Set<Block> getHeld(@Nonnull TrainRecord r) {
         return new LinkedHashSet<>(held.getOrDefault(r, Set.of()));
+    }
+
+    /**
+     * @param r a train record
+     * @return the turnouts held for it now, each with the position it is held
+     *         in
+     */
+    @Nonnull
+    public Map<jmri.Turnout, Integer> getHeldTurnouts(@Nonnull TrainRecord r) {
+        return turnouts.getHeld(r);
     }
 
     @Override
