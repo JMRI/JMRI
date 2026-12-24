@@ -6,7 +6,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
@@ -512,16 +514,54 @@ public final class TrainPositionEstimator {
             return 0;
         }
         List<FunctionChange> functions = record.getFunctionChanges(lead);
+        LeastFigures figures = LeastFigures.of(entry);
         List<SpeedCommand> commands = leastCommands(record.getCommands(lead), functions, entry,
-                DecoderStartDelay.fromRoster(entry), fix.getTimeNanos());
+                figures.startDelayMs, fix.getTimeNanos());
         if (commands == null) {
             return 0; // started from rest since, with a start delay not known
         }
         double factor = leastSpeedFactor(record);
         TrainPositionEstimate least = estimate(fix.getBlock(), fix.getFrom(), end, fix.getTimeNanos(), commands,
                 (setting, forward) -> (float) (profile.getSpeed(setting, forward) * factor),
-                leastMomentum(entry, functions), nowNanos);
+                leastMomentum(entry, figures.cvs, functions), nowNanos);
         return least == null ? 0 : Math.max(0, least.getMinMm() + overhang.getMinMm());
+    }
+
+    /**
+     * What a lower bound takes from a loco's roster file. Every train's is
+     * worked out twice a second, while Blocks are held for the trains that may
+     * still be in them, and a roster file can hold a thousand CVs: so it is
+     * read once, and again only when the file has changed.
+     */
+    private static final class LeastFigures {
+
+        private static final Map<RosterEntry, LeastFigures> KNOWN = new WeakHashMap<>();
+
+        private final File file;
+        private final long modified;
+        private final long length;
+        private final int[] cvs;
+        private final float startDelayMs;
+
+        private LeastFigures(RosterEntry entry, File file) {
+            this.file = file;
+            this.modified = file.lastModified(); // 0 if there is no file
+            this.length = file.length();
+            this.cvs = Momentum.rosterCvs(entry);
+            this.startDelayMs = DecoderStartDelay.fromRoster(entry);
+        }
+
+        @InvokeOnLayoutThread
+        static LeastFigures of(RosterEntry entry) {
+            File file = new File(Roster.getDefault().getRosterFilesLocation() + entry.getFileName());
+            LeastFigures last = KNOWN.get(entry);
+            if (last == null || last.modified != file.lastModified() || last.length != file.length()
+                    || !last.file.equals(file)) {
+                last = new LeastFigures(entry, file);
+                KNOWN.put(entry, last);
+            }
+            return last;
+        }
     }
 
     /**
@@ -553,7 +593,11 @@ public final class TrainPositionEstimator {
      */
     @Nonnull
     static Momentum leastMomentum(@Nonnull RosterEntry entry, @Nonnull List<FunctionChange> functions) {
-        int[] cvs = Momentum.rosterCvs(entry);
+        return leastMomentum(entry, Momentum.rosterCvs(entry), functions);
+    }
+
+    @Nonnull
+    private static Momentum leastMomentum(RosterEntry entry, int[] cvs, List<FunctionChange> functions) {
         int cv3 = cvs.length == 0 || cvs[0] < 0 ? 255 : Math.min(255, cvs[0]);
         for (FunctionChange f : functions) {
             if (f.isOn() && entry.getFunctionRoles(f.getFunction()).contains(FunctionRole.LOAD)) {
