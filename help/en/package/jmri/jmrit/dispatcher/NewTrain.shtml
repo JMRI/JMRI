@@ -560,11 +560,17 @@
           reckoning is train tracking's. It counts from the moment the Block's sensor first
           reported, not from when Dispatcher came to hear of it, so a sensor's debounce delay no
           longer makes the train stop late. It follows the decoder's momentum. And once the train
-          has crossed five Blocks at a steady speed, it runs the train at the speed those crossings
-          measured, so a loco that runs faster or slower than its speed profile still stops where it
+          has crossed <a href="../trainrecord/TrainTracking.shtml#measurements">Blocks at a steady
+          speed</a>, it runs the train at the speed those crossings measured, as far as they agree,
+          so a loco that runs faster or slower than its speed profile still stops where it
           should. Each fix while the train is stopping by distance (its front entering a Block, or
           its tail leaving one) then plans the rest of the stop from where train tracking has the
-          front, unless the fix itself puts it further on. Train tracking has no estimate for a
+          front, unless the fix itself puts it further on. <span class="since">since 5.19.4</span>A
+          fix from the tail allows for the distance the train has run on since its tail left the
+          Block, where train tracking knows how late that Block is reported empty: from its
+          detector's own delay, entered on the <a href=
+          "../trainrecord/TrainTracking.shtml#detectorDelays">Detectors tab of Measurements</a>, or
+          measured there. Train tracking has no estimate for a
           train whose lead loco has no speed profile, or before its front has been seen to enter a
           Block; the train then reckons for itself, as above.</p>
 

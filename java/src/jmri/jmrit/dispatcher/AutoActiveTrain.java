@@ -2945,7 +2945,8 @@ public class AutoActiveTrain implements ThrottleListener {
         if (farEndMm == null) {
             return;
         }
-        float headMm = farEndMm + trainMm + ranOnSinceTailLeft(b);
+        float ranOnMm = ranOnSinceTailLeft(b);
+        float headMm = farEndMm + trainMm + ranOnMm;
         // the head must be in the Block the head detector says it is in
         float blockStartMm = stopping.getActualLength() - stopping.getLengthRemaining(_currentBlock);
         if (!stopping.getSection().containsBlock(_currentBlock)
@@ -2955,7 +2956,7 @@ public class AutoActiveTrain implements ThrottleListener {
                     stopping.getSection().getDisplayName(USERSYS), _currentBlock.getDisplayName(USERSYS));
             return;
         }
-        replanStopByDistance(stopping, headMm, "tail left " + b.getDisplayName(USERSYS));
+        replanStopByDistance(stopping, headMm, ranOnMm, "tail left " + b.getDisplayName(USERSYS));
     }
 
     /**
@@ -3030,13 +3031,15 @@ public class AutoActiveTrain implements ThrottleListener {
     }
 
     /**
-     * How far the train has run on since its tail left a Block, where the
-     * Block's sensor says so late: for the sensor's delay going inactive, at
-     * the train's speed as train tracking has it.
+     * How far the train has run on since its tail left a Block, where
+     * Dispatcher hears of it late: for the sensor's delay going inactive,
+     * and for its detector's own delay in reporting the Block empty where
+     * train tracking has been given that or has measured it, at the train's
+     * speed as train tracking has it.
      *
      * @param b the Block the tail left
-     * @return the distance, mm; 0 if not reckoning, the sensor has no such
-     *         delay, or train tracking has no estimate
+     * @return the distance, mm; 0 if not reckoning, no such delay is known,
+     *         or train tracking has no estimate
      */
     private float ranOnSinceTailLeft(Block b) {
         TrainHeadPosition tracked = _trackedHead;
@@ -3045,16 +3048,16 @@ public class AutoActiveTrain implements ThrottleListener {
             return 0.0f;
         }
         long delayMs = sensor.getSensorDebounceGoingInActiveTimer();
+        Double late = tracked.getEmptyLateness(b);
+        if (late != null) {
+            // the detector's own delay with the sensor's: never less than the sensor's alone
+            delayMs = Math.max(delayMs, Math.round(late * 1000.0));
+        }
         if (delayMs <= 0) {
             return 0.0f;
         }
-        long now = System.nanoTime();
-        TrainPositionEstimate then = tracked.estimate(now - delayMs * 1000000L);
-        TrainPositionEstimate atNow = tracked.estimate(now);
-        if (then == null || atNow == null || then.getBlock() != atNow.getBlock()) {
-            return 0.0f;
-        }
-        return (float) Math.max(0.0, atNow.getBestMm() - then.getBestMm());
+        Double ran = tracked.getRunInLast(delayMs / 1000.0);
+        return ran == null ? 0.0f : ran.floatValue();
     }
 
     /**
@@ -3082,8 +3085,11 @@ public class AutoActiveTrain implements ThrottleListener {
      * point. Train tracking reckons the head from the head entering its
      * Block, which doesn't depend on the length. Where the two disagree by
      * more than an error in the train's speed and detector timing can
-     * explain, the length is wrong, and the tail fix is not used: the stop
-     * goes on as planned from the head's own fix. A stop measured to the
+     * explain, the tail fix is not used: the stop
+     * goes on as planned from the head's own fix. Either the length is wrong,
+     * or the Block was reported empty later than is known: many detectors
+     * hold a Block occupied for a time on purpose. The two can't be told
+     * apart, so the warning names both. A stop measured to the
      * tail is the exception: its stopping point is the length beyond where
      * the tail is to stop, so a tail fix places the train for it whatever the
      * length.
@@ -3091,11 +3097,13 @@ public class AutoActiveTrain implements ThrottleListener {
      * @param stopping the Allocated Section the train is stopping in
      * @param headMm   where the tail fix puts the head, from the start of the
      *                 Section
+     * @param ranOnMm  how much of that is for the distance run since the tail
+     *                 left
      * @param fix      what put it there, for the log
      * @return true to use the tail fix; true also where train tracking has no
      *         estimate to check it against
      */
-    private boolean tailFixAgrees(AllocatedSection stopping, float headMm, String fix) {
+    private boolean tailFixAgrees(AllocatedSection stopping, float headMm, float ranOnMm, String fix) {
         TrainHeadPosition tracked = _trackedHead;
         Block b = _currentBlock;
         if (_distanceStopFromTail || tracked == null || b == null || b.getIsGhost()
@@ -3115,13 +3123,15 @@ public class AutoActiveTrain implements ThrottleListener {
         }
         if (!_warnedTailFixLength) {
             _warnedTailFixLength = true;
+            boolean ahead = fixInBlock > estimate.getBestMm();
             log.warn("{}: {} when train tracking had its head {}mm into {}, but its length of {}mm puts "
                     + "the head {}mm in: the train looks about {}mm {} than its length. Its tail leaving a Block is "
-                    + "not used to place it; check its Max Train Length.",
+                    + "not used to place it; check its Max Train Length{}.",
                     _activeTrain.getTrainName(), fix, Math.round(estimate.getBestMm()),
                     b.getDisplayName(USERSYS), getMaxTrainLengthMM(), Math.round(fixInBlock),
-                    Math.round(Math.abs(fixInBlock - estimate.getBestMm())),
-                    fixInBlock > estimate.getBestMm() ? "shorter" : "longer");
+                    Math.round(Math.abs(fixInBlock - estimate.getBestMm())), ahead ? "shorter" : "longer",
+                    ahead && ranOnMm <= 0.0f ? ""
+                            : ", and how late that Block's detector reports it empty (Train Tracking, Measurements)");
         }
         log.debug("{}: {}, head would be {}mm into {}; train tracking has it {} to {}mm: not used as a fix",
                 _activeTrain.getTrainName(), fix, fixInBlock, b.getDisplayName(USERSYS),
@@ -3142,10 +3152,12 @@ public class AutoActiveTrain implements ThrottleListener {
      * @param stopping the Allocated Section the stop is planned in
      * @param fixMm    where the fix puts the head, from the start of the
      *                 Section
+     * @param ranOnMm  how much of that is for the distance run since the tail
+     *                 left
      * @param fix      what put it there, for the log
      */
-    private synchronized void replanStopByDistance(AllocatedSection stopping, float fixMm, String fix) {
-        if (!tailFixAgrees(stopping, fixMm, fix)) {
+    private synchronized void replanStopByDistance(AllocatedSection stopping, float fixMm, float ranOnMm, String fix) {
+        if (!tailFixAgrees(stopping, fixMm, ranOnMm, fix)) {
             return;
         }
         float headMm = fixMm;

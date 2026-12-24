@@ -272,6 +272,11 @@
         <li>A detector known to report a train arriving late puts the train that much further
         on.</li>
 
+        <li>Where Dispatcher stops a train by distance with <a href=
+        "../dispatcher/NewTrain.shtml#reckoninblock">Reckon Position in Block</a>, the train's
+        rear leaving a Block places the train too: the distance it has run on since is allowed
+        for, from how late that Block's detector reports it empty and its Sensor's own delay.</li>
+
         <li>Where the delays in reporting a train arriving have been entered for the detectors at
         both ends of a crossing, the difference is taken off the time it took before the train is
         compared with its speed profile.</li>
