@@ -101,8 +101,29 @@ public class AutoTrainAction {
                         }
                     }
                 } else {
-                    log.debug("Ignored, Prestart Process already running.");
+                    log.debug("Prestart Process already running, starts at speed[{}]", speed);
+                    t.setDataWhat1Float(speed);
+                    t.setDataWhat2Float(distance);
                 }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Change the speed the train is to start at, if its start delay is
+     * counting down.
+     *
+     * @param distance the distance to reach the speed in, or below 0 for none
+     * @param speed    the speed
+     * @return true if its start delay is counting down, and takes the speed
+     */
+    protected synchronized boolean changeDelayedStart(float distance, float speed) {
+        for (TransitSectionAction t : _activeActionList) {
+            if (t.getWhenCode() == TransitSectionAction.PRESTARTDELAY && _delaying.containsKey(t)) {
+                t.setDataWhat1Float(speed);
+                t.setDataWhat2Float(distance);
                 return true;
             }
         }
@@ -383,6 +404,19 @@ public class AutoTrainAction {
         _delaying.keySet().retainAll(_loadsAfterTripEnd);
     }
 
+    /**
+     * Note that a speed an action asked for was not set: Dispatcher is
+     * stopping the train or holding it stopped, or its operator has stopped it
+     * or is driving it. It is not tried again.
+     *
+     * @param tsa the action
+     */
+    private void speedNotSet(TransitSectionAction tsa) {
+        log.info("{}: the Transit action to set its speed to {}% in Section {} is not applied: "
+                + "the train is stopping, or is to stand, or is not running automatically",
+                _activeTrain.getTrainName(), tsa.getDataWhat1(), tsa.getTargetTransitSection().getSectionName());
+    }
+
     // this method is called when an event has occurred, to check if action should be delayed.
     private synchronized void checkDelay(TransitSectionAction tsa) {
         int delay = tsa.getDataWhen();
@@ -510,7 +544,7 @@ public class AutoTrainAction {
             case TransitSectionAction.PRESTARTRESUME:
                 // set current speed either higher or lower than current value
                 log.trace("Resume After Prestart Setting Target[{}] Section:[{}]",tsa.getDataWhat1Float(),tsa.getTargetTransitSection().getSectionName());
-                _autoActiveTrain.setTargetSpeedByPass (tsa.getDataWhat2Float(),tsa.getDataWhat1Float());
+                _autoActiveTrain.startAfterDelay(tsa.getDataWhat2Float(), tsa.getDataWhat1Float());
                 completedAction(tsa);
                 break;
             case TransitSectionAction.SETCURRENTSPEED:
@@ -521,7 +555,9 @@ public class AutoTrainAction {
                 if (spd > _autoActiveTrain.getMaxSpeed()) {
                     spd = _autoActiveTrain.getMaxSpeed();
                 }
-                _autoActiveTrain.getAutoEngineer().setSpeedImmediate(spd * _autoActiveTrain.getSpeedFactor());
+                if (!_autoActiveTrain.setSpeedForAction(spd * _autoActiveTrain.getSpeedFactor())) {
+                    speedNotSet(tsa);
+                }
                 completedAction(tsa);
                 break;
             case TransitSectionAction.RAMPTRAINSPEED:
@@ -532,7 +568,9 @@ public class AutoTrainAction {
                 if (spdx > _autoActiveTrain.getMaxSpeed()) {
                     spdx = _autoActiveTrain.getMaxSpeed();
                 }
-                _autoActiveTrain.setTargetSpeed(spdx * _autoActiveTrain.getSpeedFactor());
+                if (!_autoActiveTrain.rampToSpeedForAction(spdx * _autoActiveTrain.getSpeedFactor())) {
+                    speedNotSet(tsa);
+                }
                 completedAction(tsa);
                 break;
             case TransitSectionAction.TOMANUALMODE:
@@ -699,7 +737,7 @@ public class AutoTrainAction {
                 break;
             case TransitSectionAction.ESTOP:
                 log.trace("EStop Section:[{}]",tsa.getTargetTransitSection().getSectionName());
-                _autoActiveTrain.getAutoEngineer().setSpeedImmediate(-1);
+                _autoActiveTrain.setSpeedForAction(-1.0f);
                 break;
             default:
                 log.error("illegal What code - {} - in call to executeAction  Section:[{}]",

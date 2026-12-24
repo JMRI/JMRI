@@ -230,6 +230,116 @@ public class AutoActiveTrain implements ThrottleListener {
         _autoEngineer.setTargetSpeed(distance, speed);
     }
 
+    /**
+     * Set the train's speed at once, for a Transit action. A stop is always
+     * made. A speed above zero is not set where it would undo a stop: while
+     * Dispatcher has told the train to stop, for track it has not been given,
+     * a signal or the end of its trip, or its operator has stopped it, or it
+     * is pausing or not running automatically. On its way to a stop at a
+     * stopping sensor, or as a Block empties, it may be slowed further.
+     * <p>
+     * This and the two methods after it are called while the train's actions
+     * are locked, so they don't lock this train too: a thread setting the
+     * train's speed for Dispatcher locks the train first, then its actions
+     * (for a start delay), and each could be left waiting for the other. The
+     * engineer decides and sets the speed in one step.
+     *
+     * @param speed the speed asked for, 0.0 to 1.0, or below 0 for an
+     *              emergency stop; the speed factor and the train's limits
+     *              are then applied to it
+     * @return true if it was set, or is what the train will start at when its
+     *         start delay is up
+     */
+    protected boolean setSpeedForAction(float speed) {
+        AutoEngineer engineer = _autoEngineer;
+        if (engineer == null || !mayRunForAction(speed)) {
+            return false;
+        }
+        if (speed > 0.0f && _autoTrainAction.changeDelayedStart(-1.0f, speed)) {
+            return true;
+        }
+        noteStartFromStand(speed);
+        return engineer.setSpeedForAction(speed, isStopStillToCome());
+    }
+
+    /**
+     * Ramp the train to a speed, for a Transit action, where
+     * {@link #setSpeedForAction} would set it.
+     *
+     * @param speed the speed asked for, 0.0 to 1.0
+     * @return true if it was set, or is what the train will start at when its
+     *         start delay is up
+     */
+    protected boolean rampToSpeedForAction(float speed) {
+        AutoEngineer engineer = _autoEngineer;
+        if (engineer == null || !mayRunForAction(speed)
+                || !engineer.maySetSpeedForAction(speed, isStopStillToCome())) {
+            return false;
+        }
+        if (speed > 0.0f && engineer.isStopped() && engineer.getTargetSpeed() == 0.0f
+                && _autoTrainAction.isDelayedStart(-1.0f, speed)) {
+            return true;
+        }
+        noteStartFromStand(speed);
+        return engineer.rampForAction(-1.0f, speed, isStopStillToCome());
+    }
+
+    /**
+     * Start the train as its start delay ends. It isn't started if Dispatcher
+     * has told it to stop meanwhile, as when the signal ahead has gone back to
+     * stop, or its operator has stopped it: it waits until Dispatcher next
+     * gives it a speed.
+     *
+     * @param distance the distance to reach the speed in, or below 0 for none
+     * @param speed    the speed to start at
+     * @return true if it was started
+     */
+    protected boolean startAfterDelay(float distance, float speed) {
+        AutoEngineer engineer = _autoEngineer;
+        if (engineer != null && mayRunForAction(speed)) {
+            noteStartFromStand(speed);
+            if (engineer.rampForAction(distance, speed, false)) {
+                return true;
+            }
+        }
+        log.debug("{}: start delay is up, but the train is to stand", _activeTrain.getTrainName());
+        return false;
+    }
+
+    /*
+     * Whether a speed may be set on this train as things are, leaving aside
+     * what Dispatcher last told it to do: a stop always, and a speed above
+     * zero while it is started and running automatically, and neither pausing
+     * nor stopped by its operator or as lost.
+     */
+    private boolean mayRunForAction(float speed) {
+        return speed <= 0.0f || canSpeedBeSetOrChecked();
+    }
+
+    /*
+     * Whether the train is on its way to a stop that is made when its stopping
+     * sensor goes active or a Block empties, whatever its speed until then.
+     */
+    private boolean isStopStillToCome() {
+        return (_stoppingBySensor || _stoppingByBlockOccupancy) && !_stoppingUsingSpeedProfile;
+    }
+
+    /*
+     * Tell the train to run: cancel any stop it is making, and note that
+     * Dispatcher's word to it is now to run. The caller sets its speed.
+     */
+    private synchronized void tellToRun() {
+        cancelStopInCurrentSection();
+        noteToldToRun(true);
+    }
+
+    private void noteToldToRun(boolean run) {
+        AutoEngineer engineer = _autoEngineer;
+        if (engineer != null) {
+            engineer.setToldToRun(run);
+        }
+    }
+
     /*
      * A train that moves off from a stand has its head somewhere in its current
      * Block, often at the far end, where it stopped for a signal; a stop planned
@@ -263,7 +373,7 @@ public class AutoActiveTrain implements ThrottleListener {
     }
 
     // the Block the train has stood in since its head entered it, or null
-    private Block _stoodIn = null;
+    private volatile Block _stoodIn = null;
 
     public int getSavedStatus() {
         return _savedStatus;
@@ -1123,12 +1233,9 @@ public class AutoActiveTrain implements ThrottleListener {
                 _resumingAutomatic = false;
                 _activeTrain.setStatus(ActiveTrain.RUNNING);
                 setupNewCurrentSignal(null, true);
-                // if no current signal use saved.
-                if (!isCurrentSignal()) {
-                    restoreSavedSpeedAndDirection();
-                } else {
-                    setSpeedBySignal();
-                }
+                // at the speed for where it is now. The one saved as it was handed over may be for track, or
+                // past a signal, that it may not go on to.
+                setSpeedBySignal();
             } else if (_dispatcher.getAutoAllocate()) {
                 // starting for the first time with automatic allocation of
                 // Sections
@@ -2275,7 +2382,7 @@ public class AutoActiveTrain implements ThrottleListener {
         }
         if (newSpeed > 0) {
             log.trace("setSpeedBySectionsAllocated isStopping[{}]",isStopping());
-            cancelStopInCurrentSection();
+            tellToRun();
             setTargetSpeed(getThrottleSettingFromSpeed(newSpeed));
         } else {
             waitingOnAllocation = true;
@@ -3197,6 +3304,7 @@ public class AutoActiveTrain implements ThrottleListener {
     }
 
     private synchronized void stopInCurrentSection(int task, StopContext context) {
+        noteToldToRun(false);  // whether or not it is standing already
         if (_currentAllocatedSection == null) {
             log.error("{}: Current allocated section null on entry to stopInCurrentSection", _activeTrain.getTrainName());
             setStopNow();
@@ -3867,7 +3975,7 @@ public class AutoActiveTrain implements ThrottleListener {
         log.debug("stoppingDistanceAdjust[{}] isReversed[{}] stopBySpeedProfileAdjust[{}]",stoppingDistanceAdjust,
                 _activeTrain.isTransitReversed(),_stopBySpeedProfileAdjust );
         if (speedState > STOP_SPEED) {
-            cancelStopInCurrentSection();
+            tellToRun();
             if (_currentRampRate == RAMP_SPEEDPROFILE && useSpeedProfile) {
                 // we are going to ramp up  / down using section length and speed profile
                 _autoEngineer.setTargetSpeed(_currentAllocatedSection.getLengthRemaining(_currentBlock)
@@ -3898,12 +4006,13 @@ public class AutoActiveTrain implements ThrottleListener {
                     throttleSetting,
                     speedState);
             if (throttleSetting > 0.009 && _currentRampRate != RAMP_SPEEDPROFILE && useSpeedProfile) {
-                if (cancelStopping) {cancelStopInCurrentSection();}
+                if (cancelStopping) {tellToRun();}
                 setTargetSpeed(throttleSetting); // apply speed factor and max
             } else if (throttleSetting > 0.009) {
-                if (cancelStopping) {cancelStopInCurrentSection();}
+                if (cancelStopping) {tellToRun();}
                 setTargetSpeed(_currentAllocatedSection.getLengthRemaining(_currentBlock)  * stopBySpeedProfileAdjust , throttleSetting);
             } else if (useSpeedProfile && _stopBySpeedProfile) {
+                noteToldToRun(false);
                 setTargetSpeed(0.0f);
                 _stoppingUsingSpeedProfile = true;
                 _autoEngineer.setTargetSpeed(_currentAllocatedSection.getLengthRemaining(_currentBlock)  * stopBySpeedProfileAdjust, 0.0f);
@@ -3939,7 +4048,7 @@ public class AutoActiveTrain implements ThrottleListener {
         }
         float decSpeed = (speed / mls);
         if (decSpeed > 0.0f) {
-            cancelStopInCurrentSection();
+            tellToRun();
             setTargetSpeed(decSpeed);
         } else {
             setTargetSpeed(0.0f);
@@ -4792,8 +4901,82 @@ public class AutoActiveTrain implements ThrottleListener {
          */
         public synchronized void setHalt(boolean halt) {
             if (halt) {
+                toldToRun = false;
                 this.setSpeedImmediate(0.0f);
             }
+        }
+
+        // Dispatcher's last word to the train: true to run, false to stop, or none yet
+        private boolean toldToRun = false;
+
+        /**
+         * Note what Dispatcher has told the train to do. It stands until
+         * Dispatcher next decides, whatever the train does meanwhile: a train
+         * told to stop may not have stopped yet, or may have been standing
+         * already.
+         *
+         * @param run true to run, false to stop
+         */
+        synchronized void setToldToRun(boolean run) {
+            toldToRun = run;
+        }
+
+        /**
+         * Whether the speed a Transit action asks for may be set. A stop
+         * always may. A speed above zero may while Dispatcher has the train
+         * running, a train that an action has stopped among them. Once
+         * Dispatcher has told the train to stop, for track it has not been
+         * given, a signal or the end of its trip, it may not: it would take
+         * the train on past where it must stand. The one exception is a stop
+         * that comes whatever the train's speed until then, at a stopping
+         * sensor or as a Block empties: an action may slow the train further
+         * on its way there.
+         *
+         * @param speed           the speed asked for
+         * @param stopStillToCome true if the train is on its way to such a stop
+         * @return true if it may be set
+         */
+        synchronized boolean maySetSpeedForAction(float speed, boolean stopStillToCome) {
+            return speed <= 0.0f || toldToRun
+                    || (stopStillToCome && applyMaxThrottleAndFactor(speed) <= targetSpeed);
+        }
+
+        /**
+         * Set the speed a Transit action asks for, at once, if it may be set.
+         *
+         * @param speed           the speed asked for
+         * @param stopStillToCome as for {@link #maySetSpeedForAction}
+         * @return true if it was set
+         */
+        synchronized boolean setSpeedForAction(float speed, boolean stopStillToCome) {
+            if (!maySetSpeedForAction(speed, stopStillToCome)) {
+                return false;
+            }
+            setSpeedImmediate(speed);
+            return true;
+        }
+
+        /**
+         * Take the train to the speed a Transit action asks for, or that it is
+         * to start at once its start delay is up, at its ramp rate, if it may
+         * be set.
+         *
+         * @param distance        the distance to reach the speed in, or below
+         *                        0 for none
+         * @param speed           the speed asked for
+         * @param stopStillToCome as for {@link #maySetSpeedForAction}
+         * @return true if it was set
+         */
+        synchronized boolean rampForAction(float distance, float speed, boolean stopStillToCome) {
+            if (!maySetSpeedForAction(speed, stopStillToCome)) {
+                return false;
+            }
+            if (distance < 0.0f) {
+                setTargetSpeed(speed);
+            } else {
+                setTargetSpeed(distance, speed);
+            }
+            return true;
         }
 
         /**
