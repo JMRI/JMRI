@@ -877,12 +877,15 @@ public class AutoActiveTrain implements ThrottleListener {
      *         tracking's figure where it has one; 0 if not reckoning
      */
     private float reckonedIntoCurrentBlock() {
+        float unseen = unseenIntoCurrentBlock();
         Float tracked = trackedIntoCurrentBlock();
-        if (tracked != null) {
+        if (tracked != null && unseen <= 0.0f) {
             return tracked;
         }
         HeadReckoner r = _headReckoner;
-        return (r == null || _throttle == null) ? 0.0f : r.mmInto(_currentBlock, _throttle.getIsForward());
+        float mm = unseen + ((r == null || _throttle == null) ? 0.0f
+                : r.mmInto(_currentBlock, _throttle.getIsForward()));
+        return tracked == null ? mm : Math.max(tracked, mm);
     }
 
     public void setStopBySpeedProfile(boolean tf) {
@@ -1439,16 +1442,21 @@ public class AutoActiveTrain implements ThrottleListener {
                 // the ghost Block ahead was held for this train, so showed occupied already: it went through it
                 log.debug("{}: went through ghost Block {}, held for it, into {}", _activeTrain.getTrainName(),
                         _nextBlock.getDisplayName(USERSYS), b.getDisplayName(USERSYS));
-                _activeTrain.setCurrentBlock(_currentBlock, _nextBlock);
-                _previousBlock = _currentBlock;
-                _currentBlock = _nextBlock;
-                _nextBlock = b;
+                wentThroughNextBlock(b);
+            } else if (b != _nextBlock) {
+                AllocatedSection ahead = occupiedAheadUnseen();
+                if (ahead != null && b == getNextBlock(_nextBlock, ahead)) {
+                    // the Block ahead showed occupied already, and the train has gone through it into the one after
+                    warnOccupiedAheadUnseen(b);
+                    wentThroughNextBlock(b);
+                }
             }
             if (b == _nextBlock || _nextBlock == null) {
                 _activeTrain.setCurrentBlock(_currentBlock, b);
                 _currentBlock = b;
                 _stoodIn = null;
                 reckonFromBlockStart(b);
+                noteIfEnteredUnseen(b);
                 if (_backstop != null) {
                     _backstop.headEntered(b);
                 }
@@ -1624,6 +1632,11 @@ public class AutoActiveTrain implements ThrottleListener {
                     setSpeedImmediate(-1); //Estop
                     setSavedStatus(_activeTrain.getStatus());
                     _activeTrain.setStatus(ActiveTrain.STOPPED);
+                } else if (b == _currentBlock) {
+                    AllocatedSection ahead = occupiedAheadUnseen();
+                    if (ahead != null) {
+                        goneOnInto(ahead);
+                    }
                 }
                 if (_dispatcher.getUseStrictTrainTracking() && isTrainLost()) {
                     log.error("{}:Train has no occupied section, disappeared leaving block[{}]",
@@ -1639,6 +1652,126 @@ public class AutoActiveTrain implements ThrottleListener {
             }
         }
         _autoTrainAction.handleBlockStateChange(as, b, state);
+    }
+
+    /**
+     * With Strict Occupancy Checking off, a Block ahead of the next one that
+     * goes occupied, as from a false detection, is passed over. If it still
+     * shows occupied when the train comes to it, the train is not seen to go
+     * into it: without {@link #goneOnInto} it would be taken to be in the Block
+     * before for good, and would run on through the rest of its route and past
+     * the end of it. The same goes for a Block that showed occupied when the
+     * train was started.
+     * <p>
+     * Only a train that is running and not stopping is followed so: one that is
+     * stopping in its Section, or standing at a signal, must not be set going.
+     *
+     * @return the train's allocated Section holding the next Block, if that
+     *         Block shows occupied without the train having been seen to enter
+     *         it; otherwise null
+     */
+    @CheckForNull
+    private AllocatedSection occupiedAheadUnseen() {
+        Block next = _nextBlock;
+        if (_dispatcher.getUseStrictTrainTracking() || next == null || next.getState() != Block.OCCUPIED
+                || _currentBlock == null || isStopping() || !canSpeedBeSetOrChecked()
+                || getTargetSpeed() <= 0.0f) {
+            return null;
+        }
+        // in the Section the train's Block is in, or the one after it. Not reckoned from the current Section: that
+        // moves on as a Section goes occupied, before the train is seen in the Block
+        AllocatedSection ahead = null;
+        java.util.List<AllocatedSection> allocated = _activeTrain.getAllocatedSectionList();
+        AllocatedSection from = null;
+        // the Section the train is leaving can have been released before the change of its Block is handled: the next
+        // one, showing occupied, counts as entered. They are released in order, so the first one left will do
+        boolean released = allocated.stream().noneMatch(as -> as.getSection().containsBlock(_currentBlock));
+        for (AllocatedSection as : allocated) {
+            if (from == null && as.getSection().containsBlock(_currentBlock)) {
+                from = as;
+            }
+            if ((released || (from != null && (as == from || as.getSection() == from.getNextSection())))
+                    && as.getSection().containsBlock(next)) {
+                ahead = as;
+                break;
+            }
+        }
+        // where its own report is still waiting to be handled, that will do
+        return (ahead == null || ahead.isInActiveBlockList(next)) ? null : ahead;
+    }
+
+    /**
+     * The train has gone through the next Block, not seen to enter it, into the
+     * one after it.
+     *
+     * @param b the Block after the next one, which has gone occupied
+     */
+    private void wentThroughNextBlock(Block b) {
+        _activeTrain.setCurrentBlock(_currentBlock, _nextBlock);
+        _previousBlock = _currentBlock;
+        _currentBlock = _nextBlock;
+        _nextBlock = b;
+    }
+
+    // set while the train is taken into a Block it wasn't seen to enter
+    private boolean _enteringUnseen = false;
+    // the Block the train was last taken into without being seen to enter it, or null
+    private Block _enteredUnseen = null;
+
+    /**
+     * The Block the train was in has emptied, so take it to have gone on into
+     * the next one, which showed occupied already. See
+     * {@link #occupiedAheadUnseen()}.
+     *
+     * @param ahead the train's allocated Section holding the next Block
+     */
+    private void goneOnInto(AllocatedSection ahead) {
+        Block into = _nextBlock;
+        warnOccupiedAheadUnseen(into);
+        // does nothing unless this is the Section after the current one
+        setNewCurrentSection(ahead);
+        _enteringUnseen = true;
+        try {
+            handleBlockStateChange(ahead, into, Block.OCCUPIED);
+        } finally {
+            _enteringUnseen = false;
+        }
+    }
+
+    private void warnOccupiedAheadUnseen(Block now) {
+        log.warn("{}: Block {} showed occupied before the train came to it, from Block {}. The train is taken to be in "
+                + "Block {} now.", _activeTrain.getTrainName(), _nextBlock.getDisplayName(USERSYS),
+                _currentBlock.getDisplayName(USERSYS), now.getDisplayName(USERSYS));
+    }
+
+    /**
+     * The head has entered a Block. Where it wasn't seen to, it is some way in
+     * by now, as if it had stood in it: a stop to be made in it is made at once,
+     * or, where the train reckons its position or stops by distance, from its
+     * length into the Block.
+     *
+     * @param b the Block
+     */
+    private void noteIfEnteredUnseen(Block b) {
+        _enteredUnseen = _enteringUnseen ? b : null;
+        if (_enteringUnseen) {
+            _stoodIn = b;
+        }
+    }
+
+    /**
+     * @return how far the head had gone into its Block, mm, when it was found to
+     *         be in it, where it wasn't seen to enter it: at most the train's
+     *         length, as the Block before had just emptied, or the whole Block
+     *         if the length isn't known; 0 for a Block it was seen to enter
+     */
+    private float unseenIntoCurrentBlock() {
+        if (_enteredUnseen == null || _enteredUnseen != _currentBlock) {
+            return 0.0f;
+        }
+        float block = getBlockLength(_currentBlock);
+        float train = getMaxTrainLengthMM();
+        return train > 0.0f ? Math.min(train, block) : block;
     }
 
     /**

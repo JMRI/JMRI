@@ -190,6 +190,17 @@
         </li>
 
         <li>
+          <a id="StrictOccupancyChecking" name="StrictOccupancyChecking"></a>
+          <p><strong>Strict Occupancy Checking</strong>, checked by default, stops an automatic
+          train at once when a Block further ahead of it than the next one goes occupied, as from
+          something else on its route or a false detection, or when none of the Sections allocated
+          to it shows occupied. The session log says which Block. Unchecked, the train runs on.
+          <span class="since">since 5.19.4</span>If the Block ahead still shows occupied when the
+          train comes to it, the train is followed through it, with a warning in the log. Before, it
+          was taken to be in the Block before for good, and ran on through its destination.</p>
+        </li>
+
+        <li>
           <a id="WaitWhereTrainsCanStop" name="WaitWhereTrainsCanStop"></a>
           <p>Check <strong>Wait Where Trains Can Stop</strong> if automatic trains run on past
           the end of short Sections they are stopped in. An automatic train can be stopped short
