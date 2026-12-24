@@ -884,7 +884,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
      * its fit is made from: older crossings are forgotten, so a detector
      * replaced or a debounce changed is learned again.
      *
-     * @since 5.19.3
+     * @since 5.19.4
      */
     public static final int FIT_CROSSINGS_KEPT = 40;
     /**
@@ -892,14 +892,14 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
      * taken from: older ones are forgotten, so a loco that has warmed up, or
      * a train made heavier, is learned again.
      *
-     * @since 5.19.3
+     * @since 5.19.4
      */
     public static final int ARRIVALS_KEPT = 20;
     /**
      * How many of a train's latest crossings are looked at for whether it
      * has started to run faster.
      *
-     * @since 5.19.3
+     * @since 5.19.4
      */
     public static final int ARRIVALS_LATEST = 5;
     /**
@@ -908,7 +908,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
      * detector offset is taken to be measured: the same as a group's in
      * {@link DetectorDelays#CONSISTENT_RESIDUAL_SECONDS}.
      *
-     * @since 5.19.3
+     * @since 5.19.4
      */
     public static final double FIT_SCATTER_SECONDS = DetectorDelays.CONSISTENT_RESIDUAL_SECONDS;
     /** A crossing further than this many robust deviations off the fit is left out of it. */
@@ -1074,7 +1074,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
          *
          * @return the scatter in seconds; NaN if too few crossings, or at too
          *         few speeds, have been compared to fit
-         * @since 5.19.3
+         * @since 5.19.4
          */
         public double getFitScatter() {
             Fit f = fit();
@@ -1085,7 +1085,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
          * @return how many of the latest crossings compared the fit is made
          *         from, those far off it left out; 0 if too few, or at too
          *         few speeds, to fit
-         * @since 5.19.3
+         * @since 5.19.4
          */
         public int getFitCrossings() {
             Fit f = fit();
@@ -1529,7 +1529,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
          *
          * @return how late, as a fraction of the time predicted, as
          *         {@link #getLate()} gives it
-         * @since 5.19.3
+         * @since 5.19.4
          */
         public double getLateNow() {
             double late = getLate();
@@ -1555,7 +1555,7 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
          * is wrong with it, its length or its detector's delay.
          *
          * @return the error as a fraction; 0 with fewer than two crossings
-         * @since 5.19.3
+         * @since 5.19.4
          */
         public double getLateError() {
             return medianError(recentBlocks);
