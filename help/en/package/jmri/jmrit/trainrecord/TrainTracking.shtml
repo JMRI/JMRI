@@ -38,6 +38,13 @@
       well, check <strong>Tools &gt; Train Tracking &gt; Place Trains from Values Blocks Pass
       Along</strong>; it is off unless checked.</p>
 
+      <p id="putDownBeside"><span class="since">since 5.19.4</span>A train put down beside
+      another first shows as a Block going occupied, which may be taken as the other train moving
+      on. When the train is then placed there, the other is put back where it was, if it had not
+      been seen to move, or known to be told to. And when two trains standing one behind the other
+      are driven off, either could have entered the Block between them; once one is seen to go on
+      the other way, not told to turn back, the other is taken to have entered it.</p>
+
       <p id="stoppingTime">When several trains could have entered a Block and only one of them
       was moving, that one has entered it, provided the others had been told to stop long enough
       before to have stopped. A train has stopped two seconds after its decoders' deceleration

@@ -1178,6 +1178,138 @@ public class TrainRecordWatcherTest {
     }
 
     @Test
+    public void testATrainPutDownBesideAnotherIsNotTheOtherMovingOn() {
+        // nothing is known of what drives T1, standing in B: when C shows occupied T1 is taken to have entered it. Then
+        // T2 is said to be in C: it was T2, put down there
+        Block[] b = line("A", "B", "C", "D");
+        TrainRecord t1 = manager.newRecord("T1");
+        place(t1, true, b[1]);
+        occupy(b[2]);
+        assertEquals(List.of(b[2], b[1]), t1.getBlocks(), "no other train could have entered C");
+        TrainRecord t2 = manager.newRecord("T2");
+        ThreadingUtil.runOnLayout(() -> t2.place(List.of(b[2]), true));
+        assertEquals(List.of(b[1]), t1.getBlocks(), "T1 is where it was");
+        assertEquals(Confidence.CONFIRMED, t1.getConfidence());
+        assertEquals(Rule.AMBIGUITY_CLEARED, t1.getConfidenceReason().getRule(), "no longer for having entered C");
+        assertNull(t1.getLeadingEnd(), "and hasn't been seen to move");
+        assertEquals(1, t1.getTrail().size());
+        occupy(b[3]);
+        clear(b[2]);
+        assertEquals(List.of(b[3]), t2.getBlocks(), "T2 moves on");
+        assertEquals(List.of(b[1]), t1.getBlocks());
+    }
+
+    @Test
+    public void testATrainPutDownBetweenTwoOthers() {
+        Block[] b = line("A", "B", "C");
+        TrainRecord t1 = manager.newRecord("T1");
+        place(t1, false, b[0]);
+        TrainRecord t3 = manager.newRecord("T3");
+        place(t3, false, b[2]);
+        occupy(b[1]);
+        assertEquals(Confidence.AMBIGUOUS, t1.getConfidence(), "either could have entered B");
+        TrainRecord t2 = manager.newRecord("T2");
+        ThreadingUtil.runOnLayout(() -> t2.place(List.of(b[1]), true, Rule.PLACED_BY_OPERATOR));
+        assertEquals(List.of(b[1]), t2.getBlocks());
+        assertEquals(List.of(b[0]), t1.getBlocks());
+        assertEquals(Confidence.CONFIRMED, t1.getConfidence(), "neither did");
+        assertEquals(List.of(b[2]), t3.getBlocks());
+        assertEquals(Confidence.CONFIRMED, t3.getConfidence());
+    }
+
+    @Test
+    public void testATrainPutDownBesideAnotherNamedByTheBlocksValue() {
+        Block[] b = line("A", "B", "C");
+        TrainRecord t1 = manager.newRecord("T1");
+        place(t1, true, b[0]);
+        TrainRecord t2 = manager.newRecord("T2");
+        occupy(b[1]);
+        ThreadingUtil.runOnLayout(() -> b[1].setValue("T2"));
+        assertEquals(List.of(b[1]), t2.getBlocks());
+        assertEquals(List.of(b[0]), t1.getBlocks(), "it was T2, not T1 moving on");
+    }
+
+    @Test
+    public void testATrainKnownToBeRunningKeepsTheBlockItEnteredWhenAnotherIsPutThere() {
+        Block[] b = line("A", "B", "C");
+        TrainRecord t1 = train("T1", 3, 0.4f, nanos);
+        place(t1, true, b[0]);
+        occupy(b[1]);
+        TrainRecord t2 = manager.newRecord("T2");
+        ThreadingUtil.runOnLayout(() -> t2.place(List.of(b[1]), true));
+        assertEquals(List.of(b[1], b[0]), t1.getBlocks(), "it was told to run on into B");
+    }
+
+    @Test
+    public void testATrainSeenToMoveKeepsTheBlockItEnteredWhenAnotherIsPutThere() {
+        // nothing is known of what drives T1, but it has come from A through B into C and stands across the two: T2,
+        // put down in C beside it, doesn't make that wrong
+        Block[] b = line("A", "B", "C", "D");
+        TrainRecord t1 = manager.newRecord("T1");
+        place(t1, true, b[0]);
+        occupy(b[1]);
+        clear(b[0]);
+        occupy(b[2]);
+        TrainRecord t2 = manager.newRecord("T2");
+        ThreadingUtil.runOnLayout(() -> t2.place(List.of(b[2]), true, Rule.PLACED_BY_OPERATOR));
+        assertEquals(List.of(b[2], b[1]), t1.getBlocks());
+        assertEquals(End.FRONT, t1.getLeadingEnd());
+    }
+
+    @Test
+    public void testTwoTrainsDrivenOffOneBehindTheOther() {
+        // T1 in B and T2 in D, both just put down, are told to run forward: C, between them, shows occupied, and
+        // nothing says which way either goes. Then T2 enters E: it is going away from C, so T1 is what entered it
+        Block[] b = line("A", "B", "C", "D", "E", "F");
+        TrainRecord t1 = train("T1", 3, 0.4f, nanos);
+        TrainRecord t2 = train("T2", 4, 0.4f, nanos);
+        place(t1, true, b[1]);
+        place(t2, true, b[3]);
+        long entered = occupy(b[2]);
+        assertEquals(Confidence.AMBIGUOUS, t1.getConfidence());
+        assertEquals(Confidence.AMBIGUOUS, t2.getConfidence());
+        occupy(b[4]);
+        assertEquals(List.of(b[4], b[3]), t2.getBlocks());
+        assertEquals(Confidence.CONFIRMED, t2.getConfidence());
+        assertEquals(List.of(b[2], b[1]), t1.getBlocks(), "T1 is what entered C");
+        assertEquals(Confidence.CONFIRMED, t1.getConfidence());
+        assertEquals(entered, last(t1).getTimeNanos(), "when C showed occupied");
+        assertEquals(TrainRecord.Reason.Rule.SETTLED_BY_DIRECTION, t1.getReason(b[2]).getRule());
+    }
+
+    @Test
+    public void testNotSettledByWayGoneOnAStandingTrain() {
+        // T1 was told to stop long before, and T2 only just before C showed occupied, so it may still be rolling: T2
+        // rolling on away from C doesn't put T1 there
+        Block[] b = line("A", "B", "C", "D", "E", "F");
+        TrainRecord t1 = train("T1", 3, 0f, nanos - 60_000_000_000L);
+        TrainRecord t2 = train("T2", 4, 0.4f, nanos);
+        place(t1, true, b[1]);
+        place(t2, true, b[3]);
+        command(t2, 0f, true);
+        occupy(b[2]);
+        assertEquals(Confidence.AMBIGUOUS, t1.getConfidence());
+        occupy(b[4]);
+        assertEquals(List.of(b[1]), t1.getBlocks(), "still where it stands");
+    }
+
+    @Test
+    public void testNotSettledByWayGoneWhereTheOtherTurnedBack() {
+        // as above, but T2 was told to turn back after C showed occupied: it may have been in C, and gone on into E
+        Block[] b = line("A", "B", "C", "D", "E", "F");
+        TrainRecord t1 = train("T1", 3, 0.4f, nanos);
+        TrainRecord t2 = train("T2", 4, 0.4f, nanos);
+        place(t1, true, b[1]);
+        place(t2, true, b[3]);
+        occupy(b[2]);
+        nanos += 500_000_000L;
+        command(t2, 0.4f, false);
+        occupy(b[4]);
+        assertEquals(List.of(b[1]), t1.getBlocks());
+        assertEquals(Confidence.AMBIGUOUS, t1.getConfidence());
+    }
+
+    @Test
     public void testFrontBlockEmptyingUnderAStoppedTrainIsLeft() {
         // T1 was told to stop long ago: G emptying is the front leaving it, as before
         Block[] b = line("E", "F", "G");

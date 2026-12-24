@@ -102,6 +102,8 @@ public class TrainRecordWatcher {
     private final Map<Block, List<Candidate>> ambiguous = new HashMap<>();
     /** Blocks occupied with no train to explain it, until they empty or a train is taken to be there. */
     private final Set<Block> unexplained = new HashSet<>();
+    /** Trains not seen to move before, taken to have entered a Block for want of any other, as they were before. */
+    private final Map<DefaultTrainRecord, Guess> guesses = new HashMap<>();
     private final PropertyChangeListener blockManagerListener = this::blockManagerChanged;
     private final PropertyChangeListener instanceManagerListener = this::instanceManagerChanged;
     private TurnoutTimes turnoutTimes;
@@ -210,6 +212,7 @@ public class TrainRecordWatcher {
         ambiguous.clear();
         unexplained.clear();
         beforeAmbiguity.clear();
+        guesses.clear();
     }
 
     private void instanceManagerChanged(PropertyChangeEvent e) {
@@ -264,6 +267,44 @@ public class TrainRecordWatcher {
         ambiguous.values().forEach(list -> list.removeIf(c -> !c.record.isPlaced() || c.record.isDisposed()));
         ambiguous.values().removeIf(List::isEmpty);
         beforeAmbiguity.keySet().removeIf(r -> !r.isPlaced() || r.isDisposed());
+        guesses.keySet().removeIf(r -> !r.isPlaced() || r.isDisposed());
+    }
+
+    /**
+     * A train was placed: it is what its Blocks show occupied. Another that
+     * may have entered one of them didn't. One that was taken to have for
+     * want of any other is where it was before, if it is still seen there,
+     * had not been seen to move since it was placed, and wasn't known to be
+     * told to. This is how a train put down beside another looks: the Block
+     * goes occupied before anything says which train is there.
+     *
+     * @param placed the train
+     * @since 5.19.4
+     */
+    @InvokeOnLayoutThread
+    public void placed(@Nonnull DefaultTrainRecord placed) {
+        guesses.remove(placed);
+        beforeAmbiguity.remove(placed);
+        ambiguous.values().forEach(list -> list.removeIf(c -> c.record == placed));
+        ambiguous.values().removeIf(List::isEmpty);
+        for (Block block : placed.getBlocks()) {
+            unexplained.remove(block);
+            // a value may be put right by another, which can still name one of these
+            List<Candidate> others = placed.isIdentifiedByValue() ? null : ambiguous.remove(block);
+            if (others != null) {
+                restore(block, others);
+            }
+            for (Map.Entry<DefaultTrainRecord, Guess> e : new ArrayList<>(guesses.entrySet())) {
+                DefaultTrainRecord r = e.getKey();
+                Guess before = e.getValue();
+                if (before.entered == block && before.blocks.stream()
+                        .anyMatch(b -> detector(b) != null && b.getState() == Block.OCCUPIED)) {
+                    guesses.remove(r);
+                    r.notEntered(block, before.blocks, before.frontKnown, before.leading,
+                            reason(Reason.Rule.AMBIGUITY_CLEARED, block, Instant.now()));
+                }
+            }
+        }
     }
 
     private void blockManagerChanged(PropertyChangeEvent e) {
@@ -431,6 +472,71 @@ public class TrainRecordWatcher {
             placer.unexplained(block, true);
             unexplained.add(block);
         }
+        settleByWayGone(timeNanos);
+    }
+
+    /**
+     * Of several trains that could have entered a Block, leave out any that
+     * has since been seen to enter another Block, told no other direction
+     * since before: it was going the other way. If that leaves one, it was
+     * that one. Two trains standing one behind the other when they are put
+     * down, then driven off, are both next to the Block between them, with
+     * nothing yet to say which way either goes.
+     *
+     * @param now when a Block last went occupied
+     */
+    private void settleByWayGone(long now) {
+        for (Map.Entry<Block, List<Candidate>> e : new ArrayList<>(ambiguous.entrySet())) {
+            Block block = e.getKey();
+            List<Candidate> candidates = e.getValue();
+            if (ambiguous.get(block) != candidates || candidates.size() < 2) {
+                continue; // settled meanwhile
+            }
+            List<Candidate> gone = new ArrayList<>(candidates);
+            gone.removeIf(c -> !hasGoneTheOtherWay(c, block, now));
+            List<Candidate> left = new ArrayList<>(candidates);
+            left.removeAll(gone);
+            if (gone.isEmpty() || left.size() != 1) {
+                continue;
+            }
+            Candidate one = left.get(0);
+            if (one.end() == null || hasEnteredSince(one) || Boolean.FALSE.equals(isMoving(one.record, one.timeNanos))) {
+                continue; // it has moved some other way since, or was standing: not known to be the one either
+            }
+            ambiguous.remove(block);
+            restore(block, gone);
+            one.record.entered(one.through(Objects.requireNonNull(one.end(), "end")), block, one.end(),
+                    one.timeNanos, one.time, Reason.Rule.SETTLED_BY_DIRECTION);
+            beforeAmbiguity.remove(one.record);
+            leaveEmptyFarEnd(one.record);
+            settleByWayGone(now); // which may settle where that one was in doubt too
+            return;
+        }
+    }
+
+    /**
+     * @return true if the train has been seen to enter a Block since it could
+     *         have entered this one
+     */
+    private static boolean hasEnteredSince(@Nonnull Candidate c) {
+        List<TrainRecord.TrailEntry> trail = c.record.getTrail();
+        return !trail.isEmpty() && trail.get(trail.size() - 1).getFrom() != null
+                && trail.get(trail.size() - 1).getTimeNanos() > c.timeNanos;
+    }
+
+    /**
+     * @param c     a train that could have entered a Block
+     * @param block the Block
+     * @param now   a later moment
+     * @return true if it has since entered another Block, which doesn't join
+     *         that one, with its lead loco told no other direction from when
+     *         the Block went occupied until then
+     */
+    private static boolean hasGoneTheOtherWay(@Nonnull Candidate c, @Nonnull Block block, long now) {
+        List<TrainRecord.TrailEntry> trail = c.record.getTrail();
+        Block entered = hasEnteredSince(c) ? trail.get(trail.size() - 1).getBlock() : null;
+        return entered != null && entered != block && !joinedBySetPath(entered, block)
+                && sameDirectionSince(c.record, c.timeNanos, now);
     }
 
     /**
@@ -901,7 +1007,14 @@ public class TrainRecordWatcher {
         // left showing occupied for a moment, say), and it hasn't reversed, so the same end still leads
         TrainRecord.End leading = c.record.getLeadingEnd();
         boolean behind = leading != null && Boolean.TRUE.equals(isBehind(c, block, c.timeNanos));
+        Guess before = settled || leading != null || Boolean.TRUE.equals(isMoving(c.record, c.timeNanos)) ? null
+                : new Guess(block, c.record);
         c.record.entered(c.through(atFirst), block, atFirst, c.timeNanos, c.time, settled);
+        if (before == null) {
+            guesses.remove(c.record);
+        } else {
+            guesses.put(c.record, before);
+        }
         if (behind) {
             c.record.keepLeadingEnd(leading);
         }
@@ -1705,6 +1818,24 @@ public class TrainRecordWatcher {
             }
         }
         return true;
+    }
+
+    /**
+     * A train as it was before it was taken to have entered a Block.
+     */
+    private static final class Guess {
+
+        final Block entered;
+        final List<Block> blocks;
+        final boolean frontKnown;
+        final TrainRecord.End leading;
+
+        Guess(Block entered, DefaultTrainRecord record) {
+            this.entered = entered;
+            this.blocks = record.getBlocks();
+            this.frontKnown = record.isFrontKnown();
+            this.leading = record.getLeadingEnd();
+        }
     }
 
     /**

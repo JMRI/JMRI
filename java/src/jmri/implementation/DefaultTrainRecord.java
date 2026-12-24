@@ -851,6 +851,39 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
     }
 
     /**
+     * The train was not what showed the Block it was last taken to have
+     * entered occupied: it is as it was before. Called by the
+     * {@link TrainRecordWatcher}. Nothing happens if it has entered or left a
+     * Block since.
+     *
+     * @param block      the Block
+     * @param before     the Blocks it was in before, front first
+     * @param frontKnown true if its front was known then
+     * @param leading    the end that led then, or null
+     * @param reason     why
+     */
+    @InvokeOnLayoutThread
+    void notEntered(@Nonnull Block block, @Nonnull List<Block> before, boolean frontKnown, @CheckForNull End leading,
+            @Nonnull Reason reason) {
+        if (disposed || trail.isEmpty() || trail.getLast().getBlock() != block || !blocks.contains(block)
+                || !blocks.containsAll(before)) {
+            return;
+        }
+        List<Block> old = getBlocks();
+        blocks.clear();
+        blocks.addAll(before);
+        blockReasons.keySet().retainAll(before);
+        trail.removeLast();
+        setDirection(frontKnown, leading);
+        if (confidence == Confidence.AMBIGUOUS) {
+            addToHistory(reason); // still in doubt at another Block
+        } else {
+            setConfidence(Confidence.CONFIRMED, reason);
+        }
+        firePropertyChange(PROPERTY_BLOCKS, old, getBlocks());
+    }
+
+    /**
      * The train has left a Block at one end of the Blocks it is in, while it
      * is still in others. Called by the {@link TrainRecordWatcher}.
      *
