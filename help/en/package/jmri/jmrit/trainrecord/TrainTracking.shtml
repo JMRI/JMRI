@@ -390,6 +390,13 @@
       profile, the Block is held until the front reaches a Block far enough on. A train that
       stops holds the Blocks behind it until it moves on.</p>
 
+      <p><span class="since">since 5.19.4</span>A train that no detector sees any longer may have
+      gone on into a Block that has none, or a ghost Block. The Blocks of that kind ahead of it,
+      along the paths that are set and as far as the next Block with a detector, are held until it
+      is seen again. A train that had stopped before its detector lost it, as when the power to its
+      siding is turned off, or that was placed where no detector sees it, holds only its own Blocks
+      until it is told to move.</p>
+
       <h2 id="blockTable">The Block Table</h2>
 
       <p>The Block Table has a <strong>Train</strong> column, showing the trains train tracking

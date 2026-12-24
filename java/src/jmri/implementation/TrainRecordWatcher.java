@@ -862,7 +862,7 @@ public class TrainRecordWatcher {
      *         command to the loco is heard leaves it as it was.
      */
     @CheckForNull
-    static Boolean isMoving(@Nonnull TrainRecord r, long timeNanos, double stoppedAfterSeconds) {
+    public static Boolean isMoving(@Nonnull TrainRecord r, long timeNanos, double stoppedAfterSeconds) {
         jmri.BasicRosterEntry entry = r.getFirstRosterEntry();
         jmri.LocoAddress lead = entry == null ? null : entry.getDccLocoAddress();
         if (lead == null) {

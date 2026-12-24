@@ -2,6 +2,7 @@ package jmri.jmrit.trainrecord;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -186,6 +187,87 @@ public class TrainExtentTest {
                 "a marker anywhere: the whole length either way");
         r.setDetection(TrainRecord.Detection.HEAD_AND_TAIL);
         assertArrayEquals(new double[]{0, 0}, TrainExtent.uncovered(r), 0.001);
+    }
+
+    @Test
+    public void testGoneOnIntoTrackWithNoDetector() {
+        Block z = detected("Z", 500);
+        Block a = detected("A", 500);
+        Block dark = InstanceManager.getDefault(BlockManager.class).provideBlock("IBDARK");
+        Block ghost = detected("GHOST", 200);
+        ghost.setIsGhost(true);
+        Block b = detected("B", 500);
+        chain(z, a, dark, ghost, b);
+        TrainRecord r = placed(TrainRecord.Detection.ENTIRE_TRAIN, null, true, z);
+        move(z, a);
+        assertEquals(List.of(a), blocks(TrainExtent.of(r)), "seen in A");
+        clear(a);
+        assertEquals(List.of(a), r.getBlocks(), "the record keeps it in A");
+        List<TrainExtent.Entry> extent = TrainExtent.of(r);
+        assertEquals(List.of(a, dark, ghost), blocks(extent), "it may be in either of the next two, not back in Z");
+        assertEquals(TrainRecord.End.FRONT, extent.get(1).getEnd());
+        occupy(b);
+        assertFalse(blocks(TrainExtent.of(r)).contains(a), "seen in B, it has left A");
+        assertTrue(blocks(TrainExtent.of(r)).contains(b));
+    }
+
+    /** A train led by loco 7, placed, whose loco was told to run at a speed that long ago. */
+    private TrainRecord commanded(float speed, long nanosAgo, Block block) {
+        jmri.jmrit.roster.RosterEntry entry = new jmri.jmrit.roster.RosterEntry();
+        entry.setId("Class 08");
+        entry.setDccAddress("7");
+        TrainRecord r = ThreadingUtil.runOnGUIwithReturn(() -> {
+            TrainRecord t = manager.newRecord("Shunter");
+            t.setRosterEntries(List.of(entry));
+            t.place(List.of(block), true);
+            return t;
+        });
+        command(speed, System.nanoTime() - nanosAgo);
+        JUnitUtil.waitFor(() -> r.getCommands().size() == 1, "the command reached the record");
+        return r;
+    }
+
+    private void command(float speed, long atNanos) {
+        jmri.LocoSpeedSource source = new jmri.LocoSpeedSource() {
+            @Override
+            public void addLocoSpeedListener(jmri.LocoSpeedSource.Listener listener) {
+                listener.speedCommanded(new jmri.DccLocoAddress(7, false), speed, true, atNanos);
+            }
+
+            @Override
+            public void removeLocoSpeedListener(jmri.LocoSpeedSource.Listener listener) {
+            }
+        };
+        ThreadingUtil.runOnLayout(() -> InstanceManager.store(source, jmri.LocoSpeedSource.class));
+    }
+
+    @Test
+    public void testParkedWithNoDetectorHoldsOnlyItsOwnBlock() {
+        // two Blocks of a yard with no detectors: the train stands where it was put until it is told to move
+        Block a = InstanceManager.getDefault(BlockManager.class).provideBlock("IBYARD1");
+        Block b = InstanceManager.getDefault(BlockManager.class).provideBlock("IBYARD2");
+        chain(a, b);
+        TrainRecord r = commanded(0f, 60_000_000_000L, a);
+        assertEquals(List.of(a), blocks(TrainExtent.of(r)), "nothing says it has moved");
+        command(0.4f, System.nanoTime());
+        JUnitUtil.waitFor(() -> r.getCommands().size() == 2, "told to move");
+        assertEquals(List.of(a, b), blocks(TrainExtent.of(r)));
+    }
+
+    @Test
+    public void testParkedTrainNoLongerSeenHoldsOnlyItsOwnBlock() {
+        // as when the power to its siding is turned off
+        Block a = detected("A", 500);
+        Block dark = InstanceManager.getDefault(BlockManager.class).provideBlock("IBDARK");
+        chain(a, dark);
+        occupy(a);
+        TrainRecord r = commanded(0f, 60_000_000_000L, a);
+        clear(a);
+        assertEquals(TrainRecord.Confidence.ESTIMATED, r.getConfidence());
+        assertEquals(List.of(a), blocks(TrainExtent.of(r)), "it had stopped long before");
+        command(0.4f, System.nanoTime());
+        JUnitUtil.waitFor(() -> r.getCommands().size() == 2, "told to move");
+        assertEquals(List.of(a, dark), blocks(TrainExtent.of(r)));
     }
 
     @Test
