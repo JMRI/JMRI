@@ -245,10 +245,11 @@ public class AutoTrainAction {
 
     // this method is called with the state the Block changed to
     protected synchronized void handleBlockStateChange(AllocatedSection as, Block b, int state) {
-        // Ignore call if not waiting on Block state change
-        for (int i = 0; i < _activeActionList.size(); i++) {
-            if (_activeActionList.get(i).getWaitingForBlock()) {
-                TransitSectionAction tsa = _activeActionList.get(i);
+        // Ignore call if not waiting on Block state change.
+        // Walk a copy: an action with no delay runs at once and removes itself from
+        // _activeActionList (completedAction), which made a loop by index skip the action after it.
+        for (TransitSectionAction tsa : new ArrayList<>(_activeActionList)) {
+            if (tsa.getWaitingForBlock() && _activeActionList.contains(tsa)) {
                 Block target = InstanceManager.getDefault(jmri.BlockManager.class).getBlock(tsa.getStringWhen());
                 if (b == target) {
                     // waiting on state change for this block
@@ -270,12 +271,13 @@ public class AutoTrainAction {
             }
         }
         // perform any actions triggered by leaving Section
-        for (int i = 0; i < _activeActionList.size(); i++) {
-            if (_activeActionList.get(i).getWaitingForSectionExit()
-                    && (_activeActionList.get(i).getTargetTransitSection() == ts)) {
+        // Walk a copy, as for a Block's change: most actions remove themselves as they run.
+        for (TransitSectionAction tsa : new ArrayList<>(_activeActionList)) {
+            if (_activeActionList.contains(tsa) && tsa.getWaitingForSectionExit()
+                    && (tsa.getTargetTransitSection() == ts)) {
                 // this action is waiting for this Section to exit
                 // no delay on exit
-                executeAction(_activeActionList.get(i));
+                executeAction(tsa);
             }
         }
         // cancel any O/S actions not triggered.
