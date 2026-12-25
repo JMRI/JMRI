@@ -818,7 +818,11 @@
           <p>With <strong>Auto Allocate</strong> on, releasing a Section ahead of a train also ticks
           the train's <strong>Held</strong> box in the Active Trains table, so that the Section is not
           allocated to it again straight away. Untick <strong>Held</strong> to let the train carry on.
-          Releasing Sections from scripts, Logix or LogixNG is not restricted.</p>
+          Releasing Sections from scripts, Logix or LogixNG is not restricted.
+          <span class="since">since 5.19.4</span>If the Section directly ahead of a running automatic
+          train is released that way, the train is stopped at once, as the Section can be allocated to
+          another train. How far it runs on depends on its decoder's deceleration (CV4). It goes on
+          when the Section is allocated to it again.</p>
         </li>
       </ul>
 

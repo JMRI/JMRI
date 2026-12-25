@@ -63,6 +63,8 @@ public class AutoActiveTrain implements ThrottleListener {
         _lbManager = InstanceManager.getDefault(jmri.jmrit.display.layoutEditor.LayoutBlockManager.class);
         // listen for additions in our allocated section table
         at.addPropertyChangeListener("sectionallocated",this::handleAnotherSectionAllocatedChange);
+        // and for a Section taken from it
+        at.addPropertyChangeListener(ActiveTrain.PROPERTY_SECTION_DEALLOCATED, this::handleSectionDeallocated);
     }
 
     /* Speed aspects as defined by Douglas A. Kerr - "Rail Signal Aspects and Indications"
@@ -1385,6 +1387,48 @@ public class AutoActiveTrain implements ThrottleListener {
             waitingOnAllocation = false;
             setSpeedBySignal();
         }
+    }
+
+    /**
+     * A Section is no longer allocated to the train. Where it is the next one
+     * and the train is running, as when a script releases it, or an Entry/Exit
+     * route that a train of Dispatcher's was to run on through is cancelled,
+     * the train must not go on into it: it can be given to another at once.
+     * <p>
+     * Dealt with later, on the layout thread (Swing thread), as the thread that
+     * released it may be waited for by one that has this train's lock.
+     *
+     * @param evt the change, its old value the Allocated Section
+     */
+    private void handleSectionDeallocated(PropertyChangeEvent evt) {
+        AllocatedSection as = (AllocatedSection) evt.getOldValue();
+        // one it has entered is behind it, though it may come to that again on its next time round
+        if (as.getSection() == _nextSection && !as.getEntered() && !_activeTrain.isTerminating()
+                && _activeTrain.getStatus() != ActiveTrain.DONE) {
+            jmri.util.ThreadingUtil.runOnLayoutEventually(this::stopIfNextSectionTaken);
+        }
+    }
+
+    /**
+     * Stop a running train at once if its next Section isn't allocated to it
+     * any more. It is somewhere along its Section by now, so there may be
+     * little room left: a stop planned over the length of the Section would run
+     * on past the end. One that is stopping in its Section already goes on to
+     * that stop. The train goes on when it is allocated its next Section.
+     */
+    private synchronized void stopIfNextSectionTaken() {
+        if (_nextSection == null || _currentAllocatedSection == null || checkAllocationsAhead()
+                || !canSpeedBeSetOrChecked()) {
+            return;
+        }
+        waitingOnAllocation = true;
+        if (_autoEngineer.isStopped() || isStopping()) {
+            return;
+        }
+        log.info("{}: Section {} ahead is no longer allocated to it: stopped in {}", _activeTrain.getTrainName(),
+                _nextSection.getDisplayName(USERSYS), _currentAllocatedSection.getSection().getDisplayName(USERSYS));
+        setStopNow();
+        startWaitForTrainToStop(NO_TASK);
     }
 
     /**

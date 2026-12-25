@@ -3440,6 +3440,12 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         }
         allocationRequestTableModel.fireTableDataChanged();
         activeTrainsTableModel.fireTableDataChanged();
+        if (_AutoAllocate && !terminatingTrain && !as.getEntered() && as.getActiveTrain().holdAllocation()
+                && as.getActiveTrain().getNextSectionToAllocate() == as.getSection()) {
+            // a Section ahead of the train is released, and the train held so that it isn't allocated it again yet:
+            // ask for it again, for when the train is held no longer
+            requestNextAllocation(as.getActiveTrain());
+        }
         if (_AutoAllocate) {
             queueScanOfAllocationRequests();
         }
@@ -4513,6 +4519,8 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                         return;
                     }
                     at.holdAllocation(false);
+                    // the request it was held from is looked at now, not when something else changes
+                    queueScanOfAllocationRequests();
                 }
             }
         }
