@@ -1116,14 +1116,19 @@ public class RosterEntry extends ArbitraryBean implements RosterObject, BasicRos
                     val = fn.getText();
                 }
                 if ((this.getFunctionLabel(num) == null) || (source.equalsIgnoreCase("model"))) {
-                    this.setFunctionLabel(num, val);
+                    String roles = fn.getAttributeValue(FUNCTION_ROLES_ATTRIBUTE);
+                    // a function kept for its roles alone has no label
+                    this.setFunctionLabel(num, roles != null && val.isEmpty() ? null : val);
                     this.setFunctionLockable(num, "true".equals(lock));                    
                     if (visible != null){
                         this.setFunctionVisible(num, "true".equals(visible));
                     }
-                    String roles = fn.getAttributeValue(FUNCTION_ROLES_ATTRIBUTE);
                     if (roles != null) {
-                        this.setFunctionRoles(num, rolesFromString(roles));
+                        Set<FunctionRole> all = rolesFromString(roles);
+                        if (("F" + num).equals(getShuntingFunction())) {
+                            all.add(FunctionRole.SHUNTING); // kept apart from the others, as the shunting function
+                        }
+                        this.setFunctionRoles(num, all);
                     }
                     Attribute a;
                     if ((a = fn.getAttribute("functionImage")) != null && !a.getValue().isEmpty()) {
@@ -1726,7 +1731,7 @@ public class RosterEntry extends ArbitraryBean implements RosterObject, BasicRos
         e.setAttribute("iconFilePath",
                 (this.getIconPath() != null) ? FileUtil.getPortableFilename(this.getIconPath()) : "");
         e.setAttribute("URL", getURL());
-        e.setAttribute(RosterEntry.SHUNTING_FUNCTION, getShuntingFunction());
+        e.setAttribute(RosterEntry.SHUNTING_FUNCTION, getShuntingFunction() == null ? "" : getShuntingFunction());
         e.setAttribute(RosterEntry.LOCO_DATA_ENABLED, Boolean.toString(isLocoDataEnabled()));
         if (isLocoDataEnabled()) {
             // Physics (stored in metric units)
