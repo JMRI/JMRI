@@ -625,9 +625,13 @@ public class AutoActiveTrainStopByDistanceTest {
         Assertions.assertTrue(speed() > TOLERANCE, "slowing, not stopped");
         headInto(6);
         Assertions.assertTrue(speed() > TOLERANCE, "still slowing in Block 6");
-        headInto(7);
-        JUnitUtil.waitFor(200);
-        assertEquals(0.0f, speed(), TOLERANCE, "stops at once on passing where it was to stop");
+        // not headInto(): the train stops at once, then turns round, and its head is in Block 5 from then on
+        long entered = System.nanoTime();
+        set(7, Sensor.ACTIVE);
+        JUnitUtil.waitFor(() -> speed() < TOLERANCE, () -> "did not stop, speed " + speed());
+        long ms = (System.nanoTime() - entered) / 1_000_000L;
+        // left to itself, it slows for about 3 s from Block 6
+        Assertions.assertTrue(ms < 1500, "stops at once on passing where it was to stop, not after " + ms + " ms");
         finish();
     }
 
