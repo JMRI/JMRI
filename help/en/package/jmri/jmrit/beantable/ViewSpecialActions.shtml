@@ -81,10 +81,11 @@
         <li><strong>On Train Start</strong>
         </li>
 
-        <li><strong>On Sensor ACTIVE</strong>
+        <li><strong>On Sensor ACTIVE</strong> - When the specified Sensor goes active while the
+        Train is in the Section, or at once if it is active as the Train enters.
         </li>
 
-        <li><strong>On Sensor INACTIVE</strong>
+        <li><strong>On Sensor INACTIVE</strong> - The same for the Sensor going, or being, inactive.
         </li>
 
         <li><strong>Delay Start</strong> - The delay is the time between the time the engine
@@ -108,7 +109,9 @@
       <ul>
         <li><strong>Pause Train</strong> - Stop the Train for a specified number of fast clock
         minutes. This item may be used to request a station stop. Set the duration in fast clock
-        minutes using the spinner.</li>
+        minutes using the spinner. The Train goes on when they are up, also where it ran on into the
+        next Section as it stopped. If you stop it meanwhile, it goes on when you resume it. A
+        <strong>Pause Train</strong> in the last Section of the Transit is ignored.</li>
 
         <li><strong>Set Maximum Speed</strong> - Set the maximum speed to a specified percentage of
         the maximum hardware speed.<br>
