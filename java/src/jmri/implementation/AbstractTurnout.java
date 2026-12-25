@@ -584,6 +584,17 @@ public abstract class AbstractTurnout extends AbstractNamedBean implements
         setLockedFor(Objects.requireNonNull(holder, "holder"), turnoutLockout, locked);
     }
 
+    /** {@inheritDoc} */
+    @Override
+    public void setLockout(@Nonnull Object holder, int turnoutLockout, boolean on) {
+        boolean wasLocked = isLocked();
+        setHardwareLocked(Objects.requireNonNull(holder, "holder"), turnoutLockout, on);
+        boolean isLocked = isLocked();
+        if (wasLocked != isLocked) {
+            firePropertyChange(PROPERTY_LOCKED, wasLocked, isLocked);
+        }
+    }
+
     /**
      * Lock or unlock for a holder, with the cab and push button lockouts it
      * asks for.

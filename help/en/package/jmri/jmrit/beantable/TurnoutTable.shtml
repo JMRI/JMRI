@@ -102,8 +102,7 @@
         </dt>
 
         <dd>
-          What holds the Turnout's lock: a Route, a Signal Mast Logic, Logix, LogixNG, this table,
-          or a script. Hidden until chosen from the column menu. See <a href="#locked_by">Who holds
+          What holds the Turnout's lock: a Route, Logix, LogixNG, this table, or a script. Hidden until chosen from the column menu. See <a href="#locked_by">Who holds
           a lock</a> below.
         </dd>
 
@@ -597,7 +596,8 @@
 
       <p>The Turnout Lock feature keeps a Turnout where it is. The Lock can be set (Locked) or
       unset (Unlocked) from a checkbox in the Turnout Table, from a <a href=
-      "RouteAddEdit.shtml#lock">Route</a>, Signal Mast Logic, Logix or LogixNG, or from scripts.</p>
+      "RouteAddEdit.shtml#lock">Route</a>, Logix or LogixNG, or from scripts. Signal Mast Logic can
+      also lock out cabs and pushbuttons, but not JMRI's own commands.</p>
 
       <h4>JMRI's own lock</h4>
       On every system, while a Turnout is locked JMRI refuses any of its own commands to move it
@@ -608,11 +608,10 @@
       that, where the system supports them.
 
       <h4 id="locked_by">Who holds a lock</h4>
-      Each feature that locks a Turnout holds its own lock: each Route, each Signal Mast Logic
-      pair, all of Logix together, all of LogixNG together, and this table. The Turnout stays
-      locked while any of them holds it, and one releasing its lock leaves the others' in place,
-      so a Route being unlocked no longer unlocks a Turnout a Signal Mast Logic has locked. In the
-      same way, unchecking the Locked box releases the lock set in this table. If something else
+      Each feature that locks a Turnout holds its own lock: each Route, all of Logix together, all
+      of LogixNG together, and this table. The Turnout stays locked while any of them holds it, and
+      one releasing its lock leaves the others' in place, so a Route being unlocked no longer
+      unlocks a Turnout another Route has locked. In the same way, unchecking the Locked box releases the lock set in this table. If something else
       still holds the Turnout, the table names what holds it and asks whether to release those
       locks too. Answer Yes to unlock a Turnout whose lock was never released, for example by a
       LogixNG that locks it but fails to unlock it; each lock stays released until what set it

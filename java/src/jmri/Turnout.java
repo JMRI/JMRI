@@ -585,7 +585,7 @@ public interface Turnout extends DigitalIO, VariableControlSpanBean {
      * On a change of holders, fires Property Change
      * {@link #PROPERTY_LOCK_HOLDERS}.
      *
-     * @param holder   the holder, for example a Route or a Signal Mast Logic;
+     * @param holder   the holder, for example a Route or the Turnout Table;
      *                 its {@code toString()}, or its display name if it is a
      *                 {@link NamedBean}, names it in messages
      * @param position {@link #CLOSED} or {@link #THROWN}
@@ -672,8 +672,8 @@ public interface Turnout extends DigitalIO, VariableControlSpanBean {
      * On change, fires Property Change {@link #PROPERTY_LOCKED}, and
      * {@link #PROPERTY_LOCK_HOLDERS} on a change of holders.
      *
-     * @param holder         the holder, for example a Route or a Signal Mast
-     *                       Logic; see {@link #lock(Object, int)}
+     * @param holder         the holder, for example a Route or the Turnout
+     *                       Table; see {@link #lock(Object, int)}
      * @param turnoutLockout the hardware lockouts to ask for:
      *                       {@link #CABLOCKOUT}, {@link #PUSHBUTTONLOCKOUT},
      *                       both, or neither
@@ -683,6 +683,25 @@ public interface Turnout extends DigitalIO, VariableControlSpanBean {
     @InvokeOnLayoutThread
     default void setLocked(@Nonnull Object holder, int turnoutLockout, boolean locked) {
         setLocked(turnoutLockout, locked);
+    }
+
+    /**
+     * Ask for, or release, only the cab and push button lockouts for a
+     * holder, where the hardware supports them. Unlike
+     * {@link #setLocked(Object, int, boolean)} this doesn't lock the turnout
+     * against commands sent through JMRI: a panel, a Route or Dispatcher can
+     * still move it. A lockout stays on while any holder asks for it.
+     * <p>
+     * On change, fires Property Change {@link #PROPERTY_LOCKED}.
+     *
+     * @param holder         the holder, for example a Signal Mast Logic
+     * @param turnoutLockout the lockouts: {@link #CABLOCKOUT},
+     *                       {@link #PUSHBUTTONLOCKOUT}, or both
+     * @param on             true to ask for them, false to release them
+     * @since 5.19.4
+     */
+    @InvokeOnLayoutThread
+    default void setLockout(@Nonnull Object holder, int turnoutLockout, boolean on) {
     }
 
     /**
