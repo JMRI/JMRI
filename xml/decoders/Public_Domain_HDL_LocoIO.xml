@@ -7031,7 +7031,7 @@
 
           <compositeChoice choice="Output Block Blink" exclude="135,139">
             <choice>Output: Block Detector - Blinking (odd)</choice>
-            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (even)</choice>
+            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (oneven)</choice>
             <compositeSetting label="Port3 Config" value="208"/>
             <compositeSetting label="Port3 Value2A" value="0"/>
             <compositeSetting label="Port3 OccuMode" value="1"/>
@@ -7409,7 +7409,7 @@
 
           <compositeChoice choice="Output Block Blink" exclude="135,139">
             <choice>Output: Block Detector - Blinking (odd)</choice>
-            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (even)</choice>
+            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (oneven)</choice>
             <compositeSetting label="Port4 Config" value="208"/>
             <compositeSetting label="Port4 Value2A" value="0"/>
             <compositeSetting label="Port4 OccuMode" value="1"/>
@@ -8222,7 +8222,7 @@
 
           <compositeChoice choice="Output Block Blink" exclude="135,139">
             <choice>Output: Block Detector - Blinking (odd)</choice>
-            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (even)</choice>
+            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (oneven)</choice>
             <compositeSetting label="Port6 Config" value="208"/>
             <compositeSetting label="Port6 Value2A" value="0"/>
             <compositeSetting label="Port6 OccuMode" value="1"/>
@@ -8654,7 +8654,7 @@
 
           <compositeChoice choice="Output Block Blink" exclude="135,139">
             <choice>Output: Block Detector - Blinking (odd)</choice>
-            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (even)</choice>
+            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (oneven)</choice>
             <compositeSetting label="Port7 Config" value="208"/>
             <compositeSetting label="Port7 Value2A" value="0"/>
             <compositeSetting label="Port7 OccuMode" value="1"/>
@@ -9082,7 +9082,7 @@
 
           <compositeChoice choice="Output Block Blink" exclude="135,139">
             <choice>Output: Block Detector - Blinking (odd)</choice>
-            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (even)</choice>
+            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (oneven)</choice>
             <compositeSetting label="Port8 Config" value="208"/>
             <compositeSetting label="Port8 Value2A" value="0"/>
             <compositeSetting label="Port8 OccuMode" value="1"/>
@@ -9486,7 +9486,7 @@
 
           <compositeChoice choice="Output Block Blink" exclude="135,139">
             <choice>Output: Block Detector - Blinking (odd)</choice>
-            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (even)</choice>
+            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (oneven)</choice>
             <compositeSetting label="Port9 Config" value="208"/>
             <compositeSetting label="Port9 Value2A" value="0"/>
             <compositeSetting label="Port9 OccuMode" value="1"/>
@@ -9919,7 +9919,7 @@
 
           <compositeChoice choice="Output Block Blink" exclude="135,139">
             <choice>Output: Block Detector - Blinking (odd)</choice>
-            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (even)</choice>
+            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (oneven)</choice>
             <compositeSetting label="Port10 Config" value="208"/>
             <compositeSetting label="Port10 Value2A" value="0"/>
             <compositeSetting label="Port10 OccuMode" value="1"/>
@@ -10323,7 +10323,7 @@
 
           <compositeChoice choice="Output Block Blink" exclude="135,139">
             <choice>Output: Block Detector - Blinking (odd)</choice>
-            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (even)</choice>
+            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (oneven)</choice>
             <compositeSetting label="Port11 Config" value="208"/>
             <compositeSetting label="Port11 Value2A" value="0"/>
             <compositeSetting label="Port11 OccuMode" value="1"/>
@@ -10728,7 +10728,7 @@
 
           <compositeChoice choice="Output Block Blink" exclude="135,139">
             <choice>Output: Block Detector - Blinking (odd)</choice>
-            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (even)</choice>
+            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (oneven)</choice>
             <compositeSetting label="Port12 Config" value="208"/>
             <compositeSetting label="Port12 Value2A" value="0"/>
             <compositeSetting label="Port12 OccuMode" value="1"/>
@@ -11132,7 +11132,7 @@
 
           <compositeChoice choice="Output Block Blink" exclude="135,139">
             <choice>Output: Block Detector - Blinking (odd)</choice>
-            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (even)</choice>
+            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (oneven)</choice>
             <compositeSetting label="Port13 Config" value="208"/>
             <compositeSetting label="Port13 Value2A" value="0"/>
             <compositeSetting label="Port13 OccuMode" value="1"/>
@@ -11539,7 +11539,7 @@
 
           <compositeChoice choice="Output Block Blink" exclude="135,139">
             <choice>Output: Block Detector - Blinking (odd)</choice>
-            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (even)</choice>
+            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (oneven)</choice>
             <compositeSetting label="Port14 Config" value="208"/>
             <compositeSetting label="Port14 Value2A" value="0"/>
             <compositeSetting label="Port14 OccuMode" value="1"/>
@@ -11917,7 +11917,7 @@
 
           <compositeChoice choice="Output Block Blink" exclude="135,139">
             <choice>Output: Block Detector - Blinking (odd)</choice>
-            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (even)</choice>
+            <choice xml:lang="nl">Uitgang: Bezetmelder - knipperend (oneven)</choice>
             <compositeSetting label="Port15 Config" value="208"/>
             <compositeSetting label="Port15 Value2A" value="0"/>
             <compositeSetting label="Port15 OccuMode" value="1"/>
