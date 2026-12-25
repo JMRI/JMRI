@@ -471,6 +471,21 @@ public class TurnoutPutBackMatrixTest {
         return sb.toString();
     }
 
+    /** The panel draws a held turntable or traverser at the ray or lane it is held at. */
+    private void assertDrawnWhereHeld(Point p, String after) {
+        if (p.turntable == null && p.traverser == null) {
+            return;
+        }
+        int ray = rayIndex(p, p.needs.keySet().iterator().next());
+        int drawn = ThreadingUtil.runOnGUIwithReturn(() -> p.turntable != null ? p.turntable.getPosition()
+                : p.traverser.getPosition() / 2);
+        assertEquals(ray, drawn, "drawn where it is held after " + after);
+        if (p.turntable != null) {
+            assertEquals(ray, (int) ThreadingUtil.runOnGUIwithReturn(() -> p.turntable.getCommandedPosition()),
+                    "drawn there, not hidden as on the move, after " + after);
+        }
+    }
+
     @ParameterizedTest(name = "{0} {1} {2}")
     @MethodSource("cases")
     public void testHeldThenLetGo(Kind kind, int position, Source source) {
@@ -494,6 +509,7 @@ public class TurnoutPutBackMatrixTest {
             if (source == Source.FEEDBACK) {
                 feedbackFollowsCommands(p);
             }
+            assertDrawnWhereHeld(p, t.getUserName() + " was set " + to + " from " + source);
             if (fromOutside(source)) {
                 // the turnouts the train needs, sent the way it needs them
                 p.needs.forEach((nt, needed) -> {
