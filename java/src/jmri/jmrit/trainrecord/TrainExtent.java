@@ -1,5 +1,7 @@
 package jmri.jmrit.trainrecord;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -13,11 +15,16 @@ import javax.annotation.concurrent.Immutable;
 
 import jmri.InvokeOnLayoutThread;
 
+import jmri.BasicRosterEntry;
 import jmri.Block;
+import jmri.InstanceManager;
+import jmri.LocoAddress;
 import jmri.Path;
 import jmri.TrainRecord;
 import jmri.TrainRecord.DetectionMarker;
 import jmri.TrainRecord.End;
+import jmri.implementation.TrainRecordWatcher;
+import jmri.implementation.TrainTrackingPreferences;
 
 /**
  * Works out every Block where any part of a train may be: the Blocks the
@@ -52,6 +59,16 @@ import jmri.TrainRecord.End;
  * detection has dropped out, is held until the front has surely gone far
  * enough on for the rear to have left it, and a train that has stopped holds
  * it until it moves on. Empty never lets a Block go sooner.
+ * <p>
+ * <b>Track with no detector.</b> A train that no detector sees any longer may
+ * have gone on into the Blocks with none (or ghost Blocks) at the end it was
+ * leading with, along the paths that are set, as far as the next Block with
+ * one; at both ends, if it isn't known which led. It is held there until it
+ * is seen again. Where it has none ahead, and may have run on out of its Block
+ * by its speed profile, it may be in the next Block, whose detector didn't see
+ * it, or which another train is in already. A parked train whose detector loses it, or one placed where
+ * no detector sees it, holds no more than its own Blocks until it is told to
+ * move.
  * <p>
  * Nothing here changes the record: it is worked out from it, each time it is
  * asked.
@@ -109,7 +126,9 @@ public final class TrainExtent {
 
         /**
          * @return for {@link Kind#MAY_STILL_BE_HERE}, the length of that
-         *         undetected stretch, mm; 0 for {@link Kind#HERE}
+         *         undetected stretch, mm, or 0 for a Block the whole train
+         *         may have gone on into unseen; 0 for
+         *         {@link Kind#HERE}
          */
         public double getLengthMm() {
             return lengthMm;
@@ -175,7 +194,122 @@ public final class TrainExtent {
             extend(record, End.REAR, blocks.get(blocks.size() - 1),
                     blocks.size() > 1 ? blocks.get(blocks.size() - 2) : null, uncovered[1], leading, found);
         }
+        if (blocks.stream().noneMatch(TrainExtent::isSeenIn) && mayHaveGoneOn(record)) {
+            // no detector sees it: it may have gone on into track that has none
+            Block cameFrom = blocks.size() == 1 ? cameFrom(record, blocks.get(0)) : null;
+            if (leading != null && TrainPositionEstimator.mayBePastItsBlock(record, nowNanos)) {
+                boolean first = leading == End.FRONT;
+                Block at = blocks.get(first ? 0 : blocks.size() - 1);
+                nextDetected(at, blocks.size() == 1 ? cameFrom : blocks.get(first ? 1 : blocks.size() - 2), leading, found);
+            }
+            if (leading != End.REAR) {
+                unseen(blocks.get(0), blocks.size() > 1 ? blocks.get(1) : cameFrom, End.FRONT, found);
+            }
+            if (leading != End.FRONT) {
+                unseen(blocks.get(blocks.size() - 1), blocks.size() > 1 ? blocks.get(blocks.size() - 2) : cameFrom,
+                        End.REAR, found);
+            }
+        }
         return Collections.unmodifiableList(new ArrayList<>(found.values()));
+    }
+
+    /**
+     * @return true if the Block has a detector, and it shows the Block
+     *         occupied
+     */
+    private static boolean isSeenIn(Block block) {
+        return TrainTrackingDetectors.detector(block) != null && block.getState() == Block.OCCUPIED;
+    }
+
+    /**
+     * Whether a train that no detector sees may have gone on out of its
+     * Blocks. One seen until then may have, unless it had been told to stop
+     * long enough before to have stopped, and hasn't been told to move since.
+     * One placed where no detector sees it has if it was told to move.
+     */
+    private static boolean mayHaveGoneOn(TrainRecord record) {
+        TrainRecord.Reason why = record.getConfidenceReason();
+        List<TrainRecord.TrailEntry> trail = record.getTrail();
+        if (why == null || trail.isEmpty()) {
+            return false;
+        }
+        switch (why.getRule()) {
+            case PLACED:
+            case PLACED_BY_VALUE:
+            case PLACED_BY_DISPATCHER:
+            case PLACED_BY_OPERATOR:
+            case RESTORED:
+                return Boolean.TRUE.equals(toldToMoveFrom(record, trail.get(trail.size() - 1).getTimeNanos()));
+            case KEPT_AFTER_DROPOUT:
+            case NOT_SEEN:
+                return !Boolean.FALSE.equals(toldToMoveFrom(record,
+                        System.nanoTime() - Duration.between(why.getTime(), Instant.now()).toNanos()));
+            default:
+                return true;
+        }
+    }
+
+    /**
+     * @return true if the train was moving at a moment, by what its lead loco
+     *         had been told, or has been told to move since; false if it had
+     *         stopped and hasn't; null if not known
+     */
+    @CheckForNull
+    private static Boolean toldToMoveFrom(TrainRecord record, long timeNanos) {
+        BasicRosterEntry entry = record.getFirstRosterEntry();
+        LocoAddress lead = entry == null ? null : entry.getDccLocoAddress();
+        if (lead != null && record.getCommands(lead).stream()
+                .anyMatch(c -> c.getTimeNanos() > timeNanos && !c.isRelease() && c.getSpeedSetting() > 0)) {
+            return true;
+        }
+        return TrainRecordWatcher.isMoving(record, timeNanos,
+                InstanceManager.getOptionalDefault(TrainTrackingPreferences.class)
+                        .map(TrainTrackingPreferences::getStoppingTime)
+                        .orElse(TrainTrackingPreferences.DEFAULT_STOPPING_TIME));
+    }
+
+    /**
+     * @return the Block a train in one Block entered it from, or null if not
+     *         known
+     */
+    @CheckForNull
+    private static Block cameFrom(TrainRecord record, Block block) {
+        Block from = null;
+        for (TrainRecord.TrailEntry e : record.getTrail()) {
+            if (e.getBlock() == block) {
+                from = e.getFrom();
+            }
+        }
+        return from;
+    }
+
+    /**
+     * Add the Blocks with no detector a train may have gone on into, along the
+     * paths that are set, as far as the next Block with one.
+     */
+    private static void unseen(Block from, @CheckForNull Block cameFrom, End end, Map<Block, Entry> found) {
+        for (Path p : from.getPaths()) {
+            Block next = p.getBlock();
+            if (next != null && next != cameFrom && !found.containsKey(next) && from.isPathSet(p)
+                    && joinedBack(next, from) && TrainTrackingDetectors.detector(next) == null) {
+                found.put(next, new Entry(next, Kind.MAY_STILL_BE_HERE, end, 0));
+                unseen(next, from, end, found);
+            }
+        }
+    }
+
+    /**
+     * Add the next Block with a detector, along the paths that are set, that a
+     * train may have gone on into without being seen.
+     */
+    private static void nextDetected(Block from, @CheckForNull Block cameFrom, End end, Map<Block, Entry> found) {
+        for (Path p : from.getPaths()) {
+            Block next = p.getBlock();
+            if (next != null && next != cameFrom && !found.containsKey(next) && from.isPathSet(p)
+                    && joinedBack(next, from) && TrainTrackingDetectors.detector(next) != null) {
+                found.put(next, new Entry(next, Kind.MAY_STILL_BE_HERE, end, 0));
+            }
+        }
     }
 
     /**

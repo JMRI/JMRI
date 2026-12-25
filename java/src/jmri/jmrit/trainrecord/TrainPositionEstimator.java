@@ -6,7 +6,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
@@ -512,16 +514,54 @@ public final class TrainPositionEstimator {
             return 0;
         }
         List<FunctionChange> functions = record.getFunctionChanges(lead);
+        LeastFigures figures = LeastFigures.of(entry);
         List<SpeedCommand> commands = leastCommands(record.getCommands(lead), functions, entry,
-                DecoderStartDelay.fromRoster(entry), fix.getTimeNanos());
+                figures.startDelayMs, fix.getTimeNanos());
         if (commands == null) {
             return 0; // started from rest since, with a start delay not known
         }
         double factor = leastSpeedFactor(record);
         TrainPositionEstimate least = estimate(fix.getBlock(), fix.getFrom(), end, fix.getTimeNanos(), commands,
                 (setting, forward) -> (float) (profile.getSpeed(setting, forward) * factor),
-                leastMomentum(entry, functions), nowNanos);
+                leastMomentum(entry, figures.cvs, functions), nowNanos);
         return least == null ? 0 : Math.max(0, least.getMinMm() + overhang.getMinMm());
+    }
+
+    /**
+     * What a lower bound takes from a loco's roster file. Every train's is
+     * worked out twice a second, while Blocks are held for the trains that may
+     * still be in them, and a roster file can hold a thousand CVs: so it is
+     * read once, and again only when the file has changed.
+     */
+    private static final class LeastFigures {
+
+        private static final Map<RosterEntry, LeastFigures> KNOWN = new WeakHashMap<>();
+
+        private final File file;
+        private final long modified;
+        private final long length;
+        private final int[] cvs;
+        private final float startDelayMs;
+
+        private LeastFigures(RosterEntry entry, File file) {
+            this.file = file;
+            this.modified = file.lastModified(); // 0 if there is no file
+            this.length = file.length();
+            this.cvs = Momentum.rosterCvs(entry);
+            this.startDelayMs = DecoderStartDelay.fromRoster(entry);
+        }
+
+        @InvokeOnLayoutThread
+        static LeastFigures of(RosterEntry entry) {
+            File file = new File(Roster.getDefault().getRosterFilesLocation() + entry.getFileName());
+            LeastFigures last = KNOWN.get(entry);
+            if (last == null || last.modified != file.lastModified() || last.length != file.length()
+                    || !last.file.equals(file)) {
+                last = new LeastFigures(entry, file);
+                KNOWN.put(entry, last);
+            }
+            return last;
+        }
     }
 
     /**
@@ -553,7 +593,11 @@ public final class TrainPositionEstimator {
      */
     @Nonnull
     static Momentum leastMomentum(@Nonnull RosterEntry entry, @Nonnull List<FunctionChange> functions) {
-        int[] cvs = Momentum.rosterCvs(entry);
+        return leastMomentum(entry, Momentum.rosterCvs(entry), functions);
+    }
+
+    @Nonnull
+    private static Momentum leastMomentum(RosterEntry entry, int[] cvs, List<FunctionChange> functions) {
         int cv3 = cvs.length == 0 || cvs[0] < 0 ? 255 : Math.min(255, cvs[0]);
         for (FunctionChange f : functions) {
             if (f.isOn() && entry.getFunctionRoles(f.getFunction()).contains(FunctionRole.LOAD)) {
@@ -685,6 +729,104 @@ public final class TrainPositionEstimator {
     }
 
     /**
+     * How much of the way through the Block before it a train's first detected
+     * wheel is to be reckoned to have run, for it to have reached the Block it
+     * was last seen to enter.
+     */
+    private static final double REACHED = 0.75;
+
+    /**
+     * Whether a train should have reached the Block it was last seen to enter
+     * by when it was seen to: by the speeds its lead loco was sent since it
+     * entered the Block before that one, and its speed profile, it had run
+     * three quarters or more of the way through it. If so, a Block that is
+     * soon shown empty again wasn't shown occupied by mistake.
+     *
+     * @param record the record
+     * @return true if so; false if not, or if it can't be told, as with no
+     *         estimate (see the class description) or a Block with no length
+     * @since 5.19.4
+     */
+    @InvokeOnLayoutThread
+    public static boolean shouldHaveReachedLastBlock(@Nonnull TrainRecord record) {
+        List<TrailEntry> trail = record.getTrail();
+        BasicRosterEntry entry = record.getFirstRosterEntry();
+        if (trail.size() < 2 || !(entry instanceof RosterEntry)) {
+            return false;
+        }
+        TrailEntry last = trail.get(trail.size() - 1);
+        TrailEntry before = trail.get(trail.size() - 2);
+        double length = lengthOn(before.getBlock(), before.getFrom());
+        if (before.getBlock() != last.getFrom() || before.getEnd() != last.getEnd() || !(length > 0)) {
+            return false;
+        }
+        DetectedInputs inputs = detectedInputs(record, before, Momentum.fromRoster((RosterEntry) entry));
+        TrainPositionEstimate then = inputs == null ? null : inputs.estimate(last.getTimeNanos());
+        return then != null && then.getBestMm() >= length * REACHED;
+    }
+
+    /**
+     * Whether a train should just have gone through the Block it is in and
+     * the one after it at a moment: by the speeds its lead loco was sent since
+     * it entered its Block, and its speed profile, it had run about as far as
+     * that, neither under three quarters of it nor over by a third.
+     *
+     * @param record   the record, of a train in one Block
+     * @param next     the Block after that one
+     * @param atNanos  the moment, on the {@link System#nanoTime()} scale
+     * @return true if so; false if not, or if it can't be told, as with no
+     *         estimate (see the class description) or a Block with no length
+     * @since 5.19.4
+     */
+    @InvokeOnLayoutThread
+    public static boolean shouldJustBeThrough(@Nonnull TrainRecord record, @Nonnull Block next, long atNanos) {
+        DetectedInputs inputs = detectedInputs(record);
+        if (inputs == null) {
+            return false;
+        }
+        TrainPositionEstimate then = inputs.estimate(atNanos);
+        if (then == null) {
+            return false;
+        }
+        double here = lengthOn(inputs.block, inputs.from);
+        double there = lengthOn(next, inputs.block);
+        double ran = then.getUnlimitedMinMm();
+        return here > 0 && there > 0 && ran >= (here + there) * REACHED && ran <= (here + there) / REACHED;
+    }
+
+    /**
+     * Whether a train may have gone on out of the Block its leading end was
+     * last seen to enter, going by the speeds its lead loco was sent and its
+     * speed profile.
+     *
+     * @param record  the record
+     * @param atNanos a moment, on the {@link System#nanoTime()} scale
+     * @return true if so; false if not, or if it can't be told, as with no
+     *         estimate (see the class description) or a Block with no length
+     */
+    @InvokeOnLayoutThread
+    static boolean mayBePastItsBlock(@Nonnull TrainRecord record, long atNanos) {
+        DetectedInputs inputs = detectedInputs(record);
+        TrainPositionEstimate then = inputs == null ? null : inputs.estimate(atNanos);
+        return then != null && then.isLimitedByBlock();
+    }
+
+    // as detectedInputs(record, momentum), with the momentum its lead loco's roster file gives, kept once read
+    @CheckForNull
+    @InvokeOnLayoutThread
+    private static DetectedInputs detectedInputs(@Nonnull TrainRecord record) {
+        BasicRosterEntry entry = record.getFirstRosterEntry();
+        if (!(entry instanceof RosterEntry) || ((RosterEntry) entry).getSpeedProfile() == null) {
+            return null;
+        }
+        RosterEntry lead = (RosterEntry) entry;
+        String file = lead.getFileName();
+        int[] cvs = file == null || file.isEmpty() ? new int[0] : LeastFigures.of(lead).cvs;
+        return detectedInputs(record, cvs.length == 0 ? Momentum.NONE : Momentum.fromCvs(Math.max(0, cvs[0]),
+                Math.max(0, cvs[1]), DecoderMomentumUnits.secondsPerUnitAsDouble(lead)));
+    }
+
+    /**
      * What an estimate of where a record's first detected wheel is, at its
      * leading end, is made from, as the record stands. It doesn't change, so
      * an estimate can be made from it on any thread, for any later moment,
@@ -737,14 +879,17 @@ public final class TrainPositionEstimator {
     @CheckForNull
     @InvokeOnLayoutThread
     static DetectedInputs detectedInputs(@Nonnull TrainRecord record, @Nonnull Momentum momentum) {
+        List<TrailEntry> trail = record.getTrail();
+        return trail.isEmpty() ? null : detectedInputs(record, trail.get(trail.size() - 1), momentum);
+    }
+
+    // as above, from when the train entered one of the Blocks of its trail
+    @CheckForNull
+    @InvokeOnLayoutThread
+    private static DetectedInputs detectedInputs(TrainRecord record, TrailEntry fix, Momentum momentum) {
         if (!record.isPlaced() || record.getLeadingEnd() == null) {
             return null;
         }
-        List<TrailEntry> trail = record.getTrail();
-        if (trail.isEmpty()) {
-            return null;
-        }
-        TrailEntry fix = trail.get(trail.size() - 1);
         BasicRosterEntry entry = record.getFirstRosterEntry();
         if (fix.getFrom() == null || fix.getEnd() == null || !(entry instanceof RosterEntry)) {
             return null;

@@ -189,6 +189,9 @@ public class DefaultTrainRecordManager extends PropertyChangeSupport implements 
         @Override
         public void placementChanged(@Nonnull TrainRecord record) {
             watcher.placementChanged();
+            if (record.isPlaced() && record instanceof DefaultTrainRecord) {
+                watcher.placed((DefaultTrainRecord) record);
+            }
         }
 
         @Override

@@ -308,9 +308,7 @@ public class BlockDialog extends JmriJFrame {
                     if (whyText.length() > 0) {
                         whyText.append("\n");
                     }
-                    whyText.append(Bundle.getMessage(e.getEnd() == TrainRecord.End.REAR
-                            ? "BlockDialogMayStillHoldRear" : "BlockDialogMayStillHoldFront",
-                            r.getName(), Math.round(e.getLengthMm())));
+                    whyText.append(Bundle.getMessage(mayStillHold(r, e), r.getName(), Math.round(e.getLengthMm())));
                 }
             }
         }
@@ -356,6 +354,18 @@ public class BlockDialog extends JmriJFrame {
         }
         TrainMakeupSource.Work w = m.getWork().get(0);
         return Bundle.getMessage("BlockDialogNextStopWork", w.getLocation(), w.getSetOuts(), w.getPickUps());
+    }
+
+    /** @return the Bundle key of why a train may still be in this Block */
+    private String mayStillHold(TrainRecord r, jmri.jmrit.trainrecord.TrainExtent.Entry e) {
+        if (e.getLengthMm() > 0) {
+            return e.getEnd() == TrainRecord.End.REAR ? "BlockDialogMayStillHoldRear" : "BlockDialogMayStillHoldFront";
+        }
+        if (jmri.jmrit.trainrecord.TrainTrackingDetectors.detector(block) == null) {
+            return "BlockDialogMayBeHereUnseen";
+        }
+        return r.getTrail().stream().anyMatch(t -> t.getBlock() == block) ? "BlockDialogMayStillHoldEntered"
+                : "BlockDialogMayBeHereMissed";
     }
 
     private String position(TrainRecord r) {
