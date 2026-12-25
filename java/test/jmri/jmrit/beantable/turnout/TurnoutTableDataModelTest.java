@@ -141,6 +141,31 @@ public class TurnoutTableDataModelTest extends jmri.jmrit.beantable.AbstractBean
         model.dispose();
     }
 
+    /** A Turnout locked against cabs or push buttons only: what asked for that is named. */
+    @Test
+    public void testLockedByNamesWhatAskedForALockout() {
+        Turnout turnout = new jmri.implementation.AbstractTurnout("IT9") {
+            @Override
+            protected void forwardCommandChangeToLayout(int s) {
+                // nothing to send
+            }
+
+            @Override
+            protected void turnoutPushbuttonLockout(boolean locked) {
+                // nothing to send
+            }
+
+            @Override
+            public boolean canLock(int turnoutLockout) {
+                return true;
+            }
+        };
+        turnout.setCommandedState(Turnout.CLOSED);
+        turnout.setLocked(new jmri.implementation.DefaultRoute("IO9", "Yard"), Turnout.CABLOCKOUT, true);
+        turnout.setLocked(Turnout.TABLE_LOCK_HOLDER, Turnout.CABLOCKOUT | Turnout.PUSHBUTTONLOCKOUT, true);
+        assertEquals("Route Yard, Turnout Table", TurnoutTableDataModel.describeLockHolders(turnout));
+    }
+
     /**
      * A lock its holder never releases, such as one set by a LogixNG that
      * fails to unlock, can be released by hand from the table.

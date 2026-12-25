@@ -84,25 +84,28 @@
         </dt>
 
         <dd>
-          When checked, the Turnout is locked. On every system, JMRI then refuses its own commands
-          to move the Turnout from the position it was locked in, whether they come from a panel,
-          a Route, Logix, LogixNG or a script, and says so in the log. A Turnout is locked in the
-          position it was last set to, or else the position it is known to be in, so one whose state
-          is still Unknown (as it often is just after start-up) can't be locked until it has been
-          Closed or Thrown; the table says so. There are also two types of
-          hardware lock supported by some systems: Cab lockout and Pushbutton lockout, which
-          disable cabs and/or pushbuttons on the layout. You can decide for each Turnout if you
-          want "Both" cabs and pushbuttons locked, "Cabs only", or "Pushbuttons only". Click the
-          "Show Lock information" box on the lower edge of the pane to see the lock options. Not
-          all stationary decoders support pushbutton lockout, and not all systems support cab
-          lockout. See <a href="#Turnout_lock_feature">Turnout Lock feature</a> below.
+          When checked, the Turnout is locked. There are two types of locks supported by JMRI: Cab
+          lockout and Pushbutton lockout. When a Turnout is locked in either way, only Turnout
+          commands from JMRI will move it: cabs and/or pushbuttons on the layout are disabled. You
+          can decide for each Turnout if you want "Both" cabs and pushbuttons locked, "Cabs only",
+          or "Pushbuttons only". Click the "Show Lock information" box on the lower edge of the
+          pane to see the lock options. Not all stationary decoders support pushbutton lockout, and
+          not all systems support cab lockout.
+          <p><span class="since">since 5.19.2</span>A Turnout that has neither lockout can be
+          locked too: JMRI then refuses its own commands to move it from the position it was
+          locked in, whether they come from a panel, a Route, Logix, LogixNG or a script, and says
+          so in the log. It is locked in the position it was last set to, or else the position it
+          is known to be in, so one whose state is still Unknown (as it often is just after
+          start-up) can't be locked until it has been Closed or Thrown; the table says so. See
+          <a href="#Turnout_lock_feature">Turnout Lock feature</a> below.</p>
         </dd>
 
         <dt><strong>Locked By</strong>
         </dt>
 
         <dd>
-          What holds the Turnout's lock: a Route, Logix, LogixNG, this table, or a script. Hidden until chosen from the column menu. See <a href="#locked_by">Who holds
+          What holds the Turnout's lock: a Route, Signal Mast Logic, Logix, LogixNG, this table,
+          or a script. Hidden until chosen from the column menu. See <a href="#locked_by">Who holds
           a lock</a> below.
         </dd>
 
@@ -596,31 +599,34 @@
 
       <p>The Turnout Lock feature keeps a Turnout where it is. The Lock can be set (Locked) or
       unset (Unlocked) from a checkbox in the Turnout Table, from a <a href=
-      "RouteAddEdit.shtml#lock">Route</a>, Logix or LogixNG, or from scripts. Signal Mast Logic can
-      also lock out cabs and pushbuttons, but not JMRI's own commands.</p>
+      "RouteAddEdit.shtml#lock">Route</a>, Logix or LogixNG, or from scripts. Where the Turnout has
+      a cab or pushbutton lockout (see below), that is what locks it: cabs or pushbuttons can't
+      move it, and JMRI still can. Where it has neither, JMRI's own lock is used. Signal Mast Logic
+      only locks out cabs and pushbuttons.</p>
 
       <h4>JMRI's own lock</h4>
-      On every system, while a Turnout is locked JMRI refuses any of its own commands to move it
-      from the position it was locked in, and logs a warning saying what holds the lock. A command
-      to the position it is locked in is carried out as usual. JMRI locks the Turnout in the
-      position it was last commanded to, or, if it hasn't been commanded, the position it is known
-      to be in. This lock doesn't stop cabs or pushbuttons on the layout; the lockouts below do
-      that, where the system supports them.
+      <span class="since">since 5.19.2</span>On a Turnout with no cab or pushbutton lockout, a lock
+      has JMRI refuse any of its own commands to move it from the position it was locked in, and log
+      a warning saying what holds the lock. A command to the position it is locked in is carried out
+      as usual. JMRI locks the Turnout in the position it was last commanded to, or, if it hasn't
+      been commanded, the position it is known to be in. This lock doesn't stop cabs or pushbuttons
+      on the layout. Dispatcher's option to hold the Turnouts of a train's Sections uses this lock on
+      any Turnout.
 
       <h4 id="locked_by">Who holds a lock</h4>
-      Each feature that locks a Turnout holds its own lock: each Route, all of Logix together, all
-      of LogixNG together, and this table. The Turnout stays locked while any of them holds it, and
-      one releasing its lock leaves the others' in place, so a Route being unlocked no longer
-      unlocks a Turnout another Route has locked. In the same way, unchecking the Locked box releases the lock set in this table. If something else
-      still holds the Turnout, the table names what holds it and asks whether to release those
-      locks too. Answer Yes to unlock a Turnout whose lock was never released, for example by a
-      LogixNG that locks it but fails to unlock it; each lock stays released until what set it
-      locks the Turnout again (a Route released this way still shows as locked in the Route Table
-      until it is unlocked or locked again). Answer No and the box stays checked, the other
-      locks in place. The <strong>Locked By</strong>
-      column, hidden until chosen from the column menu (right-click a column heading), names what
-      holds each Turnout's lock. A cab or pushbutton lockout stays on while any holder that asked
-      for it holds the Turnout.
+      Each feature that locks a Turnout holds its own lock: each Route, each Signal Mast Logic
+      pair, all of Logix together, all of LogixNG together, and this table. The Turnout stays
+      locked while any of them holds it, and one releasing its lock leaves the others' in place, so
+      a Route being unlocked no longer unlocks a Turnout another Route has locked. In the same way,
+      unchecking the Locked box releases the lock set in this table. If something else still holds
+      the Turnout, the table names what holds it and asks whether to release those locks too.
+      Answer Yes to unlock a Turnout whose lock was never released, for example by a LogixNG that
+      locks it but fails to unlock it; each lock stays released until what set it locks the
+      Turnout again (a Route released this way still shows as locked in the Route Table until it
+      is unlocked or locked again). Answer No and the box stays checked, the other locks in place.
+      The <strong>Locked By</strong> column, hidden until chosen from the column menu (right-click
+      a column heading), names what holds each Turnout's lock. A cab or pushbutton lockout stays
+      on while any holder that asked for it holds the Turnout.
 
       <h4>Cab Lockout</h4>
       To do the Cab Lockout, JMRI works with the DCC system to prevent people from changing the

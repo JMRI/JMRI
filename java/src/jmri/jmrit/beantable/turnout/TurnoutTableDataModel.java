@@ -685,15 +685,18 @@ public class TurnoutTableDataModel extends BeanTableDataModel<Turnout>{
     }
 
     /**
-     * Name what holds a Turnout's lock: each holder in the order it locked
-     * the Turnout, a Route or other bean by its type and name.
+     * Name what holds a Turnout's lock, or asked for its cab or push button
+     * lockout: each holder in the order it locked the Turnout, a Route or
+     * other bean by its type and name.
      *
      * @param t the Turnout
      * @return the holders, separated by commas; empty if it isn't locked
      */
     static String describeLockHolders(Turnout t) {
         StringJoiner holders = new StringJoiner(", ");
-        for (Object holder : t.getLockHolders()) {
+        java.util.Set<Object> all = new java.util.LinkedHashSet<>(t.getLockHolders());
+        all.addAll(t.getLockoutHolders());
+        for (Object holder : all) {
             if (holder instanceof NamedBean) {
                 NamedBean bean = (NamedBean) holder;
                 holders.add(bean.getBeanType() + " " + bean.getDisplayName());
