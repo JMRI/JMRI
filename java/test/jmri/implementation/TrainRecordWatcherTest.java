@@ -922,6 +922,66 @@ public class TrainRecordWatcherTest {
         assertEquals(List.of(b[3]), r.getBlocks());
     }
 
+    /**
+     * A train that runs in behind another into a Block the other is still in:
+     * the Block already shows occupied, so the train is kept where it was when
+     * that Block empties. Once the train ahead has left, with the Block still
+     * occupied, the train kept behind is there.
+     *
+     * @param behindStopped true if the train behind was told to stop long
+     *                      before its Block emptied
+     * @return the Blocks, the train ahead and the train behind
+     */
+    private Object[] runInBehind(boolean behindStopped) {
+        Block[] b = line("A", "B", "C", "D", "E");
+        for (Block x : b) {
+            x.setLength(600);
+        }
+        TrainRecord ahead = train("T1", 3, 0.4f, nanos);
+        TrainRecord behind = train("T2", 4, behindStopped ? 0.0f : 0.4f, nanos);
+        ThreadingUtil.runOnLayout(() -> {
+            ahead.setLength(TrainRecord.LengthSource.ENTERED, 190.0);
+            behind.setLength(TrainRecord.LengthSource.ENTERED, 190.0);
+        });
+        // both Blocks shown occupied before either train is placed, so that neither is taken to have entered the
+        // other's Block
+        occupy(b[2]);
+        occupy(b[1]);
+        ThreadingUtil.runOnLayout(() -> {
+            ahead.place(List.of(b[2]), true);
+            behind.place(List.of(b[1]), true);
+        });
+        clear(b[1]); // the train behind has gone on into C, already shown occupied by the train ahead
+        assertEquals(List.of(b[1]), behind.getBlocks(), "not seen to go: kept in B");
+        assertEquals(Confidence.ESTIMATED, behind.getConfidence());
+        occupy(b[3]);
+        occupy(b[4]);
+        clear(b[3]); // the train ahead, shorter than D, has left D and C behind it, though C still shows occupied
+        assertEquals(List.of(b[4]), ahead.getBlocks(), "the train ahead is in E");
+        return new Object[]{b, ahead, behind};
+    }
+
+    @Test
+    public void testATrainKeptBehindIsInTheBlockTheTrainAheadHasLeft() {
+        Object[] f = runInBehind(false);
+        Block[] b = (Block[]) f[0];
+        TrainRecord behind = (TrainRecord) f[2];
+        assertEquals(List.of(b[2]), behind.getBlocks(), "the train behind is in C");
+        assertEquals(Confidence.CONFIRMED, behind.getConfidence());
+        assertEquals(Rule.ENTERED_UNEXPLAINED, behind.getReason(b[2]).getRule());
+        assertFalse(manager.getUnexplained().contains(b[2]), "C explained by it");
+    }
+
+    @Test
+    public void testAStoppedTrainKeptBehindIsNotMovedOn() {
+        Object[] f = runInBehind(true);
+        Block[] b = (Block[]) f[0];
+        TrainRecord behind = (TrainRecord) f[2];
+        assertEquals(List.of(b[1]), behind.getBlocks(), "told to stop before B emptied: a drop-out, still kept in B");
+        assertEquals(Confidence.ESTIMATED, behind.getConfidence());
+        assertTrue(manager.getUnexplained().contains(b[2]), "C: occupied, with no train to explain it");
+    }
+
     @Test
     public void testLongTrainKeptAcrossABlockThatEmpties() {
         // the train is longer than B, so B emptying is a drop-out: it can still be in A and C

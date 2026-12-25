@@ -77,7 +77,10 @@ import jmri.util.ThreadingUtil;
  * If it was the train's only Block, or one between others, the train is
  * kept there, {@link Confidence#ESTIMATED}: a drop-out and a departure onto
  * undetected track can't be told apart here. If the train is then seen to
- * enter the next Block, the Block it was kept in has been left.</li>
+ * enter the next Block, the Block it was kept in has been left. A train kept
+ * so, told to move when its Block emptied, next to a Block another train has
+ * since left while it still shows occupied, ran in behind that train: it is
+ * there.</li>
  * <li>A Block with no detector can't show that it is empty. A train leaves
  * the dark Blocks at its rear when it is seen to leave a detected Block in
  * front of them, since its rear must have passed them first. A train seen
@@ -1242,8 +1245,19 @@ public class TrainRecordWatcher {
                     } else {
                         r.left(b, Reason.Rule.LEFT_STUCK_BEHIND);
                         if (b.getState() == Block.OCCUPIED && !placer.isUntrusted(b)) {
-                            placer.unexplained(b, true);
-                            unexplained.add(b);
+                            DefaultTrainRecord kept = keptBehind(b, r);
+                            if (kept != null) {
+                                // a train kept in the Block behind, which emptied while this one was still here, ran in
+                                // behind it, as close-following trains do where Blocks are permissive: it is still here
+                                Block left = kept.getBlocks().get(0);
+                                kept.entered(List.of(), b, !isAtRearOfOneBlock(kept, b), System.nanoTime(),
+                                        Instant.now(), Reason.Rule.ENTERED_UNEXPLAINED);
+                                beforeAmbiguity.remove(kept);
+                                kept.left(left, Reason.Rule.LEFT);
+                            } else {
+                                placer.unexplained(b, true);
+                                unexplained.add(b);
+                            }
                         }
                     }
                 }
@@ -1441,6 +1455,61 @@ public class TrainRecordWatcher {
             return trail.get(trail.size() - 1).getFrom();
         }
         return null;
+    }
+
+    /**
+     * The train that went into a Block behind another train, unseen because
+     * the Block already showed occupied: kept, {@link Confidence#ESTIMATED},
+     * in its only Block, next to this one along a set path, after that Block
+     * emptied while it was not known to have stopped, with this Block not the
+     * one it came from. Asked once the train ahead is known to have left this
+     * Block, which still shows occupied.
+     *
+     * @param block the Block, still occupied
+     * @param ahead the train that has left it
+     * @return the train, if exactly one is so; null otherwise
+     */
+    @CheckForNull
+    private DefaultTrainRecord keptBehind(@Nonnull Block block, @Nonnull DefaultTrainRecord ahead) {
+        DefaultTrainRecord found = null;
+        long now = System.nanoTime();
+        for (DefaultTrainRecord r : records.get()) {
+            if (r == ahead || !r.isPlaced() || r.isDisposed() || r.getConfidence() != Confidence.ESTIMATED
+                    || r.getBlocks().size() != 1) {
+                continue;
+            }
+            Block in = r.getBlocks().get(0);
+            Long emptied = keptSince(r, in, now);
+            if (in == block || in.getState() == Block.OCCUPIED || cameFrom(r, in) == block || emptied == null
+                    || !joinedBySetPath(in, block) || Boolean.FALSE.equals(isMoving(r, emptied))) {
+                continue;
+            }
+            if (found != null) {
+                return null;
+            }
+            found = r;
+        }
+        return found;
+    }
+
+    /**
+     * When a train was last kept in a Block after it emptied, as long ago as
+     * its history says, on the {@link System#nanoTime()} scale.
+     *
+     * @param r     the train
+     * @param block the Block it was kept in
+     * @param now   now, on that scale
+     * @return the moment, or null if its last reason was not that
+     */
+    @CheckForNull
+    private static Long keptSince(@Nonnull DefaultTrainRecord r, @Nonnull Block block, long now) {
+        List<Reason> history = r.getHistory(); // most recent first
+        Reason last = history.isEmpty() ? null : history.get(0);
+        if (last == null || last.getRule() != Reason.Rule.KEPT_AFTER_DROPOUT || last.getBlock() != block) {
+            return null;
+        }
+        long ago = java.time.Duration.between(last.getTime(), Instant.now()).toNanos();
+        return now - Math.max(0, ago);
     }
 
     private boolean holdsATrain(@Nonnull Block b) {
