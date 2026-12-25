@@ -1102,7 +1102,8 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
      * Queue a scan
      */
     protected void queueScanOfAllocationRequests() {
-        if (_AutoAllocate) {
+        // there is none while the message that Auto Allocate needs a panel waits to be answered
+        if (_AutoAllocate && autoAllocate != null) {
             autoAllocate.scanAllocationRequests(new TaskAllocateRelease(TaskAction.SCAN_REQUESTS));
         }
     }

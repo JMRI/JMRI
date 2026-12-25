@@ -2,6 +2,7 @@ package jmri.jmrit.dispatcher;
 
 import java.io.File;
 import java.util.Set;
+import java.util.function.IntConsumer;
 
 import jmri.InstanceManager;
 import jmri.InstanceManagerAutoDefault;
@@ -222,14 +223,8 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
                             log.warn("Dispatcher options: stop response time \"{}\" not used: {}", s, e.getMessage());
                         }
                     }
-                    if (options.getAttribute("minthrottleinterval") != null) {
-                        String s = (options.getAttribute("minthrottleinterval")).getValue();
-                        dispatcher.setMinThrottleInterval(Integer.parseInt(s));
-                    }
-                    if (options.getAttribute("fullramptime") != null) {
-                        String s = (options.getAttribute("fullramptime")).getValue();
-                        dispatcher.setFullRampTime(Integer.parseInt(s));
-                    }
+                    readNumber(options, "minthrottleinterval", dispatcher::setMinThrottleInterval);
+                    readNumber(options, "fullramptime", dispatcher::setFullRampTime);
                     if (options.getAttribute("holdturnouts") != null) {
                         dispatcher.setHoldTurnouts(options.getAttribute("holdturnouts").getValue().equals("yes"));
                     }
@@ -237,10 +232,7 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
                         dispatcher.setHoldTrainsWhilePowerOff(
                                 options.getAttribute("holdtrainswhilepoweroff").getValue().equals("yes"));
                     }
-                    if (options.getAttribute("powerresumedelay") != null) {
-                        dispatcher.setPowerResumeDelay(
-                                Integer.parseInt(options.getAttribute("powerresumedelay").getValue()));
-                    }
+                    readNumber(options, "powerresumedelay", dispatcher::setPowerResumeDelay);
                     if (options.getAttribute("hasoccupancydetection") != null) {
                         dispatcher.setHasOccupancyDetection(true);
                         if (options.getAttribute("hasoccupancydetection").getValue().equals("no")) {
@@ -313,6 +305,25 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
         } else {
             log.debug("No Dispatcher options file found at {} or {}, using defaults", defaultFileName, oldFileName);
         }
+    }
+
+    /**
+     * Read an option that is a whole number. One that can't be read is left
+     * as it is, with a warning, so that Dispatcher still opens.
+     */
+    private static void readNumber(Element options, String name, IntConsumer option) {
+        String s = options.getAttributeValue(name);
+        if (s == null) {
+            return;
+        }
+        int number;
+        try {
+            number = Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            log.warn("Dispatcher options: {} \"{}\" not used: {}", name, s, e.getMessage());
+            return;
+        }
+        option.accept(number);
     }
 
     /**
@@ -396,8 +407,8 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
         options.setAttribute("holdturnouts", "" + (dispatcher.getHoldTurnouts() ? "yes" : "no"));
         if (dispatcher.getHoldTrainsWhilePowerOff()) {
             options.setAttribute("holdtrainswhilepoweroff", "yes");
-            options.setAttribute("powerresumedelay", "" + dispatcher.getPowerResumeDelay());
         }
+        options.setAttribute("powerresumedelay", "" + dispatcher.getPowerResumeDelay());
         options.setAttribute("hasoccupancydetection", "" + (dispatcher.getHasOccupancyDetection() ? "yes" : "no"));
         options.setAttribute("sslcheckdirectionsensors", "" + (dispatcher.getSetSSLDirectionalSensors() ? "yes" : "no"));
         options.setAttribute("shortactivetrainnames", "" + (dispatcher.getShortActiveTrainNames() ? "yes" : "no"));
@@ -426,6 +437,9 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
             if (!checkFile(defaultFileName)) {
                 // file does not exist, create it
                 File file = new File(defaultFileName);
+                if (file.getParentFile() != null) {
+                    FileUtil.createDirectory(file.getParentFile()); // a new profile hasn't the folder yet
+                }
                 if (!file.createNewFile()) // create new file and check result
                 {
                     log.error("createNewFile failed");
