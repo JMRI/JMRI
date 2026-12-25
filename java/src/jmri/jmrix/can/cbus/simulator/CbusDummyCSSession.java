@@ -31,6 +31,7 @@ public class CbusDummyCSSession {
     private int _fc;
     private Timer _RefreshTimer;
     private Boolean _dispatched;
+    private int _shares = 0;
     private SpeedStepMode _speedStepMode = SpeedStepMode.NMRA_DCC_128;
     
     public CbusDummyCSSession (CbusDummyCS cs, int sessionID, int rcvdIntAddr,Boolean rcvdIsLong ) {
@@ -65,6 +66,9 @@ public class CbusDummyCSSession {
     private void csSessionTimeout() {
         log.info("Session {} Timeout",_sessionID);
         if (_cs.getDummyType() == 1 ) { // CANCMD v3
+            _cs.destroySession(this);
+        } else if (_cs.getDummyType() == CbusDummyCS.SHARE_STEAL) { // CANCMD v4 stops the loco
+            setSpd(_speedDirection & 0x80);
             _cs.destroySession(this);
         }
     }
@@ -170,6 +174,34 @@ public class CbusDummyCSSession {
     
     protected Boolean getIsDispatched() {
         return _dispatched;
+    }
+
+    /**
+     * Leave the loco running with no cab, or give it to one again.
+     *
+     * @param dispatched true for no cab
+     */
+    void setDispatched(boolean dispatched) {
+        _dispatched = dispatched;
+        if (dispatched) {
+            _RefreshTimer.stop();
+        } else {
+            _RefreshTimer.restart();
+        }
+    }
+
+    /** @return how many cabs more than one share the session */
+    int getShares() {
+        return _shares;
+    }
+
+    void setShares(int shares) {
+        _shares = shares;
+    }
+
+    /** @return true if its last speed was neither stop nor emergency stop */
+    boolean isMoving() {
+        return (_speedDirection & 0x7f) > (_speedStepMode == SpeedStepMode.NMRA_DCC_28 ? 3 : 1);
     }
     
     private static final Logger log = LoggerFactory.getLogger(CbusDummyCSSession.class);
