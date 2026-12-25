@@ -64,7 +64,9 @@ import jmri.implementation.TrainTrackingPreferences;
  * have gone on into the Blocks with none (or ghost Blocks) at the end it was
  * leading with, along the paths that are set, as far as the next Block with
  * one; at both ends, if it isn't known which led. It is held there until it
- * is seen again. A parked train whose detector loses it, or one placed where
+ * is seen again. Where it has none ahead, and may have run on out of its Block
+ * by its speed profile, it may be in the next Block, whose detector didn't see
+ * it, or which another train is in already. A parked train whose detector loses it, or one placed where
  * no detector sees it, holds no more than its own Blocks until it is told to
  * move.
  * <p>
@@ -124,8 +126,8 @@ public final class TrainExtent {
 
         /**
          * @return for {@link Kind#MAY_STILL_BE_HERE}, the length of that
-         *         undetected stretch, mm, or 0 for a Block with no detector
-         *         the whole train may have gone on into; 0 for
+         *         undetected stretch, mm, or 0 for a Block the whole train
+         *         may have gone on into unseen; 0 for
          *         {@link Kind#HERE}
          */
         public double getLengthMm() {
@@ -195,6 +197,11 @@ public final class TrainExtent {
         if (blocks.stream().noneMatch(TrainExtent::isSeenIn) && mayHaveGoneOn(record)) {
             // no detector sees it: it may have gone on into track that has none
             Block cameFrom = blocks.size() == 1 ? cameFrom(record, blocks.get(0)) : null;
+            if (leading != null && TrainPositionEstimator.mayBePastItsBlock(record, nowNanos)) {
+                boolean first = leading == End.FRONT;
+                Block at = blocks.get(first ? 0 : blocks.size() - 1);
+                nextDetected(at, blocks.size() == 1 ? cameFrom : blocks.get(first ? 1 : blocks.size() - 2), leading, found);
+            }
             if (leading != End.REAR) {
                 unseen(blocks.get(0), blocks.size() > 1 ? blocks.get(1) : cameFrom, End.FRONT, found);
             }
@@ -287,6 +294,20 @@ public final class TrainExtent {
                     && joinedBack(next, from) && TrainTrackingDetectors.detector(next) == null) {
                 found.put(next, new Entry(next, Kind.MAY_STILL_BE_HERE, end, 0));
                 unseen(next, from, end, found);
+            }
+        }
+    }
+
+    /**
+     * Add the next Block with a detector, along the paths that are set, that a
+     * train may have gone on into without being seen.
+     */
+    private static void nextDetected(Block from, @CheckForNull Block cameFrom, End end, Map<Block, Entry> found) {
+        for (Path p : from.getPaths()) {
+            Block next = p.getBlock();
+            if (next != null && next != cameFrom && !found.containsKey(next) && from.isPathSet(p)
+                    && joinedBack(next, from) && TrainTrackingDetectors.detector(next) != null) {
+                found.put(next, new Entry(next, Kind.MAY_STILL_BE_HERE, end, 0));
             }
         }
     }

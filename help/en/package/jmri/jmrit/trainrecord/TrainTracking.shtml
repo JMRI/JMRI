@@ -401,7 +401,9 @@
       along the paths that are set and as far as the next Block with a detector, are held until it
       is seen again. A train that had stopped before its detector lost it, as when the power to its
       siding is turned off, or that was placed where no detector sees it, holds only its own Blocks
-      until it is told to move.</p>
+      until it is told to move. Where by its speed profile the train may have run on out of its
+      Block, the next Block is held too, though its detector doesn't see the train, or another
+      train is in it.</p>
 
       <h2 id="blockTable">The Block Table</h2>
 

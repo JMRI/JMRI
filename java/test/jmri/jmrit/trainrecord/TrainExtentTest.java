@@ -242,6 +242,31 @@ public class TrainExtentTest {
     }
 
     @Test
+    public void testGoneOnIntoABlockThatDoesntSeeIt() {
+        // at 200 mm/s through A, 500 mm: when A empties it has gone on into B, whose detector doesn't see it, or A's
+        // detector has lost it; after 2.5 s it may have run out of A
+        Block z = detected("Z", 500);
+        Block a = detected("A", 500);
+        Block b = detected("B", 500);
+        Block c = detected("C", 500);
+        chain(z, a, b, c);
+        occupy(z);
+        TrainRecord r = commanded(0.5f, System.nanoTime() - 1, z); // before anything else here
+        jmri.jmrit.roster.RosterEntry entry = (jmri.jmrit.roster.RosterEntry) r.getFirstRosterEntry();
+        jmri.jmrit.roster.RosterSpeedProfile profile = new jmri.jmrit.roster.RosterSpeedProfile(entry);
+        profile.setSpeed(500, 200, 200);
+        entry.setSpeedProfile(profile);
+        move(z, a);
+        clear(a);
+        long entered = r.getTrail().get(r.getTrail().size() - 1).getTimeNanos();
+        assertEquals(List.of(a), blocks(TrainExtent.of(r, entered + 2_000_000_000L)), "400 mm into A");
+        assertEquals(List.of(a, b), blocks(TrainExtent.of(r, entered + 3_000_000_000L)), "it may be in B, not beyond");
+        assertEquals(TrainExtent.Kind.MAY_STILL_BE_HERE, TrainExtent.of(r, entered + 3_000_000_000L).get(1).getKind());
+        occupy(a);
+        assertEquals(List.of(a), blocks(TrainExtent.of(r, entered + 3_000_000_000L)), "seen in A again");
+    }
+
+    @Test
     public void testParkedWithNoDetectorHoldsOnlyItsOwnBlock() {
         // two Blocks of a yard with no detectors: the train stands where it was put until it is told to move
         Block a = InstanceManager.getDefault(BlockManager.class).provideBlock("IBYARD1");

@@ -794,6 +794,23 @@ public final class TrainPositionEstimator {
         return here > 0 && there > 0 && ran >= (here + there) * REACHED && ran <= (here + there) / REACHED;
     }
 
+    /**
+     * Whether a train may have gone on out of the Block its leading end was
+     * last seen to enter, going by the speeds its lead loco was sent and its
+     * speed profile.
+     *
+     * @param record  the record
+     * @param atNanos a moment, on the {@link System#nanoTime()} scale
+     * @return true if so; false if not, or if it can't be told, as with no
+     *         estimate (see the class description) or a Block with no length
+     */
+    @InvokeOnLayoutThread
+    static boolean mayBePastItsBlock(@Nonnull TrainRecord record, long atNanos) {
+        DetectedInputs inputs = detectedInputs(record);
+        TrainPositionEstimate then = inputs == null ? null : inputs.estimate(atNanos);
+        return then != null && then.isLimitedByBlock();
+    }
+
     // as detectedInputs(record, momentum), with the momentum its lead loco's roster file gives, kept once read
     @CheckForNull
     @InvokeOnLayoutThread
