@@ -5,6 +5,7 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -1444,9 +1445,9 @@ public class AutoActiveTrain implements ThrottleListener {
             log.debug("{}: handleBlockStateChange to OCCUPIED section {}, block {}, length {}", _activeTrain.getTrainName(),
                     as.getSection().getDisplayName(USERSYS),
                     b.getDisplayName(USERSYS), getBlockLength(b));
-            if (_nextBlock == null && isBehindHead(as, b)) {
-                // there is no next Block in the last one of the route, and any Block would be taken as entered: this
-                // is more of the train coming into a Block behind, or seen again after a detector lost it for a moment
+            if (b != _nextBlock && isBehindHead(as, b)) {
+                // this is more of the train coming into a Block behind, or seen again after a detector lost it for a
+                // moment. There is no next Block in the last one of the route, and any Block would be taken as entered.
                 log.debug("{}: Block {} is behind the head, in {}: not entered", _activeTrain.getTrainName(),
                         b.getDisplayName(USERSYS), _currentBlock.getDisplayName(USERSYS));
                 return;
@@ -3524,7 +3525,7 @@ public class AutoActiveTrain implements ThrottleListener {
                 _headHasBeenIn.clear();
                 _tailHasLeft.clear();
                 // Set current block to head of train in reverse.
-                _nextBlock = getNextBlock(_currentBlock,_currentAllocatedSection);
+                _nextBlock = isHeadFoundAtTail() ? null : getNextBlock(_currentBlock,_currentAllocatedSection);
                 while (_nextBlock != null && _nextBlock.getState()==Block.OCCUPIED) {
                     _previousBlock = _currentBlock;
                     _currentBlock = _nextBlock;
@@ -3560,7 +3561,7 @@ public class AutoActiveTrain implements ThrottleListener {
                         _previousBlock = null;
                         _headHasBeenIn.clear();
                         _tailHasLeft.clear();
-                        _nextBlock = getNextBlock(_currentBlock,_currentAllocatedSection);
+                        _nextBlock = isHeadFoundAtTail() ? null : getNextBlock(_currentBlock,_currentAllocatedSection);
                         // get head of train
                         while (_nextBlock != null && _nextBlock.getState()==Block.OCCUPIED && _currentAllocatedSection.getSection().containsBlock(_nextBlock)) {
                             _previousBlock = _currentBlock;
@@ -4162,6 +4163,59 @@ public class AutoActiveTrain implements ThrottleListener {
     private boolean note(Map<AllocatedSection, Set<Block>> noted, AllocatedSection as, Block b) {
         noted.keySet().retainAll(_activeTrain.getAllocatedSectionList());
         return noted.computeIfAbsent(as, k -> ConcurrentHashMap.newKeySet()).add(b);
+    }
+
+    /**
+     * As a train detected at its head and tail turns round, take the Block its
+     * tail is in for the one its head is in now. The Blocks between can show
+     * empty, under its middle. The tail is in the furthest Block back that is
+     * occupied, in a Section the train holds, and no further than it is long.
+     * The train has been in the others: what comes into them now is more of it.
+     *
+     * @return true if that was a Block behind the one the head was in, which is
+     *         now the current Block; false for a train detected in another way
+     */
+    private boolean isHeadFoundAtTail() {
+        if (_activeTrain.getTrainDetection() != TrainDetection.TRAINDETECTION_HEADANDTAIL) {
+            return false;
+        }
+        // the Blocks on the way back, and the Section of each: the last Section allocated first
+        List<AllocatedSection> sections = _activeTrain.getAllocatedSectionList();
+        sections.sort(Comparator.comparingInt(AllocatedSection::getAllocationNumber).reversed());
+        List<Block> back = new ArrayList<>();
+        List<AllocatedSection> backIn = new ArrayList<>();
+        for (AllocatedSection as : sections) {
+            List<Block> blocks = new ArrayList<>(as.getSection().getBlockList());
+            if (as.getDirection() == Section.REVERSE) {
+                Collections.reverse(blocks);
+            }
+            back.addAll(blocks);
+            backIn.addAll(Collections.nCopies(blocks.size(), as));
+        }
+        int head = back.indexOf(_currentBlock);
+        if (head < 0) {
+            return false;
+        }
+        float trainMm = getMaxTrainLengthMM();
+        float gapMm = 0.0f;
+        int tail = head;
+        for (int i = head + 1; i < back.size() && (trainMm <= 0.0f || gapMm < trainMm); i++) {
+            if (back.get(i).getState() == Block.OCCUPIED) {
+                tail = i;
+            }
+            gapMm += back.get(i).getLengthMm();
+        }
+        if (tail == head) {
+            return false;
+        }
+        for (int i = head; i < tail; i++) {
+            note(_headHasBeenIn, backIn.get(i), back.get(i));
+        }
+        _previousBlock = back.get(tail - 1);
+        _currentBlock = back.get(tail);
+        log.debug("{}: turned round with its head now in {}", _activeTrain.getTrainName(),
+                _currentBlock.getDisplayName(USERSYS));
+        return true;
     }
 
     /**
