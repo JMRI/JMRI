@@ -185,6 +185,8 @@ public class StoppedByOperatorScenarioTest {
         s.waitFor(() -> at.getStatus() == ActiveTrain.DONE, "its trip ends");
         waitForStanding("at the end of its trip");
         assertStandsAtItsPlace(way);
+        // its status is set before its listeners are told
+        s.waitFor(() -> statuses.contains(ActiveTrain.DONE), "told that its trip has ended");
         assertEquals(1, Collections.frequency(statuses, ActiveTrain.DONE), "its trip ends once: " + statuses);
     }
 
