@@ -81,6 +81,22 @@ public class BlockBehindSeenAgainScenarioTest {
     }
 
     /**
+     * The Block behind shows occupied for a moment once the tail has left it.
+     * As it emptied again, the tail was taken to be just leaving it.
+     */
+    @Test
+    public void testShownAfterTheTailLeft() throws IOException, NamedBean.BadNameException {
+        Section line34 = s.section("Line3-4", null, "Line3", "Line4");
+        Section westMain = s.section("West-Main", "Line4", "West", "Main");
+        VirtualTrain train = s.place("Goods", SimulationTestLayouts.Loco.DIESEL, 300, "Line4", "Line3", 400);
+        ActiveTrain at = run(s.transit("To Main", line34, westMain), 300,
+                ActiveTrain.TrainDetection.TRAINDETECTION_WHOLETRAIN, "Line4", "Main", 1150.0f, false);
+        waitUntilIn(train, "Main", 600);
+        showFor100Ms("West", Sensor.ACTIVE, Sensor.INACTIVE);
+        assertStops(at, train, "Main", 900.0);
+    }
+
+    /**
      * The Block behind lost for a moment is in the Section before, not
      * released yet, as the train is still in the one before that too.
      */
@@ -133,12 +149,20 @@ public class BlockBehindSeenAgainScenarioTest {
 
     /** With the train's front so far into a Block, a Block's detector loses the train for a tenth of a second. */
     private void loseWhenIn(String lost, VirtualTrain train, String in, double mm) {
+        waitUntilIn(train, in, mm);
+        showFor100Ms(lost, Sensor.INACTIVE, Sensor.ACTIVE);
+    }
+
+    private void waitUntilIn(VirtualTrain train, String in, double mm) {
         s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block(in)
                 && SimulationTestUtil.truth(train).getFrontPositionMm() > mm, "train into " + in);
-        Sensor sensor = Objects.requireNonNull(s.block(lost).getSensor());
-        ThreadingUtil.runOnLayout(() -> ((AbstractSensor) sensor).setOwnState(Sensor.INACTIVE));
+    }
+
+    private void showFor100Ms(String block, int wrong, int right) {
+        Sensor sensor = Objects.requireNonNull(s.block(block).getSensor());
+        ThreadingUtil.runOnLayout(() -> ((AbstractSensor) sensor).setOwnState(wrong));
         JUnitUtil.waitFor(100);
-        ThreadingUtil.runOnLayout(() -> ((AbstractSensor) sensor).setOwnState(Sensor.ACTIVE));
+        ThreadingUtil.runOnLayout(() -> ((AbstractSensor) sensor).setOwnState(right));
     }
 
     private void assertStops(ActiveTrain at, VirtualTrain train, String last, double mm) {

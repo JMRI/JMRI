@@ -1464,7 +1464,7 @@ public class AutoActiveTrain implements ThrottleListener {
                     _backstop.headEntered(b);
                 }
                 headFixForStopByDistance(as, b);
-                noteHeadIn(as, b);
+                note(_headHasBeenIn, as, b);
                 // defer setting the next/previous blocks until we know if its required and in what fashion
                 // for stopping blocks that action happens after the train has stopped.
                 // first check for entering the end point
@@ -2998,6 +2998,12 @@ public class AutoActiveTrain implements ThrottleListener {
         if (trainMm <= 0.0f || hasOccupiedBlockBehind(b, sections)) {
             return;
         }
+        if (!note(_tailHasLeft, as, b)) {
+            // its detector lost the train before, or showed it again since: the tail may have left long ago
+            log.debug("{}: tail was seen to leave {} before: not used as a fix", _activeTrain.getTrainName(),
+                    b.getDisplayName(USERSYS));
+            return;
+        }
         Float farEndMm = farEndFromSectionStart(b, stopping, sections);
         if (farEndMm == null) {
             return;
@@ -3436,6 +3442,7 @@ public class AutoActiveTrain implements ThrottleListener {
                 setEngineDirection();
                 _previousBlock = null;
                 _headHasBeenIn.clear();
+                _tailHasLeft.clear();
                 // Set current block to head of train in reverse.
                 _nextBlock = getNextBlock(_currentBlock,_currentAllocatedSection);
                 while (_nextBlock != null && _nextBlock.getState()==Block.OCCUPIED) {
@@ -3471,6 +3478,7 @@ public class AutoActiveTrain implements ThrottleListener {
                         _activeTrain.resetAllAllocatedSections();
                         _previousBlock = null;
                         _headHasBeenIn.clear();
+                        _tailHasLeft.clear();
                         _nextBlock = getNextBlock(_currentBlock,_currentAllocatedSection);
                         // get head of train
                         while (_nextBlock != null && _nextBlock.getState()==Block.OCCUPIED && _currentAllocatedSection.getSection().containsBlock(_nextBlock)) {
@@ -3955,9 +3963,17 @@ public class AutoActiveTrain implements ThrottleListener {
      */
     private final Map<AllocatedSection, Set<Block>> _headHasBeenIn = new ConcurrentHashMap<>();
 
-    private void noteHeadIn(AllocatedSection as, Block b) {
-        _headHasBeenIn.keySet().retainAll(_activeTrain.getAllocatedSectionList());
-        _headHasBeenIn.computeIfAbsent(as, k -> ConcurrentHashMap.newKeySet()).add(b);
+    // the Blocks the tail was seen to leave as the train made a stop by distance, kept in the same way
+    private final Map<AllocatedSection, Set<Block>> _tailHasLeft = new ConcurrentHashMap<>();
+
+    /**
+     * Note a Block of the train's, and forget those of Sections it has left.
+     *
+     * @return true if the Block was not noted before
+     */
+    private boolean note(Map<AllocatedSection, Set<Block>> noted, AllocatedSection as, Block b) {
+        noted.keySet().retainAll(_activeTrain.getAllocatedSectionList());
+        return noted.computeIfAbsent(as, k -> ConcurrentHashMap.newKeySet()).add(b);
     }
 
     /**
