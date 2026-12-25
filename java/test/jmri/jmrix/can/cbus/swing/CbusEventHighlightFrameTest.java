@@ -9,6 +9,7 @@ import jmri.jmrix.can.CanSystemConnectionMemo;
 import jmri.jmrix.can.cbus.CbusConstants;
 import jmri.jmrix.can.cbus.swing.console.CbusConsolePane;
 import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
 
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
@@ -65,14 +66,14 @@ public class CbusEventHighlightFrameTest extends jmri.util.JmriJFrameTestBase{
         r.setElement(0, 1);
         assertEquals(-1,cbframe.highlight(r),"No Highlight CanReply by default");
 
-        Assertions.assertTrue(pane.monTextPaneCbus.getText().isEmpty());
+        Assertions.assertTrue(consoleText(pane).isEmpty());
 
         // highlight short event 1 On, either direction
         cbframe.enable(0, 0, true, 1, true, CbusConstants.EVENT_ON, CbusConstants.EVENT_DIR_EITHER);
         
-        JUnitUtil.waitFor(()->{ return(!pane.monTextPaneCbus.getText().isEmpty()); }, "Change in Highlighter not passed to console");
+        JUnitUtil.waitFor(()->{ return(!consoleText(pane).isEmpty()); }, "Change in Highlighter not passed to console");
         
-        assertEquals("Node 0 Event 1 On Received by JMRI OR sent by JMRI\n",pane.monTextPaneCbus.getText(),"console updated");
+        assertEquals("Node 0 Event 1 On Received by JMRI OR sent by JMRI\n",consoleText(pane),"console updated");
         
         pane.dispose();
         tc.terminateThreads();
@@ -80,6 +81,18 @@ public class CbusEventHighlightFrameTest extends jmri.util.JmriJFrameTestBase{
     
     }
     
+    /**
+     * The console's decoded text, read on the GUI thread, which is the thread
+     * that writes it: read from the test's thread while a line is being added,
+     * a text component's text can come back null or throw.
+     *
+     * @param pane the console
+     * @return its decoded text
+     */
+    private static String consoleText(CbusConsolePane pane) {
+        return ThreadingUtil.runOnGUIwithReturn(() -> pane.monTextPaneCbus.getText());
+    }
+
     @Test
     public void testColours() {
         assertNotNull(t);

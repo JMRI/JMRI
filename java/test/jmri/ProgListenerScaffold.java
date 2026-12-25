@@ -27,12 +27,18 @@ public class ProgListenerScaffold implements ProgListener {
         wasOnRightThread = false;
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Synchronized with the getters, so a test on another thread that waits for
+     * the count of replies never reads the rest of a reply still being recorded.
+     */
     @Override
-    public void programmingOpReply(int value, int status) {
+    public synchronized void programmingOpReply(int value, int status) {
         rcvdValue = value;
         rcvdStatus = status;
-        rcvdInvoked++;
         wasOnRightThread = jmri.util.ThreadingUtil.isGUIThread();
+        rcvdInvoked++;
     }
 
     private int rcvdValue;
@@ -40,19 +46,19 @@ public class ProgListenerScaffold implements ProgListener {
     private int rcvdInvoked;
     private boolean wasOnRightThread;
 
-    public int getRcvdValue() {
+    public synchronized int getRcvdValue() {
         return rcvdValue;
     }
 
-    public int getRcvdStatus() {
+    public synchronized int getRcvdStatus() {
         return rcvdStatus;
     }
 
-    public int getRcvdInvoked() {
+    public synchronized int getRcvdInvoked() {
         return rcvdInvoked;
     }
 
-    public boolean wasRightThread() {
+    public synchronized boolean wasRightThread() {
         return wasOnRightThread;
     }
 
