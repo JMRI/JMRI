@@ -389,6 +389,10 @@
           Uncheck it if something else has to change turnouts in allocated Sections. Checked or not, a
           Section is not allocated while something else has one of its turnouts locked the other way;
           the train waits until it is unlocked.</p>
+          <p><span class="since">since 5.19.4</span>Only a train that Dispatcher drives holds its
+          turnouts. One run without <strong>Auto Run</strong> doesn't, nor does one a person has taken
+          over with <strong>To Manual</strong> or the <strong>Go to Manual Mode</strong> action, until
+          it is <a href="AutoTrains.shtml#TurnoutsSetAgain">run automatically again</a>.</p>
         </li>
 
         <li>

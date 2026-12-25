@@ -4054,11 +4054,31 @@ public class AutoActiveTrain implements ThrottleListener {
      * Resumes automatic running after a working session using an external
      * throttle This method is triggered by the dispatcher hitting the "Resume
      * Auto Running" button A new throttle is acquired to allow automatic
-     * running to resume
+     * running to resume, once the turnouts of the train's Sections are set for
+     * it again.
      */
     protected void resumeAutomaticRunning() {
-        if ((_activeTrain.getStatus() == ActiveTrain.WORKING)
-                || (_activeTrain.getStatus() == ActiveTrain.READY)) {
+        if (isWithEngineer()) {
+            setTurnoutsAgain(this::takeOverAgain);
+        }
+    }
+
+    /**
+     * Set the turnouts of the train's Sections for it again, before it is run
+     * automatically again: see {@link AutoTurnouts#setAgain}.
+     *
+     * @param then what to do when they are set; not done if one can't be
+     */
+    void setTurnoutsAgain(Runnable then) {
+        _dispatcher.getAutoTurnoutsHelper().setAgain(_activeTrain, then);
+    }
+
+    private boolean isWithEngineer() {
+        return _activeTrain.getStatus() == ActiveTrain.WORKING || _activeTrain.getStatus() == ActiveTrain.READY;
+    }
+
+    private void takeOverAgain() {
+        if (isWithEngineer()) {
             _autoTrainAction.cancelDoneSensor();
             if (initialize()) {
                 _resumingAutomatic = true;

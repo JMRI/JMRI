@@ -1954,6 +1954,10 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
     private void handleActiveTrainChange(java.beans.PropertyChangeEvent e) {
         activeTrainsTableModel.fireTableDataChanged();
+        if (e.getSource() instanceof ActiveTrain && (ActiveTrain.PROPERTY_MODE.equals(e.getPropertyName())
+                || ActiveTrain.PROPERTY_STATUS.equals(e.getPropertyName()))) {
+            autoTurnouts.getHolds().driverMayHaveChanged((ActiveTrain) e.getSource());
+        }
     }
 
     private boolean isInAllocatedSection(jmri.Block b) {

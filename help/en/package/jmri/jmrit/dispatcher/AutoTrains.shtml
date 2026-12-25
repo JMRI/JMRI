@@ -60,6 +60,13 @@
       train to the same location where it was when <strong>To Manual</strong> was clicked. This
       assures smooth resumption of automatic operation.</p>
 
+      <p id="TurnoutsSetAgain"><span class="since">since 5.19.4</span>While a person drives an
+      automatic train, the turnouts of its allocated Sections can be changed. When <strong>To
+      Auto</strong> or <strong>Resume Auto Running</strong> is clicked, Dispatcher first sets them for
+      the train again. If one that isn't set for the train can't be, because something else has it
+      locked, its Block is occupied or it doesn't move within 15 seconds, a window says so and the
+      train stays with whoever is driving it: set the turnout, then click the button again.</p>
+
       <h3>AutoTrains - Go to Manual Mode Action</h3>
 
       <p>One of the user-selectable Transit <a href=
