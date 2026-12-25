@@ -346,7 +346,7 @@ public class GhostBlockScenarioTest {
 
         s.waitFor(() -> SimulationTestUtil.truth(goods).getFrontBlock() == s.block("Main"), "Goods into Main");
         s.waitForStop(goodsAt, goods);
-        JUnitUtil.waitFor(5000);
+        SimulationTestUtil.letRun(5000);
         assertTrue(where().contains("[Goods Main West]"), "Goods stands with its end on the ghost: " + where());
         turnoutSet.forEach(x -> assertTrue(!x.startsWith("thrown"),
                 "the ghost's turnout never set for Local: " + turnoutSet));
@@ -354,7 +354,7 @@ public class GhostBlockScenarioTest {
         assertEquals(SimulationTestUtil.truth(local).getFrontBlock(), s.block("Loop"), "Local waits in Loop");
         // Goods ended with its end still on the ghost: the ghost stays held
         s.dispatcher().terminateActiveTrain(goodsAt, true, false);
-        JUnitUtil.waitFor(3000);
+        SimulationTestUtil.letRun(3000);
         assertEquals(Block.OCCUPIED, s.block("West").getState(), "the ghost still held once Goods has ended");
         ActiveTrain localAt = s.dispatcher().getActiveTrainsList().get(0);
         assertEquals(1, localAt.getAllocatedSectionList().size(), "Local still not given the ghost's Section");
@@ -694,7 +694,7 @@ public class GhostBlockScenarioTest {
                 "the train seen in Main without passing West");
         assertEquals(ActiveTrain.STOPPED, at.getStatus(), "the train stopped by Dispatcher: " + s.events());
         s.dispatcher().terminateActiveTrain(at, true, false);
-        JUnitUtil.waitFor(3000);
+        SimulationTestUtil.letRun(3000);
         while (JUnitAppender.checkForMessageStartingWith(
                 "Occupancy of block West (IBWest) is not OCCUPIED or UNOCCUPIED") != null) {
             // reported each time the Section's occupancy is read
