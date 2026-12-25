@@ -181,6 +181,27 @@ public final class TrainHeadPosition {
     }
 
     /**
+     * Estimate where the first detected wheel is in its Block by when it
+     * entered the Block before and the speed the train has been measured to
+     * run at: a check on when it was seen to enter the Block, which
+     * {@link #estimate} goes by and which may have been late, as where a
+     * detector misses a train's first wheels. May be called on any thread.
+     *
+     * @param nowNanos the moment, on the {@link System#nanoTime()} scale
+     * @return the estimate, its range what the speed measured may be out by;
+     *         null if it can't be told, as where the train's speed hasn't
+     *         been measured, the length of the Block before isn't known, or
+     *         the train has stood still since it entered that; or if by it
+     *         the wheel may not have reached the Block yet
+     * @since 5.19.4
+     */
+    @CheckForNull
+    public TrainPositionEstimate estimateFromBlockBefore(long nowNanos) {
+        TrainPositionEstimator.DetectedInputs i = inputs;
+        return i == null ? null : i.estimateFromBlockBefore(nowNanos);
+    }
+
+    /**
      * How fast the train has been measured to run against its lead loco's
      * speed profile, as the estimate takes it. May be called on any thread.
      *

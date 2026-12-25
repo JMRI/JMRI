@@ -26,6 +26,7 @@ import jmri.Block;
 import jmri.BlockManager;
 import jmri.Disposable;
 import jmri.InstanceManager;
+import jmri.InvokeOnLayoutThread;
 import jmri.InstanceManagerAutoDefault;
 import jmri.InstanceManagerAutoInitialize;
 import jmri.LocoAddress;
@@ -1140,6 +1141,15 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
      */
     static boolean isGuessedTime(@CheckForNull Reason.Rule rule) {
         return rule != null && GUESSED_TIME.contains(rule);
+    }
+
+    /**
+     * @param entry an entry of a train's trail
+     * @return true if when the train entered was guessed, not seen
+     */
+    @InvokeOnLayoutThread
+    boolean isGuessed(@Nonnull TrailEntry entry) {
+        return guessed.contains(entry);
     }
 
     /** How close, in millimetres, the two ends of an overhang's range are for it to count as known. */

@@ -171,6 +171,48 @@ public class TrainHeadPositionTest {
     }
 
     /**
+     * Where the train is in its Block by when it entered the Block before,
+     * and the speed it has been measured to run at.
+     */
+    @Test
+    public void testWhereItIsByWhenItEnteredTheBlockBefore() {
+        TrainRecord r = TrainPositionEstimatorTest.trainIntoB(System.nanoTime() - 2 * S); // B is 400 mm long
+        long intoB = lastFix(r);
+        TrainHeadPosition head = ThreadingUtil.runOnGUIwithReturn(() -> new TrainHeadPosition(r, null));
+        Sensor c = InstanceManager.getDefault(SensorManager.class).provideSensor("IS3");
+        ThreadingUtil.runOnLayout(() -> c.setCommandedState(Sensor.ACTIVE));
+        JUnitUtil.waitFor(() -> lastFix(r) != intoB, "into C");
+        assertNull(head.estimateFromBlockBefore(intoB + 5 * S / 2), "its speed hasn't been measured");
+
+        // three crossings of B at its profile's speed, which may be out by a twentieth
+        for (int i = 0; i < 3; i++) {
+            TrainPositionEstimatorTest.crossB(r, intoB - 2 * S, 1, 2);
+        }
+        TrainPositionEstimate in = Objects.requireNonNull(head.estimateFromBlockBefore(intoB + 5 * S / 2));
+        assertSame(InstanceManager.getDefault(BlockManager.class).getBlock("IB3"), in.getBlock());
+        assertEquals(100, in.getBestMm(), 1, "2.5 s at 200 mm/s, 400 mm of it through B");
+        assertEquals(75, in.getMinMm(), 1);
+        assertEquals(125, in.getMaxMm(), 1);
+        assertNull(head.estimateFromBlockBefore(intoB + 2 * S), "it may not be out of B yet");
+
+        // told to stop: how far it ran on isn't known well enough
+        jmri.LocoSpeedSource stop = new jmri.LocoSpeedSource() {
+            @Override
+            public void addLocoSpeedListener(jmri.LocoSpeedSource.Listener listener) {
+                listener.speedCommanded(new jmri.DccLocoAddress(7, false), 0f, true, intoB + S);
+            }
+
+            @Override
+            public void removeLocoSpeedListener(jmri.LocoSpeedSource.Listener listener) {
+            }
+        };
+        ThreadingUtil.runOnLayout(() -> InstanceManager.store(stop, jmri.LocoSpeedSource.class));
+        JUnitUtil.waitFor(() -> r.getCommands().size() == 2, "told to stop");
+        assertNull(head.estimateFromBlockBefore(intoB + 5 * S / 2));
+        ThreadingUtil.runOnLayout(head::dispose);
+    }
+
+    /**
      * How far the train has run in the last while counts what it ran before
      * its leading end entered the Block it is in now, which the estimate of
      * where it is doesn't.

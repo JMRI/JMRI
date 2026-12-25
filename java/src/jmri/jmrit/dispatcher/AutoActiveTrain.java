@@ -3115,8 +3115,7 @@ public class AutoActiveTrain implements ThrottleListener {
         if (estimate == null || estimate.getBlock() != b || estimate.isLimitedByBlock()) {
             return true;
         }
-        float fraction = tracked.isSpeedMeasured() ? TAIL_FIX_MEASURED_FRACTION : TAIL_FIX_UNMEASURED_FRACTION;
-        double slack = TAIL_FIX_SLACK_MM + fraction * Math.max(0.0, estimate.getMaxMm());
+        double slack = tailFixSlackMm(tracked, estimate);
         double fixInBlock = headMm - blockStartMm;
         if (fixInBlock >= estimate.getMinMm() - slack && fixInBlock <= estimate.getMaxMm() + slack) {
             return true;
@@ -3139,6 +3138,55 @@ public class AutoActiveTrain implements ThrottleListener {
         return false;
     }
 
+    private static double tailFixSlackMm(TrainHeadPosition tracked, TrainPositionEstimate estimate) {
+        float fraction = tracked.isSpeedMeasured() ? TAIL_FIX_MEASURED_FRACTION : TAIL_FIX_UNMEASURED_FRACTION;
+        return TAIL_FIX_SLACK_MM + fraction * Math.max(0.0, estimate.getMaxMm());
+    }
+
+    /**
+     * Where the head is, if a tail fix that has it further on than train
+     * tracking does is right, and it is the head that was seen late to enter
+     * its Block, as where a detector misses a train's first wheels. Not used,
+     * such a fix lets the train run on past its stopping point; but a length
+     * set too long looks the same. When the head entered the Block before
+     * tells which: if that too has the train about as far on as the tail fix
+     * does, or further, the head was seen late, and is taken to be as far on
+     * as both have it.
+     *
+     * @param stopping the Allocated Section the train is stopping in
+     * @param headMm   where the tail fix puts the head, from the start of the
+     *                 Section
+     * @param fix      what put it there, for the log
+     * @return where the head is, from the start of the Section; null if it
+     *         isn't known to have been seen late
+     */
+    @CheckForNull
+    private Float headSeenLate(AllocatedSection stopping, float headMm, String fix) {
+        TrainHeadPosition tracked = _trackedHead;
+        Block b = _currentBlock;
+        if (_distanceStopFromTail || tracked == null || b == null || b.getIsGhost()
+                || !stopping.getSection().containsBlock(b)) {
+            return null;
+        }
+        long now = System.nanoTime();
+        TrainPositionEstimate estimate = tracked.estimate(now);
+        TrainPositionEstimate fromBefore = tracked.estimateFromBlockBefore(now);
+        if (estimate == null || estimate.getBlock() != b || fromBefore == null || fromBefore.getBlock() != b) {
+            return null;
+        }
+        float blockStartMm = stopping.getActualLength() - stopping.getLengthRemaining(b);
+        double fixInBlock = headMm - blockStartMm;
+        double slack = tailFixSlackMm(tracked, estimate);
+        if (fixInBlock <= estimate.getMaxMm() + slack || fromBefore.getMinMm() <= estimate.getBestMm()
+                || fixInBlock - fromBefore.getMinMm() > slack) {
+            return null;
+        }
+        log.debug("{}: {}, head would be {}mm into {}; train tracking has it {}mm in, but {}mm by when it entered the "
+                + "Block before: seen late", _activeTrain.getTrainName(), fix, fixInBlock, b.getDisplayName(USERSYS),
+                estimate.getBestMm(), fromBefore.getBestMm());
+        return blockStartMm + (float) Math.min(fixInBlock, fromBefore.getBestMm());
+    }
+
     /**
      * Plan the rest of a stop by distance from where the tail leaving a
      * Block puts the head, unless the stop has been cancelled or made since.
@@ -3157,14 +3205,15 @@ public class AutoActiveTrain implements ThrottleListener {
      * @param fix      what put it there, for the log
      */
     private synchronized void replanStopByDistance(AllocatedSection stopping, float fixMm, float ranOnMm, String fix) {
-        if (!tailFixAgrees(stopping, fixMm, ranOnMm, fix)) {
+        Float late = headSeenLate(stopping, fixMm, fix);
+        if (late == null && !tailFixAgrees(stopping, fixMm, ranOnMm, fix)) {
             return;
         }
-        float headMm = fixMm;
+        float headMm = late == null ? fixMm : late;
         TrainHeadPosition trackedHead = _trackedHead;
         Float tracked = trackedHeadMm(stopping);
         if (tracked != null && trackedHead != null && trackedHead.isSpeedMeasured()) {
-            headMm = Math.max(fixMm, tracked);
+            headMm = Math.max(headMm, tracked);
         }
         planRestOfStop(stopping, headMm, fix);
     }

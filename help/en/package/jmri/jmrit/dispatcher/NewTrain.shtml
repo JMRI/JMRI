@@ -507,7 +507,10 @@
           tracking</a> has an estimate for the front, from when it entered its Block, the tail
           leaving a Block is not used if it puts the front further from that estimate than an error
           in the train's speed can explain, and a warning in the log says that the train looks
-          shorter or longer than its length. A stop measured to the <strong>Tail</strong> still uses it,
+          shorter or longer than its length. <span class="since">since 5.19.4</span>It is used where
+          the front was seen late to enter its Block, as when a detector misses a train's first
+          wheels: when it entered the Block before, and the speed the train has been measured to run
+          at, tell that from a length set too long. A stop measured to the <strong>Tail</strong> still uses it,
           as the tail leaving a Block places the tail whatever the length. Set the length to the
           train's own.</p>
         </li>
