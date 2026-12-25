@@ -123,14 +123,18 @@ public class ActiveTrainRecordsTest {
     }
 
     @Test
-    public void testCustomMarkersKept() {
-        TrainRecord r = manager.newRecord("1A23");
-        List<DetectionMarker> markers = List.of(DetectionMarker.atOffset(300.0, 250.0));
-        r.setCustomMarkers(markers);
+    public void testMarkersTakenOffAgain() {
         ActiveTrain at = userTrain("1A23");
-        at.setTrainDetection(TrainDetection.TRAINDETECTION_HEADONLY);
-        ActiveTrainRecords.link(at);
-        assertEquals(markers, r.getMarkers(), "a custom list is kept: Train Detection can't express it");
+        at.setTrainDetection(TrainDetection.TRAINDETECTION_WHOLETRAIN);
+        at.setDetectionMarkers(List.of(DetectionMarker.atOffset(300.0, 250.0)));
+        TrainRecord r = ActiveTrainRecords.link(at);
+        assertEquals(Detection.CUSTOM, r.getDetection());
+
+        ActiveTrain later = userTrain("1A23"); // the same train, run again with its list emptied
+        later.setTrainDetection(TrainDetection.TRAINDETECTION_WHOLETRAIN);
+        later.setDetectionMarkers(List.of());
+        assertSame(r, ActiveTrainRecords.link(later));
+        assertEquals(Detection.ENTIRE_TRAIN, r.getDetection(), "an empty list follows Train Detection");
     }
 
     @Test
