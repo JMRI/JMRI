@@ -1,7 +1,9 @@
 
     <h3>Hardware Support</h3>
         <ul>
-          <li></li>
+          <li>The Connection Status indicator now has a more
+                reliable indication that the connection is down
+                when a USB port disconnects.</li>
         </ul>
 
         <h4>Acela CTI</h4>
