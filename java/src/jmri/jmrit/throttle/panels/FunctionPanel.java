@@ -163,6 +163,14 @@ public class FunctionPanel extends OptionallyTabbedPanel implements FunctionList
         }
     }
 
+    /**
+     * @param fn a function number
+     * @return what its button shows when it has no label, such as "F4"
+     */
+    private static String getDefaultLabel(int fn) {
+        return fn < 3 ? Bundle.getMessage(Throttle.getFunctionString(fn)) : Throttle.getFunctionString(fn);
+    }
+
     public void saveFunctionButtonsToRoster(RosterEntry rosterEntry) {
         log.debug("saveFunctionButtonsToRoster");
         if (rosterEntry == null) {
@@ -175,7 +183,10 @@ public class FunctionPanel extends OptionallyTabbedPanel implements FunctionList
             boolean visible = functionButton.getDisplay();
             String imagePath = functionButton.getIconPath();
             String imageSelectedPath = functionButton.getSelectedIconPath();            
-            if (!text.equals(rosterEntry.getFunctionLabel(functionNumber))) {
+            // a function with no label shows its number, which isn't a label to save
+            boolean hasNone = rosterEntry.getFunctionLabel(functionNumber) == null
+                    && text.equals(getDefaultLabel(functionNumber));
+            if (!hasNone && !text.equals(rosterEntry.getFunctionLabel(functionNumber))) {
                 if (text.isEmpty()) {
                     text = null;  // reset button text to default
                 }
@@ -319,7 +330,7 @@ public class FunctionPanel extends OptionallyTabbedPanel implements FunctionList
                     }
                 }
                 functionButtons[i].setDisplay(rosterEntry.getFunctionVisible(fn));
-                functionButtons[i].setButtonLabel( fn<3 ? Bundle.getMessage(Throttle.getFunctionString(fn)) : Throttle.getFunctionString(fn) );
+                functionButtons[i].setButtonLabel(getDefaultLabel(fn));
                 String text = rosterEntry.getFunctionLabel(fn);
                 if (text != null) {
                     functionButtons[i].setButtonLabel(text);

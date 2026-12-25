@@ -4,6 +4,10 @@ import jmri.DccThrottle;
 import jmri.InstanceManager;
 import jmri.LocoAddress;
 import jmri.ThrottleListener;
+import jmri.jmrit.roster.Roster;
+import jmri.jmrit.roster.RosterEntry;
+import jmri.jmrit.symbolicprog.ProgrammerConfigManager;
+import jmri.jmrit.throttle.implementation.ThrottleFrame;
 import jmri.jmrit.throttle.panels.FunctionButton;
 import jmri.jmrit.throttle.panels.FunctionPanel;
 import jmri.util.JUnitUtil;
@@ -33,6 +37,52 @@ public class FunctionPanelTest {
         Assert.assertNotNull(frame);
         FunctionButton fba[] = frame.getFunctionButtons();
         Assert.assertNotNull("Function Button Array exists", fba);        
+    }
+
+    /**
+     * Saving a throttle to its roster entry, as saving a layout of throttles
+     * does, leaves a function without a label as it is.
+     */
+    @Test
+    public void testOnlyLabelsGivenAreSavedToTheRoster() {
+        JUnitUtil.initRosterConfigManager();
+        InstanceManager.setDefault(ProgrammerConfigManager.class, new ProgrammerConfigManager());
+        RosterEntry loco = new RosterEntry("tank.xml");
+        loco.setId("Tank");
+        loco.setDccAddress("3");
+        loco.setFunctionLabel(3, "Whistle");
+        Roster.getDefault().addEntry(loco);
+        ThrottleFrame throttle = ThreadingUtil.runOnGUIwithReturn(() -> {
+            ThrottleFrame f = (ThrottleFrame) InstanceManager.getDefault(ThrottleFrameManager.class).createThrottleFrame();
+            f.setRosterEntry(loco);
+            return f;
+        });
+        JUnitUtil.waitFor(() -> throttle.getThrottle() != null, "the loco's throttle");
+        ThreadingUtil.runOnGUI(() -> {
+            FunctionButton[] buttons = buttons(throttle);
+            Assert.assertEquals("a function with no label", "F4", buttons[4].getButtonLabel());
+            buttons[5].setButtonLabel("Couplers"); // as its user edits it
+            throttle.saveRosterChanges();
+        });
+        Assert.assertEquals("Whistle", loco.getFunctionLabel(3));
+        Assert.assertEquals("Couplers", loco.getFunctionLabel(5));
+        for (int fn : new int[]{0, 1, 2, 4, 28}) {
+            Assert.assertNull("F" + fn + " has no label", loco.getFunctionLabel(fn));
+        }
+        JUnitUtil.dispose(throttle.getThrottleControllersContainer());
+    }
+
+    private static FunctionButton[] buttons(java.awt.Container c) {
+        for (java.awt.Component x : c.getComponents()) {
+            if (x instanceof FunctionPanel) {
+                return ((FunctionPanel) x).getFunctionButtons();
+            }
+            FunctionButton[] found = x instanceof java.awt.Container ? buttons((java.awt.Container) x) : null;
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
     }
 
     /**
