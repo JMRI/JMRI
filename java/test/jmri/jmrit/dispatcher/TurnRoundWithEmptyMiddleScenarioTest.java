@@ -158,13 +158,26 @@ public class TurnRoundWithEmptyMiddleScenarioTest {
         s.waitFor(at::isTransitReversed, "turned round in Main");
         AutoActiveTrain aat = Objects.requireNonNull(at.getAutoActiveTrain());
         s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() != s.block("Main"), "on its way back");
-        s.waitFor(() -> aat.getCurrentBlock() == s.block("Line2") && aat.getThrottle().getSpeedSetting() <= 0.0f,
-                "stopped at its start");
-        sensor.setOwnState(Sensor.INACTIVE);
+        s.waitFor(() -> at.getAllocatedSectionList().stream().map(as -> as.getSection().getUserName())
+                .noneMatch(n -> "West".equals(n) || "Main".equals(n)), "West and Main released");
+        // from now on, so that Line4 is still the train's as it turns round
+        s.dispatcher().setAutoRelease(false);
+        // as its head comes into Line2 it is stopped at once, and turns round some tens of ms later
+        Block line2 = s.block("Line2");
+        List<Block> left = new CopyOnWriteArrayList<>();
+        line2.addPropertyChangeListener(e -> {
+            if (left.isEmpty() && line2.getState() == Block.OCCUPIED) {
+                left.add(s.block("Line4"));
+                sensor.setOwnState(Sensor.INACTIVE);
+            }
+        });
+        s.waitFor(() -> !left.isEmpty(), "back in Line2");
         s.waitFor(() -> !at.isTransitReversed(), "back at its start");
-        JUnitUtil.waitFor(100); // for Dispatcher to find its head
+        s.waitFor(() -> aat.getCurrentBlock() != line2, "head found");
         assertEquals(s.block("Line3"), aat.getCurrentBlock(), "where Dispatcher has its head");
-        // it comes into Line4 as it sets off
+        s.dispatcher().setAutoRelease(true);
+        s.waitFor(() -> aat.getThrottle().getSpeedSetting() > 0.0f, "set off");
+        // and comes into Line4
         sensor.setOwnState(Sensor.ACTIVE);
         s.waitFor(at::isTransitReversed, "turned round in Main again");
     }

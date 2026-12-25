@@ -1485,10 +1485,7 @@ public class AutoActiveTrain implements ThrottleListener {
                     if ( _activeTrain.getReverseAtEnd() ) {
                         removeCurrentSignal();
                         _activeTrain.holdAllocation(true); //dont go anywhere until stopped.
-                        stopInCurrentSection(END_REVERSAL, StopContext.DESTINATION);
-                        _previousBlock = _currentBlock;
-                        _nextBlock = getNextBlock(b, as);
-                        _activeTrain.setNextBlock(_currentBlock, _nextBlock);
+                        stopAtRouteEnd(END_REVERSAL, as, b);
                     }
                     // are we going continuously without delay for round and round
                     else if ( _activeTrain.getResetWhenDone()
@@ -1522,11 +1519,12 @@ public class AutoActiveTrain implements ThrottleListener {
                         // whether the _nextSection is allocated to us ahead of the train.
                         if (!isNextSectionAllocatedAhead()) {
                             removeCurrentSignal();
-                            stopInCurrentSection(BEGINNING_RESET, StopContext.DESTINATION);
+                            stopAtRouteEnd(BEGINNING_RESET, as, b);
+                        } else {
+                            _previousBlock = _currentBlock;
+                            _nextBlock = getNextBlock(b, as);
+                            _activeTrain.setNextBlock(_currentBlock, _nextBlock);
                         }
-                        _previousBlock = _currentBlock;
-                        _nextBlock = getNextBlock(b, as);
-                        _activeTrain.setNextBlock(_currentBlock, _nextBlock);
                     }
                     // else we are ending here
                     else {
@@ -1544,10 +1542,7 @@ public class AutoActiveTrain implements ThrottleListener {
                     if ( _activeTrain.getResetWhenDone() && _activeTrain.isTransitReversed() ) {
                         removeCurrentSignal();
                         _activeTrain.holdAllocation(true);
-                        stopInCurrentSection(BEGINNING_RESET, StopContext.DESTINATION);
-                        _previousBlock = _currentBlock;
-                        _nextBlock = getNextBlock(b, as);
-                        _activeTrain.setNextBlock(_currentBlock, _nextBlock);
+                        stopAtRouteEnd(BEGINNING_RESET, as, b);
                     }
                     // else we are ending here
                     else {
@@ -3134,6 +3129,29 @@ public class AutoActiveTrain implements ThrottleListener {
             _tailFixAheadMm.put(b, farEndMm + getMaxTrainLengthMM() - blockStartMm - estimate.getBestMm());
         }
         return true;
+    }
+
+    /**
+     * Stop where the train turns round or starts again. It may do so as soon
+     * as the stop is asked for, on another thread: not before its next Block
+     * is set, which would then be the one in its new direction.
+     *
+     * @param task what to do once it has stopped
+     * @param as   the Allocated Section the head has come into
+     * @param b    the Block the head has come into
+     */
+    private void stopAtRouteEnd(int task, AllocatedSection as, Block b) {
+        Block current;
+        Block next;
+        synchronized (this) {
+            stopInCurrentSection(task, StopContext.DESTINATION);
+            current = _currentBlock;
+            next = getNextBlock(b, as);
+            _previousBlock = current;
+            _nextBlock = next;
+        }
+        // without the lock: a listener may wait for the layout thread (Swing thread), which may wait for the lock
+        _activeTrain.setNextBlock(current, next);
     }
 
     // the Block the head was found in as the train turned round, until it enters another
