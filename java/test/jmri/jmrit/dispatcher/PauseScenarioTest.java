@@ -194,6 +194,8 @@ public class PauseScenarioTest {
     @AfterEach
     public void tearDown() {
         clock.setRun(false);
+        // a Section may still be being released
+        s.dispatcher().queueWaitForEmpty();
         s.dispose();
         JUnitUtil.tearDown();
     }

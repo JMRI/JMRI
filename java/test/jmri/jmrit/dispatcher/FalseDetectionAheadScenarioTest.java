@@ -6,7 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
+
+import javax.swing.JButton;
 
 import jmri.Block;
 import jmri.NamedBean;
@@ -18,12 +21,16 @@ import jmri.jmrit.simulation.SimulationTestUtil;
 import jmri.jmrit.simulation.VirtualTrain;
 import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
 
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.netbeans.jemmy.operators.JButtonOperator;
+import org.netbeans.jemmy.operators.JFrameOperator;
 import org.slf4j.event.Level;
 
 /**
@@ -190,8 +197,44 @@ public class FalseDetectionAheadScenarioTest {
         assertEquals(s.block("West"), front(), "waits in West");
         assertEquals(ActiveTrain.WAITING, at.getStatus(), "status");
 
-        clear("Main");
+        CountDownLatch told = new CountDownLatch(1);
+        synchronized (at.getAutoActiveTrain()) {
+            // the layout thread, which has the Section locked, must not wait for the train: the train may be waiting for
+            // the Section
+            clear("Main");
+            ThreadingUtil.runOnLayoutEventually(told::countDown);
+            JUnitUtil.waitFor(() -> told.getCount() == 0, "layout thread goes on");
+        }
         assertEndsInMain(at);
+    }
+
+    /**
+     * The very next Section shows occupied for a moment, while the train is
+     * still in the one before, running or held by its operator.
+     */
+    @ParameterizedTest(name = "held {0}")
+    @ValueSource(booleans = {false, true})
+    public void testMomentaryDetectionInTheNextSection(boolean held) throws Exception {
+        ActiveTrain at = run(false);
+        waitUntilUnderWay();
+        if (held) {
+            press("StopButton");
+            s.waitFor(() -> SimulationTestUtil.truth(train).getSpeedMmPerSecond() == 0.0, "held");
+        }
+        falselyOccupied("West");
+        clear("West");
+        assertTrue(front() == s.block("Line3") || front() == s.block("Line4"), "still in the Section before");
+        if (held) {
+            press("ResumeButton");
+        }
+        assertEndsInMain(at);
+    }
+
+    private static void press(String key) {
+        JFrameOperator window = new JFrameOperator(Bundle.getMessage("TitleAutoTrains"));
+        JButton button = JButtonOperator.waitJButton((java.awt.Container) window.getSource(), Bundle.getMessage(key),
+                true, true);
+        ThreadingUtil.runOnGUI(button::doClick);
     }
 
     /**

@@ -103,6 +103,7 @@ public class AllocatedSection {
     private boolean mEntered = false;
     private boolean mExited = false;
     private volatile boolean mHasHadHead = false;
+    private volatile boolean mTrainMayBeIn = false;
     private int mAllocationNumber = 0;     // used to keep track of allocation order
     private Sensor mForwardStoppingSensor = null;
     private Sensor mReverseStoppingSensor = null;
@@ -229,6 +230,8 @@ public class AllocatedSection {
     private final List<PropertyChangeListener> mBlockListeners = new ArrayList<>();
     private List<Block> mBlockList = null;
     private final List<Block> mActiveBlockList = new ArrayList<>();
+    // the Blocks whose last change was to occupied, or that were occupied when this Section was allocated
+    private final List<Block> mSeenOccupied = new ArrayList<>();
 
     //
     // Access methods for automatic running instance variables
@@ -321,6 +324,18 @@ public class AllocatedSection {
         return mHasHadHead;
     }
 
+    /**
+     * Note whether the train can be in this Section, as it went occupied while
+     * the train was in the one before it.
+     */
+    void setTrainMayBeIn(boolean mayBeIn) {
+        mTrainMayBeIn = mayBeIn;
+    }
+
+    boolean trainMayBeIn() {
+        return mTrainMayBeIn;
+    }
+
     private synchronized void handleSectionChange(PropertyChangeEvent e) {
         if ("state".equals(e.getPropertyName())) {
             int state = mSection.getState();
@@ -387,6 +402,11 @@ public class AllocatedSection {
             return;
         }
         mBlockList = mSection.getBlockList();
+        for (Block b : mBlockList) {
+            if (b != null && b.getState() == Block.OCCUPIED) {
+                mSeenOccupied.add(b);
+            }
+        }
         for (int i = 0; i < mBlockList.size(); i++) {
             Block b = mBlockList.get(i);
             if (b != null) {
@@ -407,6 +427,10 @@ public class AllocatedSection {
             }
 
             Block b = mBlockList.get(index);
+            mSeenOccupied.remove(b);
+            if (Integer.valueOf(Block.OCCUPIED).equals(e.getNewValue())) {
+                mSeenOccupied.add(b);
+            }
             // Handle every change, with the state it changed to, in the order the
             // changes happen; all the train's Blocks share one queue. The Block is
             // in the active Block list until its change has been handled.
@@ -470,6 +494,17 @@ public class AllocatedSection {
             }
         }
         return false;
+    }
+
+    /**
+     * Whether a Block of this Section has just gone occupied, by its sensor,
+     * and this Section has still to be told.
+     *
+     * @param b a Block whose sensor shows occupied
+     * @return true if its change is still on its way
+     */
+    synchronized boolean isYetToSeeOccupied(Block b) {
+        return mBlockList != null && mBlockList.contains(b) && !mSeenOccupied.contains(b);
     }
 
     public synchronized void dispose() {
