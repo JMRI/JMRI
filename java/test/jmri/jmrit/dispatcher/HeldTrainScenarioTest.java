@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import jmri.Block;
 import jmri.DccThrottle;
 import jmri.InstanceManager;
 import jmri.NamedBean;
@@ -331,11 +332,16 @@ public class HeldTrainScenarioTest {
         run(info("Line4", "Main"));
         s.waitFor(() -> at.getStatus() == ActiveTrain.WORKING, "put to manual");
         s.waitFor(() -> SimulationTestUtil.truth(goods).getSpeedMmPerSecond() == 0.0, "standing");
+        // it coasts to about 220 mm into West, 250 mm long, or a little into Main on a busy computer
+        Block stoodIn = SimulationTestUtil.truth(goods).getFrontBlock();
+        double stoodAt = SimulationTestUtil.truth(goods).getFrontPositionMm();
 
         active("IS_DONE");
         s.waitFor(() -> at.getMode() == ActiveTrain.AUTOMATIC && at.getStatus() == ActiveTrain.RUNNING, "given back");
         assertStillStanding("given back, with Main occupied");
-        assertEquals(s.block("West"), SimulationTestUtil.truth(goods).getFrontBlock(), "still in West");
+        JUnitUtil.waitFor(500);
+        assertEquals(stoodIn, SimulationTestUtil.truth(goods).getFrontBlock(), "still where it stood");
+        assertEquals(stoodAt, SimulationTestUtil.truth(goods).getFrontPositionMm(), 0.01, "still where it stood");
     }
 
     @BeforeEach
