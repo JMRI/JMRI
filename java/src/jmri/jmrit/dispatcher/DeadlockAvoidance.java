@@ -520,16 +520,17 @@ class DeadlockAvoidance {
         boolean reverses = at.getReverseAtEnd();
         boolean resets = at.getResetWhenDone();
         List<List<Option>> steps = new ArrayList<>();
-        for (int seq = 1; seq <= end; seq++) {
+        int first = firstSequence(at);
+        for (int seq = first; seq <= end; seq++) {
             // where it stops at the end, and where a train that runs back and forth turns
-            boolean turn = (seq == end && (reverses || !resets)) || (seq == 1 && reverses && resets);
+            boolean turn = (seq == end && (reverses || !resets)) || (seq == first && reverses && resets);
             steps.add(options(at, transit, seq, false, turn));
         }
         boolean looping = resets;
         if (reverses) {
-            int last = resets ? 2 : 1;
+            int last = resets ? first + 1 : first;
             for (int seq = end - 1; seq >= last; seq--) {
-                steps.add(options(at, transit, seq, true, seq == 1));
+                steps.add(options(at, transit, seq, true, seq == first));
             }
         } else if (resets) {
             // a Transit that is run again starts again with its second Section, its
@@ -563,6 +564,14 @@ class DeadlockAvoidance {
         }
         long length = at.getMaxTrainLengthMM();
         return new Route(at.getTrainName(), steps, looping, length);
+    }
+
+    /*
+     * The sequence number of the first step of a train's route: a train that
+     * reverses at the end comes back only to where it started.
+     */
+    private static int firstSequence(ActiveTrain at) {
+        return at.getReverseAtEnd() ? at.getSequenceNumberComesBackTo() : 1;
     }
 
     /*
@@ -601,7 +610,7 @@ class DeadlockAvoidance {
             }
             int start = Math.max(1, info.getStartBlockSeq());
             int end = info.getDestinationBlockSeq() < 1 ? transit.getMaxSequence() : info.getDestinationBlockSeq();
-            if (transit == own && start == 1 && !steps.isEmpty() && sharesSection(steps.get(0), steps.get(steps.size() - 1))) {
+            if (transit == own && start == firstSequence(at) && !steps.isEmpty() && sharesSection(steps.get(0), steps.get(steps.size() - 1))) {
                 // back round to where the train set out: the route is one lap of the chain
                 steps.remove(steps.size() - 1);
                 return true;
@@ -725,13 +734,14 @@ class DeadlockAvoidance {
                     held.add(start);
                 }
             }
-            return new Position(seq - 1, held);
+            return new Position(seq - firstSequence(at), held);
         }
         int end = at.getEndBlockSectionSequenceNumber();
         if (end < 1) {
             end = at.getTransit().getMaxSequence();
         }
-        int progress = at.isAllocationReversed() ? (end - 1) + (end - seq) : seq - 1;
+        int first = firstSequence(at);
+        int progress = at.isAllocationReversed() ? (end - first) + (end - seq) : seq - first;
         return new Position(progress, held);
     }
 

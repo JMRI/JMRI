@@ -2395,7 +2395,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             nextSection = ns;
         } else if ((ar.getSectionSeqNumber() != -99) && (at.getNextSectionSeqNumber() == ar.getSectionSeqNumber())
                 && (!((s == at.getEndBlockSection()) && (ar.getSectionSeqNumber() == at.getEndBlockSectionSequenceNumber())))
-                && (!(at.isAllocationReversed() && (ar.getSectionSeqNumber() == 1)))) {
+                && (!(at.isAllocationReversed() && (ar.getSectionSeqNumber() == at.getSequenceNumberComesBackTo())))) {
             // not at either end - determine the next section
             int seqNum = ar.getSectionSeqNumber();
             if (at.isAllocationReversed()) {
@@ -2433,20 +2433,22 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             }
         } else if (((!at.isAllocationReversed()) && (s == at.getEndBlockSection())
                 && (ar.getSectionSeqNumber() == at.getEndBlockSectionSequenceNumber()))
-                || (at.isAllocationReversed() && (ar.getSectionSeqNumber() == 1))) {
-            // request to allocate the last block in the Transit, or the Transit is reversed and
-            //      has reached the beginning of the Transit--check for automatic restart
+                || (at.isAllocationReversed()
+                        && (ar.getSectionSeqNumber() == at.getSequenceNumberComesBackTo()))) {
+            // request to allocate the last block in the Transit, or the Transit is reversed and has reached
+            //      where the train started in it--check for automatic restart
             if (at.getResetWhenDone()) {
                 if (at.getDelayedRestart() != ActiveTrain.NODELAY) {
                     log.debug("{}: setting allocation to held", at.getTrainName());
                     at.holdAllocation(true);
                 }
-                nextSection = at.getSecondAllocatedSection();
+                nextSectionSeqNo = at.isAllocationReversed() ? at.getSequenceNumberComesBackTo() + 1 : 2;
+                nextSection = nextSectionSeqNo == 2 ? at.getSecondAllocatedSection() : null;
                 if (nextSection == null) {
                     // a train started part way along its Transit has not been given sequence 2 yet
-                    nextSection = chooseSectionAtSequence(at.getTransit().getSectionListBySeq(2), ar, 2);
+                    nextSection = chooseSectionAtSequence(at.getTransit().getSectionListBySeq(nextSectionSeqNo), ar,
+                            nextSectionSeqNo);
                 }
-                nextSectionSeqNo = 2;
                 at.setAllocationReversed(false);
             }
         }
@@ -3440,6 +3442,12 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         }
         allocationRequestTableModel.fireTableDataChanged();
         activeTrainsTableModel.fireTableDataChanged();
+        if (_AutoAllocate && !terminatingTrain && !as.getEntered() && as.getActiveTrain().holdAllocation()
+                && as.getActiveTrain().getNextSectionToAllocate() == as.getSection()) {
+            // a Section ahead of the train is released, and the train held so that it isn't allocated it again yet:
+            // ask for it again, for when the train is held no longer
+            requestNextAllocation(as.getActiveTrain());
+        }
         if (_AutoAllocate) {
             queueScanOfAllocationRequests();
         }
@@ -4513,6 +4521,8 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                         return;
                     }
                     at.holdAllocation(false);
+                    // the request it was held from is looked at now, not when something else changes
+                    queueScanOfAllocationRequests();
                 }
             }
         }

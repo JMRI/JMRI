@@ -307,7 +307,7 @@ public class AutoAllocate implements Runnable {
                         int iStart = 0;
                         if (activeTrain.isTransitReversed()) {
                             iIncrement = -1;
-                            iLimit = 0;
+                            iLimit = activeTrain.getSequenceNumberComesBackTo() - 1;
                             iStart = itSequ; // reverse transits start
                                              // allocating from the next
                                              // one, they allocate the one
@@ -1221,7 +1221,8 @@ public class AutoAllocate implements Runnable {
      */
     private static int nextSequence(ActiveTrain at, int seq) {
         int next = at.isAllocationReversed() ? seq - 1 : seq + 1;
-        return (next >= 1 && next <= at.getTransit().getMaxSequence()) ? next : 0;
+        int first = at.isAllocationReversed() ? at.getSequenceNumberComesBackTo() : 1;
+        return (next >= first && next <= at.getTransit().getMaxSequence()) ? next : 0;
     }
 
     /*
