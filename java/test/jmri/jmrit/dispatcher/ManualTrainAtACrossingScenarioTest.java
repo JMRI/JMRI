@@ -55,8 +55,10 @@ public class ManualTrainAtACrossingScenarioTest {
                 "OverNS", "South");
         info.setDelayedStart(ActiveTrain.SENSORDELAY);
         info.setDelaySensorName(InstanceManager.getDefault(SensorManager.class).provideSensor("IS_AUTO_GO").getSystemName());
-        s.run(info);
+        ActiveTrain at = s.run(info);
         s.waitFor(() -> over.getState() == Section.FORWARD, "Dispatcher holds the crossing");
+        // half a second after it gets its throttle; its momentum warning, which the scenario suppresses, is given then
+        s.waitFor(() -> at.getMode() == ActiveTrain.AUTOMATIC, "Dispatcher's train ready to run");
         runAtTheCrossing(autoTrain, "Section OverNS");
     }
 
@@ -67,25 +69,32 @@ public class ManualTrainAtACrossingScenarioTest {
         runAtTheCrossing(other, SimulationTestLayouts.Loco.TANK.getId());
     }
 
-    /** Drive a manual train along the line from West at a crossing another train stands over. */
+    /**
+     * Drive a manual train along the line from Approach at a crossing another
+     * train stands over. It is seen to come into West, 1500 mm long, so its
+     * place there is known, and it runs up to the crossing before it is stopped.
+     */
     private void runAtTheCrossing(VirtualTrain onIt, String holder) throws IOException {
         InstanceManager.getDefault(TrainTrackingPreferences.class).setManualTrainsHoldTrack(true);
         SimulationTestLayouts.Loco loco = SimulationTestLayouts.Loco.DIESEL;
         VirtualTrain train = VirtualTrain.builder("Manual").loco(SimulatedLoco.builder(
                 SimulationTestLayouts.rosterEntry(loco)).length(200).build()).length(200).build();
-        SimulationTestUtil.place(train, s.block("West"), null, 300); // from the end bumper
-        JUnitUtil.waitFor(() -> s.block("West").getState() == Block.OCCUPIED, "shown in West");
-        TrainRecord record = placeRecord(loco, "West");
+        SimulationTestUtil.place(train, s.block("Approach"), null, 300); // from the end bumper
+        JUnitUtil.waitFor(() -> s.block("Approach").getState() == Block.OCCUPIED, "shown in Approach");
+        TrainRecord record = placeRecord(loco, "Approach");
         throttle = SimulationTestUtil.throttle(loco.getAddress().getNumber());
         throttle.setIsForward(true);
         throttle.setSpeedSetting(0.6f);
+        SimulationTestUtil.waitForFrontIn(train, s.block("West"));
+        assertTrue(SimulationTestUtil.truth(train).getSpeedMmPerSecond() > 100.0, "on the move into West");
         s.waitFor(() -> SimulationTestUtil.truth(train).isCrashed()
                 || SimulationTestUtil.truth(train).getFrontBlock() != s.block("West")
-                || InstanceManager.getDefault(ManualTrainHolds.class).getRefusal(record) != null
-                        && SimulationTestUtil.truth(train).getSpeedMmPerSecond() == 0.0, "stopped, or on to the crossing");
+                || SimulationTestUtil.truth(train).getSpeedMmPerSecond() == 0.0, "stopped, or on to the crossing");
         assertFalse(SimulationTestUtil.truth(train).isCrashed() || SimulationTestUtil.truth(onIt).isCrashed(),
                 "no collision: " + s.events());
         assertEquals(List.of(s.block("West")), SimulationTestUtil.truth(train).getBlocks(), "it stops before the crossing");
+        assertTrue(SimulationTestUtil.truth(train).getFrontPositionMm() > 1000.0,
+                "up at the crossing, not where it was refused it: " + SimulationTestUtil.truth(train).getFrontPositionMm());
         String refusal = InstanceManager.getDefault(ManualTrainHolds.class).getRefusal(record);
         assertTrue(refusal != null && refusal.startsWith("OverWE") && refusal.contains(holder)
                 && refusal.endsWith("in OverNS, which crosses it"), refusal);
