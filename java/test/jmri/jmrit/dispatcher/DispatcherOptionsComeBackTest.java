@@ -100,6 +100,28 @@ public class DispatcherOptionsComeBackTest {
     }
 
     /**
+     * Auto Release needs a panel too. A Section may change while the message
+     * about it waits, and after.
+     */
+    @Test
+    public void testAutoReleaseWithNoPanel() {
+        JUnitUtil.dispose(dispatcher);
+        JUnitUtil.dispose(panel);
+        InstanceManager.reset(DispatcherFrame.class);
+        dispatcher = InstanceManager.getDefault(DispatcherFrame.class);
+        Thread answer = new Thread(() -> {
+            JDialogOperator message = new JDialogOperator(Bundle.getMessage("MessageTitle"));
+            ThreadingUtil.runOnGUI(dispatcher::sectionOccupancyChanged);
+            new JButtonOperator(message, "OK").push();
+        }, "answers the message");
+        answer.start();
+        ThreadingUtil.runOnGUI(() -> dispatcher.setAutoRelease(true));
+        JUnitUtil.waitThreadTerminated(answer);
+        assertFalse(dispatcher.getAutoRelease(), "turned off, as there is no panel");
+        ThreadingUtil.runOnGUI(dispatcher::sectionOccupancyChanged); // an exception there is logged, and fails the test
+    }
+
+    /**
      * The fast clock runs on while the message that Auto Allocate needs a
      * panel waits to be answered, and each minute asks for a scan.
      */
