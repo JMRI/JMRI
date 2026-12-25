@@ -1889,8 +1889,8 @@ public class AutoActiveTrain implements ThrottleListener {
                     noteIfAnotherInProtectedBlock();
                 }
                 sh.addPropertyChangeListener(_conSignalListener = (PropertyChangeEvent e) -> {
-                    if (e.getPropertyName().equals("Appearance")) {
-                        // controlling signal has changed appearance
+                    if (e.getPropertyName().equals("Appearance") || e.getPropertyName().equals("Held")) {
+                        // controlling signal has changed appearance, or has been held or released
                         setSpeedBySignal();
                     }
                 });
@@ -2557,9 +2557,14 @@ public class AutoActiveTrain implements ThrottleListener {
 
     private void setSpeedBySignalHead() {
         // a held signal always stop
-        if ( _controllingSignal != null && _controllingSignal.getAppearance() == SignalHead.HELD ) {
+        if (_controllingSignal.getAppearance() == SignalHead.HELD) {
             // Held - Stop
             stopInCurrentSection(NO_TASK, StopContext.SIGNAL);
+            return;
+        }
+        if (_controllingSignal.getHeld()) {
+            // whatever it shows: only a head with logic goes to stop as it is held
+            checkForSignalPassedOrStop(_controllingSignal.getDisplayName(USERSYS), null);
             return;
         }
 
