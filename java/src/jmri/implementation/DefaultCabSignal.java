@@ -239,10 +239,13 @@ public class DefaultCabSignal implements CabSignal, PropertyChangeListener {
             NextBlock nB = nextBlockOnPath(b, b.getDirection());
             Set<Block> visited = new HashSet<>();
             visited.add(b);
-            // a loop with no facing mast ends when it reaches a Block again
-            while (_nextMast == null && nB != null && visited.add(nB.block)) {
+            // a loop ends when it reaches a Block again: the mast into that Block, the train's own on a circuit
+            // with one mast, is the last looked for
+            boolean again = false;
+            while (_nextMast == null && nB != null && !again) {
                 _nextMast = lbm.getFacingSignalMast(b, nB.block);
                 b = nB.block;
+                again = !visited.add(b);
                 nB = nextBlockOnPath(b, nB.direction);
             }
             if ( _nextMast == null) {
