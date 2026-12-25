@@ -22,6 +22,7 @@ import jmri.InstanceManager;
 import jmri.Sensor;
 import jmri.SensorManager;
 import jmri.SpeedStepMode;
+import jmri.Throttle;
 import jmri.ThrottleManager;
 import jmri.jmrit.logix.BlockOrder;
 import jmri.jmrit.logix.OBlock;
@@ -32,6 +33,7 @@ import jmri.jmrit.logix.PortalManager;
 import jmri.jmrit.logix.ThrottleSetting;
 import jmri.jmrit.logix.Warrant;
 import jmri.jmrit.logix.WarrantPreferences;
+import jmri.jmrix.debugthrottle.DebugThrottleManager;
 import jmri.util.JUnitUtil;
 
 import org.junit.jupiter.api.*;
@@ -123,6 +125,32 @@ public class InternalThrottleSpeedSourceTest {
         source.watch(Set.of());
         assertFalse(watched(t), "listener removed");
         assertNull(source.getCommand(THREE), "command forgotten");
+    }
+
+    /**
+     * A speed set on another thread just as watching starts, after the
+     * throttle's settings have been read and before they are stored, as when
+     * a loco joins a consist and the consist's throttle is moved at once.
+     */
+    @Test
+    public void testSpeedSetAsWatchingStartsIsNotLost() {
+        DccThrottle[] t = new DccThrottle[1];
+        boolean[] set = new boolean[1];
+        InstanceManager.setThrottleManager(new DebugThrottleManager(InstanceManager.getDefault(jmri.jmrix.internal.InternalSystemConnectionMemo.class)) {
+            @Override
+            public Object getThrottleInfo(jmri.LocoAddress a, String item) {
+                Object was = super.getThrottleInfo(a, item);
+                if (Throttle.SPEEDSETTING.equals(item) && !set[0]) {
+                    set[0] = true;
+                    t[0].setSpeedSetting(0.25f);
+                }
+                return was;
+            }
+        });
+        t[0] = SimulationTestUtil.throttle(3);
+        source.watch(Set.of(THREE));
+        assertTrue(set[0]);
+        assertEquals(32, Objects.requireNonNull(source.getCommand(THREE)).getSpeedStep(), "0.25 of 126 steps");
     }
 
     /**
