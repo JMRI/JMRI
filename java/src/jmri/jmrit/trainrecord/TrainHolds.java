@@ -219,6 +219,12 @@ public class TrainHolds extends PropertyChangeSupport
         if (RECORD_PROPERTIES.contains(e.getPropertyName())) {
             TrainRecord r = (TrainRecord) e.getSource();
             ThreadingUtil.runOnLayoutEventually(() -> update(r));
+            if (TrainRecord.PROPERTY_BLOCKS.equals(e.getPropertyName())
+                    || TrainRecord.PROPERTY_DIRECTION.equals(e.getPropertyName())) {
+                // whether it is the train coming up to a signal may be different now
+                ThreadingUtil.runOnLayoutEventually(() -> InstanceManager.getDefault(BlockHolders.class)
+                        .mayStillBeIn(published.getOrDefault(r, Set.of())));
+            }
         }
     }
 
@@ -285,6 +291,9 @@ public class TrainHolds extends PropertyChangeSupport
             InstanceManager.getDefault(BlockHolders.class).released(letGo);
         }
         if (!changed.isEmpty()) {
+            changed.removeIf(b -> !now.contains(b));
+            InstanceManager.getDefault(BlockHolders.class).mayStillBeIn(changed);
+            changed.addAll(letGo);
             firePropertyChange(PROPERTY_HELD, null, Collections.unmodifiableSet(changed));
         }
         if (now.isEmpty()) {

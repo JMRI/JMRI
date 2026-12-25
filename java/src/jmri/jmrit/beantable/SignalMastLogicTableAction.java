@@ -83,6 +83,7 @@ public class SignalMastLogicTableAction extends AbstractTableAction<SignalMastLo
             InstanceManager.getDefault(SectionManager.class).generateBlockSections();
             JmriJOptionPane.showMessageDialog(finalF, Bundle.getMessage("SectionGenerationComplete"));
         });
+        pathMenu.add(new TrainMayBeInMenuItem(pathMenu));
         JMenuItem setSMLDirSensors = new JMenuItem(Bundle.getMessage("MenuItemAddDirectionSensors"));
         pathMenu.add(setSMLDirSensors);
         setSMLDirSensors.addActionListener( e -> {

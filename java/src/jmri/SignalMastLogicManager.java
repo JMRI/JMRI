@@ -176,6 +176,29 @@ public interface SignalMastLogicManager extends Manager<SignalMastLogic> {
     void setSignalLogicDelay(int l);
 
     /**
+     * Whether a Block that a train may still be in, though its detector shows
+     * it empty (a holding of kind
+     * {@link BlockHolders.Kind#TRAIN_MAY_BE_IN}), counts as occupied for the
+     * signals. Off unless chosen.
+     *
+     * @return true if it counts as occupied
+     * @since 5.19.4
+     */
+    default boolean isTrainMayBeInOccupied() {
+        return false;
+    }
+
+    /**
+     * Choose whether a Block that a train may still be in counts as occupied
+     * for the signals. Every signal is looked at again.
+     *
+     * @param on true to count it as occupied
+     * @since 5.19.4
+     */
+    default void setTrainMayBeInOccupied(boolean on) {
+    }
+
+    /**
      * Iterate over the signal masts setting up direction Section sensors.
      * @return error count
      */
