@@ -1103,6 +1103,13 @@ public class AutoActiveTrain implements ThrottleListener {
         // get off this thread ASAP, some throttles does not completely initialize
         // until this thread finishes
         jmri.util.ThreadingUtil.runOnLayoutDelayed(() -> {
+            if (_activeTrain.isTerminating()) {
+                // terminated since the throttle was asked for: started now, nothing would stop it
+                log.debug("{}: terminated before it had its throttle", _activeTrain.getTrainName());
+                _throttle = null;
+                InstanceManager.throttleManagerInstance().releaseThrottle(t, this);
+                return;
+            }
             warnOfMomentumOverrun();
             if (_autoEngineer != null) {
                 log.error("Second Trottle for same loco[{}] - ignoring", _address);

@@ -811,6 +811,14 @@ public class AutoTurnouts {
     private static final int LOOK_AGAIN_MS = 250;
     private static final int MOST_LOOKS = 60;
 
+    // true once Dispatcher has been disposed of
+    private volatile boolean closed = false;
+
+    /** Dispatcher is disposed of: no train waiting for its turnouts is run again. */
+    void close() {
+        closed = true;
+    }
+
     // the trains whose turnouts are being set again
     private final java.util.Set<ActiveTrain> beingSetAgain = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
@@ -841,7 +849,8 @@ public class AutoTurnouts {
      *
      * @param at   the train
      * @param then what to do when its turnouts are as it needs them; done
-     *             before this returns if they are already
+     *             before this returns if they are already, and never if the
+     *             train is terminated first
      */
     void setAgain(ActiveTrain at, Runnable then) {
         if (!beingSetAgain.add(at)) {
@@ -880,6 +889,12 @@ public class AutoTurnouts {
     }
 
     private void whenAllMoved(ActiveTrain at, List<Needed> all, Runnable then, int looks) {
+        if (closed || at.isTerminating()) {
+            // the train is Dispatcher's no longer: started now, nothing would stop it
+            log.debug("{}: terminated before its turnouts had moved", at.getTrainName());
+            beingSetAgain.remove(at);
+            return;
+        }
         java.util.Optional<Needed> notYet = all.stream().filter(n -> n.turnout.getKnownState() != n.position).findFirst();
         if (!notYet.isPresent()) {
             beingSetAgain.remove(at);

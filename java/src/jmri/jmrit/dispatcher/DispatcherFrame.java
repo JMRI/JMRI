@@ -192,6 +192,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             autoAllocate.setAbort();
         }
         _powerOffHold.dispose();
+        autoTurnouts.close();
         autoTurnouts.getHolds().releaseAll();
     }
 

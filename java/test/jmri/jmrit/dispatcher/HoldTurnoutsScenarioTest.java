@@ -1,5 +1,6 @@
 package jmri.jmrit.dispatcher;
 
+import java.awt.event.WindowEvent;
 import java.io.File;
 import java.io.IOException;
 
@@ -20,6 +21,8 @@ import jmri.util.junit.annotations.DisabledIfHeadless;
 
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.netbeans.jemmy.operators.JButtonOperator;
 import org.netbeans.jemmy.operators.JDialogOperator;
 import org.netbeans.jemmy.operators.JFrameOperator;
@@ -156,6 +159,111 @@ public class HoldTurnoutsScenarioTest {
         resume(at);
         assertNotResumed(at, Bundle.getMessage("TurnoutBlockOccupied", s.block("West").getDisplayName()));
         assertEquals(Turnout.THROWN, turnout.getCommandedState(), "not moved under it");
+    }
+
+    /** With a person driving it, and its turnout thrown the other way, to be 4 s in coming back. */
+    private ActiveTrain takenOver(boolean working) {
+        ActiveTrain at = runUntilHeld();
+        if (working) {
+            at.getAutoActiveTrain().initiateWorking();
+        } else {
+            pressInAutoTrains("ToManualButton");
+        }
+        s.waitFor(() -> !turnout.isLocked(), "its turnout let go");
+        command(Turnout.THROWN);
+        ThreadingUtil.runOnLayout(() -> turnout.setFeedbackMode(Turnout.DELAYED));
+        return at;
+    }
+
+    private static void pressInAutoTrains(String button) {
+        new JButtonOperator(new JFrameOperator(Bundle.getMessage("TitleAutoTrains")), Bundle.getMessage(button))
+                .doClick();
+    }
+
+    private void runAgain(ActiveTrain at, boolean working) {
+        if (working) {
+            resume(at);
+        } else {
+            pressInAutoTrains("ToAutoButton");
+        }
+    }
+
+    private void waitForTurnoutToMove() {
+        s.waitFor(() -> turnout.getKnownState() == Turnout.CLOSED, "the turnout has moved");
+    }
+
+    private void assertStaysWhereItIs(ActiveTrain at) {
+        JUnitUtil.waitFor(2000); // longer than it takes to get a throttle and start
+        assertEquals(0.0, SimulationTestUtil.truth(train).getSpeedMmPerSecond(), "stands still");
+        assertTrue(at.getAutoActiveTrain().getThrottle() == null
+                || at.getAutoActiveTrain().getThrottle().getSpeedSetting() <= 0.0f, "its throttle at stop");
+    }
+
+    /** Terminated while its turnouts move: it isn't started once they have. */
+    @ParameterizedTest(name = "with its engineer {0}")
+    @ValueSource(booleans = {true, false})
+    public void testTerminatedWhileItsTurnoutsMove(boolean working) throws IOException, NamedBean.BadNameException {
+        prepareTrain();
+        ActiveTrain at = takenOver(working);
+        runAgain(at, working);
+        JUnitUtil.waitFor(600);
+        assertNotEquals(Turnout.CLOSED, turnout.getKnownState(), "still moving");
+        s.dispatcher().terminateActiveTrain(at, true, false);
+        waitForTurnoutToMove();
+        assertStaysWhereItIs(at);
+        assertFalse(turnout.isLocked(), "nothing held");
+    }
+
+    /** Terminated just after that, before it has its throttle. */
+    @Test
+    public void testTerminatedBeforeItHasItsThrottle() throws IOException, NamedBean.BadNameException {
+        prepareTrain();
+        ActiveTrain at = runUntilHeld();
+        at.getAutoActiveTrain().initiateWorking();
+        s.waitFor(() -> !turnout.isLocked(), "its turnout let go");
+        resume(at);
+        JUnitUtil.waitFor(100);
+        s.dispatcher().terminateActiveTrain(at, true, false);
+        assertStaysWhereItIs(at);
+    }
+
+    /** Stop pressed while its turnouts move: it stays stopped. */
+    @Test
+    public void testStopPressedWhileItsTurnoutsMove() throws IOException, NamedBean.BadNameException {
+        prepareTrain();
+        ActiveTrain at = takenOver(false);
+        runAgain(at, false);
+        pressInAutoTrains("StopButton");
+        assertEquals(ActiveTrain.STOPPED, at.getStatus());
+        waitForTurnoutToMove();
+        assertStaysWhereItIs(at);
+        assertEquals(ActiveTrain.STOPPED, at.getStatus());
+    }
+
+    /** Asked for twice: it is run again once. And Dispatcher's window, closed meanwhile, is only hidden. */
+    @Test
+    public void testAskedTwiceAndWindowClosedWhileItsTurnoutsMove() throws IOException, NamedBean.BadNameException {
+        prepareTrain();
+        ActiveTrain at = takenOver(true);
+        runAgain(at, true);
+        runAgain(at, true);
+        ThreadingUtil.runOnGUI(() -> s.dispatcher().dispatchEvent(
+                new WindowEvent(s.dispatcher(), WindowEvent.WINDOW_CLOSING)));
+        waitForTurnoutToMove();
+        s.waitFor(() -> SimulationTestUtil.truth(train).getBlocks().contains(s.block("Main")), "over it into Main");
+        assertTrue(s.dispatcher().getActiveTrainsList().contains(at), "still Dispatcher's");
+        s.waitForStop(at, train);
+    }
+
+    /** Dispatcher disposed of while its turnouts move: nothing starts the train. */
+    @Test
+    public void testDispatcherGoneWhileItsTurnoutsMove() throws IOException, NamedBean.BadNameException {
+        prepareTrain();
+        ActiveTrain at = takenOver(true);
+        runAgain(at, true);
+        ThreadingUtil.runOnGUI(() -> s.dispatcher().dispose());
+        waitForTurnoutToMove();
+        assertStaysWhereItIs(at);
     }
 
     /** Taken over with To Manual, a train lets go of its turnouts; To Auto sets and holds them again. */
