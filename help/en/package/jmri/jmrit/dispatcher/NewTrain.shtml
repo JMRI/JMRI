@@ -298,7 +298,8 @@
           <p>Check <strong>Reverse at End</strong> to set up the Active Train for back and forth
           running. With <strong>Reverse at End</strong> selected, when an Active Train is has
           reached the end of its Transit, the Transit direction is reversed, and the Train backs up
-          through the Transit to its starting point. For back and forth running, the Transit should
+          through the Transit to its starting point: the Section it was started in, also where that
+          isn't the first of the Transit. For back and forth running, the Transit should
           have at least three Sections, one at each end and at least one in the middle, and the
           Active Train should fit into each of the end Sections. Continuous back and forth running
           is accomplished by also checking <strong>Reset when Done</strong>.</p>

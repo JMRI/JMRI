@@ -1566,6 +1566,19 @@ public class ActiveTrain implements PropertyChangeProvider {
         mStartBlockSectionSequenceNumber = sBlockSeqNum;
     }
 
+    /**
+     * The first sequence number of its Transit that a train with Reverse at
+     * End runs: the one it started at, where it comes back to. What comes
+     * before that in the Transit isn't part of its way.
+     *
+     * @return the sequence number; 1 for a train that started at, or beyond,
+     *         the end of its way
+     */
+    int getSequenceNumberComesBackTo() {
+        return mStartBlockSectionSequenceNumber < mEndBlockSectionSequenceNumber
+                ? Math.max(1, mStartBlockSectionSequenceNumber) : 1;
+    }
+
     public Block getEndBlock() {
         return mEndBlock;
     }

@@ -1,9 +1,13 @@
 package jmri.jmrit.dispatcher;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import jmri.NamedBean;
 import jmri.Section;
@@ -57,6 +61,32 @@ public class ReverseAtEndScenarioTest {
         s.waitFor(() -> SimulationTestUtil.truth(train).getBlocks().contains(s.block("Line4")),
                 "back through West into Line4");
         assertTrue(at.getStatus() != ActiveTrain.STOPPED, "not stopped by Dispatcher as lost: " + s.events());
+    }
+
+    /**
+     * Started in the third Section of its Transit, the train comes back to
+     * where it started. The Sections before that aren't allocated to it.
+     */
+    @Test
+    public void testStartedPartWayComesBackToItsStart() throws IOException, NamedBean.BadNameException {
+        Section line2 = s.section("Line2", "Line1", "Line2");
+        Section line3 = s.section("Line3", "Line2", "Line3");
+        Transit t = s.transit("Into Main", line2, line3, s.section("Line4", "Line3", "Line4"),
+                s.section("West", "Line4", "West"), s.section("Main", "West", "Main"));
+        VirtualTrain train = s.place("Short", SimulationTestLayouts.Loco.DIESEL, 150, "Line4", "Line3", 500);
+        TrainInfo info = s.trainInfo(t, SimulationTestLayouts.Loco.DIESEL, 150, "Line4", "Main");
+        info.setStartBlockSeq(3);
+        info.setReverseAtEnd(true);
+        AtomicBoolean allocated = new AtomicBoolean();
+        for (Section before : List.of(line2, line3)) {
+            before.addPropertyChangeListener(Section.PROPERTY_ALLOCATED_TO, e -> allocated.set(true));
+        }
+        ActiveTrain at = s.run(info);
+        s.waitFor(() -> at.isTransitReversed(), "reversed at the end of its Transit");
+        s.waitFor(() -> at.getStatus() == ActiveTrain.DONE, "back where it started");
+        s.waitForStop(at, train);
+        assertEquals(List.of(s.block("Line4")), SimulationTestUtil.truth(train).getBlocks(), "" + s.events());
+        assertFalse(allocated.get(), "no Section before its start is allocated to it");
     }
 
     @BeforeEach
