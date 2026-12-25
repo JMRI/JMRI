@@ -1438,6 +1438,7 @@ public class AutoActiveTrain implements ThrottleListener {
     protected void handleBlockStateChange(AllocatedSection as, Block b, int state) {
         //Block oldPreviousBlock = _previousBlock;
         if (state == Block.OCCUPIED) {
+            noteShown(b, state);
             if (isSeenAgainAfterLoss(b)) {
                 return;
             }
@@ -1466,6 +1467,7 @@ public class AutoActiveTrain implements ThrottleListener {
             if (b == _nextBlock || _nextBlock == null) {
                 _activeTrain.setCurrentBlock(_currentBlock, b);
                 _currentBlock = b;
+                _turnedRoundIn = null;
                 _stoodIn = null;
                 _lostInWhileStopping = null;
                 _lossDealtWith = null;
@@ -1595,6 +1597,7 @@ public class AutoActiveTrain implements ThrottleListener {
                 return;
             }
         } else if (state == Block.UNOCCUPIED) {
+            noteShown(b, state);
             if (waitsToBeSeenAgain(as, b)) {
                 return;
             }
@@ -3075,7 +3078,7 @@ public class AutoActiveTrain implements ThrottleListener {
         if (trainMm <= 0.0f || hasOccupiedBlockBehind(b, sections)) {
             return;
         }
-        if (!note(_tailHasLeft, as, b)) {
+        if (!isGoodTailFix(b, !note(_tailHasLeft, as, b), farEndFromSectionStart(b, stopping, sections), stopping)) {
             // its detector lost the train before, or showed it again since: the tail may have left long ago
             log.debug("{}: tail was seen to leave {} before: not used as a fix", _activeTrain.getTrainName(),
                     b.getDisplayName(USERSYS));
@@ -3096,6 +3099,75 @@ public class AutoActiveTrain implements ThrottleListener {
             return;
         }
         replanStopByDistance(stopping, headMm, "tail left " + b.getDisplayName(USERSYS));
+    }
+
+    // how far ahead of where train tracking had it each tail fix put the head, mm
+    private final Map<Block, Double> _tailFixAheadMm = new ConcurrentHashMap<>();
+
+    /**
+     * Whether to go by a Block emptying as the tail leaving it. The first time,
+     * yes. After that only if train tracking had the tail still to go some way
+     * to leave it then, and it was empty for no longer than a detector loses a
+     * train for a moment: it was lost that time, and leaves now.
+     *
+     * @param b             the Block that emptied
+     * @param emptiedBefore whether it had been seen to empty before
+     * @param farEndMm      how far its far end is from the start of the Section
+     *                      the train is stopping in, or null
+     * @param stopping      that Section
+     */
+    private boolean isGoodTailFix(Block b, boolean emptiedBefore, @CheckForNull Float farEndMm,
+            @Nonnull AllocatedSection stopping) {
+        if (emptiedBefore) {
+            Double ahead = _tailFixAheadMm.remove(b);
+            return ahead != null && ahead > TAIL_FIX_SLACK_MM
+                    && _emptyForMs.getOrDefault(b, Long.MAX_VALUE) < LOSS_ALLOWED_MS;
+        }
+        TrainHeadPosition tracked = _trackedHead;
+        TrainPositionEstimate estimate = tracked == null ? null : tracked.estimate(System.nanoTime());
+        Block head = _currentBlock;
+        if (estimate == null || farEndMm == null || estimate.getBlock() != head
+                || !stopping.getSection().containsBlock(head)) {
+            _tailFixAheadMm.remove(b);
+        } else {
+            float blockStartMm = stopping.getActualLength() - stopping.getLengthRemaining(head);
+            _tailFixAheadMm.put(b, farEndMm + getMaxTrainLengthMM() - blockStartMm - estimate.getBestMm());
+        }
+        return true;
+    }
+
+    // the Block the head was found in as the train turned round, until it enters another
+    private volatile Block _turnedRoundIn = null;
+
+    // the Blocks last seen occupied; when each of the others was seen to empty, on the System.nanoTime() scale; and
+    // for how long each had been empty when it was last seen occupied, ms
+    private final Set<Block> _shown = ConcurrentHashMap.newKeySet();
+    private final Map<Block, Long> _emptiedNanos = new ConcurrentHashMap<>();
+    private final Map<Block, Long> _emptyForMs = new ConcurrentHashMap<>();
+
+    private void noteShown(Block b, int state) {
+        if (state == Block.UNOCCUPIED) {
+            _emptiedNanos.put(b, System.nanoTime());
+            _shown.remove(b);
+        } else if (state == Block.OCCUPIED) {
+            _shown.add(b);
+            Long emptied = _emptiedNanos.remove(b);
+            if (emptied != null) {
+                _emptyForMs.put(b, (System.nanoTime() - emptied) / 1_000_000L);
+            }
+        }
+    }
+
+    /**
+     * @param b a Block
+     * @return true if it shows occupied, or did until a moment ago: its
+     *         detector may have lost the train
+     */
+    private boolean isShownOrJustWas(Block b) {
+        Long emptied = _emptiedNanos.get(b);
+        // _shown: its emptying is yet to be dealt with
+        return b.getState() == Block.OCCUPIED || _shown.contains(b)
+                || (emptied != null && System.nanoTime() - emptied < LOSS_ALLOWED_MS * 1_000_000L);
     }
 
     /**
@@ -3520,12 +3592,15 @@ public class AutoActiveTrain implements ThrottleListener {
                         _activeTrain.getBlockList());
                 GhostHold.turnBack(_activeTrain.getBlockList());
                 _activeTrain.reverseAllAllocatedSections();
+                // before its direction changes, from when train tracking has no estimate
+                HeadInBlock head = getHeadInBlock();
                 setEngineDirection();
                 _previousBlock = null;
                 _headHasBeenIn.clear();
                 _tailHasLeft.clear();
+                _tailFixAheadMm.clear();
                 // Set current block to head of train in reverse.
-                _nextBlock = isHeadFoundAtTail() ? null : getNextBlock(_currentBlock,_currentAllocatedSection);
+                _nextBlock = isHeadFoundAtTail(head) ? null : getNextBlock(_currentBlock,_currentAllocatedSection);
                 while (_nextBlock != null && _nextBlock.getState()==Block.OCCUPIED) {
                     _previousBlock = _currentBlock;
                     _currentBlock = _nextBlock;
@@ -3561,7 +3636,9 @@ public class AutoActiveTrain implements ThrottleListener {
                         _previousBlock = null;
                         _headHasBeenIn.clear();
                         _tailHasLeft.clear();
-                        _nextBlock = isHeadFoundAtTail() ? null : getNextBlock(_currentBlock,_currentAllocatedSection);
+                        _tailFixAheadMm.clear();
+                        _nextBlock = isHeadFoundAtTail(getHeadInBlock()) ? null
+                                : getNextBlock(_currentBlock,_currentAllocatedSection);
                         // get head of train
                         while (_nextBlock != null && _nextBlock.getState()==Block.OCCUPIED && _currentAllocatedSection.getSection().containsBlock(_nextBlock)) {
                             _previousBlock = _currentBlock;
@@ -4109,6 +4186,13 @@ public class AutoActiveTrain implements ThrottleListener {
      *         train has not entered it anew
      */
     private boolean isSeenAgainAfterLoss(Block b) {
+        if (b == _turnedRoundIn && b == _currentBlock && _nextBlock == null && b != _lossDealtWith
+                && b != _lostWhileStopping) {
+            // lost just before it turned round there
+            log.debug("{}: seen again in Block {}, where it turned round", _activeTrain.getTrainName(),
+                    b.getDisplayName(USERSYS));
+            return true;
+        }
         if (b != _lostWhileStopping) {
             return false;
         }
@@ -4165,18 +4249,62 @@ public class AutoActiveTrain implements ThrottleListener {
         return noted.computeIfAbsent(as, k -> ConcurrentHashMap.newKeySet()).add(b);
     }
 
+    /** How far the head has gone into its Block, at least and at most, mm. */
+    private static class HeadInBlock {
+        final double leastMm;
+        final double mostMm;
+
+        HeadInBlock(double leastMm, double mostMm) {
+            this.leastMm = leastMm;
+            this.mostMm = mostMm;
+        }
+    }
+
+    /**
+     * @return how far the head has gone into its Block: as train tracking has
+     *         it, but for an error in its speed and the detectors' timing;
+     *         without an estimate, anywhere in the Block
+     */
+    @Nonnull
+    private HeadInBlock getHeadInBlock() {
+        Block b = _currentBlock;
+        float lengthMm = b == null ? 0.0f : b.getLengthMm();
+        double mostMm = lengthMm > 0.0f ? lengthMm : Double.MAX_VALUE;
+        TrainHeadPosition tracked = _trackedHead;
+        TrainPositionEstimate estimate = tracked == null ? null : tracked.estimate(System.nanoTime());
+        if (tracked == null || estimate == null || estimate.getBlock() != b || estimate.isLimitedByBlock()) {
+            return new HeadInBlock(0.0, mostMm);
+        }
+        float fraction = tracked.isSpeedMeasured() ? TAIL_FIX_MEASURED_FRACTION : TAIL_FIX_UNMEASURED_FRACTION;
+        return new HeadInBlock(Math.max(0.0, estimate.getMinMm() * (1.0f - fraction) - TAIL_FIX_SLACK_MM),
+                Math.min(mostMm, estimate.getMaxMm() * (1.0f + fraction) + TAIL_FIX_SLACK_MM));
+    }
+
     /**
      * As a train detected at its head and tail turns round, take the Block its
      * tail is in for the one its head is in now. The Blocks between can show
-     * empty, under its middle. The tail is in the furthest Block back that is
-     * occupied, in a Section the train holds, and no further than it is long.
-     * The train has been in the others: what comes into them now is more of it.
+     * empty, under its middle.
+     * <p>
+     * Only where the tail can't have come into the Block the head was in: the
+     * head has not gone in as far as the train is long. The tail shows where it
+     * is, so it is then in the nearest Block back that is occupied, or in one
+     * next to that, occupied as well, if the train reaches that far. Only
+     * Sections the train holds are looked at. A train that may be all in the
+     * Block its head was in stays there: what is occupied behind it may not be
+     * the train.
+     * <p>
+     * The train has been in the Blocks passed over: what comes into them now is
+     * more of it.
      *
-     * @return true if that was a Block behind the one the head was in, which is
-     *         now the current Block; false for a train detected in another way
+     * @param inBlock how far the head had gone into its Block
+     * @return true if the tail is in a Block behind the one the head was in,
+     *         which is now the current Block; false if that isn't so, or isn't
+     *         certain, and for a train detected in another way
      */
-    private boolean isHeadFoundAtTail() {
-        if (_activeTrain.getTrainDetection() != TrainDetection.TRAINDETECTION_HEADANDTAIL) {
+    private boolean isHeadFoundAtTail(@Nonnull HeadInBlock inBlock) {
+        float trainMm = getMaxTrainLengthMM();
+        if (_activeTrain.getTrainDetection() != TrainDetection.TRAINDETECTION_HEADANDTAIL
+                || inBlock.mostMm >= trainMm) {
             return false;
         }
         // the Blocks on the way back, and the Section of each: the last Section allocated first
@@ -4196,14 +4324,11 @@ public class AutoActiveTrain implements ThrottleListener {
         if (head < 0) {
             return false;
         }
-        float trainMm = getMaxTrainLengthMM();
-        float gapMm = 0.0f;
-        int tail = head;
-        for (int i = head + 1; i < back.size() && (trainMm <= 0.0f || gapMm < trainMm); i++) {
-            if (back.get(i).getState() == Block.OCCUPIED) {
-                tail = i;
-            }
-            gapMm += back.get(i).getLengthMm();
+        // one that has just emptied counts only if no other shows the tail: the tail may have left it, and if it is
+        // still there the train is seen to come into it as it sets off
+        int tail = findTail(back, head, inBlock.leastMm, false);
+        if (tail == head) {
+            tail = findTail(back, head, inBlock.leastMm, true);
         }
         if (tail == head) {
             return false;
@@ -4213,9 +4338,34 @@ public class AutoActiveTrain implements ThrottleListener {
         }
         _previousBlock = back.get(tail - 1);
         _currentBlock = back.get(tail);
+        _turnedRoundIn = _currentBlock;
         log.debug("{}: turned round with its head now in {}", _activeTrain.getTrainName(),
                 _currentBlock.getDisplayName(USERSYS));
         return true;
+    }
+
+    /**
+     * @param back    the Blocks on the way back
+     * @param head    which of them the head was in
+     * @param leastMm how far the head had gone into it, at least
+     * @param justWas true to count one that showed occupied until a moment ago
+     * @return which of them the tail is in: the last of the nearest that show
+     *         the train, as far as it reaches; head if none does
+     */
+    private int findTail(List<Block> back, int head, double leastMm, boolean justWas) {
+        float trainMm = getMaxTrainLengthMM();
+        double toBlockMm = leastMm;
+        int tail = head;
+        for (int i = head + 1; i < back.size() && toBlockMm < trainMm; i++) {
+            Block b = back.get(i);
+            if (b.getState() == Block.OCCUPIED || (justWas && isShownOrJustWas(b))) {
+                tail = i;
+            } else if (tail != head) {
+                break;
+            }
+            toBlockMm += b.getLengthMm();
+        }
+        return tail;
     }
 
     /**

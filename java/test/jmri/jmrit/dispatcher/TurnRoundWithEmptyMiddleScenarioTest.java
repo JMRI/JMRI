@@ -6,11 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.File;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import jmri.Block;
 import jmri.InstanceManager;
 import jmri.Section;
+import jmri.SectionManager;
+import jmri.Sensor;
 import jmri.SensorManager;
+import jmri.implementation.AbstractSensor;
 import jmri.jmrit.dispatcher.ActiveTrain.TrainDetection;
 import jmri.jmrit.simulation.Detection;
 import jmri.jmrit.simulation.SimulatedLoco;
@@ -19,12 +23,14 @@ import jmri.jmrit.simulation.SimulationTestUtil;
 import jmri.jmrit.simulation.VirtualTrain;
 import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
 
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * A long train, detected at its head and tail, turns round in Main at the end
@@ -89,6 +95,78 @@ public class TurnRoundWithEmptyMiddleScenarioTest {
         JUnitUtil.waitFor(200); // for Dispatcher to find its head
         assertEquals(s.block("Main"), Objects.requireNonNull(at.getAutoActiveTrain()).getCurrentBlock(),
                 "where Dispatcher has its head");
+    }
+
+    /**
+     * A train of 400 mm is all in Main as it turns round. Line4 shows occupied,
+     * where something else stands: that is not its tail. It waits for the
+     * signal from Main to West, and goes once Line4 is clear.
+     */
+    @ParameterizedTest(name = "signals {0}")
+    @ValueSource(strings = {"masts", "heads"})
+    public void testAllInMainWithTheWayBackOccupied(String signals) throws Exception {
+        ActiveTrain at = run(signals, 400, TrainDetection.TRAINDETECTION_HEADANDTAIL);
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Line4"), "in Line4");
+        // from now on, so its Section is still the train's
+        SimulationTestUtil.layout().getFaults().phantom(s.block("Line4"));
+        s.waitFor(at::isTransitReversed, "turned round in Main");
+        double stopped = SimulationTestUtil.truth(train).getFrontPositionMm();
+        JUnitUtil.waitFor(5000);
+        assertEquals(stopped, SimulationTestUtil.truth(train).getFrontPositionMm(), 30.0, "it waits in Main");
+        assertEquals(s.block("Main"), SimulationTestUtil.truth(train).getFrontBlock(), "it waits in Main");
+        SimulationTestUtil.layout().getFaults().clearPhantom(s.block("Line4"));
+        s.waitFor(() -> SimulationTestUtil.truth(train).getBlocks().contains(s.block("Line3")), "back in Line3");
+    }
+
+    /**
+     * Line4's detector loses the tail as the train turns round: its head is
+     * still found there. Whether it sets off is another matter: a train is
+     * stopped as lost when the Block its head is in loses it.
+     */
+    @ParameterizedTest(name = "for {0} ms")
+    @ValueSource(ints = {100, 400})
+    public void testTailLostAsItTurns(int ms) throws Exception {
+        ActiveTrain at = run("masts", 1060, TrainDetection.TRAINDETECTION_HEADANDTAIL);
+        AbstractSensor sensor = (AbstractSensor) Objects.requireNonNull(s.block("Line4").getSensor());
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Main"), "train into Main");
+        // so that its Section isn't released
+        s.dispatcher().setAutoRelease(false);
+        List<Integer> lost = new CopyOnWriteArrayList<>();
+        Section main = InstanceManager.getDefault(SectionManager.class).getSection("Main");
+        // its Sections are turned round just before its head is looked for
+        main.addPropertyChangeListener(e -> {
+            if (lost.isEmpty() && main.getState() == Section.REVERSE) {
+                lost.add(ms);
+                sensor.setOwnState(Sensor.INACTIVE);
+                ThreadingUtil.runOnLayoutDelayed(() -> sensor.setOwnState(Sensor.ACTIVE), ms);
+            }
+        });
+        s.waitFor(() -> !lost.isEmpty(), "turned round in Main");
+        JUnitUtil.waitFor(200); // for Dispatcher to find its head
+        assertEquals(s.block("Line4"), Objects.requireNonNull(at.getAutoActiveTrain()).getCurrentBlock(),
+                "where Dispatcher has its head");
+    }
+
+    /**
+     * The tail leaves Line4 just before the train turns round at its start: its
+     * head is then in Line3, not in the Block just left, and it goes out again.
+     */
+    @Test
+    public void testTailJustLeftAsItTurnsAtItsStart() throws Exception {
+        ActiveTrain at = run("masts", 1060, TrainDetection.TRAINDETECTION_HEADANDTAIL);
+        AbstractSensor sensor = (AbstractSensor) Objects.requireNonNull(s.block("Line4").getSensor());
+        s.waitFor(at::isTransitReversed, "turned round in Main");
+        AutoActiveTrain aat = Objects.requireNonNull(at.getAutoActiveTrain());
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() != s.block("Main"), "on its way back");
+        s.waitFor(() -> aat.getCurrentBlock() == s.block("Line2") && aat.getThrottle().getSpeedSetting() <= 0.0f,
+                "stopped at its start");
+        sensor.setOwnState(Sensor.INACTIVE);
+        s.waitFor(() -> !at.isTransitReversed(), "back at its start");
+        JUnitUtil.waitFor(100); // for Dispatcher to find its head
+        assertEquals(s.block("Line3"), aat.getCurrentBlock(), "where Dispatcher has its head");
+        // it comes into Line4 as it sets off
+        sensor.setOwnState(Sensor.ACTIVE);
+        s.waitFor(at::isTransitReversed, "turned round in Main again");
     }
 
     private void assertSetsOff() {
@@ -157,7 +235,8 @@ public class TurnRoundWithEmptyMiddleScenarioTest {
         s.dispatcher().queueWaitForEmpty();
         // no signal faces a train within a turnout, nor at the end of its way
         JUnitAppender.suppressMessagesContaining("new current signal is null",
-                "new current signalmast is null", "null block in call to getFacingSignalHead", "can't slow from");
+                "new current signalmast is null", "disappeared leaving block",
+                "null block in call to getFacingSignalHead", "can't slow from");
         s.dispose();
         JUnitUtil.tearDown();
     }

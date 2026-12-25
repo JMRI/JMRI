@@ -28,6 +28,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * A train stopping by distance in the last Block of its route, when a Block
@@ -126,6 +128,24 @@ public class BlockBehindSeenAgainScenarioTest {
         s.waitForStop(at, train);
         assertTrue(SimulationTestUtil.truth(train).getBlocks().contains(s.block("Main")), "ended where it began");
         assertEquals(ActiveTrain.DONE, at.getStatus());
+    }
+
+    /**
+     * The Block the tail is in, West, loses it just before the tail leaves, and
+     * that was taken for the tail leaving. It leaves with the head 500 mm into
+     * Main, and the train stops after 800 mm: it stopped up to 76 mm short.
+     */
+    @ParameterizedTest(name = "for {0} ms from {1} mm")
+    @CsvSource({"100, 420", "400, 410"})
+    public void testLostJustBeforeTheTailLeaves(int ms, double lostAtMm) throws Exception {
+        Section line34 = s.section("Line3-4", null, "Line3", "Line4");
+        Section westMain = s.section("West-Main", "Line4", "West", "Main");
+        VirtualTrain train = s.place("Goods", SimulationTestLayouts.Loco.DIESEL, 500, "Line4", "Line3", 500);
+        ActiveTrain at = run(s.transit("To Main", line34, westMain), 500,
+                ActiveTrain.TrainDetection.TRAINDETECTION_WHOLETRAIN, "Line4", "Main", 1050.0f, false);
+        waitUntilIn(train, "Main", lostAtMm);
+        showFor("West", Sensor.INACTIVE, Sensor.ACTIVE, ms);
+        assertStops(at, train, "Main", 800.0);
     }
 
     /**
@@ -240,9 +260,15 @@ public class BlockBehindSeenAgainScenarioTest {
     }
 
     private void showFor100Ms(String block, int wrong, int right) {
+        showFor(block, wrong, right, 100);
+    }
+
+    private void showFor(String block, int wrong, int right, int ms) {
         Sensor sensor = Objects.requireNonNull(s.block(block).getSensor());
         ThreadingUtil.runOnLayout(() -> ((AbstractSensor) sensor).setOwnState(wrong));
-        JUnitUtil.waitFor(100);
+        long start = System.nanoTime();
+        // by the clock: JUnitUtil.waitFor(ms) can take more than twice as long on Windows
+        JUnitUtil.waitFor(() -> System.nanoTime() - start >= ms * 1_000_000L, "for " + ms + " ms");
         ThreadingUtil.runOnLayout(() -> ((AbstractSensor) sensor).setOwnState(right));
     }
 
