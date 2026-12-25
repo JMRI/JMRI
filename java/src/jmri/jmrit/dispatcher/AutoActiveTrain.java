@@ -16,6 +16,7 @@ import javax.annotation.Nonnull;
 
 import jmri.*;
 import jmri.implementation.SignalSpeedMap;
+import jmri.jmrit.display.layoutEditor.LayoutBlock;
 import jmri.jmrit.dispatcher.ActiveTrain.TrainDetection;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.jmrit.roster.RosterSpeedProfile;
@@ -1879,6 +1880,7 @@ public class AutoActiveTrain implements ThrottleListener {
         }
         if (_activeTrain.getSignalType() == DispatcherFrame.SIGNALHEAD) {
             SignalHead sh = _lbManager.getFacingSignalHead(_currentBlock, _nextBlock);
+            _signalHeadBehindTrain = sh != null && isBehindTrain(sh);
             if (sh != null) {
                 Block before = _conSignalProtectedBlock;
                 _controllingSignal = sh;
@@ -1962,6 +1964,48 @@ public class AutoActiveTrain implements ThrottleListener {
         } else {
             setSpeedBySignal();
         }
+    }
+
+    // true if the train has passed its controlling Signal Head already, on its way into its Block
+    private boolean _signalHeadBehindTrain = false;
+
+    /**
+     * Whether a Signal Head stands at the way into the train's Block, so that a
+     * train in the Block has passed it.
+     * <p>
+     * The Layout Editor gives a train leaving a turnout for one of its legs the
+     * head at the turnout's throat. That is ahead of the train where the track
+     * up to the turnout is in the turnout's Block. Where the Block is the
+     * turnout alone, the head stands at the Block's boundary, and faces a train
+     * coming in there. Crossovers and slips are the same.
+     *
+     * @param head the head facing a train from its Block to its next Block
+     * @return true if the head also faces a train coming into its Block from
+     *         one of the other Blocks it joins
+     */
+    private boolean isBehindTrain(@Nonnull SignalHead head) {
+        Block in = _currentBlock;
+        LayoutBlock layoutBlock = layoutBlockOf(in);
+        if (layoutBlock == null) {
+            return false;
+        }
+        for (Path p : in.getPaths()) {
+            Block from = p.getBlock();
+            LayoutBlock other = layoutBlockOf(from);
+            // a boundary between two panels has no turnout at it
+            if (from != _nextBlock && other != null
+                    && other.getMaxConnectedPanel() == layoutBlock.getMaxConnectedPanel()
+                    && _lbManager.getFacingSignalHead(from, in) == head) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @CheckForNull
+    private LayoutBlock layoutBlockOf(@CheckForNull Block b) {
+        String name = b == null ? null : b.getUserName();
+        return name == null ? null : _lbManager.getByUserName(name);
     }
 
     /**
@@ -2596,6 +2640,17 @@ public class AutoActiveTrain implements ThrottleListener {
     private void checkForSignalPassedOrStop(String displayName, @CheckForNull SignalMast mast) {
         // if current section is null we are in a pre transit block.
         if (_currentAllocatedSection != null) {
+            if (mast == null && _signalHeadBehindTrain && _conSignalProtectedBlock != null
+                    && _conSignalProtectedBlock.getState() != Block.OCCUPIED) {
+                // it is at stop for the train itself, as its logic watches the Block the train is in
+                log.debug("{}: signal [{}] is behind the train, in Block {}, so ignore.", _activeTrain.getTrainName(),
+                        displayName, _currentBlock.getDisplayName(USERSYS));
+                if (isStopping() || _autoEngineer.isStopped()) {
+                    // it was waiting for its next Section or a turnout, and has them now
+                    setSpeedBySectionsAllocated();
+                }
+                return;
+            }
             Section next = (_nextSection != null && _activeTrain.isInAllocatedList(_nextSection)) ? _nextSection : null;
             if (!_anotherInProtectedBlock
                     && hasJustPassed(_conSignalProtectedBlock, _activeTrain.getAllocatedSectionList(), next)) {
