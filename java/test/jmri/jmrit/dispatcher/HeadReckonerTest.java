@@ -89,6 +89,7 @@ public class HeadReckonerTest {
         r.headEntered(b2, true);
         seconds(1.0);
         setField(aat, "_headReckoner", r);
+        aat.setReckonInBlock(true);
         plan(aat);
         Mockito.verify(engineer).slowOverDistance(ArgumentMatchers.floatThat(f -> Math.abs(f - 350.0f) < 0.01f),
                 ArgumentMatchers.eq(true));

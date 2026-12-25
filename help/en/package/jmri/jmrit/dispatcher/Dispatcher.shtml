@@ -1007,7 +1007,9 @@
       cannot run into a train standing just beyond it. Each such stop is written to the JMRI
       System Console as a warning naming the Stop Sensor, which should then be checked. Where a
       Stop Sensor is the detection sensor of the Block beyond the Section, the train is meant to
-      enter that Block, and neither check is made.<br>
+      enter that Block, and neither check is made.
+      <span class="since">since 5.19.4</span>A train told to stop after it has passed the Stop
+      Sensor, as when its signal goes to stop late, stops at once.<br>
       <span class="since">since 5.19.1</span>A Section can have a <strong>Stop Point</strong> for
       each direction, in mm or inches, where the front of a train stops in it: where its Stop Sensor is, if it has
       one. A train with a speed profile then slows over the distance to it, to its minimum reliable

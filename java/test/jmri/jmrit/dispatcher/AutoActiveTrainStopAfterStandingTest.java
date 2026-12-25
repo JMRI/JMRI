@@ -23,7 +23,8 @@ import org.junit.jupiter.api.*;
  * Tests that a train stopping by speed profile plans its stop over what is left
  * of its Section only when it knows where its head is: after its head entered
  * the Block it is in. A train that has stood in that Block since, such as at a
- * signal at its far end, stops at once.
+ * signal at its far end, stops at once, or in the Blocks beyond if its Section
+ * has any.
  *
  * @author Keith Bruce Copyright (C) 2026
  */
@@ -65,6 +66,17 @@ public class AutoActiveTrainStopAfterStandingTest {
     }
 
     @Test
+    public void testMovedOffFromAStandStopsOverTheBlocksBeyond() throws ReflectiveOperationException {
+        setField("_currentBlock", before);
+        when(engineer.isStopped()).thenReturn(true);
+        aat.setTargetSpeed(0.45f);  // moves off in the first Block of the Section
+        when(engineer.isStopped()).thenReturn(false);
+        stopBySpeedProfile();
+        verify(engineer).setTargetSpeed(500.0f, 0.0f);
+        verify(engineer, never()).setHalt(true);
+    }
+
+    @Test
     public void testStoodOnlyInAnEarlierBlockStopsOverWhatIsLeft() throws ReflectiveOperationException {
         setField("_currentBlock", before);
         when(engineer.isStopped()).thenReturn(true);
@@ -86,8 +98,12 @@ public class AutoActiveTrainStopAfterStandingTest {
         aat = new AutoActiveTrain(at);
         engineer = mock(AutoActiveTrain.AutoEngineer.class);
 
-        // the head is in its Section's last Block, 500 mm long
+        // the head is in its Section's last Block, 500 mm long; the one before it is 300 mm
+        here.setLength(500.0f);
+        before.setLength(300.0f);
         Section section = mock(Section.class);
+        when(section.containsBlock(here)).thenReturn(true);
+        when(section.containsBlock(before)).thenReturn(true);
         TransitSection ts = mock(TransitSection.class);
         when(ts.getFwdStopPerCent()).thenReturn(1.0f);
         when(ts.getRevStopPerCent()).thenReturn(1.0f);
@@ -96,6 +112,7 @@ public class AutoActiveTrainStopAfterStandingTest {
         when(as.getTransitSection()).thenReturn(ts);
         when(as.getNextSection()).thenReturn(mock(Section.class));
         when(as.getLengthRemaining(here)).thenReturn(500.0f);
+        when(as.getLengthRemaining(before)).thenReturn(800.0f);
 
         setField("_autoEngineer", engineer);
         setField("_currentAllocatedSection", as);
