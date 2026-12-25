@@ -1665,6 +1665,57 @@ public class AutoActiveTrain implements ThrottleListener {
         _autoTrainAction.handleBlockStateChange(as, b, state);
     }
 
+    /** How late JMRI must be to deal with a Block's change for it to count, ms. It always takes some ms. */
+    static final int LATE_IGNORED_MS = 50;
+    /** The most that is allowed for, ms. */
+    static final int LATE_MOST_MS = 2000;
+    // the Block whose change is being dealt with, and when it was due, on the System.nanoTime() scale
+    private volatile Block _changeOf = null;
+    private volatile long _changeDueNanos = 0;
+
+    /**
+     * Deal with a Block's change that may have waited: JMRI may be busy, and
+     * the train runs on meanwhile.
+     *
+     * @param as       the Allocated Section holding the Block
+     * @param b        the Block
+     * @param state    the state it changed to
+     * @param dueNanos when it would have come if JMRI had not been behind, on
+     *                 the {@link System#nanoTime()} scale
+     */
+    void handleBlockStateChange(AllocatedSection as, Block b, int state, long dueNanos) {
+        _changeDueNanos = dueNanos;
+        _changeOf = b;
+        try {
+            handleBlockStateChange(as, b, state);
+        } finally {
+            _changeOf = null;
+        }
+    }
+
+    /**
+     * How far the train has run on, at the speed its speed profile gives for
+     * what it is told now, since the change being dealt with was due.
+     *
+     * @param b the Block to ask about
+     * @return the distance, mm; 0 if it isn't that Block's change that is
+     *         being dealt with, JMRI wasn't late, or the speed isn't known
+     */
+    private float ranOnWhileJmriWasLate(Block b) {
+        if (b != _changeOf || re == null || re.getSpeedProfile() == null || _throttle == null) {
+            return 0.0f;
+        }
+        long lateMs = (System.nanoTime() - _changeDueNanos) / 1_000_000L;
+        if (lateMs < LATE_IGNORED_MS) {
+            return 0.0f;
+        }
+        float mm = re.getSpeedProfile().getSpeed(_throttle.getSpeedSetting(), _throttle.getIsForward())
+                * Math.min(lateMs, LATE_MOST_MS) / 1000.0f;
+        log.debug("{}: change of Block {} dealt with {} ms late: the train has run on {}mm", _activeTrain.getTrainName(),
+                b.getDisplayName(USERSYS), lateMs, mm);
+        return mm;
+    }
+
     /**
      * support methods
      */
@@ -2859,6 +2910,14 @@ public class AutoActiveTrain implements ThrottleListener {
         // or, where reckoning, part way along it
         covered += reckonedIntoCurrentBlock();
         logTrainTrackingsFigure();
+        if (_currentBlock != null && !isUndetected(_currentBlock)) {
+            // and at least as far as it has run on, where JMRI was late to deal with its entering that Block
+            float ranOn = ranOnWhileJmriWasLate(_currentBlock);
+            if (ranOn > 0.0f) {
+                covered = Math.max(covered,
+                        sectionLength - _currentAllocatedSection.getLengthRemaining(_currentBlock) + ranOn);
+            }
+        }
         float remainingMm = Math.max(0.0f, distanceMm - covered);
         log.debug("{}: stop by distance {}mm, {}mm still to go, then {}", _activeTrain.getTrainName(),
                 distanceMm, remainingMm, stopSensor == null ? "stop" : "stop at sensor " + stopSensor.getDisplayName(USERSYS));
@@ -2979,7 +3038,7 @@ public class AutoActiveTrain implements ThrottleListener {
         if (as != _distanceStopSection || !_stoppingUsingSpeedProfile) {
             return;
         }
-        float headMm = Math.max(0.0f, as.getActualLength() - as.getLengthRemaining(b));
+        float headMm = Math.max(0.0f, as.getActualLength() - as.getLengthRemaining(b)) + ranOnWhileJmriWasLate(b);
         if (isUndetected(b)) {
             // not a fix: Dispatcher set the Block occupied as the head entered the Block before it
             Float tracked = trackedHeadMm(as);
@@ -3118,6 +3177,10 @@ public class AutoActiveTrain implements ThrottleListener {
      *         delay, or train tracking has no estimate
      */
     private float ranOnSinceTailLeft(Block b) {
+        return ranOnInSensorDelay(b) + ranOnWhileJmriWasLate(b);
+    }
+
+    private float ranOnInSensorDelay(Block b) {
         TrainHeadPosition tracked = _trackedHead;
         Sensor sensor = b.getSensor();
         if (!_reckonInBlock || tracked == null || sensor == null) {

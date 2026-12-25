@@ -999,6 +999,7 @@ public class RosterSpeedProfile {
             log.warn("planDistanceSchedule called with null throttle; ignoring.");
             return;
         }
+        final long askedNanos = System.nanoTime();
         // Do not clobber caller-configured min/max limits; just read them
         final float minPct = this.minReliableOperatingSpeed; // 0..1
         final float maxPct = this.maxOperatingSpeed; // 0..1
@@ -1091,8 +1092,16 @@ public class RosterSpeedProfile {
         if (!asBefore) {
             plan = allowForDecoderMomentum(plan, v0, vMin, s, toMinOnly, forward, minPct, maxPct, speedFactorSafe);
         }
+        long planningMs = (System.nanoTime() - askedNanos) / 1_000_000L;
+        synchronized (this) {
+            // the loco has run on at its old speed meanwhile: made up as for steps that run late
+            stepsLateMs = planningMs < PLANNING_IGNORED_MS ? 0L : planningMs;
+        }
         runPlan(plan);
     }
+
+    /** The time planning a stop may take before it is allowed for, ms. */
+    private static final int PLANNING_IGNORED_MS = 50;
 
     /**
      * The commands that slow a loco evenly over a distance, from a speed to
