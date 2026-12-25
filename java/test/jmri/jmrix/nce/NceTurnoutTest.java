@@ -98,6 +98,48 @@ public class NceTurnoutTest extends AbstractTurnoutTestBase {
         Assert.assertFalse("not locked", t.isLocked());
     }
 
+    /**
+     * A turnout that can be locked against cabs is locked in that way only:
+     * JMRI can still move it. One that can't is locked against JMRI.
+     */
+    @Test
+    public void testALockAgainstCabsLeavesJmriInControl() {
+        t.setFeedbackMode(Turnout.MONITORING);
+        t.setCommandedState(Turnout.CLOSED);
+        t.setLocked("a Route", Turnout.CABLOCKOUT | Turnout.PUSHBUTTONLOCKOUT, true);
+        Assert.assertTrue("locked", t.isLocked());
+        Assert.assertTrue("by the Route", t.isLockedBy("a Route"));
+        Assert.assertEquals("not against JMRI", java.util.Set.of(), t.getLockHolders());
+        Assert.assertEquals(java.util.Set.of("a Route"), t.getLockoutHolders());
+        t.setCommandedState(Turnout.THROWN);
+        Assert.assertEquals("moved", Turnout.THROWN, t.getCommandedState());
+        checkThrownMsgSent();
+
+        // Dispatcher's Hold Turnouts locks it against JMRI, as before
+        Assert.assertTrue(t.lock("Dispatcher", Turnout.THROWN));
+        t.setCommandedState(Turnout.CLOSED);
+        jmri.util.JUnitAppender.assertWarnMessageStartsWith("Turnout " + t.getDisplayName() + " not set ");
+        Assert.assertEquals("held", Turnout.THROWN, t.getCommandedState());
+        t.unlock("Dispatcher");
+        Assert.assertTrue("the Route's lock stays", t.isLocked());
+
+        t.setLocked("a Route", Turnout.CABLOCKOUT | Turnout.PUSHBUTTONLOCKOUT, false);
+        Assert.assertFalse(t.isLocked());
+        Assert.assertEquals(java.util.Set.of(), t.getLockoutHolders());
+
+        t.setFeedbackMode(Turnout.DIRECT);
+        t.setLocked("a Route", Turnout.CABLOCKOUT | Turnout.PUSHBUTTONLOCKOUT, true);
+        t.setCommandedState(Turnout.CLOSED);
+        jmri.util.JUnitAppender.assertWarnMessageStartsWith("Turnout " + t.getDisplayName() + " not set ");
+        Assert.assertEquals("no lockouts: locked against JMRI", Turnout.THROWN, t.getCommandedState());
+
+        // locked again once it has a lockout, it is locked in that way instead
+        t.setFeedbackMode(Turnout.MONITORING);
+        t.setLocked("a Route", Turnout.CABLOCKOUT | Turnout.PUSHBUTTONLOCKOUT, true);
+        t.setCommandedState(Turnout.CLOSED);
+        Assert.assertEquals(Turnout.CLOSED, t.getCommandedState());
+    }
+
     @Test
     public void testUnlockAllReleasesTheHardwareLockout() {
         t.setFeedbackMode(Turnout.MONITORING);

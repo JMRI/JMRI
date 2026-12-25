@@ -2871,17 +2871,19 @@ public class DefaultSignalMastLogic extends AbstractNamedBean implements SignalM
         void lockTurnouts() {
             // We do not allow the turnouts to be locked if we are disposing the logic,
             // if the logic is not active, or if we do not allow the turnouts to be locked.
+            // This is for cabs and pushbuttons only: the logic is active whenever its route is set and
+            // clear, so if it kept JMRI's own commands out too, no other route could ever be set.
             if ((disposed) || (!lockTurnouts) || (!active)) {
                 return;
             }
 
             userSetTurnouts.stream().map(nbh -> (Turnout) nbh.getBean()).forEachOrdered(key -> {
-                key.setLocked(this, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
+                key.setLockout(this, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
             });
             Enumeration<Turnout> keys = autoTurnouts.keys();
             while (keys.hasMoreElements()) {
                 Turnout key = keys.nextElement();
-                key.setLocked(this, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
+                key.setLockout(this, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
             }
         }
 
@@ -2895,11 +2897,11 @@ public class DefaultSignalMastLogic extends AbstractNamedBean implements SignalM
             Enumeration<Turnout> keys = autoTurnouts.keys();
             while (keys.hasMoreElements()) {
                 Turnout key = keys.nextElement();
-                key.setLocked(this, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+                key.setLockout(this, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
             }
 
             userSetTurnouts.stream().map(nbh -> (Turnout) nbh.getBean()).forEachOrdered(key ->
-                key.setLocked(this, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false));
+                key.setLockout(this, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false));
         }
 
         protected void calculateSpeed() {

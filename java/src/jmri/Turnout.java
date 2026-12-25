@@ -547,10 +547,11 @@ public interface Turnout extends DigitalIO, VariableControlSpanBean {
      * Lock a turnout. A turnout can be locked to prevent it being thrown from a
      * cab or push button on the layout if supported by the protocol.
      * <p>
-     * Locking also locks the turnout, in the position it is commanded to, or
-     * else the position it is known to be in, against commands sent through
-     * JMRI, on every system, as {@link #lock(Object, int)} does. All callers
-     * of this method share one holder, so unlocking with it releases what any
+     * Where the turnout can't be locked in that way (see {@link #canLock}),
+     * JMRI refuses its own commands to move it instead, as
+     * {@link #lock(Object, int)} does, from the position it is commanded to,
+     * or else the position it is known to be in. Where it can, commands sent
+     * through JMRI still move it. All callers of this method share one holder, so unlocking with it releases what any
      * of them locked; locks of other holders are not released. A feature that
      * locks turnouts uses {@link #setLocked(Object, int, boolean)} with a
      * holder of its own instead.
@@ -585,7 +586,7 @@ public interface Turnout extends DigitalIO, VariableControlSpanBean {
      * On a change of holders, fires Property Change
      * {@link #PROPERTY_LOCK_HOLDERS}.
      *
-     * @param holder   the holder, for example a Route or a Signal Mast Logic;
+     * @param holder   the holder, for example a Route or the Turnout Table;
      *                 its {@code toString()}, or its display name if it is a
      *                 {@link NamedBean}, names it in messages
      * @param position {@link #CLOSED} or {@link #THROWN}
@@ -661,19 +662,17 @@ public interface Turnout extends DigitalIO, VariableControlSpanBean {
     /**
      * Lock or unlock the turnout for a holder, as
      * {@link #setLocked(int, boolean)} does for the one holder its callers
-     * share. Locking locks the turnout for the holder, as
-     * {@link #lock(Object, int)} does, in the position it is commanded to, or
-     * else the position it is known to be in, and asks for the cab and push
-     * button lockouts named, where the hardware supports them. A lockout
-     * stays on while any holder asks for it. Unlocking releases this holder's
+     * share: by the cab and push button lockouts named, where the turnout
+     * supports any of them, and otherwise by {@link #lock(Object, int)}. A
+     * lockout stays on while any holder asks for it. Unlocking releases this holder's
      * lock and its lockouts only, so a feature unlocking a turnout no longer
      * unlocks what another feature locked.
      * <p>
      * On change, fires Property Change {@link #PROPERTY_LOCKED}, and
      * {@link #PROPERTY_LOCK_HOLDERS} on a change of holders.
      *
-     * @param holder         the holder, for example a Route or a Signal Mast
-     *                       Logic; see {@link #lock(Object, int)}
+     * @param holder         the holder, for example a Route or the Turnout
+     *                       Table; see {@link #lock(Object, int)}
      * @param turnoutLockout the hardware lockouts to ask for:
      *                       {@link #CABLOCKOUT}, {@link #PUSHBUTTONLOCKOUT},
      *                       both, or neither
@@ -686,13 +685,45 @@ public interface Turnout extends DigitalIO, VariableControlSpanBean {
     }
 
     /**
-     * Get the holders of the turnout's lock, in the order they locked it.
+     * Ask for, or release, only the cab and push button lockouts for a
+     * holder, where the hardware supports them. Unlike
+     * {@link #setLocked(Object, int, boolean)} this never locks the turnout
+     * against commands sent through JMRI: a panel, a Route or Dispatcher can
+     * still move it. A lockout stays on while any holder asks for it.
+     * <p>
+     * On change, fires Property Change {@link #PROPERTY_LOCKED}.
      *
-     * @return the holders; empty if the turnout isn't locked
+     * @param holder         the holder, for example a Signal Mast Logic
+     * @param turnoutLockout the lockouts: {@link #CABLOCKOUT},
+     *                       {@link #PUSHBUTTONLOCKOUT}, or both
+     * @param on             true to ask for them, false to release them
+     * @since 5.19.4
+     */
+    @InvokeOnLayoutThread
+    default void setLockout(@Nonnull Object holder, int turnoutLockout, boolean on) {
+    }
+
+    /**
+     * Get the holders of the turnout's lock against JMRI's own commands (see
+     * {@link #lock(Object, int)}), in the order they locked it.
+     *
+     * @return the holders; empty if the turnout isn't locked in that way
+     * @see #getLockoutHolders()
      * @since 5.19.2
      */
     @Nonnull
     default Set<Object> getLockHolders() {
+        return Set.of();
+    }
+
+    /**
+     * Get the holders that asked for a cab or push button lockout that is on.
+     *
+     * @return the holders; empty if there is no such lockout
+     * @since 5.19.4
+     */
+    @Nonnull
+    default Set<Object> getLockoutHolders() {
         return Set.of();
     }
 
