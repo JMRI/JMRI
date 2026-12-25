@@ -766,6 +766,50 @@ public final class TrainPositionEstimator {
     }
 
     /**
+     * Whether a train should just have gone through the Block it is in and
+     * the one after it at a moment: by the speeds its lead loco was sent since
+     * it entered its Block, and its speed profile, it had run about as far as
+     * that, neither under three quarters of it nor over by a third.
+     *
+     * @param record   the record, of a train in one Block
+     * @param next     the Block after that one
+     * @param atNanos  the moment, on the {@link System#nanoTime()} scale
+     * @return true if so; false if not, or if it can't be told, as with no
+     *         estimate (see the class description) or a Block with no length
+     * @since 5.19.4
+     */
+    @InvokeOnLayoutThread
+    public static boolean shouldJustBeThrough(@Nonnull TrainRecord record, @Nonnull Block next, long atNanos) {
+        DetectedInputs inputs = detectedInputs(record);
+        if (inputs == null) {
+            return false;
+        }
+        TrainPositionEstimate then = inputs.estimate(atNanos);
+        if (then == null) {
+            return false;
+        }
+        double here = lengthOn(inputs.block, inputs.from);
+        double there = lengthOn(next, inputs.block);
+        double ran = then.getUnlimitedMinMm();
+        return here > 0 && there > 0 && ran >= (here + there) * REACHED && ran <= (here + there) / REACHED;
+    }
+
+    // as detectedInputs(record, momentum), with the momentum its lead loco's roster file gives, kept once read
+    @CheckForNull
+    @InvokeOnLayoutThread
+    private static DetectedInputs detectedInputs(@Nonnull TrainRecord record) {
+        BasicRosterEntry entry = record.getFirstRosterEntry();
+        if (!(entry instanceof RosterEntry) || ((RosterEntry) entry).getSpeedProfile() == null) {
+            return null;
+        }
+        RosterEntry lead = (RosterEntry) entry;
+        String file = lead.getFileName();
+        int[] cvs = file == null || file.isEmpty() ? new int[0] : LeastFigures.of(lead).cvs;
+        return detectedInputs(record, cvs.length == 0 ? Momentum.NONE : Momentum.fromCvs(Math.max(0, cvs[0]),
+                Math.max(0, cvs[1]), DecoderMomentumUnits.secondsPerUnitAsDouble(lead)));
+    }
+
+    /**
      * What an estimate of where a record's first detected wheel is, at its
      * leading end, is made from, as the record stands. It doesn't change, so
      * an estimate can be made from it on any thread, for any later moment,

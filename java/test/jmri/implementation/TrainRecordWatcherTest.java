@@ -1234,6 +1234,52 @@ public class TrainRecordWatcherTest {
     }
 
     @Test
+    public void testFrontSeenPastABlockThatDidntSeeItWithTheRearStillBehind() {
+        // T1 runs at 200 mm/s through F, 1000 mm, and G, 250 mm, whose detector doesn't see it: H shows occupied when
+        // T1 should get there, with F still showing its rear. It stands across the three
+        Block[] b = line("E", "F", "G", "H", "I");
+        for (Block x : b) {
+            x.setLength(x == b[2] ? 250 : 1000);
+        }
+        TrainRecord r = profiled("T1", 3);
+        place(r, true, b[0]);
+        occupy(b[1]);
+        clear(b[0]);
+        set(sensor(b[3]), Sensor.ACTIVE, 5_250_000_000L);
+        assertEquals(List.of(b[3], b[2], b[1]), r.getBlocks());
+        assertEquals(End.FRONT, r.getLeadingEnd());
+        assertEquals(Rule.ENTERED_UNEXPLAINED_BEYOND, r.getReason(b[3]).getRule());
+        occupy(b[2]); // G's detector reports it after all, late
+        assertEquals(List.of(b[3], b[2], b[1]), r.getBlocks(), "in the middle of it");
+        clear(b[1]);
+        assertEquals(List.of(b[3], b[2]), r.getBlocks(), "the rear has left F");
+        clear(b[2]);
+        assertEquals(List.of(b[3]), r.getBlocks());
+        occupy(b[4]);
+        assertEquals(List.of(b[4], b[3]), r.getBlocks());
+        assertEquals(Confidence.CONFIRMED, r.getConfidence());
+    }
+
+    @Test
+    public void testABlockBeyondOccupiedTooSoonIsNotTheTrain() {
+        // as above, but H shows occupied a second after T1 entered F, or T1 has been told to stop: T1 isn't in H
+        Block[] b = line("E", "F", "G", "H");
+        for (Block x : b) {
+            x.setLength(x == b[2] ? 250 : 1000);
+        }
+        TrainRecord r = profiled("T1", 3);
+        place(r, true, b[0]);
+        occupy(b[1]);
+        clear(b[0]);
+        occupy(b[3]);
+        assertEquals(List.of(b[1]), r.getBlocks());
+        clear(b[3]);
+        command(r, 0f, true);
+        set(sensor(b[3]), Sensor.ACTIVE, 60_000_000_000L);
+        assertEquals(List.of(b[1]), r.getBlocks());
+    }
+
+    @Test
     public void testATrainPutDownBesideAnotherIsNotTheOtherMovingOn() {
         // nothing is known of what drives T1, standing in B: when C shows occupied T1 is taken to have entered it. Then
         // T2 is said to be in C: it was T2, put down there
