@@ -78,6 +78,13 @@
       throttle, the human engineer should run the train to the same position it was in when manual
       mode operation was initiated. This ensures smooth resumption of automatic operation.</p>
 
+      <p><span class="since">since 5.19.4</span>Dispatcher follows the train as it is driven on along
+      its Transit, so it can be given back further on too. Given back in the Section where it ends
+      its trip, or turns round, it does so where it stands. If it is given back somewhere else, it is
+      left stopped, and a warning in the System Console names the Block to move it to: move it there,
+      then click <strong>Resume</strong>. Otherwise it goes on at the speed its signal, or the
+      Sections allocated to it, gives it.</p>
+
       <p>Back to <a href="Dispatcher.shtml">Dispatcher</a> help.</p>
       <!--#include virtual="/help/en/parts/Footer.shtml" -->
     </div>

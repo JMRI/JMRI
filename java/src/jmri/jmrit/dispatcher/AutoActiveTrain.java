@@ -1121,6 +1121,19 @@ public class AutoActiveTrain implements ThrottleListener {
             followSpeedWithBrakeFunctions(t);
             if (_resumingAutomatic) {
                 _resumingAutomatic = false;
+                if (!findWhereGivenBack()) {
+                    log.warn("{}: given back to run automatically, but it isn't in Block {}. Move it there, then press"
+                            + " Resume in the Auto Trains window.", _activeTrain.getTrainName(),
+                            _currentBlock.getDisplayName(USERSYS));
+                    setSavedStatus(ActiveTrain.RUNNING);
+                    _activeTrain.setStatus(ActiveTrain.STOPPED);
+                    return;
+                }
+                if (_taskWhenGivenBack != NO_TASK) {
+                    _activeTrain.setStatus(ActiveTrain.RUNNING);
+                    setSpeedBySignal(); // does that, where the train stands
+                    return;
+                }
                 _activeTrain.setStatus(ActiveTrain.RUNNING);
                 setupNewCurrentSignal(null, true);
                 // if no current signal use saved.
@@ -1428,6 +1441,10 @@ public class AutoActiveTrain implements ThrottleListener {
             justification = "OK to not sync here, no conflict expected")
     protected void handleBlockStateChange(AllocatedSection as, Block b, int state) {
         //Block oldPreviousBlock = _previousBlock;
+        if (state == Block.OCCUPIED && isDrivenBack(as)) {
+            log.debug("{}: driven back into Block {}", _activeTrain.getTrainName(), b.getDisplayName(USERSYS));
+            return;
+        }
         if (state == Block.OCCUPIED) {
             // Block changed to OCCUPIED - train has entered this block
             log.debug("{}: handleBlockStateChange to OCCUPIED section {}, block {}, length {}", _activeTrain.getTrainName(),
@@ -1474,6 +1491,7 @@ public class AutoActiveTrain implements ThrottleListener {
                                 _activeTrain.getRestartSensor(),_activeTrain.getResetRestartSensor());
                         _activeTrain.setTransitReversed(false);
                         _activeTrain.resetAllAllocatedSections();
+                        _placeGiven = null; // driven by hand on into its next time round: that can't be undone
                         _previousBlock = null;
                         _nextBlock = getNextBlock(_currentBlock, _currentAllocatedSection);
                         _activeTrain.setNextBlock(_currentBlock, _nextBlock);
@@ -1560,7 +1578,7 @@ public class AutoActiveTrain implements ThrottleListener {
                 }
             } else if (b != _currentBlock) {
                 // check to see if block is ahead of next block.
-                if (_dispatcher.getUseStrictTrainTracking() && isBlockAhead() != null) {
+                if (_autoEngineer != null && _dispatcher.getUseStrictTrainTracking() && isBlockAhead() != null) {
                     log.error("{}:Block [{}] ahead has been entered illegally or next block [{}] never entered.",
                             _activeTrain.getActiveTrainName(),b.getDisplayName(),_nextBlock.getDisplayName());
                     saveSpeedAndDirection();
@@ -1617,7 +1635,7 @@ public class AutoActiveTrain implements ThrottleListener {
                     _currentBlock = _previousBlock;
                     _previousBlock = null;
                     _activeTrain.setNextBlock(_currentBlock, _nextBlock);
-                } else if (b == _currentBlock && _nextBlock == null) {
+                } else if (_autoEngineer != null && b == _currentBlock && _nextBlock == null) {
                     log.warn("{}:current block has gone inactive, disappeared leaving block[{}]",
                             _activeTrain.getActiveTrainName(),b.getDisplayName());
                     saveSpeedAndDirection();
@@ -1625,7 +1643,8 @@ public class AutoActiveTrain implements ThrottleListener {
                     setSavedStatus(_activeTrain.getStatus());
                     _activeTrain.setStatus(ActiveTrain.STOPPED);
                 }
-                if (_dispatcher.getUseStrictTrainTracking() && isTrainLost()) {
+                // driven by hand, it isn't lost: its driver can see where it is
+                if (_autoEngineer != null && _dispatcher.getUseStrictTrainTracking() && isTrainLost()) {
                     log.error("{}:Train has no occupied section, disappeared leaving block[{}]",
                             _activeTrain.getActiveTrainName(),b.getDisplayName());
                     saveSpeedAndDirection();
@@ -1941,7 +1960,7 @@ public class AutoActiveTrain implements ThrottleListener {
                 // setting setSpeedBySectionsAllocated as a way out of the dilemma.
                 log.debug("{}: new current signalmast is null for section {} - sometimes OK", _activeTrain.getTrainName(),
                         as == null ? "Null" : as.getSection().getDisplayName(USERSYS));
-                if (_nextBlock == null || ! _activeTrain.getBlockList().contains(_nextBlock) ||  _autoEngineer.isStopped()) {
+                if (_nextBlock == null || ! _activeTrain.getBlockList().contains(_nextBlock) ||  (_autoEngineer != null && _autoEngineer.isStopped())) {
                     log.warn("{}: new current signalmast is null for section {} and next block is not this trains. Temporarily continuing by allocations", _activeTrain.getTrainName(),
                             as == null ? "Null" : as.getSection().getDisplayName(USERSYS));
                     setSpeedBySectionsAllocated();
@@ -2091,6 +2110,13 @@ public class AutoActiveTrain implements ThrottleListener {
         log.trace("Set Speed by Signal");
         if (!canSpeedBeSetOrChecked()) {
             log.trace("[{}]:cannot set speed.",getActiveTrain().getActiveTrainName());
+            return;
+        }
+        if (_taskWhenGivenBack != NO_TASK) {
+            // given back where it ends its trip, or turns: it does so where it stands
+            int task = _taskWhenGivenBack;
+            _taskWhenGivenBack = NO_TASK;
+            startWaitForTrainToStop(task);
             return;
         }
 
@@ -3203,6 +3229,14 @@ public class AutoActiveTrain implements ThrottleListener {
             return;
         }
 
+        if (_autoEngineer == null) {
+            // driven by hand into the Section it ends, or turns, in: that is done once it is given back
+            log.debug("{}: driven by hand, no stop planned in {}, task[{}] waits", _activeTrain.getTrainName(),
+                    _currentAllocatedSection.getSection().getDisplayName(USERSYS), task);
+            _taskWhenGivenBack = task;
+            return;
+        }
+
         log.debug("{}: StopInCurrentSection called for {} task[{}] targetspeed[{}]", _activeTrain.getTrainName(),
                 _currentAllocatedSection.getSection().getDisplayName(USERSYS), task, getTargetSpeed());
 
@@ -3979,7 +4013,78 @@ public class AutoActiveTrain implements ThrottleListener {
                 _autoEngineer = null;
                 _throttle = null;
             }
+            _taskWhenGivenBack = NO_TASK;
+            _placeGiven = new Place();
         }
+    }
+
+    // what is to be done where a person has driven the train to, such as ending its trip, once it is given back
+    private int _taskWhenGivenBack = NO_TASK;
+
+    // where Dispatcher had the train when it was given to a person to drive; null when it isn't, or can't go back there
+    private volatile Place _placeGiven = null;
+
+    /** Where Dispatcher has the train. */
+    private final class Place {
+        private final Block previousBlock = _previousBlock;
+        private final Block block = _currentBlock;
+        private final Block nextBlock = _nextBlock;
+        private final AllocatedSection previousSection = _previousAllocatedSection;
+        private final AllocatedSection section = _currentAllocatedSection;
+        private final Section nextSection = _nextSection;
+        private final boolean allocationHeld = _activeTrain.holdAllocation();
+    }
+
+    /**
+     * Whether a train driven by hand to the end of its way has come back into
+     * a Section behind that.
+     *
+     * @param as the Section it has gone into a Block of
+     * @return true if it has
+     */
+    private boolean isDrivenBack(AllocatedSection as) {
+        return _placeGiven != null && _nextBlock == null && as != _currentAllocatedSection;
+    }
+
+    /**
+     * Find a train that is given back by the person who drove it. Dispatcher
+     * has followed it on along its Transit. Where it has been brought back
+     * instead to the Block it was in when it was given to its driver, Dispatcher
+     * has it there again, with the Sections beyond still to be entered.
+     *
+     * @return true if the train is where Dispatcher now has it; false if it
+     *         isn't, so that it can't be run
+     */
+    private boolean findWhereGivenBack() {
+        Place given = _placeGiven;
+        _placeGiven = null;
+        if (!_dispatcher.getHasOccupancyDetection() || _currentBlock == null
+                || _currentBlock.getState() != Block.UNOCCUPIED) {
+            return true;
+        }
+        if (given == null || given.block == null || given.block.getState() != Block.OCCUPIED
+                || !_activeTrain.isInAllocatedList(given.section)) {
+            // where in its Section isn't known, or it isn't in it
+            return _currentAllocatedSection.getSection().getOccupancy() == Section.OCCUPIED;
+        }
+        log.debug("{}: given back in Block {}, where its driver took it over", _activeTrain.getTrainName(),
+                given.block.getDisplayName(USERSYS));
+        _previousBlock = given.previousBlock;
+        _currentBlock = given.block;
+        _nextBlock = given.nextBlock;
+        _stoodIn = _currentBlock; // anywhere in it
+        _previousAllocatedSection = given.previousSection;
+        _currentAllocatedSection = given.section;
+        _nextSection = given.nextSection;
+        _activeTrain.setNextBlock(_currentBlock, _nextBlock);
+        _activeTrain.holdAllocation(given.allocationHeld);
+        _taskWhenGivenBack = NO_TASK; // that was to be done further on
+        for (AllocatedSection as : _activeTrain.getAllocatedSectionList()) {
+            if (as.getAllocationNumber() >= given.section.getAllocationNumber()) {
+                as.reset();
+            }
+        }
+        return true;
     }
 
     /**
