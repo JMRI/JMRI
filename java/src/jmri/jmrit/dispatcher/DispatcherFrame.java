@@ -438,6 +438,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                 aat.setStopByDistanceRefTail(info.getStopByDistanceRef() == TrainInfo.StopReference.TAIL);
                 aat.setMomentumBraking(info.getMomentumBraking());
                 aat.setReckonInBlock(info.getReckonInBlock());
+                aat.setApproachStops(info.getApproachStops());
                 aat.setAllowStartDelay(info.getAllowStartDelay());
                 aat.setFunctionsOffAtStart(info.getFunctionsOffAtStart());
                 aat.setBrakeFunctionAtStops(info.getBrakeFunctionAtStops());

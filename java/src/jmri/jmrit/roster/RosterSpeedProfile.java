@@ -1089,9 +1089,285 @@ public class RosterSpeedProfile {
         java.util.LinkedList<SpeedSetting> plan = planSteps(v0, vMin, s, toMinOnly, forward, minPct, maxPct,
                 speedFactorSafe, asBefore);
         if (!asBefore) {
-            plan = allowForDecoderMomentum(plan, v0, vMin, s, toMinOnly, forward, minPct, maxPct, speedFactorSafe);
+            plan = allowForDecoderMomentum(plan, lastIssuedSpeedSetting, v0, vMin, s, toMinOnly, forward, minPct,
+                    maxPct, speedFactorSafe);
         }
         runPlan(plan);
+    }
+
+    /**
+     * A part of a run planned in legs: the loco's speed changes evenly from
+     * the speed before the leg to the leg's end speed over its distance.
+     * Where the two are the same, the loco holds the speed.
+     *
+     * @since 5.19.4
+     */
+    public static final class SpeedLeg {
+
+        private final float endSpeed;
+        private final float distance;
+
+        /**
+         * @param endSpeed the speed at the end of the leg, mm/s
+         * @param distance the length of the leg, mm
+         */
+        public SpeedLeg(float endSpeed, float distance) {
+            this.endSpeed = endSpeed;
+            this.distance = distance;
+        }
+
+        /**
+         * @return the speed at the end of the leg, mm/s
+         */
+        public float getEndSpeed() {
+            return endSpeed;
+        }
+
+        /**
+         * @return the length of the leg, mm
+         */
+        public float getDistance() {
+            return distance;
+        }
+
+        @Override
+        public String toString() {
+            return Math.round(distance) + "mm to " + Math.round(endSpeed) + "mm/s";
+        }
+    }
+
+    /**
+     * Plan and execute a run in legs, each a speed held over a distance or
+     * an even slowing to a lower speed over a distance. Each slowing is
+     * planned as {@link #planApproachToMinOverDistance(DccThrottle, float, float)}
+     * plans one, with the decoder's momentum allowed for in the same way, so
+     * that the loco is at the leg's speed by the end of the leg; the speed is
+     * then held until the loco has covered the leg.
+     *
+     * @param t              the throttle to drive
+     * @param startMms       the speed the loco is taken to start the run at,
+     *                       mm/s: the speed it is at, or a higher one, which
+     *                       it is sent at once where the first leg holds it
+     * @param decoderSetting the speed setting the loco's decoder is taken to
+     *                       be at as the run begins: above the setting last
+     *                       sent, where the decoder is still slowing to that
+     *                       by its momentum
+     *                       ({@link #getDecoderSettingAfter}); below 0 for
+     *                       the setting last sent
+     * @param legs           the legs, in order
+     * @param thenStop       true to stop the loco at the end of the last leg;
+     *                       false to leave it at the last leg's speed
+     * @since 5.19.4
+     */
+    public void planLegsOverDistance(DccThrottle t, float startMms, float decoderSetting,
+            java.util.List<SpeedLeg> legs, boolean thenStop) {
+        if (t == null) {
+            log.warn("planLegsOverDistance called with null throttle; ignoring.");
+            return;
+        }
+        final float minPct = this.minReliableOperatingSpeed;
+        final float maxPct = this.maxOperatingSpeed;
+        final boolean forward = t.getIsForward();
+        // as planDistanceSchedule: stop a running timer without resetting the limits
+        if (stopTimer != null) {
+            stopTimer.stop();
+            stopTimer = null;
+        }
+        synchronized (this) {
+            stepQueue = new LinkedList<>();
+        }
+        _throttle = t;
+        lastIssuedSpeedSetting = quantizeToSpeedStep(_throttle, clampPct(_throttle.getSpeedSetting()));
+
+        java.util.LinkedList<SpeedSetting> plan = new java.util.LinkedList<>();
+        final int minCmdMs = getEffectiveMinCommandIntervalMs();
+        float speed = startMms; // the speed the plan has the loco at
+        // the setting the decoder is at as a leg begins
+        float decoderAt = decoderSetting >= 0.0f ? clampPct(decoderSetting) : lastIssuedSpeedSetting;
+        for (SpeedLeg leg : legs) {
+            float endSetting = quantizeToSpeedStep(_throttle,
+                    clampPct(throttleForSpeedMms(leg.getEndSpeed(), forward, minPct, maxPct)));
+            float endSpeed = getSpeed(endSetting, forward); // the speed of the setting sent
+            if (leg.getEndSpeed() >= speed) {
+                if (leg.getDistance() > 0.0f && endSpeed > 0.0f) {
+                    plan.add(new SpeedSetting(endSetting,
+                            Math.max(1, Math.round(leg.getDistance() / endSpeed * 1000.0f)), false));
+                }
+            } else {
+                java.util.LinkedList<SpeedSetting> steps = planSteps(speed, leg.getEndSpeed(), leg.getDistance(), true,
+                        forward, minPct, maxPct, 1.0f, false);
+                float decoderSpeed = getSpeed(decoderAt, forward);
+                steps = allowForDecoderMomentum(steps, decoderAt, decoderSpeed, leg.getEndSpeed(), leg.getDistance(),
+                        true, forward, minPct, maxPct, 1.0f);
+                // the last command is the leg's end setting; before it the commands take this long
+                int commandsMs = 0;
+                for (SpeedSetting step : steps.subList(0, steps.size() - 1)) {
+                    commandsMs += step.getDuration();
+                }
+                float[] reached = followWithDecoder(steps, decoderAt, decoderSpeed, forward,
+                        decoderMomentumSeconds(forward, decoderSpeed));
+                // held from when it is sent until the loco, by then at its speed, has covered the leg
+                float holdMs = reached[1] * 1000.0f - commandsMs;
+                if (endSpeed > 0.0f) {
+                    holdMs += (leg.getDistance() - reached[0]) / endSpeed * 1000.0f;
+                }
+                SpeedSetting end = steps.removeLast();
+                steps.add(new SpeedSetting(end.getSpeedStep(), Math.max(1, Math.round(holdMs)), false));
+                plan.addAll(steps);
+            }
+            speed = leg.getEndSpeed();
+            decoderAt = endSetting;
+        }
+        if (thenStop) {
+            plan.add(new SpeedSetting(0.0f, Math.max(minCmdMs, 50), false));
+        }
+        if (plan.isEmpty()) {
+            return;
+        }
+        runPlan(plan);
+    }
+
+    /**
+     * How far a loco runs while its decoder slows it from one speed to a
+     * lower one, sent the lower speed at once: by the deceleration the
+     * braking test measured, where it has been run; otherwise by its CV4 as
+     * the roster entry has it, in the decoder's own units.
+     *
+     * @param t       the loco's throttle
+     * @param fromMms the speed it is at, mm/s
+     * @param toMms   the speed it is sent, mm/s; 0 for a stand
+     * @return the distance, mm; 0 where the decoder's momentum isn't known,
+     *         or a function that turns it off is on
+     * @since 5.19.4
+     */
+    public float getDecoderSlowingDistance(DccThrottle t, float fromMms, float toMms) {
+        if (t == null || fromMms <= toMms || momentumTurnedOff(t)) {
+            return 0.0f;
+        }
+        boolean forward = t.getIsForward();
+        boolean measured = getBrakingDeceleration(forward, fromMms) > 0.0f;
+        float momentumSeconds = measured ? 0.0f : decoderSeconds().deceleration;
+        if (!measured && momentumSeconds <= 0.0f) {
+            return 0.0f;
+        }
+        java.util.List<SpeedSetting> sent = new java.util.ArrayList<>();
+        sent.add(new SpeedSetting(toMms > 0.0f ? getThrottleSetting(toMms, forward) : 0.0f, 1, false));
+        return followWithDecoder(sent, getThrottleSetting(fromMms, forward), fromMms, forward, momentumSeconds)[0];
+    }
+
+    /**
+     * @return the time the decoder takes from full speed to a stand, where
+     *         a plan is followed through by it; 0 to follow it through by
+     *         the deceleration the braking test measured, or where the
+     *         decoder's momentum isn't known or is turned off
+     */
+    private float decoderMomentumSeconds(boolean forward, float speedMms) {
+        if (momentumTurnedOff() || getBrakingDeceleration(forward, speedMms) > 0.0f) {
+            return 0.0f;
+        }
+        return Math.max(0.0f, decoderSeconds().deceleration);
+    }
+
+    /**
+     * The speed setting a loco's decoder has got to, a time after it was at
+     * one setting and was sent another. A decoder sent a lower speed slows
+     * to it by the deceleration the braking test measured, where it has been
+     * run, otherwise at the rate of its CV4; one sent a higher speed speeds
+     * up at the rate of its CV3; both CVs as the roster entry's file has
+     * them, in the decoder's own units. Where its momentum isn't known, or a
+     * function that turns it off is on, the decoder is taken to be at the
+     * setting sent at once.
+     * <p>
+     * It takes no lock, so that a train's decoder can be followed from
+     * whichever thread sends its speeds.
+     *
+     * @param t           the loco's throttle
+     * @param fromSetting the setting the decoder was at, 0 to 1
+     * @param sentSetting the setting it was sent then, 0 to 1
+     * @param seconds     the time since
+     * @return the setting the decoder is taken to be at: between the two,
+     *         or the one sent
+     * @since 5.19.4
+     */
+    public float getDecoderSettingAfter(DccThrottle t, float fromSetting, float sentSetting, float seconds) {
+        float from = clampPct(fromSetting);
+        float sent = clampPct(sentSetting);
+        if (t == null || Float.compare(from, sent) == 0 || momentumTurnedOff(t)) {
+            return sent;
+        }
+        if (seconds <= 0.0f) {
+            return from;
+        }
+        if (from < sent) {
+            float acceleration = decoderSeconds().acceleration;
+            return acceleration > 0.0f ? Math.min(sent, from + seconds / acceleration) : sent;
+        }
+        boolean forward = t.getIsForward();
+        float speed = getSpeed(from, forward);
+        if (getBrakingDeceleration(forward, speed) <= 0.0f) {
+            float deceleration = decoderSeconds().deceleration;
+            return deceleration > 0.0f ? Math.max(sent, from - seconds / deceleration) : sent;
+        }
+        // by the deceleration the braking test measured, which changes with the speed
+        float sentSpeed = sent > 0.0f ? getSpeed(sent, forward) : 0.0f;
+        float left = seconds;
+        while (left > 0.0f && speed > sentSpeed) {
+            float deceleration = getBrakingDeceleration(forward, speed);
+            if (deceleration <= 0.0f) {
+                return sent;
+            }
+            float slice = Math.min(left, MOMENTUM_SLICE_SECONDS);
+            speed -= deceleration * slice;
+            left -= slice;
+        }
+        return speed > sentSpeed ? Math.max(sent, Math.min(from, getThrottleSetting(speed, forward))) : sent;
+    }
+
+    /** The decoder's own momentum, as the roster entry's file had it when it was read. */
+    private static final class DecoderSeconds {
+
+        /** Seconds from a stand to full speed, by CV3; 0 if not known. */
+        final float acceleration;
+        /** Seconds from full speed to a stand, by CV4; 0 if not known. */
+        final float deceleration;
+        final long fileModified;
+        final long fileLength;
+
+        DecoderSeconds(float acceleration, float deceleration, long fileModified, long fileLength) {
+            this.acceleration = acceleration;
+            this.deceleration = deceleration;
+            this.fileModified = fileModified;
+            this.fileLength = fileLength;
+        }
+    }
+
+    // as last read; an approach to a stop asks many times in planning one stop, and a train's decoder is
+    // followed at every speed it is sent, so the file is read again only when it has changed
+    private volatile DecoderSeconds decoderSecondsRead = null;
+
+    /**
+     * @return the time the decoder takes between a stand and full speed, as
+     *         the roster entry's file has its CV3 and CV4
+     *         ({@link DecoderMomentumUnits}); read from the file when it
+     *         has changed since it was last read
+     */
+    private DecoderSeconds decoderSeconds() {
+        long modified = 0L;
+        long length = 0L;
+        RosterEntry re = _re;
+        if (re != null && re.getFileName() != null
+                && InstanceManager.getNullableDefault(RosterConfigManager.class) != null) {
+            java.io.File file = new java.io.File(Roster.getDefault().getRosterFilesLocation() + re.getFileName());
+            modified = file.lastModified();
+            length = file.length();
+        }
+        DecoderSeconds read = decoderSecondsRead;
+        if (read == null || read.fileModified != modified || read.fileLength != length) {
+            read = new DecoderSeconds(DecoderMomentumUnits.accelerationSeconds(re),
+                    DecoderMomentumUnits.decelerationSeconds(re), modified, length);
+            decoderSecondsRead = read;
+        }
+        return read;
     }
 
     /**
@@ -1245,11 +1521,12 @@ public class RosterSpeedProfile {
      * that turns the decoder's momentum off turned on, the plan is left as
      * it is.
      *
+     * @param startSetting the setting sent, which the decoder is at
      * @return the plan to use
      */
     private java.util.LinkedList<SpeedSetting> allowForDecoderMomentum(java.util.LinkedList<SpeedSetting> plan,
-            float v0, float vMin, float s, boolean toMinOnly, boolean forward, float minPct, float maxPct,
-            float speedFactorSafe) {
+            float startSetting, float v0, float vMin, float s, boolean toMinOnly, boolean forward, float minPct,
+            float maxPct, float speedFactorSafe) {
         if (momentumTurnedOff()) {
             return plan;
         }
@@ -1258,7 +1535,6 @@ public class RosterSpeedProfile {
         if (!measured && momentumSeconds <= 0.0f) {
             return plan;
         }
-        float startSetting = lastIssuedSpeedSetting; // the setting sent, which the decoder is at
         if (runWithDecoder(plan, startSetting, v0, forward, momentumSeconds) <= s + MOMENTUM_TOLERANCE_MM) {
             return plan;
         }
@@ -1299,11 +1575,15 @@ public class RosterSpeedProfile {
      *         momentum off is on
      */
     private boolean momentumTurnedOff() {
-        if (_re == null || _throttle == null) {
+        return momentumTurnedOff(_throttle);
+    }
+
+    private boolean momentumTurnedOff(DccThrottle t) {
+        if (_re == null || t == null) {
             return false;
         }
-        for (int fn = 0; fn < _throttle.getFunctions().length; fn++) {
-            if (_throttle.getFunction(fn) && _re.getFunctionRoles(fn).contains(FunctionRole.MOMENTUM_OFF)) {
+        for (int fn = 0; fn < t.getFunctions().length; fn++) {
+            if (t.getFunction(fn) && _re.getFunctionRoles(fn).contains(FunctionRole.MOMENTUM_OFF)) {
                 return true;
             }
         }
@@ -1325,6 +1605,27 @@ public class RosterSpeedProfile {
      * @return the distance, mm
      */
     private float runWithDecoder(java.util.List<SpeedSetting> plan, float startSetting, float startSpeed,
+            boolean forward, float momentumSeconds) {
+        return followWithDecoder(plan, startSetting, startSpeed, forward, momentumSeconds)[0];
+    }
+
+    /**
+     * Follow a plan through as a decoder with momentum would: how far the
+     * loco runs, and how long it takes, before it is at the speed of the
+     * plan's last command. A decoder whose momentum isn't known, with no
+     * measured deceleration either, is taken to follow each command at once.
+     *
+     * @param plan            the commands, each a setting and the time it is
+     *                        held
+     * @param startSetting    the setting the decoder is at
+     * @param startSpeed      the speed the loco is at, mm/s
+     * @param forward         the direction
+     * @param momentumSeconds the time the decoder takes from full speed to a
+     *                        stand; 0 to use the deceleration the braking
+     *                        test measured
+     * @return the distance, mm, and the time, seconds
+     */
+    private float[] followWithDecoder(java.util.List<SpeedSetting> plan, float startSetting, float startSpeed,
             boolean forward, float momentumSeconds) {
         final float dt = MOMENTUM_SLICE_SECONDS;
         float setting = startSetting;
@@ -1356,12 +1657,12 @@ public class RosterSpeedProfile {
                 // at the speed of the last command: the part of this slice it took to get there
                 float slowing = before - toldSpeed;
                 float part = (slowing > 0.0f && before > speed) ? Math.min(1.0f, slowing / (before - speed)) : 0.0f;
-                return distance + 0.5f * (before + toldSpeed) * dt * part;
+                return new float[]{distance + 0.5f * (before + toldSpeed) * dt * part, (slices + part) * dt};
             }
             distance += 0.5f * (before + speed) * dt;
             left -= dt;
         }
-        return distance;
+        return new float[]{distance, 30_000 * dt};
     }
 
     /**

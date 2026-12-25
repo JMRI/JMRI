@@ -1388,6 +1388,7 @@ public class ActivateTrainFrame extends JmriJFrame {
             reckonInBlockCheckBox.setSelected(false);
             allowStartDelayCheckBox.setSelected(false);
         }
+        updateApproachStopsEnable();
         updateStopByDistanceEnable();
         // Physics option is available iff speed profile UI is enabled (availability only)
         updateRampPhysicsAvailability(b);
@@ -1491,6 +1492,20 @@ public class ActivateTrainFrame extends JmriJFrame {
             setStopByDistanceUnitsSelection(target);
         } finally {
             suppressDistanceAndTrainLengthUnitSync = false;
+        }
+    }
+
+    /*
+     * A train approaches its stops at the Stopping Speed, then at a crawl,
+     * only where it reckons its position in its Block and doesn't brake with
+     * its decoder's momentum.
+     */
+    private void updateApproachStopsEnable() {
+        boolean can = reckonInBlockCheckBox.isEnabled() && reckonInBlockCheckBox.isSelected()
+                && !momentumBrakingCheckBox.isSelected();
+        approachStopsCheckBox.setEnabled(can);
+        if (!can) {
+            approachStopsCheckBox.setSelected(false);
         }
     }
 
@@ -2282,6 +2297,7 @@ public class ActivateTrainFrame extends JmriJFrame {
     private final JCheckBox stopBySpeedProfileCheckBox = new JCheckBox( );
     private final JCheckBox momentumBrakingCheckBox = new JCheckBox(Bundle.getMessage("MomentumBrakingLabel"));
     private final JCheckBox reckonInBlockCheckBox = new JCheckBox(Bundle.getMessage("ReckonInBlockLabel"));
+    private final JCheckBox approachStopsCheckBox = new JCheckBox(Bundle.getMessage("ApproachStopsLabel"));
     private final JCheckBox allowStartDelayCheckBox = new JCheckBox(Bundle.getMessage("AllowStartDelayLabel"));
     private final JTextField functionsOffAtStartField = new JTextField(6);
     private final JCheckBox brakeFunctionAtStopsCheckBox = new JCheckBox(Bundle.getMessage("BrakeFunctionAtStopsLabel"));
@@ -3180,8 +3196,12 @@ public class ActivateTrainFrame extends JmriJFrame {
         column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
         momentumBrakingCheckBox.setToolTipText(Bundle.getMessage("MomentumBrakingHint"));
         reckonInBlockCheckBox.setToolTipText(Bundle.getMessage("ReckonInBlockHint"));
+        approachStopsCheckBox.setToolTipText(Bundle.getMessage("ApproachStopsHint"));
+        reckonInBlockCheckBox.addActionListener(ev -> updateApproachStopsEnable());
+        momentumBrakingCheckBox.addActionListener(ev -> updateApproachStopsEnable());
         allowStartDelayCheckBox.setToolTipText(Bundle.getMessage("AllowStartDelayHint"));
-        for (JCheckBox box : new JCheckBox[]{momentumBrakingCheckBox, reckonInBlockCheckBox, allowStartDelayCheckBox}) {
+        for (JCheckBox box : new JCheckBox[]{momentumBrakingCheckBox, reckonInBlockCheckBox, approachStopsCheckBox,
+                allowStartDelayCheckBox}) {
             box.setAlignmentX(Component.LEFT_ALIGNMENT);
             column.add(box);
         }
@@ -3208,6 +3228,7 @@ public class ActivateTrainFrame extends JmriJFrame {
     private boolean moreOptionsInUse() {
         return momentumBrakingCheckBox.isSelected()
                 || reckonInBlockCheckBox.isSelected()
+                || approachStopsCheckBox.isSelected()
                 || allowStartDelayCheckBox.isSelected()
                 || !functionsOffAtStartField.getText().isBlank()
                 || brakeFunctionAtStopsCheckBox.isSelected();
@@ -3308,6 +3329,8 @@ public class ActivateTrainFrame extends JmriJFrame {
         stopBySpeedProfileAdjustSpinner.setValue(info.getStopBySpeedProfileAdjust());
         momentumBrakingCheckBox.setSelected(info.getMomentumBraking());
         reckonInBlockCheckBox.setSelected(info.getReckonInBlock());
+        updateApproachStopsEnable();
+        approachStopsCheckBox.setSelected(approachStopsCheckBox.isEnabled() && info.getApproachStops());
         allowStartDelayCheckBox.setSelected(info.getAllowStartDelay());
         functionsOffAtStartField.setText(info.getFunctionsOffAtStart());
         brakeFunctionAtStopsCheckBox.setSelected(info.getBrakeFunctionAtStops());
@@ -3385,6 +3408,7 @@ public class ActivateTrainFrame extends JmriJFrame {
             info.setStopBySpeedProfileAdjust((float) stopBySpeedProfileAdjustSpinner.getValue());
             info.setMomentumBraking(momentumBrakingCheckBox.isSelected());
             info.setReckonInBlock(reckonInBlockCheckBox.isSelected());
+            info.setApproachStops(approachStopsCheckBox.isSelected());
             info.setAllowStartDelay(allowStartDelayCheckBox.isSelected());
         } else {
             info.setUseSpeedProfile(false);
@@ -3392,6 +3416,7 @@ public class ActivateTrainFrame extends JmriJFrame {
             info.setStopBySpeedProfileAdjust(1.0f);
             info.setMomentumBraking(false);
             info.setReckonInBlock(false);
+            info.setApproachStops(false);
             info.setAllowStartDelay(false);
         }       
         info.setFunctionsOffAtStart(functionsOffAtStartField.getText());

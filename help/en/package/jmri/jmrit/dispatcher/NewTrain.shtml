@@ -590,6 +590,68 @@
           Block.</p>
         </li>
 
+        <li id="approachstops">
+          <p><span class="since">since 5.19.4</span><strong>Approach Stops at Stopping Speed, then a
+          Crawl</strong>, off unless checked, and used only with <a href="#reckoninblock"><strong>
+          Reckon Position in Block</strong></a>: the train comes up to each stop by distance in two
+          steps, so that it is going slowly when the last reports of where it is come in. A train
+          is told where it is each time its front enters a Block and, where its tail is detected,
+          each time its tail leaves one. Each report reaches JMRI a little late, and the train has
+          run on meanwhile: at 200 mm/s, a tenth of a second is 20 mm. The slower the train is at
+          its last report before the stop, the nearer its stopping point it stops.</p>
+
+          <p>The train slows to Dispatcher's <a href="Options.shtml">Stopping Speed</a> and holds
+          it, then slows to its <strong>Minimum Reliable Operating Speed</strong>, or to the lowest
+          step of its speed profile where that is 0, and holds that crawl to the stop. Where each
+          is reached depends on the reports expected on the way. The train is at its crawl a
+          second before the last of them, if that is no more than 10 seconds of crawl from the
+          stop; otherwise it crawls only for the last 2 seconds. It is at the Stopping Speed a
+          second before the report before that, the last one that leaves it room to slow to the
+          crawl, if it then runs no more than 15 seconds at that speed. Where that report is
+          further from the stop, the train is brought down for it to the lowest speed that takes
+          it on from there in 15 seconds: above the Stopping Speed, but slower than it would
+          otherwise be as the report comes in. With no such report it runs at the Stopping Speed
+          for 2 seconds. It slows at its <strong>Ramp Rate</strong>, with Dispatcher's Full Ramp
+          Time taken for the whole range of its speed profile at Fast, and as Fast where the Ramp
+          Rate isn't a time; its decoder's momentum is allowed for as in any stop by
+          distance, and each plan starts from the speed its decoder is taken to have it at, which
+          with momentum is not the speed last sent.</p>
+
+          <p>A report can reach JMRI late, never early. So a train that has begun to slow for its
+          stop goes on slowing: where a report shows it to have more room than it was taken to
+          have, it runs that room at the Stopping Speed, not at the speed it was at. And where a
+          report shows it to be further on, without the room to slow at its Ramp Rate and be at
+          the Stopping Speed before the report it is to take at that speed, it slows harder, as
+          far as its decoder's momentum allows.</p>
+
+          <p>A speed set by a Transit action while the train comes up to a stop is a limit: it can
+          slow the train, but not speed it up again. Once the train is stopping in the Section it
+          stops in, such a speed is not set.</p>
+
+          <p>The train starts to slow as soon as it must, whatever Section its front is in: it no
+          longer waits for its front to enter the Section it stops in. It knows where it stops as
+          soon as that Section is allocated to it: at the end of its trip, its <strong>Stop by
+          Distance</strong> if it has one, and otherwise, as wherever it stops for want of the
+          next Section, the Section's <a href="../beantable/SectionAddEdit.shtml">Stop
+          Point</a>. Its reports on the way can be in any Block of any Section allocated to it,
+          and each plans the rest from where it puts the train.</p>
+
+          <p>Until it must slow, the train runs at the speed its signals or its allocations give
+          it. Where it would have to slow from that speed at once, as when it starts close to its
+          stop, it runs meanwhile at the highest speed it can keep for 2 seconds. A speed it is
+          given while it slows is a limit it keeps to, and a train that is moving is never taken
+          faster than it is going. When more Sections are allocated to it, so that it stops
+          further on, it runs on. It is not stopped before its front has been seen in the Section
+          it stops in: it holds its crawl until then, and a stopping sensor, where one is used,
+          still makes the stop. A train that has been stopped is never started by this: only its
+          signals, its allocations or an action start it.</p>
+
+          <p>Not used by a train that brakes with its decoder's momentum, with Dispatcher's
+          <a href="Options.shtml#StopByDistanceAsBefore">Stop by Distance as in Earlier
+          Versions</a>, nor before the Section the train stops in where a Block on the way has no
+          length: such a train stops as before.</p>
+        </li>
+
         <li id="allowstartdelay">
           <p><span class="since">since 5.19.2</span><strong>Allow for Start Delay</strong>, off
           unless checked: many sound decoders wait before moving after they are told to, for their
