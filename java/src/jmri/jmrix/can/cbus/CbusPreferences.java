@@ -114,13 +114,15 @@ public class CbusPreferences extends PreferencesBean {
     }
     
     /**
-     * The name a connection's cab signal preference is stored under.
+     * The node the connections' cab signal preferences are stored in, each
+     * under its connection's system prefix. They need a node of their own: a
+     * name with a dot in it, such as "cabSignalAspectFromSpeed.M", is written
+     * to the profile but not read back.
      *
-     * @param connectionPrefix the connection's system prefix
-     * @return the name
+     * @return the node
      */
-    static String cabSignalAspectFromSpeedKey(String connectionPrefix) {
-        return "cabSignalAspectFromSpeed." + connectionPrefix;
+    private Preferences cabSignalAspectFromSpeedNode() {
+        return ProfileUtils.getPreferences(this.getProfile(), this.getClass(), true).node("cabSignalAspectFromSpeed");
     }
 
     /**
@@ -133,8 +135,7 @@ public class CbusPreferences extends PreferencesBean {
      * @since 5.19.2
      */
     public boolean getCabSignalAspectFromSpeed(String connectionPrefix) {
-        return ProfileUtils.getPreferences(this.getProfile(), this.getClass(), true)
-            .getBoolean(cabSignalAspectFromSpeedKey(connectionPrefix), false);
+        return cabSignalAspectFromSpeedNode().getBoolean(connectionPrefix, false);
     }
 
     /**
@@ -147,8 +148,8 @@ public class CbusPreferences extends PreferencesBean {
      * @since 5.19.2
      */
     public void setCabSignalAspectFromSpeed(String connectionPrefix, boolean newVal) {
-        Preferences sharedPreferences = ProfileUtils.getPreferences(this.getProfile(), this.getClass(), true);
-        sharedPreferences.putBoolean(cabSignalAspectFromSpeedKey(connectionPrefix), newVal);
+        Preferences sharedPreferences = cabSignalAspectFromSpeedNode();
+        sharedPreferences.putBoolean(connectionPrefix, newVal);
         try {
             sharedPreferences.sync();
         } catch (BackingStoreException ex) {
