@@ -774,6 +774,10 @@ public class AutoActiveTrain implements ThrottleListener {
         if (estimate == null) {
             return null;
         }
+        if (b == _lostInWhileStopping) {
+            // seen again, and taken to have just entered it
+            return null;
+        }
         if (!b.getIsGhost()) {
             return estimate.getBlock() == b ? (float) estimate.getBestMm() : null;
         }
@@ -1433,6 +1437,9 @@ public class AutoActiveTrain implements ThrottleListener {
     protected void handleBlockStateChange(AllocatedSection as, Block b, int state) {
         //Block oldPreviousBlock = _previousBlock;
         if (state == Block.OCCUPIED) {
+            if (isSeenAgainAfterLoss(b)) {
+                return;
+            }
             // Block changed to OCCUPIED - train has entered this block
             log.debug("{}: handleBlockStateChange to OCCUPIED section {}, block {}, length {}", _activeTrain.getTrainName(),
                     as.getSection().getDisplayName(USERSYS),
@@ -1459,6 +1466,8 @@ public class AutoActiveTrain implements ThrottleListener {
                 _activeTrain.setCurrentBlock(_currentBlock, b);
                 _currentBlock = b;
                 _stoodIn = null;
+                _lostInWhileStopping = null;
+                _lossDealtWith = null;
                 reckonFromBlockStart(b);
                 if (_backstop != null) {
                     _backstop.headEntered(b);
@@ -1585,6 +1594,9 @@ public class AutoActiveTrain implements ThrottleListener {
                 return;
             }
         } else if (state == Block.UNOCCUPIED) {
+            if (waitsToBeSeenAgain(as, b)) {
+                return;
+            }
             log.debug("{}: handleBlockStateChange to UNOCCUPIED - Section {}, Block {}, speed {}", _activeTrain.getTrainName(),
                     as.getSection().getDisplayName(USERSYS), b.getDisplayName(USERSYS),
                     _autoEngineer == null ? "" : getTargetSpeed());
@@ -1699,12 +1711,16 @@ public class AutoActiveTrain implements ThrottleListener {
     * Check for train still has an occupied section.
     */
    protected boolean isTrainLost() {
+       if (_lostWhileStopping != null) {
+           // for less than half a second yet
+           return false;
+       }
        // No Occupied sections at all.
        for (AllocatedSection allocatedSection : _activeTrain.getAllocatedSectionList()) {
            if (allocatedSection.getSection().getOccupancy() == Section.OCCUPIED)
                return false;
        }
-       return true;
+       return !mayBeSeenAgain();
    }
 
    /*
@@ -3927,6 +3943,112 @@ public class AutoActiveTrain implements ThrottleListener {
             return true;
         }
         return !hasOccupiedBlockBehind(block, allocatedSections);
+    }
+
+    /**
+     * How long, in milliseconds, a train making a stop goes on with it while
+     * the detector of the Block its head is in doesn't see it, as with a dirty
+     * wheel.
+     */
+    static final int LOSS_ALLOWED_MS = 500;
+    // the Block the head was in when it was lost while stopping, for no longer than that; or null
+    private volatile Block _lostWhileStopping = null;
+    private volatile java.util.TimerTask _lossTimer = null;
+    // that Block still once the train is seen in it again, until the head enters another: train
+    // tracking then takes the train to be at the start of it, so its figure is no use for the stop
+    private volatile Block _lostInWhileStopping = null;
+    // the Block the head is in, once its losing the train has been handled; or null
+    private volatile Block _lossDealtWith = null;
+
+    /**
+     * A Block has gone unoccupied. If it is the one the head is in, and that
+     * would stop the train at once, as lost, while it is making a stop, leave
+     * it to make that stop until it is seen again, and for no longer than
+     * {@link #LOSS_ALLOWED_MS}. The stop it is making takes it no further
+     * than it would have. If it isn't seen again by then, the change is
+     * handled as usual.
+     *
+     * @param as the Allocated Section holding the Block
+     * @param b  the Block
+     * @return true if the change is not to be handled now
+     */
+    private boolean waitsToBeSeenAgain(AllocatedSection as, Block b) {
+        if (b == _lostWhileStopping) {
+            if (_lossTimer != null) {
+                return true;
+            }
+            _lostWhileStopping = null; // not seen again in time
+        } else if (b == _currentBlock && _lostWhileStopping == null
+                && (_nextBlock == null ? isStoppingOrRolling()
+                        : isStopping() && _dispatcher.getUseStrictTrainTracking() && isTrainLost())) {
+            waitToSeeAgain(as, b);
+            return true;
+        }
+        if (b == _currentBlock) {
+            _lossDealtWith = b;
+        }
+        return false;
+    }
+
+    /**
+     * No Block shows the train. In the last Block of its route, that may be
+     * as its tail leaves the Block behind just as the detector of the head's
+     * own loses it: that Block's change is still to be dealt with, and says
+     * whether the train is lost.
+     *
+     * @return true if the train may be seen again yet
+     */
+    private boolean mayBeSeenAgain() {
+        Block head = _currentBlock;
+        AllocatedSection headIn = _currentAllocatedSection;
+        if (head == null || head == _lossDealtWith || _nextBlock != null || !isStoppingOrRolling()
+                || headIn == null || !headIn.getSection().containsBlock(head)) {
+            return false;
+        }
+        waitToSeeAgain(headIn, head);
+        return true;
+    }
+
+    /** Told to stop, a train rolls on while its decoder slows it. */
+    private boolean isStoppingOrRolling() {
+        return isStopping() || (_autoEngineer != null && _autoEngineer.isStopped());
+    }
+
+    private void waitToSeeAgain(AllocatedSection as, Block b) {
+        log.debug("{}: Block {} no longer shows the train, which goes on with its stop for up to {} ms",
+                _activeTrain.getTrainName(), b.getDisplayName(USERSYS), LOSS_ALLOWED_MS);
+        java.util.TimerTask timer = new java.util.TimerTask() {
+            @Override
+            public void run() {
+                _activeTrain.queueBlockStateChange(() -> {
+                    if (_lossTimer == this) {
+                        _lossTimer = null;
+                        if (!_activeTrain.isTerminating()) {
+                            handleBlockStateChange(as, b, Block.UNOCCUPIED);
+                        }
+                    }
+                });
+            }
+        };
+        _lostWhileStopping = b;
+        _lostInWhileStopping = b;
+        _lossTimer = timer;
+        jmri.util.TimerUtil.schedule(timer, LOSS_ALLOWED_MS);
+    }
+
+    /**
+     * @param b a Block that has gone occupied
+     * @return true if it is the one the head is in, seen again in time: the
+     *         train has not entered it anew
+     */
+    private boolean isSeenAgainAfterLoss(Block b) {
+        if (b != _lostWhileStopping) {
+            return false;
+        }
+        _lostWhileStopping = null;
+        _lossTimer = null;
+        log.debug("{}: seen again in Block {}", _activeTrain.getTrainName(), b.getDisplayName(USERSYS));
+        return b == _currentBlock;
     }
 
     /**
