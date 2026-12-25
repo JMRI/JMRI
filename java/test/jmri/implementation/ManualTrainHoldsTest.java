@@ -68,6 +68,22 @@ public class ManualTrainHoldsTest {
      * the Block ahead, and lets go of it again once it has stopped. Where
      * another has that Block it is held back while it stands.
      */
+    /**
+     * None of the Blocks has a detector, so nothing sees the train. On the
+     * move, it holds its own Blocks and the next at the least.
+     */
+    @Test
+    public void testWithNoDetectorsItHoldsItsBlockAndTheBlockAhead() {
+        for (Block block : List.of(a, b, c, d)) {
+            block.setSensor(null);
+        }
+        holds.setActive(true);
+        driven(true, 0.5f);
+        JUnitUtil.waitFor(() -> holds.getHeld(record).containsAll(Set.of(a, b, c)),
+                "holds B and C: " + holds.getHeld(record));
+        assertNull(holds.getRefusal(record));
+    }
+
     @Test
     public void testStandingItHoldsOnlyTheTrackItIsOn() {
         holds.setActive(true);
@@ -857,6 +873,10 @@ public class ManualTrainHoldsTest {
         b = new Block("IB2", "B");
         c = new Block("IB3", "C");
         d = new Block("IB4", "D");
+        for (Block block : List.of(a, b, c, d)) {
+            block.setSensor("IS" + block.getUserName());
+            set(block, block == a || block == b ? Sensor.ACTIVE : Sensor.INACTIVE); // the train is in A and B
+        }
         t = InstanceManager.getDefault(TurnoutManager.class).provideTurnout("IT1");
         JUnitUtil.setBeanStateAndWait(t, Turnout.CLOSED);
         b.addPath(new Path(a, Path.WEST, Path.EAST));
