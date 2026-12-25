@@ -39,6 +39,10 @@ import jmri.util.ThreadingUtil;
  * train, along a path that is set, that train has entered it at that end.
  * It is dated by when the sensor first reported it (its raw state), not by
  * when any debounce let it through.</li>
+ * <li>When it is next to an end of one train only, that was told to stop long
+ * enough before to have stopped (see
+ * {@link #isMoving(TrainRecord, long, double)}), the train hasn't entered it:
+ * the Block is occupied with no train to explain it.</li>
  * <li>When it is next to an end of several trains, and only one of them was
  * moving, its lead loco told to move while the others' were told to stop
  * long enough before (see {@link #isMoving(TrainRecord, long, double)}), that
@@ -389,6 +393,11 @@ public class TrainRecordWatcher {
             // the Block is behind every train next to it, none told to change direction: a train that went on
             // unseen past a detector that missed it has come in, rather than one of these backing into it; it is
             // placed there below if its Block has emptied, and otherwise when it does
+            candidates = List.of();
+        }
+        if (candidates.size() == 1 && Boolean.FALSE.equals(isMoving(candidates.get(0).record, timeNanos))) {
+            // the only train next to it was told to stop long enough before to have stopped: it can't have come in,
+            // so the Block is occupied by something else, as a fault, stock left there, or a train JMRI doesn't know
             candidates = List.of();
         }
         Candidate moving = candidates.size() > 1 ? onlyOneMoving(candidates, timeNanos) : null;
