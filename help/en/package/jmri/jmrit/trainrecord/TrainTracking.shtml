@@ -187,7 +187,7 @@
       <h2 id="measurements">Measurements</h2>
 
       <p><strong>Tools &gt; Train Tracking &gt; Measurements</strong> lists what train tracking
-      has measured this session, on three tabs. The <strong>Blocks</strong> tab is for each Block and way through it (the Blocks it was entered
+      has measured this session, on four tabs. The <strong>Blocks</strong> tab is for each Block and way through it (the Blocks it was entered
       from and left for): how many times a train's leading end has crossed it, how fast on
       average (the length of that way through the Block divided by the time from entering it to
       entering the next), and, for trains whose lead loco has a speed profile and whose speed
@@ -204,7 +204,10 @@
       would make it. <strong>Against Profile, Offset Removed</strong> is how the trains' speed
       compares with their profiles once that time is taken out. An offset of a few hundredths of
       a second is normal; a larger one points at the detector, and a percentage well away
-      from 100% at the profile or the Block's length.</p>
+      from 100% at the profile or the Block's length.
+      <span class="since">since 5.19.4</span>They are worked out from the latest 40 crossings,
+      leaving out any far from the rest, as one where a train stalled or was held up; they are
+      left blank where the rest don't agree within a tenth of a second.</p>
 
       <p>The <strong>Boundaries</strong> tab is for each boundary a train's rear has crossed:
       how much later the Block left behind was known to be empty than the train's passing
@@ -216,30 +219,110 @@
       is how much it changes from one train to the next: a large spread points at a train's
       length or profile rather than the detector. Only trains whose detected length is known are
       measured: a train detected throughout, with its length and the wheel overhangs at both
-      ends entered, and a steady speed command while it passed.</p>
+      ends entered, and a steady speed command while it passed.
+      <span class="since">since 5.19.4</span>The train must also have reached that speed before
+      it began to pass, as for a crossing compared with its profile (below), so a boundary that
+      trains only cross as they start or stop is not measured; and once the train's own speed has
+      been measured, that is used in place of its profile's. Both figures are taken from the
+      boundary's latest 20 measurements, the middle one rather than the average, so that a train
+      that stalled across the boundary doesn't move them, and a detector that has been replaced is
+      learned again.</p>
 
       <p>The <strong>Trains</strong> tab is for each train whose crossings could be compared
-      with its speed profile: how much later, on average, it arrived at each next Block than
-      its profile predicted, and how much that varies. A train that arrives close to its
-      prediction every time has a profile that can be trusted between detectors; one whose
-      arrivals vary widely does not.</p>
+      with its speed profile: how much later it arrived at each next Block than its profile
+      predicted, and how much that varies. A train that arrives close to its prediction every
+      time has a profile that can be trusted between detectors; one whose arrivals vary widely
+      does not. <span class="since">since 5.19.4</span>Both are taken from its latest 20
+      crossings, the middle figure rather than the average, so that a crossing where it
+      stalled doesn't count against it. A train given another loco or make-up starts
+      again.</p>
+
+      <p id="detectorDelays"><span class="since">since 5.19.4</span>The <strong>Detectors</strong>
+      tab is for each Block with a detector: how late it reports, as far as that has been
+      measured, and a place to enter its own delays, in seconds, where you know them.</p>
+
+      <ul>
+        <li><strong>Reports Arriving</strong>: how long after a train's first wheels enter the
+        Block its detector reports the Block occupied. What is measured comes from the detector
+        offsets on the Blocks tab, each used only as far as its crossings are sure of it: a few
+        crossings can show a small offset by chance, between detectors that are alike. It is "at
+        least" so much, unless the delay of a detector it was measured against has been
+        entered.</li>
+
+        <li><strong>Reports Empty</strong>: how long after a train's last wheels have left the
+        Block its detector reports the Block empty. Many detectors hold a Block occupied for a
+        time on purpose, and their instructions say for how long. What is measured comes from the
+        Block's boundaries on the Boundaries tab, once three of a boundary's latest measurements
+        agree within a tenth of a second. A boundary is timed from when the next Block's detector
+        reports the train, so this too is "at least" so much, unless that detector's delay in
+        reporting a train arriving has been entered.</li>
+      </ul>
+
+      <p>A delay entered is used in place of what is measured. The delay of the Block's Sensor
+      in JMRI (its debounce) is not part of either: JMRI knows that already. Empty a cell to
+      forget a delay; one of more than 30 seconds isn't taken. Below the table, <strong>Set for
+      Every Detector</strong> gives every detector the delays entered beside it, for a layout
+      whose detectors are all of one kind, such as a delay measured for some of them; a box left
+      empty leaves that delay as it is.</p>
+
+      <p>What the delays are for: a train's place within a Block is worked out from when a
+      detector reported, and by then the train has run on.</p>
+
+      <ul>
+        <li>A detector known to report a train arriving late puts the train that much further
+        on.</li>
+
+        <li>Where Dispatcher stops a train by distance with <a href=
+        "../dispatcher/NewTrain.shtml#reckoninblock">Reckon Position in Block</a>, the train's
+        rear leaving a Block places the train too: the distance it has run on since is allowed
+        for, from how late that Block's detector reports it empty and its Sensor's own delay.</li>
+
+        <li>Where the delays in reporting a train arriving have been entered for the detectors at
+        both ends of a crossing, the difference is taken off the time it took before the train is
+        compared with its speed profile.</li>
+      </ul>
+
+      <p>So a delay entered longer than it is stops a train short of its stopping point, and one
+      entered shorter lets it run on past it.</p>
 
       <p><span class="since">since 5.19.3</span>A train is compared with its speed profile only
       once it has run the length of a Block at one speed command: not in the Block after the one
       its speed was changed in, nor in the Block after the one it was placed in, where it may
-      still be picking up or losing speed. Once a train has been compared at least five times
-      and its arrivals agree (they vary by no more than 5%), train tracking works out where it
-      is within a Block from the speed it has been measured to run at, in place of the speed its
-      profile gives: a loco that is cold, or has a heavier train than it was profiled with, is
-      then shown where it is and not where its profile would have it. A train measured at less
-      than 70% or more than 140% of its profile is left at its profile's speeds, as something
-      else is wrong, such as another loco's profile or the wrong scale.</p>
+      still be picking up or losing speed. <span class="since">since 5.19.4</span>Where its
+      loco's roster file gives its decoder's momentum (CV3 and CV4), it is compared sooner than
+      that: in any Block it entered a second or more after its decoder, by those CVs, had
+      brought it to the speed commanded. Train tracking works out where a train is within a
+      Block from the speed it has been measured to run at, in place of the speed its profile
+      gives: a loco that is cold, or has a heavier train than it was profiled with, is then
+      shown where it is and not where its profile would have it. A train measured to run faster
+      than its profile is taken to do so from the first Block it is compared in. One measured to
+      run slower is taken to only once it has been compared in two Blocks, or five times, and
+      then only as far as those crossings agree: a late crossing is also what a stall looks
+      like, or a decoder that picks up speed more slowly than its CVs say, and a train taken to
+      be slower than it is would run past where it is to stop. Until a train has been compared five times, its measured speed is taken to be
+      out by at least 5% for one Block, less for each Block more, so one crossing a little off
+      its profile changes nothing. The measured speed is used only as far as the train's
+      arrivals are sure of it:
+      fully where they agree, in part where they vary, and not at all where they vary by more
+      than they differ from the profile, so arrivals that can't tell a train from its profile
+      leave the profile alone, and a train's speed doesn't come and go from one Block to the
+      next. A train that starts to run faster is followed within a few crossings. One that
+      starts to run slower is followed only as most of its latest crossings come to show it: a
+      late crossing or two is what a stall looks like, and a train taken to be slower than it is
+      would run past where it is to stop. A train measured at less than 70% or more than 140% of
+      its profile is left at its profile's speeds, as something else is wrong, such as another
+      loco's profile or the wrong scale.</p>
+
+      <p>A train's measured speed is its speed over the lengths entered for the Blocks it
+      crossed: where those are all entered 5% long, it is taken to run 5% faster than it does,
+      and it then stops 5% short of a distance measured on the layout. So enter Block lengths as
+      they measure on the layout, all in the same way.</p>
 
       <p><span class="since">since 5.19.3</span>Where train tracking has measured how late a
-      Block's detector reports a train arriving (the Blocks tab), it takes the train to have
+      Block's detector reports a train arriving (the Detectors tab), it takes the train to have
       entered the Block that much before its sensor reported. Unless a detector's own delay has
-      been entered, the figure is the least the delay can be, so the train is never put further
-      on than it is.</p>
+      been entered, the figure is the least the delay can be: where every detector is equally
+      late, none looks late, and only a delay entered allows for it.</p>
 
       <p><span class="since">since 5.19.3</span>Dispatcher can stop a train from where train
       tracking has it: see <a href="../dispatcher/NewTrain.shtml#reckoninblock">Reckon Position in

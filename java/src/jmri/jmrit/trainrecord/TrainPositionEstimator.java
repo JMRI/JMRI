@@ -78,12 +78,12 @@ import org.jdom2.JDOMException;
  * train is heavier, or it has worn. Train tracking times each crossing of a
  * Block made at a steady speed against the time the profile gives (see
  * {@link TrainTrackingMeasurements.Arrivals}). Once a train has made
- * {@link #MEASURED_CROSSINGS} such crossings and they agree (see
- * {@link #speedRatio}), the estimate for its record takes every speed from
- * the profile times the ratio they give, so a train measured to run a tenth
- * slower than its profile is estimated a tenth less far on. Until then, and
- * for a train whose crossings disagree, the profile's speeds are used as they
- * are.
+ * {@link #MEASURED_CROSSINGS} such crossings, the estimate for its record
+ * takes every speed from the profile times the ratio they give (see
+ * {@link #speedRatio}), so a train measured to run a tenth slower than its
+ * profile is estimated a tenth less far on. Until then the profile's speeds
+ * are used as they are, and where a train's crossings vary, the ratio is
+ * moved from the profile's speeds only as far as they are sure of it.
  * <p>
  * A detector takes time to report, so the train was already in the Block when
  * its sensor first reported. Where train tracking has measured how late a
@@ -115,11 +115,34 @@ public final class TrainPositionEstimator {
     public static final int MEASURED_CROSSINGS = 5;
 
     /**
+     * How many Blocks a train must have been compared with its speed profile
+     * in before it is taken to run slower than its profile, where it hasn't
+     * been compared {@link #MEASURED_CROSSINGS} times. One crossing made
+     * late may be a stall; two that disagree are little gone by (see
+     * {@link #speedRatio}).
+     *
+     * @since 5.19.4
+     */
+    public static final int MEASURED_BLOCKS_SLOWER = 2;
+
+    /**
+     * How far out a train's speed against its profile is taken to be while
+     * it has been compared fewer than {@link #MEASURED_CROSSINGS} times, if
+     * in one Block only, as a fraction: a Block's length as entered and its
+     * detectors' delays are in every crossing of it. It falls with the
+     * square root of the number of Blocks.
+     *
+     * @since 5.19.4
+     */
+    public static final double MEASURED_FEW_ERROR = 0.05;
+
+    /**
      * The most a train's crossings may vary against its speed profile, as the
      * standard deviation of how late it arrived as a fraction of the time the
-     * profile gave, for the speed they give to be used. Crossings that vary
-     * more are not telling of one speed for the train: a Block's length is
-     * wrong, a detector is slow, or the loco is still warming up.
+     * profile gave, for its speed to count as measured (see
+     * {@link #isSpeedMeasured}). Crossings that vary more are not telling of
+     * one speed for the train: a Block's length is wrong, a detector is
+     * slow, or the loco is still warming up.
      *
      * @since 5.19.3
      */
@@ -316,38 +339,131 @@ public final class TrainPositionEstimator {
     /**
      * How fast a train runs against its lead loco's speed profile, from its
      * crossings of Blocks at a steady speed compared with the profile.
+     * <p>
+     * The ratio is moved from 1, the profile's own speeds, towards the ratio
+     * the crossings give only as far as they are sure of it. Where they have
+     * the train arriving late or early by d (see
+     * {@link TrainTrackingMeasurements.Arrivals#getLateNow()}), and that may
+     * be out by e (see
+     * {@link TrainTrackingMeasurements.Arrivals#getLateError()}), the share
+     * of d used is 1 - e&sup2; / d&sup2;, and none of it where d is no
+     * bigger than e. That is all the way where the crossings agree, part of
+     * the way where they vary, and not at all where what they give differs
+     * from the profile by no more than they vary. So the ratio doesn't come
+     * and go as crossings that vary pass a limit and fail it, and crossings
+     * that can't tell the train from its profile leave the profile alone.
+     * <p>
+     * A train its crossings have running faster than its profile is taken to
+     * do so from the first of them. One they have running slower is taken to
+     * only once it has been compared in {@link #MEASURED_BLOCKS_SLOWER}
+     * Blocks, or {@link #MEASURED_CROSSINGS} times: a crossing made late is
+     * also what a stall looks like, or a decoder that picks up speed more
+     * slowly than its CVs in the roster say, and a train taken to be slower
+     * than it is runs past where it is to stop. Until there have been
+     * {@link #MEASURED_CROSSINGS} crossings they are taken to be out by at
+     * least {@link #MEASURED_FEW_ERROR} over the square root of the number
+     * of Blocks they were of, so one crossing a little off the profile
+     * changes nothing.
      *
      * @param arrivals the train's crossings compared with its profile, or
      *                 null if none have been
      * @return its speed as a fraction of the speed its profile gives: 0.9
-     *         for a tenth slower; 1 when it isn't known: there have been
-     *         fewer than {@link #MEASURED_CROSSINGS} crossings, they vary by
-     *         more than {@link #MEASURED_SPREAD}, or the ratio they give is
-     *         outside {@link #MEASURED_RATIO_MIN} to
+     *         for a tenth slower; 1 when it isn't known: no crossing has
+     *         been compared, they have it slower from fewer than
+     *         {@link #MEASURED_BLOCKS_SLOWER} Blocks and fewer than
+     *         {@link #MEASURED_CROSSINGS} crossings, or the ratio they give
+     *         is outside {@link #MEASURED_RATIO_MIN} to
      *         {@link #MEASURED_RATIO_MAX}
      * @since 5.19.3
      */
     public static double speedRatio(@CheckForNull TrainTrackingMeasurements.Arrivals arrivals) {
-        return isSpeedMeasured(arrivals) ? 1 / (1 + arrivals.getLate()) : 1;
+        if (arrivals == null) {
+            return 1;
+        }
+        int blocks = arrivals.getRecentBlocks();
+        if (blocks == 0) {
+            return 1;
+        }
+        boolean few = arrivals.getCount() < MEASURED_CROSSINGS;
+        double late = arrivals.getLateNow();
+        if ((late > 0 && few && blocks < MEASURED_BLOCKS_SLOWER) || !isRatioUsable(1 / (1 + late))) {
+            return 1;
+        }
+        return 1 / (1 + late * TrainTrackingMeasurements.sure(late, lateError(arrivals)));
+    }
+
+    /** How far out what a train's crossings, one or more, say of its speed may be, as a fraction. */
+    private static double lateError(@Nonnull TrainTrackingMeasurements.Arrivals arrivals) {
+        double error = arrivals.getLateError();
+        return arrivals.getCount() < MEASURED_CROSSINGS
+                ? Math.max(error, MEASURED_FEW_ERROR / Math.sqrt(arrivals.getRecentBlocks())) : error;
     }
 
     /**
-     * Whether a train's crossings say how fast it runs against its lead
-     * loco's speed profile.
+     * Whether a decoder had brought its loco to the speed last commanded by
+     * a moment, as its commands and its momentum give it.
+     *
+     * @param commands the speed commands for the loco, oldest first
+     * @param momentum the decoder's momentum
+     * @param atNanos  the moment, on the {@link System#nanoTime()} scale
+     * @return true if it had; false if it was still on its way there, if
+     *         the command in force then is the first one known, with
+     *         nothing before it to say what speed the loco came from, or if
+     *         it was turned round less than the time its momentum takes to
+     *         stop from full speed and reach it again before
+     * @since 5.19.4
+     */
+    public static boolean isAtCommandedSpeed(@Nonnull List<SpeedCommand> commands, @Nonnull Momentum momentum,
+            long atNanos) {
+        List<SpeedCommand> cs = new ArrayList<>(commands);
+        cs.removeIf(c -> c.getTimeNanos() > atNanos || c.isRelease());
+        cs.sort(Comparator.comparingLong(SpeedCommand::getTimeNanos));
+        if (cs.size() < 2) {
+            return false;
+        }
+        // turned round: it came to a stand and set off again, which takes no longer than both its ramps in full
+        int from = 0;
+        for (int i = 1; i < cs.size(); i++) {
+            if (cs.get(i).isForward() != cs.get(i - 1).isForward()) {
+                from = i;
+            }
+        }
+        if (from > 0) {
+            double turning = momentum.getDecelerationSeconds() + momentum.getAccelerationSeconds();
+            if ((atNanos - cs.get(from).getTimeNanos()) / 1e9 < turning) {
+                return false;
+            }
+        }
+        Ramp ramp = new Ramp(cs.get(from), (setting, forward) -> setting, true, momentum, atNanos, atNanos);
+        for (int i = from + 1; i < cs.size(); i++) {
+            ramp.advanceTo(cs.get(i).getTimeNanos());
+            ramp.apply(cs.get(i));
+        }
+        ramp.advanceTo(atNanos);
+        return Math.abs(ramp.setting - ramp.target) < 1e-6;
+    }
+
+    private static boolean isRatioUsable(double ratio) {
+        return ratio >= MEASURED_RATIO_MIN && ratio <= MEASURED_RATIO_MAX;
+    }
+
+    /**
+     * Whether a train's crossings agree on how fast it runs against its lead
+     * loco's speed profile: there have been {@link #MEASURED_CROSSINGS}, they
+     * vary by no more than {@link #MEASURED_SPREAD}, and the ratio they give
+     * is within {@link #MEASURED_RATIO_MIN} to {@link #MEASURED_RATIO_MAX}.
      *
      * @param arrivals the train's crossings compared with its profile, or
      *                 null if none have been
-     * @return true if {@link #speedRatio} gives the speed measured, which may
-     *         be 1; false if it gives 1 for want of a measurement
+     * @return true if they agree, so that {@link #speedRatio} is the speed
+     *         measured, or close to it; false if what it gives is the
+     *         profile's speed, or only part of the way from it to a speed
+     *         its crossings don't agree on
      * @since 5.19.3
      */
     public static boolean isSpeedMeasured(@CheckForNull TrainTrackingMeasurements.Arrivals arrivals) {
-        if (arrivals == null || arrivals.getCount() < MEASURED_CROSSINGS
-                || !(arrivals.getSpread() <= MEASURED_SPREAD)) {
-            return false;
-        }
-        double ratio = 1 / (1 + arrivals.getLate());
-        return ratio >= MEASURED_RATIO_MIN && ratio <= MEASURED_RATIO_MAX;
+        return arrivals != null && arrivals.getCount() >= MEASURED_CROSSINGS
+                && arrivals.getSpread() <= MEASURED_SPREAD && isRatioUsable(1 / (1 + arrivals.getLateNow()));
     }
 
     /**
@@ -368,20 +484,16 @@ public final class TrainPositionEstimator {
     /**
      * When a train's first detected wheel entered a Block, from its trail
      * entry: when the Block's sensor first reported, less the time its
-     * detector has been measured to take to report (see
-     * {@link DetectorDelays}), where the detectors it was measured against
-     * agree. That figure is the least the delay can be unless a detector's
-     * own delay has been given, so the moment is never put too early.
+     * detector takes to report, as given or as measured (see
+     * {@link DetectorDelays#getUsableDelay}). The figure measured is the
+     * least the delay can be unless a detector's own delay has been given,
+     * and only as much of it as the crossings it comes from are sure of.
      */
     @InvokeOnLayoutThread
     private static long enteredNanos(TrailEntry fix) {
-        DetectorDelays delays = InstanceManager.getDefault(TrainTrackingMeasurements.class).getDetectorDelays();
-        Double delay = delays.getDelay(fix.getBlock());
-        DetectorDelays.Group group = delays.getGroup(fix.getBlock());
-        if (delay == null || group == null || !group.isConsistent()) {
-            return fix.getTimeNanos();
-        }
-        return fix.getTimeNanos() - (long) (delay * 1.0e9);
+        Double delay = InstanceManager.getDefault(TrainTrackingMeasurements.class).getDetectorDelays()
+                .getUsableDelay(fix.getBlock());
+        return delay == null ? fix.getTimeNanos() : fix.getTimeNanos() - (long) (delay * 1.0e9);
     }
 
     /**
@@ -703,10 +815,11 @@ public final class TrainPositionEstimator {
         private final List<SpeedCommand> commands;
         private final SpeedTable speeds;
         private final Momentum momentum;
+        private final BlockBefore before; // null if nothing can be told from it
 
         DetectedInputs(Block block, Block from, TrainRecord.End end, long reportedNanos, long fixNanos,
                 List<SpeedCommand> commands, SpeedTable speeds, double speedRatio, boolean speedMeasured,
-                Momentum momentum) {
+                Momentum momentum, @CheckForNull BlockBefore before) {
             this.block = block;
             this.from = from;
             this.end = end;
@@ -717,11 +830,65 @@ public final class TrainPositionEstimator {
             this.speedRatio = speedRatio;
             this.speedMeasured = speedMeasured;
             this.momentum = momentum;
+            this.before = before;
         }
 
         @CheckForNull
         TrainPositionEstimate estimate(long nowNanos) {
             return TrainPositionEstimator.estimate(block, from, end, fixNanos, commands, speeds, momentum, nowNanos);
+        }
+
+        /**
+         * How far the train ran between two moments, wherever it was: the
+         * first may be from before its leading end entered the Block.
+         *
+         * @return the distance in millimetres, by the likeliest run (with
+         *         its decoder's momentum); null if its speed at the first
+         *         moment isn't known, or its direction has changed since
+         */
+        @CheckForNull
+        Double runMm(long fromNanos, long toNanos) {
+            Ramp ramp = TrainPositionEstimator.run(commands, speeds, momentum, fromNanos, Math.max(fromNanos, toNanos));
+            return ramp == null ? null : ramp.distanceWithMomentum;
+        }
+
+        /**
+         * Where the first detected wheel is in its Block by when it entered
+         * the Block before: a check on when it was seen to enter this one, as
+         * that may have been late. The range is what its speed, as measured,
+         * may be out by.
+         *
+         * @return the estimate; null if it can't be told, as where the
+         *         train's speed hasn't been measured or it has stood still
+         *         since, or if by it the wheel may be short of the Block
+         */
+        @CheckForNull
+        TrainPositionEstimate estimateFromBlockBefore(long nowNanos) {
+            if (before == null) {
+                return null;
+            }
+            SpeedCommand then = null;
+            for (SpeedCommand c : commands) {
+                if (c.isRelease() || c.getTimeNanos() > nowNanos) {
+                    continue;
+                }
+                if (c.getTimeNanos() <= before.enteredNanos) {
+                    then = c;
+                } else if (c.getSpeedSetting() <= 0) {
+                    return null;
+                }
+            }
+            Double ran = then == null || then.getSpeedSetting() <= 0 ? null : runMm(before.enteredNanos, nowNanos);
+            TrainPositionEstimate now = estimate(nowNanos);
+            if (ran == null || now == null) {
+                return null;
+            }
+            double least = ran * (1 - before.error) - before.lengthMm;
+            if (least < 0) {
+                return null;
+            }
+            return new TrainPositionEstimate(block, end, least, least, ran * (1 + before.error) - before.lengthMm,
+                    ran - before.lengthMm, false, now.getMinSpeed(), now.getMaxSpeed(), nowNanos);
         }
     }
 
@@ -756,7 +923,58 @@ public final class TrainPositionEstimator {
         }
         double ratio = measuredRatio(record);
         return new DetectedInputs(fix.getBlock(), fix.getFrom(), fix.getEnd(), fix.getTimeNanos(), enteredNanos(fix),
-                record.getCommands(lead), measuredSpeeds(profile, ratio), ratio, isSpeedMeasured(record), momentum);
+                record.getCommands(lead), measuredSpeeds(profile, ratio), ratio, isSpeedMeasured(record), momentum,
+                blockBefore(record, fix, ratio));
+    }
+
+    /**
+     * The Block a train's leading end crossed before the one it is in, for
+     * {@link DetectedInputs#estimateFromBlockBefore}.
+     */
+    @Immutable
+    private static final class BlockBefore {
+
+        private final long enteredNanos;
+        private final double lengthMm;
+        private final double error; // how far out the train's speed may be, as a fraction
+
+        BlockBefore(long enteredNanos, double lengthMm, double error) {
+            this.enteredNanos = enteredNanos;
+            this.lengthMm = lengthMm;
+            this.error = error;
+        }
+    }
+
+    /**
+     * @param fix when the train's leading end entered the Block it is in
+     * @return the Block that end crossed before that one; null if it wasn't
+     *         seen to enter both, the length of the way through isn't known,
+     *         or the train's speed hasn't been measured
+     */
+    @CheckForNull
+    @InvokeOnLayoutThread
+    private static BlockBefore blockBefore(TrainRecord record, TrailEntry fix, double ratio) {
+        List<TrailEntry> trail = record.getTrail();
+        int at = trail.indexOf(fix);
+        if (at < 1) {
+            return null;
+        }
+        TrailEntry before = trail.get(at - 1);
+        TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
+        TrainTrackingMeasurements.Arrivals arrivals = measurements.getArrivals(record);
+        Block crossed = before.getBlock();
+        if (arrivals == null || arrivals.getRecentBlocks() == 0 || crossed != fix.getFrom()
+                || before.getEnd() != fix.getEnd() || before.getFrom() == null || before.getFrom() == fix.getBlock()
+                || measurements.isGuessed(before) || measurements.isGuessed(fix)) {
+            return null;
+        }
+        double length = crossed.getRouteLengthMm(before.getFrom(), fix.getBlock());
+        if (!(length > 0)) {
+            return null;
+        }
+        // where its crossings have it slower than it is taken to be, it may be that slow
+        return new BlockBefore(enteredNanos(before), length,
+                lateError(arrivals) + Math.max(0, arrivals.getLateNow() - (1 / ratio - 1)));
     }
 
     /**
@@ -782,35 +1000,10 @@ public final class TrainPositionEstimator {
             @Nonnull TrainRecord.End end, long fixNanos, @Nonnull List<SpeedCommand> commands,
             @Nonnull SpeedTable speeds, @Nonnull Momentum momentum, long nowNanos) {
         long now = Math.max(nowNanos, fixNanos);
-        List<SpeedCommand> cs = new ArrayList<>(commands);
-        cs.removeIf(c -> c.getTimeNanos() > now);
-        cs.sort(Comparator.comparingLong(SpeedCommand::getTimeNanos)); // stable: arrival order kept for ties
-        int atFix = -1;
-        for (int i = 0; i < cs.size(); i++) {
-            if (cs.get(i).getTimeNanos() <= fixNanos) {
-                atFix = i;
-            }
+        Ramp ramp = run(commands, speeds, momentum, fixNanos, now);
+        if (ramp == null) {
+            return null;
         }
-        if (atFix < 0) {
-            return null; // the speed when it entered isn't known
-        }
-        boolean forward = cs.get(atFix).isForward();
-        for (int i = atFix + 1; i < cs.size(); i++) {
-            if (!cs.get(i).isRelease() && cs.get(i).isForward() != forward) {
-                return null; // the direction has changed: it may have reversed
-            }
-        }
-        if (!(speeds.getSpeed(1f, forward) > 0)) {
-            return null; // no speeds for this direction
-        }
-
-        Ramp ramp = new Ramp(cs.get(0), speeds, forward, momentum, fixNanos, now);
-        for (int i = 1; i < cs.size(); i++) {
-            ramp.advanceTo(cs.get(i).getTimeNanos());
-            ramp.apply(cs.get(i));
-        }
-        ramp.advanceTo(now);
-
         double withMomentum = ramp.distanceWithMomentum;
         double without = ramp.distanceWithout;
         double min = Math.min(withMomentum, without);
@@ -829,6 +1022,49 @@ public final class TrainPositionEstimator {
         double best = Math.max(min, Math.min(withMomentum, max));
         return new TrainPositionEstimate(block, end, min, unlimitedMin, max, best, limited,
                 Math.min(speedNow, speedTarget), Math.max(speedNow, speedTarget), now);
+    }
+
+    /**
+     * Run a loco from one moment to another as its commands and its decoder's
+     * momentum have it.
+     *
+     * @return the run, with the distances covered between the two moments;
+     *         null if no command was in force at the first, the direction has
+     *         changed since, or the speed table has no speeds for the
+     *         direction
+     */
+    @CheckForNull
+    private static Ramp run(@Nonnull List<SpeedCommand> commands, @Nonnull SpeedTable speeds,
+            @Nonnull Momentum momentum, long fromNanos, long toNanos) {
+        List<SpeedCommand> cs = new ArrayList<>(commands);
+        cs.removeIf(c -> c.getTimeNanos() > toNanos);
+        cs.sort(Comparator.comparingLong(SpeedCommand::getTimeNanos)); // stable: arrival order kept for ties
+        int atFirst = -1;
+        for (int i = 0; i < cs.size(); i++) {
+            if (cs.get(i).getTimeNanos() <= fromNanos) {
+                atFirst = i;
+            }
+        }
+        if (atFirst < 0) {
+            return null; // the speed at the first moment isn't known
+        }
+        boolean forward = cs.get(atFirst).isForward();
+        for (int i = atFirst + 1; i < cs.size(); i++) {
+            if (!cs.get(i).isRelease() && cs.get(i).isForward() != forward) {
+                return null; // the direction has changed: it may have reversed
+            }
+        }
+        if (!(speeds.getSpeed(1f, forward) > 0)) {
+            return null; // no speeds for this direction
+        }
+
+        Ramp ramp = new Ramp(cs.get(0), speeds, forward, momentum, fromNanos, toNanos);
+        for (int i = 1; i < cs.size(); i++) {
+            ramp.advanceTo(cs.get(i).getTimeNanos());
+            ramp.apply(cs.get(i));
+        }
+        ramp.advanceTo(toNanos);
+        return ramp;
     }
 
     /**

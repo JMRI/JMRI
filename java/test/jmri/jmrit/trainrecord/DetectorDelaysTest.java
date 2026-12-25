@@ -173,6 +173,75 @@ public class DetectorDelaysTest {
         assertFalse(group(delays, a).isConsistent());
     }
 
+    /**
+     * A delay given for a detector is used whatever has been measured; one
+     * worked out is used only where the measurements agree, and is never
+     * less than 0, as no detector reports a train before it arrives.
+     */
+    @Test
+    public void testDelaysThatCanBeUsed() {
+        Block a = block("A", 1);
+        Block b = block("B", 2);
+        Block c = block("C", 3);
+        Block d = block("D", 4);
+        Map<Block, Double> anchors = new LinkedHashMap<>();
+        anchors.put(a, 0.1);
+        anchors.put(b, 0.1);
+        // the measured difference says B is 0.5 s later than A, and D 0.2 s later than B
+        DetectorDelays disagree = new DetectorDelays(List.of(fitted(c, a, b, 0.5), fitted(a, b, d, 0.2)), anchors);
+        assertFalse(group(disagree, a).isConsistent());
+        assertEquals(0.1, disagree.getUsableDelay(a), 1e-9, "as given");
+        assertEquals(0.1, disagree.getUsableDelay(b), 1e-9, "as given");
+        assertNull(disagree.getUsableDelay(d), "worked out from figures that disagree");
+        assertNull(disagree.getUsableDelay(c), "nothing known");
+
+        // B's detector given as reporting at once, and A's measured to report 0.2 s before it
+        DetectorDelays early = new DetectorDelays(List.of(fitted(c, a, b, 0.2)), Map.of(b, 0.0));
+        assertEquals(-0.2, delay(early, a), 1e-9);
+        assertEquals(0, early.getUsableDelay(a), 1e-9);
+        assertEquals(0, early.getUsableDelay(b), 1e-9);
+    }
+
+    /**
+     * A way through near, left for far, crossed at two speeds, each crossing
+     * two hundredths of a second off the line through them all: one that
+     * says far's detector reports offset seconds later than near's.
+     */
+    private static Measurement scattered(Block from, Block near, Block far, double offset, int times) {
+        Measurement m = new Measurement(near, from, far);
+        for (int i = 0; i < times; i++) {
+            for (double profile : new double[]{400, 200}) {
+                double onTheLine = 0.97 * 400 / profile + offset;
+                m.add(onTheLine + 0.02, 400, profile);
+                m.add(onTheLine - 0.02, 400, profile);
+            }
+        }
+        assertEquals(offset, m.getDetectorOffset(), 1e-9, "what the line through the crossings says");
+        return m;
+    }
+
+    @Test
+    public void testAnOffsetIsUsedOnlyAsFarAsItsCrossingsAreSureOfIt() {
+        Block a = block("A", 1);
+        Block b = block("B", 2);
+        Block c = block("C", 3);
+
+        // four crossings, whose scatter alone could make the line say this much
+        Measurement chance = scattered(c, a, b, 0.05, 1);
+        assertEquals(0.0, chance.getSureDetectorOffset(), 0.0);
+        assertEquals(0.0, delay(new DetectorDelays(List.of(chance), Map.of()), b), 0.0,
+                "B's detector may be as quick as A's, so a train isn't put further on in B");
+        assertEquals(0.0, delay(new DetectorDelays(List.of(scattered(c, a, b, -0.05, 1)), Map.of()), a), 0.0,
+                "nor in A, where B's looks the quicker");
+
+        // the same scatter can't account for this much: nearly all of it is used at once, and more as more agree
+        double four = scattered(c, a, b, 0.35, 1).getSureDetectorOffset();
+        double forty = scattered(c, a, b, 0.35, 10).getSureDetectorOffset();
+        assertEquals(0.337, four, 0.001);
+        assertEquals(0.349, forty, 0.001);
+        assertEquals(-four, scattered(c, a, b, -0.35, 1).getSureDetectorOffset(), 1e-9);
+    }
+
     @Test
     public void testOnlyFittedWaysThroughAreUsed() {
         Block a = block("A", 1);
