@@ -330,6 +330,17 @@ public class InstanceManagerTest {
             "the instance is the current InstanceManager's default");
     }
 
+    @Test
+    public void testFirstLookupOfTypeWhileClearAllRunsUsesCurrentOne() {
+        // clearAll runs just as a lookup lists a type for the first time
+        InstanceManager old = InstanceManager.getDefault();
+        InstanceManager.addPropertyChangeListener(InstanceManager.getListPropertyName(OkAutoCreate.class),
+            e -> old.clearAll());
+        OkAutoCreate made = old.getInstance(OkAutoCreate.class);
+        assertSame(InstanceManager.getDefault(OkAutoCreate.class), made,
+            "the instance is the current InstanceManager's default");
+    }
+
     /**
      * Looks up another type, when disposed, through the InstanceManager it was
      * given, as a thread that fetched the InstanceManager before clearAll
