@@ -578,21 +578,19 @@ public class ActiveTrain implements PropertyChangeProvider {
 
     /**
      * Record this train's own detection markers, if it has any, or else its
-     * Train Detection, unless the record has a custom list of detection
-     * markers from elsewhere, which Train Detection can't express; and its
-     * Max Train Length as the entered length.
+     * Train Detection; and its Max Train Length as the entered length. Without
+     * markers of its own the train follows Train Detection even if the record
+     * has a custom list: the record keeps the list of an earlier run, and
+     * nothing says whose it is.
      */
     private void copyToTrainRecord() {
         if (trainRecord == null || trainRecord.isDisposed()) {
             return;
         }
-        if (!detectionMarkers.isEmpty()) {
-            if (!detectionMarkers.equals(trainRecord.getMarkers())
-                    || trainRecord.getDetection() != TrainRecord.Detection.CUSTOM) {
-                trainRecord.setCustomMarkers(detectionMarkers);
-            }
-        } else if (trainRecord.getDetection() != TrainRecord.Detection.CUSTOM) {
+        if (detectionMarkers.isEmpty()) {
             trainRecord.setDetection(toRecordDetection(trainDetection));
+        } else {
+            trainRecord.setCustomMarkers(detectionMarkers);
         }
         trainRecord.setLength(TrainRecord.LengthSource.ENTERED,
                 maxTrainLengthMM > 0 ? Double.valueOf(maxTrainLengthMM) : null);
