@@ -60,9 +60,7 @@ public class BlockBehindSeenAgainScenarioTest {
     public void testHeadAndTail() throws IOException, NamedBean.BadNameException {
         Section line34 = s.section("Line3-4", null, "Line3", "Line4");
         Section westMain = s.section("West-Main", "Line4", "West", "Main");
-        VirtualTrain train = VirtualTrain.builder("Goods").loco(SimulatedLoco.builder(
-                SimulationTestLayouts.rosterEntry(SimulationTestLayouts.Loco.DIESEL)).length(200).build())
-                .length(600).detection(Detection.headAndTail(50)).build();
+        VirtualTrain train = headAndTail();
         SimulationTestUtil.place(train, s.block("Line3"), s.block("Line2"), 700);
         JUnitUtil.waitFor(() -> s.block("Line3").getState() == Block.OCCUPIED, "shown in Line3");
         ActiveTrain at = run(s.transit("To Main", line34, westMain), 600,
@@ -130,6 +128,84 @@ public class BlockBehindSeenAgainScenarioTest {
         assertEquals(ActiveTrain.DONE, at.getStatus());
     }
 
+    /**
+     * The Block behind lost for a moment is the one the train started in,
+     * which its head was not seen to enter. Its Section is still allocated:
+     * Auto Release is off.
+     */
+    @Test
+    public void testLostWhereItStarted() throws IOException, NamedBean.BadNameException {
+        s.dispatcher().setAutoRelease(false);
+        Section line34 = s.section("Line3-4", null, "Line3", "Line4");
+        Section westMain = s.section("West-Main", "Line4", "West", "Main");
+        VirtualTrain train = headAndTail();
+        SimulationTestUtil.place(train, s.block("Line4"), s.block("Line3"), 500);
+        JUnitUtil.waitFor(() -> s.block("Line4").getState() == Block.OCCUPIED, "shown in Line4");
+        ActiveTrain at = run(s.transit("To Main", line34, westMain), 600,
+                ActiveTrain.TrainDetection.TRAINDETECTION_HEADANDTAIL, "Line4", "Main", 1150.0f, false);
+        loseWhenIn("Line4", train, "Main", 100);
+        assertStops(at, train, "Main", 900.0);
+    }
+
+    /**
+     * As above where the train turned round at the end of its Transit, as it
+     * comes back to end its trip where it began.
+     */
+    @Test
+    public void testShownWhereItTurnedRound() throws IOException, NamedBean.BadNameException {
+        VirtualTrain train = s.place("Short", SimulationTestLayouts.Loco.DIESEL, 100, "Main", "West", 900);
+        ActiveTrain at = s.run(thereAndBack());
+        s.waitFor(() -> at.isTransitReversed(), "turned round");
+        goInto("Main", at, train, "Line2");
+        s.waitForStop(at, train);
+        assertEquals(s.block("Main"), SimulationTestUtil.truth(train).getFrontBlock(), "ended where it began");
+        assertEquals(ActiveTrain.DONE, at.getStatus());
+    }
+
+    /** As above where it turned round back at its start, as it runs out again. */
+    @Test
+    public void testShownWhereItStartedAgain() throws IOException, NamedBean.BadNameException {
+        VirtualTrain train = s.place("Short", SimulationTestLayouts.Loco.DIESEL, 100, "Main", "West", 900);
+        TrainInfo info = thereAndBack();
+        info.setResetWhenDone(true);
+        info.setDelayedRestart(ActiveTrain.NODELAY);
+        ActiveTrain at = s.run(info);
+        s.waitFor(() -> at.isTransitReversed(), "turned round at the end");
+        double stopped = SimulationTestUtil.truth(train).getFrontPositionMm();
+        s.waitFor(() -> !at.isTransitReversed(), "turned round at its start");
+        goInto("Line2", at, train, "Main");
+        s.waitFor(() -> at.isTransitReversed(), "turned round at the end again");
+        assertEquals(s.block("Line2"), SimulationTestUtil.truth(train).getFrontBlock(), "where it turned round");
+        assertEquals(stopped, SimulationTestUtil.truth(train).getFrontPositionMm(), ALLOWED_MM,
+                "where it stopped with nothing shown");
+    }
+
+    private TrainInfo thereAndBack() throws IOException, NamedBean.BadNameException {
+        return trainInfo(toLine2(), 100,
+                ActiveTrain.TrainDetection.TRAINDETECTION_WHOLETRAIN, "Main", "Line2", 1100.0f, true);
+    }
+
+    /**
+     * Follow the train, now turned round, into the last Block of its way, and
+     * show the one it set out from occupied for a moment. The Section of that
+     * one is kept: Auto Release is off from here on.
+     */
+    private void goInto(String last, ActiveTrain at, VirtualTrain train, String from) {
+        s.dispatcher().setAutoRelease(false);
+        waitUntilIn(train, last, -1);
+        showFor100Ms(from, Sensor.ACTIVE, Sensor.INACTIVE);
+        JUnitUtil.waitFor(200); // for Dispatcher to deal with it
+        assertEquals(s.block(last), Objects.requireNonNull(at.getAutoActiveTrain()).getCurrentBlock(),
+                "where Dispatcher has its head");
+    }
+
+    /** A train of 600 mm, its loco 200 mm long, detected at its head and tail. */
+    private static VirtualTrain headAndTail() throws IOException {
+        return VirtualTrain.builder("Goods").loco(SimulatedLoco.builder(
+                SimulationTestLayouts.rosterEntry(SimulationTestLayouts.Loco.DIESEL)).length(200).build())
+                .length(600).detection(Detection.headAndTail(50)).build();
+    }
+
     private Transit toLine2() throws NamedBean.BadNameException {
         return s.transit("To Line2", s.section("Main", "West", "Main"), s.section("East", "Main|Loop", "East"),
                 s.section("Line1-2", null, "Line1", "Line2"));
@@ -137,6 +213,11 @@ public class BlockBehindSeenAgainScenarioTest {
 
     private ActiveTrain run(Transit t, double lengthMm, ActiveTrain.TrainDetection detection, String start, String last,
             float distanceMm, boolean turn) throws IOException {
+        return s.run(trainInfo(t, lengthMm, detection, start, last, distanceMm, turn));
+    }
+
+    private TrainInfo trainInfo(Transit t, double lengthMm, ActiveTrain.TrainDetection detection, String start,
+            String last, float distanceMm, boolean turn) throws IOException {
         TrainInfo info = s.trainInfo(t, SimulationTestLayouts.Loco.DIESEL, lengthMm, start, last);
         info.setTrainDetection(detection);
         info.setUseSpeedProfile(true);
@@ -144,7 +225,7 @@ public class BlockBehindSeenAgainScenarioTest {
         info.setMaxSpeed(0.6f);
         info.setStopByDistanceMm(distanceMm);
         info.setReverseAtEnd(turn);
-        return s.run(info);
+        return info;
     }
 
     /** With the train's front so far into a Block, a Block's detector loses the train for a tenth of a second. */

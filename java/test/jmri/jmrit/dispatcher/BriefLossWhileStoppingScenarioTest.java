@@ -195,7 +195,9 @@ public class BriefLossWhileStoppingScenarioTest {
     /** Main's detector loses the train for so long. */
     private void lose(int ms) {
         ThreadingUtil.runOnLayout(() -> setMain(Sensor.INACTIVE));
-        JUnitUtil.waitFor(ms);
+        long lost = System.nanoTime();
+        // by the clock: JUnitUtil.waitFor(ms) can take more than twice as long on Windows
+        JUnitUtil.waitFor(() -> System.nanoTime() - lost >= ms * 1_000_000L, "lost for " + ms + " ms");
         ThreadingUtil.runOnLayout(() -> setMain(Sensor.ACTIVE));
     }
 

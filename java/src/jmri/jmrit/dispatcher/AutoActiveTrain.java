@@ -1870,6 +1870,7 @@ public class AutoActiveTrain implements ThrottleListener {
             if (as.getSection().containsBlock(_currentBlock)) {
                 // starting Block is in this allocated section - find next Block
                 setNewCurrentSection(as);
+                noteWhereHeadStands(as);
                 _nextBlock = getNextBlock(_currentBlock, as);
             } else if (as.getSection().connectsToBlock(_currentBlock)) {
                 // starting Block is connected to a Block in this allocated section
@@ -3529,6 +3530,7 @@ public class AutoActiveTrain implements ThrottleListener {
                     _currentBlock = _nextBlock;
                     _nextBlock = getNextBlock(_currentBlock,_currentAllocatedSection);
                 }
+                noteWhereHeadStands(_currentAllocatedSection);
                 _activeTrain.setNextBlock(null, _currentBlock);
                 if (_activeTrain.getDelayReverseRestart() == ActiveTrain.NODELAY) {
                     _activeTrain.holdAllocation(false);
@@ -3565,6 +3567,7 @@ public class AutoActiveTrain implements ThrottleListener {
                             _currentBlock = _nextBlock;
                             _nextBlock = getNextBlock(_currentBlock,_currentAllocatedSection);
                         }
+                        noteWhereHeadStands(_currentAllocatedSection);
                         _activeTrain.setNextBlock(_currentBlock, null);
                         setEngineDirection();
                         _activeTrain.setRestart(_activeTrain.getDelayedRestart(),_activeTrain.getRestartDelay(),
@@ -4159,6 +4162,27 @@ public class AutoActiveTrain implements ThrottleListener {
     private boolean note(Map<AllocatedSection, Set<Block>> noted, AllocatedSection as, Block b) {
         noted.keySet().retainAll(_activeTrain.getAllocatedSectionList());
         return noted.computeIfAbsent(as, k -> ConcurrentHashMap.newKeySet()).add(b);
+    }
+
+    /**
+     * Note the Block the head stands in as the train starts or has turned
+     * round, and those before it in its Section: it is not seen to enter them.
+     *
+     * @param as the Allocated Section the head is in
+     */
+    private void noteWhereHeadStands(@CheckForNull AllocatedSection as) {
+        Block head = _currentBlock;
+        if (as == null || head == null) {
+            return;
+        }
+        List<Block> blocks = new ArrayList<>(as.getSection().getBlockList());
+        if (as.getDirection() == Section.REVERSE) {
+            Collections.reverse(blocks);
+        }
+        int at = blocks.indexOf(head);
+        if (at >= 0) {
+            _headHasBeenIn.computeIfAbsent(as, k -> ConcurrentHashMap.newKeySet()).addAll(blocks.subList(0, at + 1));
+        }
     }
 
     /**
