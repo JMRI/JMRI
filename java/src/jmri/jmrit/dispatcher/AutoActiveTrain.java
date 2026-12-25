@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.DoubleSupplier;
@@ -1436,6 +1437,13 @@ public class AutoActiveTrain implements ThrottleListener {
             log.debug("{}: handleBlockStateChange to OCCUPIED section {}, block {}, length {}", _activeTrain.getTrainName(),
                     as.getSection().getDisplayName(USERSYS),
                     b.getDisplayName(USERSYS), getBlockLength(b));
+            if (_nextBlock == null && isBehindHead(as, b)) {
+                // there is no next Block in the last one of the route, and any Block would be taken as entered: this
+                // is more of the train coming into a Block behind, or seen again after a detector lost it for a moment
+                log.debug("{}: Block {} is behind the head, in {}: not entered", _activeTrain.getTrainName(),
+                        b.getDisplayName(USERSYS), _currentBlock.getDisplayName(USERSYS));
+                return;
+            }
             if (b != _nextBlock && _nextBlock != null && _currentBlock != null
                     && GhostHold.isHeld(_nextBlock) && _nextBlock.getState() == Block.OCCUPIED
                     && b == blockAfterGhost(_nextBlock)) {
@@ -1456,6 +1464,7 @@ public class AutoActiveTrain implements ThrottleListener {
                     _backstop.headEntered(b);
                 }
                 headFixForStopByDistance(as, b);
+                noteHeadIn(as, b);
                 // defer setting the next/previous blocks until we know if its required and in what fashion
                 // for stopping blocks that action happens after the train has stopped.
                 // first check for entering the end point
@@ -3426,6 +3435,7 @@ public class AutoActiveTrain implements ThrottleListener {
                 _activeTrain.reverseAllAllocatedSections();
                 setEngineDirection();
                 _previousBlock = null;
+                _headHasBeenIn.clear();
                 // Set current block to head of train in reverse.
                 _nextBlock = getNextBlock(_currentBlock,_currentAllocatedSection);
                 while (_nextBlock != null && _nextBlock.getState()==Block.OCCUPIED) {
@@ -3460,6 +3470,7 @@ public class AutoActiveTrain implements ThrottleListener {
                         GhostHold.turnBack(_activeTrain.getBlockList());
                         _activeTrain.resetAllAllocatedSections();
                         _previousBlock = null;
+                        _headHasBeenIn.clear();
                         _nextBlock = getNextBlock(_currentBlock,_currentAllocatedSection);
                         // get head of train
                         while (_nextBlock != null && _nextBlock.getState()==Block.OCCUPIED && _currentAllocatedSection.getSection().containsBlock(_nextBlock)) {
@@ -3935,6 +3946,37 @@ public class AutoActiveTrain implements ThrottleListener {
             }
         }
         return false;
+    }
+
+    /**
+     * The Blocks the head has entered, for each Section the train has had
+     * allocated since, and since the train last turned round. A Section
+     * allocated again, as on a circuit, starts afresh.
+     */
+    private final Map<AllocatedSection, Set<Block>> _headHasBeenIn = new ConcurrentHashMap<>();
+
+    private void noteHeadIn(AllocatedSection as, Block b) {
+        _headHasBeenIn.keySet().retainAll(_activeTrain.getAllocatedSectionList());
+        _headHasBeenIn.computeIfAbsent(as, k -> ConcurrentHashMap.newKeySet()).add(b);
+    }
+
+    /**
+     * @param as the Allocated Section holding a Block that went occupied
+     * @param b  the Block
+     * @return true if it is behind the train's head: the head has been in it and
+     *         gone on, or it comes before the head's Block in the same Section
+     */
+    private boolean isBehindHead(AllocatedSection as, Block b) {
+        Block head = _currentBlock;
+        if (head == null || b == head) {
+            return false;
+        }
+        List<Block> blocks = as.getSection().getBlockList();
+        int at = blocks.indexOf(head);
+        if (at >= 0) {
+            return (blocks.indexOf(b) < at) == (as.getDirection() != Section.REVERSE);
+        }
+        return _headHasBeenIn.getOrDefault(as, Set.of()).contains(b);
     }
 
     /**
