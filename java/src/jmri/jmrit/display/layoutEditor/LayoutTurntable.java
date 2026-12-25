@@ -4,6 +4,7 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.text.MessageFormat;
 import java.util.*;
+import java.util.function.ToIntFunction;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
@@ -739,8 +740,12 @@ public class LayoutTurntable extends LayoutTrack {
             boolean found = false; // assume failure (pessimist!)
             for (RayTrack rt : rayTrackList) {
                 if (rt.getConnectionIndex() == index) {
+                    int was = commandedIndex;
                     commandedIndex = index;
                     rt.setPosition();
+                    if (rt.isRefused()) {
+                        commandedIndex = was; // held where it is, as for a train, or the ray is occupied
+                    }
                     models.redrawLayoutTrack(this);
                     models.setDirty();
                     found = true;
@@ -765,6 +770,21 @@ public class LayoutTurntable extends LayoutTrack {
 
     public int getCommandedPosition() {
         return commandedIndex;
+    }
+
+    /**
+     * @param state the state of a turnout to look at: known or commanded
+     * @return the connection index of the ray whose turnout is thrown, or -1
+     *         if there is none
+     */
+    private int thrownRay(ToIntFunction<Turnout> state) {
+        for (RayTrack rt : rayTrackList) {
+            Turnout t = rt.getTurnout();
+            if (t != null && state.applyAsInt(t) == Turnout.THROWN) {
+                return rt.getConnectionIndex();
+            }
+        }
+        return -1;
     }
 
     /**
@@ -1045,9 +1065,10 @@ public class LayoutTurntable extends LayoutTrack {
                             // This ray is now the active one. Update the turntable's known position.
                             knownIndex = connectionIndex;
                         } else if (turnoutState == Turnout.CLOSED) {
-                            // If the currently known active ray is now closed, turntable is un-aligned.
+                            // If the currently known active ray is now closed, turntable is un-aligned,
+                            // unless it was held at another ray and has been sent back there.
                             if (knownIndex == connectionIndex) {
-                                knownIndex = -1;
+                                knownIndex = thrownRay(Turnout::getKnownState);
                             }
                         }
                         models.redrawLayoutTrack(LayoutTurntable.this);
@@ -1071,6 +1092,14 @@ public class LayoutTurntable extends LayoutTrack {
                                         }
                                     }
                                 }
+                            }
+                        } else if ((Integer) e.getNewValue() == Turnout.CLOSED && commandedIndex == connectionIndex) {
+                            // put back closed, as the turntable is held at another ray
+                            int held = thrownRay(Turnout::getCommandedState);
+                            if (held != -1) {
+                                commandedIndex = held;
+                                models.redrawLayoutTrack(LayoutTurntable.this);
+                                models.setDirty();
                             }
                         }
                     }
@@ -1110,6 +1139,15 @@ public class LayoutTurntable extends LayoutTrack {
                     getTurnout().setCommandedState(Turnout.THROWN);
                 }
             }
+        }
+
+        /**
+         * @return true if the ray has a turnout that has not taken the command
+         *         to throw: another holds it closed, or the ray is occupied
+         */
+        private boolean isRefused() {
+            Turnout t = getTurnout();
+            return t != null && t.getCommandedState() != Turnout.THROWN;
         }
 
         /**
