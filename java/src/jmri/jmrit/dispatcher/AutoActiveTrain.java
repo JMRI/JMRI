@@ -1548,7 +1548,7 @@ public class AutoActiveTrain implements ThrottleListener {
                 _stoodIn = null;
                 reckonFromBlockStart(b);
                 if (_backstop != null) {
-                    _backstop.headEntered(b);
+                    tellBackstop(as, b);
                 }
                 headFixForStopByDistance(as, b);
                 // defer setting the next/previous blocks until we know if its required and in what fashion
@@ -3738,6 +3738,31 @@ public class AutoActiveTrain implements ThrottleListener {
         }
         guard(new StopBackstop(section, beyond, _currentBlock, stopping::getLengthRemaining, speed,
                 this::stopByBackstop));
+    }
+
+    /**
+     * Tell the guard of a stop that the train has entered a Block, unless that
+     * is in a Section the train came through before the one it is to stop in.
+     * Between its two ends a Head and Tail train shows nothing, so a Block
+     * behind can empty, and go occupied again as its tail comes in: that is not
+     * its head leaving the Section it is to stop in.
+     *
+     * @param as the Section the Block is in, as allocated
+     * @param b  the Block
+     */
+    private void tellBackstop(AllocatedSection as, Block b) {
+        StopBackstop backstop = _backstop;
+        if (backstop == null) {
+            return;
+        }
+        for (AllocatedSection stopping : _activeTrain.getAllocatedSectionList()) {
+            // an extra Section, -1, isn't on its way
+            if (stopping.getSection() == backstop.getSection() && as.getAllocationNumber() != -1
+                    && as.getAllocationNumber() < stopping.getAllocationNumber()) {
+                return;
+            }
+        }
+        backstop.headEntered(b);
     }
 
     /**

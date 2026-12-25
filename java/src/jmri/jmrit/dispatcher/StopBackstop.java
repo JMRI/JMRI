@@ -146,6 +146,14 @@ final class StopBackstop {
     }
 
     /**
+     * @return the Section the train must not leave
+     */
+    @Nonnull
+    Section getSection() {
+        return section;
+    }
+
+    /**
      * The train's head has entered a Block: reckon from its start, or stop the
      * train if the Block is beyond the stopping Section.
      *
