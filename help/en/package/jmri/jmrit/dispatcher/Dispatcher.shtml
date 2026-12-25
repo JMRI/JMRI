@@ -962,6 +962,13 @@
       will run at its <em>maximum allowed speed</em>. If the facing signal is yellow or flashing
       yellow, the train will run at a reduced speed of 35% of the allowable speed range.</p>
 
+      <p><span class="since">since 5.19.4</span>A signal at stop also holds a train when something
+      else was in the Block beyond it before the train came to the signal, though its Section had
+      been allocated to the train. A train that has come to a stand past the signal, its front in
+      that Block, waits there: when nothing else is in the Block, press its <strong>Stop</strong>
+      and then its <strong>Resume</strong> in the <a href="AutoTrains.shtml">Auto Trains</a>
+      window, and say that only the train is in the Block.</p>
+
       <p>If using SignalMasts, the speed between two SignalMasts is set to the lesser of the
       SignalMast indicated speed vs. the Block and Turnout speed for that path. This allows you to
       specify maximum speeds for specific trackage.</p>

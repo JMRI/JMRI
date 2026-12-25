@@ -627,6 +627,13 @@ public class AutoTrainsFrame extends jmri.util.JmriJFrame {
                                 log.info("rturneded[{}]",retval);
                         }
                     }
+                    Block another = autoActiveTrain.getBlockHeldByAnother();
+                    if (another != null && JmriJOptionPane.showConfirmDialog(this,
+                            Bundle.getMessage("AutoTrainsFrameOnlyThisTrain", another.getDisplayName(), at.getTrainName()),
+                            Bundle.getMessage("ResumeAutoButton"),
+                            JmriJOptionPane.YES_NO_OPTION) == JmriJOptionPane.YES_OPTION) {
+                        autoActiveTrain.setInNextBlock(another);
+                    }
                     autoActiveTrain.getAutoEngineer().setHalt(false);
                     at.setStatus(autoActiveTrain.getSavedStatus());
                     if (at.getStatus() == ActiveTrain.STOPPED) {

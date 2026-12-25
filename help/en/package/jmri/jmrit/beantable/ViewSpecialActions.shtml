@@ -194,7 +194,10 @@
         <li><strong>Hold Signal</strong> - Set a specified Signal Mast or Signal Head to HELD.
         Select either a Signal Mast or Head from one of the drop downs.<br>
         <img src="images/AddEditWhatHold.png" height="151" width="424" alt=
-        "signal hold action"></li>
+        "signal hold action"><br>
+        <span class="since">since 5.19.4</span>A train waits at a held Signal Head whatever it
+        shows, as at a held Signal Mast. Before, it waited only if the head's logic set it to
+        stop.</li>
 
         <li><strong>Release Signal</strong> - Set a specified Signal Mast or Signal Head to NOT
         HELD. Select either a Signal Mast or Head from one of the drop downs.</li>
