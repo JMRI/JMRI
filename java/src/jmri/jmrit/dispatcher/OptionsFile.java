@@ -184,6 +184,9 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
                         dispatcher.setKeepOffEntryExitRoutes(
                                 options.getAttribute("keepoffentryexitroutes").getValue().equals("yes"));
                     }
+                    // written only when on
+                    dispatcher.setStopForBlockAheadTooSoon(options.getAttribute("stopforblockaheadtoosoon") != null
+                            && options.getAttribute("stopforblockaheadtoosoon").getValue().equals("yes"));
                     if (options.getAttribute("keepofftrackaheadoftrains") != null) {
                         dispatcher.setKeepOffTrackAheadOfTrains(
                                 options.getAttribute("keepofftrackaheadoftrains").getValue().equals("yes"));
@@ -381,6 +384,9 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
         }
         if (dispatcher.getKeepOffEntryExitRoutes()) {
             options.setAttribute("keepoffentryexitroutes", "yes");
+        }
+        if (dispatcher.getStopForBlockAheadTooSoon()) {
+            options.setAttribute("stopforblockaheadtoosoon", "yes");
         }
         options.setAttribute("waitwheretrainscanstop", "" + (dispatcher.getWaitWhereTrainsCanStop() ? "yes" : "no"));
         options.setAttribute("preventdeadlock", "" + (dispatcher.getPreventDeadlock() ? "yes" : "no"));

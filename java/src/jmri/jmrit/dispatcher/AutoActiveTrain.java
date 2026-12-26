@@ -1257,6 +1257,201 @@ public class AutoActiveTrain implements ThrottleListener {
     }
 
     /**
+     * How much further on than it is reckoned a train's head may be when the
+     * Block ahead shows occupied, as a fraction of the distance reckoned: a
+     * loco may run faster than its speed profile says.
+     */
+    static final float TOO_SOON_FRACTION = 0.3f;
+
+    /**
+     * How much further on than it is reckoned a train's head may be when the
+     * Block ahead shows occupied, in millimetres, on top of
+     * {@link #TOO_SOON_FRACTION}: the detector that reported its head
+     * entering its Block reported late, and the train had run on.
+     */
+    static final float TOO_SOON_MM = 150.0f;
+
+    // the Block ahead that showed occupied before the train could have reached it; null if none
+    private volatile Block _heldForBlockAhead = null;
+    // true if the train was stopped for it, and goes on when it clears
+    private volatile boolean _stoppedForBlockAhead = false;
+    // the Block ahead the operator has had the train taken to be in
+    private volatile Block _takenToBeIn = null;
+    // true if the next Section showed occupied and was left for handleBlockStateChange to make the current one
+    private volatile boolean _nextSectionLeftForBlockAhead = false;
+
+    /**
+     * Whether a train's head can't have reached the end of its Block.
+     *
+     * @param reckonedMm how far into the Block its head is reckoned to be
+     * @param lengthMm   the length of its way through the Block
+     * @return true if it can't, even running {@link #TOO_SOON_FRACTION}
+     *         faster than reckoned and {@link #TOO_SOON_MM} further on; false
+     *         if it may have, or the length isn't known
+     */
+    static boolean isTooSoon(float reckonedMm, float lengthMm) {
+        return lengthMm > 0.0f && reckonedMm * (1.0f + TOO_SOON_FRACTION) + TOO_SOON_MM < lengthMm;
+    }
+
+    /**
+     * Whether the train's next Section showing occupied is left for
+     * {@link #handleBlockStateChange(AllocatedSection, Block, int)} to make
+     * its current Section: with Dispatcher's option Stop for a Block Ahead
+     * Occupied Too Soon, where it is the Block ahead of the train that shows
+     * occupied. That Block's change is handled next, and decides whether it
+     * is this train. Not once the train's head has been taken into the
+     * Section: its Block's change was then handled first.
+     *
+     * @param as the next Section, as allocated
+     * @return true if it is left
+     */
+    private boolean isLeftForBlockAhead(AllocatedSection as) {
+        Block ahead = _nextBlock;
+        Block current = _currentBlock;
+        return isStopForBlockAheadTooSoonOn() && ahead != null && ahead.getState() == Block.OCCUPIED
+                && as.getSection().containsBlock(ahead)
+                && (current == null || !as.getSection().containsBlock(current));
+    }
+
+    // Dispatcher's option Stop for a Block Ahead Occupied Too Soon; off for a train with no Dispatcher
+    private boolean isStopForBlockAheadTooSoonOn() {
+        DispatcherFrame dispatcher = _dispatcher;
+        return dispatcher != null && dispatcher.getStopForBlockAheadTooSoon();
+    }
+
+    /**
+     * The Block ahead shows occupied. With Dispatcher's option Stop for a
+     * Block Ahead Occupied Too Soon, if the train's head, reckoned from the
+     * start of its Block, can't have reached that Block, it is something
+     * else: another train, or a false detection. The train is stopped at
+     * once, as Strict Occupancy Checking stops one, and stays where
+     * Dispatcher has it. It goes on when the Block clears
+     * ({@link #blockAheadCleared(Block)}), or when the operator resumes it
+     * ({@link #resumedByOperator()}). A ghost or dark Block that Dispatcher
+     * holds occupied for a train is never something else.
+     *
+     * @param ahead the Block ahead
+     * @return true if the occupancy is not to be taken as the train's head
+     *         arriving
+     */
+    private boolean stoppedForBlockAheadTooSoon(Block ahead) {
+        if (ahead == _takenToBeIn) {
+            _takenToBeIn = null;
+            return false;
+        }
+        if (GhostHold.isHeld(ahead)) {
+            // a ghost or dark Block: it is Dispatcher that shows it occupied, for the train coming up to it
+            return false;
+        }
+        Block current = _currentBlock;
+        HeadReckoner reckoner = _headReckoner;
+        DccThrottle throttle = _throttle;
+        if (!isStopForBlockAheadTooSoonOn() || current == null || reckoner == null || throttle == null
+                || _autoEngineer == null || !reckoner.isReckoningIn(current, throttle.getIsForward())) {
+            return false; // not asked for, or where its head is in its Block isn't known
+        }
+        float reckoned = reckoner.mmInto(current, throttle.getIsForward());
+        Float tracked = trackedIntoCurrentBlock();
+        if (tracked != null) {
+            reckoned = Math.max(reckoned, tracked);
+        }
+        Block before = _previousBlock;
+        float length = before == null ? current.getLengthMm() : current.getRouteLengthMm(before, ahead);
+        if (!isTooSoon(reckoned, length)) {
+            log.debug("{}: Block {} ahead shows occupied with the train reckoned {} mm into Block {}, {} mm long: its head",
+                    _activeTrain.getTrainName(), ahead.getDisplayName(USERSYS), reckoned,
+                    current.getDisplayName(USERSYS), length);
+            return false;
+        }
+        _heldForBlockAhead = ahead;
+        int status = _activeTrain.getStatus();
+        if (status == ActiveTrain.RUNNING || status == ActiveTrain.WAITING || status == ActiveTrain.WORKING) {
+            log.warn("{}: stopped. Block {} ahead shows occupied with the train reckoned {} mm into Block {}, {} mm long:"
+                    + " it is not this train, or that length or the loco's speed profile is far out."
+                    + " The train goes on if Block {} clears. If it is this train that is in it,"
+                    + " resume it in the Auto Trains window and answer Yes",
+                    _activeTrain.getTrainName(), ahead.getDisplayName(USERSYS), Math.round(reckoned),
+                    current.getDisplayName(USERSYS), Math.round(length), ahead.getDisplayName(USERSYS));
+            _stoppedForBlockAhead = true;
+            saveSpeedAndDirection();
+            setSavedStatus(status);
+            _activeTrain.setStatus(ActiveTrain.STOPPED);
+            setSpeedImmediate(-1); // emergency stop
+        } else {
+            log.warn("{}: Block {} ahead shows occupied with the train reckoned {} mm into Block {}, {} mm long:"
+                    + " not taken as this train entering it",
+                    _activeTrain.getTrainName(), ahead.getDisplayName(USERSYS), Math.round(reckoned),
+                    current.getDisplayName(USERSYS), Math.round(length));
+        }
+        return true;
+    }
+
+    /**
+     * The Block ahead that showed occupied too soon is clear again. A train
+     * stopped for it goes on, as the Resume button in the Auto Trains window
+     * has it, unless it has been resumed, or put to something else, since.
+     *
+     * @param ahead the Block
+     */
+    private void blockAheadCleared(Block ahead) {
+        boolean stopped = _stoppedForBlockAhead;
+        _heldForBlockAhead = null;
+        _stoppedForBlockAhead = false;
+        if (!stopped || _autoEngineer == null || _activeTrain.getStatus() != ActiveTrain.STOPPED) {
+            return;
+        }
+        log.info("{}: Block {} ahead is clear again: the train goes on", _activeTrain.getTrainName(),
+                ahead.getDisplayName(USERSYS));
+        _autoEngineer.setHalt(false);
+        int status = getSavedStatus();
+        _activeTrain.setStatus(status == ActiveTrain.STOPPED ? ActiveTrain.WAITING : status);
+        if (_activeTrain.getStatus() == ActiveTrain.RUNNING || _activeTrain.getStatus() == ActiveTrain.WAITING) {
+            setSpeedBySignal();
+        }
+    }
+
+    /**
+     * Get the Block ahead of the train that showed occupied before the train
+     * could have reached it, and still does. The Auto Trains window asks the
+     * operator about it before the train is resumed.
+     *
+     * @return the Block, or null if there is none
+     * @since 5.19.4
+     */
+    @CheckForNull
+    protected Block getBlockAheadOccupiedTooSoon() {
+        Block ahead = _heldForBlockAhead;
+        return ahead != null && ahead == _nextBlock && ahead.getState() == Block.OCCUPIED ? ahead : null;
+    }
+
+    /**
+     * The operator has resumed the train in the Auto Trains window. If a
+     * Block ahead showed occupied too soon and still does, the operator has
+     * been asked, and has judged that it is this train that is in it: the
+     * train is taken to have entered it.
+     *
+     * @since 5.19.4
+     */
+    protected void resumedByOperator() {
+        Block ahead = getBlockAheadOccupiedTooSoon();
+        _heldForBlockAhead = null;
+        _stoppedForBlockAhead = false;
+        if (ahead == null) {
+            return;
+        }
+        for (AllocatedSection as : _activeTrain.getAllocatedSectionList()) {
+            if (as.getSection().containsBlock(ahead)) {
+                log.info("{}: resumed with Block {} ahead still occupied: taken to be in it", _activeTrain.getTrainName(),
+                        ahead.getDisplayName(USERSYS));
+                _takenToBeIn = ahead;
+                as.addToActiveBlockList(ahead);
+                _activeTrain.queueBlockStateChange(as.new RespondToBlockStateChange(ahead, Block.OCCUPIED, as));
+                return;
+            }
+        }
+    }
+
+    /**
      * Stop the train because track power has gone off, as the Stop button in
      * the Auto Trains window does: its speed and status are saved, its speed
      * is set to 0 at once and its status is set to STOPPED. Called on the
@@ -1391,7 +1586,12 @@ public class AutoActiveTrain implements ThrottleListener {
             enteredUnseen(as);
             // Section changed to OCCUPIED - process if expected next Section
             if (as.getSection() == _nextSection) {
-                setNewCurrentSection(as);
+                if (isLeftForBlockAhead(as)) {
+                    // it may not be this train: handleBlockStateChange makes it the current Section if it is
+                    _nextSectionLeftForBlockAhead = true;
+                } else {
+                    setNewCurrentSection(as);
+                }
             }
         } else if (as.getSection().getOccupancy() == Section.UNOCCUPIED) {
             if (as == _currentAllocatedSection) {
@@ -1447,7 +1647,15 @@ public class AutoActiveTrain implements ThrottleListener {
                 _currentBlock = _nextBlock;
                 _nextBlock = b;
             }
+            if (b == _nextBlock && stoppedForBlockAheadTooSoon(b)) {
+                return; // not this train's head: it stays where it is
+            }
             if (b == _nextBlock || _nextBlock == null) {
+                if (_nextSectionLeftForBlockAhead) {
+                    // left by handleSectionOccupancyChange until the train's head was taken to be in the Block
+                    _nextSectionLeftForBlockAhead = false;
+                    setNewCurrentSection(as);
+                }
                 _activeTrain.setCurrentBlock(_currentBlock, b);
                 _currentBlock = b;
                 _stoodIn = null;
@@ -1579,6 +1787,10 @@ public class AutoActiveTrain implements ThrottleListener {
             log.debug("{}: handleBlockStateChange to UNOCCUPIED - Section {}, Block {}, speed {}", _activeTrain.getTrainName(),
                     as.getSection().getDisplayName(USERSYS), b.getDisplayName(USERSYS),
                     _autoEngineer == null ? "" : getTargetSpeed());
+            if (b == _heldForBlockAhead) {
+                blockAheadCleared(b);
+                return; // the train was never in it: nothing of it has left
+            }
             tailFixForStopByDistance(as, b);
             boolean stoppingBlockCleared = _stoppingByBlockOccupancy && (b == _stoppingBlock);
             if (stoppingBlockCleared

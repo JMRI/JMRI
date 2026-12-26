@@ -364,10 +364,6 @@ public final class DispatcherScenario {
      * {@code JUnitUtil.tearDown()}.
      */
     public void dispose() {
-        // The roster locos have decoder momentum, and a scenario's trains end their trips with no stopping sensor
-        // and no stop from a speed profile unless it gives them one: Dispatcher warns of that as each train starts
-        // (MomentumOverrunCheck). It is how these scenarios are meant to run, so the warning is not a failure.
-        JUnitAppender.suppressMessagesContaining("may carry it past the end of Section");
         if (dispatcher != null) {
             for (ActiveTrain at : new ArrayList<>(dispatcher.getActiveTrainsList())) {
                 dispatcher.terminateActiveTrain(at, true, false);
@@ -384,5 +380,11 @@ public final class DispatcherScenario {
         JUnitUtil.clearShutDownManager();
         layout.dispose();
         JUnitUtil.deregisterBlockManagerShutdownTask();
+        // The roster locos have decoder momentum, and a scenario's trains end their trips with no stopping sensor
+        // and no stop from a speed profile unless it gives them one: Dispatcher warns of that as each train starts
+        // (MomentumOverrunCheck). It is how these scenarios are meant to run, so the warning is not a failure.
+        // Taken out once the trains have gone: taken out of the backlog while a train still ran, a message
+        // logged at that moment made it throw a ConcurrentModificationException, and nothing was disposed of.
+        JUnitAppender.suppressMessagesContaining("may carry it past the end of Section");
     }
 }
