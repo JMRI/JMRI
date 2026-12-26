@@ -1,7 +1,9 @@
 package jmri.jmrix.powerline.simulator;
 
+import java.io.Closeable;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
+import java.io.IOException;
 import java.io.PipedInputStream;
 import java.io.PipedOutputStream;
 
@@ -29,6 +31,10 @@ public class SimulatorAdapter extends SerialPortController implements Runnable {
     private DataOutputStream pout = null; // this is provided to classes who want to write to us
     private DataInputStream pin = null; // this is provided to classes who want data from us
 
+    // Simulator ends of the pipes
+    private DataInputStream inpipe;
+    private DataOutputStream outpipe;
+
     public SimulatorAdapter() {
         super(new SpecificSystemConnectionMemo());
     }
@@ -38,7 +44,9 @@ public class SimulatorAdapter extends SerialPortController implements Runnable {
         try {
             PipedOutputStream tempPipeI = new ImmediatePipedOutputStream();
             pout = new DataOutputStream(tempPipeI);
+            inpipe = new DataInputStream(new PipedInputStream(tempPipeI));
             PipedOutputStream tempPipeO = new ImmediatePipedOutputStream();
+            outpipe = new DataOutputStream(tempPipeO);
             pin = new DataInputStream(new PipedInputStream(tempPipeO));
             opened = true;
             return null; // indicates OK return
@@ -123,9 +131,42 @@ public class SimulatorAdapter extends SerialPortController implements Runnable {
     }
 
     @Override
-    public void run() { // start a new thread
-        // Simulator thread just reports start and ends
+    public void run() {
         log.info("Powerline Simulator Started");
+        try {
+            // Consume commands until the connection closes. The simulator does not reply.
+            while (inpipe.read() != -1) {
+                // Discard command bytes.
+            }
+        } catch (IOException e) {
+            if (opened) {
+                log.warn("Powerline simulator input stopped", e);
+            }
+        }
+    }
+
+    @Override
+    public void dispose() {
+        opened = false;
+        if (sourceThread != null) {
+            sourceThread.interrupt();
+            sourceThread = null;
+        }
+        closeStream(inpipe);
+        closeStream(pout);
+        closeStream(outpipe);
+        closeStream(pin);
+        super.dispose();
+    }
+
+    private void closeStream(Closeable stream) {
+        if (stream != null) {
+            try {
+                stream.close();
+            } catch (IOException e) {
+                log.debug("Error closing simulator stream", e);
+            }
+        }
     }
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SimulatorAdapter.class);
