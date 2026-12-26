@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import jmri.DccLocoAddress;
 import jmri.LocoAddress;
 import jmri.ThrottleManager;
+import jmri.jmrix.marklin.mcan.cs2.Cs2DecoderCommands;
 import jmri.util.JUnitUtil;
 import jmri.SpeedStepMode;
 
@@ -435,6 +436,30 @@ public class MarklinThrottleTest extends jmri.jmrix.AbstractThrottleTest {
     public void testMotorolaSpeedStepsUnchanged() {
         MarklinThrottle t = new MarklinThrottle(memo, new DccLocoAddress(3, LocoAddress.Protocol.MOTOROLA));
         assertEquals(SpeedStepMode.NMRA_DCC_28, t.getSpeedStepMode(), "28 steps, as before");
+    }
+
+    /**
+     * The control unit stops a locomotive when a cab changes its direction,
+     * and reports the direction. The throttle tells of the stop, and the
+     * locomotive stays stopped when a speed limit on it is set and lifted.
+     */
+    @Test
+    public void testDirectionChangedByAnotherCabStops() {
+        MarklinThrottle t = (MarklinThrottle) instance;
+        t.setIsForward(true);
+        t.setSpeedSetting(0.5f);
+        java.util.List<Object> speeds = new java.util.ArrayList<>();
+        t.addPropertyChangeListener(jmri.Throttle.SPEEDSETTING, e -> speeds.add(e.getNewValue()));
+
+        t.reply(new MarklinReply(Cs2DecoderCommands.buildLocoDirectionReply(t.getCANAddress(), 2)));
+        assertEquals(java.util.List.of(0.0f), speeds, "listeners told of the stop");
+        assertEquals(0.0f, t.getSpeedSetting(), 0.0f, "stopped");
+
+        jmri.jmrix.ThrottleSpeedLimits limits = new jmri.jmrix.ThrottleSpeedLimits();
+        limits.setLimit(this, t.getLocoAddress(), 0.4f, "held");
+        limits.clearLimit(this, t.getLocoAddress());
+        JUnitUtil.waitFor(1750); // longer than it takes to be sure the stop isn't an old report
+        assertEquals(0.0f, t.getSpeedSetting(), 0.0f, "still stopped");
     }
 
     private MarklinSystemConnectionMemo memo = null;

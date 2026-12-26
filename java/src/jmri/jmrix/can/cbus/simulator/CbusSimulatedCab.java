@@ -39,6 +39,7 @@ public class CbusSimulatedCab implements CanListener {
     private DccLocoAddress address;
     private volatile int session = -1;
     private volatile boolean refused = false;
+    private volatile boolean lost = false;
 
     /**
      * A cab on a CAN Simulation connection, using its first simulated command
@@ -71,11 +72,52 @@ public class CbusSimulatedCab implements CanListener {
      */
     @InvokeOnLayoutThread
     public void acquire(@Nonnull DccLocoAddress loco) {
+        int a = newRequest(loco);
+        send(CbusConstants.CBUS_RLOC, a >> 8, a & 0xff);
+    }
+
+    /**
+     * Ask the command station for the session another cab has for a loco
+     * (GLOC). Only a command station of type {@link CbusDummyCS#SHARE_STEAL}
+     * answers.
+     *
+     * @param loco  the loco
+     * @param steal true to steal it, false to share it
+     * @since 5.19.4
+     */
+    @InvokeOnLayoutThread
+    public void acquireTaken(@Nonnull DccLocoAddress loco, boolean steal) {
+        int a = newRequest(loco);
+        send(CbusConstants.CBUS_GLOC, a >> 8, a & 0xff, steal ? 1 : 2);
+    }
+
+    private int newRequest(DccLocoAddress loco) {
         address = loco;
         session = -1;
         refused = false;
-        int a = loco.getNumber() | (loco.isLongAddress() ? 0xC000 : 0);
-        send(CbusConstants.CBUS_RLOC, a >> 8, a & 0xff);
+        lost = false;
+        return loco.getNumber() | (loco.isLongAddress() ? 0xC000 : 0);
+    }
+
+    /**
+     * Tell the command station that the cab is still there (DKEEP), as a cab
+     * does at least every 4 seconds.
+     *
+     * @throws IllegalStateException if the cab has no session
+     * @since 5.19.4
+     */
+    @InvokeOnLayoutThread
+    public void keepAlive() {
+        send(CbusConstants.CBUS_DKEEP, requireSession());
+    }
+
+    /**
+     * @return true if another cab has stolen the session since the last
+     *         request for one: a CANCAB then shows Session Cancelled
+     * @since 5.19.4
+     */
+    public boolean isLost() {
+        return lost;
     }
 
     /**
@@ -191,6 +233,11 @@ public class CbusSimulatedCab implements CanListener {
         if (opc == CbusConstants.CBUS_PLOC && session < 0 && a == address.getNumber()
                 && isLong == address.isLongAddress()) {
             session = r.getElement(1);
+        } else if (opc == CbusConstants.CBUS_ERR && session >= 0 && r.getElement(1) == session
+                && r.getElement(3) == CbusConstants.ERR_SESSION_CANCELLED) {
+            session = -1;
+            address = null; // the session's next report is for the cab that has stolen it
+            lost = true;
         } else if (opc == CbusConstants.CBUS_ERR && session < 0) {
             int ea = ((r.getElement(1) & 0x3f) << 8) | r.getElement(2);
             boolean eLong = (r.getElement(1) & 0xc0) != 0;

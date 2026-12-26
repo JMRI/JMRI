@@ -53,6 +53,7 @@ public class SprogCbusMenu extends JMenu {
         if (memo != null) {
             add(new javax.swing.JSeparator());
             add(new CbusCabSignalAspectMenuItem(memo));
+            add(new CbusCabSpeedLimitMenu(memo));
         }
     }
 

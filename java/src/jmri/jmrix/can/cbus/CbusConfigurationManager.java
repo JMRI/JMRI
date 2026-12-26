@@ -92,6 +92,7 @@ public class CbusConfigurationManager extends jmri.jmrix.can.ConfigurationManage
         // the speed and direction of every cab's locos, as their sessions cross
         // the bus: started now, so that it hears sessions from the start
         provide(LocoSpeedSource.class);
+        CbusCabSpeedLimiter.startIfChosen(adapterMemo);
 
         // kick-start cbus sim tools ( Dummy Command Station etc. ) if using loopback connection
         if ( adapterMemo.getTrafficController() instanceof jmri.jmrix.can.adapters.loopback.LoopbackTrafficController) {

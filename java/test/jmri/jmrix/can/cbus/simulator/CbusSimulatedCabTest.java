@@ -105,6 +105,46 @@ public class CbusSimulatedCabTest {
         Assertions.assertFalse(second.isRefused(), "asking again clears the refusal");
     }
 
+    /** As CANCMD v4 does it. */
+    @Test
+    public void testShareAndSteal() {
+        cs.setDummyType(CbusDummyCS.SHARE_STEAL);
+        CbusSimulatedCab first = cabWithSession(LOCO);
+        CbusSimulatedCab second = cab();
+        ThreadingUtil.runOnLayout(() -> second.acquireTaken(LOCO, false));
+        JUnitUtil.waitFor(() -> second.getSession() >= 0, "shared");
+        Assertions.assertEquals(first.getSession(), second.getSession(), "one session");
+        ThreadingUtil.runOnLayout(() -> {
+            first.setSpeedDirection(0x80 | 50);
+            first.keepAlive();
+            first.release();
+        });
+        JUnitUtil.waitFor(() -> session(second.getSession()).getShares() == 0, "one has let go");
+        Assertions.assertEquals(0x80 | 50, session(second.getSession()).getSpeedDirection(), "it runs on");
+
+        CbusSimulatedCab third = cab();
+        ThreadingUtil.runOnLayout(() -> third.acquireTaken(LOCO, true));
+        JUnitUtil.waitFor(() -> third.getSession() >= 0, "stolen");
+        Assertions.assertTrue(second.isLost(), "from the second");
+        Assertions.assertEquals(-1, second.getSession());
+
+        int number = third.getSession();
+        ThreadingUtil.runOnLayout(third::release);
+        JUnitUtil.waitFor(() -> session(number).getIsDispatched(), "left running");
+        ThreadingUtil.runOnLayout(() -> first.acquire(LOCO));
+        JUnitUtil.waitFor(() -> first.getSession() == number, "taken over as it runs");
+        Assertions.assertEquals(0x80 | 50, session(number).getSpeedDirection());
+
+        cs.setStealShareAllowed(false, false);
+        ThreadingUtil.runOnLayout(() -> second.acquireTaken(LOCO, false));
+        JUnitUtil.waitFor(second::isRefused, "not allowed");
+        ThreadingUtil.runOnLayout(() -> {
+            first.setSpeedDirection(0x80);
+            first.release();
+        });
+        JUnitUtil.waitFor(() -> session(number) == null, "ended, as it stands");
+    }
+
     @Test
     public void testCommandsNeedASession() {
         CbusSimulatedCab cab = cab();
