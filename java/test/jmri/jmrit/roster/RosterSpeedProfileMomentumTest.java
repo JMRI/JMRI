@@ -10,16 +10,21 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.LockSupport;
 
 import jmri.DccLocoAddress;
 import jmri.DccThrottle;
 import jmri.InstanceManager;
+import jmri.Throttle;
 import jmri.jmrit.roster.RosterSpeedProfile.SpeedSetting;
 import jmri.jmrix.debugthrottle.DebugThrottle;
 import jmri.jmrix.internal.InternalSystemConnectionMemo;
 import jmri.util.FileUtil;
 import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -271,6 +276,39 @@ public class RosterSpeedProfileMomentumTest {
         assertEquals(0.0f, DecoderMomentumUnits.decelerationSeconds(loco("none", -1)), "no file");
         assertEquals(0.0f, DecoderMomentumUnits.decelerationSeconds(new RosterEntry("missing.xml")), "no such file");
         assertEquals(0.0f, DecoderMomentumUnits.decelerationSeconds(null), "no roster entry");
+    }
+
+    /**
+     * On a busy computer planning takes time, and the loco runs on meanwhile:
+     * the first step is cut short by as much.
+     */
+    @Test
+    public void testPlanningTakesTime() {
+        RosterEntry re = new RosterEntry();
+        re.setId("Busy");
+        AtomicBoolean busy = new AtomicBoolean(true);
+        RosterSpeedProfile sp = new RosterSpeedProfile(re) {
+            @Override
+            public float getSpeed(float speedStep, boolean isForward) {
+                if (busy.getAndSet(false)) {
+                    LockSupport.parkNanos(450_000_000L);
+                }
+                return super.getSpeed(speedStep, isForward);
+            }
+        };
+        for (int i = 1; i <= 10; i++) {
+            sp.setSpeed(i * 100, i * FULL / 10, i * FULL / 10);
+        }
+        re.setSpeedProfile(sp);
+        DccThrottle t = throttleAtHalf();
+        List<Long> sent = new CopyOnWriteArrayList<>();
+        t.addPropertyChangeListener(Throttle.SPEEDSETTING, e -> sent.add(System.nanoTime()));
+        sp.setMinMaxLimits(0.0f, 1.0f);
+        ThreadingUtil.runOnGUI(() -> sp.planStopToZeroOverDistance(t, 300.0f));
+        JUnitUtil.waitFor(() -> sent.size() >= 2, "two commands sent");
+        ThreadingUtil.runOnGUI(sp::cancelSpeedChange);
+        long firstMs = (sent.get(1) - sent.get(0)) / 1_000_000L;
+        assertTrue(firstMs < 400, "first step of 500 ms, planned 450 ms late, held for " + firstMs + " ms");
     }
 
     private static String describe(List<SpeedSetting> plan) {

@@ -4,7 +4,11 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
 import jmri.Block;
@@ -373,8 +377,48 @@ public class AllocatedSection {
                 };
                 b.addPropertyChangeListener(listener);
                 mBlockListeners.add(listener);
+                watchSensor(b);
             }
         }
+    }
+
+    // when each Block's sensor last changed, on the System.nanoTime() scale
+    private final Map<Sensor, Long> sensorChangedNanos = new ConcurrentHashMap<>();
+    private final Sensor.RawStateListener sensorWatcher =
+            (sensor, was, now, timeNanos) -> sensorChangedNanos.put(sensor, timeNanos);
+
+    private final Set<Sensor> sensorsWatched = new HashSet<>();
+
+    private void watchSensor(Block b) {
+        Sensor sensor = b.getSensor();
+        if (sensor != null && !sensorsWatched.contains(sensor)) {
+            sensor.addRawStateListener(sensorWatcher);
+            sensorsWatched.add(sensor);
+        }
+    }
+
+    /**
+     * When a Block's change would have come here if JMRI had been in no way
+     * behind: when its sensor changed, with the sensor's own delay.
+     *
+     * @param b the Block
+     * @return the time, on the {@link System#nanoTime()} scale; now, if it
+     *         isn't known
+     */
+    private long changeDueNanos(Block b) {
+        long now = System.nanoTime();
+        Sensor sensor = b.getSensor();
+        if (sensor == null) {
+            return now;
+        }
+        Long changed = sensorChangedNanos.remove(sensor);
+        if (changed == null) {
+            return now;
+        }
+        long delayMs = sensor.getRawState() == Sensor.ACTIVE ? sensor.getSensorDebounceGoingActiveTimer()
+                : sensor.getSensorDebounceGoingInActiveTimer();
+        long due = changed + delayMs * 1_000_000L;
+        return due - now > 0 ? now : due;
     }
 
     private synchronized void handleBlockChange(int index, PropertyChangeEvent e) {
@@ -389,7 +433,7 @@ public class AllocatedSection {
             // in the active Block list until its change has been handled.
             int occ = (e.getNewValue() instanceof Integer) ? (Integer) e.getNewValue() : b.getState();
             addToActiveBlockList(b);
-            mActiveTrain.queueBlockStateChange(new RespondToBlockStateChange(b, occ, this));
+            mActiveTrain.queueBlockStateChange(new RespondToBlockStateChange(b, occ, this, changeDueNanos(b)));
             if (supportVSDecoder()) {
                 firePropertyChangeEvent("BlockStateChange", null, b.getSystemName()); // NOI18N
             }
@@ -458,6 +502,9 @@ public class AllocatedSection {
             Block b = mBlockList.get(i - 1);
             b.removePropertyChangeListener(mBlockListeners.get(i - 1));
         }
+        for (Sensor sensor : sensorsWatched) {
+            sensor.removeRawStateListener(sensorWatcher);
+        }
     }
 
 // _________________________________________________________________________________________
@@ -465,9 +512,14 @@ public class AllocatedSection {
     class RespondToBlockStateChange implements Runnable {
 
         public RespondToBlockStateChange(Block b, int occ, AllocatedSection as) {
+            this(b, occ, as, System.nanoTime());
+        }
+
+        RespondToBlockStateChange(Block b, int occ, AllocatedSection as, long dueNanos) {
             _block = b;
             _aSection = as;
             _occ = occ;
+            _dueNanos = dueNanos;
         }
 
         @Override
@@ -490,7 +542,7 @@ public class AllocatedSection {
             }
             if (mActiveTrain.getAutoActiveTrain() != null) {
                 // automatically running train
-                mActiveTrain.getAutoActiveTrain().handleBlockStateChange(_aSection, _block, _occ);
+                mActiveTrain.getAutoActiveTrain().handleBlockStateChange(_aSection, _block, _occ, _dueNanos);
             } else if (_occ == Block.OCCUPIED) {
                 // manual running train - block newly occupied
                 if (!mActiveTrain.getAutoRun()) {
@@ -514,6 +566,7 @@ public class AllocatedSection {
         private Block _block = null;
         private int _occ = 0;
         private AllocatedSection _aSection = null;
+        private final long _dueNanos;
     }
 
     public void addPropertyChangeListener(PropertyChangeListener listener) {
