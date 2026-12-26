@@ -63,7 +63,8 @@ public final class TrainRecordSpeedWatcher implements LocoSpeedSource.Listener {
     /**
      * Start or stop listening to the sources, as the records now need: some
      * record with a loco address, and not disposed. Called by the manager
-     * when records are added or removed, or a record's roster entries change.
+     * when records are added or removed, or a record's roster entries or
+     * name change.
      */
     @InvokeOnLayoutThread
     public void update() {

@@ -30,6 +30,13 @@
       detector (see Ghost Blocks in the <a href="../beantable/BlockTable.shtml">Block Table</a>
       help).</p>
 
+      <p id="namedAddress">A train's throttle is known by the DCC addresses of its locos, from their
+      roster entries. A train with no roster entry, such as one placed by dropping a loco marker on
+      a Layout Editor panel, has its loco's address if it is named after it in full:
+      <strong>42(S)</strong> for short address 42, <strong>1234(L)</strong> for long address 1234.
+      A number alone, such as 42, is only a name. While another train on the layout has a loco with
+      that address by its roster entry, the address is that train's.</p>
+
       <p id="followedValues">When a Block becomes occupied it takes the value of the neighbour the
       train seems to have come from. Where trains run close together, as in a yard, that can be
       another train's value. So train tracking places a train, or decides which of several trains
