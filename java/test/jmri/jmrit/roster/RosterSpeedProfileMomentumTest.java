@@ -187,6 +187,45 @@ public class RosterSpeedProfileMomentumTest {
     }
 
     @Test
+    public void testHowLongAPlanTakesWithTheDecoder() throws IOException {
+        DccThrottle t = throttleAtHalf();
+        RosterEntry forty = loco("forty", 40);
+        planStop(forty, t, 600.0f, false);
+        JUnitAppender.assertWarnMessageStartsWith("forty can't slow from 150 mm/s within 600 mm: ");
+        assertEquals(17.92f, forty.getSpeedProfile().getPlanSecondsWithDecoder(), 0.1f,
+                "told to stop at once, its CV4 40 takes 17.9 s from half speed to a stand");
+
+        t.setSpeedSetting(0.5f);
+        RosterEntry ten = loco("ten", 10);
+        List<SpeedSetting> allowed = planStop(ten, t, 600.0f, false);
+        float commands = 0.0f;
+        for (SpeedSetting step : allowed.subList(0, allowed.size() - 1)) {
+            commands += step.getDuration() / 1000.0f;
+        }
+        assertTrue(ten.getSpeedProfile().getPlanSecondsWithDecoder() >= commands,
+                "no less than its commands up to the last take, " + commands + " s: "
+                        + ten.getSpeedProfile().getPlanSecondsWithDecoder());
+
+        t.setSpeedSetting(0.5f);
+        planStop(ten, t, 600.0f, true);
+        assertEquals(0.0f, ten.getSpeedProfile().getPlanSecondsWithDecoder(), "planned as in earlier versions");
+
+        t.setSpeedSetting(0.5f);
+        RosterEntry none = loco("none", -1);
+        planStop(none, t, 600.0f, false);
+        assertEquals(0.0f, none.getSpeedProfile().getPlanSecondsWithDecoder(), "no momentum known");
+
+        // and a stop by speed steps, as Dispatcher's Stop by Speed Profile makes
+        t.setSpeedSetting(0.5f);
+        stopBySteps(forty, t, 600.0f);
+        JUnitAppender.assertWarnMessageStartsWith("forty can't slow from 150 mm/s within 600 mm: ");
+        assertEquals(17.92f, forty.getSpeedProfile().getPlanSecondsWithDecoder(), 0.1f, "by speed steps, at once");
+        t.setSpeedSetting(0.5f);
+        stopBySteps(none, t, 600.0f);
+        assertEquals(0.0f, none.getSpeedProfile().getPlanSecondsWithDecoder(), "by speed steps, no momentum known");
+    }
+
+    @Test
     public void testTheBrakingTestsFigureIsUsedBeforeCv4() throws IOException {
         DccThrottle t = throttleAtHalf();
         RosterEntry re = loco("measured", 40);

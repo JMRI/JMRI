@@ -1016,6 +1016,7 @@ public class RosterSpeedProfile {
         _throttle = t;
         // Seed the "effective current" with a quantized value to avoid relying on getSpeedSetting() semantics.
         lastIssuedSpeedSetting = quantizeToSpeedStep(_throttle, clampPct(_throttle.getSpeedSetting()));
+        planSecondsWithDecoder = 0.0f;
 
         // Apply a safe speedFactor
         float speedFactorSafe = (speedFactor > 0.0f) ? speedFactor : 1.0f;
@@ -1527,6 +1528,7 @@ public class RosterSpeedProfile {
     private java.util.LinkedList<SpeedSetting> allowForDecoderMomentum(java.util.LinkedList<SpeedSetting> plan,
             float startSetting, float v0, float vMin, float s, boolean toMinOnly, boolean forward, float minPct,
             float maxPct, float speedFactorSafe) {
+        planSecondsWithDecoder = 0.0f;
         if (momentumTurnedOff()) {
             return plan;
         }
@@ -1536,6 +1538,7 @@ public class RosterSpeedProfile {
             return plan;
         }
         if (runWithDecoder(plan, startSetting, v0, forward, momentumSeconds) <= s + MOMENTUM_TOLERANCE_MM) {
+            planSecondsWithDecoder = lastRunSeconds;
             return plan;
         }
         // told at once to stop, or to go at its minimum speed: the least it can run
@@ -1547,6 +1550,7 @@ public class RosterSpeedProfile {
         }
         best.add(new SpeedSetting(end, Math.max(getEffectiveMinCommandIntervalMs(), 50), false));
         float least = runWithDecoder(best, startSetting, v0, forward, momentumSeconds);
+        planSecondsWithDecoder = lastRunSeconds;
         if (least > s) {
             log.warn("{} can't slow from {} mm/s within {} mm: its decoder's momentum takes it {} mm. "
                     + "Told to slow at once.", _re == null ? "The loco" : _re.getId(), Math.round(v0),
@@ -1562,12 +1566,33 @@ public class RosterSpeedProfile {
             if (runWithDecoder(shorter, startSetting, v0, forward, momentumSeconds) <= s) {
                 lo = mid;
                 best = shorter;
+                planSecondsWithDecoder = lastRunSeconds;
             } else {
                 hi = mid;
             }
         }
         log.debug("planned over {} mm in place of {} mm, for the decoder's momentum", lo, s);
         return best;
+    }
+
+    // how long the plan last made takes with the decoder's momentum, and the plan last followed through
+    private float planSecondsWithDecoder = 0.0f;
+    private float lastRunSeconds = 0.0f;
+
+    /**
+     * How long the loco takes to come to the end speed of the plan last made
+     * to slow it over a distance, by {@link #planStopToZeroOverDistance} and
+     * the like or by {@link #changeLocoSpeed}, from when it was started, with its
+     * decoder's momentum: longer than the plan's commands take, as the decoder
+     * goes on slowing the loco after the last of them.
+     *
+     * @return the time, seconds; 0 if the decoder's momentum was not allowed
+     *         for: none is known, a function that turns it off is on, or the
+     *         plan was made as earlier versions made it
+     * @since 5.19.4
+     */
+    public float getPlanSecondsWithDecoder() {
+        return planSecondsWithDecoder;
     }
 
     /**
@@ -1606,7 +1631,9 @@ public class RosterSpeedProfile {
      */
     private float runWithDecoder(java.util.List<SpeedSetting> plan, float startSetting, float startSpeed,
             boolean forward, float momentumSeconds) {
-        return followWithDecoder(plan, startSetting, startSpeed, forward, momentumSeconds)[0];
+        float[] reached = followWithDecoder(plan, startSetting, startSpeed, forward, momentumSeconds);
+        lastRunSeconds = reached[1];
+        return reached[0];
     }
 
     /**
@@ -1993,6 +2020,7 @@ public class RosterSpeedProfile {
      * @param requestedSpeed    the speed to set
      */
     public void changeLocoSpeed(DccThrottle t, float distance, float requestedSpeed) {
+        planSecondsWithDecoder = 0.0f;
         float speed = 0.0f;
         log.debug("Call to change speed over specific distance: speed {} distance {}", requestedSpeed, distance);
         if (requestedSpeed  > maxOperatingSpeed) {
@@ -2349,11 +2377,13 @@ public class RosterSpeedProfile {
         java.util.List<SpeedSetting> steps = new java.util.ArrayList<>();
         stepsOver(distance, andStop, false, steps);
         if (runWithDecoder(steps, startSetting, v0, forward, momentumSeconds) <= distance + MOMENTUM_TOLERANCE_MM) {
+            planSecondsWithDecoder = lastRunSeconds;
             return distance;
         }
         java.util.List<SpeedSetting> atOnce = java.util.Collections.singletonList(
                 new SpeedSetting(andStop ? 0.0f : quantizeToSpeedStep(_throttle, speedStep), 10, andStop));
         float least = runWithDecoder(atOnce, startSetting, v0, forward, momentumSeconds);
+        planSecondsWithDecoder = lastRunSeconds;
         if (least > distance) {
             log.warn("{} can't slow from {} mm/s within {} mm: its decoder's momentum takes it {} mm. "
                     + "Told to slow at once.", _re == null ? "The loco" : _re.getId(), Math.round(v0),
@@ -2368,6 +2398,7 @@ public class RosterSpeedProfile {
             stepsOver(mid, andStop, false, steps);
             if (runWithDecoder(steps, startSetting, v0, forward, momentumSeconds) <= distance) {
                 lo = mid;
+                planSecondsWithDecoder = lastRunSeconds;
             } else {
                 hi = mid;
             }

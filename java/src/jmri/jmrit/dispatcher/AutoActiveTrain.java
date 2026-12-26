@@ -5317,6 +5317,9 @@ public class AutoActiveTrain implements ThrottleListener {
                         AutoActiveTrain.this._maxSpeedScaleKmh,
                         (float) AutoActiveTrain.this._dispatcher.getScale().getScaleRatio(), getIsForward());
                 rosterEntry.getSpeedProfile().changeLocoSpeed(_throttle, distance, speed);
+                if (speed <= 0.0f) {
+                    coastWithDecoder(rosterEntry.getSpeedProfile());
+                }
                 speedProfileStoppingIsRunning = true;
                 targetSpeed = speed;
             } else {
@@ -5362,6 +5365,21 @@ public class AutoActiveTrain implements ThrottleListener {
                 profile.planApproachToMinOverDistance(throttle, distanceMm, plannerFactor, asBefore);
             } else {
                 profile.planStopToZeroOverDistance(throttle, distanceMm, plannerFactor, asBefore);
+                coastWithDecoder(profile);
+            }
+        }
+
+        /**
+         * The decoder goes on slowing the train after the last command of a
+         * stop planned with its speed profile, which may be the first: a train
+         * that can't stop within the distance is told to stop at once, and is
+         * still moving. It isn't taken to have stopped until then.
+         */
+        private void coastWithDecoder(RosterSpeedProfile profile) {
+            float seconds = profile.getPlanSecondsWithDecoder();
+            if (seconds > 0.0f) {
+                coastUntilNanos = System.nanoTime() + (long) (seconds * 1.0e9);
+                coasting = true;
             }
         }
 
