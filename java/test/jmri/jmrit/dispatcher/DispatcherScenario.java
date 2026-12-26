@@ -372,6 +372,8 @@ public final class DispatcherScenario {
             for (ActiveTrain at : new ArrayList<>(dispatcher.getActiveTrainsList())) {
                 dispatcher.terminateActiveTrain(at, true, false);
             }
+            // or it could still be looking for Sections to release as the trains go
+            dispatcher.queueWaitForEmpty();
         }
         SimulationTestUtil.removeTrains();
         undo.forEach(Runnable::run);
