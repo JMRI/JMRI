@@ -89,6 +89,15 @@ public class AutoAllocate implements Runnable {
         avoidance = new DeadlockAvoidance(_dispatcher, reservedSections, DeadlockCheck.DEFAULT_BUDGET);
     }
 
+    /**
+     * For tests: what decides, with Prevent Deadlock on.
+     *
+     * @return the deadlock avoidance
+     */
+    DeadlockAvoidance getAvoidance() {
+        return avoidance;
+    }
+
     // operational variables
     private static final jmri.NamedBean.DisplayOptions USERSYS = jmri.NamedBean.DisplayOptions.USERNAME_SYSTEMNAME;
     private DispatcherFrame _dispatcher = null;

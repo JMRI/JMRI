@@ -619,6 +619,16 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
     private boolean optionsRead = false;
     private AutoTurnouts autoTurnouts = null;
     private AutoAllocate autoAllocate = null;
+
+    /**
+     * For tests: automated allocation.
+     *
+     * @return the allocator, or null with no Layout Editor panel
+     */
+    AutoAllocate getAllocator() {
+        return autoAllocate;
+    }
+
     private OptionsMenu optionsMenu = null;
     private ActivateTrainFrame atFrame = null;
     private EditorManager editorManager = null;
