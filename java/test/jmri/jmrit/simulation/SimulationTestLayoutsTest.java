@@ -186,6 +186,19 @@ public class SimulationTestLayoutsTest {
     }
 
     @Test
+    public void testLevelCrossing() {
+        layout = SimulationTestLayouts.levelCrossing();
+        checkBlocks(layout, new String[]{"Approach", "West", "OverWE", "East", "North", "OverNS", "South"},
+                new double[]{700, 1500, 300, 1200, 1500, 300, 1200});
+        assertTrue(layout.getTurnouts().isEmpty());
+        // the two lines never meet
+        assertEquals(expect("West", "", "East", ""), paths(layout.block("OverWE")));
+        assertEquals(expect("North", "", "South", ""), paths(layout.block("OverNS")));
+        assertEquals(expect("Approach", "", "OverWE", ""), paths(layout.block("West")));
+        assertEquals(expect("OverNS", ""), paths(layout.block("South")));
+    }
+
+    @Test
     public void testRosterEntries() throws IOException, JDOMException {
         for (SimulationTestLayouts.Loco loco : SimulationTestLayouts.Loco.values()) {
             String id = loco.getId();

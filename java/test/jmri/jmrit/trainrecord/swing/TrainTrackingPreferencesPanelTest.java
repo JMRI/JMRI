@@ -19,6 +19,7 @@ import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
 import jmri.util.prefs.InitializationException;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -73,6 +74,24 @@ public class TrainTrackingPreferencesPanelTest extends PreferencesPanelTestBase<
     }
 
     @Test
+    public void testManualTrainsHoldTrackIsSaved() throws InitializationException {
+        assertFalse(prefsPanel.isManualTrainsHoldTrack(), "off unless chosen");
+        ThreadingUtil.runOnGUI(() -> prefsPanel.setManualTrainsHoldTrack(true));
+        assertTrue(prefsPanel.isDirty());
+        assertFalse(preferences.isManualTrainsHoldTrack(), "not until saved");
+        ThreadingUtil.runOnGUI(prefsPanel::savePreferences);
+        assertTrue(preferences.isManualTrainsHoldTrack());
+        assertFalse(prefsPanel.isDirty());
+        TrainTrackingPreferences read = new TrainTrackingPreferences();
+        read.initialize(ProfileManager.getDefault().getActiveProfile());
+        assertTrue(read.isManualTrainsHoldTrack(), "kept with the profile");
+        read.setManualTrainsHoldTrack(false);
+        ThreadingUtil.runOnGUI(() -> prefsPanel.setManualTrainsHoldTrack(false));
+        ThreadingUtil.runOnGUI(prefsPanel::savePreferences);
+        assertFalse(preferences.isManualTrainsHoldTrack());
+    }
+
+    @Test
     public void testRecordSessionsIsSaved() throws InitializationException {
         assertFalse(prefsPanel.isRecordSessions(), "off unless chosen");
         ThreadingUtil.runOnGUI(() -> prefsPanel.setRecordSessions(true));
@@ -110,5 +129,13 @@ public class TrainTrackingPreferencesPanelTest extends PreferencesPanelTestBase<
         preferences = new TrainTrackingPreferences();
         InstanceManager.setDefault(TrainTrackingPreferences.class, preferences);
         prefsPanel = ThreadingUtil.runOnGUIwithReturn(() -> new TrainTrackingPreferencesPanel());
+    }
+
+    @AfterEach
+    @Override
+    public void tearDown() {
+        // turning manual trains holding track on makes the Block manager
+        JUnitUtil.deregisterBlockManagerShutdownTask();
+        super.tearDown();
     }
 }

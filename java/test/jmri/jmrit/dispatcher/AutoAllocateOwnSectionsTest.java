@@ -191,6 +191,7 @@ public class AutoAllocateOwnSectionsTest {
     public void tearDown() throws InterruptedException {
         aa.setAbort();
         allocator.join(10000);
+        JUnitUtil.deregisterBlockManagerShutdownTask();
         JUnitUtil.tearDown();
     }
 

@@ -179,6 +179,18 @@ public class TrainHolds extends PropertyChangeSupport
     }
 
     /**
+     * Whether Blocks are given the trains they may still hold, asked without
+     * starting holding.
+     *
+     * @return true if holding has been started and is on
+     * @since 5.19.4
+     */
+    public static boolean isHolding() {
+        return InstanceManager.containsDefault(TrainHolds.class)
+                && InstanceManager.getDefault(TrainHolds.class).isEnabled();
+    }
+
+    /**
      * @return true if Blocks are given the trains they may still hold
      */
     public boolean isEnabled() {

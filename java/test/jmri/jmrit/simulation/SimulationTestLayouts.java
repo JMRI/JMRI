@@ -14,6 +14,7 @@ import javax.annotation.Nonnull;
 import jmri.DccLocoAddress;
 import jmri.jmrit.display.layoutEditor.HitPointType;
 import jmri.jmrit.display.layoutEditor.LayoutTurnout;
+import jmri.jmrit.display.layoutEditor.LevelXing;
 import jmri.jmrit.display.layoutEditor.PositionablePoint;
 import jmri.jmrit.roster.Roster;
 import jmri.jmrit.roster.RosterEntry;
@@ -35,7 +36,8 @@ import org.jdom2.JDOMException;
  * <li>{@link #terminus()}: an approach, a throat turnout and two platform
  * roads ending at end bumpers;
  * <li>{@link #junctionWithCrossover()}: double track with a crossover between
- * the lines, and a junction where a branch line leaves one of them.
+ * the lines, and a junction where a branch line leaves one of them;
+ * <li>{@link #levelCrossing()}: two lines that cross on the level.
  * </ul>
  * The locos ({@link Loco}) are made up, not anyone's real ones. Each is
  * written as a roster file in the format DecoderPro uses, with CV3, CV4 and
@@ -213,6 +215,42 @@ public final class SimulationTestLayouts {
         b.track(junction, HitPointType.TURNOUT_C, b.endBumper(1600, 80), HitPointType.POS_POINT, "Branch");
         b.track(b.endBumper(100, 300), HitPointType.POS_POINT, xo, HitPointType.TURNOUT_D, "Down1");
         b.track(xo, HitPointType.TURNOUT_C, b.endBumper(1600, 300), HitPointType.POS_POINT, "Down2");
+        return b.build();
+    }
+
+    /**
+     * Two lines that cross on the level, each with a Block of its own over the
+     * crossing. All ends are end bumpers.
+     * <pre>
+     *                            North
+     *                              |
+     *   |- Approach -- West -- OverWE/OverNS -- East -|
+     *                              |
+     *                            South
+     * </pre>
+     * Blocks and lengths: Approach 700 mm, West 1500, OverWE 300, East 1200,
+     * North 1500, OverNS 300, South 1200. A train from Approach is seen to
+     * come into West, so train tracking knows where in it the train is.
+     *
+     * @return the layout
+     */
+    @Nonnull
+    public static SimulationTestLayout levelCrossing() {
+        SimulationLayoutBuilder b = new SimulationLayoutBuilder("Level crossing");
+        b.block("Approach", 700);
+        b.block("West", 1500);
+        b.block("OverWE", 300);
+        b.block("East", 1200);
+        b.block("North", 1500);
+        b.block("OverNS", 300);
+        b.block("South", 1200);
+        LevelXing x = b.levelCrossing("Over", "OverWE", "OverNS", 700, 300);
+        PositionablePoint a1 = b.anchor(300, 300);
+        b.track(b.endBumper(100, 300), HitPointType.POS_POINT, a1, HitPointType.POS_POINT, "Approach");
+        b.track(a1, HitPointType.POS_POINT, x, HitPointType.LEVEL_XING_A, "West");
+        b.track(x, HitPointType.LEVEL_XING_C, b.endBumper(1300, 300), HitPointType.POS_POINT, "East");
+        b.track(b.endBumper(700, 50), HitPointType.POS_POINT, x, HitPointType.LEVEL_XING_B, "North");
+        b.track(x, HitPointType.LEVEL_XING_D, b.endBumper(700, 550), HitPointType.POS_POINT, "South");
         return b.build();
     }
 

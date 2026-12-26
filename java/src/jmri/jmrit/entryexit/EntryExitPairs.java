@@ -114,7 +114,7 @@ public class EntryExitPairs extends VetoableChangeSupport implements Manager<Des
                 for (jmri.Block b : dp.getHeldBlocks()) {
                     if (jmri.BlockHolders.isSameTrack(track, b)) {
                         list.add(new jmri.BlockHolders.Holding(dp, jmri.BlockHolders.Kind.ENTRY_EXIT,
-                                Bundle.getMessage("HeldByRoute", dp.getDisplayName())));
+                                Bundle.getMessage("HeldByRoute", dp.getDisplayName()), dp::isFor));
                         break;
                     }
                 }
@@ -235,26 +235,29 @@ public class EntryExitPairs extends VetoableChangeSupport implements Manager<Des
     }
 
     /**
-     * What holds track a route would use, when routes keep off held track.
+     * What holds track a route would use: a manual train, or, when routes keep
+     * off held track, any other system. A manual train in the Block the route
+     * starts in is the one the route is for, so what it holds doesn't count.
      *
      * @param blocks the route's Blocks
-     * @return the first holding by Dispatcher, a Warrant or a moving train,
-     *         or null if there is none or routes don't keep off held track
+     * @param start  the Block the route starts in
+     * @return the first holding to keep off, or null if there is none
      */
     @javax.annotation.CheckForNull
-    jmri.BlockHolders.Holding heldElsewhere(@Nonnull List<LayoutBlock> blocks) {
-        if (!keepOffHeldTrack) {
-            return null;
-        }
+    jmri.BlockHolders.Holding heldElsewhere(@Nonnull List<LayoutBlock> blocks, @Nonnull LayoutBlock start) {
         jmri.BlockHolders holders = InstanceManager.getDefault(jmri.BlockHolders.class);
         for (LayoutBlock lb : blocks) {
             jmri.Block b = lb.getBlock();
             if (b == null) {
                 continue;
             }
-            jmri.BlockHolders.Holding h = holders.getHolding(b, x -> x.getKind() == jmri.BlockHolders.Kind.DISPATCHER
-                    || x.getKind() == jmri.BlockHolders.Kind.WARRANT
-                    || x.getKind() == jmri.BlockHolders.Kind.MOVING_TRAIN);
+            // a manual train's track always: there is none unless manual trains hold track
+            jmri.BlockHolders.Holding h = holders.getHolding(b, x -> (x.getKind() == jmri.BlockHolders.Kind.MANUAL_TRAIN
+                    && !(x.getHolder() instanceof jmri.TrainRecord
+                            && ((jmri.TrainRecord) x.getHolder()).getBlocks().contains(start.getBlock())))
+                    || (keepOffHeldTrack && (x.getKind() == jmri.BlockHolders.Kind.DISPATCHER
+                            || x.getKind() == jmri.BlockHolders.Kind.WARRANT
+                            || x.getKind() == jmri.BlockHolders.Kind.MOVING_TRAIN)));
             if (h != null) {
                 return h;
             }

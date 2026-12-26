@@ -1,22 +1,28 @@
 package jmri.jmrit.dispatcher;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import jmri.Block;
 import jmri.InstanceManager;
+import jmri.Section;
 import jmri.TrainRecord;
 import jmri.TrainRecord.Detection;
 import jmri.TrainRecord.DetectionMarker;
 import jmri.TrainRecord.LengthSource;
 import jmri.TrainRecordManager;
+import jmri.implementation.DefaultSection;
 import jmri.implementation.DefaultTransit;
 import jmri.jmrit.dispatcher.ActiveTrain.TrainDetection;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
 
 import org.junit.jupiter.api.*;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
 
 /**
  * Tests for {@link ActiveTrainRecords} and the record an {@link ActiveTrain}
@@ -169,6 +175,64 @@ public class ActiveTrainRecordsTest {
         assertEquals(Detection.ENTIRE_TRAIN, ActiveTrain.toRecordDetection(TrainDetection.TRAINDETECTION_WHOLETRAIN));
         assertEquals(Detection.HEAD_ONLY, ActiveTrain.toRecordDetection(TrainDetection.TRAINDETECTION_HEADONLY));
         assertEquals(Detection.HEAD_AND_TAIL, ActiveTrain.toRecordDetection(TrainDetection.TRAINDETECTION_HEADANDTAIL));
+    }
+
+    /**
+     * The record says a train is kept to its Sections while Dispatcher runs
+     * it, and not from the moment it is being terminated, before any Section
+     * is released.
+     */
+    @Test
+    public void testNotKeptToItsSectionsOnceBeingTerminated() {
+        ActiveTrain at = trainWithASection();
+        TrainRecord r = ActiveTrainRecords.link(at);
+        ThreadingUtil.runOnLayout(() -> at.setMode(ActiveTrain.AUTOMATIC));
+        assertTrue(r.isKeptToReservedBlocks(), "Dispatcher runs it");
+        List<Boolean> told = new ArrayList<>();
+        r.addPropertyChangeListener(TrainRecord.PROPERTY_RESERVED_BLOCKS, e -> told.add(r.isKeptToReservedBlocks()));
+        ThreadingUtil.runOnLayout(at::setTerminating);
+        assertEquals(List.of(false), told);
+        assertEquals(1, r.getReservedBlocks().size(), "its Section not released yet");
+        assertTrue(at.isHolderFor(r));
+        assertFalse(at.isHolderFor(manager.newRecord("Another")));
+    }
+
+    /**
+     * Another thread puts a train in automatic mode, and before its record is
+     * told, the train is put in manual mode on the layout thread (Swing
+     * thread): the record is left with the later.
+     */
+    @Test
+    public void testRecordHasTheLaterOfTwoChanges() {
+        ActiveTrain at = trainWithASection();
+        TrainRecord r = ActiveTrainRecords.link(at);
+        ThreadingUtil.runOnLayout(() -> {
+            Thread other = new Thread(() -> at.setMode(ActiveTrain.AUTOMATIC), "automatic mode");
+            other.start();
+            try {
+                other.join();
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+            at.setMode(ActiveTrain.MANUAL);
+        });
+        ThreadingUtil.runOnLayout(() -> { }); // what the other thread asked for is done before this
+        assertFalse(r.isKeptToReservedBlocks(), "a person drives it");
+    }
+
+    private static ActiveTrain trainWithASection() {
+        DispatcherFrame dispatcher = mock(DispatcherFrame.class);
+        InstanceManager.setDefault(DispatcherFrame.class, dispatcher);
+        ActiveTrain at = userTrain("1A23");
+        at.setDispatcher(dispatcher);
+        Section s = new DefaultSection("TS1");
+        Block b = new Block("IB1", "B1");
+        b.setState(Block.UNOCCUPIED);
+        s.addBlock(b);
+        s.setState(Section.FORWARD);
+        AllocatedSection as = new AllocatedSection(s, at, 1, null, 0);
+        at.addAllocatedSection(as);
+        return at;
     }
 
     @BeforeEach

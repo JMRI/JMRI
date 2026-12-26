@@ -108,7 +108,10 @@
           as each starts by itself; before one that waits for a start sensor or a start time, it is
           taken to stand where it ended.
           A train waiting for track gains one step of priority for each minute it waits, so that
-          trains of higher priority go first but no train waits for ever.</p>
+          trains of higher priority go first but no train waits for ever.
+          <span class="since">since 5.19.4</span>Track that something else holds, such as a train
+          driven by hand or a Warrant that Dispatcher keeps off, counts as not free: a train isn't
+          sent on its way to it.</p>
 
           <p>When a train is started where the Active Trains can't all run their Transits, for
           example two trains booked head on over a single line with nowhere to pass, a warning
