@@ -42,6 +42,10 @@
         <li>Phil Abernathy, <!-- Paelgin -->
          who updated the AnyRail export-import documentation.</li>
 
+        <li>@adimann77, 
+            who provided a update for the Layout Editor's turnout drawing
+        </li>
+
         <li>Sakae Akanuma provided a Japanese translation.</li>
 
         <li>Peter Akers, <!-- flash62au -->
@@ -366,6 +370,9 @@
 
         <li>Luca Dentella, who contributed the CmdMapper script.</li>
 
+        <Li>@detami01, 
+            who provided definitions for the MD Electronics decoders.
+
         <li>Pino Di Biasi, who contributed an Italian signal system</li>
 
         <li>Kevin Dickerson, who figured out the ECoS protocol so JMRI could connect to one and
@@ -579,6 +586,9 @@
         <li>Max Hearnden, <!-- MaxHearnden -->
         who improved how local HTML help is handled.</li>
 
+        <li>Georgia Hilton,
+        who helped debug a USB disconnect/reconnect issue.</li>
+
         <li>William Hipple, who registered the JMRI.org and DecoderPro.org domains for us</li>
 
         <li><a href="https://github.com/JMRI/JMRI/pulls?q=author%3ABHoffman351+">Brett Hoffman</a>,
@@ -721,6 +731,9 @@
 
         <li>Bo Leer-Andersen <!-- GitHub: boleer -->
         who brought a lot of interfaces up to date.</li>
+
+        <li>Phillip Liesenfeld, <!-- philogical  -->
+        who fixed a Dispatcher bug.</li>
 
         <li>Karl Johan Lisby, <!-- kjlisby  -->
         who made large improvements to the Uhlenbrock Intellibox support and contributed the
