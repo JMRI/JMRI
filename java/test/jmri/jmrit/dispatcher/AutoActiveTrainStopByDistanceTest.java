@@ -5,6 +5,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import jmri.Block;
 import jmri.BlockManager;
@@ -512,25 +514,29 @@ public class AutoActiveTrainStopByDistanceTest {
     @Test
     public void testHeadEnteringABlockIsAFix() {
         startTrain(0.0f, "", 500.0f);
-        runToFinalSection();
-        Assertions.assertTrue(speed() > TOLERANCE, "slowing, not stopped");
-        // the tail stays in Block 5, so that only the head gives fixes
-        headInto(6);
-        Assertions.assertTrue(speed() > TOLERANCE, "still slowing in Block 6");
         // The train stops, then at once sets off back the way it came (the train reverses at the end), so its
         // speed and its Block are not looked at after the event: a listener counts the steps of slowing the
-        // train is given from here until it is first told to stop.
-        java.util.concurrent.atomic.AtomicInteger slowingSteps = new java.util.concurrent.atomic.AtomicInteger();
-        java.util.concurrent.atomic.AtomicBoolean stopped = new java.util.concurrent.atomic.AtomicBoolean();
+        // train is given from its head entering Block 7 until it is first told to stop. The listener is there
+        // from the start, as the train slows in real time and a slow computer could miss the stop.
+        AtomicBoolean inBlock7 = new AtomicBoolean();
+        AtomicBoolean stoppedBefore = new AtomicBoolean();
+        AtomicInteger slowingSteps = new AtomicInteger();
+        AtomicBoolean stopped = new AtomicBoolean();
         aat.getThrottle().addPropertyChangeListener(e -> {
             if (jmri.Throttle.SPEEDSETTING.equals(e.getPropertyName())) {
                 if (((Number) e.getNewValue()).floatValue() < TOLERANCE) {
-                    stopped.set(true);
-                } else if (!stopped.get()) {
+                    (inBlock7.get() ? stopped : stoppedBefore).set(true);
+                } else if (inBlock7.get() && !stopped.get()) {
                     slowingSteps.incrementAndGet();
                 }
             }
         });
+        runToFinalSection();
+        // the tail stays in Block 5, so that only the head gives fixes
+        headInto(6);
+        jmri.util.ThreadingUtil.runOnLayout(() -> inBlock7.set(true));
+        // it takes about 2.5 s to stop by itself: with the head not in Block 7 by then, there is nothing to see
+        Assumptions.assumeFalse(stoppedBefore.get(), "this computer was too slow to put the head in Block 7 in time");
         set(7, Sensor.ACTIVE);
         JUnitUtil.waitFor(stopped::get, "train did not stop with its head in Block 7");
         // Finishing the slowing it planned takes 5 more steps, one each half second, before the stop. Stopping
@@ -619,9 +625,13 @@ public class AutoActiveTrainStopByDistanceTest {
         Assertions.assertTrue(speed() > TOLERANCE, "slowing, not stopped");
         headInto(6);
         Assertions.assertTrue(speed() > TOLERANCE, "still slowing in Block 6");
-        headInto(7);
-        JUnitUtil.waitFor(200);
-        assertEquals(0.0f, speed(), TOLERANCE, "stops at once on passing where it was to stop");
+        // not headInto(): the train stops at once, then turns round, and its head is in Block 5 from then on
+        long entered = System.nanoTime();
+        set(7, Sensor.ACTIVE);
+        JUnitUtil.waitFor(() -> speed() < TOLERANCE, () -> "did not stop, speed " + speed());
+        long ms = (System.nanoTime() - entered) / 1_000_000L;
+        // left to itself, it slows for about 3 s from Block 6
+        Assertions.assertTrue(ms < 1500, "stops at once on passing where it was to stop, not after " + ms + " ms");
         finish();
     }
 

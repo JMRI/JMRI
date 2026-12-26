@@ -95,6 +95,54 @@ public class SimulationTestUtilTest {
         assertThrows(IllegalStateException.class, () -> SimulationTestUtil.truth(t), "not placed");
     }
 
+    /** So long for the trains, though the test's own thread was held up, and the train went as far as that. */
+    @Test
+    public void testLetRunIsTheTrainsTime() {
+        Block[] b = SimulationTestUtil.line(3000, "A", "B");
+        VirtualTrain t = SimulationTestUtil.train("T", 3, 100, 200);
+        SimulationTestUtil.place(t, b[0], null, 150);
+        SimulationTestUtil.throttle(3).setSpeedSetting(1.0f);
+        SimulationTestUtil.waitForTruth(x -> x.getTrains().get(0).getSpeedMmPerSecond() == 200.0, "at full speed");
+        SimulationTruth before = SimulationTestUtil.truth();
+        SimulationTestUtil.letRun(1000);
+        SimulationTruth after = SimulationTestUtil.truth();
+        double ran = after.getTrains().get(0).getFrontPositionMm() - before.getTrains().get(0).getFrontPositionMm();
+        double seconds = (after.getTimeNanos() - before.getTimeNanos()) / 1.0e9;
+        assertTrue(seconds >= 1.0, "ran for " + seconds + " s");
+        assertEquals(200.0 * seconds, ran, 0.01, "as far as its time says");
+    }
+
+    /** Nothing moves: it returns all the same. */
+    @Test
+    public void testLetRunWithNoTrain() {
+        long before = System.nanoTime();
+        SimulationTestUtil.letRun(50);
+        assertTrue(System.nanoTime() - before >= 50_000_000L);
+    }
+
+    @Test
+    public void testShow() {
+        Block b = SimulationTestUtil.block("A", 500);
+        Sensor sensor = Objects.requireNonNull(b.getSensor());
+        java.util.List<Object> states = new java.util.concurrent.CopyOnWriteArrayList<>();
+        sensor.addPropertyChangeListener(Sensor.PROPERTY_KNOWN_STATE, e -> states.add(e.getNewValue()));
+        SimulationTestUtil.show(b, Sensor.ACTIVE, 100);
+        assertEquals(java.util.List.of(Sensor.ACTIVE, Sensor.INACTIVE), states);
+    }
+
+    /** A wait that fails says what there was to see. */
+    @Test
+    public void testFailedWaitSaysWhatItSaw() {
+        Block[] b = SimulationTestUtil.line(300, "A", "B");
+        SimulationTestUtil.place(SimulationTestUtil.train("T", 3, 100, 200), b[0], null, 250);
+        JUnitUtil.WAITFOR_MAX_DELAY = 100; // put back by JUnitUtil.setUp()
+        String message = Objects.requireNonNull(assertThrows(org.opentest4j.AssertionFailedError.class,
+                () -> SimulationTestUtil.waitFor(() -> false, "the moon")).getMessage());
+        assertTrue(message.contains("the moon; after "), message);
+        assertTrue(message.contains("the layout thread answered in "), message);
+        assertTrue(message.contains(" T front A 250 mm, 0 mm/s;"), message);
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();
