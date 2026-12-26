@@ -388,13 +388,14 @@ public final class InstanceManager {
     public <T> T getInstance(@Nonnull Class<T> type) {
         log.trace("getOptionalDefault of type {}", type.getName());
         synchronized (type) {
+            // before the look at replaced: clearAll() sets that, then clears every type it finds a list of
+            List<T> l = getInstances(type);
             if (replaced) {
                 InstanceManager current = getDefault();
                 if (current != this) {
                     return current.getInstance(type);
                 }
             }
-            List<T> l = getInstances(type);
             if (l.isEmpty()) {
                 // example of tracing where something is being initialized
                 log.trace("jmri.implementation.SignalSpeedMap init", new Exception());
@@ -958,7 +959,11 @@ public final class InstanceManager {
         replaced = true;
 
         // continue to clean up this one
-        new HashSet<>(managerLists.keySet()).forEach(this::clear);
+        Set<Class<?>> types;
+        synchronized (managerLists) { // a lookup under way may be adding its type
+            types = new HashSet<>(managerLists.keySet());
+        }
+        types.forEach(this::clear);
         managerLists.keySet().forEach(type -> {
             if (getInitializationState(type) != InitializationState.NOTSET) {
                 log.warn("list of {} was reinitialized during clearAll", type, new Exception());
