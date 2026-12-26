@@ -43,11 +43,15 @@ public class SimulatorAdapter extends SerialPortController implements Runnable {
     public String openPort(String portName, String appName) {
         try {
             PipedOutputStream tempPipeI = new ImmediatePipedOutputStream();
+            PipedOutputStream tempPipeO = new ImmediatePipedOutputStream();
+            // don't closed these temporary pipes, they continue to be used below
+
             pout = new DataOutputStream(tempPipeI);
             inpipe = new DataInputStream(new PipedInputStream(tempPipeI));
-            PipedOutputStream tempPipeO = new ImmediatePipedOutputStream();
+            
             outpipe = new DataOutputStream(tempPipeO);
             pin = new DataInputStream(new PipedInputStream(tempPipeO));
+            
             opened = true;
             return null; // indicates OK return
         } catch (java.io.IOException e) {
