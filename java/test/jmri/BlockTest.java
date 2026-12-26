@@ -979,6 +979,15 @@ public class BlockTest {
     }
 
     @Test
+    public void testRouteLengthOfALoopJoinedToOneBlockAtBothEnds() {
+        Block turnout = new Block("IB1");
+        Block loop = new Block("IB2");
+        loop.setLength(900f);
+        assertEquals(900f, loop.getRouteLengthMm(turnout, turnout), "in and out by the same Block: the Block's length");
+        assertFalse(loop.hasRouteLength(turnout, turnout));
+    }
+
+    @Test
     public void testRouteLengthsKeptApartWhateverTheNames() {
         // without encoding, both ways would be stored under the same key
         Block x = new Block("IBx|IBy");

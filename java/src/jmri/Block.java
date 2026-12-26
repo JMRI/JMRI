@@ -1104,13 +1104,15 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
      * Get the length of a way through this Block.
      *
      * @param from the neighbour at one end
-     * @param to   the neighbour at the other end
+     * @param to   the neighbour at the other end; the same one where both
+     *             ends join it, as they do in a reversing loop that is one
+     *             Block
      * @return the length set for the way, mm, or this Block's length if none
-     *         has been set
+     *         has been set, as none can be between a neighbour and itself
      * @since 5.19.1
      */
     public float getRouteLengthMm(@Nonnull Block from, @Nonnull Block to) {
-        Float set = routeLengthSet(new WayThrough(from, to));
+        Float set = from == to ? null : routeLengthSet(new WayThrough(from, to));
         return set == null ? getLengthMm() : set;
     }
 
@@ -1122,7 +1124,7 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
      * @since 5.19.1
      */
     public boolean hasRouteLength(@Nonnull Block from, @Nonnull Block to) {
-        return routeLengthSet(new WayThrough(from, to)) != null;
+        return from != to && routeLengthSet(new WayThrough(from, to)) != null;
     }
 
     /**
