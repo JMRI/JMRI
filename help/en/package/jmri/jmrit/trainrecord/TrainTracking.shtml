@@ -272,6 +272,19 @@
       it is, and <strong>History</strong> lists the last 20
       things that happened in the Block.</p>
 
+      <p><span class="since">since 5.19.4</span>The same menu is offered on a turnout, slip or
+      level crossing that has no menu of its own in operating mode, with an entry for each of its
+      Blocks. Under <strong>Holds</strong> the dialog also names whatever else holds the Block's
+      track: a train about to enter it, a manual train, Dispatcher, a Warrant or an Entry/Exit
+      route.</p>
+
+      <h2 id="heldTrack">Held Track</h2>
+
+      <p><span class="since">since 5.19.4</span><strong>Tools &gt; Train Tracking &gt; Held
+      Track...</strong> lists every Block whose track is held now and what holds it, read again
+      every second. Select a row and press <strong>Block...</strong> to open that Block's
+      dialog.</p>
+
       <h2 id="logixng">LogixNG</h2>
 
       <p><span class="since">since 5.19.2</span>LogixNG has a <strong>Train tracking</strong>
