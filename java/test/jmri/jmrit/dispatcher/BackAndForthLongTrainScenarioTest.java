@@ -1,5 +1,6 @@
 package jmri.jmrit.dispatcher;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
@@ -119,6 +120,46 @@ public class BackAndForthLongTrainScenarioTest {
         s.waitFor(() -> !at.isTransitReversed(), "at its start again");
     }
 
+    /**
+     * The train turns back in Main standing in West and Line4 as well. As it
+     * comes back into Line3, that is its current Section, not Main still; and
+     * it is told to stop at its start in Line2, not in Main.
+     */
+    @Test
+    public void testItsCurrentSectionKeepsUpThroughTwoItStandsIn() throws Exception {
+        ActiveTrain at = run("none", true);
+        keepsUp(at, "Main", "Line3", "Line2");
+    }
+
+    /**
+     * The train turns back in Line1 standing in East and Main as well. Main is
+     * long enough for it, so it leaves East before it comes into the next
+     * Section, West.
+     */
+    @Test
+    public void testItsCurrentSectionKeepsUpWhenItLeavesOneBeforeTheNext() throws Exception {
+        ActiveTrain at = run("none", true, "Line4", "Line3", "Line4", "West", "Main", "East", "Line1");
+        keepsUp(at, "Line1", "West", "Line4");
+    }
+
+    private void keepsUp(ActiveTrain at, String turnsIn, String next, String start) {
+        AutoActiveTrain aat = at.getAutoActiveTrain();
+        for (int i = 1; i <= 2; i++) {
+            s.waitFor(at::isTransitReversed, "turned back " + i);
+            assertEquals(3, SimulationTestUtil.truth(train).getBlocks().size(), "it stands in three Sections");
+            assertTrue(SimulationTestUtil.truth(train).getBlocks().contains(s.block(turnsIn)), "in " + turnsIn);
+            s.waitFor(() -> SimulationTestUtil.truth(train).getBlocks().contains(s.block(next)), "into " + next);
+            s.waitFor(() -> currentBlockOf(aat) == s.block(next), next + " its current Section " + i);
+            s.waitFor(() -> SimulationTestUtil.truth(train).getBlocks().contains(s.block(start)), "into " + start);
+            s.waitFor(() -> currentBlockOf(aat) == s.block(start), start + " its current Section " + i);
+            s.waitFor(() -> !at.isTransitReversed(), "at its start again " + i);
+        }
+    }
+
+    private static Block currentBlockOf(AutoActiveTrain aat) {
+        return aat.getCurrentAllocatedSection().getSection().getEntryBlock();
+    }
+
     private void returns(ActiveTrain at, int time) {
         s.waitFor(at::isTransitReversed, "turned back in Main " + time);
         s.waitFor(() -> !at.isTransitReversed(), "at its start again " + time);
@@ -126,6 +167,16 @@ public class BackAndForthLongTrainScenarioTest {
     }
 
     private ActiveTrain run(String signals, boolean reckoned) throws Exception {
+        return run(signals, reckoned, "Line2", "Line1", "Line2", "Line3", "Line4", "West", "Main");
+    }
+
+    /**
+     * @param start  the Block the train starts in
+     * @param behind the Block behind it
+     * @param way    the Sections of its Transit
+     */
+    private ActiveTrain run(String signals, boolean reckoned, String start, String behind, String... way)
+            throws Exception {
         String[][] from = {{"Line1", "East"}, {"Line2", "Line1"}, {"Line3", "Line2"}, {"Line4", "Line3"},
             {"West", "Line4"}, {"Main", "West"}, {"Loop", "West"}, {"East", "Main|Loop"}};
         Section[] all = new Section[from.length];
@@ -140,10 +191,17 @@ public class BackAndForthLongTrainScenarioTest {
         train = VirtualTrain.builder("Goods")
                 .loco(SimulatedLoco.builder(SimulationTestLayouts.rosterEntry(DIESEL)).length(200).build())
                 .length(length).detection(Detection.entireTrain()).build();
-        SimulationTestUtil.place(train, s.block("Line2"), s.block("Line1"), 500);
-        s.waitFor(() -> s.block("Line2").getState() == Block.OCCUPIED, "train seen in Line2");
-        TrainInfo info = s.trainInfo(s.transit("Out", all[1], all[2], all[3], all[4], all[5]), DIESEL, length,
-                "Line2", "Main");
+        SimulationTestUtil.place(train, s.block(start), s.block(behind), 500);
+        s.waitFor(() -> s.block(start).getState() == Block.OCCUPIED, "train seen in " + start);
+        Section[] sections = new Section[way.length];
+        for (int i = 0; i < way.length; i++) {
+            for (int j = 0; j < all.length; j++) {
+                if (from[j][0].equals(way[i])) {
+                    sections[i] = all[j];
+                }
+            }
+        }
+        TrainInfo info = s.trainInfo(s.transit("Out", sections), DIESEL, length, start, way[way.length - 1]);
         info.setTrainDetection(TrainDetection.TRAINDETECTION_WHOLETRAIN);
         info.setMaxSpeed(0.8f);
         info.setUseSpeedProfile(true);
