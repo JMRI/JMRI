@@ -25,6 +25,26 @@ public class OptionsFileTest {
     }
 
     @Test
+    public void testDispatcherOpensWithSavedOptions(@TempDir File tempDir) throws Exception {
+        Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+        File file = new File(tempDir, "dispatcheroptions.xml");
+        OptionsFile.setDefaultFileName(file.getPath());
+        try {
+            DispatcherFrame d = InstanceManager.getDefault(DispatcherFrame.class);
+            d.setHoldTurnouts(false);
+            InstanceManager.getDefault(OptionsFile.class).writeDispatcherOptions(d);
+            JUnitUtil.dispose(d);
+            InstanceManager.reset(DispatcherFrame.class);
+
+            d = InstanceManager.getDefault(DispatcherFrame.class);
+            Assert.assertFalse("as saved", d.getHoldTurnouts());
+            JUnitUtil.dispose(d);
+        } finally {
+            OptionsFile.setDefaultFileName("java/test/jmri/jmrit/dispatcher/dispatcheroptions.xml");
+        }
+    }
+
+    @Test
     public void testStopByDistanceAsBeforeIsOffUnlessSavedOn(@TempDir File tempDir) throws Exception {
         Assume.assumeFalse(GraphicsEnvironment.isHeadless());
         // a copy of an options file written before the option existed
