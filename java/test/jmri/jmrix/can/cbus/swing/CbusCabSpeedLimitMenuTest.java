@@ -64,6 +64,17 @@ public class CbusCabSpeedLimitMenuTest {
                 .anyMatch(x -> x.getClass().getName().startsWith(CbusCabSpeedLimiter.class.getName())));
     }
 
+    /** So does disposing of a connection that is disabled, whose memo no longer gives what it has. */
+    @Test
+    public void testDisposedOfWithADisabledConnection() {
+        CbusCabSpeedLimiter.setMode(memo, Mode.SHARE);
+        JUnitUtil.waitFor(() -> memo.getFromMap(CbusCabSpeedLimiter.class) != null, "made");
+        memo.setDisabled(true);
+        memo.dispose();
+        Assertions.assertFalse(InstanceManager.getDefault(jmri.ShutDownManager.class).getRunnables().stream()
+                .anyMatch(x -> x.getClass().getName().startsWith(CbusCabSpeedLimiter.class.getName())));
+    }
+
     @BeforeEach
     public void setUp() throws IOException {
         JUnitUtil.setUp();
@@ -80,6 +91,8 @@ public class CbusCabSpeedLimitMenuTest {
 
     @AfterEach
     public void tearDown() {
+        // the profile outlasts this class: a later test's connection would start a limiter too
+        new CbusPreferences().setCabSpeedLimits(memo.getSystemPrefix(), Mode.OFF);
         tc.terminateThreads();
         memo.dispose();
         memo = null;

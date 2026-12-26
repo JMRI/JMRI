@@ -295,6 +295,13 @@ public class CbusConfigurationManager extends jmri.jmrix.can.ConfigurationManage
         
         InstanceManager.deregister(cf, jmri.jmrix.swing.ComponentFactory.class);
 
+        // memo disposal passes over what a disabled connection has
+        CbusCabSpeedLimiter limiter = adapterMemo.getFromMap(CbusCabSpeedLimiter.class);
+        if (limiter != null) {
+            limiter.dispose();
+            adapterMemo.deregister(limiter, CbusCabSpeedLimiter.class);
+        }
+
         if (consistManager != null) {
             InstanceManager.deregister(consistManager, ConsistManager.class);
         }
