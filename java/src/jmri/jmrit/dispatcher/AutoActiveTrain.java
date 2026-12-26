@@ -3222,6 +3222,35 @@ public class AutoActiveTrain implements ThrottleListener {
         return as != null && _stoppedShortIn == as;
     }
 
+    /**
+     * How far the head of the stopped train is known to have gone into a
+     * Section, at the least: from train tracking, less an error in its speed
+     * and the detectors' timing. A train that stands at the Section's stopping
+     * sensor, active, is taken to be at the end of it, where such a sensor is
+     * meant to be.
+     *
+     * @param as the Allocated Section its head is in
+     * @return the distance from the start of the Section, mm; -1 if train
+     *         tracking doesn't know where in it the train is, as with no speed
+     *         profile
+     */
+    float getHeadAtLeastInto(AllocatedSection as) {
+        float length = as.getActualLength();
+        Sensor stop = as.getSection().getState() == Section.REVERSE ? as.getSection().getReverseStoppingSensor()
+                : as.getSection().getForwardStoppingSensor();
+        if (stop != null && stop.getKnownState() == Sensor.ACTIVE) {
+            return length;
+        }
+        TrainHeadPosition tracked = _trackedHead;
+        TrainPositionEstimate estimate = tracked == null ? null : tracked.estimate(System.nanoTime());
+        if (tracked == null || estimate == null || !as.getSection().containsBlock(estimate.getBlock())) {
+            return -1.0f;
+        }
+        float fraction = tracked.isSpeedMeasured() ? TAIL_FIX_MEASURED_FRACTION : TAIL_FIX_UNMEASURED_FRACTION;
+        float inBlock = Math.max(0.0f, (float) estimate.getMinMm() * (1.0f - fraction) - TAIL_FIX_SLACK_MM);
+        return length - as.getLengthRemaining(estimate.getBlock()) + inBlock;
+    }
+
     private synchronized void stopInCurrentSection(int task, StopContext context) {
         if (_currentAllocatedSection == null) {
             log.error("{}: Current allocated section null on entry to stopInCurrentSection", _activeTrain.getTrainName());

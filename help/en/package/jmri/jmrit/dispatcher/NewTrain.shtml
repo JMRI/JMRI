@@ -238,8 +238,8 @@
                 train can be detected. The same as <strong>Head and Tail</strong> with the addition
                 that section or any part of the section may not be reused if occupied.<br>
                 <span class="since">since 5.19.4</span>Such a train is stopped as it enters the last
-                Section of its Transit, so it can come to rest with its tail still in the Sections
-                behind. When its trip ends, the Sections it may still be standing in, going by its
+                Section of its Transit, or stopped part way along it, so it can come to rest with its
+                tail still in the Sections behind. When its trip ends, the Sections it may still be standing in, going by its
                 <a href="#trainlength">length</a>, stay allocated to it until it is terminated or sets
                 off again, so that no other train is sent into them.</li>
               </ul>

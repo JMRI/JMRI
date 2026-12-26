@@ -70,6 +70,7 @@ public class DispatcherFrameAutoReleaseTest {
         AutoActiveTrain aat = mock(AutoActiveTrain.class);
         AutoActiveTrain.AutoEngineer engineer = mock(AutoActiveTrain.AutoEngineer.class);
         when(engineer.isStopped()).thenReturn(false);
+        when(aat.getHeadAtLeastInto(org.mockito.ArgumentMatchers.any())).thenReturn(-1.0f); // place not known
         when(aat.getAutoEngineer()).thenReturn(engineer);
         when(aat.getMaxTrainLengthMM()).thenReturn(trainLengthMM);
         when(at.getAutoActiveTrain()).thenReturn(aat);
@@ -259,6 +260,20 @@ public class DispatcherFrameAutoReleaseTest {
         when(aat.isStoppedShortIn(allocated.get(1))).thenReturn(true);
         headIn(1);
         assertFalse(releaseA(), "stopped on entering B: it need not be wholly in B");
+    }
+
+    /** Where its place in the Section is known, it counts once the train's length of it is behind the head. */
+    @Test
+    public void testStoppedPartWayAlongCountsOnceAllOfItIsIn() {
+        buildTransit(1000);
+        when(at.getTrainDetection()).thenReturn(TrainDetection.TRAINDETECTION_HEADONLY);
+        AutoActiveTrain aat = autoTrain(800);
+        stopped(aat);
+        headIn(1);
+        when(aat.getHeadAtLeastInto(allocated.get(1))).thenReturn(300.0f);
+        assertFalse(releaseA(), "300 mm into B: its tail is in A");
+        when(aat.getHeadAtLeastInto(allocated.get(1))).thenReturn(850.0f);
+        assertTrue(releaseA(), "850 mm into B: all of it is in B");
     }
 
     /**

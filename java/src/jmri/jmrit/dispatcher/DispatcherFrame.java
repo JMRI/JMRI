@@ -3407,6 +3407,8 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
      * than the Section, so that the whole train is in it. That is not so for a
      * train stopped as soon as it entered the Section, as a "Head Only" train
      * is, or one that won't fit: its tail may still be in the Sections behind.
+     * Nor for one that train tracking has part way along it, with its head less
+     * than the train's length in.
      */
     private static boolean isStoppedAndFitsIn(ActiveTrain at, AllocatedSection tas, long trainLengthMM) {
         AutoActiveTrain aat = at.getAutoActiveTrain();
@@ -3414,7 +3416,12 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                 || aat.isStoppedShortIn(tas)) {
             return false;
         }
-        return trainLengthMM <= tas.getSection().getActualLength();
+        if (trainLengthMM > tas.getSection().getActualLength()) {
+            return false;
+        }
+        // one that stopped part way along may have its tail in the Sections behind, though it would fit
+        float headMM = aat.getHeadAtLeastInto(tas);
+        return headMM < 0.0f || headMM >= trainLengthMM;
     }
 
     /**
