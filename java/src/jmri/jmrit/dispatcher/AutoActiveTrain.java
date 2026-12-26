@@ -3647,6 +3647,7 @@ public class AutoActiveTrain implements ThrottleListener {
                         if ((_nextSection != null) && !_activeTrain.isInAllocatedList(_nextSection)) {
                             _dispatcher.queueScanOfAllocationRequests();
                         }
+                        headOnIntoSectionsStoodIn();
                         // can be mid block
                         setupNewCurrentSignal(null, true);
                         setSpeedBySignal();
@@ -3662,6 +3663,70 @@ public class AutoActiveTrain implements ThrottleListener {
                 log.debug("[{}]Invalid action [{}] in executeStopTasksRequest to execute BEGINNING_RESET cancelled", _activeTrain.getActiveTrainName(),task);
                 break;
         }
+    }
+
+    /**
+     * Back at the start of its Transit, a train longer than the Section it
+     * starts from stands on into the Sections after it, which it still holds:
+     * its head is in the furthest of them it stands in, not in the Block it
+     * came back to. Left there, the signal out of that Block, at stop for the
+     * train itself, was the one it waited for, for good. The head is moved on
+     * through the Blocks of those Sections that show occupied. Which Block it
+     * comes into next isn't known until its way on is allocated; the Section
+     * it is taken to be in follows as the train goes on
+     * ({@link #enteredUnseen}).
+     */
+    private void headOnIntoSectionsStoodIn() {
+        AllocatedSection in = _currentAllocatedSection;
+        Block head = _currentBlock;
+        if (in == null || head == null || !_activeTrain.isInAllocatedList(in) || !isLastBlockOnItsWay(in, head)) {
+            return;
+        }
+        boolean moved = false;
+        AllocatedSection next = heldSectionAfter(in);
+        while (next != null) {
+            List<Block> blocks = new ArrayList<>(next.getSection().getBlockList());
+            if (next.getDirection() == Section.REVERSE) {
+                java.util.Collections.reverse(blocks);
+            }
+            boolean throughIt = true;
+            for (Block b : blocks) {
+                if (b.getState() != Block.OCCUPIED) {
+                    throughIt = false;
+                    break;
+                }
+                _previousBlock = head;
+                head = b;
+                moved = true;
+            }
+            next = throughIt ? heldSectionAfter(next) : null;
+        }
+        if (moved) {
+            log.debug("{}: stands on from {} into the Sections after it: its head is in {}",
+                    _activeTrain.getTrainName(), _currentBlock.getDisplayName(USERSYS), head.getDisplayName(USERSYS));
+            Block was = _currentBlock;
+            _currentBlock = head;
+            _nextBlock = null;
+            _activeTrain.setCurrentBlock(was, head);
+        }
+    }
+
+    /** @return true if a Block is the last one of an Allocated Section, the way the train goes through it */
+    private static boolean isLastBlockOnItsWay(AllocatedSection as, Block b) {
+        List<Block> blocks = as.getSection().getBlockList();
+        return !blocks.isEmpty()
+                && blocks.get(as.getDirection() == Section.REVERSE ? 0 : blocks.size() - 1) == b;
+    }
+
+    /** @return the train's allocation of the next Section of its Transit after one, if it holds it; or null */
+    @CheckForNull
+    private AllocatedSection heldSectionAfter(AllocatedSection as) {
+        for (AllocatedSection a : _activeTrain.getAllocatedSectionList()) {
+            if (a != as && a.getSequence() == as.getSequence() + 1) {
+                return a;
+            }
+        }
+        return null;
     }
 
     /**

@@ -23,6 +23,7 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * A train of 1000 mm runs back and forth on the simulated loop between Line2
@@ -37,6 +38,7 @@ public class BackAndForthLongTrainScenarioTest {
 
     private static final SimulationTestLayouts.Loco DIESEL = SimulationTestLayouts.Loco.DIESEL;
     private static final int LENGTH_MM = 1000;
+    private int length = LENGTH_MM;
 
     private DispatcherScenario s;
     private VirtualTrain train;
@@ -53,6 +55,24 @@ public class BackAndForthLongTrainScenarioTest {
         s.dispatcher().setUseStrictTrainTracking(strict);
         ActiveTrain at = run(signals, reckoned);
         for (int i = 1; i <= 3; i++) {
+            returns(at, i);
+        }
+    }
+
+    /**
+     * A train of 900 mm turns back in Main standing in Main and West only: it
+     * has left Line4, which is released, and allocated again for its way back,
+     * so Dispatcher follows its head back to Line2. There it stands in Line3 as
+     * well, beyond the signal out of Line2, which is at stop for the train
+     * itself: its head is in Line3, and it sets off again. The train of 1000 mm
+     * does the same when it stops a little late in Main.
+     */
+    @ParameterizedTest(name = "signals {0}")
+    @ValueSource(strings = {"masts", "heads", "none"})
+    public void testTurnsBackClearOfTheSectionBehind(String signals) throws Exception {
+        length = 900;
+        ActiveTrain at = run(signals, false);
+        for (int i = 1; i <= 2; i++) {
             returns(at, i);
         }
     }
@@ -119,10 +139,10 @@ public class BackAndForthLongTrainScenarioTest {
         }
         train = VirtualTrain.builder("Goods")
                 .loco(SimulatedLoco.builder(SimulationTestLayouts.rosterEntry(DIESEL)).length(200).build())
-                .length(LENGTH_MM).detection(Detection.entireTrain()).build();
+                .length(length).detection(Detection.entireTrain()).build();
         SimulationTestUtil.place(train, s.block("Line2"), s.block("Line1"), 500);
         s.waitFor(() -> s.block("Line2").getState() == Block.OCCUPIED, "train seen in Line2");
-        TrainInfo info = s.trainInfo(s.transit("Out", all[1], all[2], all[3], all[4], all[5]), DIESEL, LENGTH_MM,
+        TrainInfo info = s.trainInfo(s.transit("Out", all[1], all[2], all[3], all[4], all[5]), DIESEL, length,
                 "Line2", "Main");
         info.setTrainDetection(TrainDetection.TRAINDETECTION_WHOLETRAIN);
         info.setMaxSpeed(0.8f);
