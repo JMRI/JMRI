@@ -1992,14 +1992,18 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             removeAllocationRequests(at);
         }
         // remove any allocated sections
-        // except occupied if not a full termination
+        // except, if not a full termination, those occupied and those the train may still stand in
         // from a copy: they can be released on another thread meanwhile
         List<AllocatedSection> sections = new ArrayList<>(allocatedSections);
+        List<AllocatedSection> stoodIn = terminateNow ? List.of() : sectionsTrainMayStandIn(at);
         for (int k = sections.size(); k > 0; k--) {
             AllocatedSection as = sections.get(k - 1);
             try {
                 if (at == as.getActiveTrain()) {
-                    if (terminateNow || as.getSection().getOccupancy() != Section.OCCUPIED) {
+                    if (stoodIn.contains(as)) {
+                        log.debug("{}: Section [{}] kept, the train may still be in it", at.getTrainName(),
+                                as.getSectionName());
+                    } else if (terminateNow || as.getSection().getOccupancy() != Section.OCCUPIED) {
                         releaseAsTripEnds(as, terminateNow);
                     } else {
                         log.debug("Section[{}] State [{}]", as.getSection().getUserName(), as.getSection().getState());
@@ -3227,8 +3231,9 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                     for (AllocatedSection as : sectionsToCheck) {
                         foundOne = false;
                         if (as.getExited() && (as.getSection().getOccupancy() != Section.OCCUPIED)
-                                && (as.getAllocationNumber() != -1)) {
-                            // possible candidate for deallocation - check order
+                                && (as.getAllocationNumber() != -1) && !as.getActiveTrain().isTerminating()) {
+                            // possible candidate for deallocation (terminating a train releases its Sections
+                            // itself, its occupied Section perhaps first) - check order
                             foundOne = (as.getAllocationNumber() == firstAllocationNumber.get(as.getActiveTrain()));
 
                             // The train must have one occupied section.
@@ -3399,15 +3404,64 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
     /*
      * Whether an automatic train has stopped in a Section and is no longer
-     * than the Section, so that the whole train is in it. Where in the Section
-     * it stopped is not known, so how it was stopped doesn't matter.
+     * than the Section, so that the whole train is in it. That is not so for a
+     * train stopped as soon as it entered the Section, as a "Head Only" train
+     * is, or one that won't fit: its tail may still be in the Sections behind.
      */
     private static boolean isStoppedAndFitsIn(ActiveTrain at, AllocatedSection tas, long trainLengthMM) {
         AutoActiveTrain aat = at.getAutoActiveTrain();
-        if (aat == null || aat.getAutoEngineer() == null || !aat.getAutoEngineer().isStopped()) {
+        if (aat == null || aat.getAutoEngineer() == null || !aat.getAutoEngineer().isStopped()
+                || aat.isStoppedShortIn(tas)) {
             return false;
         }
         return trainLengthMM <= tas.getSection().getActualLength();
+    }
+
+    /**
+     * The Sections behind its head that a train may still stand in when its
+     * trip ends, though they are not occupied: only part of the train is
+     * detected.
+     * <p>
+     * A "Head and Tail" train is in every Section between the rearmost one it
+     * occupies and its head. A "Head Only" train's head is taken to be at the
+     * start of the Section it is in, unless the train has stopped wholly in
+     * that Section: the Sections behind are then the train's, back to where
+     * their lengths cover its length. With no length known there are none.
+     *
+     * @param at the train
+     * @return the Allocated Sections; empty for an "Entire Train" train
+     */
+    static List<AllocatedSection> sectionsTrainMayStandIn(ActiveTrain at) {
+        List<AllocatedSection> stoodIn = new ArrayList<>();
+        TrainDetection detection = at.getTrainDetection();
+        if (detection == TrainDetection.TRAINDETECTION_WHOLETRAIN) {
+            return stoodIn;
+        }
+        List<AllocatedSection> sections = at.getAllocatedSectionList();
+        int head = sections.size() - 1;
+        while (head >= 0 && !sections.get(head).getEntered()) {
+            head--;
+        }
+        if (detection == TrainDetection.TRAINDETECTION_HEADANDTAIL) {
+            int tail = 0;
+            while (tail < head && sections.get(tail).getSection().getOccupancy() != Section.OCCUPIED) {
+                tail++;
+            }
+            for (int i = tail + 1; i < head; i++) {
+                stoodIn.add(sections.get(i));
+            }
+            return stoodIn;
+        }
+        long trainLengthMM = getTrainLengthMM(at);
+        if (head < 0 || trainLengthMM <= 0 || isStoppedAndFitsIn(at, sections.get(head), trainLengthMM)) {
+            return stoodIn;
+        }
+        long behindMM = 0;
+        for (int i = head - 1; i >= 0 && behindMM < trainLengthMM; i--) {
+            stoodIn.add(sections.get(i));
+            behindMM += sections.get(i).getSection().getActualLength();
+        }
+        return stoodIn;
     }
 
     /**

@@ -1,5 +1,6 @@
 package jmri.jmrit.dispatcher;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -246,6 +247,79 @@ public class DispatcherFrameAutoReleaseTest {
         stopped(autoTrain(800));
         headIn(1);
         assertTrue(releaseA(), "stopped in B, and fits in B (1000)");
+    }
+
+    @Test
+    public void testStoppedOnEntryDoesNotCount() {
+        // stopped as soon as it entered B, as a Head Only train is: its tail may still be in A
+        buildTransit(1000);
+        when(at.getTrainDetection()).thenReturn(TrainDetection.TRAINDETECTION_HEADONLY);
+        AutoActiveTrain aat = autoTrain(800);
+        stopped(aat);
+        when(aat.isStoppedShortIn(allocated.get(1))).thenReturn(true);
+        headIn(1);
+        assertFalse(releaseA(), "stopped on entering B: it need not be wholly in B");
+    }
+
+    /**
+     * The head is in a Section at the end of the trip: that one and all
+     * before it have been entered.
+     * @param index Section index (0 = A)
+     */
+    private void tripEndsIn(int index) {
+        headIn(index);
+        for (int i = 0; i < allocated.size(); i++) {
+            when(allocated.get(i).getEntered()).thenReturn(i <= index);
+        }
+    }
+
+    @Test
+    public void testTripEndHeadOnlyKeepsSectionsByLength() {
+        buildTransit(500);
+        when(at.getTrainDetection()).thenReturn(TrainDetection.TRAINDETECTION_HEADONLY);
+        AutoActiveTrain aat = autoTrain(800);
+        stopped(aat);
+        when(aat.isStoppedShortIn(allocated.get(3))).thenReturn(true);
+        tripEndsIn(3);
+        assertEquals(List.of(allocated.get(2), allocated.get(1)), DispatcherFrame.sectionsTrainMayStandIn(at),
+                "the train (800) may reach back over C and B (500 each), not A");
+    }
+
+    @Test
+    public void testTripEndHeadOnlyStoppedWhollyInItsSectionKeepsNone() {
+        buildTransit(1000);
+        when(at.getTrainDetection()).thenReturn(TrainDetection.TRAINDETECTION_HEADONLY);
+        stopped(autoTrain(800));
+        tripEndsIn(3);
+        assertEquals(List.of(), DispatcherFrame.sectionsTrainMayStandIn(at));
+    }
+
+    @Test
+    public void testTripEndHeadOnlyWithoutLengthKeepsNone() {
+        buildTransit(500);
+        when(at.getTrainDetection()).thenReturn(TrainDetection.TRAINDETECTION_HEADONLY);
+        tripEndsIn(3);
+        assertEquals(List.of(), DispatcherFrame.sectionsTrainMayStandIn(at), "as before, with no length to go by");
+    }
+
+    @Test
+    public void testTripEndHeadAndTailKeepsSectionsBetweenThem() {
+        buildTransit(500);
+        when(at.getTrainDetection()).thenReturn(TrainDetection.TRAINDETECTION_HEADANDTAIL);
+        autoTrain(1200);
+        tripEndsIn(3);
+        tailIn(1);
+        assertEquals(List.of(allocated.get(2)), DispatcherFrame.sectionsTrainMayStandIn(at),
+                "C is between the tail in B and the head in D");
+    }
+
+    @Test
+    public void testTripEndEntireTrainKeepsNone() {
+        buildTransit(500);
+        when(at.getTrainDetection()).thenReturn(TrainDetection.TRAINDETECTION_WHOLETRAIN);
+        autoTrain(1200);
+        tripEndsIn(3);
+        assertEquals(List.of(), DispatcherFrame.sectionsTrainMayStandIn(at), "what it is in shows occupied");
     }
 
     @Test
