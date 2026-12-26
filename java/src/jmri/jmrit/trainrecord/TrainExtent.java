@@ -51,7 +51,13 @@ import jmri.TrainRecord.End;
  * Block behind that reads empty, whether the train has left it or its
  * detection has dropped out, is held until the front has surely gone far
  * enough on for the rear to have left it, and a train that has stopped holds
- * it until it moves on. Empty never lets a Block go sooner.
+ * it until it moves on. Empty never lets a Block go sooner, with one
+ * exception: a train detected all along (Entire Train) whose lead loco has no
+ * speed profile, seen only in Blocks that are together at least as long as
+ * it is, lets go of a Block behind whose detector reads empty and has never
+ * been seen to drop out. Nothing says how far the front of such a train has
+ * gone, so without that it kept the Block behind it for good. A Block whose detector has dropped out before is held as ever,
+ * until the front has crossed the Blocks ahead of it for the train's length.
  * <p>
  * Nothing here changes the record: it is worked out from it, each time it is
  * asked.
@@ -170,7 +176,11 @@ public final class TrainExtent {
             if (front != blocks.get(0) && !found.containsKey(front)) {
                 found.put(front, new Entry(front, Kind.MAY_STILL_BE_HERE, End.FRONT, 0));
             }
-            behind(record, front, End.REAR, length - surelyGoneMm(record, front, nowNanos), found);
+            Map<Block, Entry> withBehind = new LinkedHashMap<>(found);
+            behind(record, front, End.REAR, length - surelyGoneMm(record, front, nowNanos), withBehind);
+            if (front != blocks.get(0) || !isSeenToHaveLeft(record, blocks, length, withBehind, found)) {
+                found.putAll(withBehind);
+            }
         } else {
             extend(record, End.REAR, blocks.get(blocks.size() - 1),
                     blocks.size() > 1 ? blocks.get(blocks.size() - 2) : null, uncovered[1], leading, found);
@@ -449,5 +459,74 @@ public final class TrainExtent {
             Collections.reverse(list);
             return list;
         }
+    }
+
+    /**
+     * Has a train detected all along left the Blocks behind it that it would
+     * be kept in? It has if all of this is so:
+     * <ul>
+     * <li>it is detected all along (Entire Train);</li>
+     * <li>its lead loco has no speed profile, so nothing says how far its front
+     * has gone; with one, the hold goes by that, as ever;</li>
+     * <li>the Blocks it is seen in are together at least as long as it is, so
+     * all of it can be where it is seen; in Blocks shorter than itself a part
+     * of it must be elsewhere, whatever the detectors say, and a Block of no
+     * known length counts as nothing;</li>
+     * <li>each Block behind has a detector, which reads empty, or shows another
+     * train seen there, and has never been seen to drop out under a train
+     * ({@link TrainTrackingMeasurements}).</li>
+     * </ul>
+     *
+     * @param withBehind the Blocks it may be in, those kept behind included
+     * @param found      the Blocks it may be in without them
+     */
+    private static boolean isSeenToHaveLeft(TrainRecord record, List<Block> blocks, double lengthMm,
+            Map<Block, Entry> withBehind, Map<Block, Entry> found) {
+        if (record.getDetection() != TrainRecord.Detection.ENTIRE_TRAIN || hasSpeedProfile(record)) {
+            return false;
+        }
+        double seenIn = 0;
+        for (Block b : blocks) {
+            seenIn += Math.max(0.0f, b.getLengthMm());
+        }
+        if (seenIn < lengthMm) {
+            return false;
+        }
+        TrainTrackingMeasurements measured = jmri.InstanceManager.getNullableDefault(TrainTrackingMeasurements.class);
+        for (Block b : withBehind.keySet()) {
+            if (!found.containsKey(b) && (!isEmptyOfIt(record, b) || b.getSensor() == null
+                    || (measured != null && measured.getDropOuts(b) > 0))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * @return true if the Block reads empty, or what it shows is another train
+     *         seen there
+     */
+    private static boolean isEmptyOfIt(TrainRecord record, Block b) {
+        if (b.getState() == Block.UNOCCUPIED) {
+            return true;
+        }
+        if (b.getState() != Block.OCCUPIED) {
+            return false;
+        }
+        jmri.TrainRecordManager manager = jmri.InstanceManager.getNullableDefault(jmri.TrainRecordManager.class);
+        if (manager != null) {
+            for (TrainRecord other : manager.getRecords()) {
+                if (other != record && other.isPlaced() && other.getBlocks().contains(b)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasSpeedProfile(TrainRecord record) {
+        jmri.BasicRosterEntry lead = record.getFirstRosterEntry();
+        return lead instanceof jmri.jmrit.roster.RosterEntry
+                && ((jmri.jmrit.roster.RosterEntry) lead).getSpeedProfile() != null;
     }
 }

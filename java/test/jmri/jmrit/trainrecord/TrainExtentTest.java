@@ -245,6 +245,91 @@ public class TrainExtentTest {
                 "which way the rest of the train lies isn't known: both neighbours along set paths");
     }
 
+    private List<Block> in(TrainRecord r) {
+        return ThreadingUtil.runOnGUIwithReturn(() -> blocks(TrainExtent.of(r)));
+    }
+
+    /**
+     * A train detected all along, with no roster entry so no speed known, runs
+     * over a turnout Block into a siding and stands there. The siding is
+     * longer than the train, and the turnout Block reads empty, by a detector
+     * never seen to drop out: the turnout Block is let go.
+     */
+    @Test
+    public void testWholeTrainSeenToLeaveLetsGoOfTheBlockBehind() {
+        Block main = detected("Main", 600);
+        Block turnout = detected("Turnout", 600);
+        Block siding = detected("Siding", 600);
+        chain(main, turnout, siding);
+        TrainRecord r = placed(TrainRecord.Detection.ENTIRE_TRAIN, 203.2, true, main);
+        occupy(turnout);
+        assertEquals(List.of(turnout, main), in(r), "seen in both");
+        clear(main);
+        assertEquals(List.of(turnout), in(r), "Main reads empty, and it fits in the turnout Block");
+        move(turnout, siding);
+        assertEquals(List.of(siding), in(r), "the turnout Block reads empty, and it fits in the siding");
+        // another train comes into the turnout Block from Main: what it shows is that train
+        occupy(main);
+        TrainRecord other = ThreadingUtil.runOnGUIwithReturn(() -> {
+            TrainRecord o = manager.newRecord("T2");
+            o.place(List.of(main), false);
+            return o;
+        });
+        move(main, turnout);
+        assertEquals(List.of(turnout), other.getBlocks(), "the other train is in the turnout Block");
+        assertEquals(List.of(siding), in(r), "the turnout Block shows the other train, not this one");
+        move(turnout, main);
+        ThreadingUtil.runOnGUI(() -> manager.remove(other));
+        clear(main);
+        // back over the turnout Block and forward again
+        move(siding, turnout);
+        move(turnout, main);
+        move(main, turnout);
+        assertEquals(List.of(turnout), in(r), "to and fro: Main reads empty, and it fits in the turnout Block");
+    }
+
+    /** The detector of the Block behind has been seen to drop out: its reading empty doesn't let it go. */
+    @Test
+    public void testABlockWhoseDetectorDropsOutIsKeptBehind() {
+        JUnitUtil.initConnectionConfigManager(); // no hardware: the Blocks' sensors are their detectors
+        Block a = detected("A", 600);
+        Block b = detected("B", 600);
+        Block c = detected("C", 600);
+        chain(a, b, c);
+        TrainRecord r = placed(TrainRecord.Detection.ENTIRE_TRAIN, 203.2, true, a);
+        ThreadingUtil.runOnLayout(() -> InstanceManager.getDefault(TrainTrackingMeasurements.class).reason(r,
+                new TrainRecord.Reason(TrainRecord.Reason.Rule.KEPT_AFTER_DROPOUT, a, null, a.getSensor(),
+                        List.of(), java.time.Instant.now())));
+        move(a, b);
+        assertEquals(List.of(b, a), in(r), "A's detector has dropped out before");
+        move(b, c);
+        assertEquals(List.of(c), in(r), "into C: B reads empty, by a detector that has not dropped out");
+    }
+
+    /** Seen only in a Block shorter than itself: a part of it is still behind, whatever the detector says. */
+    @Test
+    public void testWholeTrainLongerThanItsBlockIsKeptBehind() {
+        Block a = detected("A", 600);
+        Block b = detected("B", 150);
+        chain(a, b);
+        TrainRecord r = placed(TrainRecord.Detection.ENTIRE_TRAIN, 203.2, true, a);
+        move(a, b);
+        assertEquals(List.of(b, a), in(r), "53 mm of it must still be in A");
+        ThreadingUtil.runOnLayout(() -> b.setLength(0));
+        assertEquals(List.of(b, a), in(r), "B's length isn't known: nothing says it fits");
+    }
+
+    /** Only its front is detected: the rest of it may be in A, which never shows it. */
+    @Test
+    public void testHeadOnlyIsKeptBehindThoughItFits() {
+        Block a = detected("A", 600);
+        Block b = detected("B", 600);
+        chain(a, b);
+        TrainRecord r = placed(TrainRecord.Detection.HEAD_ONLY, 203.2, true, a);
+        move(a, b);
+        assertEquals(List.of(b, a), in(r));
+    }
+
     @Test
     public void testWhatMarkersLeaveUncovered() {
         Block a = detected("A", 500);
