@@ -387,7 +387,7 @@ public class FunctionTableModel extends AbstractTableModel implements PropertyCh
                     rosterEntry.setShuntingFunction("F" + fn);
                 } else {
                     if (rosterEntry.getShuntingFunction() != null && rosterEntry.getShuntingFunction().equals("F" + fn)) {
-                        rosterEntry.setShuntingFunction(null);
+                        rosterEntry.setShuntingFunction("");
                     }
                 }
                 fireTableDataChanged(); // force refresh all lines                                
