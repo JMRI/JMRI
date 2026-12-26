@@ -45,6 +45,7 @@ public class ManualTrainAtACrossingScenarioTest {
 
     private DispatcherScenario s;
     private DccThrottle throttle;
+    private VirtualTrain train;
 
     @Test
     public void testStoppedBeforeACrossingDispatcherHolds() throws IOException, NamedBean.BadNameException {
@@ -69,6 +70,16 @@ public class ManualTrainAtACrossingScenarioTest {
         runAtTheCrossing(other, SimulationTestLayouts.Loco.TANK.getId());
     }
 
+    /** As one an Entry/Exit route was set for, which lets go of a Block once it is occupied. */
+    @Test
+    public void testStoppedBeforeACrossingATrainNotKnownIsOn() throws IOException {
+        VirtualTrain other = s.place("Other", SimulationTestLayouts.Loco.TANK, 250, "OverNS", "North", 280);
+        s.waitFor(() -> s.block("OverNS").getState() == Block.OCCUPIED, "shown on the crossing");
+        runAtTheCrossing(other, "something");
+        SimulationTestUtil.layout().remove(other);
+        s.waitFor(() -> SimulationTestUtil.truth(train).getSpeedMmPerSecond() > 0.0, "goes on once it is clear");
+    }
+
     /**
      * Drive a manual train along the line from Approach at a crossing another
      * train stands over. It is seen to come into West, 1500 mm long, so its
@@ -77,7 +88,7 @@ public class ManualTrainAtACrossingScenarioTest {
     private void runAtTheCrossing(VirtualTrain onIt, String holder) throws IOException {
         InstanceManager.getDefault(TrainTrackingPreferences.class).setManualTrainsHoldTrack(true);
         SimulationTestLayouts.Loco loco = SimulationTestLayouts.Loco.DIESEL;
-        VirtualTrain train = VirtualTrain.builder("Manual").loco(SimulatedLoco.builder(
+        train = VirtualTrain.builder("Manual").loco(SimulatedLoco.builder(
                 SimulationTestLayouts.rosterEntry(loco)).length(200).build()).length(200).build();
         SimulationTestUtil.place(train, s.block("Approach"), null, 300); // from the end bumper
         JUnitUtil.waitFor(() -> s.block("Approach").getState() == Block.OCCUPIED, "shown in Approach");

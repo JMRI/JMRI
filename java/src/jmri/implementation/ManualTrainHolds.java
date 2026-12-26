@@ -1397,9 +1397,12 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
 
     /**
      * Another train that is in a Block, or in one whose track crosses it on
-     * the level, whether or not it has a right to it.
+     * the level, whether or not it has a right to it; or whatever else the
+     * detector of one that crosses it shows, as a route set by Entry/Exit lets
+     * go of a Block once something is in it.
      *
-     * @return that train, as a holding; null if there is none
+     * @return that train, or the Block that crosses, as a holding; null if
+     *         there is none
      */
     @CheckForNull
     private BlockHolders.Holding trainIn(TrainRecord r, Block b) {
@@ -1414,6 +1417,11 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
                 return new BlockHolders.Holding(in, BlockHolders.Kind.OTHER,
                         Bundle.getMessage("HeldByTrainAcross", in.getName(), across.getDisplayName()));
             }
+            if (across.getState() == Block.OCCUPIED && !isIn(r, across)) {
+                // no train is known there, but its detector shows something is
+                return new BlockHolders.Holding(across, BlockHolders.Kind.OTHER,
+                        Bundle.getMessage("HeldBySomethingAcross", across.getDisplayName()));
+            }
         }
         return null;
     }
@@ -1422,12 +1430,16 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
     private TrainRecord otherTrainIn(TrainRecord r, Block b) {
         TrainRecordManager trm = InstanceManager.getNullableDefault(TrainRecordManager.class);
         for (TrainRecord other : trm == null ? List.<TrainRecord>of() : trm.getRecords()) {
-            if (other != r && !other.isDisposed() && (other.getBlocks().stream().anyMatch(
-                    x -> BlockHolders.isSameTrack(b, x)) || mayBeIn.getOrDefault(other, Set.of()).contains(b))) {
+            if (other != r && !other.isDisposed() && isIn(other, b)) {
                 return other;
             }
         }
         return null;
+    }
+
+    private boolean isIn(TrainRecord r, Block b) {
+        return r.getBlocks().stream().anyMatch(x -> BlockHolders.isSameTrack(b, x))
+                || mayBeIn.getOrDefault(r, Set.of()).contains(b);
     }
 
     private static boolean isReservedFor(TrainRecord r, Block b) {

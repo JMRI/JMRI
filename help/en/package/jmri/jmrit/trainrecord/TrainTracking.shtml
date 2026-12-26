@@ -164,7 +164,8 @@
       <ul>
         <li>track that crosses its way on the level: the other line of a level crossing with a
         Block for each, or the other diagonal of a double crossover that is thrown and has a Block
-        for each of its four legs;</li>
+        for each of its four legs. It is held back there too while that track is shown occupied,
+        even if no train is known to be on it;</li>
 
         <li>the Block it would run out into at a turnout set against it;</li>
 
