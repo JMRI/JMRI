@@ -330,6 +330,22 @@
 
  <indexitem text="Layout Editor (Panels) " target="package.jmri.jmrit.display.LayoutEditor"/>
 
+ <indexitem text="LCC - Hardware, Connection, Tools " target="html.hardware.openlcb.index">
+
+      <indexitem text="Configure Nodes " target="package.jmri.jmrix.openlcb.swing.networktree.NetworkTreePane"/>
+
+      <indexitem text="Event Table" target="package.jmri.jmrix.openlcb.swing.eventtable.EventTablePane"/>
+
+      <indexitem text="Memory Tool" target="package.jmri.jmrix.openlcb.swing.memtool.MemoryToolPane"/>
+
+      <indexitem text="Names " target="html.hardware.openlcb.Names"/>
+
+      <indexitem text="Signal Masts " target="html.hardware.openlcb.OlcbSignalMast"/>
+
+      <indexitem text="Send Frame" target="package.jmri.jmrix.openlcb.swing.send.OpenLcbCanSendFrame"/>
+
+ </indexitem>
+
  <indexitem text="LccPro " target="package.apps.gui3.lccpro.LccPro"/>
 
  <indexitem text="LDT Signals " target="html.tools.signaling.ldt.output"/>
@@ -869,6 +885,8 @@
   <indexitem text="When Warrant Speeds Are Modified " target="package.jmri.jmrit.logix.SpeedChanges"/>
 
  </indexitem>
+ <indexitem text="Web Access from the Internet " target="html.web.InternetAccess"/>
+
  <indexitem text="Web Access to JMRI " target="html.web.index"/>
 
  <indexitem text="Where Used " target="package.jmri.jmrit.whereused.WhereUsed"/>

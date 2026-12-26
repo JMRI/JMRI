@@ -5,6 +5,7 @@ import jmri.InstanceManager;
 import jmri.Path;
 import jmri.implementation.AbstractSensor;
 import jmri.jmrit.logix.OBlockManager;
+import jmri.jmrit.logix.PortalManager;
 import jmri.util.JUnitUtil;
 
 import jmri.util.gui.GuiLafPreferencesManager;
@@ -78,8 +79,8 @@ public class TableFramesTest {
         // check import result
 
         Assertions.assertNotNull(InstanceManager.getDefault(OBlockManager.class).getOBlock("OB0001"), "Imported OBlock");
-        //2 x WARN  - Portal IP0001-0002 needs an OBlock on each side [main] jmrit.beantable.oblock.SignalTableModel.makeList()
-        jmri.util.JUnitAppender.assertWarnMessage("Portal IP0001-0002 needs an OBlock on each side");
+        Assertions.assertEquals(1, InstanceManager.getDefault(PortalManager.class).getPortalCount(), "one Portal between the two");
+        // the open Signal table sees the new Portal before its OBlocks are set
         jmri.util.JUnitAppender.assertWarnMessage("Portal IP0001-0002 needs an OBlock on each side");
     }
 

@@ -207,6 +207,7 @@ public class ToolsMenu extends JMenu {
         JMenu trainTrackingMenu = new JMenu(jmri.jmrit.trainrecord.swing.SetUpChecksFrame.menuText());
         trainTrackingMenu.add(new jmri.jmrit.trainrecord.swing.WarningsFrame.Action());
         trainTrackingMenu.add(new jmri.jmrit.trainrecord.swing.FollowedValuesMenuItem());
+        trainTrackingMenu.add(new jmri.jmrit.trainrecord.swing.HoldBlocksMenuItem());
         trainTrackingMenu.add(new jmri.jmrit.trainrecord.swing.SetUpChecksFrame.Action());
         trainTrackingMenu.add(new jmri.jmrit.trainrecord.swing.TrainPositionsFrame.Action());
         trainTrackingMenu.add(new jmri.jmrit.trainrecord.swing.MeasurementsFrame.Action());

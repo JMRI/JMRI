@@ -256,6 +256,10 @@ public final class Ms2LocoInfoSession {
         return crc;
     }
 
+    @SuppressWarnings("resource")
+    // This gives a warning in Java 25, but the right way to fix it in
+    // Java 25 (try-with-resources) is not available in Java 11. The
+    // warning can be resolved once we move the build  Java version forward.
     private static byte[] inflate(byte[] data) throws IOException {
         Inflater inflater = new Inflater();
         try {

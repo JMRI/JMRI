@@ -22,6 +22,10 @@ import org.openide.util.lookup.ServiceProvider;
  * The arrival allowance is how many times longer than its speed profile says
  * a train may take to reach the next Block before it can be reported stalled
  * or lost (see jmri.jmrit.trainrecord.TrainTrackingWarnings).
+ * <p>
+ * Recording each session, off unless chosen, keeps what train tracking is
+ * told in every session, so that a problem can be replayed later (see
+ * jmri.jmrit.trainrecord.TrainTrackingSessionRecorder).
  *
  * @author Keith Bruce Copyright (C) 2026
  * @since 5.19.2
@@ -68,7 +72,15 @@ public class TrainTrackingPreferences extends AbstractPreferencesManager {
     /** The greatest arrival allowance. */
     public static final double MAX_ARRIVAL_ALLOWANCE = 5.0;
 
+    /**
+     * The name of the property and preference for recording each session.
+     *
+     * @since 5.19.3
+     */
+    public static final String RECORD_SESSIONS = "recordSessions"; // NOI18N
+
     private int stoppingTime = DEFAULT_STOPPING_TIME;
+    private boolean recordSessions = false;
     private double arrivalAllowance = DEFAULT_ARRIVAL_ALLOWANCE;
 
     /** {@inheritDoc} */
@@ -78,6 +90,7 @@ public class TrainTrackingPreferences extends AbstractPreferencesManager {
             Preferences preferences = ProfileUtils.getPreferences(profile, getClass(), true);
             setStoppingTime(preferences.getInt(STOPPING_TIME, DEFAULT_STOPPING_TIME));
             setArrivalAllowance(preferences.getDouble(ARRIVAL_ALLOWANCE, DEFAULT_ARRIVAL_ALLOWANCE));
+            setRecordSessions(preferences.getBoolean(RECORD_SESSIONS, false));
             setInitialized(profile, true);
         }
     }
@@ -88,6 +101,7 @@ public class TrainTrackingPreferences extends AbstractPreferencesManager {
         Preferences preferences = ProfileUtils.getPreferences(profile, getClass(), true);
         preferences.putInt(STOPPING_TIME, stoppingTime);
         preferences.putDouble(ARRIVAL_ALLOWANCE, arrivalAllowance);
+        preferences.putBoolean(RECORD_SESSIONS, recordSessions);
         try {
             preferences.sync();
         } catch (BackingStoreException ex) {
@@ -136,6 +150,26 @@ public class TrainTrackingPreferences extends AbstractPreferencesManager {
         arrivalAllowance = Double.isNaN(allowance) ? DEFAULT_ARRIVAL_ALLOWANCE
                 : Math.max(MIN_ARRIVAL_ALLOWANCE, Math.min(MAX_ARRIVAL_ALLOWANCE, allowance));
         firePropertyChange(ARRIVAL_ALLOWANCE, old, arrivalAllowance);
+    }
+
+    /**
+     * @return true if what train tracking is told is recorded in every
+     *         session
+     * @since 5.19.3
+     */
+    public boolean isRecordSessions() {
+        return recordSessions;
+    }
+
+    /**
+     * @param record true to record what train tracking is told in every
+     *               session, from now on
+     * @since 5.19.3
+     */
+    public void setRecordSessions(boolean record) {
+        boolean old = recordSessions;
+        recordSessions = record;
+        firePropertyChange(RECORD_SESSIONS, old, record);
     }
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(TrainTrackingPreferences.class);

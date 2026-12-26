@@ -61,6 +61,44 @@ public class DefaultSectionTest {
     Assert.assertEquals(1, s.getBlockList().size());
    }
 
+   /**
+    * A loaded Section fills its list of Blocks when first asked for it. Asked
+    * by two threads at once, as when two scripts each start a train, it must
+    * still list each Block once.
+    */
+   @Test
+   public void testFirstUseByTwoThreadsListsEachBlockOnce() throws InterruptedException {
+    Block block = InstanceManager.getDefault(BlockManager.class).provideBlock("IB1");
+    block.setUserName("user");
+    try {
+        for (int n = 0; n < 2000; n++) {
+            DefaultSection s = new DefaultSection("TS" + n);
+            s.delayedAddBlock("IB1");
+            java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+            Thread[] threads = new Thread[2];
+            for (int t = 0; t < threads.length; t++) {
+                threads[t] = new Thread(() -> {
+                    try {
+                        go.await();
+                    } catch (InterruptedException ex) {
+                        return;
+                    }
+                    s.getBlockList();
+                });
+                threads[t].start();
+            }
+            go.countDown();
+            for (Thread thread : threads) {
+                thread.join();
+            }
+            Assert.assertEquals("Section " + n + " lists its Block once", 1, s.getBlockList().size());
+            s.removeAllBlocksFromSection();
+        }
+    } finally {
+        JUnitUtil.deregisterBlockManagerShutdownTask();
+    }
+   }
+
    @Test
    public void testWarnOnBlockAddWithNoUserName() {
     Section  s = new DefaultSection("TS1");

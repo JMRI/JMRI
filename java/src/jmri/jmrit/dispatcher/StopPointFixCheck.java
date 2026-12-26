@@ -37,11 +37,13 @@ import org.openide.util.lookup.ServiceProvider;
  * <p>
  * How far is too far is a scale distance, {@value #NEAR_ENOUGH_SCALE_MM}
  * scale millimetres, worked out for the layout's scale (Warrants' layout
- * scale, as Dispatcher's set-up check keeps it): 100 mm in HO, about 200 mm
- * in O and 55 mm in N, since a stop a few millimetres out matters as much in
- * one scale as the same scale distance does in another. It doesn't depend on
- * the train: it is how far a train's position is reckoned, not how far it
- * takes to stop.
+ * scale, as Dispatcher's set-up check keeps it): 100 mm in HO and about
+ * 200 mm in O, since a stop a few millimetres out matters as much in one
+ * scale as the same scale distance does in another. It is never less than
+ * {@value #NEAR_ENOUGH_MIN_MM} mm on the layout, as in HO: in a smaller scale,
+ * such as N, a stop that may be out by a millimetre or two isn't worth
+ * reporting. It doesn't depend on the train: it is how far a train's
+ * position is reckoned, not how far it takes to stop.
  *
  * @author Keith Bruce Copyright (C) 2026
  * @since 5.19.2
@@ -56,14 +58,21 @@ public class StopPointFixCheck implements SetUpCheck {
     public static final float NEAR_ENOUGH_SCALE_MM = 8700.0f;
 
     /**
+     * The least distance, in millimetres on the layout, reported, in any
+     * scale: 100 mm, as in HO, over which a stop may be out by about 2 mm.
+     */
+    public static final float NEAR_ENOUGH_MIN_MM = 100.0f;
+
+    /**
      * How far, in millimetres on the layout, the last place a train is seen
      * may be before a stop point, for the layout's scale.
      *
-     * @return {@link #NEAR_ENOUGH_SCALE_MM} in the layout's scale
+     * @return {@link #NEAR_ENOUGH_SCALE_MM} in the layout's scale, and at
+     *         least {@link #NEAR_ENOUGH_MIN_MM}
      */
     public static float nearEnoughMm() {
         float scale = InstanceManager.getDefault(jmri.implementation.SignalSpeedMap.class).getLayoutScale();
-        return NEAR_ENOUGH_SCALE_MM / (scale > 0 ? scale : 87.1f);
+        return Math.max(NEAR_ENOUGH_MIN_MM, NEAR_ENOUGH_SCALE_MM / (scale > 0 ? scale : 87.1f));
     }
 
     /** The part of the distance reckoned a stop may be out by: 2%. */
@@ -144,7 +153,7 @@ public class StopPointFixCheck implements SetUpCheck {
         if (distance > nearEnough) {
             found.add(new Finding(Kind.STOP_POINT_FAR_FROM_FIX, s, List.<NamedBean>of(seenAt),
                     Bundle.getMessage("CheckStopPointFarFromFix", s.getDisplayName(), dir, mm(distance),
-                            seenAt.getDisplayName(), mm(distance * SPEED_SPREAD), mm(nearEnough))));
+                            seenAt.getDisplayName(), mm(distance * SPEED_SPREAD))));
         }
         if (distance < ON_BOUNDARY_MM) {
             found.add(new Finding(Kind.STOP_POINT_SHORT_OF_BLOCK, s, List.<NamedBean>of(seenAt),

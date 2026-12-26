@@ -282,9 +282,10 @@ public class CbusPreferences extends PreferencesBean {
     /**
      * Whether the Node Manager uses the VLCB protocol with nodes that report
      * themselves as VLCB (bit 6 of their flags). CBUS nodes are not affected.
-     * At present this completes each NV write and event teach to a VLCB node
-     * when the node answers it with GRSP, as VLCB specifies, rather than with
-     * WRACK, which VLCB deprecates. Off by default.
+     * At present this completes each event teach to a VLCB node when the node
+     * answers it with GRSP, as VLCB specifies, rather than with WRACK, which
+     * VLCB deprecates, and each NV write when the node answers it with either,
+     * as VLCB nodes differ in which they send. Off by default.
      *
      * @return true to use the VLCB protocol with VLCB nodes
      * @since 5.19.3

@@ -24,19 +24,8 @@
             "description": "Comment for the reporter"
         },
         "properties": {
-            "type": "array",
-            "description": "NamedBean properties of the reporter; each item has a single key, the property name, with the value as a string or null",
-            "items": {
-                "type": "object",
-                "minProperties": 1,
-                "maxProperties": 1,
-                "additionalProperties": {
-                    "type": [
-                        "string",
-                        "null"
-                    ]
-                }
-            }
+            "description": "NamedBean properties of the reporter",
+            "$ref": "../schema/namedBean-common.json#/$defs/namedBeanProperties"
         },
         "state": {
             "type": "integer",

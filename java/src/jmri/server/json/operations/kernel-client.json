@@ -3,7 +3,7 @@
     "$id": "https://jmri.org/json/schema/v5/operations/kernel-client.json",
     "title": "jmri-json-kernel-client-message",
     "type": "object",
-    "description": "Schema data object in message from client to JMRI for operations type \"kernel\"",
+    "description": "Schema data object in message from client to JMRI for operations type \"kernel\". Properties that are marked readOnly are sent by the server and are ignored if a client sends them. Validation does not reject them.",
     "properties": {
         "name": {
             "type": "string",
@@ -16,6 +16,36 @@
         "forceDelete": {
             "type": "string",
             "description": "Token from an earlier 409 delete conflict error; send it with a delete to delete the kernel anyway"
+        },
+        "length": {
+            "type": "integer",
+            "description": "Length of all cars in the kernel",
+            "readOnly": true
+        },
+        "weight": {
+            "type": "integer",
+            "description": "Weight of all cars in the kernel",
+            "readOnly": true
+        },
+        "cars": {
+            "type": "array",
+            "description": "The cars in the kernel",
+            "items": {
+                "$ref": "car-server.json"
+            },
+            "readOnly": true
+        },
+        "lead": {
+            "description": "The lead car in the kernel, or null if the kernel has no lead car",
+            "oneOf": [
+                {
+                    "$ref": "car-server.json"
+                },
+                {
+                    "type": "null"
+                }
+            ],
+            "readOnly": true
         }
     },
     "additionalProperties": false,

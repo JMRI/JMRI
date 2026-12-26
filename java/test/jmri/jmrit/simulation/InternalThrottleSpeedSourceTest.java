@@ -2,7 +2,6 @@ package jmri.jmrit.simulation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -126,6 +125,24 @@ public class InternalThrottleSpeedSourceTest {
         assertNull(source.getCommand(THREE), "command forgotten");
     }
 
+    /**
+     * A throttle made only because its address is watched has been sent
+     * nothing, so it gives no command (it would override a command another
+     * connection sends, as when a loco joins a LocoNet consist) until it is
+     * used.
+     */
+    @Test
+    public void testThrottleMadeToWatchGivesNoCommand() {
+        List<DccLocoAddress> told = new ArrayList<>();
+        source.addCommandListener(told::add);
+        source.watch(Set.of(THREE));
+        assertNull(source.getCommand(THREE), "nothing sent");
+        assertTrue(told.isEmpty(), "nothing told");
+        DccThrottle t = SimulationTestUtil.throttle(3);
+        t.setSpeedSetting(0.5f);
+        assertEquals(63, Objects.requireNonNull(source.getCommand(THREE), "used: a command").getSpeedStep());
+    }
+
     @Test
     public void testSpeedCommand() {
         List<DccLocoAddress> told = new ArrayList<>();
@@ -195,8 +212,8 @@ public class InternalThrottleSpeedSourceTest {
         source.watch(Set.of(THREE));
         assertNull(source.getCommand(THREE), "no throttle manager yet");
         JUnitUtil.initDebugThrottleManager();
-        assertNotNull(source.getCommand(THREE), "watched as soon as it is stored");
-        SimulationTestUtil.throttle(3).setSpeedSetting(1.0f);
+        assertNull(source.getCommand(THREE), "the throttle made to watch it has been sent nothing");
+        SimulationTestUtil.throttle(3).setSpeedSetting(1.0f); // heard only if watched as soon as it was stored
         SimulatedSpeedSource.Command c = Objects.requireNonNull(source.getCommand(THREE), "a command for 3");
         assertEquals(126, c.getSpeedStep());
     }
@@ -385,6 +402,145 @@ public class InternalThrottleSpeedSourceTest {
         assertEquals(Sensor.INACTIVE, Objects.requireNonNull(north.getSensor(), "North has a sensor").getKnownState(),
                 "left North");
         assertTrue(south.isOccupied(), "JMRI sees the train in South");
+    }
+
+    @Test
+    public void testOpsModeWritesToldWhileWatching() throws jmri.ProgrammerException {
+        jmri.progdebugger.DebugProgrammerManager pm = new jmri.progdebugger.DebugProgrammerManager();
+        InstanceManager.store(pm, jmri.AddressedProgrammerManager.class);
+        List<String> told = new ArrayList<>();
+        source.addCvListener((address, cv, value) -> told.add(address + " CV" + cv + "=" + value));
+        pm.getAddressedProgrammer(false, 3).writeCV("19", 10, null);
+        assertEquals(List.of(), told, "nothing heard while no train is placed");
+        source.watch(Set.of(new DccLocoAddress(3, false)));
+        pm.getAddressedProgrammer(false, 3).writeCV("19", 10, null);
+        jmri.progdebugger.DebugProgrammerManager later = new jmri.progdebugger.DebugProgrammerManager();
+        InstanceManager.store(later, jmri.AddressedProgrammerManager.class);
+        later.getAddressedProgrammer(true, 1234).writeCV("23", 5, null);
+        source.watch(Set.of());
+        pm.getAddressedProgrammer(false, 3).writeCV("19", 0, null);
+        assertEquals(List.of("3(S) CV19=10", "1234(L) CV23=5"), told,
+                "heard while watching, on a programmer manager stored later too; not after");
+    }
+
+    @Test
+    public void testConsistBuiltWhileRunningMovesTrain() {
+        jmri.progdebugger.DebugProgrammerManager pm = new jmri.progdebugger.DebugProgrammerManager();
+        InstanceManager.store(pm, jmri.AddressedProgrammerManager.class);
+        InstanceManager.setDefault(jmri.jmrit.consisttool.ConsistPreferencesManager.class,
+                new jmri.jmrit.consisttool.ConsistPreferencesManager());
+        Block[] b = SimulationTestUtil.line(500, "A", "B", "C");
+        VirtualTrain t = SimulationTestUtil.train("T", 3, 200, 250);
+        SimulationTestUtil.place(t, b[1], b[0], 300);
+        // JMRI's advanced consist, as the Internal connection makes it: CV19 written on the main
+        jmri.implementation.DccConsist consist = new jmri.implementation.DccConsist(new DccLocoAddress(10, false), pm);
+        consist.add(new DccLocoAddress(3, false), true);
+        SimulationTestUtil.throttle(10).setSpeedSetting(0.5f);
+        SimulationTestUtil.waitForFrontIn(t, b[2]);
+        consist.dispose();
+    }
+
+    @Test
+    public void testConsistByCommandStationPacketsMovesTrain() {
+        // an advanced consist sent as packets by a command station, as CBUS and DCC++ make one: no CV write is seen
+        Block[] b = SimulationTestUtil.line(500, "A", "B", "C");
+        VirtualTrain t = SimulationTestUtil.train("T", 3, 200, 250);
+        SimulationTestUtil.place(t, b[1], b[0], 300);
+        jmri.CommandStation station = new jmri.CommandStation() {
+            @Override
+            public boolean sendPacket(byte[] packet, int repeats) {
+                return true;
+            }
+
+            @Override
+            public String getUserName() {
+                return "Station";
+            }
+
+            @Override
+            public String getSystemPrefix() {
+                return "S";
+            }
+        };
+        InstanceManager.setDefault(jmri.jmrit.consisttool.ConsistPreferencesManager.class,
+                new jmri.jmrit.consisttool.ConsistPreferencesManager());
+        // stored after the train is placed, as the Internal connection makes its own when the Consist Tool asks
+        jmri.ConsistManager manager = new jmri.implementation.NmraConsistManager(station);
+        InstanceManager.store(manager, jmri.ConsistManager.class);
+        jmri.util.ThreadingUtil.runOnGUI(() ->
+                manager.getConsist(new DccLocoAddress(10, false)).add(new DccLocoAddress(3, false), true));
+        SimulationTestUtil.throttle(10).setSpeedSetting(0.5f);
+        SimulationTestUtil.waitForFrontIn(t, b[2]);
+    }
+
+    @Test
+    public void testCommandStationConsistFollowedAndLeft() {
+        // a consist the command station keeps, as LocoNet's: the loco's decoder is not consisted
+        StationConsistManager manager = new StationConsistManager();
+        InstanceManager.store(manager, jmri.ConsistManager.class);
+        Block[] b = SimulationTestUtil.line(500, "A", "B", "C", "D");
+        VirtualTrain t = SimulationTestUtil.train("T", 3, 200, 250);
+        SimulationTestUtil.place(t, b[1], b[0], 300);
+        jmri.Consist consist = jmri.util.ThreadingUtil.runOnGUIwithReturn(
+                () -> manager.getConsist(new DccLocoAddress(20, false)));
+        jmri.util.ThreadingUtil.runOnGUI(() -> consist.add(new DccLocoAddress(3, false), false));
+        DccThrottle onConsist = SimulationTestUtil.throttle(20);
+        onConsist.setIsForward(false);
+        onConsist.setSpeedSetting(0.5f);
+        SimulationTestUtil.waitForFrontIn(t, b[2]); // reversed in the consist: it runs forward
+        onConsist.setSpeedSetting(0.0f);
+        jmri.util.ThreadingUtil.runOnGUI(() -> consist.remove(new DccLocoAddress(3, false)));
+        SimulationTestUtil.throttle(3).setSpeedSetting(0.5f);
+        SimulationTestUtil.waitForFrontIn(t, b[3]); // out of the consist, it obeys its own address again
+    }
+
+    /** Consists kept by a command station, as LocoNet's are: the decoders aren't told. */
+    private static final class StationConsistManager extends jmri.implementation.AbstractConsistManager {
+
+        @Override
+        protected jmri.Consist addConsist(jmri.LocoAddress address) {
+            jmri.Consist c = new StationConsist((DccLocoAddress) address);
+            consistTable.put(address, c);
+            notifyConsistListChanged();
+            return c;
+        }
+
+        @Override
+        public boolean isCommandStationConsistPossible() {
+            return true;
+        }
+
+        @Override
+        public boolean csConsistNeedsSeperateAddress() {
+            return false;
+        }
+    }
+
+    private static final class StationConsist extends jmri.implementation.DccConsist {
+
+        StationConsist(DccLocoAddress address) {
+            super(address, null);
+            consistType = CS_CONSIST;
+        }
+
+        @Override
+        public void add(DccLocoAddress address, boolean directionNormal) {
+            consistList.add(address);
+            consistDir.put(address, directionNormal);
+            notifyConsistListeners(address, jmri.ConsistListener.OPERATION_SUCCESS);
+        }
+
+        @Override
+        public boolean getLocoDirection(DccLocoAddress address) {
+            return consistDir.getOrDefault(address, true);
+        }
+
+        @Override
+        public void remove(DccLocoAddress address) {
+            consistList.remove(address);
+            consistDir.remove(address);
+            notifyConsistListeners(address, jmri.ConsistListener.OPERATION_SUCCESS);
+        }
     }
 
     @BeforeEach

@@ -33,11 +33,14 @@ So note that this ant target is not included in the package-windows target!  Mod
 the LaunchJMRI.nsi file ONLY when necessary, and ONLY commit changes to 
 LaunchJMRI.nsi and/or LaunchJMRI.exe when they are NEEDED!
 
+The GitHub installer build signs a copy of LaunchJMRI.exe for each installer.  The copy
+in Git is not signed.
+
 2. Which NSIS version was used?
 
-This executable was generated using NSIS version 3.09 with the "Special build" 
-called "Large strings".  This was downloaded from nsis.sourceforge.io in early 
-December, 2023.
+This executable was generated using NSIS version 3.12 with the "Special build"
+called "Large strings".  This was downloaded from nsis.sourceforge.io in
+December, 2026.
 
 For more on this, see the discussion in GitHub Issue #15449
 https://github.com/JMRI/JMRI/pull/15449

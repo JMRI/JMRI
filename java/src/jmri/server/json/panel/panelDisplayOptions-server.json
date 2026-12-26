@@ -13,8 +13,17 @@
             "type": "string",
             "description": "What changed",
             "enum": [
-                "displayOptionsChanged"
+                "displayOptionsChanged",
+                "visibilityChanged"
             ]
+        },
+        "objectId": {
+            "type": "string",
+            "description": "Runtime identifier of the panel object whose visibility changed"
+        },
+        "hidden": {
+            "type": "boolean",
+            "description": "Whether the panel object should be hidden"
         }
     },
     "additionalProperties": false,

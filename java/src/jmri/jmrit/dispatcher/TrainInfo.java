@@ -468,6 +468,30 @@ public class TrainInfo {
 
     private String functionsOffAtStart = "";
 
+    /**
+     * Set whether the functions the loco's roster entry gives the Brake role
+     * are turned on each time the train is sent speed 0, and off again when
+     * it is next sent a speed.
+     *
+     * @param b true to work the brake functions with each stop
+     * @since 5.19.3
+     */
+    public void setBrakeFunctionAtStops(boolean b) {
+        brakeFunctionAtStops = b;
+    }
+
+    /**
+     * Get whether the loco's brake functions are worked with each stop.
+     *
+     * @return true if they are
+     * @since 5.19.3
+     */
+    public boolean getBrakeFunctionAtStops() {
+        return brakeFunctionAtStops;
+    }
+
+    private boolean brakeFunctionAtStops = false;
+
     public void setStopBySpeedProfile(boolean b) {
         stopBySpeedProfile = b;
     }

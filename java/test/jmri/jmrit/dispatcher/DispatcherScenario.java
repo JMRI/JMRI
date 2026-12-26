@@ -31,6 +31,7 @@ import jmri.jmrit.simulation.SimulationTestUtil;
 import jmri.jmrit.simulation.SimulationTruth;
 import jmri.jmrit.simulation.VirtualTrain;
 import jmri.util.FileUtil;
+import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 
 /**
@@ -70,6 +71,8 @@ public final class DispatcherScenario {
     public DispatcherScenario(@Nonnull File folder,
             @Nonnull java.util.function.Supplier<SimulationTestLayout> layout) throws IOException {
         SimulationTestLayouts.setUpProfile(folder);
+        // an earlier test may have left Dispatcher reading its own options file
+        OptionsFile.setDefaultFileName(new File(folder, "dispatcheroptions.xml").getPath());
         File signal = new File(FileUtil.getUserFilesPath(), "signal");
         FileUtil.createDirectory(signal);
         Files.copy(new File(FileUtil.getProgramPath(), "java/test/jmri/jmrit/dispatcher/signal/WarrantPreferences.xml")
@@ -361,10 +364,16 @@ public final class DispatcherScenario {
      * {@code JUnitUtil.tearDown()}.
      */
     public void dispose() {
+        // The roster locos have decoder momentum, and a scenario's trains end their trips with no stopping sensor
+        // and no stop from a speed profile unless it gives them one: Dispatcher warns of that as each train starts
+        // (MomentumOverrunCheck). It is how these scenarios are meant to run, so the warning is not a failure.
+        JUnitAppender.suppressMessagesContaining("may carry it past the end of Section");
         if (dispatcher != null) {
             for (ActiveTrain at : new ArrayList<>(dispatcher.getActiveTrainsList())) {
                 dispatcher.terminateActiveTrain(at, true, false);
             }
+            // or it could still be looking for Sections to release as the trains go
+            dispatcher.queueWaitForEmpty();
         }
         SimulationTestUtil.removeTrains();
         undo.forEach(Runnable::run);

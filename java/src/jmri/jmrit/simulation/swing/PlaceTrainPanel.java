@@ -17,6 +17,7 @@ import javax.swing.SpinnerNumberModel;
 
 import jmri.Block;
 import jmri.InvokeOnGuiThread;
+import jmri.TrainRecord;
 import jmri.Sensor;
 import jmri.jmrit.display.TrackMarkerDropHandler;
 import jmri.jmrit.simulation.SimulatedLayout;
@@ -205,6 +206,28 @@ final class PlaceTrainPanel extends JPanel {
         int towards = rearTowards.getSelectedIndex();
         Block from = towards >= 0 && towards < model.getNeighbours().size() ? model.getNeighbours().get(towards) : null;
         model.place(train, from, mm(front));
+    }
+
+    /**
+     * @return the length and detection given for the train, as train tracking
+     *         has them
+     */
+    @InvokeOnGuiThread
+    @Nonnull
+    TrackMarkerDropHandler.TrainDetails trainDetails() {
+        TrainRecord.Detection d;
+        switch (detectionChoice()) {
+            case HEAD_ONLY:
+                d = TrainRecord.Detection.HEAD_ONLY;
+                break;
+            case HEAD_AND_TAIL:
+                d = TrainRecord.Detection.HEAD_AND_TAIL;
+                break;
+            default:
+                d = TrainRecord.Detection.ENTIRE_TRAIN;
+                break;
+        }
+        return new TrackMarkerDropHandler.TrainDetails(mm(length), d);
     }
 
     /**

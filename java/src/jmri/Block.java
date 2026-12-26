@@ -1226,6 +1226,7 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
             setProperty(BRAKING_KEY + keyName(towards), Boolean.TRUE);
         } else {
             removeProperty(BRAKING_KEY + keyName(towards));
+            removeProperty(BRAKING_CLEARED_BY_KEY + keyName(towards));
         }
         firePropertyChange(PROPERTY_BRAKING, towards, braking);
     }
@@ -1245,6 +1246,53 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
             }
         }
         return list;
+    }
+
+    /**
+     * The property key prefix for the signal mast that clears a braking
+     * section, followed by the neighbour's system name, as
+     * {@link #BRAKING_KEY}.
+     * @since 5.19.3
+     */
+    public static final String BRAKING_CLEARED_BY_KEY = "BrakingClearedBy:"; // NOI18N
+
+    /**
+     * The signal mast whose aspect lets trains through this Block's braking
+     * section towards a neighbour: while it shows its stop aspect, the track
+     * stops trains that obey braking sections, and while it shows another,
+     * it lets them through.
+     *
+     * @param towards the neighbour trains leave towards
+     * @return the mast's system name, or null if none is set
+     * @since 5.19.3
+     */
+    @CheckForNull
+    public String getBrakingClearedBy(@Nonnull Block towards) {
+        Object name = getProperty(BRAKING_CLEARED_BY_KEY + keyName(towards));
+        return name instanceof String && !((String) name).isEmpty() ? (String) name : null;
+    }
+
+    /**
+     * Set or clear the signal mast that clears this Block's braking section
+     * towards a neighbour. Fires a property change named
+     * {@link #PROPERTY_BRAKING}, with the neighbour as its old value, when it
+     * changes.
+     *
+     * @param towards  the neighbour trains leave towards
+     * @param mastName the mast's system name, or null or empty for none
+     * @since 5.19.3
+     */
+    public void setBrakingClearedBy(@Nonnull Block towards, @CheckForNull String mastName) {
+        String now = mastName == null || mastName.isEmpty() ? null : mastName;
+        if (Objects.equals(getBrakingClearedBy(towards), now)) {
+            return;
+        }
+        if (now == null) {
+            removeProperty(BRAKING_CLEARED_BY_KEY + keyName(towards));
+        } else {
+            setProperty(BRAKING_CLEARED_BY_KEY + keyName(towards), now);
+        }
+        firePropertyChange(PROPERTY_BRAKING, towards, isBrakingTowards(towards));
     }
 
     /**

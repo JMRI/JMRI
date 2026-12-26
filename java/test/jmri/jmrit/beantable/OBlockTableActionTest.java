@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import javax.swing.*;
 
@@ -99,6 +100,54 @@ public class OBlockTableActionTest {
 
         // Ask to close add window
         JUnitUtil.dispose(doc);
+    }
+
+    @Test
+    @DisabledIfHeadless
+    public void testTablesWindowHasOptionsMenu() {
+        // with the tabbed interface, Tools > Tables > Occupancy Blocks opens the Tables window
+        InstanceManager.getDefault(GuiLafPreferencesManager.class).setOblockEditTabbed(true);
+        JUnitUtil.initRosterConfigManager(); // the Tables window builds every table, as in ListedTableFrameTest
+        resetTablesList(); // its list of tables is static: another test may have emptied it
+        String title = Bundle.getMessage("MenuItemOBlockTable");
+        new ListedTableAction(title, "jmri.jmrit.beantable.OBlockTableAction").actionPerformed();
+        try {
+            JFrameOperator jfo = new JFrameOperator(title);
+            JMenuBar bar = jfo.getJMenuBar();
+            JMenu found = null;
+            for (int i = 0; i < bar.getMenuCount(); i++) {
+                if (bar.getMenu(i) != null && Bundle.getMessage("MenuOptions").equals(bar.getMenu(i).getText())) {
+                    found = bar.getMenu(i);
+                }
+            }
+            JMenu options = assertInstanceOf(JMenu.class, found, "Options menu in the Tables window");
+            boolean hasImport = false;
+            for (int i = 0; i < options.getItemCount(); i++) {
+                JMenuItem item = options.getItem(i);
+                if (item != null
+                        && jmri.jmrit.beantable.oblock.Bundle.getMessage("ImportBlocksMenu").equals(item.getText())) {
+                    hasImport = true;
+                }
+            }
+            assertTrue(hasImport, "Import Blocks as Occupancy Blocks in the Options menu");
+        } finally {
+            // as a test running after this one expects, whether this one passed or not
+            JmriJFrame frame = JmriJFrame.getFrame(title);
+            if (frame != null) {
+                JUnitUtil.dispose(frame);
+            }
+            JUnitUtil.clearShutDownManager(); // the window's other tables register tasks, as in ListedTableFrameTest
+            resetTablesList();
+        }
+    }
+
+    /**
+     * Empty the Tables window's static list of tables and mark it not yet
+     * filled, so the next Tables window fills it again.
+     */
+    private static void resetTablesList() {
+        ListedTableFrame.tabbedTableItemListArrayArray.clear();
+        ListedTableFrame.init = false;
     }
 
     @Test

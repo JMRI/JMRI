@@ -8,6 +8,11 @@
         "name": {
             "type": "string",
             "description": "Name of the rosterGroup"
+        },
+        "length": {
+            "type": "integer",
+            "description": "Number of entries in the rosterGroup",
+            "readOnly": true
         }
     },
     "additionalProperties": false,

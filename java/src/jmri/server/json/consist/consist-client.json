@@ -25,36 +25,16 @@
                 1
             ]
         },
+        "sizeLimit": {
+            "type": "integer",
+            "description": "Maximum number of locomotives the consist can contain",
+            "readOnly": true
+        },
         "engines": {
             "type": "array",
             "description": "Locomotives in the consist",
             "items": {
-                "type": "object",
-                "properties": {
-                    "address": {
-                        "type": "integer",
-                        "description": "Throttle address of locomotive"
-                    },
-                    "isLongAddress": {
-                        "type": "boolean",
-                        "description": "true if address is long, false if short"
-                    },
-                    "forward": {
-                        "type": "boolean",
-                        "description": "true if locomotive forward direction is consist forward direction; false otherwise"
-                    },
-                    "position": {
-                        "type": "integer",
-                        "description": "position of locomotive in consist"
-                    }
-                },
-                "additionalProperties": false,
-                "required": [
-                    "address",
-                    "isLongAddress",
-                    "forward",
-                    "position"
-                ]
+                "$ref": "consist-common.json#/$defs/consistEngine"
             }
         }
     },

@@ -199,6 +199,21 @@
       <a id="dump"></a>
       <h3>Getting a thread-dump</h3>
       When debugging threading issues, it can be helpful to get a "thread dump".
+      <p><code>jcmd</code>, part of the Java Development Kit (JDK) in its <code>bin</code> folder,
+      does this from a separate command window:</p>
+
+      <ol>
+        <li>Enter <code>jcmd</code> on its own. It lists the running Java programs, each with its
+        process ID (PID) and the class it started from, for example
+        <code>1136 apps.PanelPro.PanelPro</code>.</li>
+
+        <li>Then enter <code>jcmd</code>, that PID and <code>Thread.print</code>, e.g.
+        <code>jcmd 1136 Thread.print</code>. The dump is printed in the command window. To save it in
+        a file, add e.g. <code>&gt; threads.txt</code> to the end of the command.</li>
+      </ol>
+
+      <p>Run it on the same computer and as the same user as JMRI.</p>
+
       <p>To do this when using an Oracle JVM (most common case), open a separate window and on that
       command line enter the command 'jvisualvm'. This will open a new window with tools for
       browsing all the Java currently running on your machine. Then</p>

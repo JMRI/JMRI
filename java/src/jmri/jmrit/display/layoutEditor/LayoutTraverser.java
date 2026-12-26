@@ -692,8 +692,12 @@ public class LayoutTraverser extends LayoutTrack {
             for (SlotTrack rt : slotList) {
                 if (rt.getConnectionIndex() == index) {
                     // Update the visual intent before firing the turnout.
+                    int was = lastKnownIndex;
                     lastKnownIndex = index;
                     rt.setPosition();
+                    if (rt.isRefused()) {
+                        lastKnownIndex = was; // held where it is, as for a train, or the lane is occupied
+                    }
                     models.redrawLayoutTrack(this);
                     models.setDirty();
                     found = true;
@@ -1035,6 +1039,16 @@ public class LayoutTraverser extends LayoutTrack {
                             }
                         }
                     } else if (tState == Turnout.CLOSED) {
+                        if (lastKnownIndex >= 0 && lastKnownIndex / 2 == connectionIndex / 2
+                                && getTurnout().getCommandedState() == Turnout.CLOSED) {
+                            // put back closed, as the traverser is held at another lane: show it there
+                            for (int i = 0; i < LayoutTraverser.this.slotList.size(); i += 2) {
+                                Turnout lane = LayoutTraverser.this.slotList.get(i).getTurnout();
+                                if (lane != null && lane.getKnownState() == Turnout.THROWN) {
+                                    lastKnownIndex = i;
+                                }
+                            }
+                        }
                         // This lane is now closed. Check if all are closed.
                         boolean allClosed = true;
                         for (int i = 0; i < LayoutTraverser.this.slotList.size(); i += 2) {
@@ -1088,6 +1102,15 @@ public class LayoutTraverser extends LayoutTrack {
                     getTurnout().setCommandedState(Turnout.THROWN);
                 }
             }
+        }
+
+        /**
+         * @return true if the lane has a turnout that has not taken the command
+         *         to throw: another holds it closed, or the lane is occupied
+         */
+        private boolean isRefused() {
+            Turnout t = getTurnout();
+            return t != null && t.getCommandedState() != Turnout.THROWN;
         }
 
         /**

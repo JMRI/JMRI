@@ -1,0 +1,36 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/consist/consist-common.json",
+    "title": "jmri-json-consist-common",
+    "description": "Definitions shared by the \"consist\" server and client schemas. This is not the schema for a message.",
+    "$defs": {
+        "consistEngine": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "integer",
+                    "description": "Throttle address of locomotive"
+                },
+                "isLongAddress": {
+                    "type": "boolean",
+                    "description": "true if address is long, false if short"
+                },
+                "forward": {
+                    "type": "boolean",
+                    "description": "true if locomotive forward direction is consist forward direction; false otherwise"
+                },
+                "position": {
+                    "type": "integer",
+                    "description": "position of locomotive in consist"
+                }
+            },
+            "additionalProperties": false,
+            "required": [
+                "address",
+                "isLongAddress",
+                "forward",
+                "position"
+            ]
+        }
+    }
+}

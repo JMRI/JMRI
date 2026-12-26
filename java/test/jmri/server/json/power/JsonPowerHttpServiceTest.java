@@ -41,6 +41,8 @@ public class JsonPowerHttpServiceTest extends JsonHttpServiceTestBase<JsonPowerH
         assertNotNull(result);
         assertEquals(JsonPowerServiceFactory.POWER, result.path(JSON.TYPE).asText());
         assertEquals(JSON.UNKNOWN, result.path(JSON.DATA).path(JSON.STATE).asInt());
+        // what the server sends is a valid client message; default is read only
+        validateData(JsonPowerServiceFactory.POWER, result.path(JSON.DATA), false);
         power.setPower(PowerManager.ON);
         result = service.doGet(JsonPowerServiceFactory.POWER, "", NullNode.getInstance(), new JsonRequest(locale, JSON.V5, JSON.GET, 42));
         this.validate(result);

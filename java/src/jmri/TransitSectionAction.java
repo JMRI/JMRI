@@ -143,6 +143,21 @@ public class TransitSectionAction {
         mStringWhat2 = sWhat2;
     }
 
+    /**
+     * Create a TransitSectionAction with the same when, what and data as
+     * another, for a copy of its Transit. The copy has none of the other's
+     * state from a running train.
+     *
+     * @param other the action to copy
+     * @since 5.19.3
+     */
+    public TransitSectionAction(TransitSectionAction other) {
+        this(other.mWhen, other.mWhat, other.mDataWhen, other.mDataWhat1, other.mDataWhat2,
+                other.mStringWhen, other.mStringWhat, other.mStringWhat2);
+        mDataWhat1Float = other.mDataWhat1Float;
+        mDataWhat2Float = other.mDataWhat2Float;
+    }
+
 
     // instance variables
     private int mWhen = 0;

@@ -1,7 +1,9 @@
 
     <h3>Hardware Support</h3>
         <ul>
-          <li></li>
+          <li>The Connection Status indicator now has a more
+                reliable indication that the connection is down
+                when a USB port disconnects.</li>
         </ul>
 
         <h4>Acela CTI</h4>
@@ -366,7 +368,7 @@
 
         <h4>Tam Valley Depot</h4>
             <ul>
-            <li>Update the QuadLN_S decoder template to support new features in firmware V3.6.</li>
+                <li></li>
             </ul>
 
         <h4>TAMS</h4>
@@ -427,8 +429,7 @@
     <h3>Control Panel Editor</h3>
         <a id="CPE" name="CPE"></a>
         <ul>
-            <li>The dock position for Marker icons are now staggered
-                so that docked Markers don't overlap.</li>
+            <li></li>
         </ul>
         <h4>Circuit Builder</h4>
             <a id="CPE-CB" name="CPE-CB"></a>
@@ -456,7 +457,8 @@
    <h3>Dispatcher</h3>
         <a id="Dispatcher" name="Dispatcher"></a>
         <ul>
-             <li></li>
+             <li>The Dispatcher window opens again after Dispatcher's options have been saved. In
+                 5.19.3, saved options stopped it from opening.</li>
         </ul>
 
     <h3>Dispatcher System</h3>
@@ -474,8 +476,7 @@
     <h3>Layout Editor</h3>
         <a id="LE" name="LE"></a>
         <ul>
-            <li>The dock position for Marker icons are now staggered
-                so that docked Markers don't overlap.</li>
+            <li></li>
         </ul>
 
         <h4>NX - Entry/Exit Tool</h4>
@@ -510,7 +511,7 @@
     <h3>OperationsPro</h3>
         <a id="Operations" name="Operations"></a>
         <ul>
-            <li>Minor improvement to the tool "Modify Locations Quick Service". You can now select a single track.</li>
+            <li></li>
         </ul>
 
    <h3>Panel Editor</h3>
@@ -595,6 +596,12 @@
                 <li></li>
             </ul>
 
+   <h3>Simulated Trains</h3>
+        <a id="SimT" name="SimT"></a>
+        <ul>
+            <li></li>
+        </ul>
+
    <h3>Switchboard Editor</h3>
         <a id="SW" name="SW"></a>
         <ul>
@@ -613,8 +620,8 @@
             <li></li>
         </ul>
 
-   <h3>Tracker</h3>
-        <a id="Tr" name="Tr"></a>
+    <h3>Train Tracking</h3>
+        <a id="tracking" name="tracking"></a>
         <ul>
             <li></li>
         </ul>
@@ -669,6 +676,12 @@
 
     <h3>Miscellaneous</h3>
         <a id="Misc" name="Misc"></a>
+        <ul>
+            <li></li>
+        </ul>
+
+    <h3>Developer Notes</h3>
+        <a id="Dev" name="Dev"></a>
         <ul>
             <li></li>
         </ul>

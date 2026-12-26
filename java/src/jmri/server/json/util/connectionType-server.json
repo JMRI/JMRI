@@ -23,7 +23,7 @@
         "parameters": {
             "type": "array",
             "items": {
-                "$ref": "#/$defs/parameter"
+                "$ref": "connection-common.json#/$defs/parameter"
             },
             "description": "Parameters with their default values; only in the response for one connection type"
         }
@@ -32,58 +32,5 @@
     "required": [
         "name",
         "mfg"
-    ],
-    "$defs": {
-        "parameter": {
-            "type": "object",
-            "description": "A value that a client can set on a connection",
-            "properties": {
-                "name": {
-                    "type": "string",
-                    "description": "Name of the parameter, the key in \"values\" of a systemConnection client message"
-                },
-                "label": {
-                    "type": "string",
-                    "description": "Name of the parameter for a user, in the language of the JMRI server"
-                },
-                "type": {
-                    "type": "string",
-                    "enum": [
-                        "text",
-                        "password",
-                        "choice",
-                        "integer"
-                    ],
-                    "description": "Kind of value"
-                },
-                "choices": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "description": "Allowed values; empty if any value is allowed"
-                },
-                "value": {
-                    "type": [
-                        "string",
-                        "null"
-                    ],
-                    "description": "Current or default value; always null for a password"
-                },
-                "advanced": {
-                    "type": "boolean",
-                    "description": "True if the preferences window shows the parameter as an additional setting"
-                }
-            },
-            "additionalProperties": false,
-            "required": [
-                "name",
-                "label",
-                "type",
-                "choices",
-                "value",
-                "advanced"
-            ]
-        }
-    }
+    ]
 }

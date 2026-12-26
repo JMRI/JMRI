@@ -39,10 +39,19 @@ public class JsonReporterHttpService extends JsonNamedBeanHttpService<Reporter> 
             if (data.path(REPORT).isNull()) {
                 reporter.setReport(null);
             } else {
-                reporter.setReport(data.path(REPORT).asText());
+                String report = data.path(REPORT).asText();
+                Object current = reporter.getCurrentReport();
+                // keep an object, such as an idTag, if the client sent back the text the server sends for it
+                if (current == null || current instanceof String || !report.equals(reportText(current))) {
+                    reporter.setReport(report);
+                }
             }
         }
         return doGet(reporter, name, type, request);
+    }
+
+    private String reportText(Object report) {
+        return report instanceof jmri.Reportable ? ((jmri.Reportable) report).toReportString() : report.toString();
     }
 
     @Override
@@ -52,12 +61,7 @@ public class JsonReporterHttpService extends JsonNamedBeanHttpService<Reporter> 
         data.put(JSON.STATE, reporter.getState());
         Object cr = reporter.getCurrentReport();
         if (cr != null) {
-            String report;
-            if (cr instanceof jmri.Reportable) {
-                report = ((jmri.Reportable) cr).toReportString();
-            } else {
-                report = cr.toString();
-            }
+            String report = reportText(cr);
             data.put(REPORT, report);
             //value matches text displayed on panel
             data.put(JSON.VALUE, (report.isEmpty() ? Bundle.getMessage(request.locale, "Blank") : report));
@@ -67,13 +71,7 @@ public class JsonReporterHttpService extends JsonNamedBeanHttpService<Reporter> 
         }
         Object lr = reporter.getLastReport();
         if (lr != null) {
-            String report;
-            if (lr instanceof jmri.Reportable) {
-                report = ((jmri.Reportable) lr).toReportString();
-            } else {
-                report = lr.toString();
-            }
-            data.put(LAST_REPORT, report);
+            data.put(LAST_REPORT, reportText(lr));
         } else {
             data.putNull(LAST_REPORT);
         }

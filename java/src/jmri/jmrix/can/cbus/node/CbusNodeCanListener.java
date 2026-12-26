@@ -205,7 +205,7 @@ public class CbusNodeCanListener implements jmri.jmrix.can.CanListener {
         
         if ( _node.getNodeNvManager().teachOutstandingNvs() ) {
         
-            if ( isWriteDone(m, CbusConstants.CBUS_NVSET) ) { // response from node
+            if ( isNvWriteDone(m) ) { // response from node
                 _node.getNodeTimerManager().clearsendEditNvTimeout();
                 _node.getNodeNvManager().sendNextNvToNode();
             }
@@ -277,6 +277,28 @@ public class CbusNodeCanListener implements jmri.jmrix.can.CanListener {
         }
     }
     
+    // this node has answered an NV write with WRACK
+    private boolean sendsWrackForNvset = false;
+
+    /**
+     * Whether a frame from this node says an NV write succeeded. VLCB modules
+     * differ: those using the VLCB-Arduino library answer with WRACK only,
+     * those using VLCBlib_PIC with WRACK then GRSP, and VLCB means modules to
+     * answer with GRSP only in future. So the write is done on the first of
+     * them, and once a node has sent WRACK its GRSPs are not used: each would
+     * be taken as the answer to the next write.
+     *
+     * @param m the frame from the node
+     * @return true if the write is done
+     */
+    private boolean isNvWriteDone(CanReply m) {
+        if ( CbusMessage.getOpcode(m) == CbusConstants.CBUS_WRACK ) {
+            sendsWrackForNvset = true;
+            return true;
+        }
+        return !sendsWrackForNvset && isWriteDone(m, CbusConstants.CBUS_NVSET);
+    }
+
     /**
      * Whether a frame from this node says a write succeeded: WRACK, or for a
      * node that completes writes on GRSP, a GRSP with result OK for the

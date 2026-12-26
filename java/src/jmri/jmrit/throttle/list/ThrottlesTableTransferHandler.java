@@ -82,8 +82,10 @@ public class ThrottlesTableTransferHandler extends TransferHandler {
                 try {
                     ArrayList<RosterEntry> REs = RosterEntrySelection.getRosterEntries(info.getTransferable());
                     ThrottleControllersUIContainer tw = ((ThrottlesTableModel) table.getModel()).getThrottleControllersContainerAt(dl.getColumn());
+                    int row = dl.getRow();
                     for (RosterEntry re : REs) {
-                        ThrottleControllerUI tf = tw.newThrottleController();
+                        ThrottleControllerUI tf = tw.newThrottleController(row);
+                        row++;
                         tf.toFront();
                         tf.setRosterEntry(re);
                     }

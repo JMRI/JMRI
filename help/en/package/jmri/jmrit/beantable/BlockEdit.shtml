@@ -244,7 +244,13 @@
           before they leave towards it, as with Automatic Brake Control (ABC) or a cut-out ahead of
           a signal or end bumper.</p>
 
-          <p>A selected neighbor is stored in the <strong>Properties</strong> tab.</p>
+          <p><span class="since">since 5.19.3</span><strong>cleared by</strong>: the signal mast
+          whose aspect lets trains through, if there is one. While it shows its stop aspect, train
+          tracking knows that a train which obeys braking sections, standing here, was stopped by
+          the track, and doesn't warn that it has stalled.</p>
+
+          <p>A selected neighbor, and its mast, are stored in the <strong>Properties</strong>
+          tab.</p>
         </dd>
       </dl>
 

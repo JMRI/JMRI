@@ -3,15 +3,18 @@
     "$id": "https://jmri.org/json/schema/v5/route/route-client.json",
     "title": "jmri-json-route-client-message",
     "type": "object",
-    "description": "Schema data object in message from client to JMRI for type \"route\"",
+    "description": "Schema data object in message from client to JMRI for type \"route\". Properties that are marked readOnly are sent by the server and are ignored if a client sends them. Validation does not reject them.",
     "properties": {
         "name": {
             "type": "string",
             "description": "System name of the route"
         },
         "userName": {
-            "type": "string",
-            "description": "If present, set the user name of the route"
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "If present, set the user name of the route; null has no effect"
         },
         "comment": {
             "type": [
@@ -20,9 +23,14 @@
             ],
             "description": "If present, set the comment for the route; null clears it"
         },
+        "properties": {
+            "description": "NamedBean properties of the route",
+            "$ref": "../schema/namedBean-common.json#/$defs/namedBeanProperties",
+            "readOnly": true
+        },
         "state": {
             "type": "integer",
-            "description": "If present, 2 (active) or 8 (toggle) sets the route; 0 and 4 do nothing",
+            "description": "If present, 2 (active) or 8 (toggle) sets the route, even if the route already has that state; 0 and 4 do nothing. To change only other properties, do not send state",
             "enum": [
                 0,
                 2,

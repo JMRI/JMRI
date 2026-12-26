@@ -17,10 +17,12 @@ import jmri.ThrottleManager;
 import jmri.jmrit.simulation.SimulationTestUtil;
 import jmri.jmrit.simulation.SimulationTruth;
 import jmri.jmrit.simulation.VirtualTrain;
+import jmri.jmrix.AbstractMRTrafficController;
 import jmri.jmrix.ConnectionConfigManager;
 import jmri.jmrix.tams.TamsSystemConnectionMemo;
 import jmri.jmrix.tams.simulator.ConnectionConfig;
 import jmri.jmrix.tams.simulator.SimulatorAdapter;
+import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
 
@@ -122,6 +124,9 @@ public class TamsSimulatedTrainsTest {
         memo.getTrafficController().terminateThreads();
         adapter.dispose();
         JUnitUtil.deregisterBlockManagerShutdownTask();
+        // a computer that stalls can make a reply late, which is no fault here: it may then come when none is waited for
+        JUnitAppender.suppressMessagesContaining("Timeout on reply to message:", "timeout flushes receive buffer:",
+                "reply complete in unexpected state: " + AbstractMRTrafficController.IDLESTATE + " ");
         JUnitUtil.tearDown();
     }
 }

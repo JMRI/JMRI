@@ -57,6 +57,8 @@ public class JsonAudioIconHttpServiceTest {
                 .put(JSON.AUDIO_COMMAND, JSON.AUDIO_COMMAND_PLAY)
                 .put(JSON.AUDIO_COMMAND_PLAY_NUM_LOOPS, 2);
         assertDoesNotThrow(() -> cache.validateData(JsonAudioIconServiceFactory.AUDIO_ICON, server, true, request));
+        // what the server sends is a valid client message; command and playNumLoops are read only
+        assertDoesNotThrow(() -> cache.validateData(JsonAudioIconServiceFactory.AUDIO_ICON, server, false, request));
         assertThrows(JsonException.class, () -> cache.validateData(JsonAudioIconServiceFactory.AUDIO_ICON,
                 mapper.createObjectNode(), false, request));
         JUnitAppender.assertWarnMessageStartingWith("JSON Validation Error");

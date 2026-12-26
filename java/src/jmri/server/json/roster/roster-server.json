@@ -13,8 +13,7 @@
                     "const": "rosterEntry"
                 },
                 "data": {
-                    "type": "object",
-                    "description": "Conforms to the server schema for type \"rosterEntry\""
+                    "$ref": "rosterEntry-server.json"
                 }
             },
             "required": [
@@ -30,8 +29,7 @@
                     "const": "rosterEntry"
                 },
                 "data": {
-                    "type": "object",
-                    "description": "Conforms to the server schema for type \"rosterEntry\""
+                    "$ref": "rosterEntry-server.json"
                 }
             },
             "required": [

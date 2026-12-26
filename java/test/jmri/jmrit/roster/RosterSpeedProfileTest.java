@@ -605,6 +605,63 @@ public class RosterSpeedProfileTest {
         sp.cancelSpeedChange();
     }
 
+    /**
+     * A ramp is planned in the speed steps the loco is sent. 0.30 isn't one
+     * of the 28 steps, so a plan made from it counted distance at speeds the
+     * loco never ran at, and the loco stopped short.
+     */
+    @Test
+    public void testRampPlannedInStepsSent() {
+        RosterEntry re = new RosterEntry(getLocoElement100()) {
+            @Override
+            protected void warnShortLong(String s) {
+            }
+        };
+        RosterSpeedProfile sp = re.getSpeedProfile();
+        sp.clearCurrentProfile();
+        for (int i = 1; i <= 20; i++) {
+            sp.setSpeed(i * 50, i * 25.0f, i * 25.0f); // 500 mm/s at full throttle
+        }
+        ThrottleListen throtListen = new ThrottleListen();
+        assertTrue( InstanceManager.getDefault(ThrottleManager.class).requestThrottle(re, throtListen, false),
+                "Throttle request denied");
+        JUnitUtil.waitFor(()-> ( throtListen.throttle != null), "Got No throttle");
+        DccThrottle t = throtListen.throttle;
+        t.setIsForward(true);
+
+        for (SpeedStepMode mode : new SpeedStepMode[]{SpeedStepMode.NMRA_DCC_28, SpeedStepMode.NMRA_DCC_128}) {
+            t.setSpeedStepMode(mode);
+            for (float start : new float[]{0.30f, 0.47f, 0.75f}) {
+                sp.setOverRunTimeForward(0.0f);
+                assertEquals(1000.0f, stopOver1000(sp, t, start), 3.0f,
+                        "stop from " + start + " in " + mode.name + " step mode, at the steps sent");
+                // a loco that runs on for half a second at first has that much less to ramp over
+                sp.setOverRunTimeForward(500.0f);
+                float runOn = 0.5f * sp.getSpeed(mode.quantise(start), true);
+                assertEquals(1000.0f - runOn, stopOver1000(sp, t, start), 3.0f,
+                        "with overrun, from " + start + " in " + mode.name + " step mode");
+            }
+        }
+    }
+
+    /**
+     * Plan a ramp to a stop over 1000 mm.
+     *
+     * @return the distance its commands cover at the speed steps sent
+     */
+    private static float stopOver1000(RosterSpeedProfile sp, DccThrottle t, float start) {
+        t.setSpeedSetting(start);
+        sp.setTestMode(true);
+        sp.setMinMaxLimits(0.05f, 1.0f);
+        sp.changeLocoSpeed(t, 1000.0f, 0.0f);
+        float distance = 0.0f;
+        for (SpeedSetting ss : sp.getSpeedStepTrace()) {
+            distance += ss.getDuration() / 1000.0f * sp.getSpeed(t.getSpeedStepMode().quantise(ss.getSpeedStep()), true);
+        }
+        sp.cancelSpeedChange();
+        return distance;
+    }
+
     private void setSpeedInterpretation(SignalSpeedMap map, int interpretation) {
         var speedNames = map.getValidSpeedNames();
         HashMap<String, Float> newMap = new HashMap<>(speedNames.size());

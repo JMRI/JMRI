@@ -132,8 +132,11 @@ public class Apps extends JPanel implements PropertyChangeListener, WindowListen
 
         // Install configuration manager and Swing error handler
         // Constructing the AppsConfigurationManager also loads various configuration services
-        ConfigureManager cm = InstanceManager.setDefault(ConfigureManager.class, new AppsConfigurationManager());
-
+        jmri.util.ThreadingUtil.runOnGUI(() -> {
+            InstanceManager.setDefault(ConfigureManager.class, new AppsConfigurationManager());
+        });
+        ConfigureManager cm = InstanceManager.getDefault(ConfigureManager.class);
+        
         // record startup
         String appString = String.format("%s (v%s)", jmri.Application.getApplicationName(), Version.getCanonicalVersion());
         InstanceManager.getDefault(FileHistory.class).addOperation("app", appString, null);
@@ -353,15 +356,17 @@ public class Apps extends JPanel implements PropertyChangeListener, WindowListen
         }, eventMask);
 
         // do final activation
-        InstanceManager.getDefault(jmri.LogixManager.class).activateAllLogixs();
-        InstanceManager.getDefault(jmri.jmrit.display.layoutEditor.LayoutBlockManager.class).initializeLayoutBlockPaths();
-
-        LogixNG_Manager logixNG_Manager = InstanceManager.getDefault(LogixNG_Manager.class);
-        logixNG_Manager.setupAllLogixNGs();
-        if (InstanceManager.getDefault(LogixNGPreferences.class).getStartLogixNGOnStartup()
-                && InstanceManager.getDefault(jmri.jmrit.logixng.LogixNG_Manager.class).isStartLogixNGsOnLoad()) {
-            logixNG_Manager.activateAllLogixNGs();
-        }
+        jmri.util.ThreadingUtil.runOnGUI(() -> {
+            InstanceManager.getDefault(jmri.LogixManager.class).activateAllLogixs();
+            InstanceManager.getDefault(jmri.jmrit.display.layoutEditor.LayoutBlockManager.class).initializeLayoutBlockPaths();
+    
+            LogixNG_Manager logixNG_Manager = InstanceManager.getDefault(LogixNG_Manager.class);
+            logixNG_Manager.setupAllLogixNGs();
+            if (InstanceManager.getDefault(LogixNGPreferences.class).getStartLogixNGOnStartup()
+                    && InstanceManager.getDefault(jmri.jmrit.logixng.LogixNG_Manager.class).isStartLogixNGsOnLoad()) {
+                logixNG_Manager.activateAllLogixNGs();
+            }
+        });
 
         log.debug("End constructor");
     }

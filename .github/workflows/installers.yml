@@ -28,6 +28,7 @@ jobs:
       branch: ${{ steps.target.outputs.branch }}
       pr: ${{ steps.target.outputs.pr }}
       official: ${{ steps.target.outputs.official }}
+      too-old: ${{ steps.too-old.outputs.too-old }}
     steps:
     # catch mistakes in the form within seconds, not after a 15 minute build
     - name: Work out what to build
@@ -88,6 +89,16 @@ jobs:
       with:
         ref: ${{ steps.target.outputs.checkout }}
         persist-credentials: false
+    # the steps below need these parts of the branch, so fail now and not after a 15 minute build
+    - name: Check that the branch has what this workflow needs
+      id: too-old
+      run: |
+        if ! grep -q 'name="packages-ci"' build.xml \
+            || ! grep -q 'SAVE_UNINSTALLER' scripts/WinInstallFiles/InstallJMRI.nsi; then
+          echo "too-old=true" >> "$GITHUB_OUTPUT"
+          echo "::error::This branch is older than the installer workflow. Merge master into this branch, then build again."
+          exit 1
+        fi
     - name: Set up JDK 11
       uses: actions/setup-java@v6
       with:
@@ -99,11 +110,12 @@ jobs:
     - name: Build Linux and Windows installers and macOS folder
       env:
         OFFICIAL: ${{ steps.target.outputs.official }}
+        NSIS_ARGS: -DSAVE_UNINSTALLER=${{ runner.temp }}/Uninstall.exe
       run: |
         if [ "$OFFICIAL" = true ]; then
-          ant -Drelease.official=true packages-ci
+          ant -Drelease.official=true "-Dwindows.nsis.args=$NSIS_ARGS" packages-ci
         else
-          ant packages-ci
+          ant "-Dwindows.nsis.args=$NSIS_ARGS" packages-ci
         fi
     # a tar keeps the Mac launchers executable
     - name: Pack macOS folder
@@ -111,6 +123,12 @@ jobs:
         version=$(basename dist/release/JMRI.*.tgz .tgz)
         version=${version#JMRI.}
         tar -C dist/MacOSX -cf "dist/release/JMRI.$version+macos.tar" JMRI
+    # the installer from this job is not used: windows-package makes it again with the signed programs
+    - name: Pack Windows folder
+      run: |
+        tar -C dist -cf windows-folder.tar Windows
+        mkdir windows-programs
+        cp "$RUNNER_TEMP/Uninstall.exe" dist/Windows/JMRI/LaunchJMRI.exe windows-programs
     # for translators, as in HOWTO-distribution; the tag line lets returned translations be matched to the release
     - name: Zip properties files
       if: steps.target.outputs.official == 'true'
@@ -162,12 +180,16 @@ jobs:
         path: dist/release/*+macos.tar
         retention-days: 1
         if-no-files-found: error
-    # not named installer*, so the jmri.org upload only sees the .exe from windows-sign
     - uses: actions/upload-artifact@v7
       with:
-        name: windows-unsigned
-        path: dist/release/*.exe
-        compression-level: 0
+        name: windows-folder
+        path: windows-folder.tar
+        retention-days: 1
+        if-no-files-found: error
+    - uses: actions/upload-artifact@v7
+      with:
+        name: windows-programs-unsigned
+        path: windows-programs/*.exe
         retention-days: 1
         if-no-files-found: error
 
@@ -175,7 +197,8 @@ jobs:
   macos-sign:
     name: Sign macOS installer
     needs: build
-    runs-on: macos-latest
+    # Intel, because GitHub's arm64 Mac runners are often not available (actions/runner-images#15291)
+    runs-on: macos-26-intel
     timeout-minutes: 120
     # secrets live in this environment; restrict it to protected branches
     environment: installer-signing
@@ -184,11 +207,13 @@ jobs:
       group: macos-signing-${{ needs.build.outputs.branch }}
       cancel-in-progress: ${{ needs.build.outputs.pr != '' }}
     env:
+      # PR builds are for testing, and don't need to pass Gatekeeper, so they aren't signed or notarized
+      SIGN: ${{ needs.build.outputs.pr == '' }}
       HAS_SIGNING_CERT: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 != '' }}
       HAS_NOTARY_KEY: ${{ secrets.APPLE_API_KEY_P8 != '' && vars.APPLE_API_KEY_ID != '' && vars.APPLE_API_ISSUER_ID != '' }}
     steps:
     - name: Check signing setup
-      if: github.repository == 'JMRI/JMRI'
+      if: github.repository == 'JMRI/JMRI' && env.SIGN == 'true'
       run: |
         if [ "$HAS_SIGNING_CERT" != true ] || [ "$HAS_NOTARY_KEY" != true ]; then
           echo "::error::Signing secrets or variables are missing from the installer-signing environment"
@@ -208,7 +233,7 @@ jobs:
         path: ${{ runner.temp }}/macos-unsigned
 
     - name: Set up signing keychain
-      if: env.HAS_SIGNING_CERT == 'true'
+      if: env.SIGN == 'true' && env.HAS_SIGNING_CERT == 'true'
       env:
         MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
         MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
@@ -237,7 +262,7 @@ jobs:
         echo "SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
 
     - name: Set up notary key
-      if: env.HAS_SIGNING_CERT == 'true' && env.HAS_NOTARY_KEY == 'true'
+      if: env.SIGN == 'true' && env.HAS_SIGNING_CERT == 'true' && env.HAS_NOTARY_KEY == 'true'
       env:
         APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
         APPLE_API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
@@ -263,7 +288,7 @@ jobs:
           output="dist/release/JMRI.$version.dmg"
           scripts/macos-sign-dmg.sh "$folder" "$output" "$SIGNING_IDENTITY" "$SIGNING_KEYCHAIN"
         else
-          echo "::notice::No signing certificate available, so the disk image gets an ad-hoc signature and isn't notarized"
+          echo "::notice::This disk image gets an ad-hoc signature and isn't notarized, so it won't pass Gatekeeper"
           output="dist/release/JMRI.$version+unsigned.dmg"
           scripts/macos-sign-dmg.sh "$folder" "$RUNNER_TEMP/JMRI.$version.dmg" -
           mv "$RUNNER_TEMP/JMRI.$version.dmg" "$output"
@@ -293,8 +318,8 @@ jobs:
         rm -f "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/cert.p12"
 
   # this job never runs code from the branch being built, since it can sign as JMRI
-  windows-sign:
-    name: Sign Windows installer
+  windows-sign-programs:
+    name: Sign Windows launcher and uninstaller
     needs: build
     # the signing action only runs on Windows
     runs-on: windows-latest
@@ -304,31 +329,43 @@ jobs:
     permissions:
       # lets the job log in to Azure with a short-lived GitHub token, so there is no password to store
       id-token: write
-    env:
+    env: &azure-env
       HAS_AZURE_LOGIN: ${{ secrets.AZURE_CLIENT_ID != '' && secrets.AZURE_TENANT_ID != '' && secrets.AZURE_SUBSCRIPTION_ID != '' }}
       HAS_AZURE_SIGNING: ${{ vars.AZURE_SIGNING_ENDPOINT != '' && vars.AZURE_SIGNING_ACCOUNT != '' && vars.AZURE_CERTIFICATE_PROFILE != '' }}
     steps:
     - uses: actions/download-artifact@v8
       with:
-        name: windows-unsigned
+        name: windows-programs-unsigned
         path: release
-    - name: Check signing setup
+    - &check-azure-setup
+      name: Check signing setup
       id: setup
       shell: bash
+      env:
+        PR: ${{ needs.build.outputs.pr }}
+        REPO: ${{ github.repository }}
       run: |
-        if [ "$HAS_AZURE_LOGIN" = true ] && [ "$HAS_AZURE_SIGNING" = true ]; then
+        if [ -n "$PR" ]; then
+          # PR builds are for testing, and don't need to pass SmartScreen, so they aren't signed
+          echo "::notice::PR builds aren't signed"
+        elif [ "$HAS_AZURE_LOGIN" = true ] && [ "$HAS_AZURE_SIGNING" = true ]; then
           echo "sign=true" >> "$GITHUB_OUTPUT"
+        elif [ "$REPO" = JMRI/JMRI ]; then
+          echo "::error::Azure secrets or variables are missing from the installer-signing environment"
+          exit 1
         else
-          echo "::warning::Azure secrets or variables are missing from the installer-signing environment, so the Windows installer isn't signed"
+          echo "::warning::Azure secrets or variables are missing from the installer-signing environment, so the Windows files aren't signed"
         fi
-    - name: Log in to Azure
+    - &azure-login
+      name: Log in to Azure
       if: steps.setup.outputs.sign == 'true'
       uses: azure/login@v3
       with:
         client-id: ${{ secrets.AZURE_CLIENT_ID }}
         tenant-id: ${{ secrets.AZURE_TENANT_ID }}
         subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-    - name: Sign installer
+    - &azure-sign
+      name: Sign files
       if: steps.setup.outputs.sign == 'true'
       uses: azure/artifact-signing-action@v2
       with:
@@ -341,21 +378,84 @@ jobs:
         timestamp-rfc3161: http://timestamp.acs.microsoft.com
         timestamp-digest: SHA256
     # a Private Trust certificate fails here, because Windows doesn't trust it
-    - name: Verify signature
+    - &verify-signatures
+      name: Verify signatures
       if: steps.setup.outputs.sign == 'true'
       shell: pwsh
       run: |
-        $signature = Get-AuthenticodeSignature (Get-Item release\*.exe).FullName
-        $signature | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
-        if ($signature.Status -ne 'Valid') {
-          echo "::error::Windows doesn't trust the signature: $($signature.StatusMessage)"
+        $signatures = Get-AuthenticodeSignature (Get-Item release\*.exe).FullName
+        $signatures | Format-List Path, Status, StatusMessage, SignerCertificate, TimeStamperCertificate
+        $bad = $signatures.Where({ $_.Status -ne 'Valid' })
+        if ($bad) {
+          echo "::error::Windows doesn't trust the signature: $($bad.StatusMessage)"
           exit 1
         }
         # the certificates only last a few days, and the timestamp keeps the signature valid after that
-        if (-not $signature.TimeStamperCertificate) {
-          echo "::error::The signature has no timestamp"
+        if ($signatures.Where({ -not $_.TimeStamperCertificate })) {
+          echo "::error::A signature has no timestamp"
           exit 1
         }
+    - uses: actions/upload-artifact@v7
+      with:
+        name: windows-programs
+        path: release/*.exe
+        retention-days: 1
+        if-no-files-found: error
+
+  # makensis can run commands from the branch's .nsi file, so this job has no signing environment
+  windows-package:
+    name: Build Windows installer
+    needs: [build, windows-sign-programs]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: windows-folder
+    - uses: actions/download-artifact@v8
+      with:
+        name: windows-programs
+        path: programs
+    - name: Install NSIS
+      run: sudo apt-get update -q && sudo apt-get install -y -q nsis
+    - name: Build installer with the signed programs
+      run: |
+        mkdir -p dist/release
+        tar -C dist -xf windows-folder.tar
+        cp programs/LaunchJMRI.exe dist/Windows/JMRI/
+        cd dist/Windows/JMRI
+        makensis -V2 "-DSIGNED_UNINSTALLER=$GITHUB_WORKSPACE/programs/Uninstall.exe" InstallDefines.nsh InstallJMRI.nsi
+    # not named installer*, so the jmri.org upload only sees the .exe from windows-sign
+    - uses: actions/upload-artifact@v7
+      with:
+        name: windows-unsigned
+        path: dist/release/*.exe
+        compression-level: 0
+        retention-days: 1
+        if-no-files-found: error
+
+  # this job never runs code from the branch being built, since it can sign as JMRI
+  windows-sign:
+    name: Sign Windows installer
+    needs: [build, windows-package]
+    # the signing action only runs on Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    # the Azure login trusts this environment; restrict it to protected branches
+    environment: installer-signing
+    permissions:
+      # lets the job log in to Azure with a short-lived GitHub token, so there is no password to store
+      id-token: write
+    env: *azure-env
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: windows-unsigned
+        path: release
+    - *check-azure-setup
+    - *azure-login
+    - *azure-sign
+    - *verify-signatures
     - uses: actions/upload-artifact@v7
       with:
         name: installer-windows
@@ -364,15 +464,16 @@ jobs:
         retention-days: ${{ needs.build.outputs.pr && 30 || '' }}
         if-no-files-found: error
 
-  # branch builds only: starts Upload Installers for this run. A dispatch is needed because a run
-  # that GITHUB_TOKEN started (Master Installers, Nightly Installers) starts no workflow_run.
+  # starts Upload Installers for this run, which copies it to jmri.org (a PR's build to its own folder).
+  # A dispatch is needed because a run that GITHUB_TOKEN started (Master Installers, Nightly
+  # Installers) starts no workflow_run.
   upload:
     name: Start jmri.org upload
     # waits for draft-release (official builds only) so the upload doesn't wait out the draft release; it is
     # skipped on other builds, which then start the upload as soon as the signing jobs end
     needs: [build, macos-sign, windows-sign, draft-release]
     if: >-
-      !cancelled() && github.repository == 'JMRI/JMRI' && needs.build.outputs.pr == ''
+      !cancelled() && github.repository == 'JMRI/JMRI'
       && needs.build.result == 'success' && needs.macos-sign.result == 'success'
       && needs.windows-sign.result == 'success' && needs.draft-release.result != 'failure'
     runs-on: ubuntu-latest
@@ -407,6 +508,7 @@ jobs:
     steps:
     - uses: actions/download-artifact@v8
       with:
+        pattern: '{build-info,installer-*,properties-zip}'
         path: ${{ runner.temp }}/build
     - name: Create or replace draft release
       run: |
@@ -457,6 +559,7 @@ jobs:
       PR: ${{ needs.build.outputs.pr }}
       COMMIT: ${{ inputs.commit }}
       BUILD_RESULT: ${{ needs.build.result }}
+      TOO_OLD: ${{ needs.build.outputs.too-old }}
       MACOS_RESULT: ${{ needs.macos-sign.result }}
       WINDOWS_RESULT: ${{ needs.windows-sign.result }}
       RUN_ID: ${{ github.run_id }}
@@ -467,6 +570,12 @@ jobs:
         at=${COMMIT:+ (${COMMIT:0:9})}
         if [ "$BUILD_RESULT" = cancelled ] || [ "$MACOS_RESULT" = cancelled ] || [ "$WINDOWS_RESULT" = cancelled ]; then
           echo "Cancelled, most likely by a newer build of this PR, so no comment"
+          exit 0
+        fi
+        if [ "$TOO_OLD" = true ]; then
+          gh pr comment "$PR" -R "$REPO" --body "Installer build for PR #$PR$at failed: $RUN_URL
+
+        This branch is older than the installer workflow. Merge master into this branch, then build again."
           exit 0
         fi
         if [ "$BUILD_RESULT" != success ] || [ "$MACOS_RESULT" != success ] || [ "$WINDOWS_RESULT" != success ]; then
@@ -481,4 +590,4 @@ jobs:
         - Windows: $(link installer-windows)
         - Linux: $(link installer-linux)
 
-        Available until $(date -u -d "$expires" '+%b %-d, %Y'). You need to be signed in to GitHub to download. For testing only, not published to jmri.org."
+        Available until $(date -u -d "$expires" '+%b %-d, %Y'). You need to be signed in to GitHub to download these; a copy for everyone goes to jmri.org, and its link follows when it is there. For testing only."

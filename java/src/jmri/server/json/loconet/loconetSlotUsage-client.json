@@ -4,6 +4,33 @@
     "title": "jmri-json-loconetSlotUsage-client-message",
     "type": "object",
     "description": "Schema data object in message from client to JMRI for type \"loconetSlotUsage\" -- no data is required; a plain GET returns current slot usage",
-    "properties": {},
+    "properties": {
+        "commandStation": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Name of the detected LocoNet command station type, e.g. \"DCS52\", or null if not yet detected",
+            "readOnly": true
+        },
+        "used": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of real loco slots currently in use (not free) on the command station",
+            "readOnly": true
+        },
+        "total": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Total number of real loco slots on the connected command station",
+            "readOnly": true
+        },
+        "free": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of real loco slots currently free (total minus used)",
+            "readOnly": true
+        }
+    },
     "additionalProperties": false
 }

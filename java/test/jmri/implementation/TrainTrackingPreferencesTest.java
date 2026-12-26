@@ -1,6 +1,8 @@
 package jmri.implementation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
@@ -78,11 +80,26 @@ public class TrainTrackingPreferencesTest {
     }
 
     @Test
+    public void testRecordSessionsOffUnlessChosenAndSaved() throws InitializationException {
+        TrainTrackingPreferences p = new TrainTrackingPreferences();
+        assertFalse(p.isRecordSessions(), "off unless chosen");
+        List<Object> changes = new ArrayList<>();
+        p.addPropertyChangeListener(TrainTrackingPreferences.RECORD_SESSIONS, e -> changes.add(e.getNewValue()));
+        p.setRecordSessions(true);
+        assertEquals(List.of(true), changes);
+        p.savePreferences(ProfileManager.getDefault().getActiveProfile());
+        TrainTrackingPreferences read = new TrainTrackingPreferences();
+        read.initialize(ProfileManager.getDefault().getActiveProfile());
+        assertTrue(read.isRecordSessions(), "kept with the profile");
+    }
+
+    @Test
     public void testNothingSavedGivesTheDefault() throws InitializationException {
         TrainTrackingPreferences read = new TrainTrackingPreferences();
         read.initialize(ProfileManager.getDefault().getActiveProfile());
         assertEquals(TrainTrackingPreferences.DEFAULT_STOPPING_TIME, read.getStoppingTime());
         assertEquals(TrainTrackingPreferences.DEFAULT_ARRIVAL_ALLOWANCE, read.getArrivalAllowance());
+        assertFalse(read.isRecordSessions());
     }
 
     @BeforeEach

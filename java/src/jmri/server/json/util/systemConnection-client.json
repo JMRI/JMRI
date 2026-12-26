@@ -17,13 +17,19 @@
             "description": "New name of the connection, for a post; the name of the connection for a put without name"
         },
         "prefix": {
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "pattern": "^[A-Za-z][0-9]{0,7}$",
-            "description": "System prefix of the connection"
+            "description": "System prefix of the connection; null has the same effect as no prefix"
         },
         "mfg": {
-            "type": "string",
-            "description": "Manufacturer; required for a put"
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Manufacturer; required for a put; on a post, null has the same effect as no manufacturer"
         },
         "connectionType": {
             "type": "string",
@@ -43,6 +49,27 @@
         "token": {
             "type": "string",
             "description": "Session token from sessionLogin; required for a put, post or delete; with it, a get of one connection also gives its parameters"
+        },
+        "description": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "Description of the system connection",
+            "readOnly": true
+        },
+        "parameters": {
+            "type": "array",
+            "items": {
+                "$ref": "connection-common.json#/$defs/parameter"
+            },
+            "description": "Parameters with their current values; only in the response for one configured connection",
+            "readOnly": true
+        },
+        "restartRequired": {
+            "type": "boolean",
+            "description": "True after a change; JMRI applies the change when it starts again",
+            "readOnly": true
         }
     },
     "additionalProperties": false

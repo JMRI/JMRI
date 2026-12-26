@@ -286,6 +286,7 @@ public class TrainTrackingMeasurementsTest {
         join(b, c);
         ThreadingUtil.runOnLayout(() -> {
             sm.provideSensor("IS1").setCommandedState(Sensor.ACTIVE);
+            r.setDetection(TrainRecord.Detection.ENTIRE_TRAIN);
             r.place(List.of(a), true);
         });
         ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.ACTIVE));
@@ -393,6 +394,82 @@ public class TrainTrackingMeasurementsTest {
         ThreadingUtil.runOnLayout(() -> InstanceManager.store(source, jmri.LocoSpeedSource.class));
         JUnitUtil.waitFor(() -> r.getLastCommand() != null, "the command reached the record");
         return r;
+    }
+
+    /**
+     * A train is compared with its speed profile only once it has had a
+     * Block's length to reach the speed commanded: not in the Block after
+     * the one it was placed in, nor in the Block after one its speed command
+     * changed in.
+     */
+    @Test
+    public void testATrainStillChangingSpeedIsNotCompared() {
+        Block[] line = new Block[7];
+        for (int i = 0; i < line.length; i++) {
+            line[i] = block("Block" + (i + 1), i + 1, 400);
+            if (i > 0) {
+                join(line[i - 1], line[i]);
+            }
+        }
+        RosterEntry loco = new RosterEntry();
+        loco.setId("Shunter");
+        loco.setDccAddress("7");
+        RosterSpeedProfile speeds = new RosterSpeedProfile(loco);
+        speeds.setSpeed(1000, 400, 400);
+        speeds.setSpeed(500, 200, 200);
+        loco.setSpeedProfile(speeds);
+        TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
+        TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
+        TrainRecord r = ThreadingUtil.runOnGUIwithReturn(() -> {
+            sm.provideSensor("IS1").setCommandedState(Sensor.ACTIVE);
+            TrainRecord t = manager.newRecord("Shunter");
+            t.setRosterEntries(List.of(loco));
+            t.place(List.of(line[0]), true);
+            return t;
+        });
+        jmri.LocoSpeedSource.Listener[] toRecord = new jmri.LocoSpeedSource.Listener[1];
+        jmri.LocoSpeedSource source = new jmri.LocoSpeedSource() {
+            @Override
+            public void addLocoSpeedListener(jmri.LocoSpeedSource.Listener listener) {
+                toRecord[0] = listener;
+                listener.speedCommanded(new jmri.DccLocoAddress(7, false), 0.5f, true, System.nanoTime());
+            }
+
+            @Override
+            public void removeLocoSpeedListener(jmri.LocoSpeedSource.Listener listener) {
+            }
+        };
+        ThreadingUtil.runOnLayout(() -> InstanceManager.store(source, jmri.LocoSpeedSource.class));
+        JUnitUtil.waitFor(() -> r.getLastCommand() != null, "the command reached the record");
+
+        for (int i = 2; i <= 4; i++) {
+            int n = i;
+            ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS" + n).setCommandedState(Sensor.ACTIVE));
+            JUnitUtil.waitFor(() -> r.getBlocks().size() == n, "the front entered Block" + n);
+        }
+        assertEquals(0, measurements.getMeasurements(line[1]).get(0).getCompared(),
+                "Block2 crossed, started from a stand in Block1, where it was placed: not compared");
+        assertEquals(1, measurements.getMeasurements(line[2]).get(0).getCompared(),
+                "Block3 crossed at the speed commanded since before it entered Block2: compared");
+
+        // a new speed, with the front in Block4
+        int commands = r.getCommands().size();
+        ThreadingUtil.runOnLayout(
+                () -> toRecord[0].speedCommanded(new jmri.DccLocoAddress(7, false), 0.25f, true, System.nanoTime()));
+        JUnitUtil.waitFor(() -> r.getCommands().size() > commands, "the new command reached the record");
+        for (int i = 5; i <= 7; i++) {
+            int n = i;
+            ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS" + n).setCommandedState(Sensor.ACTIVE));
+            JUnitUtil.waitFor(() -> r.getBlocks().size() == n, "the front entered Block" + n);
+        }
+        assertEquals(0, measurements.getMeasurements(line[3]).get(0).getCompared(),
+                "Block4, where its speed command changed: not compared, as before");
+        assertEquals(0, measurements.getMeasurements(line[4]).get(0).getCompared(),
+                "Block5, the Block after: it may still have been changing speed, not compared");
+        assertEquals(1, measurements.getMeasurements(line[5]).get(0).getCompared(),
+                "Block6, at the new speed since before it entered Block5: compared");
+        assertEquals(2, java.util.Objects.requireNonNull(measurements.getArrivals(r)).getCount(),
+                "and only those two are arrivals to go by");
     }
 
     @Test
@@ -509,6 +586,52 @@ public class TrainTrackingMeasurementsTest {
         assertNull(ThreadingUtil.runOnGUIwithReturn(
                 () -> measurements.left(r, b, crossing.getTimeNanos() + 1800 * MS)), "not left out of B");
         assertTrue(measurements.getBoundaries().isEmpty());
+    }
+
+    @Test
+    public void testAnEntryTakenLaterIsNotMeasuredFrom() {
+        Block a = block("A", 1, 1000);
+        Block b = block("B", 2, 400);
+        Block c = block("C", 3, 600);
+        Block d = block("D", 4, 600);
+        join(a, b);
+        join(b, c);
+        join(c, d);
+        TrainRecord r = profiledTrain("T1", System.nanoTime(), null);
+        TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
+        ThreadingUtil.runOnGUI(() -> {
+            sm.provideSensor("IS1").setCommandedState(Sensor.ACTIVE);
+            r.place(List.of(a), true);
+        });
+        // C shows occupied with no train to explain it
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS3").setCommandedState(Sensor.ACTIVE));
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.ACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().size() == 2, "the front entered B");
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS1").setCommandedState(Sensor.INACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().equals(List.of(b)), "the rear left A");
+        // B empties: the train is taken to be in C now, but its front got there some time before
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS2").setCommandedState(Sensor.INACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().equals(List.of(c)), "the train was taken to be in C");
+        Reason why = r.getReason(c);
+        assertNotNull(why);
+        assertSame(Reason.Rule.ENTERED_UNEXPLAINED, why.getRule());
+        int before = measurements.getMeasurements().size();
+
+        // the front enters D: C's crossing would be timed from the guess, so it isn't measured
+        ThreadingUtil.runOnLayout(() -> sm.provideSensor("IS4").setCommandedState(Sensor.ACTIVE));
+        JUnitUtil.waitFor(() -> r.getBlocks().size() == 2, "the front entered D");
+        assertSame(d, r.getTrail().get(r.getTrail().size() - 1).getBlock());
+        assertEquals(before, measurements.getMeasurements().size(), "not timed from the guessed entry into C");
+        assertTrue(measurements.getMeasurements(c).isEmpty());
+    }
+
+    @Test
+    public void testGuessedTimeRules() {
+        assertTrue(TrainTrackingMeasurements.isGuessedTime(Reason.Rule.ENTERED_UNEXPLAINED));
+        assertTrue(TrainTrackingMeasurements.isGuessedTime(Reason.Rule.ENTERED_UNEXPLAINED_BEYOND));
+        assertFalse(TrainTrackingMeasurements.isGuessedTime(Reason.Rule.ENTERED));
+        assertFalse(TrainTrackingMeasurements.isGuessedTime(Reason.Rule.ENTERED_THROUGH_DARK));
+        assertFalse(TrainTrackingMeasurements.isGuessedTime(null));
     }
 
     @BeforeEach

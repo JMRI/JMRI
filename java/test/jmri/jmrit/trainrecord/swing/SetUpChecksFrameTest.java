@@ -6,6 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.List;
+
 import jmri.Block;
 import jmri.BlockManager;
 import jmri.InstanceManager;
@@ -15,6 +20,7 @@ import jmri.util.ThreadingUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
 
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Tests for the Train Tracking Set-up Checks window.
@@ -75,6 +81,77 @@ public class SetUpChecksFrameTest {
         ThreadingUtil.runOnGUI(f::dispose);
     }
 
+    private Block detected(String n) {
+        Block b = InstanceManager.getDefault(BlockManager.class).provideBlock("IB" + n);
+        b.setUserName("Platform " + n);
+        b.setSensor(InstanceManager.getDefault(SensorManager.class).provideSensor("IS" + n).getSystemName());
+        return b;
+    }
+
+    private void select(SetUpChecksFrame f, String about) {
+        ThreadingUtil.runOnGUI(() -> {
+            for (int row = 0; row < f.getTable().getRowCount(); row++) {
+                if (about.equals(f.getTable().getValueAt(row, 0))) {
+                    f.getTable().setRowSelectionInterval(row, row);
+                    return;
+                }
+            }
+            Assertions.fail("no row for " + about);
+        });
+    }
+
+    @Test
+    public void testHideKeptBetweenSessionsAndShowAgain() throws Exception {
+        detected("1");
+        detected("2");
+        SetUpChecksFrame f = open();
+        assertNotNull(f, "opened");
+        assertEquals(2, f.getTable().getRowCount());
+
+        select(f, "Platform 1");
+        ThreadingUtil.runOnGUI(() -> f.setSelectedHidden(true));
+        assertEquals(1, f.getTable().getRowCount(), "the hidden finding is not listed");
+        assertEquals("Platform 2", f.getTable().getValueAt(0, 0));
+        assertTrue(f.getSummary().startsWith("1 problem found"), f.getSummary());
+        assertTrue(f.getSummary().endsWith("1 more is hidden."), f.getSummary());
+        List<String> kept = Files.readAllLines(HiddenFindings.file().toPath(), StandardCharsets.UTF_8);
+        assertEquals(1, kept.size(), "kept in the user files: " + kept);
+        assertTrue(kept.get(0).startsWith("BLOCK_NO_PATHS\tIB1\t"), kept.get(0));
+
+        ThreadingUtil.runOnGUI(f::dispose);
+        SetUpChecksFrame again = open();
+        assertNotNull(again, "opened again");
+        assertEquals(1, again.getTable().getRowCount(), "still hidden in a new window, as in a new session");
+
+        assertEquals("Show Hidden (1)", again.getShowHidden().getText(), "the check box says how many");
+        ThreadingUtil.runOnGUI(() -> again.getShowHidden().doClick());
+        assertEquals(2, again.getTable().getRowCount(), "Show Hidden lists it");
+        select(again, "Platform 1");
+        ThreadingUtil.runOnGUI(() -> again.setSelectedHidden(false));
+        assertEquals(2, again.getTable().getRowCount());
+        assertTrue(again.getSummary().startsWith("2 problems found"), again.getSummary());
+        assertTrue(Files.readAllLines(HiddenFindings.file().toPath(), StandardCharsets.UTF_8).isEmpty(),
+                "no longer kept");
+        ThreadingUtil.runOnGUI(again::dispose);
+    }
+
+    @Test
+    public void testHiddenShownAgainWhenWhatItSaysChanges() {
+        Block b = detected("1");
+        SetUpChecksFrame f = open();
+        assertNotNull(f, "opened");
+        select(f, "Platform 1");
+        ThreadingUtil.runOnGUI(() -> f.setSelectedHidden(true));
+        assertEquals(0, f.getTable().getRowCount());
+        assertTrue(f.getSummary().startsWith(Bundle.getMessage("SetUpChecksNone")), f.getSummary());
+
+        ThreadingUtil.runOnGUI(() -> b.setUserName("Bay"));
+        ThreadingUtil.runOnGUI(f::check);
+        assertEquals(1, f.getTable().getRowCount(), "a finding that now says something else is shown");
+        assertEquals("Bay", f.getTable().getValueAt(0, 0));
+        ThreadingUtil.runOnGUI(f::dispose);
+    }
+
     @Test
     public void testInToolsMenu() {
         jmri.jmrit.ToolsMenu tools = ThreadingUtil.runOnGUIwithReturn(jmri.jmrit.ToolsMenu::new);
@@ -94,15 +171,25 @@ public class SetUpChecksFrameTest {
         assertTrue(items.contains(Bundle.getMessage("MenuItemWarnings")), "Warnings is in it: " + items);
     }
 
+    @TempDir
+    File userFiles;
+    private jmri.profile.Profile profile;
+    private String userFilesBefore;
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();
+        JUnitUtil.initRosterConfigManager(); // setting the user files path tells the roster
+        profile = jmri.profile.ProfileManager.getDefault().getActiveProfile();
+        userFilesBefore = jmri.util.FileUtil.getUserFilesPath(profile);
+        jmri.util.FileUtil.setUserFilesPath(profile, userFiles.getPath() + File.separator); // hidden findings kept here
         JUnitUtil.initInternalSensorManager();
         JUnitUtil.initInternalTurnoutManager();
     }
 
     @AfterEach
     public void tearDown() {
+        jmri.util.FileUtil.setUserFilesPath(profile, userFilesBefore);
         JUnitUtil.resetWindows(false, false);
         JUnitUtil.deregisterBlockManagerShutdownTask();
         JUnitUtil.tearDown();

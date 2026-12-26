@@ -3,7 +3,7 @@
     "$id": "https://jmri.org/json/schema/v5/operations/location-client.json",
     "title": "jmri-json-location-client-message",
     "type": "object",
-    "description": "Schema data object in message from client to JMRI for type \"location\"",
+    "description": "Schema data object in message from client to JMRI for type \"location\". Properties that are marked readOnly are sent by the server and are ignored if a client sends them. Validation does not reject them.",
     "properties": {
         "name": {
             "type": "string",
@@ -22,7 +22,28 @@
                 "string",
                 "null"
             ],
-            "description": "The system name of the reporter for this location"
+            "description": "The system name of the reporter for this location; null or an empty string clears it"
+        },
+        "carType": {
+            "type": "array",
+            "description": "The types of rolling stock accepted at location",
+            "items": {
+                "type": "string"
+            },
+            "readOnly": true
+        },
+        "length": {
+            "type": "integer",
+            "description": "Current location length for available siding calculations",
+            "readOnly": true
+        },
+        "track": {
+            "type": "array",
+            "description": "The tracks at this location",
+            "items": {
+                "$ref": "track-server.json"
+            },
+            "readOnly": true
         }
     },
     "additionalProperties": false,

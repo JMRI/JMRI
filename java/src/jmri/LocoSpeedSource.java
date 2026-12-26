@@ -93,6 +93,20 @@ public interface LocoSpeedSource {
     void removeLocoSpeedListener(@Nonnull Listener listener);
 
     /**
+     * Tell a listener the speed and direction now in force for a loco
+     * address, as its last command left them, with the time now; nothing if
+     * this source has no throttle or session for it. For a listener that
+     * starts following a loco that may already be running, as it is
+     * otherwise told only of changes. Does nothing by default.
+     *
+     * @param address  the loco address
+     * @param listener the listener to tell
+     * @since 5.19.3
+     */
+    default void reportSpeedNow(@Nonnull LocoAddress address, @Nonnull Listener listener) {
+    }
+
+    /**
      * Whether this source sees every command to a loco, whichever cab sends
      * it, so that once a loco has been released nothing can move it without
      * this source reporting it. A source for the throttles JMRI holds sees

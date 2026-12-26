@@ -12,9 +12,9 @@
         "formerNodes": {
             "type": "array",
             "description": "Prior node identities this node had",
+            "uniqueItems": true,
             "items": {
                 "type": "string",
-                "uniqueItems": true,
                 "description": "The former node identity"
             }
         }

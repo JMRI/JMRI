@@ -108,8 +108,14 @@ public class LnPowerManagerTest extends AbstractPowerManagerTestBase {
         // DCS240 implements IDLE power state
         memo.getSlotManager().setCommandStationType(LnCommandStationType.COMMAND_STATION_DCS240);
         Assert.assertTrue(p.implementsIdle());
-        // DCS100 implements IDLE power state
+        // DCS210 implements IDLE power state
         memo.getSlotManager().setCommandStationType(LnCommandStationType.COMMAND_STATION_DCS210);
+        Assert.assertTrue(p.implementsIdle());
+        // DCS240+ implements IDLE power state
+        memo.getSlotManager().setCommandStationType(LnCommandStationType.COMMAND_STATION_DCS240PLUS);
+        Assert.assertTrue(p.implementsIdle());
+        // DCS210+ implements IDLE power state
+        memo.getSlotManager().setCommandStationType(LnCommandStationType.COMMAND_STATION_DCS210PLUS);
         Assert.assertTrue(p.implementsIdle());
         // DCS50 does not implement IDLE power state
         memo.getSlotManager().setCommandStationType(LnCommandStationType.COMMAND_STATION_DCS050);

@@ -4,8 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Dimension;
 import java.io.File;
 import java.io.IOException;
+
+import javax.swing.JSpinner;
 
 import jmri.InstanceManager;
 import jmri.implementation.TrainTrackingPreferences;
@@ -67,6 +70,32 @@ public class TrainTrackingPreferencesPanelTest extends PreferencesPanelTestBase<
         TrainTrackingPreferences read = new TrainTrackingPreferences();
         read.initialize(ProfileManager.getDefault().getActiveProfile());
         assertEquals(2.5, read.getArrivalAllowance(), "kept with the profile");
+    }
+
+    @Test
+    public void testRecordSessionsIsSaved() throws InitializationException {
+        assertFalse(prefsPanel.isRecordSessions(), "off unless chosen");
+        ThreadingUtil.runOnGUI(() -> prefsPanel.setRecordSessions(true));
+        assertTrue(prefsPanel.isDirty());
+        assertFalse(preferences.isRecordSessions(), "not until saved");
+        ThreadingUtil.runOnGUI(prefsPanel::savePreferences);
+        assertTrue(preferences.isRecordSessions());
+        assertFalse(prefsPanel.isDirty());
+        TrainTrackingPreferences read = new TrainTrackingPreferences();
+        read.initialize(ProfileManager.getDefault().getActiveProfile());
+        assertTrue(read.isRecordSessions(), "kept with the profile");
+    }
+
+    /** A translation can be much longer than the English, and wraps rather than running off the window. */
+    @Test
+    public void testLongTranslationWraps() {
+        ThreadingUtil.runOnGUI(() -> {
+            Dimension one = TrainTrackingPreferencesPanel.setting("Short", new JSpinner(), "s", "").getPreferredSize();
+            Dimension many = TrainTrackingPreferencesPanel.setting("Wie viel Zeit ein Zug ".repeat(20), new JSpinner(),
+                    "s", "").getPreferredSize();
+            assertTrue(many.width < 700, "wraps, but is " + many.width + " wide");
+            assertTrue(many.height > one.height, "onto more lines");
+        });
     }
 
     @BeforeEach

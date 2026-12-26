@@ -645,6 +645,18 @@ public class PositionablePopupUtil {
         }
     }
 
+    /**
+     * Tell web clients showing the panel that a positionable display option
+     * has changed, unless notifications are suppressed.
+     *
+     * @param parent the positionable whose display option changed
+     */
+    static void notifyWebPanelObjectVisibilityChanged(Positionable parent) {
+        if (WEB_NOTIFICATION_SUPPRESSION.get() == 0) {
+            parent.getEditor().notifyWebPanelObjectVisibilityChanged(parent);
+        }
+    }
+
     public void setJustification(String just) {
         log.debug("setJustification: justification ={}", just);
         switch (just) {

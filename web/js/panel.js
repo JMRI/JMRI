@@ -2696,11 +2696,25 @@ $(document).ready(function() {
             layoutBlock: function(name, value, data) {
                 setBlockColor(name, data.blockColor);
             },
-            panelDisplayOptions: function(name, value) {
+            panelDisplayOptions: function(name, value, data) {
                 if (name === $gPanel.name) {
-                    // The XML contains the authoritative display options and
-                    // the existing renderer rebuilds the panel from that XML.
-                    location.reload(false);
+                    if (value === "visibilityChanged") {
+                        $.each($gWidgets, function(id, widget) {
+                            if (widget.webObjectId === data.objectId) {
+                                $("#" + id).toggleClass("hidden", data.hidden);
+                                $("#" + id + "-overlay").toggleClass("hidden", data.hidden);
+                            }
+                        });
+                    } else if (value === "displayOptionsChanged") {
+                        // This is the case for any (other than visibility)
+                        // graphical options changing.
+                        // The XML contains the complete authoritative display options and
+                        // the existing renderer rebuilds the entire panel from that XML.
+                        location.reload(false);
+                    } else {
+                        console.log("Unexpected value in panelDisplayOptions");
+                        location.reload(false);
+                    }
                 }
             },
             memory: function(name, value, data) {
@@ -3322,13 +3336,13 @@ function $drawTurnout($widget) {
             if ($widget.state == $widget.continuing) {
                 $drawLineP(cen, c, $eraseColor, $widthC+1); //erase center to C (diverging leg)
                 if ($gPanel.turnoutdrawunselectedleg == 'yes') {
-                    $drawLineP(c, $point_midpoint(cen, c), $colorC, $widthC); //C to midC (diverging leg)
+                    $drawLineP(c, $point_lerp(cen, c, 2 / 3), $colorC, $widthC); //outer third of diverging leg
                 }
                 $drawLineP(cen, b, $colorB, $widthB); //center to B (straight leg)
             } else {
                     $drawLineP(cen, b, $eraseColor, $widthB+1); //erase center to B (straight leg)
                 if ($gPanel.turnoutdrawunselectedleg == 'yes') {
-                    $drawLineP(b, $point_midpoint(cen, b), $colorB, $widthB); //B to midB (straight leg)
+                    $drawLineP(b, $point_lerp(cen, b, 2 / 3), $colorB, $widthB); //outer third of straight leg
                 }
                 $drawLineP(cen, c, $colorC, $widthC); //center to C (diverging leg)
             }
@@ -5323,7 +5337,8 @@ class BumperDecoration extends Decoration {
             [startAngleRAD, stopAngleRAD] = [stopAngleRAD, startAngleRAD];
         }
         var bumperLength = this.length;
-        var halfLength = bumperLength / 2;
+        var halfLength = bumperLength / 2 - this.linewidth / 2; // because the line has a cap
+        if (halfLength <= 0 ) { halfLength = 1; }
         // common points
         if ((this.end == "start") || (this.end == "both")) {
             var p1 = [0, -halfLength], p2 = [0, +halfLength];

@@ -8,6 +8,27 @@
         "name": {
             "type": "string",
             "description": "Name of panel for reference"
+        },
+        "userName": {
+            "type": "string",
+            "description": "Name of panel for display",
+            "readOnly": true
+        },
+        "URL": {
+            "type": "string",
+            "description": "URL to access the panel from the JMRI application web server",
+            "readOnly": true
+        },
+        "type": {
+            "type": "string",
+            "description": "Type of panel being requested",
+            "enum": [
+                "Switchboard",
+                "Panel",
+                "Control Panel",
+                "Layout"
+            ],
+            "readOnly": true
         }
     },
     "additionalProperties": false,

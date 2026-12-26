@@ -133,12 +133,14 @@ public class JsonAudioHttpServiceTest extends JsonNamedBeanHttpServiceTestBase<A
         validateData(AUDIO, data, false);
         service.doPost(AUDIO, "IAS1", data, new JsonRequest(locale, JSON.V5, JSON.POST, 42));
         assertNull(source.getComment());
-        // state can't be set, and only Play and Stop are commands
+        // state is read only: it can be sent but is ignored
+        JsonNode withState = mapper.createObjectNode().put(JSON.NAME, "IAS1").put(JSON.STATE, Audio.STATE_PLAYING);
+        validateData(AUDIO, withState, false);
+        service.doPost(AUDIO, "IAS1", withState, new JsonRequest(locale, JSON.V5, JSON.POST, 42));
+        assertEquals(Audio.STATE_INITIAL, source.getState());
+        // only Play and Stop are commands
         JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 42);
         JsonSchemaServiceCache schemas = InstanceManager.getDefault(JsonSchemaServiceCache.class);
-        JsonNode withState = mapper.createObjectNode().put(JSON.NAME, "IAS1").put(JSON.STATE, Audio.STATE_PLAYING);
-        assertThrows(JsonException.class, () -> schemas.validateData(AUDIO, withState, false, request));
-        consumeValidationWarnings();
         JsonNode withPause = mapper.createObjectNode().put(JSON.NAME, "IAS1").put(JSON.AUDIO_COMMAND, "Pause");
         assertThrows(JsonException.class, () -> schemas.validateData(AUDIO, withPause, false, request));
         consumeValidationWarnings();

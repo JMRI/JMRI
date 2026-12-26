@@ -49,9 +49,10 @@ public class DecoderStoppingCheckTest {
                 item(DecoderStoppingCheck.ZIMO_DISTANCE_STOPPING) + item(DecoderStoppingCheck.ZIMO_DISTANCE)
                 + item(DecoderStoppingCheck.ZIMO_START_DELAY));
         String all = String.join("\n", DecoderStoppingCheck.check(re));
-        // NMRA units: 10 x 0.896 s
-        assertThat(all).contains(Bundle.getMessage("CheckMomentum", 10, 20, String.format("%.1f", 8.96f),
-                String.format("%.1f", 17.92f), Bundle.getMessage("CheckUnitsNmra")));
+        // ZIMO's units: 10 x 0.9 s
+        assertThat(all).contains(Bundle.getMessage("CheckMomentum", 10, 20, String.format("%.1f", 9.0f),
+                String.format("%.1f", 18.0f), Bundle.getMessage("CheckUnitsMaker",
+                        DecoderMomentumUnits.ZIMO_SECONDS_PER_UNIT)));
         assertThat(all).contains(Bundle.getMessage("CheckZimoDistanceStopping", 2, 100));
         assertThat(all).contains(Bundle.getMessage("CheckZimoStartDelay", String.format("%.1f", 1.5f)));
         assertThat(all).contains(Bundle.getMessage("CheckConsistMomentum", 5, 0));
@@ -76,6 +77,36 @@ public class DecoderStoppingCheckTest {
         RosterEntry re = makeEntry("empty", "", "", "", "");
         List<String> found = DecoderStoppingCheck.check(re);
         assertThat(found).contains(Bundle.getMessage("CheckNoValues"));
+    }
+
+    @Test
+    public void testRolesListed() throws IOException {
+        RosterEntry re = makeEntry("roles", "", "", cv(3, 0, "READ"), "");
+        assertThat(DecoderStoppingCheck.check(re)).contains(Bundle.getMessage("CheckNoRoles"));
+        re.setFunctionRoles(4, java.util.EnumSet.of(FunctionRole.MOMENTUM_OFF));
+        re.setFunctionRoles(7, java.util.EnumSet.of(FunctionRole.BRAKE));
+        assertThat(DecoderStoppingCheck.check(re)).contains(Bundle.getMessage("CheckRoles",
+                Bundle.getMessage("CheckRole", 4, FunctionRole.MOMENTUM_OFF) + ", "
+                + Bundle.getMessage("CheckRole", 7, FunctionRole.BRAKE)));
+    }
+
+    @Test
+    public void testZimoBrakeKeyWithoutRole() throws IOException {
+        RosterEntry re = makeEntry("zimobrake", "MS Sound (version 5+)", "MS450",
+                cv(3, 0, "READ") + cv(309, 7, "READ"), item("Brake key"));
+        assertThat(DecoderStoppingCheck.check(re)).contains(Bundle.getMessage("CheckBrakeKeyNoRole", 7));
+        re.setFunctionRoles(7, java.util.EnumSet.of(FunctionRole.BRAKE));
+        assertThat(DecoderStoppingCheck.check(re)).doesNotContain(Bundle.getMessage("CheckBrakeKeyNoRole", 7));
+    }
+
+    @Test
+    public void testBrakeKeyNotSetIsNotReported() throws IOException {
+        // CV309 0: no brake key; and the CV means something else without the item name
+        RosterEntry zimo = makeEntry("zimonone", "MS Sound (version 5+)", "MS450",
+                cv(3, 0, "READ") + cv(309, 0, "READ"), item("Brake Key"));
+        RosterEntry other = makeEntry("other309", "Other", "Other", cv(3, 0, "READ") + cv(309, 7, "READ"), "");
+        assertThat(String.join("\n", DecoderStoppingCheck.check(zimo))).doesNotContain("CV309");
+        assertThat(String.join("\n", DecoderStoppingCheck.check(other))).doesNotContain("CV309");
     }
 
     private static String cv(int name, int value, String state) {

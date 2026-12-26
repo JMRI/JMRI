@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>JMRI Web Access from the Internet</title><!--#include virtual="/help/en/parts/Style.shtml" -->
+</head>
+<body>
+  <!--#include virtual="/help/en/parts/Header.shtml" -->
+
+  <div id="mBody">
+    <!--#include virtual="Sidebar.shtml" -->
+
+    <div id="mainContent">
+      <h1><span class="since">since 5.19.3</span>JMRI Web Access from the Internet</h1>
+
+      <p>This page is only for those who let people reach the JMRI web server from the Internet.
+      If you use JMRI's web pages, WiThrottle or a JSON client only on your home or club network,
+      you need do nothing here.</p>
+
+      <h2 id="why">Why</h2>
+
+      <p>The JMRI web server uses plain HTTP. Anything sent to it, passwords and the cookie that
+      keeps you logged in included, crosses the Internet where others can read it. Anyone on the
+      Internet can also try one password after another.</p>
+
+      <p>The answer is a <em>reverse proxy</em>: a small program on the same computer as JMRI. It
+      answers on the Internet with HTTPS, so what is sent can't be read, slows down anyone guessing
+      passwords, and passes each request on to JMRI. JMRI itself stays as it is. This page uses
+      <a href="https://caddyserver.com/">Caddy</a>, which is free, runs on Windows, macOS and Linux,
+      and gets and renews its HTTPS certificate by itself.</p>
+
+      <h2 id="need">What you need</h2>
+
+      <ul>
+        <li>A name on the Internet for your home connection, such as
+        <code>myrailway.example.org</code>. If your Internet address changes, a dynamic DNS service
+        gives you a name that follows it.</li>
+
+        <li>Your router set to send ports 80 and 443 to the computer that runs JMRI and Caddy.
+        <strong>Don't</strong> send JMRI's own port (12080 unless you changed it) to that computer:
+        everything from the Internet must go through Caddy.</li>
+
+        <li>Caddy with the rate limit module. From
+        <a href="https://caddyserver.com/download">caddyserver.com/download</a>, choose your
+        system, tick <code>github.com/mholt/caddy-ratelimit</code>, and download. Put the program in
+        a folder of its own.</li>
+
+        <li>The permission system turned on, with a strong password for every user who can log in,
+        and the <strong>admin</strong> user's password changed from the default. See
+        <a href="../../package/jmri/jmrit/permission/PermissionManager.shtml">Permissions</a>.</li>
+      </ul>
+
+      <h2 id="caddyfile">Setting up Caddy</h2>
+
+      <p>In the folder with Caddy, make a text file named <code>Caddyfile</code> (no extension)
+      holding the lines below. Put your own name in place of <code>myrailway.example.org</code>, and
+      your port in place of <code>12080</code> if you changed it in the
+      <a href="index.shtml#Configure">web server preferences</a>.</p>
+
+      <pre>
+{
+	order rate_limit before reverse_proxy
+}
+
+myrailway.example.org {
+	rate_limit {
+		zone logins {
+			match {
+				path_regexp (?i)^/(permission/login|json/(v[0-9]+/)?sessionLogin)
+			}
+			key {remote_host}
+			events 10
+			window 1m
+		}
+	}
+	reverse_proxy localhost:12080
+}
+</pre>
+
+      <p>Then open a command window in that folder and type <code>caddy run</code>. The first time,
+      Caddy gets a certificate for your name; this takes up to a minute. Leave the window open while
+      the web server is in use. To have Caddy start with the computer, see Caddy's own
+      documentation.</p>
+
+      <p>What the lines do:</p>
+
+      <ul>
+        <li><code>reverse_proxy</code> passes every request on to JMRI, the WebSocket connections that
+        JMRI's panels, throttles and JSON clients use included.</li>
+
+        <li><code>rate_limit</code> lets each Internet address log in at most 10 times a minute, on the
+        web login page and with a JSON login over HTTP. Further tries in that minute get the answer
+        "429 Too Many Requests". Other pages are not limited. A JSON client that logs in over a
+        WebSocket sends its login inside the connection, where Caddy can't count it, so strong
+        passwords matter as much as the limit.</li>
+      </ul>
+
+      <h2 id="test">Testing it</h2>
+
+      <ol>
+        <li>Start JMRI's web server and Caddy.</li>
+
+        <li>From a phone with Wi-Fi turned off, open <code>https://myrailway.example.org/</code>. The
+        browser shows a padlock, and JMRI's home page opens.</li>
+
+        <li>Log in, open a panel, and check that it follows the layout.</li>
+
+        <li>Open <code>http://myrailway.example.org:12080/</code>. It must not open: if it does, the
+        router still sends JMRI's own port, and anyone can bypass Caddy.</li>
+      </ol>
+
+      <p>Users on your own network can still reach JMRI directly, as before.</p>
+      <!--#include virtual="/help/en/parts/Footer.shtml" -->
+    </div>
+    <!-- closes #mainContent-->
+  </div>
+  <!-- closes #mBody-->
+  <script src="/js/help.js"></script>
+</body>
+</html>

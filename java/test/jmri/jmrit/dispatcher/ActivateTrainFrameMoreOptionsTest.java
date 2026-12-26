@@ -2,9 +2,11 @@ package jmri.jmrit.dispatcher;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.util.EnumSet;
 
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
+import javax.swing.JTextField;
 
 import jmri.InstanceManager;
 import jmri.SignalMastLogicManager;
@@ -12,6 +14,10 @@ import jmri.SignalMastManager;
 import jmri.configurexml.ConfigXmlManager;
 import jmri.jmrit.display.layoutEditor.LayoutBlockManager;
 import jmri.jmrit.logix.WarrantPreferences;
+import jmri.jmrit.roster.FunctionRole;
+import jmri.jmrit.roster.Roster;
+import jmri.jmrit.roster.RosterEntry;
+import jmri.jmrit.roster.swing.RosterEntryComboBox;
 import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
@@ -81,6 +87,67 @@ public class ActivateTrainFrameMoreOptionsTest {
         assertTrue(gui(field::isEnabled), "Functions Off at Start doesn't need a speed profile");
         assertFalse(gui(box(Bundle.getMessage("MomentumBrakingLabel"))::isEnabled),
                 "momentum braking still needs a speed profile");
+    }
+
+    @Test
+    @DisabledIfHeadless
+    public void testBrakeFunctionAtStopsIsAMoreOptionNeedingNoSpeedProfile() {
+        JRadioButtonOperator user = new JRadioButtonOperator(newTrain, Bundle.getMessage("TrainsFromUser"));
+        user.doClick();
+        user.getQueueTool().waitEmpty();
+        Component brake = box(Bundle.getMessage("BrakeFunctionAtStopsLabel"));
+        click(Bundle.getMessage("AutoRun"));
+        assertFalse(gui(brake::isShowing), "hidden until More Options is asked for");
+        click(Bundle.getMessage("MoreOptionsLabel"));
+        assertTrue(gui(brake::isShowing), "shown with the other options");
+        assertTrue(gui(brake::isEnabled), "doesn't need a speed profile");
+        assertFalse(gui(((javax.swing.JCheckBox) brake)::isSelected), "off unless checked");
+        assertEquals(gui(() -> box(Bundle.getMessage("MomentumBrakingLabel")).getLocationOnScreen().x),
+                gui(() -> brake.getLocationOnScreen().x), "in the options' column");
+    }
+
+    @Test
+    @DisabledIfHeadless
+    public void testFunctionsOffAtStartOfferedFromRoles() {
+        RosterEntry sound = loco("Sound Loco", 44);
+        sound.setFunctionRoles(9, EnumSet.of(FunctionRole.DRIVE_HOLD));
+        sound.setFunctionRoles(4, EnumSet.of(FunctionRole.BRAKE));
+        sound.setFunctionRoles(2, EnumSet.of(FunctionRole.LOAD)); // not one turned off at start
+        RosterEntry other = loco("Other Loco", 45);
+        other.setFunctionRoles(7, EnumSet.of(FunctionRole.MOMENTUM_OFF));
+        RosterEntry plain = loco("Plain Loco", 46);
+
+        new JRadioButtonOperator(newTrain, Bundle.getMessage("TrainsFromRoster")).doClick();
+        click(Bundle.getMessage("AutoRun"));
+        RosterEntryComboBox locos = gui(() -> find(newTrain.getContentPane(), RosterEntryComboBox.class, c -> true));
+        assertNotNull(locos, "the roster's locos");
+
+        choose(locos, sound);
+        // the field is only found once shown: More Options opens so the user sees what was offered
+        JTextField field = (JTextField) gui(new JLabelOperator(newTrain,
+                Bundle.getMessage("FunctionsOffAtStartLabel"))::getLabelFor);
+        assertEquals("4, 9", gui(field::getText), "brake and drive hold offered");
+        choose(locos, other);
+        assertEquals("7", gui(field::getText), "another loco's replace what was offered");
+        choose(locos, plain);
+        assertEquals("", gui(field::getText), "a loco with no roles offers none");
+
+        ThreadingUtil.runOnGUI(() -> field.setText("12"));
+        choose(locos, sound);
+        assertEquals("12", gui(field::getText), "what the user typed is kept");
+    }
+
+    private static RosterEntry loco(String id, int address) {
+        RosterEntry re = new RosterEntry(id + ".xml");
+        re.setId(id);
+        re.setDccAddress(Integer.toString(address));
+        Roster.getDefault().addEntry(re);
+        return re;
+    }
+
+    private static void choose(RosterEntryComboBox locos, RosterEntry re) {
+        ThreadingUtil.runOnGUI(() -> locos.setSelectedItem(re));
+        new org.netbeans.jemmy.QueueTool().waitEmpty();
     }
 
     private static <T> T gui(java.util.function.Supplier<T> value) {

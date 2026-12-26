@@ -447,6 +447,18 @@ BrandingText "${APP} - ${COPYRIGHT}"
 OutFile "${RELEASEDIR}/${PNAME}.exe"
 
 ; -------------------------------------------------------------------------
+; - Uninstaller signing, used only by the GitHub build (needs NSIS 3.08)
+; - The first pass saves the uninstaller so that it can be signed. The
+; - second pass puts the signed copy in the installer.
+; -------------------------------------------------------------------------
+!ifdef SAVE_UNINSTALLER
+  !uninstfinalize 'cp "%1" "${SAVE_UNINSTALLER}"' = 0
+!endif
+!ifdef SIGNED_UNINSTALLER
+  !uninstfinalize 'cp "${SIGNED_UNINSTALLER}" "%1"' = 0
+!endif
+
+; -------------------------------------------------------------------------
 ; - Interface Settings
 ; -------------------------------------------------------------------------
 !ifdef ICON
@@ -510,6 +522,7 @@ InstType "Full"
 ReserveFile /plugin "System.dll"
 ReserveFile /plugin "NSISdl.dll"
 ReserveFile /plugin "UserInfo.dll"
+ReserveFile /plugin "nsExec.dll"
 
 ; -------------------------------------------------------------------------
 ; - Set version information
@@ -1220,7 +1233,7 @@ Function CheckJRE
      Goto JRESearch
 
   JREInitInstall:
-      StrCpy $3 "No JAVA installation found"
+      StrCpy $3 "Java ${JRE_VER} or later was not found on this computer."
       ; -- If this is the first time around the loop then try to run/download a JRE
       ; -- If this is a subsequent time, something went wrong with the JRE install
       StrCmp $JREINSTALLCOUNT 1 JREInstall NoJRE
@@ -1233,9 +1246,8 @@ Function CheckJRE
     StrCmp $0 "2" JREVerCheck JREFound
 
   JREVerCheck:
-     MessageBox MB_YESNO|MB_ICONQUESTION "Found JAVA version $1 - ${APP} requires version ${JRE_VER} (preferred) \
-         or later (may not work) \
-         \nYou will have install and/or set jre directory before using JMRI.$\nInstall now and fix later?" IDYES JREFound IDNO 0
+     MessageBox MB_YESNO|MB_ICONQUESTION "Found Java version $R1, but ${APP} needs Java ${JRE_VER} or later.$\n\
+         For help to install Java, see ${JRE_URL}$\n$\nDo you want to continue installing ${APP}?" IDYES JREFound IDNO 0
      quit
   JREInstall:
     ; -- First, check to see if a suitable installer exists in the JRE sub-directory
@@ -1260,8 +1272,8 @@ Function CheckJRE
 ;    MessageBox MB_YESNO|MB_ICONQUESTION "$3$\nWould you like to download JAVA from the internet?" IDYES DownloadJRE IDNO NoJRE
 
   NoJRE:
-    MessageBox MB_YESNO|MB_ICONQUESTION "$3$\nYou will need to install JAVA ${JRE_VER} (prefered) \
-      or later (may not work) before you can use JMRI$\nDo you wish to continue installing?" \
+    MessageBox MB_YESNO|MB_ICONQUESTION "$3$\nYou need to install it before you can use ${APP}.$\n\
+      For help to install Java, see ${JRE_URL}$\n$\nDo you want to continue installing ${APP}?" \
       IDYES JREFound IDNO 0
     quit
 ;  DownloadJRE:
@@ -1574,8 +1586,9 @@ Function SaveLog
     ; -- Retrieve number of items in the log
     SendMessage $0 ${LVM_GETITEMCOUNT} 0 0 $6
 
-    ; -- Allocate memory for LVITEM structure
-    System::Alloc ${NSIS_MAX_STRLEN}
+    ; -- Allocate memory for the text of a log item
+    ; -- (StrAlloc counts characters; Alloc counts bytes, so it is too small)
+    System::StrAlloc ${NSIS_MAX_STRLEN}
     Pop $3
     StrCpy $2 0
     System::Call "*(i, i, i, i, i, i, i, i, i) i \

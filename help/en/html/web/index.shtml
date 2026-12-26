@@ -360,6 +360,9 @@
       response to requests. This is not air-tight security, however, and you should be careful to
       not put important content in those directories or link them to other parts of your
       computer.</p>
+
+      <p><span class="since">since 5.19.3</span>If people can reach the web server from the
+      Internet, see <a href="InternetAccess.shtml">JMRI Web Access from the Internet</a>.</p>
       <!--#include virtual="/help/en/parts/Footer.shtml" -->
     </div>
     <!-- closes #mainContent-->

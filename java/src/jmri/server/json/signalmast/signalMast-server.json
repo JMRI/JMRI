@@ -24,19 +24,8 @@
             "description": "Comment for the signalMast"
         },
         "properties": {
-            "type": "array",
-            "description": "NamedBean properties of the signalMast; each item has a single key, the property name, with the value as a string or null",
-            "items": {
-                "type": "object",
-                "minProperties": 1,
-                "maxProperties": 1,
-                "additionalProperties": {
-                    "type": [
-                        "string",
-                        "null"
-                    ]
-                }
-            }
+            "description": "NamedBean properties of the signalMast",
+            "$ref": "../schema/namedBean-common.json#/$defs/namedBeanProperties"
         },
         "aspect": {
             "type": "string",

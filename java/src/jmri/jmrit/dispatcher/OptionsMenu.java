@@ -134,7 +134,10 @@ public class OptionsMenu extends JMenu {
     JRadioButton scaleMeters = new JRadioButton(Bundle.getMessage("ScaleMeters"));
     JCheckBox openDispatcherWithPanel = new JCheckBox(Bundle.getMessage("OpenDispatcherWithPanelBox"));
     JSpinner minThrottleIntervalSpinner = new JSpinner(new SpinnerNumberModel(100, 20, 1000, 1));
+    JSpinner stopResponseTimeSpinner = new JSpinner(new SpinnerNumberModel(
+            DispatcherFrame.DEFAULT_STOP_RESPONSE_TIME, 0, DispatcherFrame.MAX_STOP_RESPONSE_TIME, 100));
     JSpinner fullRampTimeSpinner = new JSpinner(new SpinnerNumberModel(5000, 1000, 20000, 1));
+    JCheckBox holdTurnoutsCheckBox = new JCheckBox(Bundle.getMessage("HoldTurnouts"));
     JCheckBox holdTrainsWhilePowerOffCheckBox = new JCheckBox(Bundle.getMessage("HoldTrainsWhilePowerOff"));
     JSpinner powerResumeDelaySpinner = new JSpinner(new SpinnerNumberModel(5, 0, 300, 1));
     JCheckBox trustKnownTurnoutsCheckBox = new JCheckBox(Bundle.getMessage("trustKnownTurnouts"));
@@ -148,6 +151,9 @@ public class OptionsMenu extends JMenu {
     JCheckBox keepOffEntryExitRoutesBox = new JCheckBox(Bundle.getMessage("KeepOffEntryExitRoutes"));
     JCheckBox waitWhereTrainsCanStopCheckBox = new JCheckBox(Bundle.getMessage("waitWhereTrainsCanStop"));
     JCheckBox stopByDistanceAsBeforeCheckBox = new JCheckBox(Bundle.getMessage("stopByDistanceAsBefore"));
+    JCheckBox stopSensorsAtFirstReportCheckBox = new JCheckBox(Bundle.getMessage("stopSensorsAtFirstReport"));
+    JCheckBox emergencyStopPastStoppingSensorCheckBox =
+            new JCheckBox(Bundle.getMessage("emergencyStopPastStoppingSensor"));
     JCheckBox useDarkBlocksCheckBox = new JCheckBox(Bundle.getMessage("useDarkBlocks"));
 
     String[] signalTypes = {Bundle.getMessage("SignalType1"), Bundle.getMessage("SignalType2"), Bundle.getMessage("SignalType3")};
@@ -266,6 +272,17 @@ public class OptionsMenu extends JMenu {
             p16e.add(stopByDistanceAsBeforeCheckBox);
             stopByDistanceAsBeforeCheckBox.setToolTipText(Bundle.getMessage("stopByDistanceAsBeforeHint"));
             optionsPane.add(p16e);
+            JPanel p16g = new JPanel();
+            p16g.setLayout(new FlowLayout());
+            p16g.add(stopSensorsAtFirstReportCheckBox);
+            stopSensorsAtFirstReportCheckBox.setToolTipText(Bundle.getMessage("stopSensorsAtFirstReportHint"));
+            optionsPane.add(p16g);
+            JPanel p16h = new JPanel();
+            p16h.setLayout(new FlowLayout());
+            p16h.add(emergencyStopPastStoppingSensorCheckBox);
+            emergencyStopPastStoppingSensorCheckBox.setToolTipText(
+                    Bundle.getMessage("emergencyStopPastStoppingSensorHint"));
+            optionsPane.add(p16h);
             JPanel p16f = new JPanel();
             p16f.setLayout(new FlowLayout());
             p16f.add(useDarkBlocksCheckBox);
@@ -343,6 +360,15 @@ public class OptionsMenu extends JMenu {
             p15.add(new JLabel(Bundle.getMessage("LabelMilliseconds")));
             optionsPane.add(p15);
 
+            JPanel p15a = new JPanel();
+            p15a.setLayout(new FlowLayout());
+            p15a.add(new JLabel(Bundle.getMessage("stopResponseTime") + ":"));
+            stopResponseTimeSpinner.setToolTipText(Bundle.getMessage("stopResponseTimeHint",
+                    DispatcherFrame.DEFAULT_STOP_RESPONSE_TIME));
+            p15a.add(stopResponseTimeSpinner);
+            p15a.add(new JLabel(Bundle.getMessage("LabelMilliseconds")));
+            optionsPane.add(p15a);
+
             JPanel p17 = new JPanel();
             p17.setLayout(new FlowLayout());
             p17.add(new JLabel(Bundle.getMessage("fullRampTime") + " :"));
@@ -350,6 +376,12 @@ public class OptionsMenu extends JMenu {
             p17.add(fullRampTimeSpinner);
             p17.add(new JLabel(Bundle.getMessage("LabelMilliseconds")));
             optionsPane.add(p17);
+
+            JPanel p17t = new JPanel();
+            p17t.setLayout(new FlowLayout());
+            holdTurnoutsCheckBox.setToolTipText(Bundle.getMessage("HoldTurnoutsHint"));
+            p17t.add(holdTurnoutsCheckBox);
+            optionsPane.add(p17t);
 
             JPanel p17a = new JPanel();
             p17a.setLayout(new FlowLayout());
@@ -423,6 +455,8 @@ public class OptionsMenu extends JMenu {
         useStrictTrainTrackingBox.setSelected(dispatcher.getUseStrictTrainTracking());
         waitWhereTrainsCanStopCheckBox.setSelected(dispatcher.getWaitWhereTrainsCanStop());
         stopByDistanceAsBeforeCheckBox.setSelected(dispatcher.getStopByDistanceAsBefore());
+        stopSensorsAtFirstReportCheckBox.setSelected(dispatcher.getStopSensorsAtFirstReport());
+        emergencyStopPastStoppingSensorCheckBox.setSelected(dispatcher.getEmergencyStopPastStoppingSensor());
         useDarkBlocksCheckBox.setSelected(dispatcher.getUseDarkBlocks());
         useTurnoutConnectionDelayCheckBox.setSelected(dispatcher.getUseTurnoutConnectionDelay());
         shortNameCheckBox.setSelected(dispatcher.getShortActiveTrainNames());
@@ -437,7 +471,9 @@ public class OptionsMenu extends JMenu {
         scaleMeters.setSelected(dispatcher.getUseScaleMeters());
         scaleFeet.setSelected(!dispatcher.getUseScaleMeters());
         minThrottleIntervalSpinner.setValue(dispatcher.getMinThrottleInterval());
+        stopResponseTimeSpinner.setValue(dispatcher.getStopResponseTime());
         fullRampTimeSpinner.setValue(dispatcher.getFullRampTime());
+        holdTurnoutsCheckBox.setSelected(dispatcher.getHoldTurnouts());
         holdTrainsWhilePowerOffCheckBox.setSelected(dispatcher.getHoldTrainsWhilePowerOff());
         powerResumeDelaySpinner.setValue(dispatcher.getPowerResumeDelay());
 
@@ -475,6 +511,8 @@ public class OptionsMenu extends JMenu {
         dispatcher.setUseStrictTrainTracking(useStrictTrainTrackingBox.isSelected());
         dispatcher.setWaitWhereTrainsCanStop(waitWhereTrainsCanStopCheckBox.isSelected());
         dispatcher.setStopByDistanceAsBefore(stopByDistanceAsBeforeCheckBox.isSelected());
+        dispatcher.setStopSensorsAtFirstReport(stopSensorsAtFirstReportCheckBox.isSelected());
+        dispatcher.setEmergencyStopPastStoppingSensor(emergencyStopPastStoppingSensorCheckBox.isSelected());
         dispatcher.setUseDarkBlocks(useDarkBlocksCheckBox.isSelected());
         dispatcher.setUseTurnoutConnectionDelay(useTurnoutConnectionDelayCheckBox.isSelected());
         dispatcher.setSignalType(signalTypeBox.getSelectedIndex());
@@ -504,8 +542,10 @@ public class OptionsMenu extends JMenu {
         dispatcher.setScale(scale);
         dispatcher.setUseScaleMeters(scaleMeters.isSelected());
         dispatcher.setMinThrottleInterval((int) minThrottleIntervalSpinner.getValue());
+        dispatcher.setStopResponseTime((int) stopResponseTimeSpinner.getValue());
         dispatcher.setFullRampTime((int) fullRampTimeSpinner.getValue());
         dispatcher.setPowerResumeDelay((int) powerResumeDelaySpinner.getValue());
+        dispatcher.setHoldTurnouts(holdTurnoutsCheckBox.isSelected());
         dispatcher.setHoldTrainsWhilePowerOff(holdTrainsWhilePowerOffCheckBox.isSelected());
 
         for (LayoutEditor panel : layoutEditorList) {

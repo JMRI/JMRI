@@ -194,6 +194,7 @@
 <mapID target="html.tools.tracker.index" url="html/tools/tracker/index.shtml"/>
 <mapID target="html.tools.uss.index" url="html/tools/uss/index.shtml"/>
 <mapID target="html.tools.vsd.index" url="html/tools/vsd/index.shtml"/>
+<mapID target="html.web.InternetAccess" url="html/web/InternetAccess.shtml"/>
 <mapID target="html.web.index" url="html/web/index.shtml"/>
 <mapID target="index" url="index.shtml"/>
 <mapID target="manual.DecoderPro.Basic_Start" url="manual/DecoderPro/Basic_Start.shtml"/>

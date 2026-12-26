@@ -3,15 +3,18 @@
     "$id": "https://jmri.org/json/schema/v5/audio/audio-client.json",
     "title": "jmri-json-audio-client-message",
     "type": "object",
-    "description": "Schema data object in message from client to JMRI for type \"audio\"",
+    "description": "Schema data object in message from client to JMRI for type \"audio\". Properties that are marked readOnly are sent by the server and are ignored if a client sends them. Validation does not reject them.",
     "properties": {
         "name": {
             "type": "string",
             "description": "System name of the audio"
         },
         "userName": {
-            "type": "string",
-            "description": "If present, set the user name of the audio"
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "If present, set the user name of the audio; null has no effect"
         },
         "comment": {
             "type": [
@@ -20,6 +23,11 @@
             ],
             "description": "If present, set the comment for the audio; null clears it"
         },
+        "properties": {
+            "description": "NamedBean properties of the audio",
+            "$ref": "../schema/namedBean-common.json#/$defs/namedBeanProperties",
+            "readOnly": true
+        },
         "command": {
             "type": "string",
             "description": "If present, play or stop the audio source",
@@ -27,6 +35,21 @@
                 "Play",
                 "Stop"
             ]
+        },
+        "state": {
+            "type": "integer",
+            "description": "The state of the audio source: 0 if it hasn't played or stopped yet, 16 if stopped, 17 if playing. To play or stop the source, send command",
+            "enum": [
+                0,
+                16,
+                17
+            ],
+            "readOnly": true
+        },
+        "playNumLoops": {
+            "type": "integer",
+            "description": "Only sent while playing: how many times the source loops; -1 means forever",
+            "readOnly": true
         },
         "forceDelete": {
             "type": "string",

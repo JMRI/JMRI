@@ -109,6 +109,19 @@
       consist). Without a profile, its speed is in proportion to the throttle setting, up to a scale
       100 mph at the layout scale set in the Warrant preferences.</p>
 
+      <p>A loco's decoder also takes the CVs written to it on the main (operations mode
+      programming) while the train is placed, as a real decoder would: CV3 and CV4 (momentum), CV19
+      (consist address and direction) and CV23 and CV24 (momentum in a consist). The values written
+      last until the train is removed; placed again, a train starts from its roster entry or the
+      values given.</p>
+
+      <p>A consist made in the <a href="../../../package/jmri/jmrit/consisttool/ConsistToolFrame.shtml">Consist
+      Tool</a> (Tools &gt; Consist Tool) while trains are running is followed, whichever connection makes it: from
+      then on each loco in it obeys the consist address, reversed if it runs reversed in the consist,
+      and its own address again once it is taken out. In an advanced consist the loco's decoder
+      holds the consist address in CV19, so CV23 and CV24 apply; in a consist the command station
+      keeps, they don't.</p>
+
       <h2 id="placing">Placing a train</h2>
 
       <p>On a <a href="../../../package/jmri/jmrit/display/LayoutEditor.shtml">Layout Editor</a>
@@ -150,8 +163,8 @@
 
         <li><strong>Also tell train tracking it is here</strong>: ticked, the drop also tells
         <a href="../../../package/jmri/jmrit/trainrecord/TrainTracking.shtml">train tracking</a>
-        where the train is, as a dropped marker does on a real layout. Unticked, train tracking is
-        left to find the train from its detectors.</li>
+        where the train is, as a dropped marker does on a real layout, with its length and how it
+        is detected. Unticked, train tracking is left to find the train from its detectors.</li>
       </ul>
 
       <p>If the train can't be placed there, the window says why and asks again. Dropping the

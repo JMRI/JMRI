@@ -2773,11 +2773,19 @@
             <arg line="-V2 LaunchJMRI.nsi"/>
         </exec>
         -->
+        <!-- in a file so that the GitHub build can run makensis again with the signed uninstaller -->
+        <!-- RELEASEDIR below is relative because it's interpreted from the location of 'dir' in the exec -->
+        <echo file="${dist.windows}/JMRI/InstallDefines.nsh">!define JMRI_VER "${release.version-string}"
+!define JMRI_COPY "${jmri.copyright.year}"
+!define JRE_VER "${jre_version}"
+!define RELEASEDIR "../../release"
+</echo>
+        <!-- set windows.nsis.args to pass more arguments to makensis -->
+        <property name="windows.nsis.args" value=""/>
         <exec executable="${nsis.home}makensis"
               dir="${dist.windows}/JMRI"
               failonerror="true">
-            <!-- RELEASEDIR below is relative because it's interpreted from the location of 'dir' in this exec -->
-            <arg line="-V2 -DJMRI_VER=${release.version-string} -DJMRI_COPY=${jmri.copyright.year} -DJRE_VER=${jre_version} -DRELEASEDIR='../../release' InstallJMRI.nsi"/>
+            <arg line="-V2 ${windows.nsis.args} InstallDefines.nsh InstallJMRI.nsi"/>
         </exec>
     </target>
 

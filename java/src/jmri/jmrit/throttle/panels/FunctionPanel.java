@@ -174,46 +174,43 @@ public class FunctionPanel extends OptionallyTabbedPanel implements FunctionList
             boolean lockable = functionButton.getIsLockable();
             boolean visible = functionButton.getDisplay();
             String imagePath = functionButton.getIconPath();
-            String imageSelectedPath = functionButton.getSelectedIconPath();
-            if (functionButton.isDirty()) {
-                if (!text.equals(rosterEntry.getFunctionLabel(functionNumber))) {
-                    if (text.isEmpty()) {
-                        text = null;  // reset button text to default
-                    }
-                    rosterEntry.setFunctionLabel(functionNumber, text);
+            String imageSelectedPath = functionButton.getSelectedIconPath();            
+            if (!text.equals(rosterEntry.getFunctionLabel(functionNumber))) {
+                if (text.isEmpty()) {
+                    text = null;  // reset button text to default
                 }
-                String fontSizeKey = "function"+functionNumber+"_ThrottleFontSize";
-                if (rosterEntry.getAttribute(fontSizeKey) != null && functionButton.getFont().getSize() == InstanceManager.getDefault(GuiLafPreferencesManager.class).getFontSize()) {
-                    rosterEntry.deleteAttribute(fontSizeKey);
-                }
-                if (functionButton.getFont().getSize() != InstanceManager.getDefault(GuiLafPreferencesManager.class).getFontSize()) {
-                    rosterEntry.putAttribute(fontSizeKey, ""+functionButton.getFont().getSize());
-                }
-                String imgButtonSizeKey = "function"+functionNumber+"_ThrottleImageButtonSize";
-                if (rosterEntry.getAttribute(imgButtonSizeKey) != null && functionButton.getButtonImageSize() == FunctionButton.DEFAULT_IMG_SIZE) {
-                    rosterEntry.deleteAttribute(imgButtonSizeKey);
-                }
-                if (functionButton.getButtonImageSize() != FunctionButton.DEFAULT_IMG_SIZE) {
-                    rosterEntry.putAttribute(imgButtonSizeKey, ""+functionButton.getButtonImageSize());
-                }
-                if (rosterEntry.getFunctionLabel(functionNumber) != null ) {
-                    if( lockable != rosterEntry.getFunctionLockable(functionNumber)) {
-                        rosterEntry.setFunctionLockable(functionNumber, lockable);
-                    }
-                    if( visible != rosterEntry.getFunctionVisible(functionNumber)) {
-                        rosterEntry.setFunctionVisible(functionNumber, visible);
-                    }
-                    if ( (!imagePath.isEmpty() && rosterEntry.getFunctionImage(functionNumber) == null )
-                            || (rosterEntry.getFunctionImage(functionNumber) != null && imagePath.compareTo(rosterEntry.getFunctionImage(functionNumber)) != 0)) {
-                        rosterEntry.setFunctionImage(functionNumber, imagePath);
-                    }
-                    if ( (!imageSelectedPath.isEmpty() && rosterEntry.getFunctionSelectedImage(functionNumber) == null )
-                            || (rosterEntry.getFunctionSelectedImage(functionNumber) != null && imageSelectedPath.compareTo(rosterEntry.getFunctionSelectedImage(functionNumber)) != 0)) {
-                        rosterEntry.setFunctionSelectedImage(functionNumber, imageSelectedPath);
-                    }
-                }
-                functionButton.setDirty(false);
+                rosterEntry.setFunctionLabel(functionNumber, text);
             }
+            String fontSizeKey = "function"+functionNumber+"_ThrottleFontSize";
+            if (rosterEntry.getAttribute(fontSizeKey) != null && functionButton.getFont().getSize() == InstanceManager.getDefault(GuiLafPreferencesManager.class).getFontSize()) {
+                rosterEntry.deleteAttribute(fontSizeKey);
+            }
+            if (functionButton.getFont().getSize() != InstanceManager.getDefault(GuiLafPreferencesManager.class).getFontSize()) {
+                rosterEntry.putAttribute(fontSizeKey, ""+functionButton.getFont().getSize());
+            }
+            String imgButtonSizeKey = "function"+functionNumber+"_ThrottleImageButtonSize";
+            if (rosterEntry.getAttribute(imgButtonSizeKey) != null && functionButton.getButtonImageSize() == FunctionButton.DEFAULT_IMG_SIZE) {
+                rosterEntry.deleteAttribute(imgButtonSizeKey);
+            }
+            if (functionButton.getButtonImageSize() != FunctionButton.DEFAULT_IMG_SIZE) {
+                rosterEntry.putAttribute(imgButtonSizeKey, ""+functionButton.getButtonImageSize());
+            }
+            if (rosterEntry.getFunctionLabel(functionNumber) != null ) {
+                if( lockable != rosterEntry.getFunctionLockable(functionNumber)) {
+                    rosterEntry.setFunctionLockable(functionNumber, lockable);
+                }
+                if( visible != rosterEntry.getFunctionVisible(functionNumber)) {
+                    rosterEntry.setFunctionVisible(functionNumber, visible);
+                }
+                if ( (!imagePath.isEmpty() && rosterEntry.getFunctionImage(functionNumber) == null )
+                        || (rosterEntry.getFunctionImage(functionNumber) != null && imagePath.compareTo(rosterEntry.getFunctionImage(functionNumber)) != 0)) {
+                    rosterEntry.setFunctionImage(functionNumber, imagePath);
+                }
+                if ( (!imageSelectedPath.isEmpty() && rosterEntry.getFunctionSelectedImage(functionNumber) == null )
+                        || (rosterEntry.getFunctionSelectedImage(functionNumber) != null && imageSelectedPath.compareTo(rosterEntry.getFunctionSelectedImage(functionNumber)) != 0)) {
+                    rosterEntry.setFunctionSelectedImage(functionNumber, imageSelectedPath);
+                }
+            }            
         }
         Roster.getDefault().writeRoster();
     }
@@ -302,7 +299,7 @@ public class FunctionPanel extends OptionallyTabbedPanel implements FunctionList
             if (mThrottle != null) {
                 functionButtons[i].setState(mThrottle.getFunction(i)); // reset button state
                 if (preferences.getFunctionPanelDefaultXML() == null) { // we don't have a default layout, ask the throttle 
-                    functionButtons[i].setIsLockable(!mThrottle.getFunctionMomentary(i));
+                    functionButtons[i].setIsLockable(!mThrottle.getFunctionMomentary(i), false); // don't update throttle, we just want to reset the button state
                 }
             }                
             // update from roster entry if any
@@ -327,7 +324,7 @@ public class FunctionPanel extends OptionallyTabbedPanel implements FunctionList
                 if (text != null) {
                     functionButtons[i].setButtonLabel(text);
                 }
-                functionButtons[i].setIsLockable(rosterEntry.getFunctionLockable(fn));
+                functionButtons[i].setIsLockable(rosterEntry.getFunctionLockable(fn), false); // don't update throttle, we just want to reset the button state
                 String fnImage = rosterEntry.getFunctionImage(fn);
                 String fnSelectedImage = rosterEntry.getFunctionSelectedImage(fn);
                 if (preferences.isUsingExThrottle() && preferences.isUsingFunctionIcon()) {
@@ -358,7 +355,7 @@ public class FunctionPanel extends OptionallyTabbedPanel implements FunctionList
         fb.setThrottle(mThrottle);
         if (mThrottle!=null) {
             fb.setState(mThrottle.getFunction(i)); // reset button state
-            fb.setIsLockable(!mThrottle.getFunctionMomentary(i));
+            fb.setIsLockable(!mThrottle.getFunctionMomentary(i),false); // don't update throttle, we just want to reset the button state
         }
         fb.setIdentity(i);
         fb.addFunctionListener(this);
@@ -438,7 +435,7 @@ public class FunctionPanel extends OptionallyTabbedPanel implements FunctionList
         for (FunctionButton button : functionButtons) {
             if (button.getIdentity() == function) {
                 if (lockable) {
-                    button.setIsLockable(newVal);
+                    button.setIsLockable(newVal,false);
                 } else {
                     button.setState(newVal);
                 }

@@ -3,15 +3,18 @@
     "$id": "https://jmri.org/json/schema/v5/idtag/idTag-client.json",
     "title": "jmri-json-idTag-client-message",
     "type": "object",
-    "description": "Schema data object in message from client to JMRI for type \"idTag\"",
+    "description": "Schema data object in message from client to JMRI for type \"idTag\". Properties that are marked readOnly are sent by the server and are ignored if a client sends them. Validation does not reject them.",
     "properties": {
         "name": {
             "type": "string",
             "description": "System name of the idTag"
         },
         "userName": {
-            "type": "string",
-            "description": "If present, set the user name of the idTag"
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "If present, set the user name of the idTag; null has no effect"
         },
         "comment": {
             "type": [
@@ -20,12 +23,30 @@
             ],
             "description": "If present, set the comment for the idTag; null clears it"
         },
+        "properties": {
+            "description": "NamedBean properties of the idTag",
+            "$ref": "../schema/namedBean-common.json#/$defs/namedBeanProperties",
+            "readOnly": true
+        },
         "reporter": {
             "type": [
                 "string",
                 "null"
             ],
-            "description": "If present, sets the reporter to have last seen the idTag"
+            "description": "If present, sets the reporter to have last seen the idTag, and sets the time to now, even if the reporter is the same; null clears the reporter and the time"
+        },
+        "state": {
+            "type": "integer",
+            "description": "The state of the idTag: 0 if unknown, 2 if not seen yet, 3 if seen",
+            "readOnly": true
+        },
+        "time": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The time of the last reported sighting of the tag or null if not seen yet",
+            "readOnly": true
         },
         "forceDelete": {
             "type": "string",

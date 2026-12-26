@@ -69,6 +69,9 @@ public final class TrainTrackingDiagnostics {
         TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
         out.println("JMRI train tracking diagnostics, " + java.time.Instant.now()); // NOI18N
         out.println("JMRI " + jmri.Version.name()); // NOI18N
+        TrainTrackingSessionRecorder recorder = InstanceManager.getNullableDefault(TrainTrackingSessionRecorder.class);
+        File session = recorder == null ? null : recorder.getFile();
+        out.println("Session recording: " + (session == null ? "none" : session.getPath())); // NOI18N
         for (TrainRecord r : manager.getRecords()) {
             out.println();
             out.println("Train: " + r.getName()); // NOI18N

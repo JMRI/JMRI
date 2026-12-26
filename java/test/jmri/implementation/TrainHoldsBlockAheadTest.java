@@ -32,12 +32,17 @@ public class TrainHoldsBlockAheadTest {
     private Block a;
     private Block b;
     private Block c;
+    private Block d;
     private Turnout t;
     private TrainRecord record;
 
     private void command(float speed) {
+        command(speed, true);
+    }
+
+    private void command(float speed, boolean forward) {
         ThreadingUtil.runOnLayout(() -> ((DefaultTrainRecord) record).commanded(new TrainRecord.SpeedCommand(
-                new DccLocoAddress(3, false), speed, true, false, System.nanoTime(), Instant.now())));
+                new DccLocoAddress(3, false), speed, forward, false, System.nanoTime(), Instant.now())));
     }
 
     @Test
@@ -62,7 +67,73 @@ public class TrainHoldsBlockAheadTest {
     public void testFrontNotKnown() {
         ThreadingUtil.runOnLayout(() -> record.place(List.of(b, a), false));
         command(0.5f);
-        assertTrue(TrainHoldsBlockAhead.blocksAhead(record).isEmpty(), "which way is not known");
+        assertEquals(Set.of(c), TrainHoldsBlockAhead.blocksAhead(record), "the only Block beyond either end");
+        ThreadingUtil.runOnLayout(() -> record.place(List.of(b), false));
+        assertEquals(Set.of(a, c), TrainHoldsBlockAhead.blocksAhead(record), "which way is not known: both");
+    }
+
+    /** Placed, then seen to enter a Block at one end. */
+    private void placeThenEnter(Block in, Block entered, boolean atFirst) {
+        ThreadingUtil.runOnLayout(() -> {
+            record.place(List.of(in), true);
+            ((DefaultTrainRecord) record).entered(List.of(), entered, atFirst, System.nanoTime(), Instant.now(), false);
+        });
+    }
+
+    private void left(Block block) {
+        ThreadingUtil.runOnLayout(() -> ((DefaultTrainRecord) record).left(block, TrainRecord.Reason.Rule.LEFT));
+    }
+
+    @Test
+    public void testRearFirstHoldsBeyondTheRear() {
+        command(0.5f, false);
+        placeThenEnter(b, c, false);
+        assertEquals(List.of(b, c), record.getBlocks(), "front still in B, rear leading into C");
+        assertEquals(Set.of(d), TrainHoldsBlockAhead.blocksAhead(record), "where it is going, not A behind it");
+    }
+
+    @Test
+    public void testReversedInSeveralBlocks() {
+        command(0.5f);
+        placeThenEnter(b, c, true);
+        assertEquals(Set.of(d), TrainHoldsBlockAhead.blocksAhead(record));
+        command(0.0f);
+        command(0.0f, false);
+        assertTrue(TrainHoldsBlockAhead.blocksAhead(record).isEmpty(), "standing");
+        command(0.5f, false);
+        assertEquals(Set.of(a), TrainHoldsBlockAhead.blocksAhead(record), "going back the way it came");
+    }
+
+    @Test
+    public void testReversedInOneBlock() {
+        command(0.5f);
+        placeThenEnter(a, b, true);
+        left(a);
+        assertEquals(List.of(b), record.getBlocks());
+        assertEquals(Set.of(c), TrainHoldsBlockAhead.blocksAhead(record));
+        command(0.0f);
+        command(0.5f, false);
+        assertEquals(Set.of(a), TrainHoldsBlockAhead.blocksAhead(record), "the Block it came from is now ahead");
+        command(0.0f, false);
+        command(0.5f, true);
+        assertEquals(Set.of(c), TrainHoldsBlockAhead.blocksAhead(record), "and on again");
+    }
+
+    @Test
+    public void testReversedWhileMovingHoldsBothWays() {
+        command(0.5f);
+        placeThenEnter(a, b, true);
+        left(a);
+        command(0.5f, false);
+        assertEquals(Set.of(a, c), TrainHoldsBlockAhead.blocksAhead(record), "it may still be slowing towards C");
+    }
+
+    @Test
+    public void testDirectionBeforeEnteringNotSeen() {
+        placeThenEnter(a, b, true);
+        left(a);
+        command(0.5f);
+        assertEquals(Set.of(a, c), TrainHoldsBlockAhead.blocksAhead(record), "which way forward is isn't known");
     }
 
     @Test
@@ -105,10 +176,13 @@ public class TrainHoldsBlockAheadTest {
         a = new Block("IB1", "A");
         b = new Block("IB2", "B");
         c = new Block("IB3", "C");
+        d = new Block("IB4", "D");
         t = InstanceManager.getDefault(TurnoutManager.class).provideTurnout("IT1");
         JUnitUtil.setBeanStateAndWait(t, Turnout.CLOSED);
         b.addPath(new Path(a, Path.WEST, Path.EAST));
         b.addPath(new Path(c, Path.EAST, Path.WEST, new BeanSetting(t, Turnout.CLOSED)));
+        c.addPath(new Path(b, Path.WEST, Path.EAST));
+        c.addPath(new Path(d, Path.EAST, Path.WEST));
         record = InstanceManager.getDefault(TrainRecordManager.class).newRecord("Up Freight");
         ThreadingUtil.runOnLayout(() -> record.place(List.of(b, a), true));
     }

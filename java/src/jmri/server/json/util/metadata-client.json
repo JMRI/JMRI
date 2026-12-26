@@ -19,6 +19,11 @@
                 "activeProfile",
                 "copyright"
             ]
+        },
+        "value": {
+            "type": "string",
+            "description": "Value of metadata listed in \"name\"",
+            "readOnly": true
         }
     },
     "additionalProperties": false,

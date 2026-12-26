@@ -443,16 +443,20 @@ public class JsonRosterHttpServiceTest extends JsonHttpServiceTestBase<JsonRoste
                 "maxSpeedPct above 100");
         assertInvalid(JsonRoster.ROSTER_ENTRY, data.deepCopy().put(JSON.MAX_SPD_PCT, -1), false,
                 "negative maxSpeedPct");
+        // rosterGroups is read only: it can be sent but is ignored
         ObjectNode groups = data.deepCopy();
         groups.putArray(JsonRoster.ROSTER_GROUPS).add(TEST_GROUP1);
-        assertInvalid(JsonRoster.ROSTER_ENTRY, groups, false, "rosterGroups not settable");
+        validateData(JsonRoster.ROSTER_ENTRY, groups, false);
     }
 
     @Test
     public void testClientRosterGroup() {
         validateData(JsonRoster.ROSTER_GROUP, mapper.createObjectNode().put(JSON.NAME, TEST_GROUP1), false);
         assertInvalid(JsonRoster.ROSTER_GROUP, mapper.createObjectNode(), false, "missing name");
-        assertInvalid(JsonRoster.ROSTER_GROUP, mapper.createObjectNode().put(JSON.NAME, TEST_GROUP1).put(JSON.LENGTH, 1),
+        // length is read only: it can be sent but is ignored
+        validateData(JsonRoster.ROSTER_GROUP, mapper.createObjectNode().put(JSON.NAME, TEST_GROUP1).put(JSON.LENGTH, 1),
+                false);
+        assertInvalid(JsonRoster.ROSTER_GROUP, mapper.createObjectNode().put(JSON.NAME, TEST_GROUP1).put("unknown", 1),
                 false, "unknown property");
     }
 
@@ -488,6 +492,75 @@ public class JsonRosterHttpServiceTest extends JsonHttpServiceTestBase<JsonRoste
         assertEquals( 404, ex.getCode(), "Error code is HTTP \"not found\"");
         assertEquals( "Object type rosterGroup named \"non-existant-group\" not found.",
             ex.getMessage(), "Error message is \"not found\"");
+    }
+
+    /**
+     * What the server sends for a rosterEntry is a valid message from a client.
+     * The properties that the client schema marks as read only are ignored,
+     * whatever their value.
+     *
+     * @throws JsonException if unexpected exception occurs
+     */
+    @Test
+    public void testRosterEntryReadOnlyPropertiesAreIgnored() throws JsonException {
+        spyEntry();
+        populatedEntry();
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 42);
+        ObjectNode before = service.getRosterEntry(locale, TEST_ENTRY1, 42).path(JSON.DATA).deepCopy();
+
+        validateData(JsonRoster.ROSTER_ENTRY, before, false);
+        service.postRosterEntry(locale, TEST_ENTRY1, before, 42);
+        assertEquals(before, service.getRosterEntry(locale, TEST_ENTRY1, 42).path(JSON.DATA));
+
+        JsonNode properties = service.doSchema(JsonRoster.ROSTER_ENTRY, false, request).path(JSON.DATA)
+                .path(JSON.SCHEMA).path("properties");
+        Iterable<String> names = properties::fieldNames;
+        for (String property : names) {
+            if (properties.path(property).path("readOnly").asBoolean()) {
+                ObjectNode data = before.deepCopy().put(property, "ignored by the service");
+                service.postRosterEntry(locale, TEST_ENTRY1, data, 42);
+                assertEquals(before, service.getRosterEntry(locale, TEST_ENTRY1, 42).path(JSON.DATA),
+                        property + " is read only");
+            }
+        }
+        ObjectNode icons = before.deepCopy();
+        ((ObjectNode) icons.path(JSON.FUNCTION_KEYS).get(0)).put(JSON.ICON, "ignored by the service")
+                .put(JSON.SELECTED_ICON, "ignored by the service");
+        service.postRosterEntry(locale, TEST_ENTRY1, icons, 42);
+        assertEquals(before, service.getRosterEntry(locale, TEST_ENTRY1, 42).path(JSON.DATA),
+                "function key icons are read only");
+    }
+
+    /**
+     * A roster change message holds a complete rosterEntry message.
+     *
+     * @throws JsonException if unexpected exception occurs
+     */
+    @Test
+    public void testServerRosterChangeHoldsRosterEntry() throws JsonException {
+        JsonNode entry = service.getRosterEntry(locale, TEST_ENTRY1, 42);
+        ObjectNode added = mapper.createObjectNode();
+        added.set(JSON.ADD, entry);
+        validateData(JsonRoster.ROSTER, added, true);
+        ObjectNode removed = mapper.createObjectNode();
+        removed.set(JSON.REMOVE, entry);
+        validateData(JsonRoster.ROSTER, removed, true);
+        ObjectNode badEntry = mapper.createObjectNode();
+        ObjectNode badData = entry.deepCopy();
+        ((ObjectNode) badData.path(JSON.DATA)).remove(JSON.SHUNTING_FUNCTION);
+        badEntry.set(JSON.ADD, badData);
+        assertInvalid(JsonRoster.ROSTER, badEntry, true, "rosterEntry data that is not valid");
+    }
+
+    /**
+     * What the server sends for a rosterGroup is a valid message from a client.
+     *
+     * @throws JsonException if unexpected exception occurs
+     */
+    @Test
+    public void testRosterGroupIsValidClientMessage() throws JsonException {
+        validateData(JsonRoster.ROSTER_GROUP,
+                service.getRosterGroup(locale, TEST_GROUP1, 42).path(JSON.DATA), false);
     }
 
 }
