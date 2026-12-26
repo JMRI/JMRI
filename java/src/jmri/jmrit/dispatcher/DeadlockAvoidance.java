@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.annotation.Nonnull;
 
@@ -25,6 +26,7 @@ import jmri.jmrit.dispatcher.DeadlockCheck.Option;
 import jmri.jmrit.dispatcher.DeadlockCheck.Position;
 import jmri.jmrit.dispatcher.DeadlockCheck.Result;
 import jmri.jmrit.dispatcher.DeadlockCheck.Route;
+import jmri.util.ThreadingUtil;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,6 +69,10 @@ class DeadlockAvoidance {
     private final Set<String> noPlaceReported = new HashSet<>();
     // when each train was first refused, since its last run
     private final Map<ActiveTrain, Long> waitingSince = new HashMap<>();
+    // when each train on its way back to its start, to turn round there, was first seen to stand
+    private final Map<ActiveTrain, Long> standingSince = new HashMap<>();
+    // whether the requests are to be looked at again for a train on its way back
+    private final AtomicBoolean lookAgainQueued = new AtomicBoolean();
     // trains last refused because their run would leave trains waiting for each other
     private final Set<ActiveTrain> refusedUnsafe = new HashSet<>();
     // the Sections each waiting train last asked to run through
@@ -90,6 +96,7 @@ class DeadlockAvoidance {
     static final int CACHES_KEPT = 4;
 
     static final long STARVED_MS = 30000;      // waiting this long gets a train a turn
+    static final int LOOK_AGAIN_MARGIN_MS = 100; // looking again this much late, so not just too early
     static final long PROTECT_MS = 120000;     // for at most this long, then another may have a turn
     static final int WAY_LIMIT = 500;          // the most arrangements searched for how it gets its turn
     static final long WAY_LIMIT_MS = 200;      // the longest it is looked for
@@ -117,6 +124,16 @@ class DeadlockAvoidance {
     }
 
     /**
+     * For tests: whether a train has been given a run that isn't all allocated yet.
+     *
+     * @param at the train
+     * @return true if it has
+     */
+    boolean hasRun(@Nonnull ActiveTrain at) {
+        return runs.containsKey(at);
+    }
+
+    /**
      * Decide whether the Section requested may be allocated now. If it starts a
      * run, the rest of the run is reserved for the train.
      *
@@ -136,6 +153,12 @@ class DeadlockAvoidance {
                     s.getDisplayName());
             return false;
         }
+        long now = System.currentTimeMillis();
+        if (hasToTurnRoundFirst(at, now)) {
+            log.trace("{}: [{}] waits until the train has come in and turned round", at.getTrainName(),
+                    s.getDisplayName());
+            return false;
+        }
         Map<Route, Position> state = new LinkedHashMap<>();
         Map<ActiveTrain, Route> routes = new HashMap<>();
         for (ActiveTrain t : activeTrains()) {
@@ -152,7 +175,6 @@ class DeadlockAvoidance {
         // what stands in the way now, Active Train or not, decides the move; the trains
         // without an Active Train are taken to move on, so only Active Trains decide the future
         Set<Block> inTheWay = obstacles(state);
-        long now = System.currentTimeMillis();
         if (protectedFor != null && (now - protectedAt > PROTECT_MS || !routes.containsKey(protectedFor))) {
             log.debug("{}: no longer kept clear for", protectedFor.getTrainName());
             waitingSince.remove(protectedFor);
@@ -179,14 +201,17 @@ class DeadlockAvoidance {
                 log.trace("{}: run {} is not free now", at.getTrainName(), names(m.getPath()));
                 continue;
             }
-            Map<Route, Position> arrived = onceArrived(routes, state);
-            Map<Route, Position> after = new LinkedHashMap<>(arrived);
-            after.put(route, m.getTo());
-            if (keepsWaiting(at, m, check, routes, arrived, after)) {
+            Map<Route, Position> arrived = onceArrived(routes, state, false);
+            Map<Route, Position> arrivedAfter = new LinkedHashMap<>(arrived);
+            arrivedAfter.put(route, m.getTo());
+            if (keepsWaiting(at, m, check, routes, arrived, arrivedAfter)) {
                 log.trace("{}: run {} is not given, to make way for {}", at.getTrainName(), names(m.getPath()),
                         protectedFor.getTrainName());
                 continue;
             }
+            // whether the trains can keep running mustn't rest on a train stopping clear of the Section behind it
+            Map<Route, Position> after = onceArrived(routes, state, true);
+            after.put(route, m.getTo());
             long t0 = System.nanoTime();
             last = future.check(after, cacheFor(after));
             if (log.isDebugEnabled()) {
@@ -271,6 +296,7 @@ class DeadlockAvoidance {
     void forget(@Nonnull String trainName) {
         waitingSince.keySet().removeIf(at -> at.getTrainName().equals(trainName));
         wantedBy.keySet().removeIf(at -> at.getTrainName().equals(trainName));
+        standingSince.keySet().removeIf(at -> at.getTrainName().equals(trainName));
         refusedUnsafe.removeIf(at -> at.getTrainName().equals(trainName));
         if (protectedFor != null && protectedFor.getTrainName().equals(trainName)) {
             protectedFor = null;
@@ -425,6 +451,58 @@ class DeadlockAvoidance {
         if (!state.isEmpty()) {
             new DeadlockCheck(Collections.emptyList(), budget).check(state, cacheFor(state));
         }
+    }
+
+    /*
+     * Whether a train that reverses at its end and is reset when done has still
+     * to come in and turn round before it is given its way out again. It asks as
+     * soon as it has all the track of its way back, and given it then, while it
+     * still holds that track, it would leave again ahead of a train that has
+     * waited for it to come in. At the other end its allocation is held until it
+     * has turned round.
+     *
+     * One that doesn't fit where it turns doesn't wait: its tail is in the way
+     * of the others there in any case, and it may be stopped on its way back
+     * until it is given more track. Nor is any train kept back for good: one
+     * that stands that long without turning round is given track as others are.
+     * A train driven by hand isn't seen to turn round. Not private, for tests.
+     */
+    boolean hasToTurnRoundFirst(ActiveTrain at, long now) {
+        boolean comingBack = isDrivenAutomatically(at) && at.isTransitReversed() && !at.isAllocationReversed()
+                && fits(at, sectionHolding(at, Math.max(1, at.getStartBlockSectionSequenceNumber())))
+                && fits(at, at.getEndBlockSection());
+        if (!comingBack || !isStanding(at)) {
+            standingSince.remove(at);
+            if (comingBack) {
+                lookAgainIn(starvedMs);     // should it stop on the way, nothing else may say so
+            }
+            return comingBack;
+        }
+        standingSince.putIfAbsent(at, now);
+        long left = starvedMs - (now - standingSince.get(at));
+        if (left > 0) {
+            lookAgainIn(left);
+        }
+        return left > 0;
+    }
+
+    /*
+     * Look at the requests again after a time, once, for a train made to wait:
+     * with every train waiting and the fast clock stopped, nothing else would.
+     * If it is still made to wait then, that queues the next look.
+     */
+    private void lookAgainIn(long ms) {
+        if (!lookAgainQueued.getAndSet(true)) {
+            ThreadingUtil.runOnLayoutDelayed(() -> {
+                lookAgainQueued.set(false);
+                dispatcher.queueScanOfAllocationRequests();
+            }, (int) ms + LOOK_AGAIN_MARGIN_MS);
+        }
+    }
+
+    private static boolean fits(ActiveTrain at, Section s) {
+        long length = at.getMaxTrainLengthMM();
+        return s != null && length > 0 && length <= s.getActualLength();
     }
 
     /*
@@ -772,15 +850,21 @@ class DeadlockAvoidance {
      * standing still is where it is, and one whose length or a Section's is
      * not known may cover anything: each is taken to hold all it holds now.
      *
-     * @param routes the trains and their routes
-     * @param state  where the trains are now
+     * @param routes       the trains and their routes
+     * @param state        where the trains are now
+     * @param tailsMayStay true if a train coming to a stand in its last Section
+     *                     is also taken to hold all it holds now, as it may stop
+     *                     with its tail still in the Section before, even if it
+     *                     would fit
      * @return where they are then, a new map
      */
-    private Map<Route, Position> onceArrived(Map<ActiveTrain, Route> routes, Map<Route, Position> state) {
+    private Map<Route, Position> onceArrived(Map<ActiveTrain, Route> routes, Map<Route, Position> state,
+            boolean tailsMayStay) {
         Map<Route, Position> arrived = new LinkedHashMap<>(state);
         routes.forEach((t, r) -> {
             Position p = state.get(r);
-            if (p == null || runEnds.containsKey(t) || r.getLength() <= 0 || isStanding(t)) {
+            if (p == null || runEnds.containsKey(t) || r.getLength() <= 0 || isStanding(t)
+                    || (tailsMayStay && isInItsLastSection(t))) {
                 return;     // where a run it has been given ends is where it holds only what it covers
             }
             boolean toTheEnd = isDrivenAutomatically(t);
@@ -827,6 +911,16 @@ class DeadlockAvoidance {
         }
         AutoActiveTrain.AutoEngineer engineer = driver.getAutoEngineer();
         return engineer == null || engineer.isStopped();
+    }
+
+    /*
+     * Whether the front of a train under automatic control is in the last Section it has been given.
+     */
+    private static boolean isInItsLastSection(ActiveTrain at) {
+        AutoActiveTrain driver = at.getAutoActiveTrain();
+        AllocatedSection front = driver == null ? null : driver.getCurrentAllocatedSection();
+        return front != null && isDrivenAutomatically(at) && front.getSection() == at.getLastAllocatedSection()
+                && front.getSequence() == at.getLastAllocatedSectionSeqNumber();
     }
 
     private static Section sectionHolding(ActiveTrain at, int seq) {
