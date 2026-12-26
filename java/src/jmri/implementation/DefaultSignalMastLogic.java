@@ -826,6 +826,19 @@ public class DefaultSignalMastLogic extends AbstractNamedBean implements SignalM
     }
 
     /**
+     * Look again at each route over some track, as when a train that may still
+     * be in it has let go of it.
+     *
+     * @param track a Block of the track, or null for every route
+     * @since 5.19.4
+     */
+    public void checkTrack(@CheckForNull Block track) {
+        for (DestinationMast dm : destList.values()) {
+            dm.checkTrack(track);
+        }
+    }
+
+    /**
      * Check if routes to the destination Signal Mast are clear.
      *
      * @return true if the path to the next signal is clear
@@ -2206,12 +2219,12 @@ public class DefaultSignalMastLogic extends AbstractNamedBean implements SignalM
 
             for (Map.Entry<Block, Integer> entry : this.autoBlocks.entrySet()) {
                 log.debug(" entry {} {} {}", entry.getKey().getDisplayName(),
-                    entry.getKey().getState(), entry.getValue());
-                if (entry.getKey().getState() != autoBlocks.get(entry.getKey())) {
+                    stateForSignals(entry.getKey()), entry.getValue());
+                if (stateForSignals(entry.getKey()) != autoBlocks.get(entry.getKey())) {
                     if (isBlockIncluded(entry.getKey())) {
                         if (getBlockState(entry.getKey()) != 0x03) {
-                            if (entry.getKey().getState() != getBlockState(entry.getKey())) {
-                                if (entry.getKey().getState() == Block.OCCUPIED && entry.getKey().getPermissiveWorking()) {
+                            if (stateForSignals(entry.getKey()) != getBlockState(entry.getKey())) {
+                                if (stateForSignals(entry.getKey()) == Block.OCCUPIED && entry.getKey().getPermissiveWorking()) {
                                     permissiveBlock = true;
                                 } else {
                                     state = false;
@@ -2219,9 +2232,9 @@ public class DefaultSignalMastLogic extends AbstractNamedBean implements SignalM
                             }
                         }
                     } else {
-                        if (entry.getKey().getState() == Block.OCCUPIED && entry.getKey().getPermissiveWorking()) {
+                        if (stateForSignals(entry.getKey()) == Block.OCCUPIED && entry.getKey().getPermissiveWorking()) {
                             permissiveBlock = true;
-                        } else if (entry.getKey().getState() == Block.UNDETECTED) {
+                        } else if (stateForSignals(entry.getKey()) == Block.UNDETECTED) {
                             log.debug("Block {} is UNDETECTED so treat as unoccupied", entry.getKey().getDisplayName());
                         } else {
                             state = false;
@@ -2233,8 +2246,8 @@ public class DefaultSignalMastLogic extends AbstractNamedBean implements SignalM
             for (NamedBeanSetting nbh : userSetBlocks) {
                 Block key = (Block) nbh.getBean();
                 if (nbh.getSetting() != 0x03) {
-                    if (key.getState() != nbh.getSetting()) {
-                        if (key.getState() == Block.OCCUPIED && key.getPermissiveWorking()) {
+                    if (stateForSignals(key) != nbh.getSetting()) {
+                        if (stateForSignals(key) == Block.OCCUPIED && key.getPermissiveWorking()) {
                             permissiveBlock = true;
                         } else {
                             state = false;
@@ -2855,7 +2868,9 @@ public class DefaultSignalMastLogic extends AbstractNamedBean implements SignalM
          * Note: This does not stop any delayed operations that might be queued.
          */
         void dispose() {
-            disposed = true;
+            synchronized (this) {
+                disposed = true;
+            }
             stopListeningForSectionHolders();
             clearTurnoutLock();
             destinationSignalMast.removePropertyChangeListener(propertyDestinationMastListener);
@@ -3191,6 +3206,87 @@ public class DefaultSignalMastLogic extends AbstractNamedBean implements SignalM
         };
 
         /**
+         * A Block's state as the signals take it: its detected state, except
+         * that a Block another train may still be in counts as occupied while
+         * {@link SignalMastLogicManager#isTrainMayBeInOccupied()} is on.
+         *
+         * @param block the Block
+         * @return its state for the signals
+         */
+        private int stateForSignals(Block block) {
+            int s = block.getState();
+            if (s != Block.OCCUPIED && InstanceManager.getDefault(SignalMastLogicManager.class).isTrainMayBeInOccupied()
+                    && InstanceManager.getDefault(BlockHolders.class).getHolding(block,
+                            h -> h.getKind() == BlockHolders.Kind.TRAIN_MAY_BE_IN
+                                    && !isComingUpToMast(h.getHolder(), block)) != null) {
+                return Block.OCCUPIED;
+            }
+            return s;
+        }
+
+        /**
+         * Whether a train's leading end is in the Block the source mast faces.
+         * A Block ahead that such a train may itself still be in, as when it
+         * has just turned round, is no reason to stop it. Any other train is
+         * past the mast, or on another way: also one last seen to enter the
+         * Block ahead, whose detector has lost it since.
+         *
+         * @param train the holder of a Block
+         * @param ahead that Block
+         * @return true if it is; false if that Block isn't known
+         */
+        private boolean isComingUpToMast(Object train, Block ahead) {
+            if (!(train instanceof TrainRecord) || !InstanceManager.containsDefault(LayoutBlockManager.class)) {
+                return false;
+            }
+            LayoutBlock approach = getApproachBlock(InstanceManager.getDefault(LayoutBlockManager.class));
+            List<Block> blocks = ((TrainRecord) train).getBlocks();
+            List<TrainRecord.TrailEntry> trail = ((TrainRecord) train).getTrail();
+            if (approach == null || blocks.isEmpty() || (!trail.isEmpty()
+                    && BlockHolders.isSameTrack(ahead, trail.get(trail.size() - 1).getBlock()))) {
+                return false;
+            }
+            TrainRecord.End leading = ((TrainRecord) train).getLeadingEnd();
+            // standing, not known which way it goes next: either end
+            return (leading != TrainRecord.End.REAR
+                    && BlockHolders.isSameTrack(approach.getBlock(), blocks.get(0)))
+                    || (leading != TrainRecord.End.FRONT
+                    && BlockHolders.isSameTrack(approach.getBlock(), blocks.get(blocks.size() - 1)));
+        }
+
+        /**
+         * A train that may still be in some track has begun to hold it, let go
+         * of it, or moved on: look again if this route goes over it.
+         *
+         * @param track the Block, or null to look again whatever the route
+         */
+        void checkTrack(@CheckForNull Block track) {
+            if (disposed || !enable) {
+                return;
+            }
+            boolean onRoute = track == null;
+            boolean against = false;
+            Set<Block> route = new HashSet<>(autoBlocks.keySet());
+            userSetBlocks.forEach(nbh -> route.add((Block) nbh.getBean()));
+            for (Block b : route) {
+                if (track == null || BlockHolders.isSameTrack(track, b)) {
+                    onRoute = true;
+                    against |= stateForSignals(b) == Block.OCCUPIED && isNeededEmpty(b);
+                }
+            }
+            if (against) {
+                routeNoLongerSet(); // to danger at once, as when a Block becomes occupied
+            }
+            if (onRoute) {
+                synchronized (this) {
+                    if (!disposed) { // it may have been since, on another thread
+                        checkState();
+                    }
+                }
+            }
+        }
+
+        /**
          * Check if a block on this route has become occupied while the route
          * needs it to be unoccupied.
          *
@@ -3199,7 +3295,11 @@ public class DefaultSignalMastLogic extends AbstractNamedBean implements SignalM
          *         and this logic needs it to be unoccupied
          */
         boolean isOccupiedAgainstRoute(Block block) {
-            if (block.getState() != Block.OCCUPIED || block.getPermissiveWorking()) {
+            return block.getState() == Block.OCCUPIED && isNeededEmpty(block);
+        }
+
+        private boolean isNeededEmpty(Block block) {
+            if (block.getPermissiveWorking()) {
                 return false;
             }
             int required;
