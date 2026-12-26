@@ -19,6 +19,8 @@
 	<version author="Ulrich Gerlach" version="5" lastUpdated="2023-10-20"/>
 	<version author="Ulrich Gerlach" version="6" lastUpdated="2023-12-03"/>
 	<version author="Ulrich Gerlach" version="7" lastUpdated="2024-03-27"/>
+    <version author="Ulrich Gerlach" version="8" lastUpdated="2026-12-26"/>
+    <!-- Version 8 - Description and Tooltip CV 11 -->
 	<!-- Version 1 - For Piko SmartDecoder XP5.1 Sound from FW 1.2.0. Copied and adapted from PIKO40501-18.xml Uses common parts -->
 	<!-- WARNING: output names fully linked to function mapping include file - do not change independently -->
 	<!-- Version 2 - Updated lowVersionID, changed CV7-8 to use include file -->
@@ -68,7 +70,9 @@
 			<variable item="Time Digitalprotocol" CV="11" default="0">
 				<decVal/>
 				<label>Time without digital protocol</label>
-				<label xml:lang="de">Zeit ohne Digitalprotokoll</label>
+                <label xml:lang="de">Zeit ohne Digitalprotokoll (CV 11)</label>
+                <tooltip>time = CV value * 0,1 sec</tooltip>
+                <tooltip xml:lang="de">Dauer = CV-Wert * 0,1 Sek</tooltip>
 			</variable>
 			<!-- CV 12 -->
 			<xi:include href="http://jmri.org/xml/decoders/piko/cv12_v5.1.xml"/>

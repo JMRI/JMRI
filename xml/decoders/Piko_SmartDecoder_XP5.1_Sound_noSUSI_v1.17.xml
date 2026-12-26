@@ -16,6 +16,8 @@
     <!-- Version 1 - For Piko SmartDecoder XP5.1 Sound FW 1.17.0+ without SUSI Light Controller on board -->
     <version author="Ulrich Gerlach" version="2" lastUpdated="2026-04-04"/>
     <!-- Version 2 - Support for the product ID and replacementModels -->
+    <version author="Ulrich Gerlach" version="3" lastUpdated="2026-12-26"/>
+    <!-- Version 3 - Description and Tooltip CV 11 -->
     <!-- copy from Piko_SmartDecoder_XP5.1_Sound_noSUSI_v1.8.xml -->
     <decoder>
         <family name="PIKO SmartDecoder XP5.1 (version 1.17+)" mfg="PIKO" lowVersionID="17" highVersionID="20" comment="Decoders not sorted (necessarily) in numerical order">
@@ -86,7 +88,9 @@
             <variable item="Time Digitalprotocol" CV="11" default="0">
                 <decVal/>
                 <label>Time without digital protocol</label>
-                <label xml:lang="de">Zeit ohne Digitalprotokoll</label>
+                <label xml:lang="de">Zeit ohne Digitalprotokoll (CV 11)</label>
+                <tooltip>time = CV value * 0,1 sec</tooltip>
+                <tooltip xml:lang="de">Dauer = CV-Wert * 0,1 Sek</tooltip>
             </variable>
             <!-- CV 12 -->
             <xi:include href="http://jmri.org/xml/decoders/piko/cv12_v5.1.xml"/>

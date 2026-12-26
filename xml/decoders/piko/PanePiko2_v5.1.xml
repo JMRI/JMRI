@@ -48,6 +48,12 @@
             <authorinitials>UG</authorinitials>
             <revremark>Add Decoder BR80 36537 / 36505 Spur G</revremark>
         </revision>
+        <revision>
+            <revnumber>5</revnumber>
+            <date>2026-12-26</date>
+            <authorinitials>UG</authorinitials>
+            <revremark>Add CV 11</revremark>
+        </revision>
     </revhistory>
     <name>Piko 2/2</name>
     <column>
@@ -104,18 +110,22 @@
         <label>
             <text>  </text>
         </label>
+        <separator/>
+        <label>
+           <text>  </text>
+        </label>
+        <display item="Time Digitalprotocol"/>
+        <label>
+            <text>  </text>
+        </label>
         <group include="PIKO SmartDecoder XP5.1 (version 1.17+)">
-            <separator/>
-            <label>
-                <text>  </text>
-            </label>
             <column>
                 <display item="Energy Buffer"/>
                 <display item="Energy Buffer Bit 7"/>
                 <display item="Energy Buffer Time"/>
-            <label>
-                <text>  </text>
-            </label>
+                <label>
+                    <text>  </text>
+                </label>
                 <display item="True speed factor"/>
             </column>
         </group>
