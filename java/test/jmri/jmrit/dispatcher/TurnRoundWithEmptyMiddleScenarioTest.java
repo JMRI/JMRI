@@ -50,11 +50,11 @@ public class TurnRoundWithEmptyMiddleScenarioTest {
     private DispatcherScenario s;
     private VirtualTrain train;
 
-    // it stops some 700 mm into Main, up to 740 where JMRI is late to see it come in. With 1060 mm its tail is still
-    // out of West at 760; at 1010 mm, only to 710. With no signals it stops at 500.
+    // it stops some 700 mm into Main, and further where JMRI is late to see it come in: 814 has been seen on a busy
+    // computer. With 1150 mm its tail, 50 mm of it seen, is still out of West at 850. With no signals it stops at 500.
     @ParameterizedTest(name = "{0} mm, signals {1}, strict {2}")
-    @CsvSource({"1060, masts, true", "1060, heads, true", "1010, none, true", "1060, masts, false",
-        "1060, heads, false", "1100, masts, true"})
+    @CsvSource({"1150, masts, true", "1150, heads, true", "1010, none, true", "1150, masts, false",
+        "1150, heads, false"})
     public void testHeadAndTail(int length, String signals, boolean strict) throws Exception {
         s.dispatcher().setUseStrictTrainTracking(strict);
         ActiveTrain at = run(signals, length, TrainDetection.TRAINDETECTION_HEADANDTAIL);
@@ -126,7 +126,7 @@ public class TurnRoundWithEmptyMiddleScenarioTest {
     @ParameterizedTest(name = "for {0} ms")
     @ValueSource(ints = {100, 400})
     public void testTailLostAsItTurns(int ms) throws Exception {
-        ActiveTrain at = run("masts", 1060, TrainDetection.TRAINDETECTION_HEADANDTAIL);
+        ActiveTrain at = run("masts", 1150, TrainDetection.TRAINDETECTION_HEADANDTAIL);
         AbstractSensor sensor = (AbstractSensor) Objects.requireNonNull(s.block("Line4").getSensor());
         s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Main"), "train into Main");
         // so that its Section isn't released
@@ -145,6 +145,9 @@ public class TurnRoundWithEmptyMiddleScenarioTest {
         JUnitUtil.waitFor(200); // for Dispatcher to find its head
         assertEquals(s.block("Line4"), Objects.requireNonNull(at.getAutoActiveTrain()).getCurrentBlock(),
                 "where Dispatcher has its head");
+        // its tail is seen again before the train is terminated
+        s.waitFor(() -> s.block("Line4").getState() == Block.OCCUPIED, "Line4 shows occupied again");
+        JUnitUtil.waitFor(200); // for Dispatcher to deal with that
     }
 
     /**
@@ -153,7 +156,7 @@ public class TurnRoundWithEmptyMiddleScenarioTest {
      */
     @Test
     public void testTailJustLeftAsItTurnsAtItsStart() throws Exception {
-        ActiveTrain at = run("masts", 1060, TrainDetection.TRAINDETECTION_HEADANDTAIL);
+        ActiveTrain at = run("masts", 1150, TrainDetection.TRAINDETECTION_HEADANDTAIL);
         AbstractSensor sensor = (AbstractSensor) Objects.requireNonNull(s.block("Line4").getSensor());
         s.waitFor(at::isTransitReversed, "turned round in Main");
         AutoActiveTrain aat = Objects.requireNonNull(at.getAutoActiveTrain());
