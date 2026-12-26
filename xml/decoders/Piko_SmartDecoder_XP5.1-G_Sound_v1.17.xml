@@ -16,7 +16,9 @@
     <!-- Version 1 - For Piko SmartDecoder XP5.1-G Sound FW 1.17.0+ -->
     <!-- copy from Piko_SmartDecoder_XP5.1_Sound_noSUSI_v1.8.xml -->
     <version author="Ulrich Gerlach" version="2" lastUpdated="2026-04-04"/>
-    <!-- Version 23- Support for the product ID and replacementModels -->
+    <!-- Version 2 - Support for the product ID and replacementModels -->
+    <version author="Ulrich Gerlach" version="3" lastUpdated="2026-12-26"/>
+    <!-- Version 3 - Description and Tooltip CV 11 -->
     <decoder>
         <family name="PIKO SmartDecoder XP5.1 (version 1.17+)" mfg="PIKO" lowVersionID="17" highVersionID="20" comment="Decoders not sorted (necessarily) in numerical order">
             <model model="PIKO36505-G XP5.1 V1.17" numOuts="14" numFns="68" maxMotorCurrent="5A" formFactor="G" connector="DropIn" productID="PIKO36505-G" comment="Piko SmartDecoder XP5.1-G Sound allgemein (FW 1.17.0+)">
@@ -75,7 +77,9 @@
             <variable item="Time Digitalprotocol" CV="11" default="0">
                 <decVal/>
                 <label>Time without digital protocol</label>
-                <label xml:lang="de">Zeit ohne Digitalprotokoll</label>
+                <label xml:lang="de">Zeit ohne Digitalprotokoll (CV 11)</label>
+                <tooltip>time = CV value * 0,1 sec</tooltip>
+                <tooltip xml:lang="de">Dauer = CV-Wert * 0,1 Sek</tooltip>
             </variable>
             <!-- CV 12 -->
             <xi:include href="http://jmri.org/xml/decoders/piko/cv12_v5.1.xml"/>
