@@ -1993,19 +1993,16 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         }
         // remove any allocated sections
         // except occupied if not a full termination
-        for (int k = allocatedSections.size(); k > 0; k--) {
+        // from a copy: they can be released on another thread meanwhile
+        List<AllocatedSection> sections = new ArrayList<>(allocatedSections);
+        for (int k = sections.size(); k > 0; k--) {
+            AllocatedSection as = sections.get(k - 1);
             try {
-                if (at == allocatedSections.get(k - 1).getActiveTrain()) {
-                    if ( !terminateNow ) {
-                        if (allocatedSections.get(k - 1).getSection().getOccupancy()!=Section.OCCUPIED) {
-                            releaseAllocatedSection(allocatedSections.get(k - 1), terminateNow);
-                        } else {
-                            // allocatedSections.get(k - 1).getSection().setState(Section.FREE);
-                            log.debug("Section[{}] State [{}]",allocatedSections.get(k - 1).getSection().getUserName(),
-                                    allocatedSections.get(k - 1).getSection().getState());
-                        }
+                if (at == as.getActiveTrain()) {
+                    if (terminateNow || as.getSection().getOccupancy() != Section.OCCUPIED) {
+                        releaseAsTripEnds(as, terminateNow);
                     } else {
-                        releaseAllocatedSection(allocatedSections.get(k - 1), terminateNow);
+                        log.debug("Section[{}] State [{}]", as.getSection().getUserName(), as.getSection().getState());
                     }
                 }
             } catch (RuntimeException e) {
@@ -2064,6 +2061,21 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             allocatedSectionTableModel.fireTableDataChanged();
         }
         allocationRequestTableModel.fireTableDataChanged();
+    }
+
+    /*
+     * Release a Section of a train that ends its trip. With automatic allocation
+     * the allocation thread does it, later. Without, it is done here, on the
+     * layout thread (Swing thread): but a trip can end on the thread that handles
+     * the train's Block changes, holding a lock of the train that the layout
+     * thread may be waiting for, so this doesn't wait for it.
+     */
+    private void releaseAsTripEnds(AllocatedSection as, boolean terminateNow) {
+        if (_AutoAllocate) {
+            releaseAllocatedSection(as, terminateNow);
+        } else {
+            onLayoutThreadWithoutWaiting(() -> releaseAllocatedSection(as, terminateNow));
+        }
     }
 
     private void removeAllocationRequests(ActiveTrain at) {
@@ -2671,6 +2683,21 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             unlessDisposed.run();
         } else {
             ThreadingUtil.runOnLayout(unlessDisposed::run);
+        }
+    }
+
+    /**
+     * Make a change to the layout on the layout thread (Swing thread): now if
+     * this is that thread, and otherwise later, without waiting for it. For a
+     * change made by a thread that may hold a lock the layout thread takes.
+     *
+     * @param change the change
+     */
+    static void onLayoutThreadWithoutWaiting(ThreadingUtil.ThreadAction change) {
+        if (ThreadingUtil.isLayoutThread()) {
+            change.run();
+        } else {
+            ThreadingUtil.runOnLayoutEventually(change);
         }
     }
 
