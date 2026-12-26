@@ -248,11 +248,13 @@ class TrainFootprints {
     private void paint(Graphics2D g2, TrainRecord r, Color colour, Track track) {
         List<Block> blocks = r.getBlocks();
         Block behind = behind(r, blocks);
-        Set<Leg> route = track.route(blocks, behind);
+        Block ahead = behind == null ? ahead(r, blocks) : null;
+        Set<Leg> route = track.route(blocks, behind != null ? behind : ahead);
         TrainRecord.Confidence confidence = r.getConfidence();
         boolean sure = confidence == TrainRecord.Confidence.CONFIRMED;
         float width = lineWidth();
-        Front front = r.isFrontKnown() ? track.front(blocks, behind) : null;
+        Front front = !r.isFrontKnown() ? null
+                : ahead != null ? track.frontTowards(blocks, ahead) : track.front(blocks, behind);
 
         // the train, its length back from its front along the way it is set; or, where that can't be worked out,
         // the way set through its Blocks
@@ -347,25 +349,45 @@ class TrainFootprints {
 
     /**
      * @return the Block behind the front Block: the next of the train's
-     *         Blocks, else the one it entered its only Block from; else, for
-     *         an only Block it was not seen to enter, as one with no
-     *         detector, the Block it went on into from there and has left
-     *         since: it came back from that one; null if not known
+     *         Blocks, else the one its front entered its only Block from;
+     *         else, for an only Block it was not seen to enter, as one with
+     *         no detector, the Block its rear went on into from there and
+     *         has left since: it came back from that one; null if not known,
+     *         or it is the Block beyond its front that is known
+     *         ({@link #ahead})
      */
     @CheckForNull
     static Block behind(TrainRecord r, List<Block> blocks) {
         if (blocks.size() > 1) {
             return blocks.get(1);
         }
-        Block only = blocks.get(0);
+        return neighbour(r, blocks.get(0), false);
+    }
+
+    /**
+     * @return the Block beyond the front of a train in one Block that ran rear
+     *         first: the Block its rear entered its Block from, or the one
+     *         its front went on into and has come back out of; null if not
+     *         known, or it is in more Blocks than one
+     */
+    @CheckForNull
+    static Block ahead(TrainRecord r, List<Block> blocks) {
+        return blocks.size() == 1 ? neighbour(r, blocks.get(0), true) : null;
+    }
+
+    // the neighbour the trail last tells of, if it is the one asked for: beyond the front, or behind it
+    @CheckForNull
+    private static Block neighbour(TrainRecord r, Block only, boolean beyondFront) {
         List<TrainRecord.TrailEntry> trail = r.getTrail();
         for (int i = trail.size() - 1; i >= 0; i--) {
             TrainRecord.TrailEntry e = trail.get(i);
             if (e.getBlock() == only) {
-                return e.getFrom();
+                // the end that came in from there is the far one: the other end is towards it
+                return (e.getEnd() == TrainRecord.End.REAR) == beyondFront ? e.getFrom() : null;
             }
             if (e.getFrom() == only) {
-                return e.getBlock();
+                // the end that went on in there and came back is the one towards it
+                return (e.getEnd() == TrainRecord.End.FRONT) == beyondFront ? e.getBlock() : null;
             }
         }
         return null;
@@ -990,6 +1012,30 @@ class TrainFootprints {
                 return null;
             }
             return facing(first, at);
+        }
+
+        /**
+         * Find the front of a train that ran rear first into its Block:
+         * where its Block's drawn track meets the Block beyond its front.
+         *
+         * @param blocks the train's Blocks, front first
+         * @param ahead  the Block beyond its front
+         * @return its front, or null if the two don't meet on drawn track
+         */
+        @CheckForNull
+        Front frontTowards(List<Block> blocks, Block ahead) {
+            Block first = blocks.get(0);
+            Set<Leg> route = route(blocks, ahead);
+            for (Leg leg : legs) {
+                if (leg.block == first && leg.frontMayBeHere() && route.contains(leg)) {
+                    for (Point2D p : new Point2D[]{leg.end1, leg.end2}) {
+                        if (blocksAt(p).contains(ahead)) {
+                            return facing(first, p);
+                        }
+                    }
+                }
+            }
+            return null;
         }
 
         // the way the track runs at the end of the front Block's piece that ends there
