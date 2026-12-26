@@ -377,8 +377,10 @@ public class MatrixSignalMast extends AbstractSignalMast {
 
     /**
      * The state this mast has commanded for each output, including commands
-     * still waiting to be sent. A turnout's own commanded state can't be used
-     * for this, since it changes only when a command is sent.
+     * still waiting to be sent. A turnout's own commanded state alone can't
+     * be used for this, since it changes only when a command is sent; it is
+     * looked at too, as something else may have changed the output since: the
+     * Turnout Table, a script, or another mast that shares it.
      */
     @GuardedBy("this")
     private final Map<Turnout, Integer> commandedByMast = new HashMap<>();
@@ -424,7 +426,8 @@ public class MatrixSignalMast extends AbstractSignalMast {
                     continue;
                 }
                 Integer commanded = commandedByMast.get(t);
-                if ((commanded == null ? t.getCommandedState() : commanded) == newState) {
+                if ((commanded == null || commanded == newState)
+                        && (t.getCommandedState() == newState || isWaitingToBeSent(t))) {
                     continue; // no need to set a state already set
                 }
                 commandedByMast.put(t, newState);
@@ -435,6 +438,15 @@ public class MatrixSignalMast extends AbstractSignalMast {
                 ThreadingUtil.runOnLayoutEventually(this::sendSteps);
             }
         }
+    }
+
+    /**
+     * @param output one of this mast's outputs
+     * @return true if a command to it is still waiting to be sent
+     */
+    @GuardedBy("this")
+    private boolean isWaitingToBeSent(Turnout output) {
+        return pendingSteps.stream().anyMatch(step -> step.output == output);
     }
 
     /**

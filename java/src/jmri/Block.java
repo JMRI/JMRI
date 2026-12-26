@@ -1586,6 +1586,40 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
     }
 
     /**
+     * Which of this Block's paths a train entering it may have come by, as
+     * the turnouts lie now. Where no occupied neighbour has its own points
+     * set for this Block (see {@link #isPathSet(Path)}), those points tell
+     * nothing: they may have been changed behind the train while it was still
+     * in the neighbour, as the first points of a yard ladder can be, or been
+     * moved by hand. Then only the turnouts in this Block count.
+     * <p>
+     * Not where this Block is occupied again after a moment: that is its own
+     * train, lost by its detector, and not one of a neighbour whose points
+     * are set away.
+     *
+     * @param pList this Block's paths
+     * @return for each, true if a train may have come by it
+     */
+    private boolean[] pathsATrainMayComeBy(Path[] pList) {
+        boolean[] isSet = new boolean[pList.length];
+        boolean anyOccupied = false;
+        for (int i = 0; i < pList.length; i++) {
+            isSet[i] = isPathSet(pList[i]);
+            Block b = pList[i].getBlock();
+            anyOccupied |= isSet[i] && b != null && b.getState() == OCCUPIED;
+        }
+        if (getState() != OCCUPIED) { // once occupied, as it was decided then
+            _seenAgain = !anyOccupied && mayBeSeenAgain();
+        }
+        if (!anyOccupied && !_seenAgain) {
+            for (int i = 0; i < pList.length; i++) {
+                isSet[i] = pList[i].checkPathSet();
+            }
+        }
+        return isSet;
+    }
+
+    /**
      * @param p a path
      * @return false if any of its turnouts (or other beans) is known to be in
      *         another state than the path needs; true otherwise, so a path
@@ -1706,6 +1740,21 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
     }
 
     private Instant _timeLastInactive;
+    // this Block became occupied, with no train to come from a neighbour, so soon after it had a value
+    // that it is taken to be its own train, seen again
+    private boolean _seenAgain = false;
+
+    /**
+     * @return true if this Block had a value, and has been unoccupied only
+     *         very briefly or power has just come back on: the value is
+     *         restored if no train can have come from a neighbour
+     */
+    private boolean mayBeSeenAgain() {
+        return _previousValue != null
+            && ((_timeLastInactive != null
+                    && Instant.now().toEpochMilli() - _timeLastInactive.toEpochMilli() < 2000)
+                || InstanceManager.getDefault(BlockManager.class).timeSinceLastLayoutPowerOn() < 5000);
+    }
 
     /**
      * Handles Block sensor going INACTIVE: this block is empty
@@ -1744,15 +1793,13 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
         int count = 0;
         Path next = null;
         // get statuses of everything once
-        int currPathCnt = paths.size();
-        Path[] pList = new Path[currPathCnt];
-        boolean[] isSet = new boolean[currPathCnt];
+        Path[] pList = paths.toArray(new Path[0]);
+        int currPathCnt = pList.length;
+        boolean[] isSet = pathsATrainMayComeBy(pList);
         boolean[] isActive = new boolean[currPathCnt];
         int[] pDir = new int[currPathCnt];
         int[] pFromDir = new int[currPathCnt];
         for (int i = 0; i < currPathCnt; i++) {
-            pList[i] = paths.get(i);
-            isSet[i] = isPathSet(pList[i]);
             Block b = pList[i].getBlock();
             if (b != null) {
                 isActive[i] = b.getState() == OCCUPIED;
@@ -1776,8 +1823,7 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
                     // 2. power has just come back on
                     Instant tn = Instant.now();
                     BlockManager bm = InstanceManager.getDefault(BlockManager.class);
-                    if ( bm.timeSinceLastLayoutPowerOn() < 5000 ||
-                        (_timeLastInactive != null && tn.toEpochMilli() - _timeLastInactive.toEpochMilli() < 2000)) {
+                    if (_seenAgain) {
                         followValue(_previousValue);
                         if (infoMessageCount < MAXINFOMESSAGES) {
                             log.debug("Sensor ACTIVE came out of nowhere, no neighbors active for block {}."
@@ -1845,15 +1891,13 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
         int count = 0;
         Path next = null;
         // get statuses of everything once
-        int currPathCnt = paths.size();
-        Path[] pList = new Path[currPathCnt];
-        boolean[] isSet = new boolean[currPathCnt];
+        Path[] pList = paths.toArray(new Path[0]);
+        int currPathCnt = pList.length;
+        boolean[] isSet = pathsATrainMayComeBy(pList);
         boolean[] isActive = new boolean[currPathCnt];
         int[] pDir = new int[currPathCnt];
         int[] pFromDir = new int[currPathCnt];
         for (int i = 0; i < currPathCnt; i++) {
-            pList[i] = paths.get(i);
-            isSet[i] = isPathSet(pList[i]);
             Block b = pList[i].getBlock();
             if (b != null) {
                 isActive[i] = b.getState() == OCCUPIED;

@@ -112,6 +112,25 @@ public class DefaultCabSignalTest {
      * The walk ahead finds the mast facing a Block beyond the next one,
      * following the direction of travel.
      */
+    /** On a circuit with one mast, a train past it is to be shown it: it comes to it again. */
+    @Test
+    public void testTheOnlyMastOfALoopIsBehindTheTrain() {
+        useMastsFromMap();
+        Block b1 = block("IB1", "One");
+        Block b2 = block("IB2", "Two");
+        Block b3 = block("IB3", "Three");
+        join(b1, b2);
+        join(b2, b3);
+        join(b3, b1);
+        b1.setDirection(Path.EAST);
+        SignalMast mast = mast("IF$vsm:basic:one-searchlight($0001)", "Clear");
+        masts.put(b3.getUserName() + ">" + b1.getUserName(), mast);
+
+        cs.setBlock(b1);
+
+        Assert.assertEquals("round the loop, at the start of its own Block", mast, cs.getNextMast());
+    }
+
     @Test
     public void testNextMastBeyondNextBlock() {
         useMastsFromMap();
