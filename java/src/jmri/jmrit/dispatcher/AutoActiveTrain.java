@@ -3903,6 +3903,61 @@ public class AutoActiveTrain implements ThrottleListener {
         }
     }
 
+    /**
+     * The Allocated Section the train was last stopped in as soon as it had
+     * entered it, as it could not be brought further in: it then stands where
+     * it came to rest, and its tail may still be in the Sections behind.
+     */
+    private volatile AllocatedSection _stoppedShortIn = null;
+
+    /**
+     * Stop the train where it is, having just entered its Section.
+     */
+    private void stopWhereItIs() {
+        _stoppedShortIn = _currentAllocatedSection;
+        setStopNow();
+    }
+
+    /**
+     * Whether the train's last stop in a Section was made as soon as it had
+     * entered it, so that the train need not be wholly in that Section.
+     *
+     * @param as the Allocated Section
+     * @return true if it was stopped there on entering it
+     */
+    boolean isStoppedShortIn(AllocatedSection as) {
+        return as != null && _stoppedShortIn == as;
+    }
+
+    /**
+     * How far the head of the stopped train is known to have gone into a
+     * Section, at the least: from train tracking, less an error in its speed
+     * and the detectors' timing. A train that stands at the Section's stopping
+     * sensor, active, is taken to be at the end of it, where such a sensor is
+     * meant to be.
+     *
+     * @param as the Allocated Section its head is in
+     * @return the distance from the start of the Section, mm; -1 if train
+     *         tracking doesn't know where in it the train is, as with no speed
+     *         profile
+     */
+    float getHeadAtLeastInto(AllocatedSection as) {
+        float length = as.getActualLength();
+        Sensor stop = as.getSection().getState() == Section.REVERSE ? as.getSection().getReverseStoppingSensor()
+                : as.getSection().getForwardStoppingSensor();
+        if (stop != null && stop.getKnownState() == Sensor.ACTIVE) {
+            return length;
+        }
+        TrainHeadPosition tracked = _trackedHead;
+        TrainPositionEstimate estimate = tracked == null ? null : tracked.estimate(System.nanoTime());
+        if (tracked == null || estimate == null || !as.getSection().containsBlock(estimate.getBlock())) {
+            return -1.0f;
+        }
+        float fraction = tracked.isSpeedMeasured() ? TAIL_FIX_MEASURED_FRACTION : TAIL_FIX_UNMEASURED_FRACTION;
+        float inBlock = Math.max(0.0f, (float) estimate.getMinMm() * (1.0f - fraction) - TAIL_FIX_SLACK_MM);
+        return length - as.getLengthRemaining(estimate.getBlock()) + inBlock;
+    }
+
     private synchronized void stopInCurrentSection(int task, StopContext context) {
         if (_currentAllocatedSection == null) {
             log.error("{}: Current allocated section null on entry to stopInCurrentSection", _activeTrain.getTrainName());
@@ -3918,6 +3973,7 @@ public class AutoActiveTrain implements ThrottleListener {
             // ignore if train is already stopped or if stopping is in progress
             return;
         }
+        _stoppedShortIn = null;
 
         // Stop by distance: where the train ends its trip, and at Sections with a stop point
         if (planStopByDistance(task, context == StopContext.DESTINATION)) {
@@ -3960,7 +4016,7 @@ public class AutoActiveTrain implements ThrottleListener {
                     _currentAllocatedSection.getActualLength(),
                     getMaxTrainLengthMM(), _stopBySpeedProfile);
             // train will not fit comfortably in the Section, stop it immediately
-            setStopNow();
+            stopWhereItIs();
         } else if (_activeTrain.getTrainDetection() != TrainDetection.TRAINDETECTION_HEADONLY) {
             log.debug("{}: train will fit in [{}] ({}>={}), stop when prev block clears.", _activeTrain.getTrainName(),
                     _currentAllocatedSection.getSection().getDisplayName(USERSYS), _currentAllocatedSection.getActualLength(), getMaxTrainLengthMM());
@@ -3973,10 +4029,10 @@ public class AutoActiveTrain implements ThrottleListener {
                         _stoppingBlock = tBlock;
                         setStopByBlockOccupancy(true);
                     } else {
-                        setStopNow();
+                        stopWhereItIs();
                     }
                 } else {
-                    setStopNow();
+                    stopWhereItIs();
                 }
             } else {
                 // Section has multiple blocks
@@ -3984,7 +4040,7 @@ public class AutoActiveTrain implements ThrottleListener {
                 Block enterBlock = _currentAllocatedSection.getEnterBlock(_previousAllocatedSection);
                 if (enterBlock == null) {
                     // this is the first Section of the Transit, with train starting in this Section
-                    setStopNow();
+                    stopWhereItIs();
                 } else if (exitBlock == enterBlock) {
                     // entry and exit are from the same Block
                     if ((_previousBlock != null) && (_previousBlock.getState() == Block.OCCUPIED)
@@ -3992,7 +4048,7 @@ public class AutoActiveTrain implements ThrottleListener {
                         _stoppingBlock = _previousBlock;
                         setStopByBlockOccupancy(false);
                     } else {
-                        setStopNow();
+                        stopWhereItIs();
                     }
                 } else {
                     // try to move train as far into the Section as it will comfortably fit
@@ -4019,7 +4075,7 @@ public class AutoActiveTrain implements ThrottleListener {
                         tstLength += getBlockLength(tstBlock);
                     }
                     if (getMaxTrainLengthMM() > tstLength) {
-                        setStopNow();
+                        stopWhereItIs();
                     } else if (tstBlock == enterBlock) {
                         // train fits, but needs all available Blocks
                         Block previousSectionExitBlock = _previousAllocatedSection.getExitBlock();
@@ -4028,7 +4084,7 @@ public class AutoActiveTrain implements ThrottleListener {
                             _stoppingBlock = previousSectionExitBlock;
                             setStopByBlockOccupancy(true);
                         } else {
-                            setStopNow();
+                            stopWhereItIs();
                         }
                     } else {
                         // train fits, and doesn't need all available Blocks
@@ -4044,7 +4100,7 @@ public class AutoActiveTrain implements ThrottleListener {
             }
         } else {
             // train will fit, but no way to stop it reliably
-            setStopNow();
+            stopWhereItIs();
         }
 
         // even if no task is required it must be run

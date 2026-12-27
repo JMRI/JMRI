@@ -1922,6 +1922,12 @@ public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.Ho
         deleteAdHocTransit(mTransit);
     }
 
+    /*
+     * Deleting tells the combo boxes that list Transits and Sections, on the
+     * layout thread (Swing thread), and waits for it. A trip can end on the
+     * thread that handles the train's Block changes, holding a lock of the train
+     * that the layout thread may be waiting for: so nothing waits here.
+     */
     private void deleteAdHocTransit(Transit sysname) {
         Transit adht = sysname;
         if (adht != null && adht.getTransitType() == TransitType.DYNAMICADHOC) {
@@ -1931,10 +1937,12 @@ public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.Ho
                     tmpSecs.add(ts.getSection());
                 }
             }
-            InstanceManager.getDefault(jmri.TransitManager.class).deleteTransit(adht);
-            for (Section ts : tmpSecs) {
-                InstanceManager.getDefault(jmri.SectionManager.class).deleteSection(ts);
-            }
+            DispatcherFrame.onLayoutThreadWithoutWaiting(() -> {
+                InstanceManager.getDefault(jmri.TransitManager.class).deleteTransit(adht);
+                for (Section ts : tmpSecs) {
+                    InstanceManager.getDefault(jmri.SectionManager.class).deleteSection(ts);
+                }
+            });
         }
     }
 
