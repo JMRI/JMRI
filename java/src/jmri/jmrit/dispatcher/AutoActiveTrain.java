@@ -4119,6 +4119,16 @@ public class AutoActiveTrain implements ThrottleListener {
      * wheel.
      */
     static final int LOSS_ALLOWED_MS = 500;
+
+    /**
+     * How far, in millimetres, a slow train may go over track its detector
+     * doesn't see it on: a dirty patch takes a train at its crawl far longer
+     * than {@link #LOSS_ALLOWED_MS} to cross.
+     */
+    static final double LOSS_ALLOWED_MM = 60.0;
+
+    /** The most time, in milliseconds, a slow train is given to go that far. */
+    static final int LOSS_ALLOWED_SLOW_MS = 3000;
     // the Block the head was in when it was lost while stopping, for no longer than that; or null
     private volatile Block _lostWhileStopping = null;
     private volatile java.util.TimerTask _lossTimer = null;
@@ -4141,7 +4151,8 @@ public class AutoActiveTrain implements ThrottleListener {
      * A Block has gone unoccupied. If it is the one the head is in, and that
      * would stop the train at once, as lost, while it is making a stop, leave
      * it to make that stop until it is seen again, and for no longer than
-     * {@link #LOSS_ALLOWED_MS}. The stop it is making takes it no further
+     * {@link #LOSS_ALLOWED_MS}, or a slow train for as long as it takes to go
+     * {@link #LOSS_ALLOWED_MM}. The stop it is making takes it no further
      * than it would have. The same for a train on its way that has the next
      * Block too: what it runs on over is its own. If it isn't seen again by
      * then, the change is handled as usual.
@@ -4236,7 +4247,21 @@ public class AutoActiveTrain implements ThrottleListener {
     }
 
     private void waitToSeeAgain(AllocatedSection as, Block b) {
-        waitToSeeAgain(as, b, LOSS_ALLOWED_MS);
+        waitToSeeAgain(as, b, lossAllowedMs());
+    }
+
+    /** @return how long the train may go unseen at the speed it is told to run at, ms */
+    private int lossAllowedMs() {
+        DccThrottle throttle = _throttle;
+        RosterSpeedProfile profile = re == null ? null : re.getSpeedProfile();
+        if (throttle == null || profile == null) {
+            return LOSS_ALLOWED_MS;
+        }
+        boolean forward = throttle.getIsForward();
+        float speed = (forward ? profile.hasForwardSpeeds() : profile.hasReverseSpeeds())
+                ? profile.getSpeed(throttle.getSpeedSetting(), forward) : 0.0f;
+        return speed <= 0.0f ? LOSS_ALLOWED_MS
+                : (int) Math.max(LOSS_ALLOWED_MS, Math.min(LOSS_ALLOWED_SLOW_MS, 1000.0 * LOSS_ALLOWED_MM / speed));
     }
 
     private void waitToSeeAgain(AllocatedSection as, Block b, int allowedMs) {

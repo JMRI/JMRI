@@ -197,6 +197,16 @@ public class BriefLossWhileStoppingScenarioTest {
         assertEquals(ActiveTrain.DONE, at.getStatus());
     }
 
+    /** At a slow speed a dirty patch takes longer to cross: it goes on. */
+    @Test
+    public void testLostOnItsWaySlowly() throws IOException, NamedBean.BadNameException {
+        ActiveTrain at = runThroughMain(0.1f); // about 45 mm/s
+        lose(900);
+        JUnitUtil.waitFor(300);
+        assertEquals(ActiveTrain.RUNNING, at.getStatus());
+        assertTrue(SimulationTestUtil.truth(train).getSpeedMmPerSecond() > 0.0, "still running");
+    }
+
     /** On its way, and not seen again in time: stopped as lost. */
     @Test
     public void testLostOnItsWayForLonger() throws IOException, NamedBean.BadNameException {
@@ -255,7 +265,11 @@ public class BriefLossWhileStoppingScenarioTest {
 
     /** Run a train on its way to Line1 into Main, until only Main shows it. */
     private ActiveTrain runThroughMain() throws IOException, NamedBean.BadNameException {
-        ActiveTrain at = runToLine1();
+        return runThroughMain(0.6f);
+    }
+
+    private ActiveTrain runThroughMain(float speed) throws IOException, NamedBean.BadNameException {
+        ActiveTrain at = runToLine1(speed);
         s.waitFor(() -> SimulationTestUtil.truth(train).getBlocks().equals(java.util.List.of(s.block("Main")))
                 && s.block("West").getState() == Block.UNOCCUPIED && frontMm() > LENGTH_MM + LOST_AT_MM,
                 "train all in Main");
@@ -263,13 +277,17 @@ public class BriefLossWhileStoppingScenarioTest {
     }
 
     private ActiveTrain runToLine1() throws IOException, NamedBean.BadNameException {
+        return runToLine1(0.6f);
+    }
+
+    private ActiveTrain runToLine1(float speed) throws IOException, NamedBean.BadNameException {
         s.dispatcher().setUseStrictTrainTracking(true);
         train = s.place("Goods", SimulationTestLayouts.Loco.DIESEL, LENGTH_MM, "Line4", "Line3", 400);
         TrainInfo info = s.trainInfo(s.transit("To Line1", s.section("Line4", "Line3", "Line4"),
                 s.section("West", "Line4", "West"), s.section("Main", "West", "Main"),
                 s.section("East", "Main", "East"), s.section("Line1", "East", "Line1")),
                 SimulationTestLayouts.Loco.DIESEL, LENGTH_MM, "Line4", "Line1");
-        info.setMaxSpeed(0.6f);
+        info.setMaxSpeed(speed);
         return s.run(info);
     }
 
