@@ -1,11 +1,15 @@
 package jmri.jmrix.can.cbus;
 
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
 import jmri.DccLocoAddress;
 import jmri.LocoAddress;
 import jmri.SpeedStepMode;
 import jmri.ThrottleManager;
 import jmri.jmrix.AbstractThrottle;
 import jmri.jmrix.can.CanSystemConnectionMemo;
+import jmri.jmrix.can.TrafficController;
 
 /**
  * An implementation of DccThrottle via AbstractThrottle with code specific to a
@@ -60,6 +64,14 @@ public class CbusThrottle extends AbstractThrottle {
     private DccLocoAddress dccAddress = null;
     private boolean _isStolen;
     private int _recoveryAttempts;
+    private final TrafficController tc;
+
+    // true after a lost connection, until the session is known to be still
+    // this loco's: by then the command station may have given it to another
+    private volatile boolean sessionInDoubt = false;
+
+    // what was set while nothing could be sent
+    private final Set<Integer> functionGroupsNotSent = ConcurrentHashMap.newKeySet();
 
     /**
      * Constructor
@@ -70,6 +82,7 @@ public class CbusThrottle extends AbstractThrottle {
      */
     public CbusThrottle(CanSystemConnectionMemo memo, LocoAddress address, int handle) {
         super(memo, CbusConstants.MAX_FUNCTIONS);
+        tc = memo.getTrafficController();
         log.debug("creating new CbusThrottle address {} handle {}",address,handle);
         if (!( address instanceof DccLocoAddress )  ){
             log.error("{} is not a DccLocoAddress",address);
@@ -131,6 +144,10 @@ public class CbusThrottle extends AbstractThrottle {
             return;
         }
         super.setSpeedStepMode(stepMode);
+        sendSpeedStepMode();
+    }
+
+    private void sendSpeedStepMode() {
         int mode;
         switch (speedStepMode) {
             case NMRA_DCC_28:
@@ -146,7 +163,7 @@ public class CbusThrottle extends AbstractThrottle {
         if (hasActiveSession()) {
             cs.setSpeedSteps(_handle, mode);
         } else {
-            log.debug("no active session, speed step mode {} not sent to layout", stepMode);
+            log.debug("no active session, speed step mode {} not sent to layout", speedStepMode);
         }
     }
 
@@ -155,13 +172,81 @@ public class CbusThrottle extends AbstractThrottle {
      * can be sent to.
      * <p>
      * False when the Throttle has been disposed, or when the session has been
-     * stolen and is awaiting recovery, in which case the handle is -1.
+     * stolen and is awaiting recovery, in which case the handle is -1. Also
+     * while the connection is lost, and then until the session is known to be
+     * still there: {@link #resumeSession(int)} sends what was set meanwhile.
      * Local Throttle state is still updated in these cases, but nothing is
      * sent to the layout.
      * @return true if a valid session handle and command station are present.
      */
     private boolean hasActiveSession() {
+        return hasSession() && !sessionInDoubt && !isConnectionLost();
+    }
+
+    private boolean hasSession() {
         return ( cs != null && _handle >= 0 && !_isStolen );
+    }
+
+    private boolean isConnectionLost() {
+        return tc != null && tc.isConnectionLost();
+    }
+
+    /**
+     * Ask the command station whether it still has this Throttle's session,
+     * as the connection has been lost.
+     * @return false if there is no session to ask about
+     */
+    boolean checkSession() {
+        if (!hasSession()) {
+            return false;
+        }
+        sessionInDoubt = true;
+        cs.querySession(_handle);
+        return true;
+    }
+
+    /**
+     * Whether the session may no longer be this Throttle's, as the connection
+     * has been lost.
+     * @return true until the command station has answered
+     */
+    boolean isSessionInDoubt() {
+        return sessionInDoubt;
+    }
+
+    void setSessionInDoubt(boolean inDoubt) {
+        sessionInDoubt = inDoubt;
+    }
+
+    /**
+     * The command station has this Throttle's session, after a lost
+     * connection. A loco found moving gets JMRI's present speed and direction.
+     * One found standing is left so, and JMRI shows it: it may have been
+     * stopped by hand, or by the command station, for good reason.
+     * @param reported speed and direction the command station has
+     */
+    void resumeSession(int reported) {
+        synchronized (this) {
+            int speed = reported & 0x7f;
+            if (floatSpeed(speed) <= 0 && this.speedSetting > 0) {
+                log.warn("Loco {} found standing once the connection was back, not started again", this);
+                updateSpeedSetting(speed);
+            }
+        }
+        resumeSession();
+    }
+
+    /**
+     * Send the present state to the session, whatever was sent before.
+     */
+    void resumeSession() {
+        sessionInDoubt = false;
+        sendSpeedStepMode();
+        sendToLayout();
+        for (Integer group : functionGroupsNotSent) {
+            functionGroupsNotSent.remove(group);
+            sendFunctionGroup(group);
+        }
     }
 
     /**
@@ -249,6 +334,7 @@ public class CbusThrottle extends AbstractThrottle {
     protected void sendFunctionGroup(int group) {
         if (!hasActiveSession()) {
             log.debug("no active session, function group {} not sent to layout", group);
+            functionGroupsNotSent.add(group);
             return;
         }
         int totVal = 0;
@@ -510,7 +596,11 @@ public class CbusThrottle extends AbstractThrottle {
      * ie. throttle with clean full dispose called from releaseThrottle
      */
     protected void releaseFromCommandStation(){
-        if ( hasActiveSession() ) {
+        if ( hasSession() ) {
+            if ( !hasActiveSession() && !(getSpeedSetting() > 0) ) {
+                // the stop may not have been sent, and no one will send it later
+                cs.setSpeedDir(_handle, getCbusSpeedDirection());
+            }
             cs.releaseSession(_handle);
         } else {
             log.debug("no active session to release for {}", this);

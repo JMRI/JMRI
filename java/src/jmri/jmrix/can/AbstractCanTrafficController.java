@@ -1,11 +1,14 @@
 package jmri.jmrix.can;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import java.util.ArrayList;
 import java.util.Arrays;
 import jmri.jmrix.AbstractMRListener;
 import jmri.jmrix.AbstractMRMessage;
 import jmri.jmrix.AbstractMRReply;
 import jmri.jmrix.AbstractMRTrafficController;
+import jmri.jmrix.AbstractPortController;
+import jmri.util.ThreadingUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -53,6 +56,56 @@ abstract public class AbstractCanTrafficController
     @Override
     public synchronized void removeCanListener(CanListener l) {
         this.removeListener(l);
+    }
+
+    private volatile boolean connectionLost = false;
+
+    /**
+     * Whether the connection has been lost and isn't back yet. A message sent
+     * now is lost, or reaches the layout late.
+     *
+     * @return true from the loss until just before the listeners are told that
+     *         the connection is back
+     * @since 5.19.4
+     */
+    public boolean isConnectionLost() {
+        return connectionLost;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void disconnectPort(AbstractPortController p) {
+        connectionLost = true;
+        super.disconnectPort(p);
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Tells the listeners, if this restores a lost connection.
+     */
+    @Override
+    public void connectPort(AbstractPortController p) {
+        super.connectPort(p);
+        if (connectionLost) {
+            ThreadingUtil.runOnLayoutEventually(this::notifyConnectionRestored);
+        }
+    }
+
+    private void notifyConnectionRestored() {
+        if (!connectionLost || !status()) {
+            return; // told already, or lost again
+        }
+        connectionLost = false;
+        for (AbstractMRListener l : new ArrayList<>(cmdListeners)) {
+            try {
+                ((CanListener) l).connectionRestored();
+            } catch (RuntimeException e) {
+                log.warn("Telling {} that the connection is back", l, e);
+            }
+        }
     }
 
     /**

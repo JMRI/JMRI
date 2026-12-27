@@ -107,6 +107,22 @@ public class CbusCommandStation implements CommandStation {
      * Send keep alive (DKEEP) packet for a throttle.
      * @param handle    The handle of the session to which it applies
      */
+    /**
+     * Ask what a session is now: answered with PLOC, or with ERR if there is
+     * no such session.
+     * @param handle the session
+     */
+    void querySession(int handle) {
+        if (!isValidHandle(handle, "QLOC")) {
+            return;
+        }
+        CanMessage msg = new CanMessage(2, tc.getCanid());
+        msg.setOpCode(CbusConstants.CBUS_QLOC);
+        msg.setElement(1, handle);
+        log.debug("Query session handle {}", handle);
+        tc.sendCanMessage(msg, null);
+    }
+
     protected void sendKeepAlive(int handle) {
         if (!isValidHandle(handle, "DKEEP")) {
             return;
