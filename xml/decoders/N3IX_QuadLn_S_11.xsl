@@ -856,7 +856,7 @@
             <relation>ne</relation>
             <value>0</value>
         </qualifier>
-        <variable item="GPIO{$index +1} Signal" CV="{$CV3}" mask="VXXXXXXX" default="0">
+        <variable item="GPIO{$index +1} Signal" CV="{$CV3}" readOnly="yes" mask="VXXXXXXX" default="0">
             <xi:include href="http://jmri.org/xml/decoders/n3ix/DetInputSignal.xml"/>
         </variable>
         <variable item="GPIO{$index +1} Sensitivity" CV="{$CV3}" mask="XXXVVVVV" default="8">
