@@ -187,6 +187,18 @@ public class BlockHolders implements InstanceManagerAutoDefault {
          */
         default void mayStillBeIn(@Nonnull Block track) {
         }
+
+        /**
+         * Whether this system is running a train automatically now, as a
+         * Warrant does, so that no one is driving it by hand.
+         *
+         * @param train the train
+         * @return true if it is; false, the default, if not
+         * @since 5.19.4
+         */
+        default boolean isRunning(@Nonnull TrainRecord train) {
+            return false;
+        }
     }
 
     private final List<Source> sources = new CopyOnWriteArrayList<>();
@@ -227,6 +239,18 @@ public class BlockHolders implements InstanceManagerAutoDefault {
                 source.mayStillBeIn(b);
             }
         }
+    }
+
+    /**
+     * Whether any system that holds track is running a train automatically now.
+     *
+     * @param train the train
+     * @return true if one says it is
+     * @see Source#isRunning(TrainRecord)
+     * @since 5.19.4
+     */
+    public boolean isRunAutomatically(@Nonnull TrainRecord train) {
+        return sources.stream().anyMatch(source -> source.isRunning(train));
     }
 
     /**

@@ -147,6 +147,8 @@
       go</strong> ticked, a train no one runs automatically, such as one placed by dropping its
       loco marker on a Block and driven with a throttle, holds track. Dispatcher, Warrants and
       Entry/Exit always keep off that track, whatever their own options. It is off unless ticked.
+      A train that Dispatcher or a Warrant is running automatically isn't one of these: it has the
+      track they have allocated to it. It is one again when they are done with it.
       The train holds:</p>
 
       <ul>

@@ -117,6 +117,29 @@ public class BlockHoldersTest {
         assertTrue(holders.getHoldings(b).isEmpty());
     }
 
+    /** A train is run automatically if any system says it is running it. */
+    @Test
+    public void testRunAutomatically() {
+        TrainRecordManager records = InstanceManager.getDefault(TrainRecordManager.class);
+        TrainRecord express = records.newRecord("Express");
+        TrainRecord shunter = records.newRecord("Shunter");
+        holders.addSource(track -> List.of());
+        assertFalse(holders.isRunAutomatically(express), "not unless a system says so");
+        holders.addSource(new BlockHolders.Source() {
+            @Override
+            public List<BlockHolders.Holding> getHoldings(Block track) {
+                return List.of();
+            }
+
+            @Override
+            public boolean isRunning(TrainRecord train) {
+                return train == express;
+            }
+        });
+        assertTrue(holders.isRunAutomatically(express));
+        assertFalse(holders.isRunAutomatically(shunter));
+    }
+
     @Test
     public void testMayStillBeIn() {
         List<Block> told = new ArrayList<>();

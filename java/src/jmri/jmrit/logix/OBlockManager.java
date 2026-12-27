@@ -53,6 +53,18 @@ public class OBlockManager extends AbstractManager<OBlock>
         }
 
         @Override
+        public boolean isRunning(jmri.TrainRecord train) {
+            // by the OBlocks it holds, as an NX Warrant isn't in the Warrant manager
+            for (OBlock ob : getNamedBeanSet()) {
+                Warrant w = ob.getWarrant();
+                if (w != null && w.isRunningTrain() && OBlock.isWarrantsTrain(train, w)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        @Override
         public void released(jmri.Block track) {
             if (track instanceof OBlock) {
                 return; // a warrant's own release: warrants watch their blocks
