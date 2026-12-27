@@ -165,8 +165,9 @@
 
       <p>Where another train or system already holds the track ahead, the train doesn't take it: its
       locos are held back going that way, whatever the throttle asks for, until that track is free.
-      The throttle window and the session log say which Block it is and who holds it. Driven the
-      other way, the train can back away. The same goes for:</p>
+      The throttle window and the session log say which Block it is and who holds it, and so does a
+      message on the phone or tablet for a loco driven with Engine Driver or another WiThrottle app.
+      Driven the other way, the train can back away. The same goes for:</p>
 
       <ul>
         <li>track that crosses its way on the level: the other line of a level crossing with a
@@ -194,7 +195,8 @@
       <p>Until the train has been seen to move into a Block, which way each loco takes it isn't
       known. Its locos are then held back either way: to 15% speed if another holds the track one
       way only, so that the train can be driven off the other way. Driven towards the track another
-      holds, it is stopped only as it comes into it. A consist driven by its own address is held
+      holds, it is stopped only as it comes into it, or, where another train is in that Block already,
+      as it leaves its own. A consist driven by its own address is held
       back either way too. When a limit is lifted or raised, the loco is taken back up to the speed
       asked for in steps. Only throttles that JMRI works are limited: its throttle windows,
       WiThrottle and Engine Driver, and scripts. A handheld plugged into the command station is
