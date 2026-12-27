@@ -677,7 +677,7 @@ public class DefaultTimebase extends AbstractTimebase {
         } catch (IllegalStateException ex) {
             // warn, not throw: a throw here stops the sensor's other listeners from hearing the change
             log.warn("Clock running sensor ignored since the clock {} cannot start or stop",
-                    mainTimeProvider.getDisplayName(), ex);
+                    AbstractTimeConsumer.getGenerator(mainTimeProvider).getClass().getName(), ex);
             // put the sensor back once this change is done
             jmri.util.ThreadingUtil.runOnGUIDelayed(this::updateClockSensor, 0);
         }
