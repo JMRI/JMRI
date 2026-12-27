@@ -4112,7 +4112,7 @@ public class AutoActiveTrain implements ThrottleListener {
     }
 
     /**
-     * How long, in milliseconds, a train making a stop goes on with it while
+     * How long, in milliseconds, a train goes on, or on with its stop, while
      * the detector of the Block its head is in doesn't see it, as with a dirty
      * wheel.
      */
@@ -4131,8 +4131,9 @@ public class AutoActiveTrain implements ThrottleListener {
      * would stop the train at once, as lost, while it is making a stop, leave
      * it to make that stop until it is seen again, and for no longer than
      * {@link #LOSS_ALLOWED_MS}. The stop it is making takes it no further
-     * than it would have. If it isn't seen again by then, the change is
-     * handled as usual.
+     * than it would have. The same for a train on its way that has the next
+     * Block too: what it runs on over is its own. If it isn't seen again by
+     * then, the change is handled as usual.
      *
      * @param as the Allocated Section holding the Block
      * @param b  the Block
@@ -4146,7 +4147,8 @@ public class AutoActiveTrain implements ThrottleListener {
             _lostWhileStopping = null; // not seen again in time
         } else if (b == _currentBlock && _lostWhileStopping == null
                 && (_nextBlock == null ? isStoppingOrRolling()
-                        : isStopping() && _dispatcher.getUseStrictTrainTracking() && isTrainLost())) {
+                        : (isStopping() || hasNextBlock()) && _dispatcher.getUseStrictTrainTracking()
+                                && isTrainLost())) {
             waitToSeeAgain(as, b);
             return true;
         }
@@ -4175,13 +4177,19 @@ public class AutoActiveTrain implements ThrottleListener {
         return true;
     }
 
+    /** @return true if the Block the head goes into next is in a Section allocated to the train */
+    private boolean hasNextBlock() {
+        Block next = _nextBlock;
+        return next != null && _activeTrain.getBlockList().contains(next);
+    }
+
     /** Told to stop, a train rolls on while its decoder slows it. */
     private boolean isStoppingOrRolling() {
         return isStopping() || (_autoEngineer != null && _autoEngineer.isStopped());
     }
 
     private void waitToSeeAgain(AllocatedSection as, Block b) {
-        log.debug("{}: Block {} no longer shows the train, which goes on with its stop for up to {} ms",
+        log.debug("{}: Block {} no longer shows the train, which goes on for up to {} ms",
                 _activeTrain.getTrainName(), b.getDisplayName(USERSYS), LOSS_ALLOWED_MS);
         java.util.TimerTask timer = new java.util.TimerTask() {
             @Override

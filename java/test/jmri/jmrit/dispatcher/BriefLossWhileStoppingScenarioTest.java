@@ -187,6 +187,42 @@ public class BriefLossWhileStoppingScenarioTest {
         JUnitUtil.waitFor(() -> at.getStatus() != ActiveTrain.RUNNING, "stopped as lost");
     }
 
+    /** On its way, with the next Block its own: it goes on, to the end of its trip. */
+    @Test
+    public void testLostOnItsWay() throws IOException, NamedBean.BadNameException {
+        ActiveTrain at = runThroughMain();
+        lose(300);
+        s.waitForStop(at, train);
+        assertEquals(s.block("Line1"), SimulationTestUtil.truth(train).getFrontBlock(), "stopped in Line1");
+        assertEquals(ActiveTrain.DONE, at.getStatus());
+    }
+
+    /** On its way, and not seen again in time: stopped as lost. */
+    @Test
+    public void testLostOnItsWayForLonger() throws IOException, NamedBean.BadNameException {
+        ActiveTrain at = runThroughMain();
+        lost = true;
+        lose(1500);
+        assertEquals(ActiveTrain.STOPPED, at.getStatus());
+        assertEquals(s.block("Main"), SimulationTestUtil.truth(train).getFrontBlock(), "stopped in Main");
+    }
+
+    /** Run a train on its way to Line1 into Main, until only Main shows it. */
+    private ActiveTrain runThroughMain() throws IOException, NamedBean.BadNameException {
+        s.dispatcher().setUseStrictTrainTracking(true);
+        train = s.place("Goods", SimulationTestLayouts.Loco.DIESEL, LENGTH_MM, "Line4", "Line3", 400);
+        TrainInfo info = s.trainInfo(s.transit("To Line1", s.section("Line4", "Line3", "Line4"),
+                s.section("West", "Line4", "West"), s.section("Main", "West", "Main"),
+                s.section("East", "Main", "East"), s.section("Line1", "East", "Line1")),
+                SimulationTestLayouts.Loco.DIESEL, LENGTH_MM, "Line4", "Line1");
+        info.setMaxSpeed(0.6f);
+        ActiveTrain at = s.run(info);
+        s.waitFor(() -> SimulationTestUtil.truth(train).getBlocks().equals(java.util.List.of(s.block("Main")))
+                && s.block("West").getState() == Block.UNOCCUPIED && frontMm() > LENGTH_MM + LOST_AT_MM,
+                "train all in Main");
+        return at;
+    }
+
     private void byDistance(TrainInfo info) {
         info.setUseSpeedProfile(true);
         info.setStopBySpeedProfile(true);
