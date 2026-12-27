@@ -8,6 +8,7 @@ import jmri.InstanceManager;
 import jmri.configurexml.JmriConfigureXmlException;
 import jmri.time.TimeProvider;
 import jmri.time.TimeProviderManager;
+import jmri.time.implementation.configurexml.AbstractTimeConsumerXml;
 
 import org.jdom2.Element;
 import org.slf4j.Logger;
@@ -163,6 +164,9 @@ public abstract class AbstractTimeProviderManagerConfigXML extends AbstractNamed
         List<Element> timeProviderList = timeProviders.getChildren();  // NOI18N
         log.debug("Found {} timeProviders", timeProviderList.size() );  // NOI18N
 
+        // a time provider can follow one that is later in the file, so load the links last
+        Map<Element, AbstractTimeConsumerXml> consumers = new LinkedHashMap<>();
+
         for (int i = 0; i < timeProviderList.size(); i++) {
 
             String className = timeProviderList.get(i).getAttribute("class").getValue();
@@ -192,6 +196,9 @@ public abstract class AbstractTimeProviderManagerConfigXML extends AbstractNamed
                     try {
                         AbstractNamedBeanManagerConfigXML o = (AbstractNamedBeanManagerConfigXML)c.newInstance();
                         o.load(timeProviderList.get(i), null);
+                        if (o instanceof AbstractTimeConsumerXml) {
+                            consumers.put(timeProviderList.get(i), (AbstractTimeConsumerXml) o);
+                        }
                     } catch (InstantiationException | IllegalAccessException | IllegalArgumentException | InvocationTargetException ex) {
                         log.error("cannot create object", ex);
                     } catch (JmriConfigureXmlException ex) {
@@ -200,6 +207,8 @@ public abstract class AbstractTimeProviderManagerConfigXML extends AbstractNamed
                 }
             }
         }
+
+        consumers.forEach((element, xml) -> xml.loadLinks(element));
     }
 
     /*.*
