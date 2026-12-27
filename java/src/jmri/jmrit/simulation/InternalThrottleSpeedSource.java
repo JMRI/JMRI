@@ -49,7 +49,10 @@ import jmri.progdebugger.DebugProgrammerManager;
  * steps (unknown or incremental) is taken as 128-step. When a train is
  * placed, a throttle that already exists for its address is read at once,
  * so a loco obeys a speed set before it was placed, as a decoder put on the
- * track obeys the command station's refreshed speed.
+ * track obeys the command station's refreshed speed. A throttle no one is
+ * using, as the one the manager makes when an address is watched, gives no
+ * command until it is used, so it doesn't override a command another
+ * connection's command station is sending for the address.
  * <p>
  * While a listener is attached, the throttle manager does not dispose of
  * the throttle when its users release it, so the next user of the address is
@@ -258,7 +261,7 @@ public class InternalThrottleSpeedSource implements SimulatedSpeedSource {
             if (!map.containsKey(a)) {
                 Watch w = new Watch(m, a);
                 map.put(a, w);
-                // a debug throttle manager makes the throttle at once if there isn't one, and says it is assigned
+                // a debug throttle manager makes the throttle if there isn't one, and says it is assigned
                 m.attachListener(a, w);
             }
         }
@@ -339,6 +342,12 @@ public class InternalThrottleSpeedSource implements SimulatedSpeedSource {
             switch (name) {
                 case THROTTLE_ASSIGNED:
                 case THROTTLE_CHANGED:
+                    if (THROTTLE_ASSIGNED.equals(name) && manager.getThrottleUsageCount(address) == 0) {
+                        // no one uses it: made only to be watched, it has been sent nothing, and its speed 0 would
+                        // override a command another connection's command station is sending for the address (as
+                        // when a loco joins a consist on a LocoNet Simulator)
+                        break;
+                    }
                     Object speed = manager.getThrottleInfo(address, Throttle.SPEEDSETTING);
                     Object forward = manager.getThrottleInfo(address, Throttle.ISFORWARD);
                     Object mode = manager.getThrottleInfo(address, Throttle.SPEEDSTEPMODE);

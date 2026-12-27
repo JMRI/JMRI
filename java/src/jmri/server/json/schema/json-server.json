@@ -9,6 +9,7 @@
     "description": "Message from JMRI to client",
     "$defs": {
         "jmri-json-server-message": {
+            "type": "object",
             "anyOf": [
                 {
                     "type": "object",

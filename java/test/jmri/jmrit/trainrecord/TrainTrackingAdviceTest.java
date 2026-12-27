@@ -3,6 +3,7 @@ package jmri.jmrit.trainrecord;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
@@ -104,6 +105,72 @@ public class TrainTrackingAdviceTest {
         JUnitUtil.waitFor(() -> advice.getAdvice().size() == 1, "advice");
         assertEquals(Advice.Kind.UNEXPLAINED_AGAIN, advice.getAdvice().get(0).getKind());
         assertSame(far, advice.getAdvice().get(0).getBlock());
+    }
+
+    /** A train that runs slow against its loco's profile in every Block: the loco, not a Block's length. */
+    @Test
+    public void testLocoNotProfile() {
+        Block a = block("A", 1, 1000);
+        Block b = block("B", 2, 400);
+        Block c = block("C", 3, 600);
+        Block d = block("D", 4, 500);
+        RosterEntry entry = new RosterEntry();
+        entry.setId("Class 08");
+        entry.setDccAddress("7");
+        RosterSpeedProfile profile = new RosterSpeedProfile(entry);
+        profile.setSpeed(1000, 400, 400);
+        profile.setSpeed(500, 200, 200);
+        entry.setSpeedProfile(profile);
+        TrainRecord r = ThreadingUtil.runOnGUIwithReturn(() -> {
+            TrainRecord t = InstanceManager.getDefault(TrainRecordManager.class).newRecord("Shunter");
+            t.setRosterEntries(List.of(entry));
+            return t;
+        });
+        long start = System.nanoTime();
+        jmri.LocoSpeedSource source = new jmri.LocoSpeedSource() {
+            @Override
+            public void addLocoSpeedListener(jmri.LocoSpeedSource.Listener listener) {
+                listener.speedCommanded(new jmri.DccLocoAddress(7, false), 0.5f, true, start);
+            }
+
+            @Override
+            public void removeLocoSpeedListener(jmri.LocoSpeedSource.Listener listener) {
+            }
+        };
+        ThreadingUtil.runOnLayout(() -> InstanceManager.store(source, jmri.LocoSpeedSource.class));
+        JUnitUtil.waitFor(() -> r.getLastCommand() != null, "the command reached the record");
+        TrainTrackingAdvice advice = InstanceManager.getDefault(TrainTrackingAdvice.class);
+        TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
+        // the profile gives 200 mm/s; it runs at 160: B's 400 mm in 2.5 s, C's 600 mm in 3.75 s
+        for (int i = 1; i <= 4; i++) {
+            long from = start + i * 10 * S;
+            ThreadingUtil.runOnLayout(() -> measurements.measure(r, b, a, c, from, from + 5 * S / 2));
+        }
+        assertTrue(advice.getAdvice().isEmpty(), "one Block only: its length may be wrong");
+        ThreadingUtil.runOnLayout(() -> measurements.measure(r, c, b, d, start + 60 * S, start + 60 * S + 15 * S / 4));
+        assertEquals(1, advice.getAdvice().size());
+        Advice x = advice.getAdvice().get(0);
+        assertEquals(Advice.Kind.LOCO_NOT_PROFILE, x.getKind());
+        assertSame(r, x.getRecord());
+        assertEquals("Shunter: over 5 crossings it has run at 80% of the speed its lead loco's speed profile gives. "
+                + "Profile the loco again; if it must run like other locos, speed match it again.", x.getText());
+
+        // a layout whose locos repeat their profiles less closely: 80% is within 25%
+        assertEquals(TrainTrackingAdvice.PROFILE_DRIFT, advice.getProfileDrift());
+        ThreadingUtil.runOnLayout(() -> advice.setProfileDrift(0.25));
+        assertTrue(advice.getAdvice().isEmpty(), "within the drift allowed now");
+        ThreadingUtil.runOnLayout(() -> advice.setProfileDrift(TrainTrackingAdvice.PROFILE_DRIFT));
+        assertEquals(1, advice.getAdvice().size(), "advised on again");
+        assertThrows(IllegalArgumentException.class, () -> advice.setProfileDrift(0));
+        assertThrows(IllegalArgumentException.class, () -> advice.setProfileDrift(1));
+        assertThrows(IllegalArgumentException.class, () -> advice.setProfileDrift(Double.NaN));
+
+        // then C crossed fast, three times: it doesn't differ the same way everywhere, so it isn't the loco
+        for (int i = 1; i <= 3; i++) {
+            long from = start + (70 + i * 10) * S;
+            ThreadingUtil.runOnLayout(() -> measurements.measure(r, c, b, d, from, from + 2 * S));
+        }
+        assertTrue(advice.getAdvice().isEmpty(), "withdrawn");
     }
 
     @Test

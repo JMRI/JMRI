@@ -389,6 +389,7 @@ public class TrainInfoFile extends jmri.jmrit.XmlFile {
                     tInfo.setReckonInBlock("yes".equals(traininfo.getAttributeValue("reckoninblock")));
                     tInfo.setAllowStartDelay("yes".equals(traininfo.getAttributeValue("allowstartdelay")));
                     tInfo.setFunctionsOffAtStart(traininfo.getAttributeValue("functionsoffatstart"));
+                    tInfo.setBrakeFunctionAtStops("yes".equals(traininfo.getAttributeValue("brakefunctionatstops")));
                     if (traininfo.getAttribute("stopbyspeedprofile") != null) {
                         tInfo.setStopBySpeedProfile(false);
                         if (traininfo.getAttribute("stopbyspeedprofile").getValue().equals("yes")) {
@@ -742,6 +743,9 @@ public class TrainInfoFile extends jmri.jmrit.XmlFile {
         }
         if (!tf.getFunctionsOffAtStart().isEmpty()) {
             traininfo.setAttribute("functionsoffatstart", tf.getFunctionsOffAtStart());
+        }
+        if (tf.getBrakeFunctionAtStops()) {
+            traininfo.setAttribute("brakefunctionatstops", "yes");
         }
         traininfo.setAttribute("stopbyspeedprofileadjust", Float.toString(tf.getStopBySpeedProfileAdjust()));
         traininfo.setAttribute("usestopsensor", (tf.getUseStopSensor() ? "yes" : "no"));

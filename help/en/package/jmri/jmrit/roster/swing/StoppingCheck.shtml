@@ -21,8 +21,10 @@
       <ul>
         <li>its momentum, CV3 and CV4, as seconds from stop to full speed and back, in the
         decoder maker's units where they are known to differ from the NMRA's (ESU's LokPilot
-        V4.0, LokSound V4.0, LokSound Select, LokPilot 5 and LokSound 5: 0.25 seconds per unit)
-        and in the NMRA's 0.896 seconds per unit otherwise;</li>
+        V4.0, LokSound V4.0, LokSound Select, LokPilot 5 and LokSound 5: 0.25 seconds per unit;
+        ZIMO's MX, MS and MN decoders: 0.9 seconds; Doehler &amp; Haass train decoders: 1 second;
+        Massoth eMOTION decoders: 0.5 seconds) and in the NMRA's 0.896 seconds per unit
+        otherwise;</li>
 
         <li>CV23 and CV24, the consist momentum adjustments, if set: Warrants and Dispatcher don't
         allow for them;</li>

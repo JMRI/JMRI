@@ -5,10 +5,6 @@ import java.util.List;
 
 import javax.swing.JComboBox;
 
-import org.jdom2.Element;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import jmri.InstanceManager;
 import jmri.beans.PropertyChangeSupport;
 import jmri.jmrit.operations.automation.actions.*;
@@ -17,6 +13,10 @@ import jmri.jmrit.operations.setup.Control;
 import jmri.jmrit.operations.trains.*;
 import jmri.jmrit.operations.trains.schedules.TrainSchedule;
 import jmri.jmrit.operations.trains.schedules.TrainScheduleManager;
+
+import org.jdom2.Element;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Represents one automation item of a automation
@@ -368,10 +368,12 @@ public class AutomationItem extends PropertyChangeSupport implements java.beans.
         list.add(new NoAction());
         list.add(new BuildTrainAction());
         list.add(new BuildTrainIfSelectedAction());
+        list.add(new BuildSelectedTrainsAction());
         list.add(new PrintTrainManifestAction());
         list.add(new PrintTrainManifestIfSelectedAction());
         list.add(new PrintTrainBuildReportAction());
         list.add(new RunTrainAction());
+        list.add(new RunSelectedTrainsAction());
         list.add(new MoveTrainAction());
         list.add(new TerminateTrainAction());
         list.add(new ResetTrainAction());

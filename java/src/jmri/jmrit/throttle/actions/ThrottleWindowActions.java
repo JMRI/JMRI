@@ -1,20 +1,13 @@
 package jmri.jmrit.throttle.actions;
 
-import java.beans.*;
+import java.awt.event.ActionEvent;
 
-import javax.swing.JInternalFrame;
+import javax.swing.AbstractAction;
 
-import jmri.DccThrottle;
-import jmri.InstanceManager;
-import jmri.jmrit.throttle.interfaces.ThrottleControllersUIContainer;
-import jmri.jmrit.throttle.preferences.ThrottlesPreferences;
-import jmri.jmrit.throttle.preferences.ThrottlesPreferencesWindowKeyboardControls;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import jmri.jmrit.throttle.ThrottleWindow;
 
 /**
- * An abstract class for ThrottleWindowActions, used by mousewheel and key listener
+ * The actions applicable to a ThrottleWindow
  * 
  * <hr>
  * This file is part of JMRI.
@@ -31,93 +24,106 @@ import org.slf4j.LoggerFactory;
  * 
  */
 
-public abstract class ThrottleWindowActions implements PropertyChangeListener {
-    
-    protected final ThrottleControllersUIContainer tw;
-    protected ThrottlesPreferencesWindowKeyboardControls tpwkc;
-    
-    ThrottleWindowActions(ThrottleControllersUIContainer tw) {
-        this.tw = tw;
-        resetTpwkc();
-    }
+public class ThrottleWindowActions extends ThrottleControllersUIContainerActions {
         
-    private void resetTpwkc() {
-        tpwkc = InstanceManager.getDefault(ThrottlesPreferences.class).getThrottlesKeyboardControls();        
+    public ThrottleWindowActions(ThrottleWindow tw) {
+        super(tw);
     }
-              
-    protected void toFront(JInternalFrame jif) {
-        if (jif == null) {
-            return;
-        }
-        if (!jif.isVisible()) {
-            jif.setVisible(true);
-        }        
-        if (jif.isIcon()) {
-            try {
-                jif.setIcon(false);
-            } catch (PropertyVetoException ex) {
-                log.debug("JInternalFrame uniconify, vetoed");
-            }
-        }
-        jif.requestFocus();
-        jif.toFront();
-        try {
-            jif.setSelected(true);
-        } catch (java.beans.PropertyVetoException ex) {
-            log.debug("JInternalFrame selection, vetoed");
-        }
-    }
-    
-    protected void incrementSpeed(DccThrottle throttle, float increment) {
-        if (throttle == null) {
-            return;
-        }
-        float speed;
-        float curSpeed = throttle.getSpeedSetting();
-        if (curSpeed < 0) {
-            curSpeed = 0; // restart from 0 if was on emergency stop
-        }
-        if (tw.getCurentThrottleController().isSpeedDisplayContinuous()) {  
-            if (throttle.getIsForward()) {
-                speed = curSpeed + increment;
-                if (speed > -throttle.getSpeedIncrement()/2 && speed < throttle.getSpeedIncrement()/2 ) {
-                    speed = 0;
-                }
-                if (speed < 0) {
-                    throttle.setIsForward(false);
-                    speed = -speed;
-                }
-            } else {
-                speed = -curSpeed + increment;
-                if (speed > -throttle.getSpeedIncrement()/2 && speed < throttle.getSpeedIncrement()/2 ) {
-                    speed = 0;
-                }                
-                if (speed > 0) {
-                    throttle.setIsForward(true);
-                } else {                        
-                    speed = -speed;
-                }
-            }            
-        } else {
-            speed = curSpeed + increment;
-        }
-        if ( speed < throttle.getSpeedIncrement()/2 || speed <0 ) { // force 0 bellow minimum speed
-            speed = 0;
-        } else if (speed > 1) {
-            speed = 1;
-        }
-        throttle.setSpeedSetting( speed );               
-    }
-    
+
     @Override
-    public void propertyChange(PropertyChangeEvent evt) {
-        if ((evt == null) || (evt.getPropertyName() == null)) {
-            return;
-        }
-        if (evt.getPropertyName().compareTo("ThrottlePreferences") == 0) {
-           resetTpwkc();
-        }               
-    }
-    
-    private static final Logger log = LoggerFactory.getLogger(ThrottleWindowActions.class);    
+    protected void buildActionMap() {
+        super.buildActionMap();
+                
+        // Throttle frames control
+        myActionMap.put("nextThrottleFrame", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ((ThrottleWindow) tcuic).nextThrottleFrame();
+            }            
+        });
+        myActionMap.put("previousThrottleFrame", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ((ThrottleWindow) tcuic).previousThrottleFrame();
+            }            
+        }); 
+        myActionMap.put("nextRunningThrottleFrame", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ((ThrottleWindow) tcuic).nextRunningThrottleFrame();
+            }            
+        });
+        myActionMap.put("previousRunningThrottleFrame", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ((ThrottleWindow) tcuic).previousRunningThrottleFrame();
+            }            
+        });
+        myActionMap.put("nextThrottleFrameWithActiveFunction", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ((ThrottleWindow) tcuic).nextThrottleFrameWithActiveFunction();
+            }            
+        });
+        myActionMap.put("previousThrottleFrameWithActiveFunction", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ((ThrottleWindow) tcuic).previousThrottleFrameWithActiveFunction();
+            }            
+        });        
+        // throttle controller creation / deletion
+        myActionMap.put("newThrottleController", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ((ThrottleWindow) tcuic).newThrottleController();
+            }            
+        });
+        myActionMap.put("closeCurrentThrottleController", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ((ThrottleWindow) tcuic).closeCurentThrottleController();
+            }            
+        });
+        // load/save throttle controller
+        myActionMap.put("loadThrottleController", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ((ThrottleWindow) tcuic).getCurentThrottleController().loadThrottleFile(null);
+            }            
+        });
+        myActionMap.put("saveThrottleController", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ((ThrottleWindow) tcuic).getCurentThrottleController().saveThrottle();
+            }            
+        });
+        myActionMap.put("saveThrottleControllerAs", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ((ThrottleWindow) tcuic).getCurentThrottleController().saveThrottleAs();
+            }            
+        });
+        // switch edit / play mode
+        myActionMap.put("switchEditMode", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ((ThrottleWindow) tcuic).setEditMode(!((ThrottleWindow) tcuic).isEditMode());
+            }            
+        });
+        // reset function panel buttons
+        myActionMap.put("resetFunctionPanelButtons", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ((ThrottleWindow) tcuic).getCurentThrottleController().resetFunctionPanelButton();
+            }            
+        });
+        // get all inner components in bounds of the throttle window
+        myActionMap.put("getAllInnerComponentsInBounds", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ((ThrottleWindow) tcuic).getCurentThrottleController().makeAllComponentsInBounds();
+            }            
+        });        
+
+    }     
 }

@@ -24,8 +24,15 @@ import jmri.ThrottleSpeedLimiter;
  * windows, WiThrottle and Engine Driver, scripts) sends no more than the limit.
  * When a limit is set or lifted, the locomotive's throttles send their speed
  * again at once, so a locomotive already running above a new limit is slowed
- * to it, and one whose limit is lifted goes back to the speed asked for. A stop
- * or emergency stop is never changed.
+ * to it, and one whose limit is lifted or raised is taken back up to the speed
+ * asked for in steps, full speed in 10 seconds, not in one jump. A stop or
+ * emergency stop is never changed.
+ * <p>
+ * A limit can apply to one direction only, so that a locomotive held back from
+ * going one way, such as towards track another train holds, can still be
+ * driven the other way: {@link #setLimit(Object, LocoAddress, float, String, Boolean)}.
+ * A throttle applies the limits for the direction it is set to, and applies
+ * them again when its direction is changed.
  * <p>
  * When a locomotive's limit or its reason changes, a {@link #PROPERTY_LIMIT}
  * property change is fired, its new value the locomotive's address, so a
@@ -50,10 +57,16 @@ public class ThrottleSpeedLimits extends jmri.beans.PropertyChangeSupport
     private static final class Limit {
         final float speed;
         final String reason;
+        final Boolean forward; // the throttle direction it applies to; null for both
 
-        Limit(float speed, String reason) {
+        Limit(float speed, String reason, Boolean forward) {
             this.speed = speed;
             this.reason = reason;
+            this.forward = forward;
+        }
+
+        boolean appliesTo(@CheckForNull Boolean direction) {
+            return forward == null || direction == null || forward.equals(direction);
         }
     }
 
@@ -69,15 +82,33 @@ public class ThrottleSpeedLimits extends jmri.beans.PropertyChangeSupport
      * @param reason  why, as the user is to be told
      */
     public void setLimit(@Nonnull Object holder, @Nonnull LocoAddress address, float speed, @Nonnull String reason) {
+        setLimit(holder, address, speed, reason, null);
+    }
+
+    /**
+     * Set a holder's limit on a locomotive going one way, replacing any it
+     * set before: it is held back going that way, and free going the other.
+     *
+     * @param holder  what sets the limit; the same object clears it
+     * @param address the locomotive
+     * @param speed   the highest speed allowed, from 0 to 1
+     * @param reason  why, as the user is to be told
+     * @param forward the throttle direction the limit applies to: true for
+     *                forward, false for reverse, null for both
+     * @since 5.19.3
+     */
+    public void setLimit(@Nonnull Object holder, @Nonnull LocoAddress address, float speed, @Nonnull String reason,
+            @CheckForNull Boolean forward) {
         float clamped = Math.max(0.0f, Math.min(1.0f, speed));
         boolean changed;
         boolean shown;
         synchronized (this) {
-            Limit was = lowest(address);
+            Limit was = lowest(address, null);
             Map<Object, Limit> byHolder = limits.computeIfAbsent(address, a -> new LinkedHashMap<>());
-            Limit before = byHolder.put(holder, new Limit(clamped, reason));
-            changed = before == null || Float.compare(before.speed, clamped) != 0;
-            shown = !same(was, lowest(address));
+            Limit before = byHolder.put(holder, new Limit(clamped, reason, forward));
+            changed = before == null || Float.compare(before.speed, clamped) != 0
+                    || !Objects.equals(before.forward, forward);
+            shown = !same(was, lowest(address, null));
         }
         register();
         if (changed) {
@@ -98,13 +129,13 @@ public class ThrottleSpeedLimits extends jmri.beans.PropertyChangeSupport
         boolean changed;
         boolean shown;
         synchronized (this) {
-            Limit was = lowest(address);
+            Limit was = lowest(address, null);
             Map<Object, Limit> byHolder = limits.get(address);
             changed = byHolder != null && byHolder.remove(holder) != null;
             if (byHolder != null && byHolder.isEmpty()) {
                 limits.remove(address);
             }
-            shown = !same(was, lowest(address));
+            shown = !same(was, lowest(address, null));
         }
         if (changed) {
             AbstractThrottle.reapplySpeedLimits(address);
@@ -121,17 +152,30 @@ public class ThrottleSpeedLimits extends jmri.beans.PropertyChangeSupport
         if (a == null || b == null) {
             return a == b;
         }
-        return Float.compare(a.speed, b.speed) == 0 && Objects.equals(a.reason, b.reason);
+        return Float.compare(a.speed, b.speed) == 0 && Objects.equals(a.reason, b.reason)
+                && Objects.equals(a.forward, b.forward);
     }
 
     /**
      * {@inheritDoc}
      * <p>
-     * The lowest limit any holder has set on the locomotive.
+     * The lowest limit any holder has set on the locomotive, either way.
      */
     @Override
     public synchronized float getSpeedLimit(@Nonnull LocoAddress address) {
-        Limit lowest = lowest(address);
+        Limit lowest = lowest(address, null);
+        return lowest == null ? Float.NaN : lowest.speed;
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * The lowest limit any holder has set on the locomotive for that way or
+     * for both.
+     */
+    @Override
+    public synchronized float getSpeedLimit(@Nonnull LocoAddress address, boolean forward) {
+        Limit lowest = lowest(address, forward);
         return lowest == null ? Float.NaN : lowest.speed;
     }
 
@@ -143,16 +187,40 @@ public class ThrottleSpeedLimits extends jmri.beans.PropertyChangeSupport
      */
     @CheckForNull
     public synchronized String getReason(@Nonnull LocoAddress address) {
-        Limit lowest = lowest(address);
+        Limit lowest = lowest(address, null);
         return lowest == null ? null : lowest.reason;
     }
 
+    /**
+     * Why a locomotive going one way is limited: the reason given with its
+     * lowest limit for that way or for both.
+     *
+     * @param address the locomotive
+     * @param forward true for the throttle's forward direction
+     * @return the reason, or null if it is not limited going that way
+     * @since 5.19.3
+     */
     @CheckForNull
-    private Limit lowest(LocoAddress address) {
+    public synchronized String getReason(@Nonnull LocoAddress address, boolean forward) {
+        Limit lowest = lowest(address, forward);
+        return lowest == null ? null : lowest.reason;
+    }
+
+    /**
+     * The lowest limit on a locomotive that applies to a direction.
+     *
+     * @param direction true or false for the throttle's forward or reverse
+     *                  direction; null for any limit, whichever way
+     */
+    @CheckForNull
+    private Limit lowest(LocoAddress address, @CheckForNull Boolean direction) {
         Map<Object, Limit> byHolder = limits.get(address);
         Limit lowest = null;
         if (byHolder != null) {
             for (Limit l : byHolder.values()) {
+                if (!l.appliesTo(direction)) {
+                    continue;
+                }
                 if (lowest == null || l.speed < lowest.speed) {
                     lowest = l;
                 }

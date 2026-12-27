@@ -184,6 +184,9 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
                         dispatcher.setKeepOffEntryExitRoutes(
                                 options.getAttribute("keepoffentryexitroutes").getValue().equals("yes"));
                     }
+                    // written only when on
+                    dispatcher.setStopForBlockAheadTooSoon(options.getAttribute("stopforblockaheadtoosoon") != null
+                            && options.getAttribute("stopforblockaheadtoosoon").getValue().equals("yes"));
                     if (options.getAttribute("keepofftrackaheadoftrains") != null) {
                         dispatcher.setKeepOffTrackAheadOfTrains(
                                 options.getAttribute("keepofftrackaheadoftrains").getValue().equals("yes"));
@@ -205,6 +208,14 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
                     if (options.getAttribute("stopbydistanceasbefore") != null) {
                         dispatcher.setStopByDistanceAsBefore(
                                 options.getAttribute("stopbydistanceasbefore").getValue().equals("yes"));
+                    }
+                    if (options.getAttribute("stopsensorsatfirstreport") != null) {
+                        dispatcher.setStopSensorsAtFirstReport(
+                                options.getAttribute("stopsensorsatfirstreport").getValue().equals("yes"));
+                    }
+                    if (options.getAttribute("emergencystoppaststoppingsensor") != null) {
+                        dispatcher.setEmergencyStopPastStoppingSensor(
+                                options.getAttribute("emergencystoppaststoppingsensor").getValue().equals("yes"));
                     }
                     if (options.getAttribute("stopresponsetime") != null) {
                         String s = options.getAttribute("stopresponsetime").getValue();
@@ -374,10 +385,16 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
         if (dispatcher.getKeepOffEntryExitRoutes()) {
             options.setAttribute("keepoffentryexitroutes", "yes");
         }
+        if (dispatcher.getStopForBlockAheadTooSoon()) {
+            options.setAttribute("stopforblockaheadtoosoon", "yes");
+        }
         options.setAttribute("waitwheretrainscanstop", "" + (dispatcher.getWaitWhereTrainsCanStop() ? "yes" : "no"));
         options.setAttribute("preventdeadlock", "" + (dispatcher.getPreventDeadlock() ? "yes" : "no"));
         options.setAttribute("usestricttraintracking", "" + (dispatcher.getUseStrictTrainTracking() ? "yes" : "no"));
         options.setAttribute("stopbydistanceasbefore", "" + (dispatcher.getStopByDistanceAsBefore() ? "yes" : "no"));
+        options.setAttribute("stopsensorsatfirstreport", "" + (dispatcher.getStopSensorsAtFirstReport() ? "yes" : "no"));
+        options.setAttribute("emergencystoppaststoppingsensor",
+                "" + (dispatcher.getEmergencyStopPastStoppingSensor() ? "yes" : "no"));
         options.setAttribute("usedarkblocks", "" + (dispatcher.getUseDarkBlocks() ? "yes" : "no"));
         options.setAttribute("minthrottleinterval", "" + (dispatcher.getMinThrottleInterval()));
         options.setAttribute("stopresponsetime", "" + dispatcher.getStopResponseTime());

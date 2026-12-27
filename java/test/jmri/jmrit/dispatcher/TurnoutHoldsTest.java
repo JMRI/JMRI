@@ -67,6 +67,23 @@ public class TurnoutHoldsTest {
     }
 
     @Test
+    public void testChangedFromOutsideJmriIsPutBack() {
+        command(t, Turnout.CLOSED);
+        AllocatedSection as = section(up);
+        holds.hold(as, needs(t, Turnout.CLOSED));
+        // its feedback reports it moved by hand, or a cab threw it
+        ThreadingUtil.runOnLayout(() -> ((jmri.implementation.AbstractTurnout) t).newKnownState(Turnout.THROWN));
+        JUnitUtil.waitFor(() -> t.getCommandedState() == Turnout.CLOSED, "put back under the train");
+        JUnitAppender.assertWarnMessage(
+                "Turnout IT1 was set Thrown from outside JMRI while held Closed by Dispatcher train \"Up\": put back Closed");
+
+        holds.release(as);
+        ThreadingUtil.runOnLayout(() -> ((jmri.implementation.AbstractTurnout) t).newKnownState(Turnout.THROWN));
+        JUnitUtil.waitFor(50);
+        assertEquals(Turnout.THROWN, t.getCommandedState(), "left alone once the Section is released");
+    }
+
+    @Test
     public void testTwoSectionsOfOneTrain() {
         AllocatedSection first = section(up);
         AllocatedSection second = section(up);
@@ -113,6 +130,48 @@ public class TurnoutHoldsTest {
         assertEquals(Turnout.THROWN, b.getLockedPosition());
         holds.releaseAll();
         assertFalse(t.isLocked() || b.isLocked(), "Dispatcher closing lets go of all");
+    }
+
+    // a crossover worked by two addresses: the far end's turnout, set by the panel with the first
+    private Turnout secondOf(LayoutTurnout lt, boolean inverted) {
+        Turnout second = InstanceManager.getDefault(TurnoutManager.class).provideTurnout("IT2");
+        when(lt.getSecondTurnout()).thenReturn(second);
+        when(lt.isSecondTurnoutInverted()).thenReturn(inverted);
+        return second;
+    }
+
+    @Test
+    public void testSecondTurnoutHeldWithTheFirst() {
+        LayoutTurnout lt = mock(LayoutTurnout.class);
+        when(lt.getTurnout()).thenReturn(t);
+        Turnout second = secondOf(lt, false);
+        command(t, Turnout.THROWN);
+        command(second, Turnout.THROWN);
+        AllocatedSection as = section(up);
+        holds.hold(as, List.of(new LayoutTrackExpectedState<>(lt, Turnout.THROWN)));
+        assertEquals(Turnout.THROWN, second.getLockedPosition(), "the far end held with the near end");
+
+        // a push button on the far end's address
+        ThreadingUtil.runOnLayout(() -> ((jmri.implementation.AbstractTurnout) second).newKnownState(Turnout.CLOSED));
+        JUnitUtil.waitFor(() -> second.getCommandedState() == Turnout.THROWN, "the far end put back");
+        JUnitAppender.assertWarnMessage(
+                "Turnout IT2 was set Closed from outside JMRI while held Thrown by Dispatcher train \"Up\": put back Thrown");
+        command(second, Turnout.CLOSED);
+        assertEquals(Turnout.THROWN, second.getCommandedState(), "nor changed inside JMRI");
+        JUnitAppender.assertWarnMessage("Turnout IT2 not set Closed: it is locked Thrown by Dispatcher train \"Up\"");
+
+        holds.release(as);
+        assertFalse(t.isLocked() || second.isLocked(), "both let go");
+    }
+
+    @Test
+    public void testInvertedSecondTurnoutHeldTheOtherWay() {
+        LayoutTurnout lt = mock(LayoutTurnout.class);
+        when(lt.getTurnout()).thenReturn(t);
+        Turnout second = secondOf(lt, true);
+        holds.hold(section(up), List.of(new LayoutTrackExpectedState<>(lt, Turnout.CLOSED)));
+        assertEquals(Turnout.CLOSED, t.getLockedPosition());
+        assertEquals(Turnout.THROWN, second.getLockedPosition(), "inverted: the other way");
     }
 
     @Test

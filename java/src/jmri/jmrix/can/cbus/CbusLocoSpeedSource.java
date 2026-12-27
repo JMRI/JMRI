@@ -116,6 +116,24 @@ public class CbusLocoSpeedSource implements LocoSpeedSource, CanListener, Dispos
     }
 
     /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void reportSpeedNow(@Nonnull LocoAddress address, @Nonnull LocoSpeedSource.Listener listener) {
+        float speed;
+        boolean forward;
+        synchronized (this) {
+            Session s = sessions.values().stream().filter(x -> x.address.equals(address)).findFirst().orElse(null);
+            if (s == null) {
+                return;
+            }
+            speed = s.speed;
+            forward = s.forward;
+        }
+        listener.speedCommanded(address, speed, forward, System.nanoTime());
+    }
+
+    /**
      * A frame JMRI sends: JMRI's own cabs' commands.
      * {@inheritDoc}
      */

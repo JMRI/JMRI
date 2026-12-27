@@ -139,6 +139,25 @@ public class LnLocoSpeedSource implements LocoSpeedSource, LocoNetListener, Disp
     }
 
     /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void reportSpeedNow(@Nonnull LocoAddress address, @Nonnull LocoSpeedSource.Listener listener) {
+        float speed;
+        boolean forward;
+        synchronized (this) {
+            Known k = slots.values().stream().filter(x -> x.held && address.equals(x.address)).findFirst()
+                    .orElse(null);
+            if (k == null) {
+                return;
+            }
+            speed = k.speed;
+            forward = k.forward;
+        }
+        listener.speedCommanded(address, speed, forward, System.nanoTime());
+    }
+
+    /**
      * Follow one LocoNet message.
      * {@inheritDoc}
      */

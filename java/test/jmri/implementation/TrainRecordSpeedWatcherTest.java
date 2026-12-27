@@ -142,6 +142,25 @@ public class TrainRecordSpeedWatcherTest {
     }
 
     @Test
+    public void testALocoAlreadyRunningWhenItsRecordIsMade() {
+        User user = new User();
+        assertTrue(InstanceManager.getDefault(ThrottleManager.class)
+                .requestThrottle(new DccLocoAddress(3, false), user, false));
+        DccThrottle t = Objects.requireNonNull(user.throttle);
+        t.setSpeedSetting(0.5f);
+
+        TrainRecord r = record("Up goods", loco("Class 37", 3, false));
+        TrainRecord other = record("Down goods", loco("Class 47", 47, false));
+        JUnitUtil.waitFor(() -> r.getLastCommand() != null, "the speed it runs at reached the record");
+        SpeedCommand c = Objects.requireNonNull(r.getLastCommand());
+        assertEquals(0.5f, c.getSpeedSetting());
+        assertEquals(t.getIsForward(), c.isForward());
+        assertTrue(other.getCommands().isEmpty(), "no throttle has that loco");
+        assertEquals(1, r.getCommands().size(), "asked for once, not again as another record is made");
+        InstanceManager.getDefault(ThrottleManager.class).releaseThrottle(t, user);
+    }
+
+    @Test
     public void testCommandsFromAnotherSourceByAddress() {
         HandSource source = handSource();
         TrainRecord shortThree = record("Short", loco("Short three", 3, false));

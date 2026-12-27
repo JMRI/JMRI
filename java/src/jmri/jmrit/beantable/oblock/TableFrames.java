@@ -5,6 +5,7 @@ import java.awt.event.*;
 import java.beans.PropertyVetoException;
 import java.text.MessageFormat;
 import java.util.HashMap;
+import java.util.List;
 import java.util.SortedSet;
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
@@ -369,7 +370,23 @@ public class TableFrames implements InternalFrameListener, Disposable {
                 }
             }
         }
-        int imported = new OBlocksFromBlocks().importAll();
+        OBlocksFromBlocks importer = new OBlocksFromBlocks();
+        int imported = importer.importAll();
+        // Layout Editor's signals at the Block boundaries, on the Portals: asked first, as Warrants then slow and stop
+        // for them; not without the question
+        List<OBlocksFromBlocks.PortalSignal> signals = importer.layoutSignals();
+        long missing = signals.stream().filter(s -> s.present == null).count();
+        if (missing > 0 && _showWarnings) {
+            int reply = JmriJOptionPane.showOptionDialog(null,
+                    Bundle.getMessage("ImportSignalsConfirm", missing),
+                    Bundle.getMessage("QuestionTitle"),
+                    JmriJOptionPane.YES_NO_OPTION, JmriJOptionPane.QUESTION_MESSAGE, null,
+                    new Object[]{Bundle.getMessage("ButtonYes"), Bundle.getMessage("ButtonNo")},
+                    Bundle.getMessage("ButtonYes"));
+            if (reply == 0) {
+                OBlocksFromBlocks.copySignals(signals);
+            }
+        }
         // storing and reloading will add in these items
         WarrantTableAction.getDefault().errorCheck();
         if (_showWarnings) {

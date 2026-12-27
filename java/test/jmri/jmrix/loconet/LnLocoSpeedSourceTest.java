@@ -75,6 +75,32 @@ public class LnLocoSpeedSourceTest {
     }
 
     @Test
+    public void testSpeedNowReportedWhenAsked() {
+        send(slotRead(5, IN_USE_128, 3, 0, 0));
+        send(msg(0xA0, 5, 64, 0));
+        List<String> now = new ArrayList<>();
+        LocoSpeedSource.Listener asking = new LocoSpeedSource.Listener() {
+            @Override
+            public void speedCommanded(LocoAddress address, float speed, boolean forward, long timeNanos) {
+                now.add(address.getNumber() + " " + speed + (forward ? " fwd" : " rev"));
+            }
+
+            @Override
+            public void released(LocoAddress address, long timeNanos) {
+                now.add(address.getNumber() + " released");
+            }
+        };
+        source.reportSpeedNow(new DccLocoAddress(4, false), asking);
+        assertEquals(List.of(), now, "no slot for it");
+        source.reportSpeedNow(new DccLocoAddress(3, false), asking);
+        assertEquals(List.of("3 0.5 fwd"), now);
+        send(msg(0xB5, 5, COMMON_128, 0));
+        now.clear();
+        source.reportSpeedNow(new DccLocoAddress(3, false), asking);
+        assertEquals(List.of(), now, "its slot is no longer in use");
+    }
+
+    @Test
     public void testSlotSetCommonIsARelease() {
         send(slotRead(5, IN_USE_128, 3, 64, 0));
         send(msg(0xB5, 5, COMMON_128, 0));

@@ -149,8 +149,12 @@ public class OptionsMenu extends JMenu {
     JCheckBox keepOffWarrantTrackBox = new JCheckBox(Bundle.getMessage("KeepOffWarrantTrack"));
     JCheckBox keepOffTrackAheadOfTrainsBox = new JCheckBox(Bundle.getMessage("KeepOffTrackAheadOfTrains"));
     JCheckBox keepOffEntryExitRoutesBox = new JCheckBox(Bundle.getMessage("KeepOffEntryExitRoutes"));
+    JCheckBox stopForBlockAheadTooSoonBox = new JCheckBox(Bundle.getMessage("StopForBlockAheadTooSoon"));
     JCheckBox waitWhereTrainsCanStopCheckBox = new JCheckBox(Bundle.getMessage("waitWhereTrainsCanStop"));
     JCheckBox stopByDistanceAsBeforeCheckBox = new JCheckBox(Bundle.getMessage("stopByDistanceAsBefore"));
+    JCheckBox stopSensorsAtFirstReportCheckBox = new JCheckBox(Bundle.getMessage("stopSensorsAtFirstReport"));
+    JCheckBox emergencyStopPastStoppingSensorCheckBox =
+            new JCheckBox(Bundle.getMessage("emergencyStopPastStoppingSensor"));
     JCheckBox useDarkBlocksCheckBox = new JCheckBox(Bundle.getMessage("useDarkBlocks"));
 
     String[] signalTypes = {Bundle.getMessage("SignalType1"), Bundle.getMessage("SignalType2"), Bundle.getMessage("SignalType3")};
@@ -258,6 +262,8 @@ public class OptionsMenu extends JMenu {
             p16c.setLayout(new FlowLayout());
             p16c.add(useStrictTrainTrackingBox);
             useStrictTrainTrackingBox.setToolTipText(Bundle.getMessage("useStrictTrackCheckingHint"));
+            p16c.add(stopForBlockAheadTooSoonBox);
+            stopForBlockAheadTooSoonBox.setToolTipText(Bundle.getMessage("StopForBlockAheadTooSoonHint"));
             optionsPane.add(p16c);
             JPanel p16d = new JPanel();
             p16d.setLayout(new FlowLayout());
@@ -269,6 +275,17 @@ public class OptionsMenu extends JMenu {
             p16e.add(stopByDistanceAsBeforeCheckBox);
             stopByDistanceAsBeforeCheckBox.setToolTipText(Bundle.getMessage("stopByDistanceAsBeforeHint"));
             optionsPane.add(p16e);
+            JPanel p16g = new JPanel();
+            p16g.setLayout(new FlowLayout());
+            p16g.add(stopSensorsAtFirstReportCheckBox);
+            stopSensorsAtFirstReportCheckBox.setToolTipText(Bundle.getMessage("stopSensorsAtFirstReportHint"));
+            optionsPane.add(p16g);
+            JPanel p16h = new JPanel();
+            p16h.setLayout(new FlowLayout());
+            p16h.add(emergencyStopPastStoppingSensorCheckBox);
+            emergencyStopPastStoppingSensorCheckBox.setToolTipText(
+                    Bundle.getMessage("emergencyStopPastStoppingSensorHint"));
+            optionsPane.add(p16h);
             JPanel p16f = new JPanel();
             p16f.setLayout(new FlowLayout());
             p16f.add(useDarkBlocksCheckBox);
@@ -441,6 +458,8 @@ public class OptionsMenu extends JMenu {
         useStrictTrainTrackingBox.setSelected(dispatcher.getUseStrictTrainTracking());
         waitWhereTrainsCanStopCheckBox.setSelected(dispatcher.getWaitWhereTrainsCanStop());
         stopByDistanceAsBeforeCheckBox.setSelected(dispatcher.getStopByDistanceAsBefore());
+        stopSensorsAtFirstReportCheckBox.setSelected(dispatcher.getStopSensorsAtFirstReport());
+        emergencyStopPastStoppingSensorCheckBox.setSelected(dispatcher.getEmergencyStopPastStoppingSensor());
         useDarkBlocksCheckBox.setSelected(dispatcher.getUseDarkBlocks());
         useTurnoutConnectionDelayCheckBox.setSelected(dispatcher.getUseTurnoutConnectionDelay());
         shortNameCheckBox.setSelected(dispatcher.getShortActiveTrainNames());
@@ -449,6 +468,7 @@ public class OptionsMenu extends JMenu {
         keepOffWarrantTrackBox.setSelected(dispatcher.getKeepOffWarrantTrack());
         keepOffTrackAheadOfTrainsBox.setSelected(dispatcher.getKeepOffTrackAheadOfTrains());
         keepOffEntryExitRoutesBox.setSelected(dispatcher.getKeepOffEntryExitRoutes());
+        stopForBlockAheadTooSoonBox.setSelected(dispatcher.getStopForBlockAheadTooSoon());
         extraColorForAllocatedCheckBox.setSelected(dispatcher.getExtraColorForAllocated());
         nameInAllocatedBlockCheckBox.setSelected(dispatcher.getNameInAllocatedBlock());
         supportVSDecoderCheckBox.setSelected(dispatcher.getSupportVSDecoder());
@@ -495,6 +515,8 @@ public class OptionsMenu extends JMenu {
         dispatcher.setUseStrictTrainTracking(useStrictTrainTrackingBox.isSelected());
         dispatcher.setWaitWhereTrainsCanStop(waitWhereTrainsCanStopCheckBox.isSelected());
         dispatcher.setStopByDistanceAsBefore(stopByDistanceAsBeforeCheckBox.isSelected());
+        dispatcher.setStopSensorsAtFirstReport(stopSensorsAtFirstReportCheckBox.isSelected());
+        dispatcher.setEmergencyStopPastStoppingSensor(emergencyStopPastStoppingSensorCheckBox.isSelected());
         dispatcher.setUseDarkBlocks(useDarkBlocksCheckBox.isSelected());
         dispatcher.setUseTurnoutConnectionDelay(useTurnoutConnectionDelayCheckBox.isSelected());
         dispatcher.setSignalType(signalTypeBox.getSelectedIndex());
@@ -508,6 +530,7 @@ public class OptionsMenu extends JMenu {
         dispatcher.setKeepOffWarrantTrack(keepOffWarrantTrackBox.isSelected());
         dispatcher.setKeepOffTrackAheadOfTrains(keepOffTrackAheadOfTrainsBox.isSelected());
         dispatcher.setKeepOffEntryExitRoutes(keepOffEntryExitRoutesBox.isSelected());
+        dispatcher.setStopForBlockAheadTooSoon(stopForBlockAheadTooSoonBox.isSelected());
         dispatcher.setExtraColorForAllocated(extraColorForAllocatedCheckBox.isSelected());
         dispatcher.setNameInAllocatedBlock(nameInAllocatedBlockCheckBox.isSelected());
         dispatcher.setRosterEntryInBlock(rosterInBlockCheckBox.isSelected());

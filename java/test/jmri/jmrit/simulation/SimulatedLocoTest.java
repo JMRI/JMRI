@@ -57,6 +57,32 @@ public class SimulatedLocoTest {
     }
 
     @Test
+    public void testMomentumUnits() {
+        assertEquals(0.896, SimulatedLoco.builder(new DccLocoAddress(3, false)).build().getMomentumSecondsPerUnit(),
+                1e-12, "NMRA S-9.2.2 unless told otherwise");
+        assertEquals(0.25, SimulatedLoco.builder(new DccLocoAddress(3, false)).momentumUnits(0.25).build()
+                .getMomentumSecondsPerUnit(), 1e-12);
+        RosterEntry esu = new RosterEntry();
+        esu.setDecoderFamily("ESU LokSound 5");
+        esu.setDecoderModel("LokSound 5");
+        assertEquals(0.25, SimulatedLoco.builder(esu).build().getMomentumSecondsPerUnit(), 1e-12,
+                "a roster loco's decoder's own units");
+        assertThrows(IllegalArgumentException.class,
+                () -> SimulatedLoco.builder(new DccLocoAddress(3, false)).momentumUnits(0));
+    }
+
+    @Test
+    public void testCopiesKeepTheMomentumUnits() {
+        SimulatedLoco l = SimulatedLoco.builder(new DccLocoAddress(3, false)).momentumUnits(0.25).build();
+        assertEquals(0.25, l.withCv(4, 40).getMomentumSecondsPerUnit(), 1e-12,
+                "a CV written to the decoder does not change its maker's units");
+        assertEquals(0.25, l.withCommandStationConsist(new DccLocoAddress(40, false), false)
+                .getMomentumSecondsPerUnit(), 1e-12, "nor does a command station consist");
+        assertEquals(0.25, DecoderModel.of(l.withCv(3, 10), true).getSecondsPerUnit(), 1e-12,
+                "and the decoder made from the copy runs in those units");
+    }
+
+    @Test
     public void testCvRange() {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> SimulatedLoco.builder(new DccLocoAddress(3, false)).momentum(256, 0));

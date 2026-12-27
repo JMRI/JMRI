@@ -452,6 +452,8 @@ abstract public class AbstractPortController implements PortAdapter {
             return;
         }
         opened = false;
+        ConnectionStatus.instance().setConnectionState(
+                getSystemConnectionMemo(), ConnectionStatus.CONNECTION_DOWN);
         try {
             closeConnection();
         }

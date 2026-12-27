@@ -40,6 +40,17 @@ public class DecoderModelTest {
     }
 
     @Test
+    public void testAMakersUnits() {
+        // ESU 5: CV3 = 10 is stop to full in 2.5 s, so half way after 1.25 s
+        DecoderModel d = new DecoderModel(10, 0, 0.25);
+        d.advance(1.0, 0.0, 1.25);
+        assertEquals(0.5, d.getSetting(), EPS);
+        d.advance(1.0, 1.25, 2.5);
+        assertEquals(1.0, d.getSetting(), EPS);
+        assertEquals(0.25, d.getSecondsPerUnit(), EPS);
+    }
+
+    @Test
     public void testDecelerationUsesCv4() {
         DecoderModel d = new DecoderModel(0, 5);
         d.advance(1.0, 0.0, 0.05);

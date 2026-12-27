@@ -75,7 +75,7 @@ public class DCCppClockControl extends DefaultClockControl implements DCCppListe
         log.trace("setRate({})", (int)newRate); // NOI18N
         if (timebase.getInternalMaster() && timebase.getSynchronize()) {
             _cal.setTime(timebase.getTime());
-            int minutes = _cal.get(Calendar.HOUR)*60+_cal.get(Calendar.MINUTE);
+            int minutes = _cal.get(Calendar.HOUR_OF_DAY)*60+_cal.get(Calendar.MINUTE);
             if (!isRunning) newRate = 0; //send rate of zero if clock is not running                
             _tc.sendDCCppMessage(DCCppMessage.makeClockSetMsg(minutes, (int)newRate), null);
         }
@@ -102,7 +102,7 @@ public class DCCppClockControl extends DefaultClockControl implements DCCppListe
         log.trace("setTime({})", newTimestamp); // NOI18N
         if (timebase.getInternalMaster() && timebase.getSynchronize()) {
             _cal.setTime(newTimestamp);
-            int minutes = _cal.get(Calendar.HOUR)*60+_cal.get(Calendar.MINUTE);
+            int minutes = _cal.get(Calendar.HOUR_OF_DAY)*60+_cal.get(Calendar.MINUTE);
             _tc.sendDCCppMessage(DCCppMessage.makeClockSetMsg(minutes, (int)timebase.getRate()), null);
         }
         return;

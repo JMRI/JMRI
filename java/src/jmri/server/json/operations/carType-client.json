@@ -3,7 +3,7 @@
     "$id": "https://jmri.org/json/schema/v5/operations/carType-client.json",
     "title": "jmri-json-carType-client-message",
     "type": "object",
-    "description": "Schema data object in message from client to JMRI for operations type \"carType\"",
+    "description": "Schema data object in message from client to JMRI for operations type \"carType\". Properties that are marked readOnly are sent by the server and are ignored if a client sends them. Validation does not reject them.",
     "properties": {
         "name": {
             "type": "string",
@@ -16,6 +16,22 @@
         "forceDelete": {
             "type": "string",
             "description": "Token from an earlier 409 delete conflict error; send it with a delete to delete the car type anyway"
+        },
+        "cars": {
+            "type": "array",
+            "description": "The cars using this type",
+            "items": {
+                "$ref": "car-server.json"
+            },
+            "readOnly": true
+        },
+        "locations": {
+            "type": "array",
+            "description": "The locations using this type",
+            "items": {
+                "$ref": "location-server.json"
+            },
+            "readOnly": true
         }
     },
     "additionalProperties": false,

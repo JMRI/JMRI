@@ -66,7 +66,13 @@ public final class DecoderStartDelay {
         return -1.0f;
     }
 
-    private static boolean read(RosterEntry re, Map<String, Integer> cvs, Set<String> items) {
+    /**
+     * Read a roster entry's CV values and the items of its decoder
+     * definition from its file.
+     *
+     * @return false if it has no file, or the file has no values
+     */
+    static boolean read(RosterEntry re, Map<String, Integer> cvs, Set<String> items) {
         String fileName = re.getFileName();
         if (fileName == null) {
             return false;

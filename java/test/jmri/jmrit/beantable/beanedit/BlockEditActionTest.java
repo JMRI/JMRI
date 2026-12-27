@@ -101,6 +101,31 @@ public class BlockEditActionTest {
     }
 
     @Test
+    public void testBrakingClearedByShownAndSaved() {
+        line();
+        jmri.SignalMast mast = InstanceManager.getDefault(jmri.SignalMastManager.class)
+                .provideSignalMast("IF$vsm:basic:one-searchlight($0001)");
+        b.setBrakingTowards(c, true);
+        b.setBrakingClearedBy(c, mast.getSystemName());
+        BlockEditAction t = new BlockEditAction();
+        t.setBean(b);
+        BeanItemPanel routes = t.physicalDetails();
+        routes.resetField();
+        Assertions.assertSame(mast, t.brakingMasts.get(c).getSelectedItem(), "shown");
+        Assertions.assertTrue(t.brakingMasts.get(c).isEnabled());
+        Assertions.assertFalse(t.brakingMasts.get(a).isEnabled(), "not a braking section that way");
+
+        t.brakingMasts.get(c).setSelectedItem(null);
+        routes.saveItem();
+        Assertions.assertNull(b.getBrakingClearedBy(c), "cleared");
+        t.brakingMasts.get(c).setSelectedItem(mast);
+        t.brakingBoxes.get(c).setSelected(false);
+        routes.saveItem();
+        Assertions.assertFalse(b.isBrakingTowards(c));
+        Assertions.assertNull(b.getBrakingClearedBy(c), "no longer a braking section: no mast either");
+    }
+
+    @Test
     public void testRouteLengthInInches() {
         line();
         b.setRouteLengthMm(a, c, 254f);

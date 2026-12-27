@@ -40,10 +40,21 @@ public class DecoderMomentumTest {
     @Test
     public void testFromCv4() throws IOException {
         RosterEntry e = entry("cv4.xml", "<values><CVvalue name=\"3\" value=\"5\"/><CVvalue name=\"4\" value=\" 10 \"/></values>");
-        assertEquals(10 * DecoderMomentum.SECONDS_PER_UNIT, DecoderMomentum.stoppingSeconds(e), 1e-9);
+        assertEquals(10 * 0.896, DecoderMomentum.stoppingSeconds(e), 1e-9);
         assertEquals(0.0, DecoderMomentum.stoppingSeconds(
                 entry("zero.xml", "<values><CVvalue name=\"4\" value=\"0\"/></values>")), 1e-9,
                 "no deceleration: stops at once");
+    }
+
+    @Test
+    public void testInTheMakersUnits() throws IOException {
+        RosterEntry zimo = entry("zimo.xml", "<values><CVvalue name=\"4\" value=\"10\"/></values>");
+        zimo.setDecoderFamily("MS Sound (version 5+)");
+        assertEquals(10 * 0.9, DecoderMomentum.stoppingSeconds(zimo), 1e-9, "ZIMO: 0.9 s per unit");
+        RosterEntry esu = entry("esu.xml", "<values><CVvalue name=\"4\" value=\"10\"/></values>");
+        esu.setDecoderFamily("ESU LokSound 5");
+        esu.setDecoderModel("LokSound 5");
+        assertEquals(10 * 0.25, DecoderMomentum.stoppingSeconds(esu), 1e-9, "ESU 5: 0.25 s per unit");
     }
 
     @Test
@@ -71,9 +82,9 @@ public class DecoderMomentumTest {
     @Test
     public void testReadOnce() throws IOException {
         RosterEntry e = entry("once.xml", "<values><CVvalue name=\"4\" value=\"2\"/></values>");
-        assertEquals(2 * DecoderMomentum.SECONDS_PER_UNIT, DecoderMomentum.stoppingSeconds(e), 1e-9);
+        assertEquals(2 * 0.896, DecoderMomentum.stoppingSeconds(e), 1e-9);
         entry("once.xml", "<values><CVvalue name=\"4\" value=\"9\"/></values>");
-        assertEquals(2 * DecoderMomentum.SECONDS_PER_UNIT, DecoderMomentum.stoppingSeconds(e), 1e-9,
+        assertEquals(2 * 0.896, DecoderMomentum.stoppingSeconds(e), 1e-9,
                 "the file is read once; a CV changed later is used after a restart");
     }
 

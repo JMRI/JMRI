@@ -47,7 +47,10 @@ code {
 			<p>
 				<strong>Note</strong> the JMRI JSON protocol is documented in <a
 					href="https://www.jmri.org/JavaDoc/doc/jmri/server/json/package-summary.html">JMRI
-					API Documentation</a>.
+					API Documentation</a>. The <a
+					href="../doc/Technical/JsonSchema.shtml">JSON Schema Usage</a>
+				page tells you how to get the schemas for the messages and how to
+				validate messages.
 			</p>
 
 			<h2 id="jmri_json_servlet">JMRI JSON Servlet</h2>

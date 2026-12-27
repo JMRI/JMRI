@@ -784,6 +784,28 @@ abstract public class AbstractThrottleManager implements ThrottleManager, LocoSp
         locoSpeedListeners.remove(listener);
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void reportSpeedNow(@Nonnull LocoAddress address, @Nonnull LocoSpeedSource.Listener listener) {
+        DccThrottle throttle;
+        synchronized (this) {
+            Addresses held = addressThrottles.get(address);
+            throttle = held == null ? null : held.getThrottle();
+        }
+        if (throttle != null) {
+            listener.speedCommanded(address, sentSpeed(throttle, throttle.getSpeedSetting()),
+                    throttle.getIsForward(), System.nanoTime());
+        }
+    }
+
+    /** A throttle's speed setting as the loco is sent it: rounded to its speed steps. */
+    private static float sentSpeed(@Nonnull DccThrottle throttle, float asked) {
+        SpeedStepMode mode = throttle.getSpeedStepMode();
+        return mode == null ? asked : mode.quantise(asked);
+    }
+
     /** Told of each throttle's changes of speed, direction and functions, to report them. */
     private final AbstractThrottle.SpeedObserver speedObserver = new AbstractThrottle.SpeedObserver() {
         @Override
@@ -820,8 +842,7 @@ abstract public class AbstractThrottleManager implements ThrottleManager, LocoSp
         }
         float asked = Throttle.SPEEDSETTING.equals(propertyName) && newValue instanceof Number
                 ? ((Number) newValue).floatValue() : throttle.getSpeedSetting();
-        SpeedStepMode mode = throttle.getSpeedStepMode();
-        float speed = mode == null ? asked : mode.quantise(asked); // the step the loco is sent
+        float speed = sentSpeed(throttle, asked);
         boolean forward = Throttle.ISFORWARD.equals(propertyName) && newValue instanceof Boolean
                 ? (Boolean) newValue : throttle.getIsForward();
         for (LocoSpeedSource.Listener l : locoSpeedListeners) {
