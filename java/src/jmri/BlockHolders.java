@@ -121,6 +121,18 @@ public class BlockHolders implements InstanceManagerAutoDefault {
          */
         default void released(@Nonnull Block track) {
         }
+
+        /**
+         * Told when a train that may still be in the track of a Block (a
+         * holding of kind {@link Kind#TRAIN_MAY_BE_IN}) has begun to hold it,
+         * or holds it and has moved on or turned round. Called on the layout
+         * thread (Swing thread).
+         *
+         * @param track the Block
+         * @since 5.19.4
+         */
+        default void mayStillBeIn(@Nonnull Block track) {
+        }
     }
 
     private final List<Source> sources = new CopyOnWriteArrayList<>();
@@ -144,6 +156,21 @@ public class BlockHolders implements InstanceManagerAutoDefault {
         for (Block b : tracks) {
             for (Source source : sources) {
                 source.released(b);
+            }
+        }
+    }
+
+    /**
+     * Tell every source that a train may still be in the track of these
+     * Blocks, and has just begun to hold them, moved on or turned round.
+     *
+     * @param tracks the Blocks
+     * @since 5.19.4
+     */
+    public void mayStillBeIn(@Nonnull Iterable<? extends Block> tracks) {
+        for (Block b : tracks) {
+            for (Source source : sources) {
+                source.mayStillBeIn(b);
             }
         }
     }

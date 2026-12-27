@@ -102,6 +102,29 @@ public class BlockHoldersTest {
         assertTrue(holders.getHoldings(b).isEmpty());
     }
 
+    @Test
+    public void testMayStillBeIn() {
+        List<Block> told = new ArrayList<>();
+        BlockHolders.Source source = new BlockHolders.Source() {
+            @Override
+            public List<BlockHolders.Holding> getHoldings(Block track) {
+                return List.of();
+            }
+
+            @Override
+            public void mayStillBeIn(Block track) {
+                told.add(track);
+            }
+        };
+        List<Block> tracks = List.of(new Block("IB1"), new Block("IB2"));
+        holders.addSource(source);
+        holders.mayStillBeIn(tracks);
+        assertEquals(tracks, told);
+        holders.removeSource(source);
+        holders.mayStillBeIn(tracks);
+        assertEquals(2, told.size(), "no longer told");
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();
