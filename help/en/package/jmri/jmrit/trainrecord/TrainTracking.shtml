@@ -498,7 +498,15 @@
       surely gone is the least it can have gone, from its lead loco's speed profile slowed by the
       arrival allowance (Preferences &gt; Train Tracking), the speeds it was commanded, its
       momentum and start delay, and its Brake, Drive Hold, Shunting and Load functions; with no
-      profile, the Block is held until the front reaches a Block far enough on. A train that
+      profile, the Block is held until the front reaches a Block far enough on. It is held until
+      then too if detection doesn't see the train's rear, as with Head Only, or has lost the train
+      since it entered its Block, as when track power goes off and JMRI isn't told: the train may
+      have stalled, and nothing would show it. A train's front may have gone on unseen too, once its lead loco's
+      speed profile and the speeds it was commanded could have taken it to the end of its Block:
+      Blocks ahead with no detector are held, as far as the next Block with one, or else the next
+      Block, in case its detector has failed. With no speed profile, only Blocks with no detector
+      are, once the train is told to move. After a train turns back, the next Block is held at
+      both ends until it is seen to enter one. A train that
       stops holds the Blocks behind it until it moves on.</p>
 
       <h2 id="blockTable">The Block Table</h2>

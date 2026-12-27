@@ -22,7 +22,8 @@ import jmri.TrainRecord.End;
 /**
  * Works out every Block where any part of a train may be: the Blocks the
  * record has seen it in, and beyond them, the Blocks its undetected parts
- * may still be in.
+ * may still be in, and those its leading end may have gone on into with
+ * nothing to show it (see {@link UnseenAhead}).
  * <p>
  * A train detected only in part (Head Only, or markers that don't cover its
  * whole length) has a stretch at one end, or both, that detection can't see.
@@ -47,7 +48,10 @@ import jmri.TrainRecord.End;
  * length is known, however it is detected, its rear is laid back along its
  * trail from the Block its front is in, by its length less how far its front
  * has surely gone into that Block (the least its position estimate gives,
- * from its lead loco's speed profile; nothing if there is no estimate). So a
+ * from its lead loco's speed profile; nothing if there is no estimate, if
+ * detection doesn't see its rear, or if detection has lost it since, as when
+ * track power goes off and JMRI isn't told: then nothing would show that it
+ * had stalled). So a
  * Block behind that reads empty, whether the train has left it or its
  * detection has dropped out, is held until the front has surely gone far
  * enough on for the rear to have left it, and a train that has stopped holds
@@ -169,6 +173,8 @@ public final class TrainExtent {
         // the front of the train is the first Block, its rear the last
         extend(record, End.FRONT, blocks.get(0), blocks.size() > 1 ? blocks.get(1) : null, uncovered[0],
                 leading, found);
+        UnseenAhead.of(record, nowNanos)
+                .forEach((b, end) -> found.putIfAbsent(b, new Entry(b, Kind.MAY_STILL_BE_HERE, end, 0)));
         if (leading == End.FRONT && length != null && length > 0) {
             // its rear is its length behind its front, wherever detection says it is, so a Block behind
             // that reads empty, by a drop-out, is held until the front has surely gone far enough on
@@ -212,13 +218,33 @@ public final class TrainExtent {
      * How far the train's leading end has surely gone into the Block it
      * leads in: {@link TrainPositionEstimator#leastGoneMm}, a lower bound,
      * where that Block is the one the train last entered; otherwise nothing.
+     * The estimate can't tell that a train told to move has stalled. The
+     * Blocks a stalled train's rear is in show occupied if its rear is
+     * detected, so it is used only for a train whose rear is, and which
+     * detection has not lost since.
      */
     private static double surelyGoneMm(TrainRecord record, Block leadingBlock, long nowNanos) {
         List<TrainRecord.TrailEntry> trail = record.getTrail();
-        if (trail.isEmpty() || trail.get(trail.size() - 1).getBlock() != leadingBlock) {
+        if (trail.isEmpty() || trail.get(trail.size() - 1).getBlock() != leadingBlock
+                || uncovered(record)[1] > 0 || isLostSince(record, leadingBlock)) {
             return 0;
         }
         return TrainPositionEstimator.leastGoneMm(record, nowNanos);
+    }
+
+    /**
+     * @return true if the Block the train leads in shows empty, or a Block it
+     *         was in has shown empty under it since it last entered one
+     */
+    private static boolean isLostSince(TrainRecord record, Block leadingBlock) {
+        if (leadingBlock.getState() == Block.UNOCCUPIED) {
+            return true;
+        }
+        List<TrainRecord.TrailEntry> trail = record.getTrail();
+        java.time.Instant entered = trail.get(trail.size() - 1).getTime();
+        return record.getHistory().stream().anyMatch(why -> why.getTime().isAfter(entered)
+                && (why.getRule() == TrainRecord.Reason.Rule.KEPT_AFTER_DROPOUT
+                        || why.getRule() == TrainRecord.Reason.Rule.NOT_SEEN));
     }
 
     /**
@@ -295,7 +321,10 @@ public final class TrainExtent {
             Map<Block, Entry> found) {
         for (Path p : from.getPaths()) {
             Block next = p.getBlock();
-            if (next == null || next == cameFrom || found.containsKey(next) || !from.isPathSet(p)) {
+            // one with no length may only have been gone on into unseen: the stretch goes on from it
+            Entry known = found.get(next);
+            if (next == null || next == cameFrom || !from.isPathSet(p)
+                    || (known != null && (known.getKind() == Kind.HERE || known.getLengthMm() > 0))) {
                 continue;
             }
             if (!joinedBack(next, from)) {
@@ -313,7 +342,7 @@ public final class TrainExtent {
      * @return true if the Block entered has a set path back to the Block
      *         left, so the two are joined as the turnouts lie
      */
-    private static boolean joinedBack(Block next, Block from) {
+    static boolean joinedBack(Block next, Block from) {
         for (Path back : next.getPaths()) {
             if (back.getBlock() == from && next.isPathSet(back)) {
                 return true;
@@ -472,6 +501,8 @@ public final class TrainExtent {
      * all of it can be where it is seen; in Blocks shorter than itself a part
      * of it must be elsewhere, whatever the detectors say, and a Block of no
      * known length counts as nothing;</li>
+     * <li>detection has not lost it since it last entered a Block, as it does
+     * when track power goes off and JMRI isn't told;</li>
      * <li>each Block behind has a detector, which reads empty, or shows another
      * train seen there, and has never been seen to drop out under a train
      * ({@link TrainTrackingMeasurements}).</li>
@@ -482,7 +513,8 @@ public final class TrainExtent {
      */
     private static boolean isSeenToHaveLeft(TrainRecord record, List<Block> blocks, double lengthMm,
             Map<Block, Entry> withBehind, Map<Block, Entry> found) {
-        if (record.getDetection() != TrainRecord.Detection.ENTIRE_TRAIN || hasSpeedProfile(record)) {
+        if (record.getDetection() != TrainRecord.Detection.ENTIRE_TRAIN || hasSpeedProfile(record)
+                || record.getTrail().isEmpty() || isLostSince(record, blocks.get(0))) {
             return false;
         }
         double seenIn = 0;
