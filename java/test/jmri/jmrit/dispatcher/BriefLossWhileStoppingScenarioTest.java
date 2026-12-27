@@ -81,8 +81,7 @@ public class BriefLossWhileStoppingScenarioTest {
                     }
                 }));
         s.waitFor(() -> s.block("Main").getState() == Block.UNOCCUPIED, "lost in Main");
-        JUnitUtil.waitFor(100);
-        ThreadingUtil.runOnLayout(() -> setMain(Sensor.ACTIVE));
+        seenAgainAfter(100);
         assertStopsAt(at, 900.0);
     }
 
@@ -195,6 +194,10 @@ public class BriefLossWhileStoppingScenarioTest {
     /** Main's detector loses the train for so long. */
     private void lose(int ms) {
         ThreadingUtil.runOnLayout(() -> setMain(Sensor.INACTIVE));
+        seenAgainAfter(ms);
+    }
+
+    private void seenAgainAfter(int ms) {
         long lost = System.nanoTime();
         // by the clock: JUnitUtil.waitFor(ms) can take more than twice as long on Windows
         JUnitUtil.waitFor(() -> System.nanoTime() - lost >= ms * 1_000_000L, "lost for " + ms + " ms");
