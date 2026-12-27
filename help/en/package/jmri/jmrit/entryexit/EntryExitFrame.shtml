@@ -175,6 +175,11 @@
       Routes</strong>) and Warrants (<strong>Keep off Entry/Exit routes</strong>) can each be set
       to keep off them.</p>
 
+      <p id="lockedTurnouts"><span class="since">since 5.19.4</span>A route is not set while a
+      turnout it needs is locked the other way, such as one held for a train of Dispatcher's or
+      locked in the Turnout Table. No turnout is moved, and a message names the turnout and what
+      has it locked. The Turnout Table's <strong>Locked By</strong> column shows the same.</p>
+
       <p>Back to the <a href="../../../../html/tools/EntryExit.shtml">Entry/Exit (NX) main help
       page</a>.</p>
       <!--#include virtual="/help/en/parts/Footer.shtml" -->
