@@ -102,24 +102,6 @@ public class LccLikeTimeProviderScaffold extends AbstractTimeProvider implements
     }
 
     @Override
-    public boolean canBeGenerator() {
-        // an LCC clock has its own time
-        return true;
-    }
-
-    @Override
-    public boolean canBeConsumer() {
-        // it can copy the time, rate and run state of another clock
-        return true;
-    }
-
-    @Override
-    public boolean canBeCurrent() {
-        // this test clock never loses the network
-        return true;
-    }
-
-    @Override
     public ZonedDateTime getTime() {
         return _time;
     }

@@ -73,12 +73,6 @@ public interface TimeProvider extends NamedBean {
     String PROPERTY_CHANGE_DATETIME = "datetime";
 
     /**
-     * Property Change sent when the value of {@link #canBeCurrent()} changes.
-     * The values are booleans.
-     */
-    String PROPERTY_CHANGE_CAN_BE_CURRENT = "canBeCurrent";
-
-    /**
      * Get the time object of this time provider. If the time provider implements the
      * {@code DateSupport} interface, this method will also return some kind
      * of date.
@@ -128,37 +122,5 @@ public interface TimeProvider extends NamedBean {
      * @return true if the time provider has the field, false otherwise
      */
     boolean isSupported(ChronoField field);
-
-    /**
-     * Can this time provider be the generator, the one that the others follow?
-     * A time provider that has no time of its own returns false.
-     * @return true if it can be the generator, false otherwise
-     */
-    boolean canBeGenerator();
-
-    /**
-     * Can this time provider be a consumer, one that follows the generator?
-     * A consumer copies the time and the rate of the generator. It also copies
-     * the run state, if it can stop.
-     * @return true if it can be a consumer, false otherwise
-     */
-    boolean canBeConsumer();
-
-    /**
-     * Can this time provider be the current time provider right now?
-     * A time provider that can't, for example one that has no valid time from
-     * its hardware, returns false.
-     * When the value changes, the time provider fires
-     * {@link #PROPERTY_CHANGE_CAN_BE_CURRENT}. For example, when its
-     * connection closes, a time provider might return false and fire the event.
-     * It does this before its manager deregisters it.
-     * <p>
-     * Change the value and fire the event only on the GUI thread. A time
-     * provider for a hardware clock moves the change from its connection thread
-     * to the GUI thread.
-     * @return true if it can be the current time provider, false otherwise
-     */
-    @InvokeOnGuiThread
-    boolean canBeCurrent();
 
 }

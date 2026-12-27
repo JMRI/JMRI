@@ -38,7 +38,6 @@ public class TimeInterfacesFitTest {
             assertFalse(clock.isSettable(field), field.toString());
         }
         assertFalse(clock instanceof RunSetter, "cannot start or stop");
-        assertTrue(clock.canBeConsumer(), "can follow");
     }
 
     @Test
@@ -71,7 +70,6 @@ public class TimeInterfacesFitTest {
             assertTrue(clock.isSupported(field), field.toString());
             assertTrue(clock.isSettable(field), field.toString());
         }
-        assertTrue(clock.canBeConsumer(), "can follow");
     }
 
     @Test

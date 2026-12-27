@@ -201,26 +201,6 @@ public abstract class AbstractTimeConsumer extends AbstractTimeProvider
 
     /** {@inheritDoc} */
     @Override
-    public boolean canBeGenerator() {
-        // other time providers can follow it
-        return true;
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public boolean canBeConsumer() {
-        // it always follows another time provider
-        return true;
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public boolean canBeCurrent() {
-        return true;
-    }
-
-    /** {@inheritDoc} */
-    @Override
     public boolean canSetTime() {
         return _followed instanceof TimeSetter && ((TimeSetter) _followed).canSetTime();
     }
