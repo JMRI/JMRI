@@ -101,6 +101,19 @@ public class SelectTimeProviderTest extends AbstractTimeConsumerTestBase {
     }
 
     @Test
+    public void testLoopOnlyAfterNewSelection() {
+        SelectTimeProvider first = select();
+        SelectTimeProvider second = new SelectTimeProvider("IUSECOND", internal).init();
+        // each one can select the other one, but there is no loop now
+        first.setFollowedTimeProvider(second);
+        assertThrows(JmriTimeProviderLoopException.class, () -> second.setFollowedTimeProvider(first));
+        first.setFollowedTimeProvider(internal);
+        second.setFollowedTimeProvider(first);
+        assertSame(first, second.getFollowedTimeProvider());
+        second.dispose();
+    }
+
+    @Test
     public void testLoopThroughLinkNotInUse() {
         SelectTimeProvider first = select();
         // it follows the computer, but it can change to the first one

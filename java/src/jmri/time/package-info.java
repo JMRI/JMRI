@@ -40,10 +40,11 @@
  * {@link jmri.time.implementation.SelectTimeProvider} follows one time provider.
  * {@link jmri.time.implementation.ToggleTimeProvider} changes between two. If a
  * link is not set, it is the main time provider. A loop has no generator, so a
- * link that would make a loop is refused. The check includes the links that are
- * not in use. If a time provider has an error, the ones that follow it do not
- * change to another one. A time provider that another one follows can't be
- * deleted.
+ * link that would make a loop is refused. The check includes the two links of a
+ * toggle time provider, because it can change between them at any time. It does
+ * not include links that the user can select later. If a time provider has an
+ * error, the ones that follow it do not change to another one. A time provider
+ * that another one follows can't be deleted.
  * <p>
  * Code that uses {@link jmri.Timebase} doesn't need to know about any of this.
  * {@link jmri.time.implementation.DefaultTimebase} passes its calls on to the

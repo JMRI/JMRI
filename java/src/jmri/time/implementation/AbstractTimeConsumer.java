@@ -153,6 +153,8 @@ public abstract class AbstractTimeConsumer extends AbstractTimeProvider
 
     /**
      * Check that this time provider can follow another one without a loop.
+     * The check uses the links that each time provider has now, and not the links
+     * that the user can select later.
      * @param newFollowed the time provider to follow
      * @throws JmriTimeProviderLoopException if there would be a loop
      */
