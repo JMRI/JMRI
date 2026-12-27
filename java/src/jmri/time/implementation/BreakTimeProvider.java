@@ -142,19 +142,6 @@ public class BreakTimeProvider extends AbstractTimeConsumer {
         }
     }
 
-    // the time provider at the end, which makes the time
-    private static TimeProvider getGenerator(TimeProvider timeProvider) {
-        TimeProvider generator = timeProvider;
-        while (generator instanceof TimeConsumer) {
-            TimeProvider next = ((TimeConsumer) generator).getFollowedTimeProvider();
-            if (next == null) {
-                break;
-            }
-            generator = next;
-        }
-        return generator;
-    }
-
     private TimeProvider getSelected() {
         return mainIfNull(_isBreakActive ? _breakTimeProvider : _normalTimeProvider);
     }

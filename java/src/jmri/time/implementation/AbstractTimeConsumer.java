@@ -119,6 +119,39 @@ public abstract class AbstractTimeConsumer extends AbstractTimeProvider
     }
 
     /**
+     * Get the time provider at the end, which makes the time.
+     * @param timeProvider the time provider to start from
+     * @return the generator, or the time provider itself if it makes its own time
+     */
+    @Nonnull
+    protected static TimeProvider getGenerator(@Nonnull TimeProvider timeProvider) {
+        TimeProvider generator = timeProvider;
+        while (generator instanceof TimeConsumer) {
+            TimeProvider next = ((TimeConsumer) generator).getFollowedTimeProvider();
+            if (next == null) {
+                break;
+            }
+            generator = next;
+        }
+        return generator;
+    }
+
+    /**
+     * Get the message for a change that a time provider can't make now.
+     * If it follows another one, the message also names the generator, which is the cause.
+     * @param key          the key of the message, with the name as its parameter
+     * @param timeProvider the time provider that can't make the change
+     * @return the message
+     */
+    @Nonnull
+    static String getRefusedMessage(@Nonnull String key, @Nonnull TimeProvider timeProvider) {
+        String message = Bundle.getMessage(key, timeProvider.getDisplayName());
+        TimeProvider generator = getGenerator(timeProvider);
+        return generator == timeProvider ? message
+                : Bundle.getMessage("BecauseItFollows", message, generator.getDisplayName());
+    }
+
+    /**
      * Check that this time provider can follow another one without a loop.
      * @param newFollowed the time provider to follow
      * @throws IllegalArgumentException if there would be a loop
@@ -228,7 +261,7 @@ public abstract class AbstractTimeConsumer extends AbstractTimeProvider
 
     private void checkCanSetTime() {
         if (!canSetTime()) {
-            throw new IllegalStateException(Bundle.getMessage("ClockCantSetTime", getDisplayName()));
+            throw new IllegalStateException(getRefusedMessage("ClockCantSetTime", this));
         }
     }
 
@@ -254,7 +287,7 @@ public abstract class AbstractTimeConsumer extends AbstractTimeProvider
 
     private void checkCanSetRun() {
         if (!canSetRun()) {
-            throw new IllegalStateException(Bundle.getMessage("ClockCantStartStop", getDisplayName()));
+            throw new IllegalStateException(getRefusedMessage("ClockCantStartStop", this));
         }
     }
 

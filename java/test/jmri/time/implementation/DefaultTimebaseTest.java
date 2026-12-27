@@ -61,13 +61,15 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
     @Test
     public void testComputerClockRateChangeThrows() {
         useComputerClock();
-        assertThrows(TimebaseRateException.class, () -> clock.userSetRate(2.0));
+        TimebaseRateException ex = assertThrows(TimebaseRateException.class, () -> clock.userSetRate(2.0));
+        assertEquals("IUMainTimeProvider can't change its rate, because it follows IUSystemClock", ex.getMessage());
     }
 
     @Test
     public void testComputerClockSetRunThrows() {
         useComputerClock();
-        assertThrows(IllegalStateException.class, () -> clock.setRun(false));
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> clock.setRun(false));
+        assertEquals("IUMainTimeProvider can't start or stop, because it follows IUSystemClock", ex.getMessage());
         assertTrue(clock.getRun(), "still running");
     }
 
@@ -97,8 +99,8 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
         element.setAttribute("startsettime", "yes");
         element.setAttribute("startstopped", "yes");
         assertTrue(new SimpleTimebaseXml().load(element, null), "loaded");
-        JUnitAppender.assertWarnMessageStartingWith("Stored run state not applied to clock jmri.time.implementation.DefaultTimebase: IUMainTimeProvider can't start or stop");
-        JUnitAppender.assertWarnMessageStartingWith("Stored time not applied to clock jmri.time.implementation.DefaultTimebase: IUMainTimeProvider can't set its time");
+        JUnitAppender.assertWarnMessageStartingWith("Stored run state not applied to clock jmri.time.implementation.DefaultTimebase: IUMainTimeProvider can't start or stop, because it follows IUSystemClock");
+        JUnitAppender.assertWarnMessageStartingWith("Stored time not applied to clock jmri.time.implementation.DefaultTimebase: IUMainTimeProvider can't set its time, because it follows IUSystemClock");
         assertEquals(Timebase.ClockInitialRunState.DO_STOP, clock.getClockInitialRunState(), "rest of the settings still load");
     }
 

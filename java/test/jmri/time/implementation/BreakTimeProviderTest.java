@@ -56,6 +56,14 @@ public class BreakTimeProviderTest extends AbstractTimeConsumerTestBase {
     }
 
     @Test
+    public void testMessageNamesTheGenerator() {
+        breakProvider().setNormalTimeProvider(computer);
+        main().setFollowedTimeProvider(consumer);
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> main().stop());
+        assertEquals("IUMainTimeProvider can't start or stop, because it follows IUSystemClock", ex.getMessage());
+    }
+
+    @Test
     public void testNullIsMain() {
         breakProvider().setNormalTimeProvider(null);
         assertNull(breakProvider().getNormalTimeProvider());

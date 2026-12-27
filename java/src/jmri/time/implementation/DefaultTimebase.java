@@ -236,7 +236,7 @@ public class DefaultTimebase extends AbstractTimebase {
             throw new TimebaseRateException(Bundle.getMessage("IncorrectRate", factor, rate.getMinimumRate(), rate.getMaximumRate()));
         }
         if (!(rate instanceof RateSetter) || !((RateSetter)rate).canSetRate()) {
-            throw new TimebaseRateException(Bundle.getMessage("ClockCantSetRate", tp.getDisplayName()));
+            throw new TimebaseRateException(AbstractTimeConsumer.getRefusedMessage("ClockCantSetRate", tp));
         }
         ((RateSetter)rate).setRateInternal(factor);
     }
