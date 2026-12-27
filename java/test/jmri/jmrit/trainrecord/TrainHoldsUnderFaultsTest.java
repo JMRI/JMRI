@@ -408,6 +408,53 @@ public class TrainHoldsUnderFaultsTest {
         assertHeldAndLetGo(6);
     }
 
+    /**
+     * A train shorter than its Block, detected all along, stands with its tail
+     * just clear of the Block behind. That Block is held while the train runs,
+     * as by the least it can have gone its tail may still be there, and let go
+     * once it has stopped. It stays held if by the most the train can have
+     * gone its tail is still there, or if its detector has dropped out before.
+     */
+    @Test
+    public void testStandingJustClearOfTheBlockBehind() {
+        for (int i = 0; i < 3; i++) {
+            trains.add(new Train(new Line("S" + i, blocks(5)), Detected.ENTIRE_TRAIN, 3 + i, 1, FULL_SPEED, 300, true));
+        }
+        Train clear = trains.get(0);
+        Train tailBehind = trains.get(1);
+        Train knownToDropOut = trains.get(2);
+        Block doubtful = knownToDropOut.line.b[2];
+        ThreadingUtil.runOnLayout(() -> InstanceManager.getDefault(TrainTrackingMeasurements.class)
+                .reason(knownToDropOut.record, new TrainRecord.Reason(TrainRecord.Reason.Rule.KEPT_AFTER_DROPOUT,
+                        doubtful, null, doubtful.getSensor(), List.of(), java.time.Instant.now())));
+        List<String> wrong = new ArrayList<>();
+        for (Train t : List.of(clear, knownToDropOut)) {
+            t.at(3, 330, () -> {
+                if (!isHeldBehind(t)) {
+                    wrong.add(t + " let go while it ran");
+                }
+                t.speed(0f);
+            });
+        }
+        tailBehind.at(3, 180, () -> {
+            tailBehind.speed(0f);
+            show(Objects.requireNonNull(tailBehind.line.b[2].getSensor()), Sensor.INACTIVE);
+        });
+        run();
+        JUnitUtil.waitFor(() -> !isHeldBehind(clear), "let go once it has stopped");
+        JUnitUtil.waitFor(2 * TrainHolds.UPDATE_MS);
+        for (Train t : List.of(tailBehind, knownToDropOut)) {
+            if (!isHeldBehind(t)) {
+                wrong.add(t + " let go");
+            }
+        }
+        assertTrue(wrong.isEmpty(), () -> String.join("; ", wrong));
+    }
+
+    private static boolean isHeldBehind(Train t) {
+        return TrainHolds.mayStillHold(t.line.b[2]).contains(t.record);
+    }
+
     /** With the option off, a train gone on into Blocks with no detector is held in none of its Blocks. */
     @Test
     public void testNothingHeldWhenNotChosen() {

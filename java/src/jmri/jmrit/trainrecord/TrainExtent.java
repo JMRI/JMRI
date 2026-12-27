@@ -18,6 +18,8 @@ import jmri.Path;
 import jmri.TrainRecord;
 import jmri.TrainRecord.DetectionMarker;
 import jmri.TrainRecord.End;
+import jmri.implementation.TrainRecordWatcher;
+import jmri.implementation.TrainTrackingPreferences;
 
 /**
  * Works out every Block where any part of a train may be: the Blocks the
@@ -56,12 +58,13 @@ import jmri.TrainRecord.End;
  * detection has dropped out, is held until the front has surely gone far
  * enough on for the rear to have left it, and a train that has stopped holds
  * it until it moves on. Empty never lets a Block go sooner, with one
- * exception: a train detected all along (Entire Train) whose lead loco has no
- * speed profile, seen only in Blocks that are together at least as long as
- * it is, lets go of a Block behind whose detector reads empty and has never
- * been seen to drop out. Nothing says how far the front of such a train has
- * gone, so without that it kept the Block behind it for good. A Block whose detector has dropped out before is held as ever,
- * until the front has crossed the Blocks ahead of it for the train's length.
+ * exception: a train detected all along (Entire Train), seen only in Blocks
+ * that are together at least as long as it is, whose lead loco has no speed
+ * profile, or which has stopped where by its estimate it may be clear, lets go
+ * of a Block behind whose detector reads empty and has never been seen to drop
+ * out. Without that such a train kept the Block behind it for good. A Block
+ * whose detector has dropped out before is held as ever, until the front has
+ * crossed the Blocks ahead of it for the train's length.
  * <p>
  * Nothing here changes the record: it is worked out from it, each time it is
  * asked.
@@ -184,7 +187,7 @@ public final class TrainExtent {
             }
             Map<Block, Entry> withBehind = new LinkedHashMap<>(found);
             behind(record, front, End.REAR, length - surelyGoneMm(record, front, nowNanos), withBehind);
-            if (front != blocks.get(0) || !isSeenToHaveLeft(record, blocks, length, withBehind, found)) {
+            if (front != blocks.get(0) || !isSeenToHaveLeft(record, blocks, length, withBehind, found, nowNanos)) {
                 found.putAll(withBehind);
             }
         } else {
@@ -496,7 +499,9 @@ public final class TrainExtent {
      * <ul>
      * <li>it is detected all along (Entire Train);</li>
      * <li>its lead loco has no speed profile, so nothing says how far its front
-     * has gone; with one, the hold goes by that, as ever;</li>
+     * has gone; or, with one, it has stopped, so that its front will go no
+     * further, and the most it can have gone, by its estimate, is at least its
+     * length. While it runs, the hold goes by the least it can have gone;</li>
      * <li>the Blocks it is seen in are together at least as long as it is, so
      * all of it can be where it is seen; in Blocks shorter than itself a part
      * of it must be elsewhere, whatever the detectors say, and a Block of no
@@ -510,10 +515,12 @@ public final class TrainExtent {
      *
      * @param withBehind the Blocks it may be in, those kept behind included
      * @param found      the Blocks it may be in without them
+     * @param nowNanos   the moment
      */
     private static boolean isSeenToHaveLeft(TrainRecord record, List<Block> blocks, double lengthMm,
-            Map<Block, Entry> withBehind, Map<Block, Entry> found) {
-        if (record.getDetection() != TrainRecord.Detection.ENTIRE_TRAIN || hasSpeedProfile(record)
+            Map<Block, Entry> withBehind, Map<Block, Entry> found, long nowNanos) {
+        if (record.getDetection() != TrainRecord.Detection.ENTIRE_TRAIN
+                || (hasSpeedProfile(record) && !mayStandClear(record, blocks.get(0), lengthMm, nowNanos))
                 || record.getTrail().isEmpty() || isLostSince(record, blocks.get(0))) {
             return false;
         }
@@ -532,6 +539,25 @@ public final class TrainExtent {
             }
         }
         return true;
+    }
+
+    /**
+     * @return true if the train was told to stop long enough ago to have
+     *         stopped, and the most its front can have gone into the Block it
+     *         leads in is at least its length
+     */
+    private static boolean mayStandClear(TrainRecord record, Block leadingBlock, double lengthMm, long nowNanos) {
+        double stoppingTime = jmri.InstanceManager.getOptionalDefault(TrainTrackingPreferences.class)
+                .map(TrainTrackingPreferences::getStoppingTime)
+                .orElse(TrainTrackingPreferences.DEFAULT_STOPPING_TIME);
+        if (!Boolean.FALSE.equals(TrainRecordWatcher.isMoving(record, nowNanos, stoppingTime))) {
+            return false;
+        }
+        jmri.jmrit.roster.RosterEntry lead =
+                (jmri.jmrit.roster.RosterEntry) Objects.requireNonNull(record.getFirstRosterEntry());
+        TrainPositionEstimate estimate = TrainPositionEstimator.estimate(record,
+                TrainPositionEstimator.Momentum.fromRoster(lead), nowNanos);
+        return estimate != null && estimate.getBlock() == leadingBlock && estimate.getMaxMm() >= lengthMm;
     }
 
     /**
