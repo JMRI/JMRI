@@ -15,8 +15,8 @@
     <version author="robin@n3ix.com" version="3.06.0" lastUpdated="20261210"/>
     <decoder>
         <family name="Quad-LN_S" mfg="N3IX Engineering" type="stationary" comment="The Quad-LN_S is programmed in OPs mode except for the device address.">
-            <model model="Quad-LN_S_v1" comment="4 or 8 Servo Driver with Signaling and Detection options" lowVersionID="6"/>
-            <model model="Quad-LN_S_v3" comment="4, 8, 12 or 16 Servo Driver with Signaling and Detection options" lowVersionID="7"/>
+            <model model="QLNS_v1" comment="4 or 8 Servo Driver with Signaling and Detection options" lowVersionID="6"/>
+            <model model="QLNS_v3" comment="4, 8, 12 or 16 Servo Driver with Signaling and Detection options" lowVersionID="7"/>
         </family>
         <programming direct="no" paged="yes" register="no" ops="no">
             <mode>LOCONETOPSBOARD</mode>
