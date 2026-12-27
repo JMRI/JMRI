@@ -1,14 +1,17 @@
 /**
- * Time providers, and choosing the current one.
+ * Time providers, and how they follow each other.
  * <p>
  * A {@link jmri.time.TimeProvider} gives the time. A clock shows the time, for
  * example a clock window, an icon on a panel or a hardware clock. Fast time and
- * real time come from the same kind of object. By default there are two time
- * providers: an internal one for the fast clock, and one that gives the
- * computer's time.
+ * real time come from the same kind of object. By default there are three time
+ * providers: an internal one for the fast clock, one that gives the computer's
+ * time, and the main time provider, which follows one of the others.
  * <p>
- * Every time provider has a time, a rate, and is either running or stopped. A
- * time provider that lets you change one of these implements an interface for it:
+ * Every time provider has a time, a rate and a
+ * {@link jmri.time.TimeProvider.Status}: running, stopped or error. A time
+ * provider with an error keeps its last time, and its rate is 0. It can have a
+ * message that tells the cause. A time provider that lets you change one of these
+ * implements an interface for it:
  * <ul>
  * <li>{@link jmri.time.TimeSetter} on the time provider, for the time
  * <li>{@link jmri.time.RateSetter} on the {@link jmri.time.Rate} object from
@@ -24,6 +27,24 @@
  * the user selects. Listen to the main time provider to get the events of the
  * selected one. Clocks show the time of the main time provider.
  * <p>
+ * A {@link jmri.time.TimeConsumer} is a time provider that can follow another
+ * one. It gives the time of that time provider, and sends its events again. A
+ * consumer can follow another consumer. The time provider at the end, which makes
+ * its own time, is the generator. For example:
+ * <pre>
+ * main time provider, follows
+ *     break time provider, follows
+ *         internal time provider (the generator), or
+ *         computer time provider in a break
+ * </pre>
+ * {@link jmri.time.implementation.SelectTimeProvider} follows one time provider.
+ * {@link jmri.time.implementation.BreakTimeProvider} changes between two. If a
+ * link is not set, it is the main time provider. A loop has no generator, so a
+ * link that would make a loop is refused. The check includes the links that are
+ * not in use. If a time provider has an error, the ones that follow it do not
+ * change to another one. A time provider that another one follows can't be
+ * deleted.
+ * <p>
  * Code that uses {@link jmri.Timebase} doesn't need to know about any of this.
  * {@link jmri.time.implementation.DefaultTimebase} passes its calls on to the
  * main time provider.
@@ -33,7 +54,9 @@
  * internal time provider stores its rate, its running state and its start
  * options, and applies the start options when it loads. Any time provider that
  * can set its time can have a start time; see
- * {@link jmri.time.TimeSetter#getStartTime()}. The {@code timebase} element
+ * {@link jmri.time.TimeSetter#getStartTime()}. A consumer stores the names of the
+ * time providers that it follows. They can be later in the file, so JMRI loads all
+ * the time providers first, and then the links. The {@code timebase} element
  * stores the settings for the hardware clocks. {@link jmri.time.TimePreferences}
  * has the display options, which are kept with the profile and not in the panel
  * file.
