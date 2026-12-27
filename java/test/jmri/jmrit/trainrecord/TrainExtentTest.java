@@ -151,6 +151,80 @@ public class TrainExtentTest {
     }
 
     @Test
+    public void testATrainGoingToAndFroBetweenTwoBlocks() {
+        Block z = detected("Z", 500);
+        Block a = detected("A", 500);
+        Block b = detected("B", 500);
+        chain(z, a, b);
+        TrainRecord r = placed(TrainRecord.Detection.HEAD_ONLY, 600.0, true, z);
+        move(z, a);
+        move(a, b);
+        assertEquals(List.of(b, a, z), blocks(TrainExtent.of(r)), "600 mm: past A (500 mm) into Z");
+        for (int i = 0; i < 3; i++) {
+            move(b, a); // wholly back out of B
+            assertEquals(List.of(a), r.getBlocks());
+            move(a, b); // and in again
+            assertEquals(List.of(b), r.getBlocks());
+            assertEquals(List.of(b, a, z), blocks(TrainExtent.of(r)), "the same as before it went back");
+        }
+    }
+
+    @Test
+    public void testATrainThatWentBackAnotherWay() {
+        Block a = detected("A", 500);
+        Block b = detected("B", 500);
+        Block c = detected("C", 500);
+        Block s = detected("S", 500);
+        chain(a, b, c);
+        chain(s, b);
+        TrainRecord r = placed(TrainRecord.Detection.ENTIRE_TRAIN, 900.0, true, b, a);
+        occupy(c);
+        clear(a);
+        occupy(s); // backs from C and B into S, which joins A in B
+        clear(c);
+        assertEquals(List.of(b, s), r.getBlocks());
+        occupy(c); // and forward into C again
+        assertEquals(List.of(c, b, s), r.getBlocks());
+        clear(s);
+        clear(b);
+        assertEquals(List.of(c), r.getBlocks());
+        assertEquals(List.of(c, b, s), blocks(TrainExtent.of(r)), "its rear may still be in S, not in A");
+    }
+
+    @Test
+    public void testBackThroughABlockWithNoDetectorOnEveryLap() {
+        Block a = detected("A", 500);
+        Block dark = InstanceManager.getDefault(BlockManager.class).provideBlock("IBDARK");
+        dark.setLength(200);
+        Block b = detected("B", 500);
+        Block c = detected("C", 500);
+        chain(a, dark, b, c, a);
+        TrainRecord r = placed(TrainRecord.Detection.HEAD_ONLY, 1000.0, true, a);
+        for (int lap = 1; lap <= 3; lap++) {
+            move(a, b);
+            Set<Block> held = Set.copyOf(blocks(TrainExtent.of(r)));
+            assertEquals(lap == 1 ? Set.of(b, dark, a) : Set.of(b, dark, a, c), held,
+                    "lap " + lap + ": 1000 mm behind its head, as far as it is known to have come");
+            move(b, c);
+            move(c, a);
+        }
+    }
+
+    @Test
+    public void testPlacedWithItsFrontNotKnownAndLeavingByTheOtherEnd() {
+        Block a = detected("A", 500);
+        Block b = detected("B", 500);
+        Block c = detected("C", 500);
+        chain(a, b, c);
+        TrainRecord r = placed(TrainRecord.Detection.ENTIRE_TRAIN, 900.0, false, a, b);
+        occupy(c);
+        clear(a);
+        clear(b);
+        assertEquals(List.of(c), r.getBlocks());
+        assertEquals(List.of(c, b, a), blocks(TrainExtent.of(r)), "it came through B, with its rear in A");
+    }
+
+    @Test
     public void testNoLengthNoHold() {
         Block a = detected("A", 500);
         Block b = detected("B", 500);
@@ -169,6 +243,91 @@ public class TrainExtentTest {
         TrainRecord r = placed(TrainRecord.Detection.HEAD_ONLY, 600.0, false, b);
         assertEquals(Set.of(a, b, c), Set.copyOf(blocks(TrainExtent.of(r))),
                 "which way the rest of the train lies isn't known: both neighbours along set paths");
+    }
+
+    private List<Block> in(TrainRecord r) {
+        return ThreadingUtil.runOnGUIwithReturn(() -> blocks(TrainExtent.of(r)));
+    }
+
+    /**
+     * A train detected all along, with no roster entry so no speed known, runs
+     * over a turnout Block into a siding and stands there. The siding is
+     * longer than the train, and the turnout Block reads empty, by a detector
+     * never seen to drop out: the turnout Block is let go.
+     */
+    @Test
+    public void testWholeTrainSeenToLeaveLetsGoOfTheBlockBehind() {
+        Block main = detected("Main", 600);
+        Block turnout = detected("Turnout", 600);
+        Block siding = detected("Siding", 600);
+        chain(main, turnout, siding);
+        TrainRecord r = placed(TrainRecord.Detection.ENTIRE_TRAIN, 203.2, true, main);
+        occupy(turnout);
+        assertEquals(List.of(turnout, main), in(r), "seen in both");
+        clear(main);
+        assertEquals(List.of(turnout), in(r), "Main reads empty, and it fits in the turnout Block");
+        move(turnout, siding);
+        assertEquals(List.of(siding), in(r), "the turnout Block reads empty, and it fits in the siding");
+        // another train comes into the turnout Block from Main: what it shows is that train
+        occupy(main);
+        TrainRecord other = ThreadingUtil.runOnGUIwithReturn(() -> {
+            TrainRecord o = manager.newRecord("T2");
+            o.place(List.of(main), false);
+            return o;
+        });
+        move(main, turnout);
+        assertEquals(List.of(turnout), other.getBlocks(), "the other train is in the turnout Block");
+        assertEquals(List.of(siding), in(r), "the turnout Block shows the other train, not this one");
+        move(turnout, main);
+        ThreadingUtil.runOnGUI(() -> manager.remove(other));
+        clear(main);
+        // back over the turnout Block and forward again
+        move(siding, turnout);
+        move(turnout, main);
+        move(main, turnout);
+        assertEquals(List.of(turnout), in(r), "to and fro: Main reads empty, and it fits in the turnout Block");
+    }
+
+    /** The detector of the Block behind has been seen to drop out: its reading empty doesn't let it go. */
+    @Test
+    public void testABlockWhoseDetectorDropsOutIsKeptBehind() {
+        JUnitUtil.initConnectionConfigManager(); // no hardware: the Blocks' sensors are their detectors
+        Block a = detected("A", 600);
+        Block b = detected("B", 600);
+        Block c = detected("C", 600);
+        chain(a, b, c);
+        TrainRecord r = placed(TrainRecord.Detection.ENTIRE_TRAIN, 203.2, true, a);
+        ThreadingUtil.runOnLayout(() -> InstanceManager.getDefault(TrainTrackingMeasurements.class).reason(r,
+                new TrainRecord.Reason(TrainRecord.Reason.Rule.KEPT_AFTER_DROPOUT, a, null, a.getSensor(),
+                        List.of(), java.time.Instant.now())));
+        move(a, b);
+        assertEquals(List.of(b, a), in(r), "A's detector has dropped out before");
+        move(b, c);
+        assertEquals(List.of(c), in(r), "into C: B reads empty, by a detector that has not dropped out");
+    }
+
+    /** Seen only in a Block shorter than itself: a part of it is still behind, whatever the detector says. */
+    @Test
+    public void testWholeTrainLongerThanItsBlockIsKeptBehind() {
+        Block a = detected("A", 600);
+        Block b = detected("B", 150);
+        chain(a, b);
+        TrainRecord r = placed(TrainRecord.Detection.ENTIRE_TRAIN, 203.2, true, a);
+        move(a, b);
+        assertEquals(List.of(b, a), in(r), "53 mm of it must still be in A");
+        ThreadingUtil.runOnLayout(() -> b.setLength(0));
+        assertEquals(List.of(b, a), in(r), "B's length isn't known: nothing says it fits");
+    }
+
+    /** Only its front is detected: the rest of it may be in A, which never shows it. */
+    @Test
+    public void testHeadOnlyIsKeptBehindThoughItFits() {
+        Block a = detected("A", 600);
+        Block b = detected("B", 600);
+        chain(a, b);
+        TrainRecord r = placed(TrainRecord.Detection.HEAD_ONLY, 203.2, true, a);
+        move(a, b);
+        assertEquals(List.of(b, a), in(r));
     }
 
     @Test
@@ -297,6 +456,55 @@ public class TrainExtentTest {
         ThreadingUtil.runOnLayout(() -> holds.setEnabled(false));
         JUnitUtil.waitFor(() -> holds.getMayStillHold(d).isEmpty() && holds.getMayStillHold(c).isEmpty()
                 && holds.getMayStillHold(b).isEmpty(), "off again: every Block cleared");
+        holds.dispose();
+    }
+
+    @Test
+    public void testATrainThatCantBeWorkedOutDoesntStopTheOthers() {
+        java.util.concurrent.atomic.AtomicBoolean fails = new java.util.concurrent.atomic.AtomicBoolean();
+        Block a = new Block("IBA", "A") {
+            @Override
+            public float getLengthMm() {
+                if (fails.get()) {
+                    throw new IllegalStateException("for this test");
+                }
+                return 500;
+            }
+        };
+        InstanceManager.getDefault(BlockManager.class).register(a);
+        Sensor sensorA = InstanceManager.getDefault(SensorManager.class).provideSensor("ISA");
+        set(sensorA, Sensor.INACTIVE);
+        a.setSensor(sensorA.getSystemName());
+        Block b = detected("B", 500);
+        chain(a, b);
+        TrainRecord r = placed(TrainRecord.Detection.HEAD_ONLY, 600.0, true, a);
+        move(a, b);
+        Block c = detected("C", 500);
+        Block d = detected("D", 500);
+        chain(c, d);
+        occupy(c);
+        TrainRecord other = ThreadingUtil.runOnGUIwithReturn(() -> {
+            TrainRecord t = manager.newRecord("T2");
+            t.setDetection(TrainRecord.Detection.HEAD_ONLY);
+            t.setLength(TrainRecord.LengthSource.ENTERED, 600.0);
+            t.place(List.of(c), true);
+            return t;
+        });
+        move(c, d);
+
+        fails.set(true);
+        TrainHolds holds = new TrainHolds(manager, true);
+        JUnitUtil.waitFor(() -> holds.getMayStillHold(c).contains(other) && holds.getMayStillHold(d).contains(other),
+                "the other train's Blocks held");
+        assertEquals(Set.of(r), holds.getMayStillHold(b), "and the Block it is seen in, for the one that fails");
+        jmri.util.JUnitAppender.assertWarnMessage("Can't work out where train T1 may be");
+        fails.set(false);
+        JUnitUtil.waitFor(() -> holds.getMayStillHold(a).contains(r), "worked out again when it can be");
+        fails.set(true);
+        ThreadingUtil.runOnLayout(() -> { });
+        JUnitUtil.waitFor(600); // past another round
+        assertEquals(Set.of(r), holds.getMayStillHold(a), "what was held stays held");
+        fails.set(false);
         holds.dispose();
     }
 
