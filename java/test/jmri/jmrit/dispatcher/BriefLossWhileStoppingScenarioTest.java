@@ -207,8 +207,62 @@ public class BriefLossWhileStoppingScenarioTest {
         assertEquals(s.block("Main"), SimulationTestUtil.truth(train).getFrontBlock(), "stopped in Main");
     }
 
+    /**
+     * Standing in Main for want of East, a train may draw too little current
+     * for the detector to see. It is seen again as it moves off, and goes on.
+     */
+    @Test
+    public void testLostWhileStanding() throws IOException, NamedBean.BadNameException {
+        ActiveTrain at = waitInMain();
+        ThreadingUtil.runOnLayout(() -> setMain(Sensor.INACTIVE));
+        long since = System.nanoTime();
+        JUnitUtil.waitFor(() -> System.nanoTime() - since >= 1_000_000_000L, "lost for a second");
+        assertEquals(ActiveTrain.WAITING, at.getStatus(), "still waiting");
+        double stoodAt = frontMm();
+        setEast(Sensor.INACTIVE);
+        s.waitFor(() -> frontMm() > stoodAt + 5.0, "moves off");
+        ThreadingUtil.runOnLayout(() -> setMain(Sensor.ACTIVE));
+        s.waitForStop(at, train);
+        assertEquals(s.block("Line1"), SimulationTestUtil.truth(train).getFrontBlock(), "stopped in Line1");
+        assertEquals(ActiveTrain.DONE, at.getStatus());
+    }
+
+    /** Lifted off as it stood waiting: lost once it should have moved off and been seen. */
+    @Test
+    public void testLiftedOffWhileStanding() throws IOException, NamedBean.BadNameException {
+        ActiveTrain at = waitInMain();
+        ThreadingUtil.runOnLayout(() -> SimulationTestUtil.layout().remove(train));
+        s.waitFor(() -> s.block("Main").getState() == Block.UNOCCUPIED, "gone");
+        lost = true;
+        setEast(Sensor.INACTIVE);
+        JUnitUtil.waitFor(() -> at.getStatus() == ActiveTrain.STOPPED, "stopped as lost");
+    }
+
+    /** Run a train on its way to Line1 into Main, where it waits for East. */
+    private ActiveTrain waitInMain() throws IOException, NamedBean.BadNameException {
+        setEast(Sensor.ACTIVE);
+        ActiveTrain at = runToLine1();
+        s.waitFor(() -> at.getStatus() == ActiveTrain.WAITING
+                && SimulationTestUtil.truth(train).getBlocks().equals(java.util.List.of(s.block("Main")))
+                && SimulationTestUtil.truth(train).getSpeedMmPerSecond() == 0.0, "waiting in Main");
+        return at;
+    }
+
+    private void setEast(int state) {
+        ThreadingUtil.runOnLayout(() -> ((AbstractSensor) Objects.requireNonNull(s.block("East").getSensor()))
+                .setOwnState(state));
+    }
+
     /** Run a train on its way to Line1 into Main, until only Main shows it. */
     private ActiveTrain runThroughMain() throws IOException, NamedBean.BadNameException {
+        ActiveTrain at = runToLine1();
+        s.waitFor(() -> SimulationTestUtil.truth(train).getBlocks().equals(java.util.List.of(s.block("Main")))
+                && s.block("West").getState() == Block.UNOCCUPIED && frontMm() > LENGTH_MM + LOST_AT_MM,
+                "train all in Main");
+        return at;
+    }
+
+    private ActiveTrain runToLine1() throws IOException, NamedBean.BadNameException {
         s.dispatcher().setUseStrictTrainTracking(true);
         train = s.place("Goods", SimulationTestLayouts.Loco.DIESEL, LENGTH_MM, "Line4", "Line3", 400);
         TrainInfo info = s.trainInfo(s.transit("To Line1", s.section("Line4", "Line3", "Line4"),
@@ -216,11 +270,7 @@ public class BriefLossWhileStoppingScenarioTest {
                 s.section("East", "Main", "East"), s.section("Line1", "East", "Line1")),
                 SimulationTestLayouts.Loco.DIESEL, LENGTH_MM, "Line4", "Line1");
         info.setMaxSpeed(0.6f);
-        ActiveTrain at = s.run(info);
-        s.waitFor(() -> SimulationTestUtil.truth(train).getBlocks().equals(java.util.List.of(s.block("Main")))
-                && s.block("West").getState() == Block.UNOCCUPIED && frontMm() > LENGTH_MM + LOST_AT_MM,
-                "train all in Main");
-        return at;
+        return s.run(info);
     }
 
     private void byDistance(TrainInfo info) {
