@@ -23,8 +23,9 @@ public abstract class AbstractTimeConsumerXml extends AbstractNamedBeanManagerCo
     /**
      * Load which time providers this time provider follows.
      * @param shared the element of this time provider
+     * @return false if a link was refused because there would be a loop, true otherwise
      */
-    public abstract void loadLinks(@Nonnull Element shared);
+    public abstract boolean loadLinks(@Nonnull Element shared);
 
     /**
      * Find the time provider that a child element names.
@@ -46,25 +47,28 @@ public abstract class AbstractTimeConsumerXml extends AbstractNamedBeanManagerCo
 
     /**
      * Load one link. Without the child element, the link is the main time provider.
-     * If there is no time provider with that name, or if there would be a loop,
-     * it logs an error and the link does not change.
+     * If there is no time provider with that name, it logs an error and the link
+     * does not change.
      * @param shared    the element of this time provider
      * @param childName the name of the child element
      * @param setter    sets the link
+     * @return false if the link was refused because there would be a loop, true otherwise
      */
-    protected static void loadLink(@Nonnull Element shared, @Nonnull String childName,
+    protected static boolean loadLink(@Nonnull Element shared, @Nonnull String childName,
             @Nonnull Consumer<TimeProvider> setter) {
         TimeProvider tp = null;
         if (shared.getChild(childName) != null) {
             tp = findTimeProvider(shared, childName);
             if (tp == null) {
-                return;
+                return true;
             }
         }
         try {
             setter.accept(tp);
+            return true;
         } catch (IllegalArgumentException ex) {
-            log.error("Cannot load what {} follows", shared.getChildTextTrim("systemName"), ex);
+            log.debug("Link refused", ex);
+            return false;
         }
     }
 

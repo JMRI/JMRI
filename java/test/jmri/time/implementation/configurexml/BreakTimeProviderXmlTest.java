@@ -9,6 +9,8 @@ import jmri.time.TimeProvider;
 import jmri.time.TimeProviderManager;
 import jmri.time.implementation.BreakTimeProvider;
 import jmri.time.implementation.InternalTimeProvider;
+import jmri.time.implementation.SelectTimeProvider;
+import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 
 import org.jdom2.Element;
@@ -64,6 +66,27 @@ public class BreakTimeProviderXmlTest {
         internal.start();
         storeAndLoad();
         assertTrue(internal.isRunning(), "still runs");
+    }
+
+    @Test
+    public void testSecondFileWithoutLoop() {
+        SelectTimeProvider main = (SelectTimeProvider) manager.getTimeProvider();
+        // the second file: main follows the computer, and the break time provider follows main
+        breakProvider.setNormalTimeProvider(null);
+        main.setFollowedTimeProvider(computer);
+        Element timeProviders = new Element("timeProviders");
+        timeProviders.addContent(new BreakTimeProviderXml().store(breakProvider));
+        timeProviders.addContent(new SelectTimeProviderXml().store(main));
+
+        // now they follow each other the other way around
+        breakProvider.setNormalTimeProvider(internal);
+        main.setFollowedTimeProvider(breakProvider);
+
+        new InternalTimeProviderManagerXml().loadTimeProviders(timeProviders);
+        assertSame(computer, main.getFollowedTimeProvider());
+        assertNull(breakProvider.getNormalTimeProvider());
+        assertSame(main, breakProvider.getFollowedTimeProvider());
+        JUnitAppender.verifyNoBacklog();
     }
 
     // store the time provider, delete it, and load it again

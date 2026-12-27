@@ -29,7 +29,8 @@ public abstract class AbstractTimeConsumer extends AbstractTimeProvider
 
     // one object, so that the same listener is removed that was added
     private final PropertyChangeListener _followedListener = this::followedChanged;
-    private TimeProvider _followed;
+    // Timebase can read it on any thread
+    private volatile TimeProvider _followed;
 
     /**
      * Creates an instance of AbstractTimeConsumer.

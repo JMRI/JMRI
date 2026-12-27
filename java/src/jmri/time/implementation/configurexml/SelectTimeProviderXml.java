@@ -53,12 +53,11 @@ public class SelectTimeProviderXml extends AbstractTimeConsumerXml {
 
     /** {@inheritDoc} */
     @Override
-    public void loadLinks(Element shared) {
+    public boolean loadLinks(Element shared) {
         String sys = getSystemName(shared);
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class).getBySystemName(sys);
-        if (tp instanceof SelectTimeProvider) {
-            loadLink(shared, "follows", ((SelectTimeProvider) tp)::setFollowedTimeProvider);
-        }
+        return !(tp instanceof SelectTimeProvider)
+                || loadLink(shared, "follows", ((SelectTimeProvider) tp)::setFollowedTimeProvider);
     }
 
 }

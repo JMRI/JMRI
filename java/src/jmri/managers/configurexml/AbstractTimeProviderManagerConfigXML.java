@@ -208,7 +208,20 @@ public abstract class AbstractTimeProviderManagerConfigXML extends AbstractNamed
             }
         }
 
-        consumers.forEach((element, xml) -> xml.loadLinks(element));
+        loadLinks(consumers);
+    }
+
+    // An earlier panel file can have a link that makes a loop with a new link, until
+    // that link is loaded too. So try the refused links again after the other ones.
+    private void loadLinks(Map<Element, AbstractTimeConsumerXml> consumers) {
+        int oldSize;
+        do {
+            oldSize = consumers.size();
+            consumers.entrySet().removeIf(entry -> entry.getValue().loadLinks(entry.getKey()));
+        } while (!consumers.isEmpty() && consumers.size() < oldSize);
+
+        consumers.keySet().forEach(element -> log.error("Cannot load what {} follows, because there would be a loop",
+                element.getChildTextTrim("systemName")));
     }
 
     /*.*

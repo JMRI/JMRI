@@ -70,16 +70,17 @@ public class BreakTimeProviderXml extends AbstractTimeConsumerXml {
 
     /** {@inheritDoc} */
     @Override
-    public void loadLinks(Element shared) {
+    public boolean loadLinks(Element shared) {
         String sys = getSystemName(shared);
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class).getBySystemName(sys);
         if (!(tp instanceof BreakTimeProvider)) {
-            return;
+            return true;
         }
         BreakTimeProvider p = (BreakTimeProvider) tp;
-        loadLink(shared, "normal", p::setNormalTimeProvider);
-        loadLink(shared, "break", p::setBreakTimeProvider);
+        boolean normalLoaded = loadLink(shared, "normal", p::setNormalTimeProvider);
+        boolean breakLoaded = loadLink(shared, "break", p::setBreakTimeProvider);
         p.loadBreakActive("yes".equals(shared.getChildTextTrim("breakActive")));
+        return normalLoaded && breakLoaded;
     }
 
 }
