@@ -136,12 +136,18 @@ public class FalseDetectionAheadScenarioTest {
     }
 
     private ActiveTrain run(boolean strict) throws NamedBean.BadNameException, IOException {
+        return run(strict, 1.0f);
+    }
+
+    private ActiveTrain run(boolean strict, float maxSpeed) throws NamedBean.BadNameException, IOException {
         Transit t = s.transit("Out", s.section("Line3-4", null, "Line3", "Line4"), s.section("West", "Line4", "West"),
                 s.section("Main", "West", "Main"));
         train = s.place("Goods", DIESEL, 300, "Line3", "Line2", 700);
         s.dispatcher().setUseStrictTrainTracking(strict);
         s.dispatcher().setStoppingSpeedName("Medium");
-        return s.run(s.trainInfo(t, DIESEL, 300, "Line3", "Main"));
+        TrainInfo info = s.trainInfo(t, DIESEL, 300, "Line3", "Main");
+        info.setMaxSpeed(Math.min(maxSpeed, info.getMaxSpeed()));
+        return s.run(info);
     }
 
     /**
@@ -190,7 +196,9 @@ public class FalseDetectionAheadScenarioTest {
      */
     @Test
     public void testWaitsForTheSectionAheadToClear() throws Exception {
-        ActiveTrain at = run(false);
+        // slower: West is 250 mm long, and at the usual speed it stops 212 mm into it, so 0.2 s behind on a
+        // busy computer took it on into Main
+        ActiveTrain at = run(false, 0.3f);
         waitUntilUnderWay();
         falselyOccupied("Main");
         s.waitForStop(at, train);
