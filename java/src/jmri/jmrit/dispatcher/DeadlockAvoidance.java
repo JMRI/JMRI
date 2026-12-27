@@ -2,6 +2,7 @@ package jmri.jmrit.dispatcher;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -861,6 +862,23 @@ class DeadlockAvoidance {
         return at.getAllocateMethod() == ActiveTrain.ALLOCATE_BY_SAFE_SECTIONS;
     }
 
+    /*
+     * The Sections allocated to a train, the one its head goes to first. By their
+     * allocation numbers, not the order of the list: a train that turns round goes
+     * back through Sections it still holds, and each keeps its place in the list
+     * but is given a new number.
+     */
+    private static List<Section> headFirst(ActiveTrain at) {
+        List<AllocatedSection> list = new ArrayList<>(at.getAllocatedSectionList());
+        Collections.reverse(list);
+        list.sort(Comparator.comparingInt(AllocatedSection::getAllocationNumber).reversed());
+        List<Section> held = new ArrayList<>();
+        for (AllocatedSection as : list) {
+            held.add(as.getSection());
+        }
+        return held;
+    }
+
     /**
      * Where a train is: the end of the run it has been given, or else its last
      * allocated Section, holding what it has allocated.
@@ -874,11 +892,7 @@ class DeadlockAvoidance {
         if (runEnd != null) {
             return runEnd;
         }
-        List<Section> held = new ArrayList<>();
-        List<AllocatedSection> list = at.getAllocatedSectionList();
-        for (int i = list.size() - 1; i >= 0; i--) {
-            held.add(list.get(i).getSection());
-        }
+        List<Section> held = headFirst(at);
         Section last = at.getLastAllocatedSection();
         int seq = at.getLastAllocatedSectionSeqNumber();
         if (last == null || seq < 1) {
