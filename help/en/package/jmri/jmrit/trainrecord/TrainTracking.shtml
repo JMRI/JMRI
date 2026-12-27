@@ -270,6 +270,29 @@
       and the Start Up action run in. To move a layout to another computer, copy the user files,
       as for Operations and the roster.</p>
 
+      <h2 id="uncoupled">Uncoupling and joining</h2>
+
+      <p><span class="since">since 5.19.4</span>When stock is uncoupled from a train and left
+      standing, as for a loco to run round or to set out wagons, select the train in Train
+      Positions, or choose it in the Block dialog, and press <strong>Uncoupled...</strong> Say which
+      end is left, and how much. The stock is then listed as a train of its own, left standing. It
+      isn't taken to have moved, and with <a href="#hold">holds</a> on, the Blocks it may be in are
+      held for as long as it stands, whether detection sees it or not. Where the train had no length
+      given, only the Blocks it was seen in are held.</p>
+
+      <p><strong>If any stock may have stayed on the loco, choose Some of it, or not sure</strong>,
+      and give the length left if you know it. With <strong>All of it</strong>, only the locos go
+      on, and no track is held for stock behind them.</p>
+
+      <p>When a train has been coupled to stock left standing, select the train, press
+      <strong>Joined...</strong>, and say which stock and which end. They are then one train, as
+      long as both. A loco alone, detected at its front, becomes the front of the train at
+      whichever end it was coupled. If the stock was taken off the layout instead, select it and
+      press <strong>Removed</strong>.</p>
+
+      <p>Dispatcher and Warrants carry on as they are. Until something is said to be uncoupled,
+      trains are followed as before.</p>
+
       <h2 id="blockDialog">The Block dialog</h2>
 
       <p>On a Layout Editor panel in operating mode, right-click a Block's track and choose
