@@ -73,6 +73,7 @@ public class AllocatedSection {
         // listen for changes in Section occupancy
         mSection.addPropertyChangeListener(mSectionListener = (PropertyChangeEvent e) -> {
             handleSectionChange(e);
+            tellOfSectionChange(e);
         });
         setStoppingSensors();
         if ((mActiveTrain.getAutoActiveTrain() == null) && !supportVSDecoder()) {
@@ -314,12 +315,22 @@ public class AllocatedSection {
         } else if (mSection.getOccupancy() == Section.UNOCCUPIED) {
             if (mEntered) {
                 mExited = true;
-                // set colour to still allocated.
-                // release will reset the colour to unoccupied.
-                DispatcherFrame dispatcher = dispatcher();
-                if (dispatcher != null && dispatcher.getExtraColorForAllocated()) {
-                    mSection.setAlternateColorFromActiveBlock(true);
-                }
+            }
+        }
+    }
+
+    /**
+     * Tell the train and Dispatcher of a change of the Section, once it has
+     * been noted. This must not be locked then: the train takes its own lock,
+     * and asks its Allocated Sections about their Blocks holding that.
+     */
+    private void tellOfSectionChange(PropertyChangeEvent e) {
+        if (mExited && mSection.getOccupancy() == Section.UNOCCUPIED) {
+            // set colour to still allocated.
+            // release will reset the colour to unoccupied.
+            DispatcherFrame colouring = dispatcher();
+            if (colouring != null && colouring.getExtraColorForAllocated()) {
+                mSection.setAlternateColorFromActiveBlock(true);
             }
         }
         if (mActiveTrain.getAutoActiveTrain() != null) {
