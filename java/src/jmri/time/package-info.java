@@ -33,12 +33,12 @@
  * its own time, is the generator. For example:
  * <pre>
  * main time provider, follows
- *     break time provider, follows
+ *     toggle time provider, follows
  *         internal time provider (the generator), or
- *         computer time provider in a break
+ *         computer time provider
  * </pre>
  * {@link jmri.time.implementation.SelectTimeProvider} follows one time provider.
- * {@link jmri.time.implementation.BreakTimeProvider} changes between two. If a
+ * {@link jmri.time.implementation.ToggleTimeProvider} changes between two. If a
  * link is not set, it is the main time provider. A loop has no generator, so a
  * link that would make a loop is refused. The check includes the links that are
  * not in use. If a time provider has an error, the ones that follow it do not

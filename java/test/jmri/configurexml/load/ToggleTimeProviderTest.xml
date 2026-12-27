@@ -8,15 +8,15 @@
     <modifier>plus</modifier>
   </jmriversion>
   <timeProviders class="jmri.jmrix.internal.configurexml.InternalTimeProviderManagerXml">
-    <BreakTimeProvider class="jmri.time.implementation.configurexml.BreakTimeProviderXml">
+    <ToggleTimeProvider class="jmri.time.implementation.configurexml.ToggleTimeProviderXml">
       <systemName>IUDinner</systemName>
       <userName>Dinner</userName>
-      <normal>IUInternalTimeProvider</normal>
-      <break>IUSystemClock</break>
-      <breakActive>no</breakActive>
+      <default>IUInternalTimeProvider</default>
+      <alternate>IUSystemClock</alternate>
+      <alternateActive>no</alternateActive>
       <stopOld>yes</stopOld>
-      <breakMessage>Dinner break</breakMessage>
-    </BreakTimeProvider>
+      <alternateMessage>Dinner break</alternateMessage>
+    </ToggleTimeProvider>
     <InternalTimeProvider class="jmri.time.implementation.configurexml.InternalTimeProviderXml">
       <systemName>IUInternalTimeProvider</systemName>
       <isRunning>no</isRunning>

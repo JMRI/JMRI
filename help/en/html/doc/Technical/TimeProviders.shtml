@@ -39,10 +39,10 @@
       <ul>
         <li><strong>SelectTimeProvider</strong> follows one time
         provider. The main time provider has this type.</li>
-        <li><strong>BreakTimeProvider</strong> changes between two time
+        <li><strong>ToggleTimeProvider</strong> changes between two time
         providers, for example fast time and the computer time in a
         dinner break. It can stop the old time provider at the change,
-        and it can have a message to show in the break.</li>
+        and it can have a message to show with the alternate one.</li>
       </ul>
 
       <p>JMRI refuses a selection that makes a loop, and it does not

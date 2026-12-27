@@ -25,13 +25,13 @@
             "
         >
 
-    <xs:complexType name="TimeProvider_BreakTimeProviderType">
+    <xs:complexType name="TimeProvider_ToggleTimeProviderType">
       <xs:annotation>
         <xs:documentation>
-          Define the XML structure for storing the contents of a BreakTimeProvider class.
+          Define the XML structure for storing the contents of a ToggleTimeProvider class.
         </xs:documentation>
         <xs:appinfo>
-            <jmri:usingclass configurexml="true">jmri.time.implementation.configurexml.BreakTimeProviderXml</jmri:usingclass>
+            <jmri:usingclass configurexml="true">jmri.time.implementation.configurexml.ToggleTimeProviderXml</jmri:usingclass>
         </xs:appinfo>
       </xs:annotation>
         
@@ -41,11 +41,11 @@
               <xs:element name="userName" type="userNameType" minOccurs="0" maxOccurs="1"/>
               <xs:element name="comment" type="commentType" minOccurs="0" maxOccurs="unbounded"/>
               <!-- the system names of the time providers that it follows; without one, it is the main time provider -->
-              <xs:element name="normal" type="systemNameType" minOccurs="0" maxOccurs="1"/>
-              <xs:element name="break" type="systemNameType" minOccurs="0" maxOccurs="1"/>
-              <xs:element name="breakActive" type="yesNoType" minOccurs="0" maxOccurs="1"/>
+              <xs:element name="default" type="systemNameType" minOccurs="0" maxOccurs="1"/>
+              <xs:element name="alternate" type="systemNameType" minOccurs="0" maxOccurs="1"/>
+              <xs:element name="alternateActive" type="yesNoType" minOccurs="0" maxOccurs="1"/>
               <xs:element name="stopOld" type="yesNoType" minOccurs="0" maxOccurs="1"/>
-              <xs:element name="breakMessage" type="xs:string" minOccurs="0" maxOccurs="1"/>
+              <xs:element name="alternateMessage" type="xs:string" minOccurs="0" maxOccurs="1"/>
 
             </xs:sequence>
             

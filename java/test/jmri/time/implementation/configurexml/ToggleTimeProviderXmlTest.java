@@ -7,7 +7,7 @@ import jmri.Manager;
 import jmri.jmrix.internal.configurexml.InternalTimeProviderManagerXml;
 import jmri.time.TimeProvider;
 import jmri.time.TimeProviderManager;
-import jmri.time.implementation.BreakTimeProvider;
+import jmri.time.implementation.ToggleTimeProvider;
 import jmri.time.implementation.InternalTimeProvider;
 import jmri.time.implementation.SelectTimeProvider;
 import jmri.util.JUnitAppender;
@@ -24,45 +24,45 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Tests for BreakTimeProviderXml.
+ * Tests for ToggleTimeProviderXml.
  */
-public class BreakTimeProviderXmlTest {
+public class ToggleTimeProviderXmlTest {
 
     private TimeProviderManager manager;
     private InternalTimeProvider internal;
     private TimeProvider computer;
-    private BreakTimeProvider breakProvider;
+    private ToggleTimeProvider toggle;
 
     @Test
     public void testStoreAndLoad() throws PropertyVetoException {
-        breakProvider.setStopOld(true);
-        breakProvider.setBreakMessage("Dinner break");
-        breakProvider.setBreakActive(true);
-        BreakTimeProvider loaded = storeAndLoad();
-        assertSame(internal, loaded.getNormalTimeProvider());
-        assertSame(computer, loaded.getBreakTimeProvider());
+        toggle.setStopOld(true);
+        toggle.setAlternateMessage("Dinner break");
+        toggle.setAlternateActive(true);
+        ToggleTimeProvider loaded = storeAndLoad();
+        assertSame(internal, loaded.getDefaultTimeProvider());
+        assertSame(computer, loaded.getAlternateTimeProvider());
         assertTrue(loaded.isStopOld(), "option");
-        assertEquals("Dinner break", loaded.getBreakMessage());
-        assertTrue(loaded.isBreakActive(), "break");
+        assertEquals("Dinner break", loaded.getAlternateMessage());
+        assertTrue(loaded.isAlternateActive(), "alternate");
         assertSame(computer, loaded.getFollowedTimeProvider());
     }
 
     @Test
     public void testNullLinkHasNoElement() throws PropertyVetoException {
-        breakProvider.setNormalTimeProvider(null);
-        Element element = new BreakTimeProviderXml().store(breakProvider);
-        assertNull(element.getChild("normal"));
-        assertNull(element.getChild("breakMessage"));
-        BreakTimeProvider loaded = storeAndLoad();
-        assertNull(loaded.getNormalTimeProvider());
+        toggle.setDefaultTimeProvider(null);
+        Element element = new ToggleTimeProviderXml().store(toggle);
+        assertNull(element.getChild("default"));
+        assertNull(element.getChild("alternateMessage"));
+        ToggleTimeProvider loaded = storeAndLoad();
+        assertNull(loaded.getDefaultTimeProvider());
         assertSame(manager.getTimeProvider(), loaded.getFollowedTimeProvider());
-        assertFalse(loaded.isBreakActive(), "no break");
+        assertFalse(loaded.isAlternateActive(), "alternate not active");
     }
 
     @Test
     public void testLoadStopsNothing() throws PropertyVetoException {
-        breakProvider.setBreakActive(true);
-        breakProvider.setStopOld(true);
+        toggle.setAlternateActive(true);
+        toggle.setStopOld(true);
         internal.start();
         storeAndLoad();
         assertTrue(internal.isRunning(), "still runs");
@@ -71,32 +71,32 @@ public class BreakTimeProviderXmlTest {
     @Test
     public void testSecondFileWithoutLoop() {
         SelectTimeProvider main = (SelectTimeProvider) manager.getTimeProvider();
-        // the second file: main follows the computer, and the break time provider follows main
-        breakProvider.setNormalTimeProvider(null);
+        // the second file: main follows the computer, and the toggle follows main
+        toggle.setDefaultTimeProvider(null);
         main.setFollowedTimeProvider(computer);
         Element timeProviders = new Element("timeProviders");
-        timeProviders.addContent(new BreakTimeProviderXml().store(breakProvider));
+        timeProviders.addContent(new ToggleTimeProviderXml().store(toggle));
         timeProviders.addContent(new SelectTimeProviderXml().store(main));
 
         // now they follow each other the other way around
-        breakProvider.setNormalTimeProvider(internal);
-        main.setFollowedTimeProvider(breakProvider);
+        toggle.setDefaultTimeProvider(internal);
+        main.setFollowedTimeProvider(toggle);
 
         new InternalTimeProviderManagerXml().loadTimeProviders(timeProviders);
         assertSame(computer, main.getFollowedTimeProvider());
-        assertNull(breakProvider.getNormalTimeProvider());
-        assertSame(main, breakProvider.getFollowedTimeProvider());
+        assertNull(toggle.getDefaultTimeProvider());
+        assertSame(main, toggle.getFollowedTimeProvider());
         JUnitAppender.verifyNoBacklog();
     }
 
     // store the time provider, delete it, and load it again
-    private BreakTimeProvider storeAndLoad() throws PropertyVetoException {
+    private ToggleTimeProvider storeAndLoad() throws PropertyVetoException {
         Element timeProviders = new Element("timeProviders");
-        timeProviders.addContent(new BreakTimeProviderXml().store(breakProvider));
-        manager.deleteBean(breakProvider, Manager.PROPERTY_DO_DELETE);
+        timeProviders.addContent(new ToggleTimeProviderXml().store(toggle));
+        manager.deleteBean(toggle, Manager.PROPERTY_DO_DELETE);
         new InternalTimeProviderManagerXml().loadTimeProviders(timeProviders);
-        BreakTimeProvider loaded = (BreakTimeProvider) manager.getBySystemName("IUBreak");
-        assertNotSame(breakProvider, loaded);
+        ToggleTimeProvider loaded = (ToggleTimeProvider) manager.getBySystemName("IUToggle");
+        assertNotSame(toggle, loaded);
         return loaded;
     }
 
@@ -108,8 +108,8 @@ public class BreakTimeProviderXmlTest {
         manager = InstanceManager.getDefault(TimeProviderManager.class);
         internal = JUnitUtil.getInternalTimeProvider();
         computer = manager.getBySystemName(manager.makeSystemName("SystemClock"));
-        breakProvider = new BreakTimeProvider("IUBreak", internal, computer).init();
-        manager.register(breakProvider);
+        toggle = new ToggleTimeProvider("IUToggle", internal, computer).init();
+        manager.register(toggle);
     }
 
     @AfterEach

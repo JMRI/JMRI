@@ -18,17 +18,17 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Tests for BreakTimeProvider class.
+ * Tests for ToggleTimeProvider class.
  */
-public class BreakTimeProviderTest extends AbstractTimeConsumerTestBase {
+public class ToggleTimeProviderTest extends AbstractTimeConsumerTestBase {
 
     @Override
     protected AbstractTimeConsumer makeConsumer(TimeProvider followed) {
-        return new BreakTimeProvider("IUBREAK", followed, computer).init();
+        return new ToggleTimeProvider("IUTOGGLE", followed, computer).init();
     }
 
-    private BreakTimeProvider breakProvider() {
-        return (BreakTimeProvider) consumer;
+    private ToggleTimeProvider toggle() {
+        return (ToggleTimeProvider) consumer;
     }
 
     private SelectTimeProvider main() {
@@ -37,27 +37,27 @@ public class BreakTimeProviderTest extends AbstractTimeConsumerTestBase {
 
     @Test
     public void testChangeAndChangeBack() {
-        assertFalse(breakProvider().isBreakActive());
+        assertFalse(toggle().isAlternateActive());
         assertSame(internal, consumer.getFollowedTimeProvider());
-        breakProvider().setBreakActive(true);
-        assertTrue(breakProvider().isBreakActive());
+        toggle().setAlternateActive(true);
+        assertTrue(toggle().isAlternateActive());
         assertSame(computer, consumer.getFollowedTimeProvider());
-        breakProvider().setBreakActive(false);
+        toggle().setAlternateActive(false);
         assertSame(internal, consumer.getFollowedTimeProvider());
     }
 
     @Test
     public void testLinkInUseChanges() {
         TimeProvider lcc = new LccLikeTimeProviderScaffold("IULCC");
-        breakProvider().setBreakTimeProvider(lcc);
-        assertSame(internal, consumer.getFollowedTimeProvider(), "the break is not active");
-        breakProvider().setNormalTimeProvider(lcc);
+        toggle().setAlternateTimeProvider(lcc);
+        assertSame(internal, consumer.getFollowedTimeProvider(), "the alternate is not active");
+        toggle().setDefaultTimeProvider(lcc);
         assertSame(lcc, consumer.getFollowedTimeProvider(), "follows the new one immediately");
     }
 
     @Test
     public void testMessageNamesTheGenerator() {
-        breakProvider().setNormalTimeProvider(computer);
+        toggle().setDefaultTimeProvider(computer);
         main().setFollowedTimeProvider(consumer);
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> main().stop());
         assertEquals("IUMainTimeProvider can't start or stop, because it follows IUSystemClock", ex.getMessage());
@@ -65,8 +65,8 @@ public class BreakTimeProviderTest extends AbstractTimeConsumerTestBase {
 
     @Test
     public void testNullIsMain() {
-        breakProvider().setNormalTimeProvider(null);
-        assertNull(breakProvider().getNormalTimeProvider());
+        toggle().setDefaultTimeProvider(null);
+        assertNull(toggle().getDefaultTimeProvider());
         assertSame(main(), consumer.getFollowedTimeProvider());
         main().setFollowedTimeProvider(computer);
         assertSame(main(), consumer.getFollowedTimeProvider());
@@ -76,32 +76,32 @@ public class BreakTimeProviderTest extends AbstractTimeConsumerTestBase {
     @Test
     public void testLoopThroughLinkNotInUse() {
         main().setFollowedTimeProvider(consumer);
-        assertThrows(IllegalArgumentException.class, () -> breakProvider().setBreakTimeProvider(null));
-        assertSame(computer, breakProvider().getBreakTimeProvider(), "no change when refused");
-        assertThrows(IllegalArgumentException.class, () -> breakProvider().setNormalTimeProvider(main()));
-        assertSame(internal, breakProvider().getNormalTimeProvider(), "no change when refused");
+        assertThrows(IllegalArgumentException.class, () -> toggle().setAlternateTimeProvider(null));
+        assertSame(computer, toggle().getAlternateTimeProvider(), "no change when refused");
+        assertThrows(IllegalArgumentException.class, () -> toggle().setDefaultTimeProvider(main()));
+        assertSame(internal, toggle().getDefaultTimeProvider(), "no change when refused");
     }
 
     @Test
     public void testStopOld() {
         internal.start();
-        breakProvider().setBreakActive(true);
+        toggle().setAlternateActive(true);
         assertTrue(internal.isRunning(), "the option is off by default");
-        breakProvider().setBreakActive(false);
+        toggle().setAlternateActive(false);
 
-        breakProvider().setStopOld(true);
-        breakProvider().setBreakActive(true);
+        toggle().setStopOld(true);
+        toggle().setAlternateActive(true);
         assertFalse(internal.isRunning(), "stopped");
         assertTrue(consumer.isRunning(), "the computer time provider runs");
     }
 
     @Test
     public void testStopOldThatCannotStop() {
-        breakProvider().setNormalTimeProvider(computer);
-        breakProvider().setBreakTimeProvider(internal);
-        breakProvider().setStopOld(true);
-        assertDoesNotThrow(() -> breakProvider().setBreakActive(true));
-        assertTrue(breakProvider().isBreakActive());
+        toggle().setDefaultTimeProvider(computer);
+        toggle().setAlternateTimeProvider(internal);
+        toggle().setStopOld(true);
+        assertDoesNotThrow(() -> toggle().setAlternateActive(true));
+        assertTrue(toggle().isAlternateActive());
         assertSame(internal, consumer.getFollowedTimeProvider());
     }
 
@@ -109,20 +109,20 @@ public class BreakTimeProviderTest extends AbstractTimeConsumerTestBase {
     public void testStopOldSameGenerator() {
         internal.start();
         SelectTimeProvider other = new SelectTimeProvider("IUOTHER", internal).init();
-        breakProvider().setBreakTimeProvider(other);
-        breakProvider().setStopOld(true);
-        breakProvider().setBreakActive(true);
-        assertTrue(internal.isRunning(), "it also gives the time in the break");
-        breakProvider().setBreakTimeProvider(computer);
+        toggle().setAlternateTimeProvider(other);
+        toggle().setStopOld(true);
+        toggle().setAlternateActive(true);
+        assertTrue(internal.isRunning(), "it also gives the alternate time");
+        toggle().setAlternateTimeProvider(computer);
         other.dispose();
     }
 
     @Test
     public void testNoAutomaticStart() {
         internal.start();
-        breakProvider().setStopOld(true);
-        breakProvider().setBreakActive(true);
-        breakProvider().setBreakActive(false);
+        toggle().setStopOld(true);
+        toggle().setAlternateActive(true);
+        toggle().setAlternateActive(false);
         assertFalse(internal.isRunning(), "the user starts it");
         assertFalse(consumer.isRunning());
     }
@@ -130,12 +130,12 @@ public class BreakTimeProviderTest extends AbstractTimeConsumerTestBase {
     @Test
     public void testMessage() {
         LccLikeTimeProviderScaffold lcc = new LccLikeTimeProviderScaffold("IULCC");
-        breakProvider().setBreakTimeProvider(lcc);
-        breakProvider().setBreakMessage("Dinner break");
-        assertNull(consumer.getMessage(), "no break");
+        toggle().setAlternateTimeProvider(lcc);
+        toggle().setAlternateMessage("Dinner break");
+        assertNull(consumer.getMessage(), "alternate not active");
         List<PropertyChangeEvent> events = recordEvents(consumer);
 
-        breakProvider().setBreakActive(true);
+        toggle().setAlternateActive(true);
         assertEquals("Dinner break", consumer.getMessage());
         assertMessageEvent(events, null, "Dinner break");
 
@@ -147,8 +147,8 @@ public class BreakTimeProviderTest extends AbstractTimeConsumerTestBase {
         assertEquals("Dinner break", consumer.getMessage());
         assertMessageEvent(events, "LCC network is down", "Dinner break");
 
-        breakProvider().setBreakActive(false);
-        assertNull(consumer.getMessage(), "no break");
+        toggle().setAlternateActive(false);
+        assertNull(consumer.getMessage(), "alternate not active");
         assertMessageEvent(events, "Dinner break", null);
     }
 

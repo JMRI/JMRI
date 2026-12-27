@@ -6,31 +6,31 @@ import jmri.InstanceManager;
 import jmri.configurexml.JmriConfigureXmlException;
 import jmri.time.TimeProvider;
 import jmri.time.TimeProviderManager;
-import jmri.time.implementation.BreakTimeProvider;
+import jmri.time.implementation.ToggleTimeProvider;
 
 import org.jdom2.Element;
 
 /**
- * Store and load a BreakTimeProvider.
+ * Store and load a ToggleTimeProvider.
  */
-public class BreakTimeProviderXml extends AbstractTimeConsumerXml {
+public class ToggleTimeProviderXml extends AbstractTimeConsumerXml {
 
     @Override
     public Element store(Object o) {
-        BreakTimeProvider p = (BreakTimeProvider) o;
+        ToggleTimeProvider p = (ToggleTimeProvider) o;
 
-        Element element = new Element("BreakTimeProvider");
+        Element element = new Element("ToggleTimeProvider");
         element.setAttribute("class", this.getClass().getName());
         element.addContent(new Element("systemName").addContent(p.getSystemName()));
 
         storeCommon(p, element);
 
-        storeLink(element, "normal", p.getNormalTimeProvider());
-        storeLink(element, "break", p.getBreakTimeProvider());
-        element.addContent(new Element("breakActive").addContent(p.isBreakActive() ? "yes" : "no"));
+        storeLink(element, "default", p.getDefaultTimeProvider());
+        storeLink(element, "alternate", p.getAlternateTimeProvider());
+        element.addContent(new Element("alternateActive").addContent(p.isAlternateActive() ? "yes" : "no"));
         element.addContent(new Element("stopOld").addContent(p.isStopOld() ? "yes" : "no"));
-        if (p.getBreakMessage() != null) {
-            element.addContent(new Element("breakMessage").addContent(p.getBreakMessage()));
+        if (p.getAlternateMessage() != null) {
+            element.addContent(new Element("alternateMessage").addContent(p.getAlternateMessage()));
         }
 
         return element;
@@ -50,7 +50,7 @@ public class BreakTimeProviderXml extends AbstractTimeConsumerXml {
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class).getBySystemName(sys);
 
         if (tp == null) {
-            tp = new BreakTimeProvider(sys, getInternalTimeProvider(), getInternalTimeProvider()).init();
+            tp = new ToggleTimeProvider(sys, getInternalTimeProvider(), getInternalTimeProvider()).init();
             InstanceManager.getDefault(TimeProviderManager.class).register(tp);
         }
 
@@ -60,9 +60,9 @@ public class BreakTimeProviderXml extends AbstractTimeConsumerXml {
 
         loadCommon(tp, shared);
 
-        if (tp instanceof BreakTimeProvider) {
-            ((BreakTimeProvider) tp).setStopOld("yes".equals(shared.getChildTextTrim("stopOld")));
-            ((BreakTimeProvider) tp).setBreakMessage(shared.getChildText("breakMessage"));
+        if (tp instanceof ToggleTimeProvider) {
+            ((ToggleTimeProvider) tp).setStopOld("yes".equals(shared.getChildTextTrim("stopOld")));
+            ((ToggleTimeProvider) tp).setAlternateMessage(shared.getChildText("alternateMessage"));
         }
 
         return true;
@@ -73,14 +73,14 @@ public class BreakTimeProviderXml extends AbstractTimeConsumerXml {
     public boolean loadLinks(Element shared) {
         String sys = getSystemName(shared);
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class).getBySystemName(sys);
-        if (!(tp instanceof BreakTimeProvider)) {
+        if (!(tp instanceof ToggleTimeProvider)) {
             return true;
         }
-        BreakTimeProvider p = (BreakTimeProvider) tp;
-        boolean normalLoaded = loadLink(shared, "normal", p::setNormalTimeProvider);
-        boolean breakLoaded = loadLink(shared, "break", p::setBreakTimeProvider);
-        p.loadBreakActive("yes".equals(shared.getChildTextTrim("breakActive")));
-        return normalLoaded && breakLoaded;
+        ToggleTimeProvider p = (ToggleTimeProvider) tp;
+        boolean defaultLoaded = loadLink(shared, "default", p::setDefaultTimeProvider);
+        boolean alternateLoaded = loadLink(shared, "alternate", p::setAlternateTimeProvider);
+        p.loadAlternateActive("yes".equals(shared.getChildTextTrim("alternateActive")));
+        return defaultLoaded && alternateLoaded;
     }
 
 }
