@@ -47,6 +47,28 @@ public class Z21XNetTurnoutTest extends jmri.jmrix.lenz.XNetTurnoutTest {
                 "thrown message");
     }
 
+    /**
+     * A second command, asked for before the command station has answered the
+     * first, is sent after that answer, and not kept until the next command.
+     */
+    @Test
+    public void testSecondCommandBeforeReply() {
+        XNetTurnout turnout = (XNetTurnout) t;
+        t.setCommandedState(Turnout.THROWN);
+        checkThrownMsgSent();
+        t.setCommandedState(Turnout.CLOSED);
+        turnout.message(lnis.outbound.lastElement());
+        turnout.message(new XNetReply("43 00 14 02 55")); // thrown
+        checkClosedMsgSent();
+
+        turnout.message(lnis.outbound.lastElement());
+        turnout.message(new XNetReply("43 00 14 01 56")); // closed
+        checkClosedOffSent();
+        assertEquals(Turnout.CLOSED, t.getKnownState());
+        t.setCommandedState(Turnout.THROWN);
+        checkThrownMsgSent();
+    }
+
     // Test the Z21XNetTurnout message sequence.
     @Test
     @Override

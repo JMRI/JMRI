@@ -112,9 +112,13 @@ public class Z21XNetTurnout extends XNetTurnout {
               if(internalState == COMMANDSENT) {
                 /* the command was successfully received */
                 sendOffMessage(messageState);  // turn off the repetition on the track.
-                // and check to see if there are any more queued messages.
+              }
+              if (internalState == IDLE) {
+                // The off message has been sent, above or by the change of
+                // known state. Send the next command, if one was asked for
+                // while this one was on its way.
                 sendQueuedMessage();
-             }
+              }
           }
         } else {
           super.message(l); // the XpressNetTurnout code
