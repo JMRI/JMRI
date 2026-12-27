@@ -286,6 +286,19 @@ public class AutoTrainsFrame extends jmri.util.JmriJFrame {
         private JSlider speedSlider;
         private JButton manualButton;
 
+        /*
+         * Listens to the train's throttle, once: a listener left on it keeps
+         * the throttle in use after the train has ended.
+         */
+        private void listenToThrottle() {
+            if (throttleListener != null && throttle == autoActiveTrain.getThrottle()) {
+                return;
+            }
+            throttle = autoActiveTrain.getThrottle();
+            throttleListener = this::handleThrottleListen;
+            jmri.InstanceManager.throttleManagerInstance().attachListener(throttle.getLocoAddress(), throttleListener);
+        }
+
         private void handleThrottleListen(java.beans.PropertyChangeEvent e) {
             if (!e.getPropertyName().equals(Throttle.SPEEDSETTING) && !e.getPropertyName().equals(Throttle.ISFORWARD)) {
                 return; // ignore if not speed or direction
@@ -384,19 +397,13 @@ public class AutoTrainsFrame extends jmri.util.JmriJFrame {
                     throttleStatus.setVisible(false);
                     jmri.InstanceManager.throttleManagerInstance().removeListener(throttle.getLocoAddress(),
                             throttleListener);
+                    throttleListener = null;
                 } else if (newValue == ActiveTrain.AUTOMATIC) {
                     log.trace("[{}]:Set auto", autoActiveTrain.getActiveTrain().getActiveTrainName());
                     if (throttle == null && autoActiveTrain.getThrottle() != null
                             || oldValue == ActiveTrain.DISPATCHED) {
                         log.trace("[{}]:Set new throttle", autoActiveTrain.getActiveTrain().getActiveTrainName());
-                        throttle = autoActiveTrain.getThrottle();
-                        throttleListener = new java.beans.PropertyChangeListener() {
-                            @Override
-                            public void propertyChange(java.beans.PropertyChangeEvent e) {
-                                handleThrottleListen(e);
-                            }
-                        };
-                        jmri.InstanceManager.throttleManagerInstance().attachListener(throttle.getLocoAddress(), throttleListener);
+                        listenToThrottle();
                         rosterEntry = autoActiveTrain.getRosterEntry();
                         setStatusLabelWidth();
                         stopButton.setText(Bundle.getMessage("StopButton"));
@@ -433,14 +440,7 @@ public class AutoTrainsFrame extends jmri.util.JmriJFrame {
                     log.trace("[{}]:Set auto STATUS RUNNING", autoActiveTrain.getActiveTrain().getActiveTrainName());
                     if (throttle == null && autoActiveTrain.getThrottle() != null) {
                         log.debug("[{}]:Set new throttle", autoActiveTrain.getActiveTrain().getActiveTrainName());
-                        throttle = autoActiveTrain.getThrottle();
-                        throttleListener = new java.beans.PropertyChangeListener() {
-                            @Override
-                            public void propertyChange(java.beans.PropertyChangeEvent e) {
-                                handleThrottleListen(e);
-                            }
-                        };
-                        jmri.InstanceManager.throttleManagerInstance().attachListener(throttle.getLocoAddress(), throttleListener);
+                        listenToThrottle();
                         rosterEntry = autoActiveTrain.getRosterEntry();
                         setStatusLabelWidth();
                     }
