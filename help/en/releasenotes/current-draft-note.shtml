@@ -511,7 +511,7 @@
     <h3>OperationsPro</h3>
         <a id="Operations" name="Operations"></a>
         <ul>
-            <li></li>
+            <li>OperationsPro now uses the time to switch one car when calculating how long it takes to switch a kernel at a location.</li>
         </ul>
 
    <h3>Panel Editor</h3>
