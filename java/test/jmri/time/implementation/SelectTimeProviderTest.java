@@ -82,7 +82,7 @@ public class SelectTimeProviderTest extends AbstractTimeConsumerTestBase {
         SelectTimeProvider second = new SelectTimeProvider("IUSECOND", null).init();
         assertSame(main, second.getFollowedTimeProvider());
         second.dispose();
-        assertThrows(IllegalArgumentException.class, () -> main.setFollowedTimeProvider(null));
+        assertThrows(JmriTimeProviderLoopException.class, () -> main.setFollowedTimeProvider(null));
     }
 
     @Test
@@ -91,7 +91,7 @@ public class SelectTimeProviderTest extends AbstractTimeConsumerTestBase {
         SelectTimeProvider second = new SelectTimeProvider("IUSECOND", first).init();
         SelectTimeProvider third = new SelectTimeProvider("IUTHIRD", second).init();
         for (TimeProvider tp : List.of(first, second, third)) {
-            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+            JmriTimeProviderLoopException ex = assertThrows(JmriTimeProviderLoopException.class,
                     () -> first.setFollowedTimeProvider(tp));
             assertTrue(ex.getMessage().contains(tp.getDisplayName()), ex.getMessage());
             assertSame(internal, first.getFollowedTimeProvider(), "no change when refused");
@@ -110,7 +110,7 @@ public class SelectTimeProviderTest extends AbstractTimeConsumerTestBase {
                 return Set.of(computer, first);
             }
         }.init();
-        assertThrows(IllegalArgumentException.class, () -> first.setFollowedTimeProvider(other));
+        assertThrows(JmriTimeProviderLoopException.class, () -> first.setFollowedTimeProvider(other));
         other.dispose();
     }
 

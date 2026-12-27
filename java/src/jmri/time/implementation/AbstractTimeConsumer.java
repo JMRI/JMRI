@@ -154,11 +154,11 @@ public abstract class AbstractTimeConsumer extends AbstractTimeProvider
     /**
      * Check that this time provider can follow another one without a loop.
      * @param newFollowed the time provider to follow
-     * @throws IllegalArgumentException if there would be a loop
+     * @throws JmriTimeProviderLoopException if there would be a loop
      */
-    protected void checkNoLoop(@Nonnull TimeProvider newFollowed) throws IllegalArgumentException {
+    protected void checkNoLoop(@Nonnull TimeProvider newFollowed) throws JmriTimeProviderLoopException {
         if (leadsToThis(newFollowed, Collections.newSetFromMap(new IdentityHashMap<>()))) {
-            throw new IllegalArgumentException(Bundle.getMessage("TimeProviderLoop",
+            throw new JmriTimeProviderLoopException(Bundle.getMessage("TimeProviderLoop",
                     getDisplayName(), newFollowed.getDisplayName()));
         }
     }

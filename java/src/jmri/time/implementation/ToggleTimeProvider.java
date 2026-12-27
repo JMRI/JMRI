@@ -7,6 +7,7 @@ import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
 
 import jmri.InvokeOnGuiThread;
+import jmri.time.JmriTimeProviderLoopException;
 import jmri.time.RunSetter;
 import jmri.time.TimeProvider;
 
@@ -58,10 +59,10 @@ public class ToggleTimeProvider extends AbstractTimeConsumer {
     /**
      * Set the time provider that this toggle follows when the alternate is not active.
      * @param timeProvider the time provider, or null for the main time provider
-     * @throws IllegalArgumentException if there would be a loop
+     * @throws JmriTimeProviderLoopException if there would be a loop
      */
     @InvokeOnGuiThread
-    public void setDefaultTimeProvider(@CheckForNull TimeProvider timeProvider) throws IllegalArgumentException {
+    public void setDefaultTimeProvider(@CheckForNull TimeProvider timeProvider) throws JmriTimeProviderLoopException {
         checkNoLoop(mainIfNull(timeProvider));
         _defaultTimeProvider = timeProvider;
         changeFollowed(getSelected());
@@ -79,10 +80,10 @@ public class ToggleTimeProvider extends AbstractTimeConsumer {
     /**
      * Set the time provider that this toggle follows when the alternate is active.
      * @param timeProvider the time provider, or null for the main time provider
-     * @throws IllegalArgumentException if there would be a loop
+     * @throws JmriTimeProviderLoopException if there would be a loop
      */
     @InvokeOnGuiThread
-    public void setAlternateTimeProvider(@CheckForNull TimeProvider timeProvider) throws IllegalArgumentException {
+    public void setAlternateTimeProvider(@CheckForNull TimeProvider timeProvider) throws JmriTimeProviderLoopException {
         checkNoLoop(mainIfNull(timeProvider));
         _alternateTimeProvider = timeProvider;
         changeFollowed(getSelected());

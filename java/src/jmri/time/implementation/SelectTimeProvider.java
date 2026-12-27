@@ -7,6 +7,7 @@ import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
 
 import jmri.InvokeOnGuiThread;
+import jmri.time.JmriTimeProviderLoopException;
 import jmri.time.TimeProvider;
 
 /**
@@ -38,10 +39,10 @@ public class SelectTimeProvider extends AbstractTimeConsumer {
     /**
      * Set the time provider to follow.
      * @param timeProvider the time provider, or null for the main time provider
-     * @throws IllegalArgumentException if there would be a loop
+     * @throws JmriTimeProviderLoopException if there would be a loop
      */
     @InvokeOnGuiThread
-    public void setFollowedTimeProvider(@CheckForNull TimeProvider timeProvider) throws IllegalArgumentException {
+    public void setFollowedTimeProvider(@CheckForNull TimeProvider timeProvider) throws JmriTimeProviderLoopException {
         TimeProvider newFollowed = mainIfNull(timeProvider);
         checkNoLoop(newFollowed);
         changeFollowed(newFollowed);

@@ -7,6 +7,7 @@ import javax.annotation.Nonnull;
 
 import jmri.InstanceManager;
 import jmri.managers.configurexml.AbstractNamedBeanManagerConfigXML;
+import jmri.time.JmriTimeProviderLoopException;
 import jmri.time.TimeProvider;
 import jmri.time.TimeProviderManager;
 import jmri.time.implementation.InternalTimeProvider;
@@ -66,7 +67,7 @@ public abstract class AbstractTimeConsumerXml extends AbstractNamedBeanManagerCo
         try {
             setter.accept(tp);
             return true;
-        } catch (IllegalArgumentException ex) {
+        } catch (JmriTimeProviderLoopException ex) {
             log.debug("Link refused", ex);
             return false;
         }

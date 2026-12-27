@@ -76,9 +76,9 @@ public class ToggleTimeProviderTest extends AbstractTimeConsumerTestBase {
     @Test
     public void testLoopThroughLinkNotInUse() {
         main().setFollowedTimeProvider(consumer);
-        assertThrows(IllegalArgumentException.class, () -> toggle().setAlternateTimeProvider(null));
+        assertThrows(JmriTimeProviderLoopException.class, () -> toggle().setAlternateTimeProvider(null));
         assertSame(computer, toggle().getAlternateTimeProvider(), "no change when refused");
-        assertThrows(IllegalArgumentException.class, () -> toggle().setDefaultTimeProvider(main()));
+        assertThrows(JmriTimeProviderLoopException.class, () -> toggle().setDefaultTimeProvider(main()));
         assertSame(internal, toggle().getDefaultTimeProvider(), "no change when refused");
     }
 
