@@ -51,6 +51,13 @@ public class InternalTimeProviderManagerTest {
     }
 
     @Test
+    public void testDeleteMessage() {
+        PropertyVetoException ex = assertThrows(PropertyVetoException.class,
+                () -> manager.deleteBean(manager.getTimeProvider(), Manager.PROPERTY_CAN_DELETE));
+        assertEquals("The main time provider can't be deleted", ex.getMessage());
+    }
+
+    @Test
     public void testFollowedCannotBeDeleted() {
         JUnitUtil.useComputerTimeProvider();
         TimeProvider main = manager.getTimeProvider();
