@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import jmri.NamedBean;
@@ -14,6 +15,7 @@ import jmri.jmrit.simulation.SimulationTestLayouts;
 import jmri.jmrit.simulation.SimulationTestUtil;
 import jmri.jmrit.simulation.VirtualTrain;
 import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
 
 import org.junit.jupiter.api.*;
@@ -117,6 +119,11 @@ public class BackAndForthRestartScenarioTest {
 
     @AfterEach
     public void tearDown() {
+        // still on its way: ended before it is taken off the track, or Dispatcher warns that it is in no Section
+        for (ActiveTrain at : List.copyOf(s.dispatcher().getActiveTrainsList())) {
+            ThreadingUtil.runOnLayout(() -> s.dispatcher().terminateActiveTrain(at, true, false));
+        }
+        s.dispatcher().queueWaitForEmpty();
         s.dispose();
         JUnitUtil.tearDown();
     }
