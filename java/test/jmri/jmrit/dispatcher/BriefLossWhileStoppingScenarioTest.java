@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.File;
 import java.io.IOException;
 import java.util.Objects;
+import java.util.concurrent.CountDownLatch;
 import java.util.function.Consumer;
 
 import jmri.Block;
@@ -141,6 +142,28 @@ public class BriefLossWhileStoppingScenarioTest {
         ActiveTrain at = runIntoMain(info -> { });
         lose(100);
         assertStopsAt(at, LENGTH_MM);
+    }
+
+    /**
+     * Seen again just as the time runs out, the change to occupied waiting
+     * behind that: the train was taken to have come into Main anew, and ran
+     * past its stopping point by as far as it already was in it.
+     */
+    @Test
+    public void testSeenAgainAsTheTimeRunsOut() throws IOException, NamedBean.BadNameException {
+        ActiveTrain at = runIntoMain(this::byDistance);
+        s.waitFor(() -> frontMm() > 200.0, "further into Main");
+        ThreadingUtil.runOnLayout(() -> setMain(Sensor.INACTIVE));
+        CountDownLatch lostKnown = new CountDownLatch(1);
+        CountDownLatch goOn = new CountDownLatch(1);
+        at.queueBlockStateChange(() -> { // after Main's change; what comes later waits for this
+            lostKnown.countDown();
+            JUnitUtil.waitFor(() -> goOn.getCount() == 0, "let go on");
+        });
+        JUnitUtil.waitFor(() -> lostKnown.getCount() == 0, "Main's change dealt with");
+        seenAgainAfter(AutoActiveTrain.LOSS_ALLOWED_MS + 100);
+        goOn.countDown();
+        assertStopsAt(at, 900.0);
     }
 
     /** Not seen again in time: stopped, long before its stopping point. */

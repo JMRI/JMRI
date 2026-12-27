@@ -4185,7 +4185,9 @@ public class AutoActiveTrain implements ThrottleListener {
                 _activeTrain.queueBlockStateChange(() -> {
                     if (_lossTimer == this) {
                         _lossTimer = null;
-                        if (!_activeTrain.isTerminating()) {
+                        // shown occupied again just as the time ran out: that change, waiting to be dealt with
+                        // after this, is the train seen again, not come into the Block anew
+                        if (b.getState() != Block.OCCUPIED && !_activeTrain.isTerminating()) {
                             handleBlockStateChange(as, b, Block.UNOCCUPIED);
                         }
                     }
