@@ -849,6 +849,37 @@ public interface TrainRecord extends PropertyChangeProvider {
     }
 
     /**
+     * The train this one was uncoupled from, while it is stock left standing
+     * with no loco: it can't move by itself, so it is never taken to have
+     * entered a Block. It is no longer standing once it has a loco's roster
+     * entry, or another train has been joined to it.
+     *
+     * @return that train's name when it was uncoupled, or null if this train
+     *         isn't stock left standing
+     * @see #setLeftStandingBy(String)
+     * @since 5.19.4
+     */
+    @CheckForNull
+    default String getLeftStandingBy() {
+        return null;
+    }
+
+    /**
+     * Say that this is stock left standing with no loco, or that it isn't.
+     *
+     * @param train the name of the train it was uncoupled from; null or empty
+     *              if it isn't stock left standing
+     * @throws IllegalArgumentException if a train's name is given and this
+     *                                  record has a loco's roster entry
+     * @see #getLeftStandingBy()
+     * @since 5.19.4
+     */
+    @InvokeOnLayoutThread
+    default void setLeftStandingBy(@CheckForNull String train) {
+        // a record that keeps no such thing has nothing to do
+    }
+
+    /**
      * Why the train is in a Block.
      *
      * @param block one of {@link #getBlocks()}
@@ -973,6 +1004,18 @@ public interface TrainRecord extends PropertyChangeProvider {
              * @since 5.19.2
              */
             RESTORED,
+            /**
+             * Uncoupled from its train and left standing.
+             *
+             * @since 5.19.4
+             */
+            LEFT_STANDING,
+            /**
+             * Coupled to stock that was standing: it is where both were.
+             *
+             * @since 5.19.4
+             */
+            JOINED,
             /** No longer placed anywhere. */
             UNPLACED,
             /** Entered a Block next to one of its ends: its sensor went occupied. */
@@ -1196,7 +1239,14 @@ public interface TrainRecord extends PropertyChangeProvider {
         /** Detection sees the front and the rear. */
         HEAD_AND_TAIL,
         /** A list of detection markers given for this train. */
-        CUSTOM
+        CUSTOM,
+        /**
+         * Detection sees no part of it, as stock with no loco may not be
+         * seen: a Block that shows empty doesn't say it isn't there.
+         *
+         * @since 5.19.4
+         */
+        NOT_DETECTED
     }
 
     /**
@@ -1479,9 +1529,11 @@ public interface TrainRecord extends PropertyChangeProvider {
          * The markers for one of the standard detection settings.
          *
          * @param detection {@link Detection#ENTIRE_TRAIN},
-         *                  {@link Detection#HEAD_ONLY} or
-         *                  {@link Detection#HEAD_AND_TAIL}
-         * @return the markers, front first
+         *                  {@link Detection#HEAD_ONLY},
+         *                  {@link Detection#HEAD_AND_TAIL} or
+         *                  {@link Detection#NOT_DETECTED}
+         * @return the markers, front first; none for
+         *         {@link Detection#NOT_DETECTED}
          * @throws IllegalArgumentException for {@link Detection#CUSTOM}, which
          *                                  has no standard markers
          */
@@ -1498,6 +1550,8 @@ public interface TrainRecord extends PropertyChangeProvider {
                 case HEAD_AND_TAIL:
                     list.add(front(null));
                     list.add(rear(null));
+                    break;
+                case NOT_DETECTED:
                     break;
                 case CUSTOM:
                 default:

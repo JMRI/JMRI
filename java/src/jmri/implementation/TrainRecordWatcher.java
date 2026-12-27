@@ -342,10 +342,16 @@ public class TrainRecordWatcher {
         List<Candidate> candidates = new ArrayList<>();
         DefaultTrainRecord kept = null;
         for (DefaultTrainRecord r : records.get()) {
-            if (!r.isPlaced() || r.isDisposed()) {
+            if (!r.isPlaced() || r.isDisposed() || isNeverSeen(r)) {
                 continue;
             }
             List<Block> blocks = r.getBlocks();
+            if (r.getLeftStandingBy() != null) {
+                if (blocks.contains(block)) {
+                    kept = r; // seen again, unless a train has come in to it (below)
+                }
+                continue; // it can't enter a Block by itself
+            }
             if (blocks.contains(block)) {
                 if (r.getConfidence() == Confidence.ESTIMATED) {
                     kept = r; // seen again, unless another train may have entered (below)
@@ -751,7 +757,7 @@ public class TrainRecordWatcher {
         jmri.BasicRosterEntry entry = r.getFirstRosterEntry();
         jmri.LocoAddress lead = entry == null ? null : entry.getDccLocoAddress();
         if (lead == null) {
-            return null;
+            return r.getLeftStandingBy() != null ? Boolean.FALSE : null;
         }
         TrainRecord.SpeedCommand last = null;
         for (TrainRecord.SpeedCommand c : r.getCommands(lead)) {
@@ -810,7 +816,7 @@ public class TrainRecordWatcher {
     private List<Candidate> throughDarkBlocks(Block block, long timeNanos, Instant time) {
         List<Candidate> candidates = new ArrayList<>();
         for (DefaultTrainRecord r : records.get()) {
-            if (!r.isPlaced() || r.isDisposed()) {
+            if (!r.isPlaced() || r.isDisposed() || r.getLeftStandingBy() != null) {
                 continue;
             }
             List<Block> blocks = r.getBlocks();
@@ -1184,13 +1190,23 @@ public class TrainRecordWatcher {
         if (pending != null) {
             restore(block, pending);
         }
+        // stock left standing stays where it is, unless what emptied the Block may be the train it was uncoupled
+        // from drawing away: where the cut was isn't known
+        boolean trainWasHere = records.get().stream().anyMatch(r -> !r.isDisposed() && r.getLeftStandingBy() == null
+                && r.getBlocks().contains(block));
         for (DefaultTrainRecord r : records.get()) {
-            if (!r.isPlaced() || r.isDisposed()) {
+            if (!r.isPlaced() || r.isDisposed() || isNeverSeen(r)) {
                 continue;
             }
             List<Block> blocks = r.getBlocks();
             int i = blocks.indexOf(block);
             if (i < 0) {
+                continue;
+            }
+            if (r.getLeftStandingBy() != null && !trainWasHere) {
+                if (r.getConfidence() == Confidence.CONFIRMED) {
+                    r.setConfidence(Confidence.ESTIMATED, reason(Reason.Rule.KEPT_AFTER_DROPOUT, block, Instant.now()));
+                }
                 continue;
             }
             boolean atEnd = (i == 0 || i == blocks.size() - 1);
@@ -1576,7 +1592,8 @@ public class TrainRecordWatcher {
      * @param i      the index of one of them, not at an end
      * @return true if the train's leading end is known, at least one Block
      *         between this one and the trailing end has a detector, and
-     *         every such detector has stopped seeing the train
+     *         every such detector has stopped seeing the train, or sees
+     *         stock left standing there
      */
     private boolean behindSeenEmpty(DefaultTrainRecord r, List<Block> blocks, int i) {
         if (r.getLeadingEnd() == null) {
@@ -1590,12 +1607,38 @@ public class TrainRecordWatcher {
                 continue;
             }
             Watched w = watched.get(b);
-            if (w == null || !w.rawEmpty) {
+            if ((w == null || !w.rawEmpty) && !holdsStandingStock(b, r)) {
                 return false;
             }
             any = true;
         }
         return any;
+    }
+
+    /**
+     * @param block a Block
+     * @param r     a train
+     * @return true if other stock, left standing where detection sees it, is
+     *         in the Block, so that it shows occupied whether or not the train
+     *         is there
+     */
+    private boolean holdsStandingStock(@Nonnull Block block, @Nonnull DefaultTrainRecord r) {
+        for (DefaultTrainRecord other : records.get()) {
+            if (other != r && !other.isDisposed() && other.getLeftStandingBy() != null && !isNeverSeen(other)
+                    && other.getBlocks().contains(block)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @param r a train's record
+     * @return true if detection sees no part of it, so that no detector says
+     *         anything about where it is
+     */
+    private static boolean isNeverSeen(@Nonnull DefaultTrainRecord r) {
+        return r.getDetection() == TrainRecord.Detection.NOT_DETECTED;
     }
 
     /**

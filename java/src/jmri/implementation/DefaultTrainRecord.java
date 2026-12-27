@@ -127,6 +127,7 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
     private final Map<Block, Reason> blockReasons = new HashMap<>();
     private Reason confidenceReason = null;
     private boolean identifiedByValue = false;
+    private String leftStandingBy = null;
 
     /**
      * Normalise a train name as for a user name.
@@ -227,6 +228,9 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         }
         List<BasicRosterEntry> old = getRosterEntries();
         rosterEntries = Collections.unmodifiableList(list);
+        if (!list.isEmpty()) {
+            leftStandingBy = null; // it has a loco now
+        }
         registry.rosterEntriesChanged(this);
         firePropertyChange(PROPERTY_ROSTER_ENTRIES, old, getRosterEntries());
     }
@@ -487,7 +491,8 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         Objects.requireNonNull(rule, "rule");
         if (rule != Reason.Rule.PLACED && rule != Reason.Rule.PLACED_BY_VALUE
                 && rule != Reason.Rule.PLACED_BY_DISPATCHER && rule != Reason.Rule.PLACED_BY_OPERATOR
-                && rule != Reason.Rule.RESTORED) {
+                && rule != Reason.Rule.RESTORED && rule != Reason.Rule.LEFT_STANDING
+                && rule != Reason.Rule.JOINED) {
             throw new IllegalArgumentException("not a rule that places: " + rule);
         }
         checkNotDisposed();
@@ -523,13 +528,35 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         setConfidence(rule == Reason.Rule.RESTORED ? Confidence.ESTIMATED : Confidence.CONFIRMED, reason);
         firePropertyChange(PROPERTY_BLOCKS, old, getBlocks());
         addToHistory(reason);
-        registry.placementChanged(this);
+        if (rule != Reason.Rule.LEFT_STANDING) {
+            // stock uncoupled was already there, in its train: nothing new has been put on the layout
+            registry.placementChanged(this);
+        }
     }
 
     /** {@inheritDoc} */
     @Override
     public boolean isIdentifiedByValue() {
         return identifiedByValue;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    @CheckForNull
+    public String getLeftStandingBy() {
+        return leftStandingBy;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    @InvokeOnLayoutThread
+    public void setLeftStandingBy(@CheckForNull String train) {
+        checkNotDisposed();
+        boolean standing = train != null && !train.trim().isEmpty();
+        if (standing && !rosterEntries.isEmpty()) {
+            throw new IllegalArgumentException("train " + name + " has a loco");
+        }
+        leftStandingBy = standing ? train : null;
     }
 
     /** {@inheritDoc} */
@@ -1001,7 +1028,7 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
 
     private static final Set<Reason.Rule> PLACING_OR_MOVING = EnumSet.of(Reason.Rule.PLACED,
             Reason.Rule.PLACED_BY_VALUE, Reason.Rule.PLACED_BY_DISPATCHER, Reason.Rule.PLACED_BY_OPERATOR,
-            Reason.Rule.RESTORED, Reason.Rule.UNPLACED,
+            Reason.Rule.RESTORED, Reason.Rule.UNPLACED, Reason.Rule.LEFT_STANDING, Reason.Rule.JOINED,
             Reason.Rule.ENTERED, Reason.Rule.ENTERED_THROUGH_DARK, Reason.Rule.SETTLED_BY_VALUE);
 
     /**

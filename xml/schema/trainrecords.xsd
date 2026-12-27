@@ -116,8 +116,17 @@
           <xs:enumeration value="HEAD_ONLY"/>
           <xs:enumeration value="HEAD_AND_TAIL"/>
           <xs:enumeration value="CUSTOM"/>
+          <xs:enumeration value="NOT_DETECTED"/>
         </xs:restriction>
       </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="leftStandingBy" type="xs:string">
+      <xs:annotation>
+        <xs:documentation>
+          For stock left standing with no loco: the train it was uncoupled
+          from.
+        </xs:documentation>
+      </xs:annotation>
     </xs:attribute>
     <xs:attribute name="enteredLength" type="TrainRecordLengthType"/>
     <xs:attribute name="measuredLength" type="TrainRecordLengthType"/>

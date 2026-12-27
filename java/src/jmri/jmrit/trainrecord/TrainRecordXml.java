@@ -44,6 +44,7 @@ final class TrainRecordXml {
     static final String ROSTER = "roster"; // NOI18N
     static final String ID_TAG = "idtag"; // NOI18N
     static final String COMPONENT = "component"; // NOI18N
+    static final String LEFT_STANDING_BY = "leftStandingBy"; // NOI18N
     static final String LENGTH = "length"; // NOI18N
     static final String FRONT_OVERHANG = "frontOverhang"; // NOI18N
     static final String REAR_OVERHANG = "rearOverhang"; // NOI18N
@@ -68,6 +69,9 @@ final class TrainRecordXml {
         e.setAttribute(NAME, r.getName());
         if (r.isDetectionSet()) {
             e.setAttribute(DETECTION, r.getDetection().name());
+        }
+        if (r.getLeftStandingBy() != null) {
+            e.setAttribute(LEFT_STANDING_BY, r.getLeftStandingBy());
         }
         Double entered = r.getLength(LengthSource.ENTERED);
         if (entered != null) {
@@ -188,6 +192,9 @@ final class TrainRecordXml {
             }
         }
 
+        if (r.getRosterEntries().isEmpty()) {
+            r.setLeftStandingBy(e.getAttributeValue(LEFT_STANDING_BY));
+        }
         if (!components.isEmpty()) {
             r.setTrainComponents(components);
         }
