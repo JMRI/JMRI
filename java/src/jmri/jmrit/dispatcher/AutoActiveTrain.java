@@ -3650,8 +3650,10 @@ public class AutoActiveTrain implements ThrottleListener {
                         _activeTrain.setTransitReversed(false);
                         log.debug("{}: back at the start of its Transit; its route {}", _activeTrain.getTrainName(),
                                 _activeTrain.getBlockList());
-                        // a ghost Block held for this train coming back: it goes out through it again
-                        GhostHold.turnBack(_activeTrain.getBlockList());
+                        if (turnsRound) {
+                            // a ghost Block held for this train coming back: it goes out through it again
+                            GhostHold.turnBack(_activeTrain.getBlockList());
+                        }
                         _activeTrain.resetAllAllocatedSections();
                         _previousBlock = null;
                         _headHasBeenIn.clear();

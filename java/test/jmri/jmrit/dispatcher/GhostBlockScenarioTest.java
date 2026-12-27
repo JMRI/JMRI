@@ -673,6 +673,50 @@ public class GhostBlockScenarioTest {
     }
 
     /**
+     * A train that goes round and round stops at the end of its Transit, just
+     * past a ghost Block it is still held on, and sets off round again. The
+     * ghost is behind it, and is let go of as it goes, so the train can come
+     * round through it again. It was watched as for a train coming back
+     * through it, so it stayed occupied for the next lap.
+     */
+    @Test
+    public void testTrainGoesRoundAgainWithTheGhostBehindIt() throws IOException, NamedBean.BadNameException,
+            jmri.JmriException {
+        s.block("West").setIsGhost(true);
+        Section main = s.section("Main", "West", "Main");
+        Section line1 = s.section("Line1", "East", "Line1");
+        Section east = s.section("East", "Main", "East");
+        Section line23 = s.section("Line2-3", "Line1", "Line2", "Line3");
+        Section line4 = s.section("Line4", "Line3", "Line4");
+        Section west = s.section("West", "Line4", "West");
+        Transit t = s.transit("Round", main, east, line1, line23, line4, west, main);
+        VirtualTrain train = s.place("Short", SimulationTestLayouts.Loco.DIESEL, 150, "Main", "West", 600);
+        TrainInfo info = s.trainInfo(t, SimulationTestLayouts.Loco.DIESEL, 150, "Main", "Main");
+        info.setResetWhenDone(true);
+        jmri.Sensor go = jmri.InstanceManager.sensorManagerInstance().provideSensor("IS_GO_AGAIN");
+        go.setKnownState(jmri.Sensor.INACTIVE);
+        info.setDelayedRestart(ActiveTrain.SENSORDELAY);
+        info.setRestartSensorName("IS_GO_AGAIN");
+        info.setResetRestartSensor(false);
+        info.setUseSpeedProfile(true);
+        info.setStopBySpeedProfile(true);
+        ActiveTrain at = s.run(info);
+
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Line2"), "in Line2");
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Main"), "round to Main");
+        s.waitForStop(at, train);
+        s.waitFor(() -> at.getStatus() == ActiveTrain.READY, "waiting to restart");
+        int held = s.block("West").getState();
+        JUnitUtil.setBeanState(go, jmri.Sensor.ACTIVE);
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Line2"), "in Line2 again");
+        assertEquals(Block.OCCUPIED, held, "the ghost was held while the train waited");
+        s.waitFor(() -> s.block("West").getState() == Block.UNOCCUPIED
+                || SimulationTestUtil.truth(train).getFrontBlock() == s.block("Line3"), "on to Line3");
+        assertEquals(Block.UNOCCUPIED, s.block("West").getState(), "the ghost let go of as the train went on");
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Main"), "round to Main again");
+    }
+
+    /**
      * A dark Block (no sensor at all) where the ghost would be, without the
      * Dark Blocks option: as before, the Block is undetected, so its
      * Section's occupancy is not known, and the train is stopped.
@@ -849,7 +893,9 @@ public class GhostBlockScenarioTest {
         assertTrue(SimulationTestUtil.truth(train).getFrontPositionMm() >= 295.0,
                 "its 300 mm all in Main, clear of the ghost: " + where() + " at "
                 + SimulationTestUtil.truth(train).getFrontPositionMm() + " mm");
-        s.waitFor(() -> s.block("West").getState() == Block.UNOCCUPIED, "the ghost let go of");
+        s.waitFor(() -> s.block("West").getState() == Block.UNOCCUPIED
+                || SimulationTestUtil.truth(train).getFrontBlock() == s.block("Line3"), "on to Line3");
+        assertEquals(Block.UNOCCUPIED, s.block("West").getState(), "the ghost let go of as the train went on");
     }
 
     /**
@@ -891,7 +937,9 @@ public class GhostBlockScenarioTest {
                 "on the ghost: " + where() + " at "
                 + SimulationTestUtil.truth(train).getFrontPositionMm() + " mm");
         if (clear) {
-            s.waitFor(() -> s.block("West").getState() == Block.UNOCCUPIED, "the ghost let go of");
+            s.waitFor(() -> s.block("West").getState() == Block.UNOCCUPIED
+                || SimulationTestUtil.truth(train).getFrontBlock() == s.block("Line3"), "on to Line3");
+        assertEquals(Block.UNOCCUPIED, s.block("West").getState(), "the ghost let go of as the train went on");
             assertFalse(ghost.get(0).contains(" West"), "with the train off it: " + ghost);
         } else {
             JUnitUtil.waitFor(500);
