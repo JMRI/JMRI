@@ -147,8 +147,7 @@ public interface TimeProvider extends NamedBean {
     /**
      * Can this time provider be the current time provider right now?
      * A time provider that can't, for example one that has no valid time from
-     * its hardware, is refused by
-     * {@link CurrentTimeProviderHandler#setCurrentTimeProvider(TimeProvider)}.
+     * its hardware, returns false.
      * When the value changes, the time provider fires
      * {@link #PROPERTY_CHANGE_CAN_BE_CURRENT}. For example, when its
      * connection closes, a time provider might return false and fire the event.

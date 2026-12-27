@@ -19,16 +19,14 @@
  * method says whether it can do it right now. Check both before making a change.
  * <p>
  * The {@link jmri.time.TimeProviderManager} keeps all the time providers. Its
- * {@link jmri.time.CurrentTimeProviderHandler} picks the current one, and any
- * time provider can be picked if {@link jmri.time.TimeProvider#canBeCurrent()}
- * says so. Listen to the handler, not the time provider, to hear from whichever
- * one is current. Clocks show the time of the current time provider. The current
- * time provider can be different from the generator, which the others follow; see
- * {@link jmri.time.TimeProvider#canBeGenerator()}.
+ * main time provider, from
+ * {@link jmri.time.TimeProviderManager#getTimeProvider()}, follows the one that
+ * the user selects. Listen to the main time provider to get the events of the
+ * selected one. Clocks show the time of the main time provider.
  * <p>
  * Code that uses {@link jmri.Timebase} doesn't need to know about any of this.
  * {@link jmri.time.implementation.DefaultTimebase} passes its calls on to the
- * current time provider.
+ * main time provider.
  * <p>
  * A panel file stores each time provider in the {@code timeProviders} element of
  * its manager. A time provider stores its own settings, but not its time. The

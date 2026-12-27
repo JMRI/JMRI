@@ -819,17 +819,27 @@ public class JUnitUtil {
 
     public static void initTimeProviderManager() {
         // Ensure we have the time provider manager
-        InstanceManager.getDefault(jmri.time.TimeProviderManager.class).getCurrentTimeProvider();
+        InstanceManager.getDefault(jmri.time.TimeProviderManager.class).getTimeProvider();
     }
 
     /**
-     * Make the computer clock the current time provider, which can't change
+     * Let the main time provider follow the computer clock, which can't change
      * its rate or stop.
      */
     public static void useComputerTimeProvider() {
         jmri.time.TimeProviderManager m = InstanceManager.getDefault(jmri.time.TimeProviderManager.class);
-        m.getCurrentTimeProviderHandler().setCurrentTimeProvider(
+        ((jmri.time.implementation.SelectTimeProvider) m.getTimeProvider()).setFollowedTimeProvider(
                 m.getBySystemName(m.makeSystemName("SystemClock")));
+    }
+
+    /**
+     * Get the internal time provider that the time provider manager makes.
+     * @return the internal time provider
+     */
+    public static jmri.time.implementation.InternalTimeProvider getInternalTimeProvider() {
+        jmri.time.TimeProviderManager m = InstanceManager.getDefault(jmri.time.TimeProviderManager.class);
+        return (jmri.time.implementation.InternalTimeProvider) m.getBySystemName(
+                m.makeSystemName(jmri.time.implementation.InternalTimeProvider.DEFAULT_NAME));
     }
 
     public static void disposeTimeProviderManager() {

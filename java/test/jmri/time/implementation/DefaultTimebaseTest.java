@@ -3,10 +3,13 @@ package jmri.time.implementation;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.text.SimpleDateFormat;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.ResourceBundle;
 
 import jmri.ClockControl;
 import jmri.ConfigureManager;
@@ -81,7 +84,7 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
         useComputerClock();
         Sensor sensor = clockRunningSensor();
         sensor.setKnownState(Sensor.INACTIVE);
-        JUnitAppender.assertWarnMessageStartingWith("Clock running sensor ignored since the clock jmri.time.implementation.ComputerTimeProvider cannot start or stop");
+        JUnitAppender.assertWarnMessageStartingWith("Clock running sensor ignored since the clock IUMainTimeProvider cannot start or stop");
         JUnitUtil.waitFor(() -> sensor.getKnownState() == Sensor.ACTIVE, "sensor back to match the running clock");
     }
 
@@ -94,8 +97,8 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
         element.setAttribute("startsettime", "yes");
         element.setAttribute("startstopped", "yes");
         assertTrue(new SimpleTimebaseXml().load(element, null), "loaded");
-        JUnitAppender.assertWarnMessageStartingWith("Stored run state not applied to clock jmri.time.implementation.DefaultTimebase: IUSystemClock can't start or stop");
-        JUnitAppender.assertWarnMessageStartingWith("Stored time not applied to clock jmri.time.implementation.DefaultTimebase: IUSystemClock can't set its time");
+        JUnitAppender.assertWarnMessageStartingWith("Stored run state not applied to clock jmri.time.implementation.DefaultTimebase: IUMainTimeProvider can't start or stop");
+        JUnitAppender.assertWarnMessageStartingWith("Stored time not applied to clock jmri.time.implementation.DefaultTimebase: IUMainTimeProvider can't set its time");
         assertEquals(Timebase.ClockInitialRunState.DO_STOP, clock.getClockInitialRunState(), "rest of the settings still load");
     }
 
@@ -104,6 +107,27 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
         useComputerClock();
         clock.setRun(true); // no change, so nothing is refused
         assertTrue(clock.getRun());
+    }
+
+    @Test
+    public void testMainChangesFollowed() {
+        clock.initializeHardwareClock();
+        syncWithHardware();
+        internalTimeProvider().setDateTime(STORED_TIME);
+        setProviderRate(4.0);
+        hardware.calls.clear();
+        EventRecorder recorder = new EventRecorder();
+        clock.addPropertyChangeListener(recorder);
+
+        useComputerClock();
+
+        assertEquals(1, Collections.frequency(recorder.names, Timebase.PROPERTY_CHANGE_RATE), "events: " + recorder.names);
+        assertEquals(1, Collections.frequency(recorder.names, Timebase.PROPERTY_CHANGE_MINUTES), "events: " + recorder.names);
+        assertEquals(1.0, clock.userGetRate(), "user rate");
+        assertEquals(1, Collections.frequency(hardware.calls, "setRate 1.0"), "calls: " + hardware.calls);
+        assertEquals(new SimpleDateFormat(ResourceBundle.getBundle("jmri.jmrit.simpleclock.SimpleClockBundle")
+                .getString("TimeStorageFormat")).format(clock.getTime()), memory("CURRENTTIME").getValue(), "computer time");
+        assertThrows(IllegalStateException.class, () -> clock.userSetTime(at(6, 0)));
     }
 
     @Test
@@ -357,7 +381,7 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
     @Test
     public void testClockKeepsStoredRateAndRunWhenStartOptionsAreNotSet() throws Exception {
         // "Set Fast Clock Rate to" not ticked, "Start with Fast Clock" is "Don't change"
-        InternalTimeProvider tp = (InternalTimeProvider) InstanceManager.getDefault(TimeProviderManager.class).getCurrentTimeProvider();
+        InternalTimeProvider tp = internalTimeProvider();
         setProviderRate(4.0);
         tp.stop();
         clock.setSetRateAtStart(false);
@@ -520,11 +544,11 @@ public class DefaultTimebaseTest extends TimebaseBehaviorTestBase {
     }
 
     private InternalTimeProvider internalTimeProvider() {
-        return (InternalTimeProvider) InstanceManager.getDefault(TimeProviderManager.class).getCurrentTimeProvider();
+        return JUnitUtil.getInternalTimeProvider();
     }
 
     private void setProviderRate(double rate) {
-        TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class).getCurrentTimeProvider();
+        TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class).getTimeProvider();
         ((RateSetter) tp.getRate()).setRate(rate);
     }
 

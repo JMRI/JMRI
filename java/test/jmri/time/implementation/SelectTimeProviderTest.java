@@ -4,6 +4,7 @@ import java.beans.PropertyChangeEvent;
 import java.util.List;
 import java.util.Set;
 
+import jmri.InstanceManager;
 import jmri.time.*;
 
 import org.junit.jupiter.api.Test;
@@ -70,6 +71,18 @@ public class SelectTimeProviderTest extends AbstractTimeConsumerTestBase {
         assertEquals(TimeProvider.Status.ERROR, consumer.getStatus());
         assertEquals("LCC network is down", consumer.getMessage());
         assertEquals(0.0, consumer.getRate().getRate());
+    }
+
+    @Test
+    public void testNullIsMain() {
+        SelectTimeProvider main = (SelectTimeProvider) InstanceManager.getDefault(TimeProviderManager.class)
+                .getTimeProvider();
+        select().setFollowedTimeProvider(null);
+        assertSame(main, consumer.getFollowedTimeProvider());
+        SelectTimeProvider second = new SelectTimeProvider("IUSECOND", null).init();
+        assertSame(main, second.getFollowedTimeProvider());
+        second.dispose();
+        assertThrows(IllegalArgumentException.class, () -> main.setFollowedTimeProvider(null));
     }
 
     @Test

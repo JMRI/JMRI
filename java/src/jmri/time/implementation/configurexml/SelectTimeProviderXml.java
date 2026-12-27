@@ -56,8 +56,10 @@ public class SelectTimeProviderXml extends AbstractTimeConsumerXml {
     public void loadLinks(Element shared) {
         String sys = getSystemName(shared);
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class).getBySystemName(sys);
-        TimeProvider followed = findTimeProvider(shared, "follows");
-        if (!(tp instanceof SelectTimeProvider) || followed == null) {
+        // without a name it follows the main time provider
+        boolean hasName = shared.getChild("follows") != null;
+        TimeProvider followed = hasName ? findTimeProvider(shared, "follows") : null;
+        if (!(tp instanceof SelectTimeProvider) || (hasName && followed == null)) {
             return;
         }
         try {

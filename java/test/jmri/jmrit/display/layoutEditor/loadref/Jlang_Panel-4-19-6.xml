@@ -14,6 +14,10 @@
       <rate>1.0</rate>
       <zonedDateTime>2021-12-02T00:00</zonedDateTime>
     </InternalTimeProvider>
+    <SelectTimeProvider class="jmri.time.implementation.configurexml.SelectTimeProviderXml">
+      <systemName>IUMainTimeProvider</systemName>
+      <follows>IUInternalTimeProvider</follows>
+    </SelectTimeProvider>
     <ComputerTimeProvider class="jmri.time.implementation.configurexml.ComputerTimeProviderXml">
       <systemName>IUSystemClock</systemName>
     </ComputerTimeProvider>

@@ -64,6 +64,14 @@ public class SelectTimeProviderXmlTest {
     }
 
     @Test
+    public void testNoNameIsMain() {
+        Element element = selectElement("IUSelect", "");
+        element.removeChild("follows");
+        load(element);
+        assertSame(manager.getTimeProvider(), select.getFollowedTimeProvider());
+    }
+
+    @Test
     public void testLoopInFile() {
         load(selectElement("IUSelect", "IUSelect"));
         assertSame(internal, select.getFollowedTimeProvider(), "no change");

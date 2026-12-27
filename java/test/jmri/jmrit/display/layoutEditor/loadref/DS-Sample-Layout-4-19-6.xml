@@ -19,6 +19,10 @@
       <setStartTime>no</setStartTime>
       <startTime>2020-05-15T22:57:59Z[Etc/GMT]</startTime>
     </InternalTimeProvider>
+    <SelectTimeProvider class="jmri.time.implementation.configurexml.SelectTimeProviderXml">
+      <systemName>IUMainTimeProvider</systemName>
+      <follows>IUInternalTimeProvider</follows>
+    </SelectTimeProvider>
     <ComputerTimeProvider class="jmri.time.implementation.configurexml.ComputerTimeProviderXml">
       <systemName>IUSystemClock</systemName>
     </ComputerTimeProvider>

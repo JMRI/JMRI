@@ -1,13 +1,15 @@
 package jmri.time.implementation;
 
 import java.util.Collections;
-import java.util.Objects;
 import java.util.Set;
 
+import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
 
+import jmri.InstanceManager;
 import jmri.InvokeOnGuiThread;
 import jmri.time.TimeProvider;
+import jmri.time.TimeProviderManager;
 
 /**
  * A TimeProvider that has one or more timeproviders to select between.
@@ -23,10 +25,10 @@ public class SelectTimeProvider extends AbstractTimeConsumer {
      * Creates an instance of SelectTimeProvider.
      * The caller must call {@link #init()} afterwards.
      * @param systemName the system name
-     * @param followed   the time provider to follow
+     * @param followed   the time provider to follow, or null for the main time provider
      */
-    public SelectTimeProvider(String systemName, @Nonnull TimeProvider followed) {
-        super(systemName, null, followed);
+    public SelectTimeProvider(String systemName, @CheckForNull TimeProvider followed) {
+        super(systemName, null, mainIfNull(followed));
     }
 
     public SelectTimeProvider init() {
@@ -36,14 +38,19 @@ public class SelectTimeProvider extends AbstractTimeConsumer {
 
     /**
      * Set the time provider to follow.
-     * @param timeProvider the time provider
+     * @param timeProvider the time provider, or null for the main time provider
      * @throws IllegalArgumentException if there would be a loop
      */
     @InvokeOnGuiThread
-    public void setFollowedTimeProvider(@Nonnull TimeProvider timeProvider) throws IllegalArgumentException {
-        Objects.requireNonNull(timeProvider);
-        checkNoLoop(timeProvider);
-        changeFollowed(timeProvider);
+    public void setFollowedTimeProvider(@CheckForNull TimeProvider timeProvider) throws IllegalArgumentException {
+        TimeProvider newFollowed = mainIfNull(timeProvider);
+        checkNoLoop(newFollowed);
+        changeFollowed(newFollowed);
+    }
+
+    private static TimeProvider mainIfNull(TimeProvider timeProvider) {
+        return timeProvider != null ? timeProvider
+                : InstanceManager.getDefault(TimeProviderManager.class).getTimeProvider();
     }
 
     /** {@inheritDoc} */

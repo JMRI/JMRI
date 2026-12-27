@@ -56,7 +56,7 @@ public class DefaultTimebase extends AbstractTimebase {
     private final PropertyChangeListener timeProviderListener = this::timeProviderChanged;
     // one object, so dispose() removes the same listener it added
     private final PropertyChangeListener clockSensorListener = this::clockSensorChanged;
-    private final CurrentTimeProviderHandler timeProviderHandler;
+    private final TimeProvider mainTimeProvider;
     private double lastFiredRate = 1.0; // the user rate the last rate event reported
     private int oldMinutes = -1;
     private Date oldDate = null;
@@ -76,8 +76,8 @@ public class DefaultTimebase extends AbstractTimebase {
 
         init();
 
-        timeProviderHandler = InstanceManager.getDefault(TimeProviderManager.class).getCurrentTimeProviderHandler();
-        timeProviderHandler.addPropertyChangeListener(timeProviderListener);
+        mainTimeProvider = InstanceManager.getDefault(TimeProviderManager.class).getTimeProvider();
+        mainTimeProvider.addPropertyChangeListener(timeProviderListener);
         // init() set the time before this listener was added, so fill in the memory now
         updateMemory(getTime());
         lastFiredRate = userGetRate(); // a panel file may have set the rate already
@@ -229,7 +229,7 @@ public class DefaultTimebase extends AbstractTimebase {
     // the internal setter fires nothing, so the rate setters here fire the one event
     private void setRateOnTimeProvider(double factor) throws TimebaseRateException {
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
-                .getCurrentTimeProvider();
+                .getTimeProvider();
         Rate rate = tp.getRate();
         if (rate != null && !rate.isRateInRange(factor)) {
             log.error("rate of {} is out of reasonable range {} - {}", factor, rate.getMinimumRate(), rate.getMaximumRate());
@@ -582,7 +582,7 @@ public class DefaultTimebase extends AbstractTimebase {
         return getPropertyChangeListeners(PROPERTY_CHANGE_MINUTES);
     }
 
-    // pass the current time provider's events on under the old Timebase names
+    // pass the main time provider's events on under the old Timebase names
     private void timeProviderChanged(PropertyChangeEvent evt) {
         String name = evt.getPropertyName();
         if (name == null) {
@@ -596,7 +596,7 @@ public class DefaultTimebase extends AbstractTimebase {
                 // set on the time provider directly, so it is the user rate; our own setters fire themselves
                 mFactor = getRate();
                 hardwareFactor = mFactor;
-                Rate rate = timeProviderHandler.getCurrentTimeProvider().getRate();
+                Rate rate = mainTimeProvider.getRate();
                 if (!rate.isRateInRange(mFactor)) {
                     log.warn("Rate {} is outside {} - {}, not sent to the hardware", mFactor, rate.getMinimumRate(), rate.getMaximumRate());
                 } else if (!notInitialized) {
@@ -677,7 +677,7 @@ public class DefaultTimebase extends AbstractTimebase {
         } catch (IllegalStateException ex) {
             // warn, not throw: a throw here stops the sensor's other listeners from hearing the change
             log.warn("Clock running sensor ignored since the clock {} cannot start or stop",
-                    timeProviderHandler.getCurrentTimeProvider().getClass().getName(), ex);
+                    mainTimeProvider.getDisplayName(), ex);
             // put the sensor back once this change is done
             jmri.util.ThreadingUtil.runOnGUIDelayed(this::updateClockSensor, 0);
         }
@@ -691,7 +691,7 @@ public class DefaultTimebase extends AbstractTimebase {
         if ( clockSensor != null ) {
             clockSensor.removePropertyChangeListener(clockSensorListener);
         }
-        timeProviderHandler.removePropertyChangeListener(timeProviderListener);
+        mainTimeProvider.removePropertyChangeListener(timeProviderListener);
         super.dispose(); // remove standard property change listeners
     }
 
