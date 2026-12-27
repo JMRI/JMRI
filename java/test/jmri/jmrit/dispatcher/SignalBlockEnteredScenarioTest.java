@@ -97,6 +97,7 @@ public class SignalBlockEnteredScenarioTest {
     public void testResumedAfterStoppingPastTheSignal() throws Exception {
         // far more momentum than its roster entry says
         s.dispatcher().setStoppingSpeedName("Medium");
+        lengthMm = 450; // on a busy computer it stops up to 360 mm in: its tail is to be in Line3 yet
         run(false, false, 14);
         waitForFront("Line2", 0);
         VirtualTrain wagon = putDownWagon();
@@ -117,6 +118,7 @@ public class SignalBlockEnteredScenarioTest {
         waitForFront("Main", 0);
     }
 
+    private int lengthMm = 300;
     private final List<Float> settings = java.util.Collections.synchronizedList(new ArrayList<>());
 
     /** Not by the train's status, which goes back to Running as the Sections of its next round are allocated. */
@@ -154,12 +156,12 @@ public class SignalBlockEnteredScenarioTest {
         if (cv4 > 0) {
             loco.momentum(6, cv4);
         }
-        train = VirtualTrain.builder("Goods").loco(loco.build()).length(300).build();
+        train = VirtualTrain.builder("Goods").loco(loco.build()).length(lengthMm).build();
         SimulationTestUtil.place(train, s.block("Line1"), s.block("East"), 500);
         s.waitFor(() -> s.block("Line1").getState() == Block.OCCUPIED, "train seen in Line1");
         Section[] round = heads ? sectionsForHeads() : sectionsFromMasts();
         s.dispatcher().setUseStrictTrainTracking(strict);
-        TrainInfo info = s.trainInfo(s.transit("Round", round), DIESEL, 300, "Line1", "Line1");
+        TrainInfo info = s.trainInfo(s.transit("Round", round), DIESEL, lengthMm, "Line1", "Line1");
         info.setResetWhenDone(true);
         info.setReverseAtEnd(false);
         info.setDelayedRestart(ActiveTrain.NODELAY);
