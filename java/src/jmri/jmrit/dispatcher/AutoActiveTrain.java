@@ -3659,7 +3659,10 @@ public class AutoActiveTrain implements ThrottleListener {
     }
 
     // the stopping sensor of the train's current Section, for the way it goes through it; null if it has none
-    private Sensor _sectionStopSensor = null;
+    private volatile Sensor _sectionStopSensor = null;
+    // held while the sensor watched is changed. Not the train's lock: a Section's change comes with that Section's lock
+    // held, and a thread with the train's lock may be waiting for it
+    private final Object _sectionStopSensorLock = new Object();
     // true once that sensor has gone active with the train in the Section
     private volatile boolean _stopSensorPassed = false;
     private final PropertyChangeListener _sectionStopSensorListener = e -> {
@@ -3678,23 +3681,25 @@ public class AutoActiveTrain implements ThrottleListener {
      *
      * @param as the Section, as allocated; null to watch none
      */
-    private synchronized void watchStopSensorOf(@CheckForNull AllocatedSection as) {
-        if (_sectionStopSensor != null) {
-            _sectionStopSensor.removePropertyChangeListener(_sectionStopSensorListener);
+    private void watchStopSensorOf(@CheckForNull AllocatedSection as) {
+        synchronized (_sectionStopSensorLock) {
+            if (_sectionStopSensor != null) {
+                _sectionStopSensor.removePropertyChangeListener(_sectionStopSensorListener);
+            }
+            _sectionStopSensor = null;
+            _stopSensorPassed = false;
+            if (as == null) {
+                return;
+            }
+            Sensor sensor = as.getDirection() == Section.REVERSE ? as.getSection().getReverseStoppingSensor()
+                    : as.getSection().getForwardStoppingSensor();
+            if (sensor == null || StopBackstop.blocksBeyond(as.getSection(), as.getDirection()).stream()
+                    .anyMatch(b -> b.getSensor() == sensor)) {
+                return;
+            }
+            _sectionStopSensor = sensor;
+            sensor.addPropertyChangeListener(_sectionStopSensorListener);
         }
-        _sectionStopSensor = null;
-        _stopSensorPassed = false;
-        if (as == null) {
-            return;
-        }
-        Sensor sensor = as.getDirection() == Section.REVERSE ? as.getSection().getReverseStoppingSensor()
-                : as.getSection().getForwardStoppingSensor();
-        if (sensor == null || StopBackstop.blocksBeyond(as.getSection(), as.getDirection()).stream()
-                .anyMatch(b -> b.getSensor() == sensor)) {
-            return;
-        }
-        _sectionStopSensor = sensor;
-        sensor.addPropertyChangeListener(_sectionStopSensorListener);
     }
 
     /**
