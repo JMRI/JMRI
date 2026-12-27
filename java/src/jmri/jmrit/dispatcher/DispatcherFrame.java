@@ -2346,10 +2346,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         }
         // check if section is occupied, other than by this train alone
         String onlyThisTrain = checkOccupancy && s.getOccupancy() == Section.OCCUPIED ? onlyThisTrain(at, s) : null;
-        if (onlyThisTrain != null) {
-            log.info("{}: Section {} is allocated, though occupied, as the train itself is all that occupies it ({})",
-                    at.getTrainName(), s.getDisplayName(USERSYS), onlyThisTrain);
-        } else if (checkOccupancy && (s.getOccupancy() == Section.OCCUPIED)) {
+        if (onlyThisTrain == null && checkOccupancy && (s.getOccupancy() == Section.OCCUPIED)) {
             reportIfOwnTail(at, s);
             if (_AutoAllocate) {
                 return null;  // autoAllocate never overrides occupancy
@@ -2589,6 +2586,10 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         }
 
         as = allocateSection(at, s, ar.getSectionSeqNumber(), nextSection, nextSectionSeqNo, ar.getSectionDirection(), expectedTurnOutStates);
+        if (onlyThisTrain != null) {
+            log.info("{}: Section {} is allocated, though occupied, as the train itself is all that occupies it ({})",
+                    at.getTrainName(), s.getDisplayName(USERSYS), onlyThisTrain);
+        }
         autoTurnouts.getHolds().hold(as, expectedTurnOutStates);
 
         if (intermediateSections.size() > 1 && mastHeldAtSection != s) {
