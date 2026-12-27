@@ -8,7 +8,6 @@ import javax.annotation.Nonnull;
 
 import jmri.InvokeOnGuiThread;
 import jmri.time.RunSetter;
-import jmri.time.TimeConsumer;
 import jmri.time.TimeProvider;
 
 /**
