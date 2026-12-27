@@ -10,7 +10,8 @@ import jmri.InvokeOnGuiThread;
 import jmri.time.TimeProvider;
 
 /**
- * A TimeProvider that has one or more timeproviders to select between.
+ * A TimeProvider that follows one other time provider, which can be selected.
+ * The main time provider has this type.
  *
  * @author Daniel Bergqvist (C) 2026
  */
