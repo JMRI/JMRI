@@ -7,8 +7,10 @@ import java.time.ZonedDateTime;
 import java.time.temporal.ChronoField;
 import java.util.*;
 
+import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
 
+import jmri.InstanceManager;
 import jmri.time.*;
 
 /**
@@ -23,7 +25,7 @@ public abstract class AbstractTimeConsumer extends AbstractTimeProvider
 
     private static final Set<String> EVENTS_TO_PASS_ON = Set.of(
             PROPERTY_CHANGE_SECONDS, PROPERTY_CHANGE_MINUTES, PROPERTY_CHANGE_DATETIME,
-            PROPERTY_CHANGE_RATE, PROPERTY_CHANGE_RUN, PROPERTY_CHANGE_STATUS, PROPERTY_CHANGE_MESSAGE);
+            PROPERTY_CHANGE_RATE, PROPERTY_CHANGE_RUN, PROPERTY_CHANGE_STATUS);
 
     // one object, so that the same listener is removed that was added
     private final PropertyChangeListener _followedListener = this::followedChanged;
@@ -39,6 +41,17 @@ public abstract class AbstractTimeConsumer extends AbstractTimeProvider
     protected AbstractTimeConsumer(String systemName, String userName, @Nonnull TimeProvider followed) {
         super(systemName, userName);
         _followed = Objects.requireNonNull(followed);
+    }
+
+    /**
+     * Get the main time provider if there is no other one.
+     * @param timeProvider the time provider, or null
+     * @return the time provider, or the main time provider if it is null
+     */
+    @Nonnull
+    protected static TimeProvider mainIfNull(@CheckForNull TimeProvider timeProvider) {
+        return timeProvider != null ? timeProvider
+                : InstanceManager.getDefault(TimeProviderManager.class).getTimeProvider();
     }
 
     /**
@@ -61,15 +74,25 @@ public abstract class AbstractTimeConsumer extends AbstractTimeProvider
      * @param newFollowed the time provider to follow
      */
     protected void changeFollowed(@Nonnull TimeProvider newFollowed) {
+        changeFollowed(newFollowed, getMessage());
+    }
+
+    /**
+     * Follow another time provider, as {@link #changeFollowed(TimeProvider)} does.
+     * A subclass uses this method if it changes its own message at the same time.
+     * @param newFollowed the time provider to follow
+     * @param oldMessage  the message before the change, or null
+     */
+    protected void changeFollowed(@Nonnull TimeProvider newFollowed, @CheckForNull String oldMessage) {
         TimeProvider oldFollowed = _followed;
         if (newFollowed == oldFollowed) {
+            fireMessageIfChanged(oldMessage);
             return;
         }
         ZonedDateTime oldTime = getTime();
         double oldRate = getRate().getRate();
         boolean oldRunning = isRunning();
         Status oldStatus = getStatus();
-        String oldMessage = getMessage();
 
         oldFollowed.removePropertyChangeListener(_followedListener);
         _followed = newFollowed;
@@ -87,7 +110,7 @@ public abstract class AbstractTimeConsumer extends AbstractTimeProvider
      * Fire the message event if the message is not the old one.
      * @param oldMessage the old message, or null
      */
-    protected void fireMessageIfChanged(String oldMessage) {
+    protected void fireMessageIfChanged(@CheckForNull String oldMessage) {
         // firePropertyChange() also fires when both values are null
         if (!Objects.equals(oldMessage, getMessage())) {
             firePropertyChange(PROPERTY_CHANGE_MESSAGE, oldMessage, getMessage());
@@ -121,8 +144,21 @@ public abstract class AbstractTimeConsumer extends AbstractTimeProvider
         return false;
     }
 
+    /**
+     * Get the message of this time provider from the message of the time provider
+     * that it follows. A subclass with its own message overrides this method.
+     * @param followedMessage the message of the time provider that it follows, or null
+     * @return the message, or null if there is no message
+     */
+    @CheckForNull
+    protected String toOwnMessage(@CheckForNull String followedMessage) {
+        return followedMessage;
+    }
+
     private void followedChanged(PropertyChangeEvent evt) {
-        if (EVENTS_TO_PASS_ON.contains(evt.getPropertyName())) {
+        if (PROPERTY_CHANGE_MESSAGE.equals(evt.getPropertyName())) {
+            fireMessageIfChanged(toOwnMessage((String) evt.getOldValue()));
+        } else if (EVENTS_TO_PASS_ON.contains(evt.getPropertyName())) {
             firePropertyChange(evt.getPropertyName(), evt.getOldValue(), evt.getNewValue());
         }
     }
@@ -154,7 +190,7 @@ public abstract class AbstractTimeConsumer extends AbstractTimeProvider
     /** {@inheritDoc} */
     @Override
     public String getMessage() {
-        return _followed.getMessage();
+        return toOwnMessage(_followed.getMessage());
     }
 
     /** {@inheritDoc} */

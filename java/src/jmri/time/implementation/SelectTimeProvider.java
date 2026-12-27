@@ -6,10 +6,8 @@ import java.util.Set;
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
 
-import jmri.InstanceManager;
 import jmri.InvokeOnGuiThread;
 import jmri.time.TimeProvider;
-import jmri.time.TimeProviderManager;
 
 /**
  * A TimeProvider that has one or more timeproviders to select between.
@@ -46,11 +44,6 @@ public class SelectTimeProvider extends AbstractTimeConsumer {
         TimeProvider newFollowed = mainIfNull(timeProvider);
         checkNoLoop(newFollowed);
         changeFollowed(newFollowed);
-    }
-
-    private static TimeProvider mainIfNull(TimeProvider timeProvider) {
-        return timeProvider != null ? timeProvider
-                : InstanceManager.getDefault(TimeProviderManager.class).getTimeProvider();
     }
 
     /** {@inheritDoc} */

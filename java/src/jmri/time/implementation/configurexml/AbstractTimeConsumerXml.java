@@ -1,5 +1,7 @@
 package jmri.time.implementation.configurexml;
 
+import java.util.function.Consumer;
+
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
 
@@ -32,7 +34,7 @@ public abstract class AbstractTimeConsumerXml extends AbstractNamedBeanManagerCo
      * @return the time provider, or null if there is no such time provider
      */
     @CheckForNull
-    protected static TimeProvider findTimeProvider(@Nonnull Element shared, @Nonnull String childName) {
+    private static TimeProvider findTimeProvider(@Nonnull Element shared, @Nonnull String childName) {
         String name = shared.getChildTextTrim(childName);
         TimeProvider tp = name == null ? null
                 : InstanceManager.getDefault(TimeProviderManager.class).getBySystemName(name);
@@ -40,6 +42,30 @@ public abstract class AbstractTimeConsumerXml extends AbstractNamedBeanManagerCo
             log.error("No time provider {} for {} to follow", name, shared.getChildTextTrim("systemName"));
         }
         return tp;
+    }
+
+    /**
+     * Load one link. Without the child element, the link is the main time provider.
+     * If there is no time provider with that name, or if there would be a loop,
+     * it logs an error and the link does not change.
+     * @param shared    the element of this time provider
+     * @param childName the name of the child element
+     * @param setter    sets the link
+     */
+    protected static void loadLink(@Nonnull Element shared, @Nonnull String childName,
+            @Nonnull Consumer<TimeProvider> setter) {
+        TimeProvider tp = null;
+        if (shared.getChild(childName) != null) {
+            tp = findTimeProvider(shared, childName);
+            if (tp == null) {
+                return;
+            }
+        }
+        try {
+            setter.accept(tp);
+        } catch (IllegalArgumentException ex) {
+            log.error("Cannot load what {} follows", shared.getChildTextTrim("systemName"), ex);
+        }
     }
 
     /**

@@ -40,7 +40,7 @@
               <xs:element name="systemName" type="systemNameType" minOccurs="1" maxOccurs="1"/>
               <xs:element name="userName" type="userNameType" minOccurs="0" maxOccurs="1"/>
               <xs:element name="comment" type="commentType" minOccurs="0" maxOccurs="unbounded"/>
-              <!-- the system name of the time provider that it follows -->
+              <!-- the system name of the time provider that it follows; without it, it is the main time provider -->
               <xs:element name="follows" type="systemNameType" minOccurs="0" maxOccurs="1"/>
 
             </xs:sequence>

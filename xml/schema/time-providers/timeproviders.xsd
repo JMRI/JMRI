@@ -28,6 +28,7 @@
             "
         >
 
+  <xs:include schemaLocation="http://jmri.org/xml/schema/time-providers/break-time-provider-5.19.2.xsd"/>
   <xs:include schemaLocation="http://jmri.org/xml/schema/time-providers/computer-time-provider-5.19.2.xsd"/>
   <xs:include schemaLocation="http://jmri.org/xml/schema/time-providers/internal-time-provider-5.19.2.xsd"/>
   <xs:include schemaLocation="http://jmri.org/xml/schema/time-providers/select-time-provider-5.19.2.xsd"/>
@@ -48,6 +49,7 @@
             
             <xs:element name="InternalTimeProvider"       type="TimeProvider_InternalTimeProviderType" minOccurs="0" maxOccurs="unbounded" />
             <xs:element name="ComputerTimeProvider"       type="TimeProvider_ComputerTimeProviderType" minOccurs="0" maxOccurs="unbounded" />
+            <xs:element name="BreakTimeProvider"          type="TimeProvider_BreakTimeProviderType" minOccurs="0" maxOccurs="unbounded" />
             <xs:element name="SelectTimeProvider"         type="TimeProvider_SelectTimeProviderType" minOccurs="0" maxOccurs="unbounded" />
             
         </xs:choice>
