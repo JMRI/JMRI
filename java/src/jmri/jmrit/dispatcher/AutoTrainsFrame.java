@@ -597,6 +597,14 @@ public class AutoTrainsFrame extends jmri.util.JmriJFrame {
                             );
                         return;
                     }
+                    Block tooSoon = autoActiveTrain.getBlockAheadOccupiedTooSoon();
+                    if (tooSoon != null && JmriJOptionPane.showConfirmDialog(this,
+                            Bundle.getMessage("AutoTrainsFrameBlockAheadTooSoon", tooSoon.getDisplayName()),
+                            Bundle.getMessage("ResumeAutoButton"), JmriJOptionPane.YES_NO_OPTION)
+                            != JmriJOptionPane.YES_OPTION) {
+                        // something else is in it: the train goes on by itself when it clears
+                        return;
+                    }
 
                     boolean tmpIsForward = true;
                     if ( autoActiveTrain.getRunInReverse() !=  at.isTransitReversed()) {
@@ -632,6 +640,7 @@ public class AutoTrainsFrame extends jmri.util.JmriJFrame {
                     if (at.getStatus() == ActiveTrain.STOPPED) {
                         at.setStatus(ActiveTrain.WAITING);
                     }
+                    autoActiveTrain.resumedByOperator();
                     if ((at.getStatus() == ActiveTrain.RUNNING) || (at.getStatus() == ActiveTrain.WAITING)) {
                         autoActiveTrain.setSpeedBySignal();
                     }

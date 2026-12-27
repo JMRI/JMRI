@@ -100,8 +100,13 @@
           trains each holding half of a single line. A train is given track from one place it can
           stop to the next, all at once or not at all: a Section it can stop in (by its stopping
           sensor, its speed profile, or because it is long enough to hold the train), a Section
-          marked safe in its Transit, or the end of its Transit. And it is given that track only if,
+          marked safe in its Transit if the train is allocated to safe Sections, or the end of its
+          Transit. And it is given that track only if,
           with it given, every Active Train can still run its Transit, round again or to its end.
+          <span class="since">since 5.19.3</span>A train whose Train Info names a next train is
+          taken to run on into that train's Transit when it ends, and on into the next, for as long
+          as each starts by itself; before one that waits for a start sensor or a start time, it is
+          taken to stand where it ended.
           A train waiting for track gains one step of priority for each minute it waits, so that
           trains of higher priority go first but no train waits for ever.</p>
 
@@ -171,6 +176,28 @@
         </li>
 
         <li>
+          <a id="StopForBlockAheadTooSoon" name="StopForBlockAheadTooSoon"></a>
+          <p><span class="since">since 5.19.4</span>Check <strong>Stop for a Block Ahead Occupied
+          Too Soon</strong> to stop an automatic train when the Block ahead of it shows occupied
+          before the train can have reached it. Dispatcher takes the Block ahead going occupied
+          as the train's own head arriving. Where it is another train, driven or put there by
+          hand, or a false detection, the train is then taken to be further on than it is: it
+          runs on towards the Block, and its stops are worked out from where it isn't. With this
+          checked, a train with <a href="NewTrain.shtml#reckoninblock">Reckon Position in
+          Block</a> on is stopped at once where its head, reckoned from the start of its Block, is
+          too far short of the next Block to be in it, even if it runs 30% faster than its speed
+          profile says and is 150 mm further on than reckoned. A warning in the session log names
+          the Blocks and the figures, and Dispatcher goes on taking the train to be in the Block
+          and Section it is in. The train goes on by itself when the Block ahead clears. If it is
+          the train itself that is in the Block, as where its Block's length is entered much too
+          long, press <strong>Resume</strong> in the Auto Trains window: you are asked whether it
+          is this train that is in the Block, and with Yes it is taken to be there. A train nearer
+          the end of its Block than that can't be told from something else entering the next one,
+          and is taken to have arrived, as before; so is a train that is not reckoning its
+          position. Unchecked, the default, nothing changes.</p>
+        </li>
+
+        <li>
           <p>Check <strong>Trust Known State of Turnouts?</strong> to suppress sending of turnout
           commands if the known state already matches the desired state. This can be used where
           reliable turnout feedback is in place.</p>
@@ -212,8 +239,39 @@
           slowed by distance, so a train with a speed factor below 100% ran on past its stopping
           point and one above 100% stopped short; read a speed profile's overrun times as seconds
           rather than milliseconds; and held an approach a little above the minimum reliable speed.
-          Unchecked, the default, trains stop where their speed profile says. Trains with a speed
-          factor of 100% and no overrun times stop in the same place either way.</p>
+          <span class="since">since 5.19.3</span>Earlier versions also took a decoder to follow
+          each speed command at once, so a loco with momentum (CV4) ran on past its stopping
+          point: a few centimetres with a little momentum, into the next Block with a lot.
+          Unchecked, the default, trains stop where their speed profile says, slowing sooner for
+          their decoder's momentum: the braking the speed profile's braking test measured, or else
+          the CV4 in the roster entry, unless a function the roster entry says turns momentum off
+          is on. Where a decoder's momentum can't stop the train in the distance there is, the
+          train is told to stop at once and JMRI's log says how far it will run. Trains with a
+          speed factor of 100%, no overrun times and no momentum stop in the same place either
+          way.</p>
+        </li>
+
+        <li>
+          <a id="StopSensorsAtFirstReport" name="StopSensorsAtFirstReport"></a>
+          <p><span class="since">since 5.19.3</span>Check <strong>Stop at Stopping Sensors as They
+          First Report</strong> to stop an automatic train the moment its stopping sensor first
+          reports active. A sensor with a debounce delay going active (Sensor Table) is otherwise
+          acted on only when the delay has passed, and the train runs on for that long: at a crawl
+          of 30 mm/s, a 300 ms delay is 9 mm. The cost is that a false report, which the delay is
+          there to hide, also stops the train, short of where it should. Unchecked, the default,
+          a train stops when the sensor goes active after its delay, as before. A stopping sensor
+          with no debounce delay stops the train at the same moment either way.</p>
+        </li>
+
+        <li>
+          <a id="EmergencyStopPastStoppingSensor" name="EmergencyStopPastStoppingSensor"></a>
+          <p><span class="since">since 5.19.3</span>Check <strong>Emergency Stop a Train Its
+          Stopping Sensor Has Not Stopped</strong> to give an emergency stop to an automatic train
+          that has run on past its stopping sensor and is leaving the Section it should have
+          stopped in. Dispatcher already stops such a train and warns in the log; with this checked
+          it sends an emergency stop first, which most decoders obey without their deceleration
+          momentum (CV4), so the train stops in a shorter distance. Every other stop is as before.
+          Unchecked, the default, the train's speed is set to zero, as before.</p>
         </li>
 
         <li>
@@ -320,8 +378,12 @@
           profile assumes a train runs on, at the speed it had, after the stop is ordered, for the
           command to reach the loco and the decoder to respond. The stop is planned that much
           sooner. The default, 1,500 ms, is what earlier versions always used. Set it lower for
-          locos that respond sooner, and to 0 for simulated locos with no momentum, which
-          otherwise stop short of where they should.</p>
+          locos that respond sooner. For simulated locos allow about 100 ms: the simulator moves
+          trains and reads their throttles every 50 ms, so with 0 a stop planned at the end of a
+          Section ends a few millimetres into the next Block. A stop by speed profile also allows
+          for the decoder's momentum (its CV4, or the Braking Test), so this time need not cover
+          the decoder slowing: if it was set longer to stop locos with momentum in time, it can be
+          set back to how long the command takes to reach the loco.</p>
         </li>
 
         <li>
@@ -336,13 +398,19 @@
           <span class="since">since 5.19.3</span>
           <p>With <strong>Hold Turnouts in Allocated Sections</strong> checked, the default, each
           turnout a train needs in a Section allocated to it is locked in that position until the
-          Section is released. A panel, a Route, Logix, LogixNG or a script can't change it under
-          the train: the command is refused, and the log says which train holds the turnout, as does
-          the Locked By column of the Turnout Table. A turnout changed from outside JMRI, such as by
-          a cab, is not stopped by this. The turnouts that move a turntable or traverser are not
-          held. Uncheck it if something else has to change turnouts in
-          allocated Sections. Checked or not, a Section is not allocated while something else has
-          one of its turnouts locked the other way; the train waits until it is unlocked.</p>
+          Section is released. A panel, a Route, Logix, LogixNG or a script can't change it under the
+          train: the command is refused, and the log says which train holds the turnout, as does the
+          Locked By column of the Turnout Table. A turnout changed from outside JMRI while it is held,
+          by a cab, a push button, another node or by hand where its feedback shows it, is set back at
+          once, and the log says so. <span class="since">since 5.19.4</span>A turnout with a second
+          turnout on the panel, such as a crossover worked by two addresses, has both held. A
+          turntable or traverser is held at the ray or lane the train needs, from when its Section
+          is allocated until the train has left the Section with the turntable's or traverser's
+          Block, the train taking its hold on to the ray it leaves by; sent elsewhere from outside
+          JMRI, it is sent back.
+          Uncheck it if something else has to change turnouts in allocated Sections. Checked or not, a
+          Section is not allocated while something else has one of its turnouts locked the other way;
+          the train waits until it is unlocked.</p>
         </li>
 
         <li>

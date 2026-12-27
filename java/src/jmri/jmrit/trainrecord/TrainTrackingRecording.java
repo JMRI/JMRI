@@ -211,13 +211,16 @@ public final class TrainTrackingRecording {
         }
     }
 
+    /**
+     * Any change of a Block: its sensor or reporter may be new. Layout Editor
+     * sets a Block's sensor without the Block saying so, which shows only
+     * when the Block's state then changes. A sensor or reporter already
+     * recorded is not attached twice.
+     */
     private void blockChanged(PropertyChangeEvent e) {
-        if (Block.OCC_SENSOR_CHANGE.equals(e.getPropertyName())
-                || Block.BLOCK_REPORTER_CHANGE.equals(e.getPropertyName())) {
-            Block b = (Block) e.getSource();
-            attach(b.getSensor());
-            attach(b.getReporter());
-        }
+        Block b = (Block) e.getSource();
+        attach(b.getSensor());
+        attach(b.getReporter());
     }
 
     private synchronized void attach(@Nonnull Block b) {
@@ -740,8 +743,9 @@ public final class TrainTrackingRecording {
         for (Event e : events) {
             if (speed > 0) {
                 long due = start + (long) (Math.max(0, e.millis - first) * 1_000_000 / speed);
-                long wait = due - System.nanoTime();
-                if (wait > 0) {
+                // a sleep can end a little early on Windows (its timer ticks every millisecond or more), so sleep
+                // again until the change is due, never giving it early
+                for (long wait = due - System.nanoTime(); wait > 0; wait = due - System.nanoTime()) {
                     try {
                         Thread.sleep(wait / 1_000_000, (int) (wait % 1_000_000));
                     } catch (InterruptedException ex) {

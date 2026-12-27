@@ -87,6 +87,16 @@ final class HeadReckoner {
     }
 
     /**
+     * @param b         a Block
+     * @param isForward the direction of travel
+     * @return true if the head was seen to enter the Block that way and has
+     *         been reckoned from its start since
+     */
+    synchronized boolean isReckoningIn(@CheckForNull Block b, boolean isForward) {
+        return b != null && b == block && isForward == forward;
+    }
+
+    /**
      * How far the head is into a Block.
      *
      * @param b         the Block the head is in

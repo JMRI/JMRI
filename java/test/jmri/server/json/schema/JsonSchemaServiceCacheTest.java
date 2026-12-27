@@ -12,6 +12,7 @@ import jmri.server.json.JSON;
 import jmri.server.json.JsonException;
 import jmri.server.json.JsonHttpService;
 import jmri.server.json.JsonRequest;
+import jmri.server.json.JsonTestServiceFactory;
 import jmri.server.json.idtag.JsonIdTag;
 import jmri.server.json.loconet.JsonLoconetSlotUsage;
 import jmri.server.json.memory.JsonMemory;
@@ -63,6 +64,58 @@ public class JsonSchemaServiceCacheTest {
                 testService(service, type);
             });
         }));
+    }
+
+    /**
+     * Every type has a schema for each direction it is registered for, and
+     * only for those. The schema is a usable one: it is for the right draft,
+     * is the one for the direction, and compiles with every {@code $ref} in it
+     * resolved.
+     */
+    @Test
+    public void testEveryTypeHasProperSchemas() {
+        JsonSchemaServiceCache instance = new JsonSchemaServiceCache();
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.GET, 0);
+        for (String version : JSON.VERSIONS) {
+            Set<String> serverTypes = instance.getServerTypes(version);
+            Set<String> clientTypes = instance.getClientTypes(version);
+            for (String type : instance.getTypes(version)) {
+                if (JsonTestServiceFactory.TEST.equals(type)) {
+                    continue; // test fixture with an empty schema
+                }
+                for (JsonHttpService service : instance.getServices(type, version)) {
+                    checkDirection(instance, service, type, true, serverTypes.contains(type), request);
+                    checkDirection(instance, service, type, false, clientTypes.contains(type), request);
+                }
+            }
+        }
+    }
+
+    private void checkDirection(JsonSchemaServiceCache instance, JsonHttpService service, String type,
+            boolean server, boolean registered, JsonRequest request) {
+        String direction = server ? "server" : "client";
+        String message = "type " + type + " " + direction + " from " + service.getClass().getSimpleName();
+        if (!registered) {
+            JsonException ex = assertThrows(JsonException.class, () -> service.doSchema(type, server, request),
+                    message + " is not registered, so has no schema");
+            assertEquals(400, ex.getCode(), message);
+            return;
+        }
+        JsonNode schema = assertDoesNotThrow(() -> service.doSchema(type, server, request), message)
+                .path(JSON.DATA).path(JSON.SCHEMA);
+        assertTrue(schema.isObject() && !schema.isEmpty(), message + " has a schema");
+        assertEquals("https://json-schema.org/draft/2020-12/schema", schema.path("$schema").asText(), message);
+        assertTrue(schema.path("$id").asText().endsWith(server ? "-server.json" : "-client.json"),
+                message + " has the $id of a " + direction + " schema, not " + schema.path("$id").asText());
+        // building the validator follows every $ref
+        assertDoesNotThrow(() -> {
+            if (server) {
+                instance.getServerSchema(type, request).initializeValidators();
+            } else {
+                instance.getClientSchema(type, request).initializeValidators();
+            }
+        }, message + " compiles");
+        assertFalse(schema.path("title").asText().isEmpty(), message + " has a title");
     }
 
     @Test

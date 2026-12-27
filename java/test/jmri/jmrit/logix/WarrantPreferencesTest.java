@@ -34,6 +34,39 @@ public class WarrantPreferencesTest {
         Assertions.assertTrue(read.getMomentumByDecoder(), "read back on");
     }
 
+    /**
+     * Every list of speed names (Dispatcher's Options, the Block, OBlock and
+     * Turnout tables) shows them in the order SignalSpeedMap holds them, so
+     * that must be the order of the Speed Names table: as changed in the
+     * preferences window, and as read back from the preferences file.
+     */
+    @Test
+    public void testSpeedNamesKeepTheirOrder(@org.junit.jupiter.api.io.TempDir java.io.File dir) {
+        java.util.List<String> names = java.util.List.of("Cab", "Maximum", "Normal", "Sixty", "Fifty", "Limited",
+                "Medium", "Slow", "Restricted", "RestrictedSlow", "Stop", "Shunt");
+        java.util.ArrayList<WarrantPreferencesPanel.DataPair<String, Float>> table = new java.util.ArrayList<>();
+        float speed = 120;
+        for (String name : names) {
+            table.add(new WarrantPreferencesPanel.DataPair<>(name, speed));
+            speed -= 10;
+        }
+        jmri.implementation.SignalSpeedMap map = jmri.InstanceManager.getDefault(jmri.implementation.SignalSpeedMap.class);
+
+        WarrantPreferences t = new WarrantPreferences();
+        jmri.InstanceManager.setDefault(WarrantPreferences.class, t);
+        t.openFile(new java.io.File(dir, "WarrantPreferences.xml").getPath()); // not there yet
+        t.setSpeedNames(table);
+        Assertions.assertEquals(names, new java.util.ArrayList<>(t.getSpeedNames().keySet()));
+        Assertions.assertEquals(names, new java.util.ArrayList<>(map.getValidSpeedNames()),
+                "as changed in the preferences window");
+
+        t.save();
+        map.setAspects(new java.util.HashMap<>(), jmri.implementation.SignalSpeedMap.PERCENT_NORMAL);
+        new WarrantPreferences().openFile(new java.io.File(dir, "WarrantPreferences.xml").getPath());
+        Assertions.assertEquals(names, new java.util.ArrayList<>(map.getValidSpeedNames()),
+                "as read from the preferences file");
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

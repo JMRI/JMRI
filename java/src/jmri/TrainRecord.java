@@ -83,6 +83,14 @@ public interface TrainRecord extends PropertyChangeProvider {
     String PROPERTY_COMMAND = "command"; // NOI18N
 
     /**
+     * The name of the property for a function turned on or off for one of
+     * the train's locos: the new value is the {@link FunctionChange}.
+     *
+     * @since 5.19.3
+     */
+    String PROPERTY_FUNCTION = "function"; // NOI18N
+
+    /**
      * @return the train's name, unique among the records
      */
     @Nonnull
@@ -528,6 +536,99 @@ public interface TrainRecord extends PropertyChangeProvider {
      */
     @CheckForNull
     SpeedCommand getLastCommand(@Nonnull LocoAddress address);
+
+    /**
+     * The function changes heard for one of the train's locos, oldest first:
+     * the most recent {@value #FUNCTION_CHANGES_LENGTH}, for all of its locos
+     * together. A change to the state a function already has is not kept.
+     *
+     * @param address the loco's address
+     * @return the changes for that address; a copy, empty if there are none
+     * @since 5.19.3
+     */
+    @Nonnull
+    default List<FunctionChange> getFunctionChanges(@Nonnull LocoAddress address) {
+        return Collections.emptyList();
+    }
+
+    /**
+     * How many function changes a record keeps, for all of its locos.
+     *
+     * @since 5.19.3
+     */
+    int FUNCTION_CHANGES_LENGTH = 128;
+
+    /**
+     * A function of one of a train's locos turned on or off.
+     *
+     * @since 5.19.3
+     */
+    @Immutable
+    final class FunctionChange {
+
+        private final LocoAddress address;
+        private final int function;
+        private final boolean on;
+        private final long timeNanos;
+
+        /**
+         * @param address   the loco's address
+         * @param function  the function number, 0 or more
+         * @param on        true if it was turned on
+         * @param timeNanos when, on the {@link System#nanoTime()} scale
+         */
+        public FunctionChange(@Nonnull LocoAddress address, int function, boolean on, long timeNanos) {
+            this.address = Objects.requireNonNull(address, "address");
+            this.function = function;
+            this.on = on;
+            this.timeNanos = timeNanos;
+        }
+
+        /**
+         * @return the address of the loco
+         */
+        @Nonnull
+        public LocoAddress getAddress() {
+            return address;
+        }
+
+        /**
+         * Loco addresses are the same if their numbers and protocols are.
+         *
+         * @param other a loco address
+         * @return true if this was for that address
+         */
+        public boolean isFor(@Nonnull LocoAddress other) {
+            return address.getNumber() == other.getNumber() && address.getProtocol() == other.getProtocol();
+        }
+
+        /**
+         * @return the function number
+         */
+        public int getFunction() {
+            return function;
+        }
+
+        /**
+         * @return true if it was turned on
+         */
+        public boolean isOn() {
+            return on;
+        }
+
+        /**
+         * @return when, on the {@link System#nanoTime()} scale
+         */
+        public long getTimeNanos() {
+            return timeNanos;
+        }
+
+        /** {@inheritDoc} */
+        @Override
+        public String toString() {
+            return "F" + function + (on ? " on" : " off") + " for " + address; // NOI18N
+        }
+    }
 
     /**
      * A speed and direction commanded for one of a train's locos, or the

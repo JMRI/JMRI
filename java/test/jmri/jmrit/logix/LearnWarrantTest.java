@@ -99,7 +99,7 @@ public class LearnWarrantTest {
         // warrant has been recorded using engine 99
 
         List<ThrottleSetting> list = frame.getThrottleCommands();
-        assertEquals(12, list.size(),"12 ThrottleCommands");
+        assertEquals(13, list.size(),"13 ThrottleCommands");
 
         // now playback using engine 111
         NXFrameTest.setAndConfirmSensorAction(lastSensor, Sensor.INACTIVE,

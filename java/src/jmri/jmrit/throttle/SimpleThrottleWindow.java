@@ -3,7 +3,6 @@ package jmri.jmrit.throttle;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 
-import javax.swing.ActionMap;
 import javax.swing.ComponentInputMap;
 import javax.swing.JComponent;
 import javax.swing.KeyStroke;
@@ -11,8 +10,7 @@ import javax.swing.KeyStroke;
 import jmri.DccLocoAddress;
 import jmri.InstanceManager;
 import jmri.ThrottleManager;
-import jmri.jmrit.throttle.actions.ThrottleWindowActionsFactory;
-import jmri.jmrit.throttle.actions.ThrottleWindowInputsListener;
+import jmri.jmrit.throttle.actions.ThrottleControllersUIContainerActions;
 import jmri.jmrit.throttle.implementation.SimpleThrottlePanel;
 import jmri.jmrit.throttle.interfaces.ThrottleControllerUI;
 import jmri.jmrit.throttle.interfaces.ThrottleControllersUIContainer;
@@ -40,7 +38,7 @@ import jmri.util.JmriJFrame;
 public class SimpleThrottleWindow extends JmriJFrame implements ThrottleControllersUIContainer, PropertyChangeListener {
 
     private final ThrottleFrameManager throttleFrameManager = InstanceManager.getDefault(ThrottleFrameManager.class);
-    private final ThrottleWindowActionsFactory myActionFactory;
+    private final ThrottleControllersUIContainerActions myTCUICtrActions;
     private SimpleThrottlePanel throttleControllerUI;
 
     /**
@@ -61,7 +59,7 @@ public class SimpleThrottleWindow extends JmriJFrame implements ThrottleControll
         } else {
             throttleManager = InstanceManager.getDefault(jmri.ThrottleManager.class);
         }
-        myActionFactory = new ThrottleWindowActionsFactory(this);
+        myTCUICtrActions = new ThrottleControllersUIContainerActions(this);
         throttleControllerUI = new SimpleThrottlePanel(this, throttleManager, true, true, true);
         initGUI();
         InstanceManager.getDefault(ThrottlesPreferences.class).addPropertyChangeListener(this);
@@ -75,11 +73,11 @@ public class SimpleThrottleWindow extends JmriJFrame implements ThrottleControll
         add(throttleControllerUI);
         pack();
 
-        // add keyboard controls
-        ActionMap am = myActionFactory.buildActionMap();
-        for (Object k : am.allKeys()) {
-            getRootPane().getActionMap().put(k, am.get(k));
-        }        
+        // install actions
+        for (Object k : myTCUICtrActions.getActionMap().allKeys()) {
+            getRootPane().getActionMap().put(k, myTCUICtrActions.getActionMap().get(k));
+        }
+      
         ThrottlesPreferences preferences = InstanceManager.getDefault(ThrottlesPreferences.class);
         ComponentInputMap im = new ComponentInputMap(getRootPane());
         for (Object k : this.getRootPane().getActionMap().allKeys()) {
@@ -95,8 +93,6 @@ public class SimpleThrottleWindow extends JmriJFrame implements ThrottleControll
         getRootPane().setInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW,im);
         getRootPane().setFocusable(true);
         getRootPane().requestFocusInWindow();
-        // mouse wheel listener
-        addMouseWheelListener( new ThrottleWindowInputsListener(this) );
     }
 
     @Override
@@ -107,6 +103,11 @@ public class SimpleThrottleWindow extends JmriJFrame implements ThrottleControll
     @Override
     public ThrottleControllerUI newThrottleController() {
         return InstanceManager.getDefault(ThrottleFrameManager.class).createSimpleThrottleFrame(null, null);
+    }
+
+    @Override
+    public ThrottleControllerUI newThrottleController(int n) {
+        return newThrottleController();
     }
 
     @Override

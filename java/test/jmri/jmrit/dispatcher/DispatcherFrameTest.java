@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import jmri.InstanceManager;
 import jmri.jmrit.dispatcher.DispatcherFrame.TrainsFrom;
+import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
 
@@ -99,6 +100,25 @@ public class DispatcherFrameTest {
 
     @Test
     @DisabledIfHeadless
+    public void testLoadingATrainInfoFileThatIsNotThereIsAnErrorNotAnException() {
+        assumeFalse( Boolean.getBoolean("jmri.skipTestsRequiringSeparateRunning"),
+            "Ignoring intermittent test");
+
+        DispatcherFrame d = InstanceManager.getDefault(DispatcherFrame.class);
+        JFrameOperator dw = new JFrameOperator(Bundle.getMessage("TitleDispatcher"));
+
+        // as a Load Train action does, with a file that was renamed or deleted since
+        assertEquals(-2, d.loadTrainFromTrainInfo("NoSuchTrain.xml", DispatcherFrame.OVERRIDETYPE_NONE, null),
+                "a file error");
+        JUnitAppender.assertErrorMessage(
+                "Train info file \"NoSuchTrain.xml\" is not in the train info folder: no train loaded");
+
+        dw.requestClose();
+        JUnitUtil.dispose(d);
+    }
+
+    @Test
+    @DisabledIfHeadless
     public void testAddTrainButton() {
         assumeFalse( Boolean.getBoolean("jmri.skipTestsRequiringSeparateRunning"),
             "Ignoring intermittent test");
@@ -177,6 +197,44 @@ public class DispatcherFrameTest {
         JUnitUtil.dispose(d);
     }
 
+
+    /**
+     * Creating a train validates its Transit's Sections, which rewrites the
+     * Paths of their Blocks: on the layout thread, though a script creates the
+     * train from a thread of its own.
+     */
+    @Test
+    @DisabledIfHeadless
+    public void testConnectivityValidatedOnTheLayoutThread() throws ReflectiveOperationException {
+        DispatcherFrame d = InstanceManager.getDefault(DispatcherFrame.class);
+        java.util.concurrent.atomic.AtomicReference<Boolean> onLayoutThread = new java.util.concurrent.atomic.AtomicReference<>();
+        jmri.Section section = new jmri.implementation.DefaultSection("TS1") {
+            @Override
+            public String validate() {
+                onLayoutThread.set(jmri.util.ThreadingUtil.isLayoutThread());
+                return "";
+            }
+        };
+        jmri.Transit transit = new jmri.implementation.DefaultTransit("TT1");
+        transit.addTransitSection(new jmri.TransitSection(section, 1, jmri.Section.FORWARD));
+        java.lang.reflect.Method validate = DispatcherFrame.class.getDeclaredMethod("validateConnectivity", jmri.Transit.class);
+        validate.setAccessible(true);
+        java.util.concurrent.atomic.AtomicReference<Object> result = new java.util.concurrent.atomic.AtomicReference<>();
+        Thread script = new Thread(() -> {
+            try {
+                result.set(validate.invoke(d, transit));
+            } catch (ReflectiveOperationException ex) {
+                result.set(ex);
+            }
+        }, "as a script's own thread");
+        script.start();
+        JUnitUtil.waitFor(() -> !script.isAlive(), "the Transit was validated");
+        assertEquals(0, result.get(), "no errors found");
+        assertEquals(Boolean.TRUE, onLayoutThread.get(), "the Section was validated on the layout thread");
+
+        new JFrameOperator(Bundle.getMessage("TitleDispatcher")).requestClose();
+        JUnitUtil.dispose(d);
+    }
 
     @BeforeEach
     public void setUp() {

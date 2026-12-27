@@ -409,6 +409,8 @@ public final class LayoutEditor extends PanelEditor implements MouseWheelListene
 
         // show train tracking's warnings while panels are open
         jmri.jmrit.trainrecord.swing.WarningDialog.start();
+        // hold Blocks a train may still be in, if chosen
+        jmri.jmrit.trainrecord.TrainHolds.startIfChosen();
 
         super.setDefaultToolTip(new ToolTip(null, 0, 0, new Font("SansSerif", Font.PLAIN, 12),
                 Color.black, new Color(215, 225, 255), Color.black, null));

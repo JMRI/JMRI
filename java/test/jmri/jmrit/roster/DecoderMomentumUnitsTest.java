@@ -45,6 +45,39 @@ public class DecoderMomentumUnitsTest {
     }
 
     @Test
+    public void testMakersFromTheDecoderIndex() {
+        assertThat(DecoderMomentumUnits.secondsPerUnit("MS Sound (version 5+)", "MS450"))
+                .as("ZIMO MS").isEqualTo(DecoderMomentumUnits.ZIMO_SECONDS_PER_UNIT);
+        assertThat(DecoderMomentumUnits.secondsPerUnit("MN Non-Sound (version 5+)", null))
+                .as("ZIMO MN").isEqualTo(DecoderMomentumUnits.ZIMO_SECONDS_PER_UNIT);
+        assertThat(DecoderMomentumUnits.secondsPerUnit("Zimo MX640", "MX640"))
+                .as("ZIMO MX").isEqualTo(DecoderMomentumUnits.ZIMO_SECONDS_PER_UNIT);
+        assertThat(DecoderMomentumUnits.secondsPerUnit("Train Decoders (2020)", null))
+                .as("D&H train decoders").isEqualTo(DecoderMomentumUnits.DOEHLER_HAASS_SECONDS_PER_UNIT);
+        assertThat(DecoderMomentumUnits.secondsPerUnit("Massoth eMOTION", null))
+                .as("Massoth eMOTION").isEqualTo(DecoderMomentumUnits.MASSOTH_SECONDS_PER_UNIT);
+    }
+
+    @Test
+    public void testUncheckedFamiliesOfThoseMakersAreNmra() {
+        // these makers' other families: their manuals have not been checked
+        assertThat(DecoderMomentumUnits.secondsPerUnit("Sound Decoders (2020)", null))
+                .as("D&H sound decoders").isEqualTo(DecoderMomentumUnits.NMRA_SECONDS_PER_UNIT);
+        assertThat(DecoderMomentumUnits.secondsPerUnit("Massoth PIKO", null))
+                .as("Massoth-made PIKO decoders").isEqualTo(DecoderMomentumUnits.NMRA_SECONDS_PER_UNIT);
+        assertThat(DecoderMomentumUnits.secondsPerUnit("No Such Family", null))
+                .as("a family the decoder index doesn't have").isEqualTo(DecoderMomentumUnits.NMRA_SECONDS_PER_UNIT);
+    }
+
+    @Test
+    public void testAsDoubleKeepsTheDecimalValue() {
+        assertThat(DecoderMomentumUnits.secondsPerUnitAsDouble(null)).isEqualTo(0.896);
+        RosterEntry re = new RosterEntry();
+        re.setDecoderFamily("MS Sound (version 5+)");
+        assertThat(DecoderMomentumUnits.secondsPerUnitAsDouble(re)).isEqualTo(0.9);
+    }
+
+    @Test
     public void testRosterEntry() {
         RosterEntry re = new RosterEntry();
         re.setDecoderFamily("ESU LokSound 5");

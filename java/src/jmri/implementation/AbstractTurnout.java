@@ -119,6 +119,7 @@ public abstract class AbstractTurnout extends AbstractNamedBean implements
             int oldState = _commandedState;
             _commandedState = s;
             firePropertyChange(PROPERTY_COMMANDED_STATE, oldState, _commandedState);
+            putBackIfHeld(s);
         }
     }
 
@@ -770,8 +771,61 @@ public abstract class AbstractTurnout extends AbstractNamedBean implements
 
     /** {@inheritDoc} */
     @Override
+    public boolean lock(@Nonnull Object holder, int position, boolean putBack) {
+        boolean result = lock(holder, position);
+        synchronized (this) {
+            if (result && putBack) {
+                putBackHolders.add(holder);
+            } else if (result) {
+                putBackHolders.remove(holder);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * The holders that asked for the turnout to be put back when it is
+     * changed from outside JMRI.
+     */
+    private final Set<Object> putBackHolders = new HashSet<>();
+
+    /**
+     * A change of the commanded position that reaches the turnout while it is
+     * locked the other way can only have come from outside JMRI, since JMRI
+     * refuses its own: from the bus, or from its feedback. If a holder asked
+     * for it to be put back, command it back, once the change has been
+     * handled.
+     *
+     * @param s the commanded position it has just changed to
+     */
+    private void putBackIfHeld(int s) {
+        int locked;
+        String holders;
+        synchronized (this) {
+            locked = getLockedPosition();
+            if ((s != CLOSED && s != THROWN) || locked == UNKNOWN || s == locked
+                    || java.util.Collections.disjoint(putBackHolders, lockHolders.keySet())) {
+                return;
+            }
+            holders = describeHolders();
+        }
+        log.warn("Turnout {} was set {} from outside JMRI while held {} by {}: put back {}", getDisplayName(),
+                stateText(s), stateText(locked), holders, stateText(locked));
+        jmri.util.ThreadingUtil.runOnLayoutEventually(() -> {
+            // still held that way, and not already back
+            if (getLockedPosition() == locked && _commandedState != locked) {
+                setCommandedState(locked);
+            }
+        });
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public void unlock(@Nonnull Object holder) {
         boolean wasLocked = isLocked();
+        synchronized (this) {
+            putBackHolders.remove(holder);
+        }
         unlockHolder(holder);
         boolean askedForLockouts;
         synchronized (this) {
@@ -794,6 +848,7 @@ public abstract class AbstractTurnout extends AbstractNamedBean implements
             oldHolders = new LinkedHashSet<>(lockHolders.keySet());
             lockHolders.clear();
             lockoutRequests.clear();
+            putBackHolders.clear();
         }
         applyHardwareLockouts(0);
         if (wasLocked) {

@@ -7,6 +7,7 @@ import javax.swing.JButton;
 import javax.swing.Timer;
 
 import jmri.*;
+import jmri.util.ThreadingUtil;
 
 /**
  * Abstract class defining the basic operations of a speed matcher. All speed
@@ -22,6 +23,11 @@ public abstract class SpeedMatcher implements ThrottleListener, ProgListener {
     protected final int REVERSE_TRIM_MIN = 1;
 
     protected final float ALLOWED_SPEED_MATCH_ERROR = 0.75f;
+
+    // how often to look whether the next momentum CV can be put back, as long as the matchers leave between two CVs
+    private static final int RESTORE_INTERVAL_MS = 1800;
+    // how many times to look before a write that has had no reply is given up
+    private static final int RESTORE_MAX_WAITS = 5;
     //</editor-fold>
 
     //<editor-fold defaultstate="collapsed" desc="Enums">
@@ -463,6 +469,13 @@ public abstract class SpeedMatcher implements ThrottleListener, ProgListener {
     private float throttleIncrement;
 
     private Timer speedMatchStateTimer;
+
+    private final StartingMomentum startingMomentum;
+    private boolean momentumChanged = false;
+    private Timer restoreTimer = null;
+    private int restoreStep;
+    private int restoreWaits;
+    private String outcome;
     //</editor-fold>
 
     /**
@@ -482,6 +495,8 @@ public abstract class SpeedMatcher implements ThrottleListener, ProgListener {
 
         this.statusLabel = config.statusLabel;
         this.startStopButton = config.startStopButton;
+
+        this.startingMomentum = config.startingMomentum;
     }
 
     //<editor-fold defaultstate="collapsed" desc="Public APIs">   
@@ -523,9 +538,16 @@ public abstract class SpeedMatcher implements ThrottleListener, ProgListener {
     protected abstract boolean validate();
 
     /**
-     * Cleans up the speed matcher when speed matching is stopped or is finished
+     * Cleans up the speed matcher when speed matching is stopped or is
+     * finished, however it ended. If it had changed the locomotive's momentum,
+     * the starting momentum is put back first; until that is done
+     * {@link #isRestoringMomentum()} is true.
      */
     protected void cleanUpSpeedMatcher() {
+        if (isRestoringMomentum()) {
+            return;
+        }
+
         //stop the timer
         if (speedMatchStateTimer != null) {
             speedMatchStateTimer.stop();
@@ -538,6 +560,14 @@ public abstract class SpeedMatcher implements ThrottleListener, ProgListener {
             throttle = null;
         }
 
+        if (momentumChanged) {
+            startRestoringMomentum();
+        } else {
+            finishCleanUp();
+        }
+    }
+
+    private void finishCleanUp() {
         //release ops mode programmer
         if (opsModeProgrammer != null) {
             InstanceManager.getDefault(AddressedProgrammerManager.class).releaseAddressedProgrammer(opsModeProgrammer);
@@ -545,6 +575,99 @@ public abstract class SpeedMatcher implements ThrottleListener, ProgListener {
         }
 
         startStopButton.setText(Bundle.getMessage("SpeedMatchStartBtn"));
+        startStopButton.setEnabled(true);
+    }
+
+    /**
+     * Indicates if speed matching has ended and the locomotive's starting
+     * momentum is being put back
+     *
+     * @return true until it has been put back, or that has failed
+     */
+    protected boolean isRestoringMomentum() {
+        return restoreTimer != null;
+    }
+
+    /**
+     * Starts putting back the starting momentum, one CV at a time
+     */
+    private void startRestoringMomentum() {
+        momentumChanged = false;
+        outcome = statusLabel.getText();
+        startStopButton.setEnabled(false);
+        restoreStep = 0;
+        restoreWaits = 0;
+        restoreTimer = new Timer(getRestoreInterval(), e -> restoreMomentum());
+        restoreTimer.start();
+    }
+
+    /**
+     * Gets how long to leave between the writes that put momentum back
+     *
+     * @return time in milliseconds
+     */
+    protected int getRestoreInterval() {
+        return RESTORE_INTERVAL_MS;
+    }
+
+    /**
+     * Puts back the next momentum CV once the last write is done
+     */
+    private synchronized void restoreMomentum() {
+        if (restoreTimer == null) {
+            return;
+        }
+        if (programmerState != ProgrammerState.IDLE && ++restoreWaits < RESTORE_MAX_WAITS) {
+            return;
+        }
+        if (programmerState != ProgrammerState.IDLE && restoreStep > 0) {
+            finishRestoringMomentum(false); // no reply to the last write
+            return;
+        }
+        restoreWaits = 0;
+        switch (restoreStep++) {
+            case 0:
+                if (!isPowerOn()) {
+                    finishRestoringMomentum(false);
+                    return;
+                }
+                writeMomentumAccel(startingMomentum.getAcceleration());
+                break;
+            case 1:
+                writeMomentumDecel(startingMomentum.getDeceleration());
+                break;
+            default:
+                finishRestoringMomentum(isPowerOn());
+                break;
+        }
+    }
+
+    private boolean isPowerOn() {
+        return powerManager == null || powerManager.getPower() != PowerManager.OFF;
+    }
+
+    /**
+     * Ends putting momentum back, and says how it went after how the speed
+     * matching went
+     *
+     * @param done true if both CVs were written
+     */
+    private void finishRestoringMomentum(boolean done) {
+        restoreTimer.stop();
+        restoreTimer = null;
+        momentumChanged = false;
+        programmerState = ProgrammerState.IDLE;
+        String message = Bundle.getMessage(done ? "StatMomentumRestored" : "StatMomentumNotRestored",
+                outcome, startingMomentum.getAcceleration(), startingMomentum.getDeceleration());
+        if (done) {
+            logger.info("Momentum put back: CV 3 = {}, CV 4 = {}", startingMomentum.getAcceleration(),
+                    startingMomentum.getDeceleration());
+        } else {
+            logger.warn("Momentum not put back: set CV 3 to {} and CV 4 to {}", startingMomentum.getAcceleration(),
+                    startingMomentum.getDeceleration());
+        }
+        statusLabel.setText(message);
+        finishCleanUp();
     }
 
     /**
@@ -725,6 +848,7 @@ public abstract class SpeedMatcher implements ThrottleListener, ProgListener {
      */
     protected synchronized void writeMomentumAccel(int value) {
         programmerState = ProgrammerState.WRITE3;
+        momentumChanged = true;
         writeCV(SpeedMatcherCV.ACCEL, value);
     }
 
@@ -735,6 +859,7 @@ public abstract class SpeedMatcher implements ThrottleListener, ProgListener {
      */
     protected synchronized void writeMomentumDecel(int value) {
         programmerState = ProgrammerState.WRITE4;
+        momentumChanged = true;
         writeCV(SpeedMatcherCV.DECEL, value);
     }
 
@@ -795,6 +920,8 @@ public abstract class SpeedMatcher implements ThrottleListener, ProgListener {
             opsModeProgrammer.writeCV(cv, value, this);
         } catch (ProgrammerException e) {
             logger.error("Exception writing CV {} {}", cv, e.toString());
+            // ends the speed matching as a failed write does, once the caller has moved on to its next state
+            ThreadingUtil.runOnGUIEventually(() -> programmingOpReply(value, ProgListener.UnknownError));
         }
     }
 
@@ -834,6 +961,10 @@ public abstract class SpeedMatcher implements ThrottleListener, ProgListener {
         } else {
             // Error during programming
             logger.error("Status not OK during {}: {}", programmerState.toString(), status);
+            if (isRestoringMomentum()) {
+                finishRestoringMomentum(false);
+                return;
+            }
             statusLabel.setText("Error using programmer");
             programmerState = ProgrammerState.IDLE;
             cleanUpSpeedMatcher();

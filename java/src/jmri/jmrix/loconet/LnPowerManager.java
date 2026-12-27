@@ -207,13 +207,14 @@ public class LnPowerManager extends AbstractPowerManager<LocoNetSystemConnection
     }
 
     /**
-     * Returns whether command station supports IDLE funcitonality
+     * Returns whether the command station supports the IDLE power state.
+     * The command station type says so: see
+     * {@link LnCommandStationType#getImplementsIdle()}.
      *
      * @return true if connection's command station supports IDLE state, else false
      */
     @Override
     public boolean implementsIdle() {
-        boolean supportsIdleState = false;
         if (tc == null) {
             log.error("TC is null in LnPowerManager");
             return false;
@@ -222,20 +223,7 @@ public class LnPowerManager extends AbstractPowerManager<LocoNetSystemConnection
             log.error("TC.Memo is null in LnPowerManager");
             return false;
         }
-        LnCommandStationType cmdStationType = tc.memo.getSlotManager().getCommandStationType();
-        switch (cmdStationType) {
-            case COMMAND_STATION_DB150:
-            case COMMAND_STATION_DCS100:
-            case COMMAND_STATION_DCS240:
-            case COMMAND_STATION_DCS210:
-            case COMMAND_STATION_DCS200:
-                supportsIdleState = true;
-                break;
-            default:
-                supportsIdleState = false;
-
-        }
-        return supportsIdleState;
+        return tc.memo.getSlotManager().getCommandStationType().getImplementsIdle();
     }
 
     private static final Logger log = LoggerFactory.getLogger(LnPowerManager.class);

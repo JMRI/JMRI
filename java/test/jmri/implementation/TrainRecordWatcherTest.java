@@ -79,7 +79,12 @@ public class TrainRecordWatcherTest {
 
     /** Set a sensor's state on the layout thread, at the next test time. */
     private long set(Sensor s, int state) {
-        nanos += 1_000_000_000L;
+        return set(s, state, 1_000_000_000L);
+    }
+
+    /** Set a sensor's state on the layout thread, a given time after the last change. */
+    private long set(Sensor s, int state, long afterNanos) {
+        nanos += afterNanos;
         long t = nanos;
         ThreadingUtil.runOnLayout(() -> ((AbstractSensor) s).setOwnState(state, t));
         return t;
@@ -179,6 +184,62 @@ public class TrainRecordWatcherTest {
         clear(b[2]);
         assertEquals(List.of(b[1], b[0]), r.getBlocks(), "the front has left C");
         assertTrue(r.isFrontKnown());
+    }
+
+    @Test
+    public void testFrontKeptByATrainInOneBlockThatReverses() {
+        Block[] b = line("A", "B", "C", "D");
+        TrainRecord r = manager.newRecord("T1");
+        place(r, true, b[0]);
+        occupy(b[1]);
+        clear(b[0]);
+        occupy(b[2]);
+        clear(b[1]);
+        assertEquals(List.of(b[2]), r.getBlocks(), "in C, having come from B");
+        occupy(b[1]);
+        assertEquals(List.of(b[2], b[1]), r.getBlocks(), "backed into B: the front is still in C");
+        assertEquals(End.REAR, r.getLeadingEnd());
+        assertEquals(End.REAR, last(r).getEnd());
+        clear(b[2]);
+        occupy(b[0]);
+        assertEquals(List.of(b[1], b[0]), r.getBlocks(), "still backing, from one Block to the next");
+        assertEquals(End.REAR, r.getLeadingEnd());
+        clear(b[1]);
+        occupy(b[1]);
+        assertEquals(List.of(b[1], b[0]), r.getBlocks(), "going forward again: the front leads into B");
+        assertEquals(End.FRONT, r.getLeadingEnd());
+    }
+
+    @Test
+    public void testFrontKeptByATrainInOneBlockBackingThroughADarkBlock() {
+        Block[] b = line("A", "B", "C", "D", "E");
+        b[1].setSensor(null);
+        TrainRecord r = manager.newRecord("T1");
+        place(r, true, b[4], b[3]);
+        occupy(b[2]);
+        clear(b[4]);
+        clear(b[3]);
+        assertEquals(List.of(b[2]), r.getBlocks(), "backed into C");
+        occupy(b[0]);
+        assertEquals(List.of(b[2], b[1], b[0]), r.getBlocks(), "on through B into A: the front is still in C");
+        assertEquals(End.REAR, r.getLeadingEnd());
+    }
+
+    @Test
+    public void testFrontKeptByATrainBackingIntoABlockShownOccupiedBefore() {
+        Block[] b = line("A", "B", "C");
+        TrainRecord r = train("T1", 3, 0.4f, nanos);
+        place(r, true, b[1]);
+        occupy(b[2]);
+        clear(b[1]);
+        occupy(b[0]); // a fault: no train next to it
+        occupy(b[1]);
+        assertEquals(List.of(b[2], b[1]), r.getBlocks());
+        clear(b[2]);
+        assertEquals(List.of(b[1]), r.getBlocks(), "backed into B");
+        clear(b[1]);
+        assertEquals(List.of(b[0]), r.getBlocks(), "then into A, already shown occupied");
+        assertEquals(End.REAR, r.getLeadingEnd(), "still backing");
     }
 
     @Test
@@ -861,6 +922,66 @@ public class TrainRecordWatcherTest {
         assertEquals(List.of(b[3]), r.getBlocks());
     }
 
+    /**
+     * A train that runs in behind another into a Block the other is still in:
+     * the Block already shows occupied, so the train is kept where it was when
+     * that Block empties. Once the train ahead has left, with the Block still
+     * occupied, the train kept behind is there.
+     *
+     * @param behindStopped true if the train behind was told to stop long
+     *                      before its Block emptied
+     * @return the Blocks, the train ahead and the train behind
+     */
+    private Object[] runInBehind(boolean behindStopped) {
+        Block[] b = line("A", "B", "C", "D", "E");
+        for (Block x : b) {
+            x.setLength(600);
+        }
+        TrainRecord ahead = train("T1", 3, 0.4f, nanos);
+        TrainRecord behind = train("T2", 4, behindStopped ? 0.0f : 0.4f, nanos);
+        ThreadingUtil.runOnLayout(() -> {
+            ahead.setLength(TrainRecord.LengthSource.ENTERED, 190.0);
+            behind.setLength(TrainRecord.LengthSource.ENTERED, 190.0);
+        });
+        // both Blocks shown occupied before either train is placed, so that neither is taken to have entered the
+        // other's Block
+        occupy(b[2]);
+        occupy(b[1]);
+        ThreadingUtil.runOnLayout(() -> {
+            ahead.place(List.of(b[2]), true);
+            behind.place(List.of(b[1]), true);
+        });
+        clear(b[1]); // the train behind has gone on into C, already shown occupied by the train ahead
+        assertEquals(List.of(b[1]), behind.getBlocks(), "not seen to go: kept in B");
+        assertEquals(Confidence.ESTIMATED, behind.getConfidence());
+        occupy(b[3]);
+        occupy(b[4]);
+        clear(b[3]); // the train ahead, shorter than D, has left D and C behind it, though C still shows occupied
+        assertEquals(List.of(b[4]), ahead.getBlocks(), "the train ahead is in E");
+        return new Object[]{b, ahead, behind};
+    }
+
+    @Test
+    public void testATrainKeptBehindIsInTheBlockTheTrainAheadHasLeft() {
+        Object[] f = runInBehind(false);
+        Block[] b = (Block[]) f[0];
+        TrainRecord behind = (TrainRecord) f[2];
+        assertEquals(List.of(b[2]), behind.getBlocks(), "the train behind is in C");
+        assertEquals(Confidence.CONFIRMED, behind.getConfidence());
+        assertEquals(Rule.ENTERED_UNEXPLAINED, behind.getReason(b[2]).getRule());
+        assertFalse(manager.getUnexplained().contains(b[2]), "C explained by it");
+    }
+
+    @Test
+    public void testAStoppedTrainKeptBehindIsNotMovedOn() {
+        Object[] f = runInBehind(true);
+        Block[] b = (Block[]) f[0];
+        TrainRecord behind = (TrainRecord) f[2];
+        assertEquals(List.of(b[1]), behind.getBlocks(), "told to stop before B emptied: a drop-out, still kept in B");
+        assertEquals(Confidence.ESTIMATED, behind.getConfidence());
+        assertTrue(manager.getUnexplained().contains(b[2]), "C: occupied, with no train to explain it");
+    }
+
     @Test
     public void testLongTrainKeptAcrossABlockThatEmpties() {
         // the train is longer than B, so B emptying is a drop-out: it can still be in A and C
@@ -1027,16 +1148,119 @@ public class TrainRecordWatcherTest {
     }
 
     @Test
+    public void testFrontBlockEmptyingUnderARunningTrainIsADropOut() {
+        // T1, told to run forward, enters G from F; a second later G empties while F still shows the rear: G's
+        // detector has dropped out. T1 is kept in G, and seen again when G shows occupied, without entering it again
+        Block[] b = line("E", "F", "G", "H");
+        TrainRecord r = train("T1", 3, 0.4f, nanos);
+        place(r, true, b[1]);
+        long entered = occupy(b[2]);
+        assertEquals(List.of(b[2], b[1]), r.getBlocks());
+        clear(b[2]);
+        assertEquals(List.of(b[2], b[1]), r.getBlocks(), "kept in G");
+        assertEquals(Confidence.ESTIMATED, r.getConfidence());
+        assertEquals(TrainRecord.Reason.Rule.KEPT_AFTER_DROPOUT, r.getConfidenceReason().getRule());
+        clear(b[1]);
+        assertEquals(List.of(b[2]), r.getBlocks(), "the rear has left F");
+        occupy(b[2]);
+        assertEquals(Confidence.CONFIRMED, r.getConfidence(), "seen again");
+        assertSame(b[2], last(r).getBlock());
+        assertEquals(entered, last(r).getTimeNanos(), "still from when it entered G");
+        assertEquals(2, r.getTrail().size(), "F, then G once");
+        occupy(b[3]);
+        assertEquals(List.of(b[3], b[2]), r.getBlocks(), "on into H");
+    }
+
+    @Test
+    public void testATrainThatBacksAwayIsNotLeftInABlockAheadThatShowedOccupied() {
+        // T1, in F and G and told to run on, has H ahead show occupied for a second with nothing there: it is taken
+        // into H, and kept there as if H's detector had dropped out. It then backs off G: it is in F, where it is
+        // seen, not in H
+        Block[] b = line("E", "F", "G", "H");
+        for (Block x : b) {
+            x.setLength(1000);
+        }
+        TrainRecord r = train("T1", 3, 0.4f, nanos);
+        ThreadingUtil.runOnLayout(() -> r.setLength(TrainRecord.LengthSource.ENTERED, 600.0));
+        place(r, true, b[1]);
+        occupy(b[2]);
+        occupy(b[3]);
+        clear(b[3]);
+        assertEquals(List.of(b[3], b[2], b[1]), r.getBlocks(), "kept in H");
+        command(r, 0f, true);
+        command(r, 0.4f, false);
+        clear(b[2]);
+        assertEquals(List.of(b[1]), r.getBlocks(), "backed off G into F");
+        assertEquals(Confidence.CONFIRMED, r.getConfidence());
+        occupy(b[0]);
+        clear(b[1]);
+        assertEquals(List.of(b[0]), r.getBlocks(), "and on back into E");
+    }
+
+    @Test
+    public void testATrainStillToldToRunOnIsKeptAheadOfABlockThatEmpties() {
+        // as above, but T1 is still told to run on: G emptying is its rear leaving G, though F shows occupied
+        Block[] b = line("E", "F", "G", "H");
+        for (Block x : b) {
+            x.setLength(1000);
+        }
+        TrainRecord r = train("T1", 3, 0.4f, nanos);
+        ThreadingUtil.runOnLayout(() -> r.setLength(TrainRecord.LengthSource.ENTERED, 600.0));
+        place(r, true, b[1]);
+        occupy(b[2]);
+        occupy(b[3]);
+        clear(b[3]);
+        clear(b[2]);
+        assertEquals(List.of(b[3]), r.getBlocks(), "on in H, not seen");
+    }
+
+    /** A speed command to a train's lead loco now. */
+    private void command(TrainRecord r, float speed, boolean forward) {
+        ThreadingUtil.runOnLayout(() -> ((DefaultTrainRecord) r).commanded(new TrainRecord.SpeedCommand(
+                r.getFirstRosterEntry().getDccLocoAddress(), speed, forward, false, nanos, java.time.Instant.now())));
+    }
+
+    @Test
+    public void testFrontBlockEmptyingIsTimedFromTheSensorsReport() {
+        // G's sensor reports inactive a quarter of a second after T1 entered G, under the time a drop-out takes, and
+        // its delay to inactive holds G occupied a while longer: G was shown occupied for a moment, and T1 has left it
+        Block[] b = line("E", "F", "G");
+        TrainRecord r = train("T1", 3, 0.4f, nanos);
+        place(r, true, b[1]);
+        occupy(b[2]);
+        Sensor g = sensor(b[2]);
+        g.setUseDefaultTimerSettings(false);
+        g.setSensorDebounceGoingInActiveTimer(1500);
+        set(g, Sensor.INACTIVE, 250_000_000L);
+        JUnitUtil.waitFor(() -> g.getKnownState() == Sensor.INACTIVE, "G reported inactive after its delay");
+        JUnitUtil.waitFor(() -> r.getBlocks().equals(List.of(b[1])), "left G");
+        assertEquals(Confidence.CONFIRMED, r.getConfidence());
+    }
+
+    @Test
+    public void testFrontBlockEmptyingUnderAStoppedTrainIsLeft() {
+        // T1 was told to stop long ago: G emptying is the front leaving it, as before
+        Block[] b = line("E", "F", "G");
+        TrainRecord r = train("T1", 3, 0f, nanos);
+        place(r, true, b[1]);
+        occupy(b[2]);
+        nanos += (long) (TrainRecordWatcher.STOPPED_AFTER_SECONDS * 1e9);
+        clear(b[2]);
+        assertEquals(List.of(b[1]), r.getBlocks(), "left G");
+        assertEquals(Confidence.CONFIRMED, r.getConfidence());
+    }
+
+    @Test
     public void testBlockAheadShownOccupiedForAMomentLeavesTheDirectionKnown() {
-        // H, ahead of T1 in G, shows occupied for a moment; then F, behind T1 and ahead of T2 in E, goes occupied:
-        // T2 entered it, T1 still heading away from it
+        // H, ahead of T1 in G, shows occupied for a moment, less than a drop-out under T1 would take; then F, behind
+        // T1 and ahead of T2 in E, goes occupied: T2 entered it, T1 still heading away from it
         Block[] b = line("D", "E", "F", "G", "H");
         TrainRecord t1 = train("T1", 3, 0.4f, nanos);
         place(t1, true, b[2]);
         occupy(b[3]);
         clear(b[2]);
         occupy(b[4]);
-        clear(b[4]);
+        set(sensor(b[4]), Sensor.INACTIVE, (long) (TrainRecordWatcher.IN_FOR_DROP_OUT_SECONDS * 1e9) / 2);
         assertEquals(List.of(b[3]), t1.getBlocks());
         TrainRecord t2 = train("T2", 4, 0.4f, nanos);
         place(t2, true, b[0]);
@@ -1224,7 +1448,7 @@ public class TrainRecordWatcherTest {
         assertEquals(Confidence.CONFIRMED, right.getConfidence(), "and no longer in doubt");
 
         occupy(b[0]);
-        assertEquals(List.of(b[0], b[1]), left.getBlocks(), "Left is followed on from B, back into A");
+        assertEquals(List.of(b[1], b[0]), left.getBlocks(), "Left is followed on from B, backing into A");
     }
 
     @Test
@@ -1241,6 +1465,30 @@ public class TrainRecordWatcherTest {
         assertEquals(List.of(b[0]), left.getBlocks(), "Left kept in A");
         assertEquals(Confidence.AMBIGUOUS, left.getConfidence(), "still one of the two that could have entered B");
         assertEquals(Confidence.AMBIGUOUS, right.getConfidence());
+    }
+
+    @Test
+    public void testAStandingTrainDoesNotEnterABlockThatShowsOccupied() {
+        // a fault (or stock left there) shows the Block ahead of a train standing for a while occupied
+        Block[] b = line("A", "B", "C");
+        TrainRecord r = train("T1", 3, 0.0f, nanos);
+        place(r, true, b[1]);
+        nanos += (long) ((TrainRecordWatcher.STOPPED_AFTER_SECONDS + 10) * 1e9);
+        occupy(b[2]);
+        assertEquals(List.of(b[1]), r.getBlocks(), "told to stop long ago: it can't have moved into C");
+        assertEquals(Confidence.CONFIRMED, r.getConfidence());
+        assertTrue(manager.getUnexplained().contains(b[2]), "C: occupied, with no train to explain it");
+        clear(b[2]);
+        assertFalse(manager.getUnexplained().contains(b[2]));
+    }
+
+    @Test
+    public void testATrainJustToldToStopMayStillEnterABlock() {
+        Block[] b = line("A", "B", "C");
+        TrainRecord r = train("T1", 3, 0.0f, nanos + 1_000_000_000L);
+        place(r, true, b[1]);
+        occupy(b[2]); // a second after it was told to stop: it may still be rolling
+        assertEquals(List.of(b[2], b[1]), r.getBlocks(), "it ran on into C as it stopped");
     }
 
     @Test
@@ -1413,6 +1661,27 @@ public class TrainRecordWatcherTest {
         assertEquals(List.of(b[0]), r.getBlocks(), "the Block's old sensor is no longer followed");
         set(replacement, Sensor.ACTIVE);
         assertEquals(List.of(b[1], b[0]), r.getBlocks(), "its new sensor is");
+    }
+
+    /**
+     * Layout Editor's Edit Block window sets the sensor without the Block
+     * saying so: the new sensor is followed from its first report.
+     */
+    @Test
+    public void testSensorSetWithoutTheBlockSayingSo() {
+        Block[] b = line("A", "B");
+        TrainRecord r = manager.newRecord("T1");
+        place(r, true, b[0]);
+        Sensor old = sensor(b[1]);
+        Sensor replacement = InstanceManager.getDefault(SensorManager.class).provideSensor("ISB2");
+        set(replacement, Sensor.INACTIVE);
+        ThreadingUtil.runOnLayout(() -> b[1].setNamedSensor(InstanceManager.getDefault(jmri.NamedBeanHandleManager.class)
+                .getNamedBeanHandle(replacement.getSystemName(), replacement)));
+        set(replacement, Sensor.ACTIVE);
+        assertEquals(List.of(b[1], b[0]), r.getBlocks(), "its new sensor is followed");
+        set(old, Sensor.ACTIVE);
+        set(old, Sensor.INACTIVE);
+        assertEquals(List.of(b[1], b[0]), r.getBlocks(), "its old sensor is not");
     }
 
     @Test

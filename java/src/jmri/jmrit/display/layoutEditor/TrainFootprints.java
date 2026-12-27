@@ -29,6 +29,9 @@ import jmri.InstanceManager;
 import jmri.TrainRecord;
 import jmri.TrainRecordManager;
 import jmri.UserPreferencesManager;
+import jmri.jmrit.trainrecord.RosterMomentum;
+import jmri.jmrit.trainrecord.TrainPositionEstimate;
+import jmri.jmrit.trainrecord.TrainPositionEstimator;
 import jmri.util.MathUtil;
 import jmri.util.ThreadingUtil;
 
@@ -65,6 +68,7 @@ class TrainFootprints {
     private final PropertyChangeListener listener = this::changed;
     private TrainRecordManager listeningTo = null;
     private final Set<TrainRecord> recordsListenedTo = new HashSet<>();
+    private final RosterMomentum momentum = new RosterMomentum();
     private boolean redrawPending = false;
     /**
      * The choices of how often to redraw the panel while a train drawn is
@@ -323,14 +327,8 @@ class TrainFootprints {
      */
     @CheckForNull
     private Double frontBackMm(TrainRecord r, List<Block> blocks) {
-        jmri.BasicRosterEntry lead = r.getFirstRosterEntry();
-        jmri.jmrit.trainrecord.TrainPositionEstimator.Momentum momentum =
-                lead instanceof jmri.jmrit.roster.RosterEntry
-                        ? jmri.jmrit.trainrecord.TrainPositionEstimator.Momentum.fromRoster(
-                                (jmri.jmrit.roster.RosterEntry) lead)
-                        : jmri.jmrit.trainrecord.TrainPositionEstimator.Momentum.NONE;
-        jmri.jmrit.trainrecord.TrainPositionEstimate e =
-                jmri.jmrit.trainrecord.TrainPositionEstimator.estimate(r, momentum, System.nanoTime());
+        TrainPositionEstimate e = TrainPositionEstimator.estimate(r, momentum.of(r.getFirstRosterEntry()),
+                System.nanoTime());
         Block first = blocks.get(0);
         if (e == null || e.getBlock() != first || e.getEnd() != TrainRecord.End.FRONT || first.getLengthMm() <= 0) {
             return null;

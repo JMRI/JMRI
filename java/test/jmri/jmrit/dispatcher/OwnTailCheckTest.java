@@ -92,6 +92,64 @@ public class OwnTailCheckTest {
         assertNull(OwnTailCheck.ownTail("Train", null, List.of(h), n, records));
     }
 
+    /**
+     * The train ran on past the end of its Section, its front into N: train
+     * tracking has it, and no other train, in every occupied Block of N.
+     */
+    @Test
+    public void testOnlyThisTrainWhenTrainTrackingIsSure() throws JmriException {
+        t.setState(Block.OCCUPIED);
+        DefaultTrainRecordManager records = new DefaultTrainRecordManager();
+        jmri.util.ThreadingUtil.runOnLayout(() -> records.newRecord("Train").place(List.of(t, h), true));
+        String how = OwnTailCheck.onlyThisTrain("Train", null, n, records);
+        assertNotNull(how);
+        assertTrue(how.contains("train tracking has Train, and no other train, in Block T"), how);
+    }
+
+    @Test
+    public void testNotOnlyThisTrainWithoutTrainTracking() throws JmriException {
+        h.setState(Block.OCCUPIED);
+        t.setState(Block.OCCUPIED);
+        assertNull(OwnTailCheck.onlyThisTrain("Train", null, n, null), "joined Blocks are not enough");
+    }
+
+    @Test
+    public void testNotOnlyThisTrainWhenAnotherIsThereToo() throws JmriException {
+        t.setState(Block.OCCUPIED);
+        DefaultTrainRecordManager records = new DefaultTrainRecordManager();
+        jmri.util.ThreadingUtil.runOnLayout(() -> {
+            records.newRecord("Train").place(List.of(t, h), true);
+            records.newRecord("Other").place(List.of(t), true);
+        });
+        assertNull(OwnTailCheck.onlyThisTrain("Train", null, n, records));
+    }
+
+    @Test
+    public void testNotOnlyThisTrainWhereAnotherBlockIsNotTheTrains() throws JmriException {
+        t.setState(Block.OCCUPIED);
+        g.setState(Block.OCCUPIED);
+        n.addBlock(g);
+        DefaultTrainRecordManager records = new DefaultTrainRecordManager();
+        jmri.util.ThreadingUtil.runOnLayout(() -> records.newRecord("Train").place(List.of(t, h), true));
+        assertNull(OwnTailCheck.onlyThisTrain("Train", null, n, records), "G is occupied by something else");
+    }
+
+    @Test
+    public void testNotOnlyThisTrainWhenItsPositionIsEstimated() throws JmriException {
+        t.setState(Block.OCCUPIED);
+        DefaultTrainRecordManager records = new DefaultTrainRecordManager();
+        jmri.util.ThreadingUtil.runOnLayout(() -> records.newRecord("Train").place(List.of(t, h), true,
+                jmri.TrainRecord.Reason.Rule.RESTORED));
+        assertNull(OwnTailCheck.onlyThisTrain("Train", null, n, records));
+    }
+
+    @Test
+    public void testNotOnlyThisTrainWhenTheSectionIsEmpty() {
+        DefaultTrainRecordManager records = new DefaultTrainRecordManager();
+        jmri.util.ThreadingUtil.runOnLayout(() -> records.newRecord("Train").place(List.of(h), true));
+        assertNull(OwnTailCheck.onlyThisTrain("Train", null, n, records));
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

@@ -208,7 +208,11 @@
         the locomotive to use can be: Default (the locomotive specified in the file); Current (the locomotive running his train);
         Roster (A Roster Entry) or Address (A numeric locomotive address).
         If running a Traininfo which uses the current locomotive or starting in the this section, the action <strong>must</strong>
-        be executed less than 2 seconds before a <strong>terminate</strong>. </li>
+        be executed less than 2 seconds before a <strong>terminate</strong>.
+        <span class="since">since 5.19.3</span> When Dispatcher creates an automatic train, it warns in the JMRI
+        system console and log of each Load TrainInfo action in the train's Transit that names a TrainInfo file which
+        is not in the TrainInfo folder, or whose TrainInfo file names a Transit that no longer exists. Such an action
+        loads no train when it runs.</li>
 
       </ul>
 

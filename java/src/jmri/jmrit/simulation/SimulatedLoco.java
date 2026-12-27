@@ -9,6 +9,7 @@ import jmri.InvokeOnAnyThread;
 import jmri.DccLocoAddress;
 import jmri.InstanceManager;
 import jmri.implementation.SignalSpeedMap;
+import jmri.jmrit.roster.DecoderMomentumUnits;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.jmrit.roster.RosterSpeedProfile;
 
@@ -39,6 +40,7 @@ public final class SimulatedLoco {
     private final int cv19;
     private final int cv23;
     private final int cv24;
+    private final double momentumSecondsPerUnit;
     private final boolean facingRear;
     /** The consist address a command station consist sends this loco's commands from, or null. */
     @CheckForNull
@@ -56,6 +58,7 @@ public final class SimulatedLoco {
         cv19 = b.cv19;
         cv23 = b.cv23;
         cv24 = b.cv24;
+        momentumSecondsPerUnit = b.momentumSecondsPerUnit;
         facingRear = b.facingRear;
         stationConsist = null;
         stationReversed = false;
@@ -76,6 +79,7 @@ public final class SimulatedLoco {
         cv19 = (cv == 19) ? value : o.cv19;
         cv23 = (cv == 23) ? value : o.cv23;
         cv24 = (cv == 24) ? value : o.cv24;
+        momentumSecondsPerUnit = o.momentumSecondsPerUnit;
         facingRear = o.facingRear;
         stationConsist = o.stationConsist;
         stationReversed = o.stationReversed;
@@ -93,6 +97,7 @@ public final class SimulatedLoco {
         cv19 = o.cv19;
         cv23 = o.cv23;
         cv24 = o.cv24;
+        momentumSecondsPerUnit = o.momentumSecondsPerUnit;
         facingRear = o.facingRear;
         stationConsist = consist;
         stationReversed = consist != null && reversed;
@@ -195,7 +200,9 @@ public final class SimulatedLoco {
 
     /**
      * Start describing a loco from its roster entry: its address, speed
-     * profile, and the CVs 3, 4, 19, 23 and 24 stored in its roster file.
+     * profile, the CVs 3, 4, 19, 23 and 24 stored in its roster file, and the
+     * time each unit of CV3 and CV4 stands for in its decoder
+     * ({@link DecoderMomentumUnits}).
      *
      * @param entry the roster entry
      * @return a builder
@@ -211,6 +218,7 @@ public final class SimulatedLoco {
         b.cv19 = cvs.getOrDefault("19", 0);
         b.cv23 = cvs.getOrDefault("23", 0);
         b.cv24 = cvs.getOrDefault("24", 0);
+        b.momentumSecondsPerUnit = DecoderMomentumUnits.secondsPerUnitAsDouble(entry);
         return b;
     }
 
@@ -225,6 +233,7 @@ public final class SimulatedLoco {
         private int cv19;
         private int cv23;
         private int cv24;
+        private double momentumSecondsPerUnit = DecoderModel.SECONDS_PER_UNIT;
         private boolean facingRear;
         private RosterSpeedProfile profile;
         private double fullSpeed;
@@ -254,6 +263,23 @@ public final class SimulatedLoco {
         public Builder momentum(int cv3, int cv4) {
             this.cv3 = checkCv(cv3);
             this.cv4 = checkCv(cv4);
+            return this;
+        }
+
+        /**
+         * @param seconds seconds over the whole range of speed for each unit
+         *                of CV3 and CV4: 0.896 (the default) for NMRA
+         *                S-9.2.2, other values for some makers' decoders
+         * @return this
+         * @throws IllegalArgumentException if not more than 0
+         * @since 5.19.3
+         */
+        @InvokeOnAnyThread
+        public Builder momentumUnits(double seconds) {
+            if (!(seconds > 0)) {
+                throw new IllegalArgumentException("seconds per unit must be more than 0: " + seconds);
+            }
+            momentumSecondsPerUnit = seconds;
             return this;
         }
 
@@ -362,6 +388,16 @@ public final class SimulatedLoco {
     @InvokeOnAnyThread
     public int getCv4() {
         return cv4;
+    }
+
+    /**
+     * @return seconds over the whole range of speed for each unit of CV3 and
+     *         CV4 in this loco's decoder
+     * @since 5.19.3
+     */
+    @InvokeOnAnyThread
+    public double getMomentumSecondsPerUnit() {
+        return momentumSecondsPerUnit;
     }
 
     /**

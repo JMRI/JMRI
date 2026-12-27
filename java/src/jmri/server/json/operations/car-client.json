@@ -163,8 +163,15 @@
             "readOnly": true
         },
         "destination": {
-            "description": "the current destination of the car; it cannot be null, since the service looks the location up by its id",
-            "$ref": "rollingStock-common.json#/$defs/rollingStockLocationReference"
+            "description": "the current destination of the car; null clears it, unless the car is in a built train",
+            "oneOf": [
+                {
+                    "$ref": "rollingStock-common.json#/$defs/rollingStockLocationReference"
+                },
+                {
+                    "type": "null"
+                }
+            ]
         },
         "final dest": {
             "description": "the final destination of the car",

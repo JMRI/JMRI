@@ -2,9 +2,11 @@ package jmri.implementation;
 
 import java.beans.PropertyChangeListener;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -18,6 +20,7 @@ import jmri.InvokeOnLayoutThread;
 import jmri.LocoAddress;
 import jmri.LocoSpeedSource;
 import jmri.ThrottleManager;
+import jmri.TrainRecord;
 import jmri.TrainRecord.SpeedCommand;
 import jmri.util.ThreadingUtil;
 
@@ -35,7 +38,9 @@ import jmri.util.ThreadingUtil;
  * are listened to only while some record has a loco address.
  * <p>
  * Reports arriving on another thread are handed to the layout thread (Swing
- * thread) in order. Each command keeps the time its source gave it.
+ * thread) in order. Each command keeps the time its source gave it. Function
+ * changes, where a source reports them, are given to the records the same
+ * way.
  *
  * @author Keith Bruce Copyright (C) 2026
  * @since 5.19.1
@@ -84,6 +89,7 @@ public final class TrainRecordSpeedWatcher implements LocoSpeedSource.Listener {
                     i.remove();
                 }
             }
+            askSpeedsNow();
         } else {
             if (watchingInstances) {
                 InstanceManager.removePropertyChangeListener(
@@ -96,6 +102,28 @@ public final class TrainRecordSpeedWatcher implements LocoSpeedSource.Listener {
                 s.removeLocoSpeedListener(this);
             }
             attached.clear();
+        }
+    }
+
+    /**
+     * Ask the sources for the speed now in force of each loco no command has
+     * been heard for: it may have been running before its train's record was
+     * made, and is otherwise heard of only when its speed next changes.
+     */
+    private void askSpeedsNow() {
+        Set<LocoAddress> unheard = new LinkedHashSet<>();
+        for (DefaultTrainRecord r : records.get()) {
+            for (LocoAddress a : r.getLocoAddresses()) {
+                if (!r.isDisposed() && r.getLastCommand(a) == null) {
+                    unheard.add(a);
+                }
+            }
+        }
+        List<LocoSpeedSource> asked = new ArrayList<>(attached); // telling a record may change them
+        for (LocoAddress a : unheard) {
+            for (LocoSpeedSource s : asked) {
+                s.reportSpeedNow(a, this);
+            }
         }
     }
 
@@ -148,6 +176,22 @@ public final class TrainRecordSpeedWatcher implements LocoSpeedSource.Listener {
             boolean heardAfter = attached.stream().anyMatch(s -> s.hearsEveryCab(address));
             deliver(address, last -> new SpeedCommand(address, last == null ? 0f : last.getSpeedSetting(),
                     last == null || last.isForward(), true, heardAfter, timeNanos, time));
+        });
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    @InvokeOnAnyThread
+    public void functionChanged(@Nonnull LocoAddress address, int function, boolean on, long timeNanos) {
+        onLayoutThread(() -> {
+            if (disposed) {
+                return;
+            }
+            for (DefaultTrainRecord r : records.get()) {
+                if (!r.isDisposed() && r.getLocoAddresses().stream().anyMatch(a -> sameAddress(address, a))) {
+                    r.functionChanged(new TrainRecord.FunctionChange(address, function, on, timeNanos));
+                }
+            }
         });
     }
 

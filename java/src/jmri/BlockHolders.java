@@ -46,6 +46,11 @@ public class BlockHolders implements InstanceManagerAutoDefault {
         ENTRY_EXIT,
         /** The Block a moving train is about to enter. */
         MOVING_TRAIN,
+        /**
+         * A Block part of a train may still be in, though detection may not
+         * show it, while train tracking's option to hold such Blocks is on.
+         */
+        TRAIN_MAY_BE_IN,
         /** Anything else. */
         OTHER
     }

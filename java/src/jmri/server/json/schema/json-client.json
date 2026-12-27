@@ -22,7 +22,7 @@
                 "delete",
                 "list"
             ],
-            "description": "What to do with the data: \"get\", \"put\" (create or update), \"post\" (change an existing object), \"delete\" or \"list\"; defaults to \"get\""
+            "description": "What to do with the data: \"get\", \"put\" (create an object), \"post\" (change an existing object), \"delete\" or \"list\"; defaults to \"get\""
         },
         "list": {
             "type": "string",
