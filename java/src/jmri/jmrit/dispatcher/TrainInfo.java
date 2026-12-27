@@ -433,6 +433,27 @@ public class TrainInfo {
     private boolean reckonInBlock = false;
 
     /**
+     * @param b true to approach each stop by distance at Dispatcher's
+     *          Stopping Speed, then at a crawl, so that the train's last
+     *          fixes before the stop are taken at low speed
+     * @since 5.19.4
+     */
+    public void setApproachStops(boolean b) {
+        approachStops = b;
+    }
+
+    /**
+     * @return true to approach each stop by distance at Dispatcher's
+     *         Stopping Speed, then at a crawl
+     * @since 5.19.4
+     */
+    public boolean getApproachStops() {
+        return approachStops;
+    }
+
+    private boolean approachStops = false;
+
+    /**
      * @param b true to allow for the start delay kept in the train's speed
      *          profile: after a start from rest, hold the train's first speed
      *          step, and its reckoning, until the delay has passed
