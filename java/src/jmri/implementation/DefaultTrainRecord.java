@@ -834,6 +834,7 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         }
         TrailEntry entry = new TrailEntry(block, trailFrom, end, timeNanos, time);
         addToTrail(entry);
+        jmri.InstanceManager.getOptionalDefault(jmri.BlockPower.class).ifPresent(p -> p.trainEntered(block, timeNanos));
         if (settled) {
             identifiedByValue = true;
         }

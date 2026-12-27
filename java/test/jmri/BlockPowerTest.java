@@ -140,6 +140,54 @@ public class BlockPowerTest {
         power.dispose();
     }
 
+    /** A connection never told that power came on goes on saying it is off, while trains run. */
+    @Test
+    public void testOffFromTheFirstIsNotBelievedOnceATrainRuns() throws JmriException {
+        JUnitUtil.initDebugPowerManager();
+        PowerManager pm = InstanceManager.getDefault(PowerManager.class);
+        pm.setPower(PowerManager.OFF);
+        Block b = blocks.provideBlock("IB1");
+        BlockPower power = new BlockPower();
+        assertTrue(power.isPowerOffOrSettling(b));
+        long entered = System.nanoTime();
+        ThreadingUtil.runOnLayout(() -> power.trainEntered(b, entered));
+        assertEquals(BlockPower.State.UNKNOWN, power.getPower(b));
+        assertFalse(power.isPowerOffOrSettling(b));
+        assertEquals(entered, power.getCuts(b).get(0).getToNanos(), "not off from then on");
+        assertTrue(power.getReason(b).contains("seen to move"), power.getReason(b));
+
+        pm.setPower(PowerManager.ON);
+        JUnitUtil.waitFor(() -> power.getPower(b) == BlockPower.State.POWERED, "a report of on is believed");
+        pm.setPower(PowerManager.OFF);
+        JUnitUtil.waitFor(() -> power.isPowerOffOrSettling(b), "and so is the next of off");
+        power.dispose();
+    }
+
+    @Test
+    public void testATrainMayRunOnAsPowerGoesOff() throws JmriException {
+        JUnitUtil.initDebugPowerManager();
+        PowerManager pm = InstanceManager.getDefault(PowerManager.class);
+        pm.setPower(PowerManager.ON);
+        Block b = blocks.provideBlock("IB1");
+        Block own = blocks.provideBlock("IB2");
+        BlockPower power = new BlockPower();
+        power.setPowerSensor(own, "IS1", false);
+        sensors.provideSensor("IS1").setKnownState(Sensor.INACTIVE);
+        pm.setPower(PowerManager.OFF);
+        JUnitUtil.waitFor(() -> power.getPower(b) == BlockPower.State.UNPOWERED, "off");
+        long off = power.getCuts(b).get(0).getFromNanos();
+        long ms = 1_000_000L;
+        ThreadingUtil.runOnLayout(() -> power.trainEntered(b, off + BlockPower.RUN_ON_MS * ms));
+        assertTrue(power.isPowerOffOrSettling(b), "it may have run on");
+        ThreadingUtil.runOnLayout(() -> power.trainEntered(own, off + (BlockPower.RUN_ON_MS + 1) * ms));
+        assertTrue(power.isPowerOffOrSettling(own), "a Block's own power sensor is believed");
+        assertTrue(power.isPowerOffOrSettling(b));
+        ThreadingUtil.runOnLayout(() -> power.trainEntered(b, off + (BlockPower.RUN_ON_MS + 1) * ms));
+        assertFalse(power.isPowerOffOrSettling(b), "too long after to be running on");
+        assertTrue(power.isPowerOffOrSettling(own));
+        power.dispose();
+    }
+
     @Test
     public void testCutsByPowerSensor() throws JmriException {
         JUnitUtil.initDebugPowerManager();

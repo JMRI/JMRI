@@ -382,7 +382,9 @@
       Power is the Block's power sensor's, if it has one (Edit Block window, Track tab);
       otherwise the layout's, as the Power button shows it. With several connections, that is the
       power of the connection that runs the throttles, if it has one. On a system that doesn't
-      tell JMRI about its power, nothing changes.</p>
+      tell JMRI about its power, nothing changes. Nor does it where the connection goes on
+      saying power is off though a train is seen to go into another Block more than ten seconds
+      later: power is then taken as not known, until the connection reports a change.</p>
 
       <p>A Block can read empty while a train is still in it, if the train's detection drops out
       for a moment. So for a train whose length is known, however it is detected, its rear is

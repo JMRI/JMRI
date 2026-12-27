@@ -31,6 +31,11 @@ import jmri.util.ThreadingUtil;
  * that detection has settled; UNKNOWN otherwise, including while it
  * settles.</li>
  * </ol>
+ * A connection can go on saying that power is off while trains run, as one
+ * that was never told it came on does. So once a train is seen to go into
+ * another Block, too long after for it to be running on, that is UNKNOWN too,
+ * until a connection next reports a change (see {@link #trainEntered}).
+ * <p>
  * Nothing in JMRI acts on the answer by itself: it is for those that hold
  * track or follow trains, which then treat an unpowered Block as unknown
  * rather than empty.
@@ -85,6 +90,12 @@ public class BlockPower extends PropertyChangeSupport implements InstanceManager
     private final java.util.ArrayDeque<Cut> layoutCuts = new java.util.ArrayDeque<>();
     private final java.util.Map<Block, java.util.ArrayDeque<Cut>> blockCuts = new java.util.WeakHashMap<>();
     private volatile boolean settling = false;
+
+    /** How long a train may run on after power goes off, by its own momentum or stored energy. */
+    static final int RUN_ON_MS = 10000;
+    private boolean beenOn = false;
+    private long offNanos = 0;
+    private boolean offDoubted = false; // a train has run since, so power can't be off
 
     private volatile State layoutPower = State.UNKNOWN;
     private volatile String layoutReason = "";
@@ -200,6 +211,26 @@ public class BlockPower extends PropertyChangeSupport implements InstanceManager
         java.util.List<Cut> cuts = getCuts(block);
         return !cuts.isEmpty()
                 && System.nanoTime() - cuts.get(cuts.size() - 1).getToNanos() < SETTLING_MS * 1_000_000L;
+    }
+
+    /**
+     * A train has been seen to go into a Block. If the layout's power is
+     * reported off, and either it went off longer ago than a train may run on,
+     * or it has been off for as long as JMRI has known, then it can't be off,
+     * whatever is reported: it is taken as not known until a change is next
+     * reported. A Block's own power sensor is always believed.
+     *
+     * @param block the Block
+     * @param nanos when, on the {@link System#nanoTime()} scale
+     * @since 5.19.4
+     */
+    @InvokeOnLayoutThread
+    public void trainEntered(@Nonnull Block block, long nanos) {
+        if (layoutPower == State.UNPOWERED && getPowerSensor(block) == null
+                && (!beenOn || nanos - offNanos > RUN_ON_MS * 1_000_000L)) {
+            offDoubted = true;
+            workOutLayoutPower(true, nanos);
+        }
     }
 
     private void noteCut(Block block) {
@@ -318,7 +349,10 @@ public class BlockPower extends PropertyChangeSupport implements InstanceManager
     private void powerManagerChanged(PropertyChangeEvent e) {
         if (PowerManager.POWER.equals(e.getPropertyName())) {
             long nanos = System.nanoTime();
-            ThreadingUtil.runOnLayoutEventually(() -> workOutLayoutPower(true, nanos));
+            ThreadingUtil.runOnLayoutEventually(() -> {
+                offDoubted = false;
+                workOutLayoutPower(true, nanos);
+            });
         }
     }
 
@@ -361,6 +395,16 @@ public class BlockPower extends PropertyChangeSupport implements InstanceManager
                 on++;
             }
         }
+        beenOn |= on > 0;
+        String doubted = null;
+        if (off != null) {
+            if (offDoubted) {
+                doubted = off;
+                off = null;
+            } else if (layoutPower != State.UNPOWERED) {
+                offNanos = nanos;
+            }
+        }
         layoutChange++;
         settling = off == null && on > 0 && on == managers.size();
         synchronized (cutsLock) {
@@ -368,6 +412,8 @@ public class BlockPower extends PropertyChangeSupport implements InstanceManager
         }
         if (off != null) {
             setLayoutPower(State.UNPOWERED, Bundle.getMessage("BlockPowerLayoutOff", off), fire);
+        } else if (doubted != null) {
+            setLayoutPower(State.UNKNOWN, Bundle.getMessage("BlockPowerLayoutDoubted", doubted), fire);
         } else if (settling) {
             setLayoutPower(State.UNKNOWN, Bundle.getMessage("BlockPowerLayoutSettling"), fire);
             int change = layoutChange;
