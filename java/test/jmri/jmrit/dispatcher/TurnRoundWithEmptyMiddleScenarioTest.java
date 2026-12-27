@@ -185,30 +185,86 @@ public class TurnRoundWithEmptyMiddleScenarioTest {
         s.waitFor(at::isTransitReversed, "turned round in Main again");
     }
 
+    /**
+     * A train that goes round and round stops in Main at the end of its
+     * Transit, which is also its start, with its tail still in West. It has not
+     * turned round, so its head is in Main and not where its tail is, and it
+     * sets off round again. Dispatcher took its head to be in West, and it
+     * waited for the signal behind it.
+     *
+     * @param signals masts, heads or none
+     */
+    @ParameterizedTest(name = "signals {0}")
+    @ValueSource(strings = {"masts", "heads", "none"})
+    public void testGoesRoundAgain(String signals) throws Exception {
+        Section[] all = sections();
+        signals(signals);
+        place(700, TrainDetection.TRAINDETECTION_HEADANDTAIL, "Main", "West", 500);
+        TrainInfo info = s.trainInfo(s.transit("Round", all[5], all[7], all[0], all[1], all[2], all[3], all[4], all[5]),
+                DIESEL, 700, "Main", "Main");
+        info.setTrainDetection(TrainDetection.TRAINDETECTION_HEADANDTAIL);
+        info.setMaxSpeed(0.8f);
+        info.setUseSpeedProfile(true);
+        info.setStopBySpeedProfile(true);
+        info.setStopByDistanceMm(500);
+        info.setReckonInBlock(true);
+        info.setResetWhenDone(true);
+        info.setDelayedRestart(ActiveTrain.SENSORDELAY);
+        Sensor go = InstanceManager.getDefault(SensorManager.class).provideSensor("ISGO");
+        go.setKnownState(Sensor.INACTIVE);
+        info.setRestartSensorName("ISGO");
+        info.setResetRestartSensor(true);
+        ActiveTrain at = s.run(info);
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Line2"), "in Line2");
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Main")
+                && SimulationTestUtil.truth(train).getSpeedMmPerSecond() == 0.0
+                && at.holdAllocation(), "stopped in Main");
+        assertEquals(Block.OCCUPIED, s.block("West").getState(), "its tail in West");
+        JUnitUtil.waitFor(1000); // for its trip to be ended
+        assertEquals(s.block("Main"), Objects.requireNonNull(at.getAutoActiveTrain()).getCurrentBlock(),
+                "where Dispatcher has its head");
+        go.setKnownState(Sensor.ACTIVE);
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Line2"), "in Line2 again");
+    }
+
     private void assertSetsOff() {
         double stopped = SimulationTestUtil.truth(train).getFrontPositionMm();
         s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Main")
                 && SimulationTestUtil.truth(train).getFrontPositionMm() < stopped - 200.0, "set off on its way back");
     }
 
-    private ActiveTrain run(String signals, int length, TrainDetection detection) throws Exception {
+    private Section[] sections() {
         String[][] from = {{"Line1", "East"}, {"Line2", "Line1"}, {"Line3", "Line2"}, {"Line4", "Line3"},
             {"West", "Line4"}, {"Main", "West"}, {"Loop", "West"}, {"East", "Main|Loop"}};
         Section[] all = new Section[from.length];
         for (int i = 0; i < from.length; i++) {
             all[i] = section(from[i][0], from[i][1]);
         }
+        return all;
+    }
+
+    private void signals(String signals) throws Exception {
         if ("heads".equals(signals)) {
             ScenarioSignalLogic.heads(s);
         } else if ("masts".equals(signals)) {
             ScenarioSignalLogic.masts(s);
         }
+    }
+
+    private void place(int length, TrainDetection detection, String block, String from, double frontMm)
+            throws Exception {
         train = VirtualTrain.builder("Goods")
                 .loco(SimulatedLoco.builder(SimulationTestLayouts.rosterEntry(DIESEL)).length(200).build())
                 .length(length).detection(detection == TrainDetection.TRAINDETECTION_HEADANDTAIL
                         ? Detection.headAndTail(50) : Detection.entireTrain()).build();
-        SimulationTestUtil.place(train, s.block("Line2"), s.block("Line1"), 500);
-        s.waitFor(() -> s.block("Line2").getState() == Block.OCCUPIED, "train seen in Line2");
+        SimulationTestUtil.place(train, s.block(block), s.block(from), frontMm);
+        s.waitFor(() -> s.block(block).getState() == Block.OCCUPIED, "train seen in " + block);
+    }
+
+    private ActiveTrain run(String signals, int length, TrainDetection detection) throws Exception {
+        Section[] all = sections();
+        signals(signals);
+        place(length, detection, "Line2", "Line1", 500);
         TrainInfo info = s.trainInfo(s.transit("Out", all[1], all[2], all[3], all[4], all[5]), DIESEL, length,
                 "Line2", "Main");
         info.setTrainDetection(detection);

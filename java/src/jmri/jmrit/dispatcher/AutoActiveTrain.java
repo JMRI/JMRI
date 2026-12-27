@@ -3645,17 +3645,19 @@ public class AutoActiveTrain implements ThrottleListener {
                         log.error("[{}]: train is continueing without pause, should have been handled in handleBlockStateChange.",_activeTrain.getTrainName());
                     } else {
                         // then active train is delayed
+                        // one that goes round and round has not turned round: it goes on the way it came
+                        boolean turnsRound = _activeTrain.isTransitReversed();
                         _activeTrain.setTransitReversed(false);
-                        // a ghost Block held for this train coming back: it goes out through it again
                         log.debug("{}: back at the start of its Transit; its route {}", _activeTrain.getTrainName(),
                                 _activeTrain.getBlockList());
+                        // a ghost Block held for this train coming back: it goes out through it again
                         GhostHold.turnBack(_activeTrain.getBlockList());
                         _activeTrain.resetAllAllocatedSections();
                         _previousBlock = null;
                         _headHasBeenIn.clear();
                         _tailHasLeft.clear();
                         _tailFixAheadMm.clear();
-                        _nextBlock = isHeadFoundAtTail(getHeadInBlock()) ? null
+                        _nextBlock = turnsRound && isHeadFoundAtTail(getHeadInBlock()) ? null
                                 : getNextBlock(_currentBlock,_currentAllocatedSection);
                         // get head of train
                         while (_nextBlock != null && _nextBlock.getState()==Block.OCCUPIED && _currentAllocatedSection.getSection().containsBlock(_nextBlock)) {
