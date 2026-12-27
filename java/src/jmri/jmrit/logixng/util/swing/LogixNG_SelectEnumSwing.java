@@ -268,6 +268,20 @@ public class LogixNG_SelectEnumSwing<E extends Enum<?>> {
         _enumComboBox.setSelectedItem(e);
     }
 
+    /**
+     * Enable or disable the choice, as when it doesn't apply.
+     *
+     * @param value true to enable it
+     * @since 5.19.4
+     */
+    public void setEnabled(boolean value) {
+        _tabbedPane.setEnabled(value);
+        _enumComboBox.setEnabled(value);
+        _referenceTextField.setEnabled(value);
+        _localVariableTextField.setEnabled(value);
+        _formulaTextField.setEnabled(value);
+    }
+
     public void dispose() {
         _selectTableSwing.dispose();
         if (_enumDialog != null) {

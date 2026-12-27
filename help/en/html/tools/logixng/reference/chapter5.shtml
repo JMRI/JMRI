@@ -964,6 +964,19 @@ LogixNG: IQ:AUTO:0001
         <li><strong>no train is here:</strong> every train recorded in the Block is taken out of
         it.</li>
 
+        <li><span class="since">since 5.19.4</span><strong>all its stock uncoupled here:</strong> the
+        train in the Block has left all its stock standing, and only its locos go on. Give the
+        train's name, or leave it empty for the only train in the Block, and which end is left.
+        <strong>If any stock may have stayed on the loco, use the next one instead.</strong></li>
+
+        <li><span class="since">since 5.19.4</span><strong>some of its stock uncoupled here, or not
+        sure how much:</strong> as above, but each part is taken to be as long as the whole train
+        was, so no track is let go too soon.</li>
+
+        <li><span class="since">since 5.19.4</span><strong>joined to the stock left standing
+        here:</strong> the train named, or the only train in the Block, has been coupled at the end
+        given to the stock left standing in the Block. They are one train.</li>
+
         <li><strong>don't trust its detector:</strong> train tracking takes no notice of the
         Block's detector until it is trusted again.</li>
 

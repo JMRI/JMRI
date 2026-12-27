@@ -459,6 +459,115 @@ public class TrainTrackingRecordingTest {
         assertEquals("tag 7", reader.getCurrentReport());
     }
 
+    private static void joinTo(Block one, Block other) {
+        one.addPath(new Path(other, 0, 0));
+        other.addPath(new Path(one, 0, 0));
+    }
+
+    private void set(int sensor, int state) {
+        ThreadingUtil.runOnLayout(() -> ((AbstractSensor) sm.provideSensor("IS" + sensor)).setOwnState(state));
+    }
+
+    /** Every train: what it is, where it is, and why. */
+    private static String trains() {
+        return ThreadingUtil.runOnGUIwithReturn(() -> {
+            StringBuilder sb = new StringBuilder();
+            for (TrainRecord r : InstanceManager.getDefault(TrainRecordManager.class).getRecords()) {
+                sb.append(r.getName()).append(" by ").append(r.getLeftStandingBy()).append(' ').append(r.getMarkers())
+                        .append(' ').append(r.getHoldingLength()).append(' ').append(r.getConfidence());
+                for (Block b : r.getBlocks()) {
+                    sb.append(' ').append(b.getDisplayName());
+                }
+                r.getHistory().forEach(h -> sb.append(' ').append(h));
+                sb.append('\n');
+            }
+            return sb.toString();
+        });
+    }
+
+    /**
+     * A loco runs round its stock, which detection doesn't see, by a loop:
+     * the recording, replayed where there are no trains, ends the same, and
+     * can be returned to its start and replayed again.
+     */
+    @Test
+    public void testRunRoundReplayed() throws IOException, InterruptedException, JmriException {
+        Block a = block("A", 1);
+        Block b = block("B", 2);
+        Block c = block("C", 3);
+        Block loop = block("Loop", 4);
+        joinTo(a, b);
+        joinTo(b, c);
+        joinTo(c, loop);
+        joinTo(loop, a);
+        for (int i = 1; i <= 4; i++) {
+            set(i, i == 2 ? Sensor.ACTIVE : Sensor.INACTIVE);
+        }
+        TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
+        TrainRecord goods = manager.newRecord("Goods");
+        ThreadingUtil.runOnLayout(() -> {
+            goods.setDetection(TrainRecord.Detection.HEAD_ONLY);
+            goods.setLength(TrainRecord.LengthSource.ENTERED, 400.0);
+            goods.place(List.of(b), true, TrainRecord.Reason.Rule.PLACED_BY_OPERATOR); // as a replay does
+        });
+        File file = new File(dir, "runround.txt");
+        TrainTrackingRecording recording = record(file);
+        String start = trains().replaceAll("Reason.*", "");
+
+        ThreadingUtil.runOnLayout(() -> TrainCorrections.uncoupled(goods, "Wagons", TrainRecord.End.REAR, null));
+        for (int[] change : new int[][]{{3, 2}, {4, 3}, {1, 4}}) { // into C, the loop, then A
+            set(change[0], Sensor.ACTIVE);
+            set(change[1], Sensor.INACTIVE);
+        }
+        assertEquals(List.of(a), goods.getBlocks(), "run round");
+        String apart = trains();
+        assertTrue(apart.contains("Wagons by Goods"), apart);
+        ThreadingUtil.runOnLayout(() -> TrainCorrections.joined(goods,
+                java.util.Objects.requireNonNull(manager.getByName("Wagons")), TrainRecord.End.FRONT));
+        String end = trains();
+        ThreadingUtil.runOnLayout(recording::stop);
+        int lines = Files.readAllLines(file.toPath(), StandardCharsets.UTF_8).size();
+        assertTrue(Files.readString(file.toPath()).contains("\tuncoupled\tGoods\tWagons\tREAR\tall"));
+
+        // no longer recorded, and nothing of it left behind
+        ThreadingUtil.runOnLayout(() -> manager.remove(goods));
+        TrainTrackingRecording.replay(file, 0).join();
+        assertEquals(end, trains(), "the same trains, in the same places, for the same reasons");
+        assertEquals(lines, Files.readAllLines(file.toPath(), StandardCharsets.UTF_8).size());
+
+        TrainTrackingRecording.returnToStart(file);
+        assertEquals(start, trains().replaceAll("Reason.*", ""));
+    }
+
+    /** A replay stopped with stock standing: returning to the start takes that stock away. */
+    @Test
+    public void testReturnToStartTakesStockLeftByTheReplayAway() throws IOException, InterruptedException,
+            JmriException {
+        block("A", 1);
+        File file = new File(dir, "left.txt");
+        Files.write(file.toPath(), List.of(TrainTrackingRecording.HEADER,
+                "0\tstate\tsensor\tIS1\tACTIVE",
+                "0\ttrain\tGoods\ttrue\tIB1",
+                "0\tabout\tGoods\t-\tCUSTOM,FRONT/-/100.0,OFFSET/600.0/-\t1000.0",
+                "0\ttrain\tVans\ttrue\tIB1",
+                "0\tabout\tVans\tMail\tNOT_DETECTED\t-",
+                "100\tuncoupled\tGoods\tWagons\tREAR\t700.0"), StandardCharsets.UTF_8);
+        for (int i = 0; i < 2; i++) { // twice: the first replay's stock doesn't stop the second
+            TrainTrackingRecording.replay(file, 0).join();
+            String after = trains();
+            assertTrue(after.contains("Wagons by Goods [] 700.0"), after);
+            assertTrue(after.contains("Goods by null") && after.contains("300.0"), after);
+            assertTrue(after.contains("Vans by Mail [] null"), after);
+        }
+        TrainTrackingRecording.returnToStart(file);
+        TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
+        assertNull(manager.getByName("Wagons"));
+        TrainRecord goods = java.util.Objects.requireNonNull(manager.getByName("Goods"));
+        assertEquals(List.of(TrainRecord.DetectionMarker.front(100.0),
+                TrainRecord.DetectionMarker.atOffset(600.0, null)), goods.getMarkers());
+        assertEquals(1000.0, goods.getHoldingLength());
+    }
+
     @Test
     public void testDiagnostics() {
         Block a = block("Yard Road 2", 1);

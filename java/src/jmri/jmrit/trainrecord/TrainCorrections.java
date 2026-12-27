@@ -88,6 +88,49 @@ public final class TrainCorrections {
     }
 
     /**
+     * Told of trains divided and joined, just before the records change. For
+     * {@link TrainTrackingRecording}; made known by
+     * {@link InstanceManager#store(Object, Class)}.
+     */
+    interface Listener {
+
+        /**
+         * As {@link TrainCorrections#uncoupled}, which it can't refuse.
+         *
+         * @param train    the train, as it was
+         * @param name     the name of the part left
+         * @param left     the end left
+         * @param lengthMm the length given, or null
+         */
+        void uncoupled(@Nonnull TrainRecord train, @Nonnull String name, @Nonnull End left,
+                @CheckForNull Double lengthMm);
+
+        /**
+         * As {@link TrainCorrections#joined}, which it can't refuse.
+         *
+         * @param train    the train, as it was
+         * @param standing the stock, as it was
+         * @param at       the end coupled
+         */
+        void joined(@Nonnull TrainRecord train, @Nonnull TrainRecord standing, @Nonnull End at);
+    }
+
+    /**
+     * @param train a train's record
+     * @return a name for stock uncoupled from it, that no record has
+     * @since 5.19.4
+     */
+    @Nonnull
+    public static String nameForStock(@Nonnull TrainRecord train) {
+        String name = Bundle.getMessage("UncoupledStockName", train.getName());
+        String unused = name;
+        for (int i = 2; manager().getByName(unused) != null; i++) {
+            unused = name + " " + i;
+        }
+        return unused;
+    }
+
+    /**
      * Part of a train has been uncoupled and is left standing, with no loco:
      * it gets a record of its own, and the train keeps the rest. Where the
      * cut was isn't known, so the part left is taken to be in every Block the
@@ -143,6 +186,9 @@ public final class TrainCorrections {
         Double whole = train.getHoldingLength();
 
         TrainRecord part = manager().newRecord(name);
+        for (Listener l : InstanceManager.getList(Listener.class)) {
+            l.uncoupled(train, part.getName(), left, lengthMm);
+        }
         part.setLeftStandingBy(train.getName());
         setMarkers(part, stays);
         part.setLength(LengthSource.ENTERED, lengthMm != null ? lengthMm : whole);
@@ -183,6 +229,9 @@ public final class TrainCorrections {
         if (train == standing || !train.isPlaced() || !standing.isPlaced() || standing.getLeftStandingBy() == null) {
             throw new IllegalArgumentException(standing.getName() + " isn't standing stock " + train.getName()
                     + " can be joined to");
+        }
+        for (Listener l : InstanceManager.getList(Listener.class)) {
+            l.joined(train, standing, at);
         }
         Double length = train.getHoldingLength();
         Double more = standing.getHoldingLength();

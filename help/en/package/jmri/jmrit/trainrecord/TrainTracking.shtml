@@ -293,6 +293,11 @@
       <p>Dispatcher and Warrants carry on as they are. Until something is said to be uncoupled,
       trains are followed as before.</p>
 
+      <p>LogixNG's <a href=
+      "../../../../html/tools/logixng/reference/chapter5.shtml#item_train_tracking">Train tracking
+      action</a> can say both, as when an uncoupler is worked. A <a href="#diagnostics">recording</a>
+      keeps them, and a replay does them again.</p>
+
       <h2 id="blockDialog">The Block dialog</h2>
 
       <p>On a Layout Editor panel in operating mode, right-click a Block's track and choose

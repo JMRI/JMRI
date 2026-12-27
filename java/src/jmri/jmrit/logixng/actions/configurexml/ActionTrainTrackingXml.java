@@ -42,6 +42,7 @@ public class ActionTrainTrackingXml extends jmri.managers.configurexml.AbstractN
         element.addContent(selectNamedBeanXml.store(p.getSelectNamedBean(), "namedBean"));
         element.addContent(selectEnumXml.store(p.getSelectEnum(), "operation"));
         element.addContent(selectStringXml.store(p.getSelectTrainName(), "trainName"));
+        element.addContent(new LogixNG_SelectEnumXml<ActionTrainTracking.TrainEnd>().store(p.getSelectEnd(), "end"));
 
         return element;
     }
@@ -61,6 +62,8 @@ public class ActionTrainTrackingXml extends jmri.managers.configurexml.AbstractN
         selectNamedBeanXml.load(shared.getChild("namedBean"), h.getSelectNamedBean());
         selectEnumXml.load(shared.getChild("operation"), h.getSelectEnum());
         selectStringXml.load(shared.getChild("trainName"), h.getSelectTrainName());
+        // not in a file stored before 5.19.4: the end is then the default
+        new LogixNG_SelectEnumXml<ActionTrainTracking.TrainEnd>().load(shared.getChild("end"), h.getSelectEnd());
 
         InstanceManager.getDefault(DigitalActionManager.class).registerAction(h);
         return true;

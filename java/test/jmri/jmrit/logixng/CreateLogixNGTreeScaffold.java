@@ -2441,6 +2441,32 @@ public class CreateLogixNGTreeScaffold {
         maleSocket.setEnabled(false);
         actionManySocket.getChild(indexAction++).connect(maleSocket);
 
+// Direct / Direct / Direct / Direct :: AllUncoupled
+        actionTrainTracking = new ActionTrainTracking(digitalActionManager.getAutoSystemName(), null);
+        actionTrainTracking.setComment("Direct / Direct / Direct / Direct :: AllUncoupled");
+        actionTrainTracking.getSelectNamedBean().setAddressing(NamedBeanAddressing.Direct);
+        actionTrainTracking.getSelectNamedBean().setNamedBean(block1);
+        actionTrainTracking.getSelectEnum().setAddressing(NamedBeanAddressing.Direct);
+        actionTrainTracking.getSelectEnum().setEnum(ActionTrainTracking.Operation.AllUncoupled);
+        actionTrainTracking.getSelectEnd().setEnum(ActionTrainTracking.TrainEnd.Front);
+        maleSocket = digitalActionManager.registerAction(actionTrainTracking);
+        maleSocket.setEnabled(false);
+        actionManySocket.getChild(indexAction++).connect(maleSocket);
+
+// Direct / Direct / Direct / Formula :: Joined
+        actionTrainTracking = new ActionTrainTracking(digitalActionManager.getAutoSystemName(), null);
+        actionTrainTracking.setComment("Direct / Direct / Direct / Formula :: Joined");
+        actionTrainTracking.getSelectNamedBean().setAddressing(NamedBeanAddressing.Direct);
+        actionTrainTracking.getSelectNamedBean().setNamedBean(block1);
+        actionTrainTracking.getSelectEnum().setAddressing(NamedBeanAddressing.Direct);
+        actionTrainTracking.getSelectEnum().setEnum(ActionTrainTracking.Operation.Joined);
+        actionTrainTracking.getSelectTrainName().setValue("60009 Mail");
+        actionTrainTracking.getSelectEnd().setAddressing(NamedBeanAddressing.Formula);
+        actionTrainTracking.getSelectEnd().setFormula("\"Rear\"");
+        maleSocket = digitalActionManager.registerAction(actionTrainTracking);
+        maleSocket.setEnabled(false);
+        actionManySocket.getChild(indexAction++).connect(maleSocket);
+
 // Formula / Direct :: BlockIsEmpty
         actionTrainTracking = new ActionTrainTracking(digitalActionManager.getAutoSystemName(), null);
         actionTrainTracking.setComment("Formula / Direct :: BlockIsEmpty");

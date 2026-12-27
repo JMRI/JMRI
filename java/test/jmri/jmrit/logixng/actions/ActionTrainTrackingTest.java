@@ -126,6 +126,92 @@ public class ActionTrainTrackingTest extends AbstractDigitalActionTestBase {
         assertEquals("Train tracking has no train named \"No such train\"", e.getMessage());
     }
 
+    private void execute(ActionTrainTracking.Operation operation, String name) throws JmriException {
+        action.getSelectEnum().setEnum(operation);
+        action.getSelectTrainName().setValue(name);
+        action.execute();
+    }
+
+    private String refused(ActionTrainTracking.Operation operation, String name) {
+        return assertThrows(JmriException.class, () -> execute(operation, name)).getMessage();
+    }
+
+    @Test
+    public void testUncoupledAndJoined() throws JmriException {
+        TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
+        TrainRecord r = java.util.Objects.requireNonNull(manager.getByName("60009 Mail"));
+        ThreadingUtil.runOnLayout(r::unplace);
+        assertEquals("Train tracking doesn't have the train \"60009 Mail\" in Block \"Yard Road 2\"",
+                refused(ActionTrainTracking.Operation.AllUncoupled, "60009 Mail"));
+        assertEquals("Block \"Yard Road 2\" doesn't hold just one train: give the train's name",
+                refused(ActionTrainTracking.Operation.AllUncoupled, ""));
+        ThreadingUtil.runOnLayout(() -> {
+            r.setDetection(TrainRecord.Detection.HEAD_ONLY);
+            r.setLength(TrainRecord.LengthSource.ENTERED, 1000.0);
+            r.place(List.of(block1), true);
+        });
+        assertEquals("Block \"Yard Road 2\" doesn't hold just one lot of stock left standing",
+                refused(ActionTrainTracking.Operation.Joined, "60009 Mail"));
+
+        execute(ActionTrainTracking.Operation.AllUncoupled, ""); // the only train here
+        TrainRecord stock = java.util.Objects.requireNonNull(manager.getByName("60009 Mail stock"));
+        assertEquals("60009 Mail", stock.getLeftStandingBy());
+        assertEquals(1000.0, stock.getHoldingLength());
+        assertEquals(null, r.getHoldingLength(), "only its locos went on");
+
+        execute(ActionTrainTracking.Operation.Joined, "60009 Mail");
+        assertEquals(List.of(r), manager.getRecords());
+        assertEquals(1000.0, r.getHoldingLength());
+
+        execute(ActionTrainTracking.Operation.SomeUncoupled, "60009 Mail");
+        assertEquals(1000.0, r.getHoldingLength(), "some may have stayed on");
+        assertEquals(1000.0, java.util.Objects.requireNonNull(manager.getByName("60009 Mail stock"))
+                .getHoldingLength());
+
+        action.getSelectEnd().setEnum(ActionTrainTracking.TrainEnd.Front);
+        assertTrue(refused(ActionTrainTracking.Operation.AllUncoupled, "60009 Mail").startsWith("Detection sees only"),
+                "its front is all that is seen");
+        assertEquals(2, manager.getRecords().size(), "nothing changed");
+    }
+
+    @Test
+    public void testDescriptionOfAnEnd() {
+        action.getSelectEnum().setEnum(ActionTrainTracking.Operation.AllUncoupled);
+        assertEquals("Train tracking: Block \"Yard Road 2\": all its stock uncoupled here: "
+                + "train \"60009 Mail\", end left Rear", action.getLongDescription());
+        action.getSelectEnum().setEnum(ActionTrainTracking.Operation.Joined);
+        action.getSelectEnd().setEnum(ActionTrainTracking.TrainEnd.Front);
+        assertEquals("Train tracking: Block \"Yard Road 2\": joined to the stock left standing here: "
+                + "train \"60009 Mail\", end coupled Front", action.getLongDescription());
+    }
+
+    @Test
+    public void testStoredAndLoaded() throws Exception {
+        action.getSelectEnum().setEnum(ActionTrainTracking.Operation.Joined);
+        action.getSelectEnd().setEnum(ActionTrainTracking.TrainEnd.Front);
+        var xml = new jmri.jmrit.logixng.actions.configurexml.ActionTrainTrackingXml();
+        ActionTrainTracking back = load(xml, xml.store(action));
+        assertEquals(ActionTrainTracking.Operation.Joined, back.getSelectEnum().getEnum());
+        assertEquals(ActionTrainTracking.TrainEnd.Front, back.getSelectEnd().getEnum());
+
+        org.jdom2.Element before5194 = xml.store(action);
+        before5194.removeChild("end");
+        assertEquals(ActionTrainTracking.TrainEnd.Rear, load(xml, before5194).getSelectEnd().getEnum());
+    }
+
+    private static ActionTrainTracking load(jmri.jmrit.logixng.actions.configurexml.ActionTrainTrackingXml xml,
+            org.jdom2.Element e) throws Exception {
+        DigitalActionManager m = InstanceManager.getDefault(DigitalActionManager.class);
+        String name = m.getAutoSystemName();
+        e.getChild("systemName").setText(name);
+        assertTrue(xml.load(e, null));
+        jmri.jmrit.logixng.Base found = m.getBySystemName(name);
+        while (found instanceof MaleSocket) {
+            found = ((MaleSocket) found).getObject();
+        }
+        return (ActionTrainTracking) found;
+    }
+
     @BeforeEach
     public void setUp() throws SocketAlreadyConnectedException {
         JUnitUtil.setUp();

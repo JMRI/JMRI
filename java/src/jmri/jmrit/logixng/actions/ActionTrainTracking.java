@@ -1,5 +1,6 @@
 package jmri.jmrit.logixng.actions;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -30,6 +31,9 @@ import jmri.util.ThreadingUtil;
  *   <li>The train named is here</li>
  *   <li>Confirm the trains recorded here</li>
  *   <li>No train is here</li>
+ *   <li>The train here has been uncoupled from all its stock, or from some of
+ *   it, which is left standing</li>
+ *   <li>The train has been joined to the stock left standing here</li>
  *   <li>Don't trust the Block's detector</li>
  *   <li>Trust the Block's detector again</li>
  * </ul>
@@ -49,6 +53,9 @@ public class ActionTrainTracking extends AbstractDigitalAction {
 
     private final LogixNG_SelectString _selectTrainName = new LogixNG_SelectString(this);
 
+    private final LogixNG_SelectEnum<TrainEnd> _selectEnd =
+            new LogixNG_SelectEnum<>(this, TrainEnd.values(), TrainEnd.Rear);
+
     public ActionTrainTracking(String sys, String user) throws BadUserNameException, BadSystemNameException {
         super(sys, user);
     }
@@ -66,6 +73,7 @@ public class ActionTrainTracking extends AbstractDigitalAction {
         _selectNamedBean.copy(copy._selectNamedBean);
         _selectEnum.copy(copy._selectEnum);
         _selectTrainName.copy(copy._selectTrainName);
+        _selectEnd.copy(copy._selectEnd);
         return manager.registerAction(copy);
     }
 
@@ -79,6 +87,15 @@ public class ActionTrainTracking extends AbstractDigitalAction {
 
     public LogixNG_SelectString getSelectTrainName() {
         return _selectTrainName;
+    }
+
+    /**
+     * @return the end of the train that is left standing, or that is coupled
+     *         to the stock
+     * @since 5.19.4
+     */
+    public LogixNG_SelectEnum<TrainEnd> getSelectEnd() {
+        return _selectEnd;
     }
 
     /** {@inheritDoc} */
@@ -96,7 +113,8 @@ public class ActionTrainTracking extends AbstractDigitalAction {
             return;
         }
         Operation operation = _selectEnum.evaluateEnum(conditionalNG);
-        String name = operation == Operation.TrainIsHere ? _selectTrainName.evaluateValue(conditionalNG) : null;
+        String name = operation.isOfOneTrain() ? _selectTrainName.evaluateValue(conditionalNG) : null;
+        TrainRecord.End end = operation.isAtAnEnd() ? _selectEnd.evaluateEnum(conditionalNG).getEnd() : null;
         ThreadingUtil.runOnLayoutWithJmriException(() -> {
             TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
             switch (operation) {
@@ -115,6 +133,23 @@ public class ActionTrainTracking extends AbstractDigitalAction {
                 case BlockIsEmpty:
                     TrainCorrections.blockIsEmpty(block);
                     break;
+                case AllUncoupled:
+                case SomeUncoupled:
+                    uncoupled(trainFor(name, block), block, end, operation == Operation.AllUncoupled);
+                    break;
+                case Joined:
+                    List<TrainRecord> stock = recordsIn(block, true);
+                    if (stock.size() != 1) {
+                        throw new JmriException(Bundle.getMessage("ActionTrainTracking_ErrorWhichStock",
+                                block.getDisplayName()));
+                    }
+                    TrainRecord train = trainFor(name, block);
+                    if (!train.isPlaced()) {
+                        throw new JmriException(Bundle.getMessage("ActionTrainTracking_ErrorNotHere", train.getName(),
+                                block.getDisplayName()));
+                    }
+                    TrainCorrections.joined(train, stock.get(0), end);
+                    break;
                 case DetectorNotTrusted:
                     manager.setUntrusted(block, true);
                     break;
@@ -125,6 +160,60 @@ public class ActionTrainTracking extends AbstractDigitalAction {
                     throw new IllegalArgumentException("invalid operation: " + operation.name());
             }
         });
+    }
+
+    /**
+     * @param block    a Block
+     * @param standing true for stock left standing, false for trains
+     * @return the records of those in it
+     */
+    private static List<TrainRecord> recordsIn(Block block, boolean standing) {
+        List<TrainRecord> list = new ArrayList<>();
+        for (TrainRecord r : InstanceManager.getDefault(TrainRecordManager.class).getRecordsIn(block)) {
+            if ((r.getLeftStandingBy() != null) == standing) {
+                list.add(r);
+            }
+        }
+        return list;
+    }
+
+    /**
+     * @param name  a train's name, or empty for the only train in the Block
+     * @param block the Block
+     * @return the train's record
+     * @throws JmriException if there is no train of that name, or, with no
+     *                       name given, not just one train in the Block
+     */
+    private static TrainRecord trainFor(String name, Block block) throws JmriException {
+        if (name == null || name.trim().isEmpty()) {
+            List<TrainRecord> here = recordsIn(block, false);
+            if (here.size() != 1) {
+                throw new JmriException(Bundle.getMessage("ActionTrainTracking_ErrorWhichTrain",
+                        block.getDisplayName()));
+            }
+            return here.get(0);
+        }
+        TrainRecord r = InstanceManager.getDefault(TrainRecordManager.class).getByName(name);
+        if (r == null || r.getLeftStandingBy() != null) {
+            throw new JmriException(Bundle.getMessage("ActionTrainTracking_ErrorNoTrain", name));
+        }
+        return r;
+    }
+
+    private static void uncoupled(TrainRecord train, Block block, TrainRecord.End left, boolean all)
+            throws JmriException {
+        if (!train.getBlocks().contains(block)) {
+            throw new JmriException(Bundle.getMessage("ActionTrainTracking_ErrorNotHere", train.getName(),
+                    block.getDisplayName()));
+        }
+        try {
+            // some, with how much not known: as much as it can be
+            TrainCorrections.uncoupled(train, TrainCorrections.nameForStock(train), left,
+                    all ? null : train.getHoldingLength());
+        } catch (IllegalArgumentException ex) {
+            // all else that is refused has been checked
+            throw new JmriException(Bundle.getMessage("ActionTrainTracking_ErrorNotSeen", train.getName()), ex);
+        }
     }
 
     @Override
@@ -149,6 +238,12 @@ public class ActionTrainTracking extends AbstractDigitalAction {
             return Bundle.getMessage(locale, "ActionTrainTracking_Long_Train", namedBean,
                     _selectTrainName.getDescription(locale));
         }
+        if (_selectEnum.isDirectAddressing() && _selectEnum.getEnum().isAtAnEnd()) {
+            return Bundle.getMessage(locale, _selectEnum.getEnum() == Operation.Joined
+                    ? "ActionTrainTracking_Long_Joined" : "ActionTrainTracking_Long_Uncoupled", namedBean,
+                    _selectEnum.getDescription(locale), _selectTrainName.getDescription(locale),
+                    _selectEnd.getDescription(locale));
+        }
         return Bundle.getMessage(locale, "ActionTrainTracking_Long", namedBean, _selectEnum.getDescription(locale));
     }
 
@@ -167,6 +262,12 @@ public class ActionTrainTracking extends AbstractDigitalAction {
         TrainIsHere(Bundle.getMessage("ActionTrainTracking_TrainIsHere")),
         Confirm(Bundle.getMessage("ActionTrainTracking_Confirm")),
         BlockIsEmpty(Bundle.getMessage("ActionTrainTracking_BlockIsEmpty")),
+        /** @since 5.19.4 */
+        AllUncoupled(Bundle.getMessage("ActionTrainTracking_AllUncoupled")),
+        /** @since 5.19.4 */
+        SomeUncoupled(Bundle.getMessage("ActionTrainTracking_SomeUncoupled")),
+        /** @since 5.19.4 */
+        Joined(Bundle.getMessage("ActionTrainTracking_Joined")),
         DetectorNotTrusted(Bundle.getMessage("ActionTrainTracking_DetectorNotTrusted")),
         DetectorTrusted(Bundle.getMessage("ActionTrainTracking_DetectorTrusted"));
 
@@ -174,6 +275,49 @@ public class ActionTrainTracking extends AbstractDigitalAction {
 
         private Operation(String text) {
             this._text = text;
+        }
+
+        /**
+         * @return true if it is about one train, which can be named
+         * @since 5.19.4
+         */
+        public boolean isOfOneTrain() {
+            return this == TrainIsHere || isAtAnEnd();
+        }
+
+        /**
+         * @return true if it is about one end of the train
+         * @since 5.19.4
+         */
+        public boolean isAtAnEnd() {
+            return this == AllUncoupled || this == SomeUncoupled || this == Joined;
+        }
+
+        @Override
+        public String toString() {
+            return _text;
+        }
+    }
+
+    /**
+     * An end of a train.
+     *
+     * @since 5.19.4
+     */
+    public enum TrainEnd {
+        Rear(Bundle.getMessage("ActionTrainTracking_Rear"), TrainRecord.End.REAR),
+        Front(Bundle.getMessage("ActionTrainTracking_Front"), TrainRecord.End.FRONT);
+
+        private final String _text;
+        private final TrainRecord.End _end;
+
+        private TrainEnd(String text, TrainRecord.End end) {
+            this._text = text;
+            this._end = end;
+        }
+
+        public TrainRecord.End getEnd() {
+            return _end;
         }
 
         @Override

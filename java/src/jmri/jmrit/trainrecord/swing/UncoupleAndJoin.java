@@ -61,7 +61,7 @@ final class UncoupleAndJoin {
         if (train == null || !isTrain(train)) {
             return;
         }
-        JTextField name = new JTextField(unusedName(train), 25);
+        JTextField name = new JTextField(TrainCorrections.nameForStock(train), 25);
         JRadioButton rear = new JRadioButton(endText(train, End.REAR), true);
         JRadioButton front = new JRadioButton(endText(train, End.FRONT));
         group(rear, front);
@@ -178,16 +178,6 @@ final class UncoupleAndJoin {
 
     private static boolean isBeside(@Nonnull TrainRecord r, @Nonnull Block block) {
         return r.getBlocks().contains(block) || TrainCorrections.isNextTo(r, block);
-    }
-
-    @Nonnull
-    private static String unusedName(@Nonnull TrainRecord train) {
-        String name = Bundle.getMessage("UncoupleNameOffered", train.getName());
-        String offered = name;
-        for (int i = 2; manager().getByName(offered) != null; i++) {
-            offered = name + " " + i;
-        }
-        return offered;
     }
 
     @Nonnull

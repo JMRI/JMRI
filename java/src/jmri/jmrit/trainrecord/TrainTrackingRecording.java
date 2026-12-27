@@ -74,7 +74,17 @@ import jmri.util.ThreadingUtil;
  * 1600  speed    3        short  0.5  forward
  * 2100  turnout  IT3      THROWN
  * 9000  release  3        short
+ * 9500  about     Up goods  -  HEAD_ONLY  1000.0
+ * 9500  uncoupled Up goods  Up goods stock  REAR  all
+ * 9900  joined    Up goods  Up goods stock  FRONT
  * </pre>
+ * An {@code about} line says what a train is: the train it was left standing
+ * by if it is stock left standing, how it is detected, and its length. There
+ * is one for each train placed when the recording starts, and for the trains
+ * concerned before each {@code uncoupled} and {@code joined}, as what was
+ * entered for a train may have changed. JMRI before 5.19.4 warns of these
+ * lines when it replays the recording, and goes on without them.
+ * <p>
  * Recordings made before version 2 (with {@code sensor} lines for each known
  * state change) are replayed as before.
  * <p>
@@ -114,7 +124,14 @@ public final class TrainTrackingRecording {
     static final String VALUE = "value"; // NOI18N
     static final String SPEED = "speed"; // NOI18N
     static final String RELEASE = "release"; // NOI18N
+    static final String ABOUT = "about"; // NOI18N
+    static final String UNCOUPLED = "uncoupled"; // NOI18N
+    static final String JOINED = "joined"; // NOI18N
     private static final String TAG = "tag:"; // NOI18N
+    /** In place of a thing that there isn't, or isn't known. */
+    private static final String NONE = "-"; // NOI18N
+    /** The length left standing, where that is all the train's stock. */
+    private static final String ALL = "all"; // NOI18N
 
     private final PrintWriter out;
     private final long startNanos = System.nanoTime();
@@ -145,6 +162,24 @@ public final class TrainTrackingRecording {
         @Override
         public void released(LocoAddress address, long timeNanos) {
             write(timeNanos, RELEASE + "\t" + address(address));
+        }
+    };
+    private final TrainCorrections.Listener correctionsListener = new TrainCorrections.Listener() {
+        @Override
+        public void uncoupled(@Nonnull TrainRecord train, @Nonnull String name, @Nonnull TrainRecord.End left,
+                @CheckForNull Double lengthMm) {
+            long now = System.nanoTime();
+            write(now, about(train));
+            write(now, UNCOUPLED + "\t" + clean(train.getName()) + "\t" + clean(name) + "\t" + left.name() + "\t"
+                    + (lengthMm == null ? ALL : lengthMm));
+        }
+
+        @Override
+        public void joined(@Nonnull TrainRecord train, @Nonnull TrainRecord standing, @Nonnull TrainRecord.End at) {
+            long now = System.nanoTime();
+            write(now, about(train));
+            write(now, about(standing));
+            write(now, JOINED + "\t" + clean(train.getName()) + "\t" + clean(standing.getName()) + "\t" + at.name());
         }
     };
     private int events = 0;
@@ -182,6 +217,7 @@ public final class TrainTrackingRecording {
             for (TrainRecord r : records.getRecords()) {
                 if (!r.getBlocks().isEmpty()) {
                     writeState(train(r));
+                    writeState(about(r));
                 }
             }
         }
@@ -194,6 +230,7 @@ public final class TrainTrackingRecording {
         for (LocoSpeedSource source : sources) {
             source.addLocoSpeedListener(speedListener);
         }
+        InstanceManager.store(correctionsListener, TrainCorrections.Listener.class);
         synchronized (this) {
             starting = false;
         }
@@ -317,6 +354,25 @@ public final class TrainTrackingRecording {
         return sb.toString();
     }
 
+    /**
+     * What a train is: its name, what it was left standing by, its detection
+     * and its length.
+     */
+    private static String about(TrainRecord r) {
+        String by = r.getLeftStandingBy();
+        StringBuilder detection = new StringBuilder(r.getDetection().name());
+        if (r.getDetection() == TrainRecord.Detection.CUSTOM) {
+            for (TrainRecord.DetectionMarker m : r.getMarkers()) {
+                detection.append(',').append(m.getPlacement().name()).append('/')
+                        .append(m.getOffset() == null ? NONE : m.getOffset()).append('/')
+                        .append(m.getLength() == null ? NONE : m.getLength());
+            }
+        }
+        Double length = r.getHoldingLength();
+        return ABOUT + "\t" + clean(r.getName()) + "\t" + (by == null ? NONE : clean(by)) + "\t"
+                + (r.isDetectionSet() ? detection : NONE) + "\t" + (length == null ? NONE : length);
+    }
+
     private static String address(LocoAddress a) {
         return a.getNumber() + "\t" + (a.getProtocol() == LocoAddress.Protocol.DCC_LONG ? "long" : "short"); // NOI18N
     }
@@ -429,6 +485,7 @@ public final class TrainTrackingRecording {
             stopped = true;
             out.close();
         }
+        InstanceManager.deregister(correctionsListener, TrainCorrections.Listener.class);
         blockManager.removePropertyChangeListener(Manager.PROPERTY_BEANS, blockManagerListener);
         turnoutManager.removePropertyChangeListener(Manager.PROPERTY_BEANS, turnoutManagerListener);
         if (powerManager != null) {
@@ -639,7 +696,7 @@ public final class TrainTrackingRecording {
      */
     private static long firstChange(List<Event> events) {
         for (Event e : events) {
-            if (!STATE.equals(e.kind) && !TRAIN.equals(e.kind)) {
+            if (!STATE.equals(e.kind) && !TRAIN.equals(e.kind) && !ABOUT.equals(e.kind)) {
                 return e.millis;
             }
         }
@@ -708,9 +765,12 @@ public final class TrainTrackingRecording {
     @InvokeOnAnyThread
     public static void returnToStart(@Nonnull File file) throws IOException, JmriException {
         List<Event> start = new ArrayList<>();
+        Set<String> stock = new LinkedHashSet<>();
         for (Event e : read(file)) {
-            if (e.millis == 0 && (STATE.equals(e.kind) || TRAIN.equals(e.kind))) {
+            if (e.millis == 0 && (STATE.equals(e.kind) || TRAIN.equals(e.kind) || ABOUT.equals(e.kind))) {
                 start.add(e);
+            } else if (UNCOUPLED.equals(e.kind)) {
+                stock.add(e.field(3));
             }
         }
         if (start.isEmpty()) {
@@ -723,10 +783,14 @@ public final class TrainTrackingRecording {
                     String.join(", ", bad)));
         }
         ThreadingUtil.runOnLayout(() -> {
+            // stock the replay left standing; any that was standing at the start is made again below
+            stock.forEach(TrainTrackingRecording::removeStock);
             for (Event e : start) {
                 try {
                     if (TRAIN.equals(e.kind)) {
                         applyTrain(e);
+                    } else if (ABOUT.equals(e.kind)) {
+                        applyAbout(e);
                     } else {
                         applyState(e, power);
                     }
@@ -769,6 +833,18 @@ public final class TrainTrackingRecording {
                     break;
                 case TRAIN:
                     applyTrain(e);
+                    break;
+                case ABOUT:
+                    applyAbout(e);
+                    break;
+                case UNCOUPLED:
+                    removeStock(e.field(3)); // left by an earlier replay
+                    TrainCorrections.uncoupled(recorded(e.field(2)), e.field(3), TrainRecord.End.valueOf(e.field(4)),
+                            ALL.equals(e.field(5)) ? null : Double.valueOf(e.field(5)));
+                    break;
+                case JOINED:
+                    TrainCorrections.joined(recorded(e.field(2)), recorded(e.field(3)),
+                            TrainRecord.End.valueOf(e.field(4)));
                     break;
                 case RAW:
                     setRaw(e.field(2), e.field(3));
@@ -867,6 +943,69 @@ public final class TrainTrackingRecording {
             r.setRosterEntries(locos);
         }
         r.place(placed, Boolean.parseBoolean(e.field(3)), TrainRecord.Reason.Rule.PLACED_BY_OPERATOR);
+    }
+
+    @Nonnull
+    private static TrainRecord recorded(String name) throws JmriException {
+        TrainRecord r = InstanceManager.getDefault(TrainRecordManager.class).getByName(name);
+        if (r == null) {
+            throw new JmriException("no train " + name); // NOI18N
+        }
+        return r;
+    }
+
+    /**
+     * Remove stock left standing, if there is any of this name.
+     */
+    private static void removeStock(String name) {
+        TrainRecordManager m = InstanceManager.getDefault(TrainRecordManager.class);
+        TrainRecord r = m.getByName(name);
+        if (r != null && r.getLeftStandingBy() != null) {
+            m.remove(r);
+        }
+    }
+
+    /**
+     * Give a train what the recording says it is.
+     */
+    private static void applyAbout(Event e) throws JmriException {
+        TrainRecord r = recorded(e.field(2));
+        if (r.getRosterEntries().isEmpty()) {
+            r.setLeftStandingBy(NONE.equals(e.field(3)) ? null : e.field(3));
+        }
+        String[] detection = e.field(4).split(","); // NOI18N
+        if (TrainRecord.Detection.CUSTOM.name().equals(detection[0])) {
+            List<TrainRecord.DetectionMarker> markers = new ArrayList<>();
+            for (int i = 1; i < detection.length; i++) {
+                markers.add(marker(detection[i]));
+            }
+            r.setCustomMarkers(markers);
+        } else if (!NONE.equals(detection[0])) {
+            r.setDetection(TrainRecord.Detection.valueOf(detection[0]));
+        }
+        Double length = number(e.field(5));
+        if (!java.util.Objects.equals(length, r.getHoldingLength())) {
+            r.setLength(TrainRecord.LengthSource.ENTERED, length);
+        }
+    }
+
+    @Nonnull
+    private static TrainRecord.DetectionMarker marker(String text) {
+        String[] f = text.split("/"); // NOI18N
+        Double length = number(f[2]);
+        switch (TrainRecord.DetectionMarker.Placement.valueOf(f[0])) {
+            case FRONT:
+                return TrainRecord.DetectionMarker.front(length);
+            case REAR:
+                return TrainRecord.DetectionMarker.rear(length);
+            default:
+                return TrainRecord.DetectionMarker.atOffset(number(f[1]), length);
+        }
+    }
+
+    @CheckForNull
+    private static Double number(String text) {
+        return text.isEmpty() || NONE.equals(text) ? null : Double.valueOf(text);
     }
 
     @CheckForNull
