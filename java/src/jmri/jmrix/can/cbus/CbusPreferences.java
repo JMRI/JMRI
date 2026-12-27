@@ -165,8 +165,7 @@ public class CbusPreferences extends PreferencesBean {
      * @since 5.19.4
      */
     public CbusCabSpeedLimiter.Mode getCabSpeedLimits(String connectionPrefix) {
-        String chosen = ProfileUtils.getPreferences(this.getProfile(), this.getClass(), true)
-            .get(CAB_SPEED_LIMITS_KEY + connectionPrefix, "");
+        String chosen = cabSpeedLimitsNode().get(connectionPrefix, "");
         for (CbusCabSpeedLimiter.Mode mode : CbusCabSpeedLimiter.Mode.values()) {
             if (mode.name().equals(chosen)) {
                 return mode;
@@ -185,8 +184,8 @@ public class CbusPreferences extends PreferencesBean {
      * @since 5.19.4
      */
     public void setCabSpeedLimits(String connectionPrefix, CbusCabSpeedLimiter.Mode mode) {
-        Preferences sharedPreferences = ProfileUtils.getPreferences(this.getProfile(), this.getClass(), true);
-        sharedPreferences.put(CAB_SPEED_LIMITS_KEY + connectionPrefix, mode.name());
+        Preferences sharedPreferences = cabSpeedLimitsNode();
+        sharedPreferences.put(connectionPrefix, mode.name());
         try {
             sharedPreferences.sync();
         } catch (BackingStoreException ex) {
@@ -194,7 +193,14 @@ public class CbusPreferences extends PreferencesBean {
         }
     }
 
-    private static final String CAB_SPEED_LIMITS_KEY = "cabSpeedLimits.";
+    /**
+     * The node the connections' choices are stored in, each under its
+     * connection's system prefix: a name with a dot in it is written to the
+     * profile but not read back when JMRI starts.
+     */
+    private Preferences cabSpeedLimitsNode() {
+        return ProfileUtils.getPreferences(this.getProfile(), this.getClass(), true).node("cabSpeedLimits");
+    }
 
     /**
      * Get if should add new command stations heard on network to CBUS Node Manager table

@@ -52,6 +52,15 @@ public class CbusCabSpeedLimitMenuTest {
         Assertions.assertEquals(0, tc.outbound.size(), "nothing sent");
     }
 
+    /** What is chosen is there when JMRI next starts, for that connection only. */
+    @Test
+    public void testChoiceIsKeptAtTheNextStart() {
+        memo.get(CbusPreferences.class).setCabSpeedLimits("M2", Mode.STEAL);
+        JUnitUtil.resetPreferencesProviders(); // so that it is read from the profile, as when JMRI starts
+        Assertions.assertEquals(Mode.STEAL, new CbusPreferences().getCabSpeedLimits("M2"), "kept");
+        Assertions.assertEquals(Mode.OFF, new CbusPreferences().getCabSpeedLimits("M"), "the other connection's");
+    }
+
     /** Disposing of the connection disposes of its limiter: nothing is left for shut down. */
     @Test
     public void testDisposedOfWithTheConnection() {
