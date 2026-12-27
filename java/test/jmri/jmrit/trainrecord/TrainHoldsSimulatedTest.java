@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -12,10 +13,14 @@ import java.util.Map;
 
 import jmri.Block;
 import jmri.InstanceManager;
+import jmri.JmriException;
+import jmri.PowerManager;
+import jmri.PowerManagerScaffold;
 import jmri.TrainRecord;
 import jmri.TrainRecord.Confidence;
 import jmri.TrainRecordManager;
 import jmri.UserPreferencesManager;
+import jmri.jmrit.roster.Roster;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.jmrit.roster.RosterSpeedProfile;
 import jmri.jmrit.simulation.Detection;
@@ -23,6 +28,7 @@ import jmri.jmrit.simulation.SimulatedLoco;
 import jmri.jmrit.simulation.SimulationTestUtil;
 import jmri.jmrit.simulation.SimulationTruth;
 import jmri.jmrit.simulation.VirtualTrain;
+import jmri.util.FileUtil;
 import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
 
@@ -57,6 +63,8 @@ public class TrainHoldsSimulatedTest {
 
     private TrainRecordManager manager;
     private Block[] b;
+    /** The loco's roster file, or null for none: its CVs aren't known. */
+    private String rosterFile = null;
 
     /**
      * A Head Only train: only its loco is detected, so a Block its coaches
@@ -94,6 +102,69 @@ public class TrainHoldsSimulatedTest {
         assertTrue(r.getConfidence() != Confidence.LOST && r.getConfidence() != Confidence.STALLED,
                 "not lost or stalled: " + r.getConfidence());
         stopAndWaitForRelease(r, b[1], b[2]);
+    }
+
+    /** Track power goes off under a Head Only train, its throttle left as it was. */
+    @Test
+    public void testHeldWithoutPower() throws JmriException, IOException {
+        powerCut(false);
+    }
+
+    /** The same, on a layout whose detectors all show empty without power. */
+    @Test
+    public void testHeldWithoutPowerDetectorsEmpty() throws JmriException, IOException {
+        powerCut(true);
+    }
+
+    /**
+     * The train stands with its loco just into C and its coaches in A and B
+     * while power is off, for longer than it would take to run clear of them.
+     * They stay held then, and once power is back and it has gone on they are
+     * let go as before.
+     */
+    private void powerCut(boolean detectorsEmpty) throws JmriException, IOException {
+        PowerManager power = new PowerManagerScaffold();
+        InstanceManager.store(power, PowerManager.class);
+        power.setPower(PowerManager.ON);
+        noMomentumInRosterFile();
+        VirtualTrain t = train(Detection.headOnly(), 700);
+        TrainRecord r = recordFor(t, TrainRecord.Detection.HEAD_ONLY, 700, b[1], b[0], 300);
+        List<String> gaps = runUntilFrontIn(t, r, b[2], 0.5f);
+        SimulationTestUtil.layout().getFaults().setTrackPower(false, detectorsEmpty);
+        power.setPower(PowerManager.OFF);
+        JUnitUtil.waitFor(500);
+        TrainHeadPosition head = ThreadingUtil.runOnGUIwithReturn(() -> new TrainHeadPosition(r, () -> {
+        }));
+        double shownAt = head.estimate(System.nanoTime()).getBestMm();
+        double stoodAt = SimulationTestUtil.truth(t).getFrontPositionMm();
+
+        long until = System.nanoTime() + 6_000_000_000L; // 750 mm at its speed
+        double leastAtFirst = -1;
+        double grown = 0;
+        while (System.nanoTime() < until) {
+            JUnitUtil.waitFor(100);
+            for (Block block : SimulationTestUtil.truth(t).getBlocks()) {
+                if (block.getState() != Block.OCCUPIED && !TrainHolds.mayStillHold(block).contains(r)) {
+                    gaps.add(block.getDisplayName() + " while power is off");
+                }
+            }
+            double least = ThreadingUtil.runOnGUIwithReturn(
+                    () -> TrainPositionEstimator.leastGoneMm(r, System.nanoTime()));
+            leastAtFirst = leastAtFirst < 0 ? least : leastAtFirst;
+            grown = least - leastAtFirst;
+        }
+        assertEquals(stoodAt, SimulationTestUtil.truth(t).getFrontPositionMm(), 10.0, "it stood still");
+        assertTrue(gaps.isEmpty(), "never neither occupied nor held while the train was in it: " + gaps);
+        assertEquals(0, grown, 1.0, "its least distance hasn't grown");
+        assertEquals(shownAt, head.estimate(System.nanoTime()).getBestMm(), 1.0, "nor its likeliest place moved");
+        ThreadingUtil.runOnGUI(head::dispose);
+
+        SimulationTestUtil.layout().getFaults().setTrackPower(true, false);
+        power.setPower(PowerManager.ON);
+        gaps = runUntilFrontIn(t, r, b[4], 0.5f);
+        assertTrue(gaps.isEmpty(), "nor once power is back: " + gaps);
+        assertTrue(r.isPlaced(), "still followed");
+        stopAndWaitForRelease(r, b[0], b[1], b[2]);
     }
 
     /**
@@ -152,6 +223,17 @@ public class TrainHoldsSimulatedTest {
         }
     }
 
+    /** With its CV3 and CV4 known to be 0, the least distance the loco can have gone grows fastest. */
+    private void noMomentumInRosterFile() throws IOException {
+        File roster = new File(Roster.getDefault().getRosterFilesLocation());
+        FileUtil.createDirectory(roster);
+        rosterFile = "loco3.xml";
+        Files.writeString(new File(roster, rosterFile).toPath(), "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                + "<locomotive-config><locomotive id=\"Loco 3\" fileName=\"loco3.xml\" dccAddress=\"3\"><values>"
+                + "<CVvalue name=\"3\" value=\"0\"/><CVvalue name=\"4\" value=\"0\"/>"
+                + "</values></locomotive></locomotive-config>\n");
+    }
+
     /** Stop the train, and wait for the Blocks it has left behind to be let go. */
     private void stopAndWaitForRelease(TrainRecord r, Block... behind) {
         SimulationTestUtil.throttle(ADDRESS).setSpeedSetting(0f);
@@ -182,7 +264,7 @@ public class TrainHoldsSimulatedTest {
             Block front, Block from, double frontMm) {
         SimulationTestUtil.place(t, front, from, frontMm);
         List<Block> where = new ArrayList<>(SimulationTestUtil.truth(t).getBlocks());
-        RosterEntry entry = new RosterEntry();
+        RosterEntry entry = rosterFile == null ? new RosterEntry() : new RosterEntry(rosterFile);
         entry.setId("Loco " + ADDRESS);
         entry.setDccAddress(Integer.toString(ADDRESS));
         RosterSpeedProfile profile = new RosterSpeedProfile(entry);

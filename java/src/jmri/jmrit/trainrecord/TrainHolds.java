@@ -16,6 +16,7 @@ import javax.annotation.Nonnull;
 
 import jmri.Block;
 import jmri.BlockHolders;
+import jmri.BlockPower;
 import jmri.Disposable;
 import jmri.InstanceManager;
 import jmri.InstanceManagerAutoDefault;
@@ -80,6 +81,8 @@ public class TrainHolds extends PropertyChangeSupport
     private final PropertyChangeListener recordListener = this::recordChanged;
     /** Works trains out again as they move on within their Blocks, while any is held. */
     private final javax.swing.Timer timer = new javax.swing.Timer(UPDATE_MS, e -> updateAll());
+    private final BlockPower power = InstanceManager.getDefault(BlockPower.class);
+    private final PropertyChangeListener powerListener = e -> ThreadingUtil.runOnLayoutEventually(this::updateAll);
     private boolean enabled;
     private boolean disposed = false;
 
@@ -105,6 +108,7 @@ public class TrainHolds extends PropertyChangeSupport
             r.addPropertyChangeListener(recordListener);
         }
         this.enabled = enabled;
+        power.addPropertyChangeListener(BlockPower.PROPERTY_POWER, powerListener);
         InstanceManager.getDefault(BlockHolders.class).addSource(this);
         if (enabled) {
             ThreadingUtil.runOnLayoutEventually(this::updateAll);
@@ -238,14 +242,30 @@ public class TrainHolds extends PropertyChangeSupport
             return;
         }
         if (!enabled || r.isDisposed() || !r.isPlaced()) {
-            publish(r, Set.of());
+            publish(r, withoutPower(r));
             return;
         }
         Set<Block> now = new LinkedHashSet<>();
         for (TrainExtent.Entry e : TrainExtent.of(r)) {
             now.add(e.getBlock());
         }
-        publish(r, now);
+        publish(r, with(now, withoutPower(r)));
+    }
+
+    /**
+     * The Blocks held for a train that go on being held whatever is worked
+     * out now: a Block's detector says nothing until power is back and
+     * detection has settled.
+     */
+    private Set<Block> withoutPower(TrainRecord r) {
+        Set<Block> kept = new LinkedHashSet<>(published.getOrDefault(r, Set.of()));
+        kept.removeIf(b -> !enabled || r.isDisposed() || !power.isPowerOffOrSettling(b));
+        return kept;
+    }
+
+    private static Set<Block> with(Set<Block> some, Set<Block> more) {
+        some.addAll(more);
+        return some;
     }
 
     /**
@@ -325,6 +345,7 @@ public class TrainHolds extends PropertyChangeSupport
     public void dispose() {
         disposed = true;
         timer.stop();
+        power.removePropertyChangeListener(BlockPower.PROPERTY_POWER, powerListener);
         manager.removePropertyChangeListener(TrainRecordManager.PROPERTY_RECORDS, managerListener);
         for (TrainRecord r : manager.getRecords()) {
             r.removePropertyChangeListener(recordListener);

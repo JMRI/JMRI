@@ -374,6 +374,16 @@
       length counts as nothing, so more Blocks are held rather than fewer. A train whose length
       isn't known is taken to be no longer than its detected part.</p>
 
+      <p><span class="since">since 5.19.4</span>While track power is known to be off, a train is
+      taken to stand still, whatever its throttle says, and its Blocks stay held. They stay held
+      for a second after power is back too, as detectors take a moment to show trains again, and
+      the Blocks behind the train until it is seen to enter its next Block. Nothing is learned
+      about its speed from a Block it was in while power was off, and it isn't shown as stalled.
+      Power is the Block's power sensor's, if it has one (Edit Block window, Track tab);
+      otherwise the layout's, as the Power button shows it. With several connections, that is the
+      power of the connection that runs the throttles, if it has one. On a system that doesn't
+      tell JMRI about its power, nothing changes.</p>
+
       <p>A Block can read empty while a train is still in it, if the train's detection drops out
       for a moment. So for a train whose length is known, however it is detected, its rear is
       taken to be its length behind its front, and a Block behind its front is held until the

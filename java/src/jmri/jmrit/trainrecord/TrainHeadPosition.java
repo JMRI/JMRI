@@ -12,6 +12,7 @@ import jmri.InstanceManager;
 import jmri.InvokeOnLayoutThread;
 import jmri.TrainRecord;
 import jmri.jmrit.roster.RosterEntry;
+import jmri.util.ThreadingUtil;
 
 /**
  * Where a train's first detected wheel is, at its leading end, as
@@ -39,6 +40,8 @@ public final class TrainHeadPosition {
     private final Runnable fixListener;
     private final TrainTrackingMeasurements measurements;
     private final PropertyChangeListener listener = e -> refresh();
+    private final jmri.BlockPower power = InstanceManager.getDefault(jmri.BlockPower.class);
+    private final PropertyChangeListener powerListener = e -> ThreadingUtil.runOnLayoutEventually(this::refresh);
     private volatile TrainPositionEstimator.DetectedInputs inputs = null;
 
     // the lead loco the momentum was read for: its roster file is read once
@@ -61,6 +64,7 @@ public final class TrainHeadPosition {
         inputs = gather();
         record.addPropertyChangeListener(listener);
         measurements.addPropertyChangeListener(listener);
+        power.addPropertyChangeListener(jmri.BlockPower.PROPERTY_POWER, powerListener);
     }
 
     @InvokeOnLayoutThread
@@ -132,6 +136,7 @@ public final class TrainHeadPosition {
     public void dispose() {
         record.removePropertyChangeListener(listener);
         measurements.removePropertyChangeListener(listener);
+        power.removePropertyChangeListener(jmri.BlockPower.PROPERTY_POWER, powerListener);
         inputs = null;
     }
 }

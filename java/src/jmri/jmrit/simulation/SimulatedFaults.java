@@ -37,6 +37,8 @@ import jmri.InvokeOnAnyThread;
  * at once or when its front reaches a point, as on a dead frog;</li>
  * <li>a breakaway: a train parts at a coupling; the front part runs on with
  * its locos, and the rear coasts to a stand as unpowered stock.</li>
+ * <li>no track power: every train stops dead, and starts from rest when power
+ * is back.</li>
  * </ul>
  * A turnout moved under a train is not a fault to set: moving one is enough.
  * The train derails, stops where it is and keeps its occupancy until
@@ -72,6 +74,12 @@ public final class SimulatedFaults {
     final Set<Block> phantoms = new HashSet<>();
     @GuardedBy("layout")
     final Map<Block, Block> swapped = new HashMap<>();
+    /** Track power is off. */
+    @GuardedBy("layout")
+    boolean powerOff;
+    /** The detectors show empty while power is off, not as they were. */
+    @GuardedBy("layout")
+    boolean emptyWithoutPower;
     @GuardedBy("layout")
     @CheckForNull
     Random random;
@@ -289,7 +297,23 @@ public final class SimulatedFaults {
     }
 
     /**
-     * Clear every fault that is set. Trains stalled or derailed stay so until
+     * Switch track power off or on. With it off every loco stops dead, without
+     * its momentum, as one with no stay-alive does; with it on again each
+     * starts from rest, with its momentum, to the speed it was last commanded.
+     * JMRI isn't told: a test or script sets its power manager as well.
+     *
+     * @param on             true for power on
+     * @param detectorsEmpty with power off, true if the detectors show every
+     *                       Block empty; false if they go on as they are
+     * @since 5.19.4
+     */
+    @InvokeOnAnyThread
+    public void setTrackPower(boolean on, boolean detectorsEmpty) {
+        layout.trackPower(on, detectorsEmpty);
+    }
+
+    /**
+     * Clear every fault that is set, and switch track power on. Trains stalled or derailed stay so until
      * {@link #clearStall} or {@link #rerail}; stock stays placed.
      */
     @InvokeOnAnyThread
@@ -301,6 +325,7 @@ public final class SimulatedFaults {
         for (Block b : wasPhantom) {
             clearPhantom(b);
         }
+        setTrackPower(true, false);
         synchronized (layout) {
             dropOuts.clear();
             stallPoints.clear();
@@ -316,6 +341,9 @@ public final class SimulatedFaults {
         List<String> list = new ArrayList<>(described);
         for (Block b : phantoms) {
             list.add(Bundle.getMessage("FaultPhantom", name(b)));
+        }
+        if (powerOff) {
+            list.add(Bundle.getMessage(emptyWithoutPower ? "FaultPowerOffEmpty" : "FaultPowerOff"));
         }
         return list;
     }
