@@ -248,7 +248,8 @@ public class AutoActiveTrain implements ThrottleListener {
      * where the head is ({@link #furthestIntoBlock()}). As the head enters a Block,
      * it is the share asked for of the length from there to the end of the
      * Section. Decided further along the Block, the stop is made no further on
-     * than that, and over no more than the same share of what is left.
+     * than that, and over no more than the same share of what is left. A train
+     * whose detected head is behind has the rest of it ahead of that, unseen.
      *
      * @param share the share of the length to stop in
      * @return the distance, mm; 0 or less to stop at once
@@ -256,7 +257,8 @@ public class AutoActiveTrain implements ThrottleListener {
     private float lengthToStopIn(float share) {
         float into = furthestIntoBlock();
         float fromBlockStart = _currentAllocatedSection.getLengthRemaining(_currentBlock);
-        return Math.min(fromBlockStart * share - into, (fromBlockStart - into) * share);
+        return Math.min(fromBlockStart * share - into, (fromBlockStart - into) * share)
+                - _activeTrain.getUnseenAheadMm();
     }
 
     /**
