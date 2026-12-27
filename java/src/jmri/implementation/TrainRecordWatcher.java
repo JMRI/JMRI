@@ -739,7 +739,9 @@ public class TrainRecordWatcher {
      * Of several trains that could have entered a Block, the one that had it
      * set aside, if every other one could not have: it was kept to the
      * Blocks set aside for it, which don't include this one, or it is known
-     * to have stopped, or the Block is behind it.
+     * to have stopped, or the Block is behind it. Where the one that had it set
+     * aside is known to be moving, one JMRI has never heard told to move counts
+     * as standing too, as a train that waits beside it does.
      *
      * @param candidates the trains that could have entered it
      * @param block      the Block
@@ -750,6 +752,7 @@ public class TrainRecordWatcher {
     private Candidate onlyOneReservedFor(@Nonnull List<Candidate> candidates, @Nonnull Block block,
             long timeNanos) {
         Candidate reserved = null;
+        boolean anyUntold = false;
         for (Candidate c : candidates) {
             if (c.record.getReservedBlocks().contains(block)) {
                 if (reserved != null) {
@@ -759,10 +762,32 @@ public class TrainRecordWatcher {
             } else if (!c.record.isKeptToReservedBlocks()
                     && !Boolean.FALSE.equals(isMoving(c.record, timeNanos))
                     && !Boolean.TRUE.equals(isBehind(c, block, timeNanos))) {
-                return null; // it may have entered it all the same
+                if (mayHaveBeenDriven(c.record, timeNanos)) {
+                    return null; // it may have entered it all the same
+                }
+                anyUntold = true;
             }
         }
+        if (anyUntold && (reserved == null || !Boolean.TRUE.equals(isMoving(reserved.record, timeNanos)))) {
+            return null;
+        }
         return reserved != null && reserved.end() != null ? reserved : null;
+    }
+
+    /**
+     * Whether JMRI has heard a train's lead loco told to move, or its throttle
+     * given up, after which it may be driven by one JMRI doesn't hear.
+     *
+     * @param r         the train
+     * @param timeNanos the moment
+     * @return true if so before then, or it has no lead loco to hear commands
+     *         to
+     */
+    private static boolean mayHaveBeenDriven(@Nonnull TrainRecord r, long timeNanos) {
+        jmri.BasicRosterEntry entry = r.getFirstRosterEntry();
+        jmri.LocoAddress lead = entry == null ? null : entry.getDccLocoAddress();
+        return lead == null || r.getCommands(lead).stream().anyMatch(
+                c -> c.getTimeNanos() <= timeNanos && (c.getSpeedSetting() > 0 || c.isRelease()));
     }
 
     /**
