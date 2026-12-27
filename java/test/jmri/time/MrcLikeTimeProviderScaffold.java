@@ -74,6 +74,11 @@ public class MrcLikeTimeProviderScaffold extends AbstractTimeProvider implements
     }
 
     @Override
+    public Status getStatus() {
+        return Status.RUNNING;
+    }
+
+    @Override
     public void setTime(LocalTime time) {
         ZonedDateTime oldTime = _time;
         _time = _time.withHour(time.getHour()).withMinute(time.getMinute());

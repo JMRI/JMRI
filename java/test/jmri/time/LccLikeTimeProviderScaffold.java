@@ -7,6 +7,7 @@ import java.time.temporal.ChronoField;
 
 import jmri.time.implementation.AbstractTimeProvider;
 import jmri.time.rate.ChangeableDoubleRate;
+import jmri.time.rate.DoubleRate;
 
 /**
  * A test clock like the LCC fast clock, to make sure that the interfaces fit.
@@ -36,6 +37,9 @@ public class LccLikeTimeProviderScaffold extends AbstractTimeProvider implements
     private ZonedDateTime _time = ZonedDateTime.of(2026, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC);
     private boolean _isRunning = true;
 
+    private static final Rate ERROR_RATE = new DoubleRate(0);
+    private String _error; // null if there is no error
+
     // the values that the network has not replied to yet
     private ZonedDateTime _sentTime;
     private Boolean _sentRunning;
@@ -55,11 +59,40 @@ public class LccLikeTimeProviderScaffold extends AbstractTimeProvider implements
             timeIsUpdated(oldTime);
         }
         if (_sentRunning != null) {
-            boolean oldRunning = _isRunning;
+            boolean oldRunning = isRunning();
+            Status oldStatus = getStatus();
             _isRunning = _sentRunning;
             _sentRunning = null;
-            firePropertyChange(PROPERTY_CHANGE_RUN, oldRunning, _isRunning);
+            firePropertyChange(PROPERTY_CHANGE_RUN, oldRunning, isRunning());
+            firePropertyChange(PROPERTY_CHANGE_STATUS, oldStatus, getStatus());
         }
+    }
+
+    /**
+     * The network fails. The time provider keeps its last time.
+     * @param message the message to show
+     */
+    public void setError(String message) {
+        changeError(message);
+    }
+
+    /**
+     * The network works again.
+     */
+    public void clearError() {
+        changeError(null);
+    }
+
+    private void changeError(String error) {
+        double oldRate = getRate().getRate();
+        boolean oldRunning = isRunning();
+        Status oldStatus = getStatus();
+        String oldMessage = getMessage();
+        _error = error;
+        firePropertyChange(PROPERTY_CHANGE_RATE, oldRate, getRate().getRate());
+        firePropertyChange(PROPERTY_CHANGE_RUN, oldRunning, isRunning());
+        firePropertyChange(PROPERTY_CHANGE_STATUS, oldStatus, getStatus());
+        firePropertyChange(PROPERTY_CHANGE_MESSAGE, oldMessage, getMessage());
     }
 
     @Override
@@ -93,12 +126,25 @@ public class LccLikeTimeProviderScaffold extends AbstractTimeProvider implements
 
     @Override
     public Rate getRate() {
-        return _rate;
+        return _error != null ? ERROR_RATE : _rate;
     }
 
     @Override
     public boolean isRunning() {
-        return _isRunning;
+        return _isRunning && _error == null;
+    }
+
+    @Override
+    public Status getStatus() {
+        if (_error != null) {
+            return Status.ERROR;
+        }
+        return _isRunning ? Status.RUNNING : Status.STOPPED;
+    }
+
+    @Override
+    public String getMessage() {
+        return _error;
     }
 
     @Override

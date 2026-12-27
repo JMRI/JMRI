@@ -123,6 +123,12 @@ public class ComputerTimeProvider extends AbstractTimeProvider {
 
     /** {@inheritDoc} */
     @Override
+    public Status getStatus() {
+        return Status.RUNNING;
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public void dispose() {
         super.dispose();
         // cancel the GUI wrapper; canceling _timerTask alone wouldn't stop it

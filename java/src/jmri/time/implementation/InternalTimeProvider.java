@@ -227,6 +227,16 @@ public class InternalTimeProvider extends AbstractTimeProvider
         }
     }
 
+    /** {@inheritDoc} */
+    @Override
+    public Status getStatus() {
+        return toStatus(isRunning());
+    }
+
+    private static Status toStatus(boolean running) {
+        return running ? Status.RUNNING : Status.STOPPED;
+    }
+
     @Override
     public void start() throws IllegalStateException {
         boolean oldRunning;
@@ -246,6 +256,7 @@ public class InternalTimeProvider extends AbstractTimeProvider
         }
         // fire outside the lock, so a listener can't deadlock with a caller of isRunning()
         firePropertyChange(PROPERTY_CHANGE_RUN, oldRunning, true);
+        firePropertyChange(PROPERTY_CHANGE_STATUS, toStatus(oldRunning), Status.RUNNING);
     }
 
     @Override
@@ -259,6 +270,7 @@ public class InternalTimeProvider extends AbstractTimeProvider
             _isRunning = false;
         }
         firePropertyChange(PROPERTY_CHANGE_RUN, oldRunning, false);
+        firePropertyChange(PROPERTY_CHANGE_STATUS, toStatus(oldRunning), Status.STOPPED);
     }
 
     @Override

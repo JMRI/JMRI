@@ -3,6 +3,9 @@ package jmri.time;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoField;
 
+import javax.annotation.CheckForNull;
+import javax.annotation.Nonnull;
+
 import jmri.InvokeOnGuiThread;
 import jmri.NamedBean;
 
@@ -16,6 +19,18 @@ import jmri.NamedBean;
  * @author Daniel Bergqvist (C) 2025
  */
 public interface TimeProvider extends NamedBean {
+
+    /**
+     * The status of a time provider.
+     */
+    enum Status {
+        /** The time provider is running. */
+        RUNNING,
+        /** The time provider is stopped. */
+        STOPPED,
+        /** The time provider has an error, for example no connection to its hardware. */
+        ERROR
+    }
 
     /**
      * Property Change sent when the second value changes.
@@ -38,6 +53,18 @@ public interface TimeProvider extends NamedBean {
      * Property Change sent when the run status changes.
      */
     String PROPERTY_CHANGE_RUN = "run";
+
+    /**
+     * Property Change sent when the status changes.
+     * The values are {@link Status}.
+     */
+    String PROPERTY_CHANGE_STATUS = "status";
+
+    /**
+     * Property Change sent when the message changes.
+     * The values are strings, or null if there is no message.
+     */
+    String PROPERTY_CHANGE_MESSAGE = "message";
 
     /**
      * Property Change sent when the second value changes.
@@ -69,10 +96,28 @@ public interface TimeProvider extends NamedBean {
 
     /**
      * Is the time provider running?
-     * @return true if running, false if stopped.
+     * @return true if the status is {@link Status#RUNNING}, false otherwise
      */
     @InvokeOnGuiThread
     boolean isRunning();
+
+    /**
+     * Get the status of this time provider.
+     * A time provider with the status {@link Status#ERROR} keeps its last time,
+     * and its rate is 0.
+     * @return the status
+     */
+    @Nonnull
+    @InvokeOnGuiThread
+    Status getStatus();
+
+    /**
+     * Get the message of this time provider, for example the cause of an error.
+     * @return the message, or null if there is no message
+     */
+    @CheckForNull
+    @InvokeOnGuiThread
+    String getMessage();
 
     /**
      * Does this time provider have this field?
