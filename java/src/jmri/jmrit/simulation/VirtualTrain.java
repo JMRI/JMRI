@@ -48,8 +48,9 @@ public final class VirtualTrain {
     }
 
     /**
-     * Unpowered stock: the part of a train left behind by a breakaway, with no
-     * loco. Made only by {@link SimulatedFaults#breakaway}.
+     * Unpowered stock: the part of a train left behind by a breakaway, or
+     * uncoupled, with no loco. Made only by {@link SimulatedFaults#breakaway}
+     * and {@link SimulatedLayout#uncouple}.
      *
      * @param name     its name
      * @param lengthMm its length, mm
@@ -75,8 +76,8 @@ public final class VirtualTrain {
     }
 
     /**
-     * @return true for unpowered stock, which has no loco: the rear of a
-     *         train after a breakaway
+     * @return true for unpowered stock, which has no loco: the part of a
+     *         train a breakaway, or uncoupling it, has left
      */
     @InvokeOnAnyThread
     public boolean isStock() {

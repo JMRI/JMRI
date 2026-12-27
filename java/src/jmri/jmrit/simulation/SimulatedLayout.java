@@ -113,6 +113,9 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
     private final Map<VirtualTrain, TrainState> trains = new LinkedHashMap<>();
     @GuardedBy("this")
     private final List<SimulationTruth.Collision> collisions = new ArrayList<>();
+    /** Pairs of trains, one of them stock, that couple when they next touch. */
+    @GuardedBy("this")
+    private final Set<Set<VirtualTrain>> toCouple = new HashSet<>();
     @GuardedBy("this")
     private final Map<Block, Integer> occupancy = new HashMap<>();
     private final SimulatedFaults faults = new SimulatedFaults(this);
@@ -634,16 +637,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         t.consistsRead(consistMembers);
         trains.put(train, t);
         // the detected stretches already in Blocks
-        List<Event> events = new ArrayList<>();
-        for (int i = 0; i < t.markers.size(); i++) {
-            double[] m = t.markers.get(i);
-            for (TrainState.Span s : t.spans) {
-                if (memberAt(t.position, m, s)) {
-                    events.add(new Event(0.0, t, new TrainState.Membership(i, s), true));
-                }
-            }
-        }
-        apply(events, now);
+        apply(enteredBy(t), now);
         log.debug("Placed {} in {}", train.getName(), entry.describe());
         for (Map.Entry<Sensor, String> e : models.snapshot().unreported().entrySet()) {
             if (warnedNotReported.add(e.getKey())) {
@@ -684,6 +678,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         endDropOuts(t, when);
         endSpots(t, when);
         randomStretches.keySet().removeIf(k -> k.get(0) == t);
+        toCouple.removeIf(pair -> pair.contains(train));
         if (trains.isEmpty()) {
             for (Block b : new ArrayList<>(faults.phantoms)) {
                 faults.phantoms.remove(b);
@@ -1090,7 +1085,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
             motions.put(t, Motion.of(v, t.position, t.rearLimit + t.length, t.frontLimit));
         }
         stallPoints(list, motions);
-        findCollisions(list, motions, start);
+        List<Coupled> coupled = findCollisions(list, motions, start);
         List<Event> events = new ArrayList<>();
         for (TrainState t : list) {
             crossings(t, motions.get(t), events);
@@ -1105,6 +1100,11 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
             t.speed = m.velocity(dt - 1e-9);
             noteHeld(t, velocities.get(t).after(dt - 1e-9));
             forgetPassed(t);
+        }
+        for (Coupled c : coupled) {
+            join(c, start + Math.round(dt * 1e9));
+        }
+        for (TrainState t : trains.values()) {
             t.trim();
         }
     }
@@ -1157,7 +1157,30 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
     /** How far apart two trains that collided must move before touching again is a new collision, mm. */
     static final double APART_MM = 20.0;
 
-    private void findCollisions(List<TrainState> list, Map<TrainState, Motion> motions, long start) {
+    /** Two trains that have come together, to couple, and the Block where. */
+    private static final class Coupled {
+
+        final TrainState a;
+        final TrainState b;
+        final Block block;
+
+        Coupled(TrainState a, TrainState b, Block block) {
+            this.a = a;
+            this.b = b;
+            this.block = block;
+        }
+    }
+
+    /**
+     * Stop trains that touch, and note those that have collided.
+     *
+     * @return the pairs that have come together to couple, which is not a
+     *         collision
+     */
+    @GuardedBy("this")
+    private List<Coupled> findCollisions(List<TrainState> list, Map<TrainState, Motion> motions, long start) {
+        List<Coupled> coupled = new ArrayList<>();
+        Set<TrainState> coupling = new HashSet<>();
         for (TrainState t : list) {
             TrainState h = t.hit;
             if (h != null && Math.abs(t.position - t.hitAt) + Math.abs(h.position - h.hitAt) > APART_MM) {
@@ -1173,7 +1196,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
                 for (int j = i + 1; j < list.size(); j++) {
                     TrainState a = list.get(i);
                     TrainState b = list.get(j);
-                    if (a.crashed && b.crashed) {
+                    if ((a.crashed && b.crashed) || (coupling.contains(a) && coupling.contains(b))) {
                         continue;
                     }
                     Collisions.Found f = Collisions.first(a, motions.get(a), b, motions.get(b));
@@ -1185,10 +1208,17 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
                 }
             }
             if (first == null || fa == null || fb == null) {
-                return;
+                return coupled;
             }
             motions.put(fa, motions.get(fa).stoppedAt(first.time));
             motions.put(fb, motions.get(fb).stoppedAt(first.time));
+            if (!coupling.contains(fa) && !coupling.contains(fb) && fa.offsetOf(fb, first.block) != null
+                    && toCouple.remove(Set.of(fa.train, fb.train))) {
+                coupling.add(fa);
+                coupling.add(fb);
+                coupled.add(new Coupled(fa, fb, first.block));
+                continue;
+            }
             fa.crashed = true;
             fb.crashed = true;
             if (fa.hit == fb && fb.hit == fa) {
@@ -1787,23 +1817,131 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
     }
 
     /**
-     * Part a train: the front part runs on as the same train, the rear
-     * becomes stock of its own.
+     * Uncouple a train. The part with its locos is the same train still; the
+     * other is stock with no loco, which stays where it is, or coasts to a
+     * stand if the train was moving. Each part keeps the detected stretches on
+     * it.
+     *
+     * @param train       the train
+     * @param fromFrontMm where it parts, mm from its front
+     * @return the part left without a loco
+     * @throws IllegalStateException    if the train is not placed
+     * @throws IllegalArgumentException if it can't be parted there: the point
+     *                                  must be within the train, and not
+     *                                  between locos that have coupled to the
+     *                                  rear of stock
+     * @since 5.19.4
+     */
+    @Nonnull
+    @InvokeOnAnyThread
+    public VirtualTrain uncouple(@Nonnull VirtualTrain train, double fromFrontMm) {
+        return breakaway(Objects.requireNonNull(train), fromFrontMm);
+    }
+
+    /**
+     * Have a train couple to stock when they next touch, rather than collide
+     * with it. The two are then one train, the one with the locos, as long as
+     * both together, and stop where they came together. The locos can be at
+     * either end of it: as after they have run round it. It is for a train
+     * and stock that face the same way, as stock does the train it was
+     * uncoupled from until one of them has gone round a reverse loop or been
+     * turned; others collide as ever.
+     *
+     * @param train the train
+     * @param stock the stock, as {@link #uncouple} gave it; the two can be
+     *              given either way round
+     * @throws IllegalStateException    if either is not placed
+     * @throws IllegalArgumentException unless just one of them is stock
+     * @since 5.19.4
+     */
+    @InvokeOnAnyThread
+    public void coupleWhenTouching(@Nonnull VirtualTrain train, @Nonnull VirtualTrain stock) {
+        synchronized (this) {
+            if (placed(train).unpowered == placed(stock).unpowered) {
+                throw new IllegalArgumentException(Bundle.getMessage("CoupleOneStock", train.getName(), stock.getName()));
+            }
+            toCouple.add(Set.of(train, stock));
+        }
+    }
+
+    /** Make one train of two that have come together. */
+    @GuardedBy("this")
+    private void join(Coupled c, long when) {
+        TrainState a = c.a;
+        TrainState b = c.b;
+        double offset = Objects.requireNonNull(a.offsetOf(b, c.block), "facing the same way, or they collided");
+        boolean aAhead = a.position > b.position + offset;
+        TrainState whole = aAhead ? new TrainState(a, b, offset) : new TrainState(b, a, -offset);
+        TrainState powered = a.unpowered ? b : a;
+        TrainState stock = a.unpowered ? a : b;
+        // in the whole train's stretches first, so no Block shows empty between
+        List<Event> events = enteredBy(whole);
+        for (TrainState part : List.of(a, b)) {
+            for (TrainState.Membership m : new ArrayList<>(part.in)) {
+                events.add(new Event(0.0, part, m, false));
+            }
+        }
+        trains.remove(stock.train);
+        trains.put(powered.train, whole);
+        toCouple.removeIf(pair -> pair.contains(stock.train));
+        apply(events, when);
+        for (TrainState part : List.of(a, b)) {
+            endDropOuts(part, when);
+            randomStretches.keySet().removeIf(k -> k.get(0) == part);
+        }
+        Set<TrackSnapshot.SpotSensor> over = new HashSet<>();
+        for (TrainState part : List.of(a, b)) {
+            for (TrackSnapshot.SpotSensor spot : new ArrayList<>(overSpots.getOrDefault(part, Set.of()))) {
+                if (over.add(spot)) {
+                    spotChanged(spot, whole, true, when);
+                }
+            }
+            endSpots(part, when);
+        }
+        log.debug("Train {} coupled to {}: now {} mm long", powered.train.getName(), stock.train.getName(), whole.length);
+    }
+
+    /** The detected stretches of a train that are in a Block as it stands, each gone into now. */
+    private static List<Event> enteredBy(TrainState t) {
+        List<Event> events = new ArrayList<>();
+        for (int i = 0; i < t.markers.size(); i++) {
+            double[] mk = t.markers.get(i);
+            for (TrainState.Span s : t.spans) {
+                if (memberAt(t.position, mk, s)) {
+                    events.add(new Event(0.0, t, new TrainState.Membership(i, s), true));
+                }
+            }
+        }
+        return events;
+    }
+
+    /**
+     * Part a train: the part with its locos runs on as the same train, the
+     * other becomes stock of its own.
      *
      * @param train the train
      * @param cut   where it parts, mm from its front
-     * @return the rear part
+     * @return the part with no loco: the rear, unless the locos are there
      */
     VirtualTrain breakaway(VirtualTrain train, double cut) {
-        VirtualTrain rear;
+        VirtualTrain stock;
         synchronized (this) {
             TrainState t = placed(train);
             if (cut <= 0 || cut >= t.length) {
                 throw new IllegalArgumentException(Bundle.getMessage("BreakawayOutsideTrain", t.length));
             }
-            rear = VirtualTrain.stock(Bundle.getMessage("BreakawayRearName", train.getName()), t.length - cut);
-            TrainState f = new TrainState(t, train, 0.0, cut);
-            TrainState r = new TrainState(t, rear, cut, t.length);
+            // with its locos behind stock, all of them go with the rear part
+            boolean locosBehind = t.locosFrom > 0 && cut <= t.locosFrom;
+            double locosTo = t.locosFrom + train.getLocos().stream().mapToDouble(SimulatedLoco::getLengthMm).sum();
+            if (t.locosFrom > 0 && !locosBehind && cut < locosTo) {
+                throw new IllegalArgumentException(
+                        Bundle.getMessage("UncoupleInLocos", train.getName(), t.locosFrom, locosTo));
+            }
+            stock = locosBehind
+                    ? VirtualTrain.stock(Bundle.getMessage("UncoupledFrontName", train.getName()), cut)
+                    : VirtualTrain.stock(Bundle.getMessage("BreakawayRearName", train.getName()), t.length - cut);
+            TrainState f = new TrainState(t, locosBehind ? stock : train, 0.0, cut);
+            TrainState r = new TrainState(t, locosBehind ? train : stock, cut, t.length);
             f.crashed = t.crashed;
             f.stalled = t.stalled;
             f.derailed = t.derailed;
@@ -1812,23 +1950,19 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
             r.derailed = t.derailed;
             r.faultReason = t.derailed ? t.faultReason : null;
             long when = now();
-            List<Event> events = new ArrayList<>();
-            for (TrainState part : List.of(f, r)) {
-                for (int i = 0; i < part.markers.size(); i++) {
-                    double[] mk = part.markers.get(i);
-                    for (TrainState.Span s : part.spans) {
-                        if (memberAt(part.position, mk, s)) {
-                            events.add(new Event(0.0, part, new TrainState.Membership(i, s), true));
-                        }
-                    }
-                }
-            }
+            List<Event> events = enteredBy(f);
+            events.addAll(enteredBy(r));
             for (TrainState.Membership m : new ArrayList<>(t.in)) {
                 events.add(new Event(0.0, t, m, false)); // after the parts' entries, so no Block shows empty between
             }
             trains.remove(train);
-            trains.put(train, f);
-            trains.put(rear, r);
+            trains.put(f.train, f);
+            trains.put(r.train, r);
+            // what the whole was over is brought into line with its parts at the next step
+            Set<TrackSnapshot.SpotSensor> over = overSpots.remove(t);
+            if (over != null) {
+                overSpots.put(f, over);
+            }
             // the front part's front is where the whole train's was
             for (Map<TrainState, Integer> d : dropping.values()) {
                 Integer n = d.remove(t);
@@ -1844,8 +1978,8 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
             wake();
         }
         deliver();
-        log.debug("Train {} parted; its rear is {}", train.getName(), rear.getName());
-        return rear;
+        log.debug("Train {} parted from {}", train.getName(), stock.getName());
+        return stock;
     }
 
     /**

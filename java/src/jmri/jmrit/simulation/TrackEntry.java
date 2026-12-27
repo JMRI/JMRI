@@ -39,6 +39,18 @@ abstract class TrackEntry {
     abstract TrackEntry reverse();
 
     /**
+     * This entry for a train that comes to it anew. A train standing in a
+     * Block has to go on the way it stands; one that has backed out of the
+     * Block since goes in again by whichever way the turnouts are then set.
+     *
+     * @return the entry, held to no way through the Block
+     */
+    @Nonnull
+    TrackEntry anew() {
+        return this;
+    }
+
+    /**
      * @return a short description for messages
      */
     abstract String describe();

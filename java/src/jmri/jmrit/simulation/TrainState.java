@@ -115,8 +115,10 @@ final class TrainState {
     TrainState hit;
     /** Its front position when it collided. */
     double hitAt;
-    /** No loco: stock left by a breakaway, which coasts to a stand. */
+    /** No loco: stock left by a breakaway or uncoupled, which coasts to a stand. */
     final boolean unpowered;
+    /** Where its first loco begins, mm from its front: more than 0 once it has coupled to the rear of stock. */
+    final double locosFrom;
     /** Stalled by a fault: does not move whatever its locos are told. */
     boolean stalled;
     /** Derailed: the points were moved under it. */
@@ -146,6 +148,7 @@ final class TrainState {
         this.markers = train.getDetection().resolve(length, train.getLocos().get(0).getLengthMm());
         this.placedNanos = placedNanos;
         this.unpowered = false;
+        this.locosFrom = 0.0;
         int n = train.getLocos().size();
         decoders = new DecoderModel[n];
         latched = new SimulatedSpeedSource.Command[n];
@@ -157,12 +160,12 @@ final class TrainState {
     }
 
     /**
-     * One part of a train that has broken in two: the front part keeps the
-     * locos and their decoders; the rear part is unpowered stock.
+     * One part of a train that has come in two: one part keeps the locos and
+     * their decoders; the other is unpowered stock.
      *
-     * @param whole the train before it broke
-     * @param part  the part's train: the same train for the front part, new
-     *              stock for the rear
+     * @param whole the train before
+     * @param part  the part's train: the same train for the part with the
+     *              locos, new stock for the other
      * @param from  where the part starts, mm from the whole train's front
      * @param to    where it ends, mm from the whole train's front
      */
@@ -178,7 +181,8 @@ final class TrainState {
                 markers.add(new double[]{a - from, b - a});
             }
         }
-        this.unpowered = from > 0;
+        this.unpowered = part.isStock();
+        this.locosFrom = unpowered ? 0.0 : whole.locosFrom - from;
         this.decoders = unpowered ? new DecoderModel[0] : whole.decoders;
         this.latched = unpowered ? new SimulatedSpeedSource.Command[0] : whole.latched;
         this.locos = unpowered ? new SimulatedLoco[0] : whole.locos;
@@ -186,6 +190,66 @@ final class TrainState {
         this.position = whole.position - from;
         this.speed = whole.speed;
         this.spans.addAll(whole.spans);
+    }
+
+    /**
+     * Two trains coupled together, one of them stock: the locos and their
+     * decoders are the other's.
+     *
+     * @param ahead  the one ahead, seen along the way both follow
+     * @param behind the one behind, touching it
+     * @param offset what to add to a position along the one behind's way for
+     *               the same place along the one ahead's
+     */
+    TrainState(TrainState ahead, TrainState behind, double offset) {
+        TrainState powered = ahead.unpowered ? behind : ahead;
+        this.train = powered.train;
+        this.length = ahead.length + behind.length;
+        this.placedNanos = powered.placedNanos;
+        this.markers = new ArrayList<>(ahead.markers);
+        for (double[] m : behind.markers) {
+            markers.add(new double[]{ahead.length + m[0], m[1]});
+        }
+        this.unpowered = powered.unpowered;
+        this.locosFrom = powered == ahead ? ahead.locosFrom : ahead.length + behind.locosFrom;
+        this.decoders = powered.decoders;
+        this.latched = powered.latched;
+        this.locos = powered.locos;
+        this.fromConsists = powered.fromConsists;
+        this.position = ahead.position;
+        this.speed = 0.0;
+        double from = ahead.rear().start;
+        for (Span s : behind.spans) {
+            if (s.end + offset <= from + SAME_PLACE_MM) {
+                spans.add(new Span(s.passage, s.start + offset, s.end + offset));
+            }
+        }
+        this.spans.addAll(ahead.spans);
+    }
+
+    /** Positions no further apart than this are the same, but for rounding, mm. */
+    private static final double SAME_PLACE_MM = 0.001;
+
+    /**
+     * How another train's way lies on this one's, where both go through a
+     * Block the same way.
+     *
+     * @param other the other train
+     * @param block a Block both are in, or next to
+     * @return what to add to a position along the other's way for the same
+     *         place along this one's; or null if they don't go through it the
+     *         same way, as when they face each other
+     */
+    @CheckForNull
+    Double offsetOf(TrainState other, Block block) {
+        for (Span s : spans) {
+            for (Span o : other.spans) {
+                if (s.block() == block && o.block() == block && s.passage.route.sameAs(o.passage.route)) {
+                    return s.start - o.start;
+                }
+            }
+        }
+        return null;
     }
 
     Span front() {
@@ -432,7 +496,7 @@ final class TrainState {
             return false;
         }
         // the same way, followed front first
-        Passage forward = new Passage(beyond, p.length, p.route.reversed(), r.passage.entry, p.entry,
+        Passage forward = new Passage(beyond, p.length, p.route.reversed(), r.passage.entry.anew(), p.entry,
                 Passage.Stop.NONE, null);
         spans.add(0, new Span(forward, r.start - p.length, r.start));
         return true;
