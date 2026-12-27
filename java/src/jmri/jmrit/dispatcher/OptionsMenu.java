@@ -149,6 +149,7 @@ public class OptionsMenu extends JMenu {
     JCheckBox keepOffWarrantTrackBox = new JCheckBox(Bundle.getMessage("KeepOffWarrantTrack"));
     JCheckBox keepOffTrackAheadOfTrainsBox = new JCheckBox(Bundle.getMessage("KeepOffTrackAheadOfTrains"));
     JCheckBox keepOffEntryExitRoutesBox = new JCheckBox(Bundle.getMessage("KeepOffEntryExitRoutes"));
+    JCheckBox stopForBlockAheadTooSoonBox = new JCheckBox(Bundle.getMessage("StopForBlockAheadTooSoon"));
     JCheckBox waitWhereTrainsCanStopCheckBox = new JCheckBox(Bundle.getMessage("waitWhereTrainsCanStop"));
     JCheckBox stopByDistanceAsBeforeCheckBox = new JCheckBox(Bundle.getMessage("stopByDistanceAsBefore"));
     JCheckBox stopSensorsAtFirstReportCheckBox = new JCheckBox(Bundle.getMessage("stopSensorsAtFirstReport"));
@@ -261,6 +262,8 @@ public class OptionsMenu extends JMenu {
             p16c.setLayout(new FlowLayout());
             p16c.add(useStrictTrainTrackingBox);
             useStrictTrainTrackingBox.setToolTipText(Bundle.getMessage("useStrictTrackCheckingHint"));
+            p16c.add(stopForBlockAheadTooSoonBox);
+            stopForBlockAheadTooSoonBox.setToolTipText(Bundle.getMessage("StopForBlockAheadTooSoonHint"));
             optionsPane.add(p16c);
             JPanel p16d = new JPanel();
             p16d.setLayout(new FlowLayout());
@@ -465,6 +468,7 @@ public class OptionsMenu extends JMenu {
         keepOffWarrantTrackBox.setSelected(dispatcher.getKeepOffWarrantTrack());
         keepOffTrackAheadOfTrainsBox.setSelected(dispatcher.getKeepOffTrackAheadOfTrains());
         keepOffEntryExitRoutesBox.setSelected(dispatcher.getKeepOffEntryExitRoutes());
+        stopForBlockAheadTooSoonBox.setSelected(dispatcher.getStopForBlockAheadTooSoon());
         extraColorForAllocatedCheckBox.setSelected(dispatcher.getExtraColorForAllocated());
         nameInAllocatedBlockCheckBox.setSelected(dispatcher.getNameInAllocatedBlock());
         supportVSDecoderCheckBox.setSelected(dispatcher.getSupportVSDecoder());
@@ -526,6 +530,7 @@ public class OptionsMenu extends JMenu {
         dispatcher.setKeepOffWarrantTrack(keepOffWarrantTrackBox.isSelected());
         dispatcher.setKeepOffTrackAheadOfTrains(keepOffTrackAheadOfTrainsBox.isSelected());
         dispatcher.setKeepOffEntryExitRoutes(keepOffEntryExitRoutesBox.isSelected());
+        dispatcher.setStopForBlockAheadTooSoon(stopForBlockAheadTooSoonBox.isSelected());
         dispatcher.setExtraColorForAllocated(extraColorForAllocatedCheckBox.isSelected());
         dispatcher.setNameInAllocatedBlock(nameInAllocatedBlockCheckBox.isSelected());
         dispatcher.setRosterEntryInBlock(rosterInBlockCheckBox.isSelected());

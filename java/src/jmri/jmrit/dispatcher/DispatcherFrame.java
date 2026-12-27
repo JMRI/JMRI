@@ -3855,6 +3855,28 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         return _useStrictTrainTracking;
     }
 
+    private boolean _stopForBlockAheadTooSoon = false;
+
+    /**
+     * @return true if a train that reckons its position is stopped when the
+     *         Block ahead of it shows occupied before the train can have
+     *         reached it
+     * @since 5.19.4
+     */
+    protected boolean getStopForBlockAheadTooSoon() {
+        return _stopForBlockAheadTooSoon;
+    }
+
+    /**
+     * @param set true to stop a train that reckons its position when the
+     *            Block ahead of it shows occupied before the train can have
+     *            reached it
+     * @since 5.19.4
+     */
+    protected void setStopForBlockAheadTooSoon(boolean set) {
+        _stopForBlockAheadTooSoon = set;
+    }
+
     protected void setUseStrictTrainTracking(boolean set) {
         _useStrictTrainTracking = set;
     }

@@ -176,6 +176,28 @@
         </li>
 
         <li>
+          <a id="StopForBlockAheadTooSoon" name="StopForBlockAheadTooSoon"></a>
+          <p><span class="since">since 5.19.4</span>Check <strong>Stop for a Block Ahead Occupied
+          Too Soon</strong> to stop an automatic train when the Block ahead of it shows occupied
+          before the train can have reached it. Dispatcher takes the Block ahead going occupied
+          as the train's own head arriving. Where it is another train, driven or put there by
+          hand, or a false detection, the train is then taken to be further on than it is: it
+          runs on towards the Block, and its stops are worked out from where it isn't. With this
+          checked, a train with <a href="NewTrain.shtml#reckoninblock">Reckon Position in
+          Block</a> on is stopped at once where its head, reckoned from the start of its Block, is
+          too far short of the next Block to be in it, even if it runs 30% faster than its speed
+          profile says and is 150 mm further on than reckoned. A warning in the session log names
+          the Blocks and the figures, and Dispatcher goes on taking the train to be in the Block
+          and Section it is in. The train goes on by itself when the Block ahead clears. If it is
+          the train itself that is in the Block, as where its Block's length is entered much too
+          long, press <strong>Resume</strong> in the Auto Trains window: you are asked whether it
+          is this train that is in the Block, and with Yes it is taken to be there. A train nearer
+          the end of its Block than that can't be told from something else entering the next one,
+          and is taken to have arrived, as before; so is a train that is not reckoning its
+          position. Unchecked, the default, nothing changes.</p>
+        </li>
+
+        <li>
           <p>Check <strong>Trust Known State of Turnouts?</strong> to suppress sending of turnout
           commands if the known state already matches the desired state. This can be used where
           reliable turnout feedback is in place.</p>
