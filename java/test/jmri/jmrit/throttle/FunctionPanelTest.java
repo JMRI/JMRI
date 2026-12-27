@@ -1,5 +1,8 @@
 package jmri.jmrit.throttle;
 
+import java.io.File;
+import java.io.IOException;
+
 import jmri.DccThrottle;
 import jmri.InstanceManager;
 import jmri.LocoAddress;
@@ -10,12 +13,14 @@ import jmri.jmrit.symbolicprog.ProgrammerConfigManager;
 import jmri.jmrit.throttle.implementation.ThrottleFrame;
 import jmri.jmrit.throttle.panels.FunctionButton;
 import jmri.jmrit.throttle.panels.FunctionPanel;
+import jmri.profile.NullProfile;
 import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
 
 import org.junit.Assert;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Test simple functioning of FunctionPanel
@@ -44,7 +49,9 @@ public class FunctionPanelTest {
      * does, leaves a function without a label as it is.
      */
     @Test
-    public void testOnlyLabelsGivenAreSavedToTheRoster() {
+    public void testOnlyLabelsGivenAreSavedToTheRoster(@TempDir File folder) throws IOException {
+        // the roster is saved: in a folder of its own, not where later tests look for theirs
+        JUnitUtil.resetProfileManager(new NullProfile(folder));
         JUnitUtil.initRosterConfigManager();
         InstanceManager.setDefault(ProgrammerConfigManager.class, new ProgrammerConfigManager());
         RosterEntry loco = new RosterEntry("tank.xml");
