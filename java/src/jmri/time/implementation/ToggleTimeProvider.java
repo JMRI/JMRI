@@ -37,7 +37,7 @@ public class ToggleTimeProvider extends AbstractTimeConsumer {
      */
     public ToggleTimeProvider(String systemName, @CheckForNull TimeProvider defaultTimeProvider,
             @CheckForNull TimeProvider alternateTimeProvider) {
-        super(systemName, null, mainIfNull(defaultTimeProvider));
+        super(systemName, null, getTimeProvider(defaultTimeProvider));
         _defaultTimeProvider = defaultTimeProvider;
         _alternateTimeProvider = alternateTimeProvider;
     }
@@ -63,7 +63,7 @@ public class ToggleTimeProvider extends AbstractTimeConsumer {
      */
     @InvokeOnGuiThread
     public void setDefaultTimeProvider(@CheckForNull TimeProvider timeProvider) throws JmriTimeProviderLoopException {
-        checkNoLoop(mainIfNull(timeProvider));
+        checkNoLoop(getTimeProvider(timeProvider));
         _defaultTimeProvider = timeProvider;
         changeFollowed(getSelected());
     }
@@ -84,7 +84,7 @@ public class ToggleTimeProvider extends AbstractTimeConsumer {
      */
     @InvokeOnGuiThread
     public void setAlternateTimeProvider(@CheckForNull TimeProvider timeProvider) throws JmriTimeProviderLoopException {
-        checkNoLoop(mainIfNull(timeProvider));
+        checkNoLoop(getTimeProvider(timeProvider));
         _alternateTimeProvider = timeProvider;
         changeFollowed(getSelected());
     }
@@ -143,7 +143,7 @@ public class ToggleTimeProvider extends AbstractTimeConsumer {
     }
 
     private TimeProvider getSelected() {
-        return mainIfNull(_isAlternateActive ? _alternateTimeProvider : _defaultTimeProvider);
+        return getTimeProvider(_isAlternateActive ? _alternateTimeProvider : _defaultTimeProvider);
     }
 
     /**
@@ -195,8 +195,8 @@ public class ToggleTimeProvider extends AbstractTimeConsumer {
     @Nonnull
     public Set<TimeProvider> getSelectableTimeProviders() {
         Set<TimeProvider> timeProviders = new HashSet<>();
-        timeProviders.add(mainIfNull(_defaultTimeProvider));
-        timeProviders.add(mainIfNull(_alternateTimeProvider));
+        timeProviders.add(getTimeProvider(_defaultTimeProvider));
+        timeProviders.add(getTimeProvider(_alternateTimeProvider));
         return timeProviders;
     }
 

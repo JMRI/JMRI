@@ -50,7 +50,7 @@ public abstract class AbstractTimeConsumer extends AbstractTimeProvider
      * @return the time provider, or the main time provider if it is null
      */
     @Nonnull
-    protected static TimeProvider mainIfNull(@CheckForNull TimeProvider timeProvider) {
+    protected static TimeProvider getTimeProvider(@CheckForNull TimeProvider timeProvider) {
         return timeProvider != null ? timeProvider
                 : InstanceManager.getDefault(TimeProviderManager.class).getTimeProvider();
     }

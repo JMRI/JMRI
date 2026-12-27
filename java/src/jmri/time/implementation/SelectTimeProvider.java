@@ -28,7 +28,7 @@ public class SelectTimeProvider extends AbstractTimeConsumer {
      * @param followed   the time provider to follow, or null for the main time provider
      */
     public SelectTimeProvider(String systemName, @CheckForNull TimeProvider followed) {
-        super(systemName, null, mainIfNull(followed));
+        super(systemName, null, getTimeProvider(followed));
     }
 
     public SelectTimeProvider init() {
@@ -43,7 +43,7 @@ public class SelectTimeProvider extends AbstractTimeConsumer {
      */
     @InvokeOnGuiThread
     public void setFollowedTimeProvider(@CheckForNull TimeProvider timeProvider) throws JmriTimeProviderLoopException {
-        TimeProvider newFollowed = mainIfNull(timeProvider);
+        TimeProvider newFollowed = getTimeProvider(timeProvider);
         checkNoLoop(newFollowed);
         changeFollowed(newFollowed);
     }
