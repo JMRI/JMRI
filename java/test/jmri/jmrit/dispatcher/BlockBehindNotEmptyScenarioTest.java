@@ -158,6 +158,22 @@ public class BlockBehindNotEmptyScenarioTest {
     }
 
     /**
+     * The same, with only its head and tail detected: West shows nothing between
+     * the two, and Line4, where its tail is then, has the delay too. It is
+     * stopped once its tail has left West, not as its head does.
+     */
+    @Test
+    public void testBlockBehindHasDelayHeadAndTail() throws Exception {
+        s.block("West").getSensor().setSensorDebounceGoingInActiveTimer(10000);
+        s.block("Line4").getSensor().setSensorDebounceGoingInActiveTimer(10000);
+        runToMain(500, true, false);
+        s.waitFor(this::isStandingOrGone, "stopped");
+        assertEquals(java.util.Set.of(s.block("Main")),
+                java.util.Set.copyOf(SimulationTestUtil.truth(goods).getBlocks()), "the Blocks it stands in");
+        assertNull(JUnitAppender.checkForMessageStartingWith("SimDiesel: Block "), "no word of a Block that didn't empty");
+    }
+
+    /**
      * With a delay of 10 seconds, a flicker of West's detector as the train goes
      * through does not stop it: it is stopped with its tail clear of West.
      */

@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.TimerTask;
+import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
 import java.util.function.Consumer;
 import java.util.function.DoubleUnaryOperator;
@@ -235,10 +236,13 @@ final class StopBackstop {
      * @param allowed     how long the train may be let run on, in milliseconds,
      *                    given how long it took from the start of this stop until
      *                    its tail left the Block
+     * @param tailIsClear whether what left the Block was the train's tail, by
+     *                    what the detectors of the Blocks behind it show
      * @param stopNow     stops the train; not reported, as nothing is wrong
      */
-    void watchDelayed(@Nonnull Sensor sensor, @Nonnull DoubleUnaryOperator allowed, @Nonnull Runnable stopNow) {
-        DelayWatch watch = new DelayWatch(sensor, allowed, stopNow);
+    void watchDelayed(@Nonnull Sensor sensor, @Nonnull DoubleUnaryOperator allowed,
+            @Nonnull BooleanSupplier tailIsClear, @Nonnull Runnable stopNow) {
+        DelayWatch watch = new DelayWatch(sensor, allowed, tailIsClear, stopNow);
         synchronized (this) {
             if (finished) {
                 return;
@@ -257,13 +261,15 @@ final class StopBackstop {
     private final class DelayWatch implements Sensor.RawStateListener {
         private final Sensor sensor;
         private final DoubleUnaryOperator allowed;
+        private final BooleanSupplier tailIsClear;
         private final Runnable stopNow;
         private final long startedNanos = System.nanoTime();
         private TimerTask timer = null;
 
-        DelayWatch(Sensor sensor, DoubleUnaryOperator allowed, Runnable stopNow) {
+        DelayWatch(Sensor sensor, DoubleUnaryOperator allowed, BooleanSupplier tailIsClear, Runnable stopNow) {
             this.sensor = sensor;
             this.allowed = allowed;
+            this.tailIsClear = tailIsClear;
             this.stopNow = stopNow;
         }
 
@@ -271,7 +277,7 @@ final class StopBackstop {
         public void rawStateChanged(@Nonnull Sensor s, int oldState, int newState, long timeNanos) {
             synchronized (StopBackstop.this) {
                 cancel();
-                if (finished || newState != Sensor.INACTIVE) {
+                if (finished || newState != Sensor.INACTIVE || !tailIsClear.getAsBoolean()) {
                     return;
                 }
                 long allowedMs = Math.round(allowed.applyAsDouble(
@@ -291,7 +297,8 @@ final class StopBackstop {
 
         private void stopIfStillEmpty(TimerTask ranOut) {
             synchronized (StopBackstop.this) {
-                if (ranOut != timer || sensor.getRawState() != Sensor.INACTIVE || !finish()) {
+                if (ranOut != timer || sensor.getRawState() != Sensor.INACTIVE || !tailIsClear.getAsBoolean()
+                        || !finish()) {
                     return;
                 }
             }

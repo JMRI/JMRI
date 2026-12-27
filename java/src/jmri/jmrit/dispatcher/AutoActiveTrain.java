@@ -3838,8 +3838,9 @@ public class AutoActiveTrain implements ThrottleListener {
         }
         Sensor sensor = behind.getSensor();
         float trainMm = getMaxTrainLengthMM();
+        TrainDetection detection = _activeTrain.getTrainDetection();
         if (sensor == null || sensor.getSensorDebounceGoingInActiveTimer() <= 0 || trainMm <= 0
-                || _activeTrain.getTrainDetection() != TrainDetection.TRAINDETECTION_WHOLETRAIN) {
+                || detection == TrainDetection.TRAINDETECTION_HEADONLY) {
             return;
         }
         float behindMm = 0.0f; // of the Section, behind the train once its tail is clear
@@ -3851,7 +3852,36 @@ public class AutoActiveTrain implements ThrottleListener {
         float roomMm = stopping.getActualLength() - behindMm - trainMm;
         // it has come this far, or less, in the time its tail took to come clear
         double roomInTimes = Math.max(0.0, DELAY_ROOM_FRACTION * roomMm / (behindMm + trainMm));
-        backstop.watchDelayed(sensor, tookMs -> tookMs * roomInTimes, () -> stopAsBlockIsSeenEmpty(behind));
+        backstop.watchDelayed(sensor, tookMs -> tookMs * roomInTimes,
+                () -> detection != TrainDetection.TRAINDETECTION_HEADANDTAIL || isSeenClearBehind(behind),
+                () -> stopAsBlockIsSeenEmpty(behind));
+    }
+
+    /**
+     * With only its head and tail detected, a Block shows nothing as the middle
+     * of the train goes through, with its tail in a Block further back.
+     *
+     * @param block a Block
+     * @return true if no detector of a Block behind that, in the train's
+     *         Sections, shows anything now, whatever delay its sensor has
+     */
+    private boolean isSeenClearBehind(Block block) {
+        for (AllocatedSection as : _activeTrain.getAllocatedSectionList()) {
+            List<Block> blocks = new ArrayList<>(as.getSection().getBlockList());
+            if (as.getDirection() == Section.REVERSE) {
+                java.util.Collections.reverse(blocks);
+            }
+            for (Block b : blocks) {
+                if (b == block) {
+                    return true;
+                }
+                Sensor sensor = b.getSensor();
+                if (sensor == null ? b.getState() == Block.OCCUPIED : sensor.getRawState() != Sensor.INACTIVE) {
+                    return false;
+                }
+            }
+        }
+        return false;
     }
 
     /**
