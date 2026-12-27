@@ -10,7 +10,9 @@ import java.util.Hashtable;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 
+import javax.annotation.Nonnull;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -60,9 +62,13 @@ public class DestinationPoints extends jmri.implementation.AbstractNamedBean {
     private boolean uniDirection = true;
     int entryExitType = EntryExitPairs.SETUPTURNOUTSONLY;//SETUPSIGNALMASTLOGIC;
     private boolean enabled = true;
-    private boolean activeEntryExit = false;
+    private volatile boolean activeEntryExit = false;
     private boolean activeEntryExitReversed = false;
-    private List<LayoutBlock> routeDetails = new ArrayList<>();
+    // copied on each change, as what holds track is asked on any thread, without waiting for a route being set
+    private volatile List<LayoutBlock> routeDetails = new CopyOnWriteArrayList<>();
+    // the Blocks of the route when it was set, routeDetails losing each as a train passes it; and the one it starts in
+    private volatile List<LayoutBlock> wholeRoute = List.of();
+    private volatile LayoutBlock routeStart;
     private LayoutBlock destination;
     private boolean disposed = false;
 
@@ -230,20 +236,50 @@ public class DestinationPoints extends jmri.implementation.AbstractNamedBean {
 
     /**
      * The Blocks this route holds now: the Blocks of an active route that the
-     * train has not yet passed.
+     * train has not yet passed. Asked on any thread; it never waits for this
+     * route's lock, which is held while a route is being chosen, and while a
+     * message about it is shown.
      *
      * @return the Blocks; empty if the route is not active
      */
-    synchronized List<jmri.Block> getHeldBlocks() {
+    List<jmri.Block> getHeldBlocks() {
         List<jmri.Block> list = new ArrayList<>();
-        if (activeEntryExit && routeDetails != null) {
-            for (LayoutBlock lb : routeDetails) {
+        List<LayoutBlock> route = routeDetails;
+        if (activeEntryExit && route != null) {
+            for (LayoutBlock lb : route) {
                 if (lb.getBlock() != null) {
                     list.add(lb.getBlock());
                 }
             }
         }
         return list;
+    }
+
+    /**
+     * Whether this route has been set for a train: the train is in the Block
+     * the route is entered from, or has come on into it and is in one of its
+     * Blocks a train has passed into.
+     *
+     * @param train the train
+     * @return true if it is; false if the route is not active
+     */
+    boolean isFor(@Nonnull jmri.TrainRecord train) {
+        LayoutBlock start = routeStart;
+        if (!activeEntryExit || start == null) {
+            return false;
+        }
+        List<jmri.Block> ahead = getHeldBlocks();
+        for (jmri.Block in : train.getBlocks()) {
+            if (in == start.getBlock()) {
+                return true;
+            }
+            for (LayoutBlock lb : wholeRoute) {
+                if (lb.getBlock() == in && !ahead.contains(in)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -1357,7 +1393,8 @@ public class DestinationPoints extends jmri.implementation.AbstractNamedBean {
                     }
                     pathToUse = pathList.get(0);
                 }
-                jmri.BlockHolders.Holding held = manager.heldElsewhere(pathToUse.getListOfBlocks());
+                jmri.BlockHolders.Holding held = manager.heldElsewhere(pathToUse.getListOfBlocks(),
+                        pathToUse.getStartBlock());
                 if (held != null) {
                     String msg = Bundle.getMessage("RouteHeldElsewhere", getDisplayName(), held.getDescription());
                     log.info(msg);
@@ -1371,9 +1408,11 @@ public class DestinationPoints extends jmri.implementation.AbstractNamedBean {
                 startlBlock = pathToUse.getStartBlock();
                 protectLBlock = pathToUse.getProtectingBlock();
                 destinationLBlock = pathToUse.getDestinationBlock();
-                routeDetails = pathToUse.getListOfBlocks();
+                routeDetails = new CopyOnWriteArrayList<>(pathToUse.getListOfBlocks());
 
                 synchronized (this) {
+                    wholeRoute = new ArrayList<>(pathToUse.getListOfBlocks());
+                    routeStart = startlBlock;
                     destination = destinationLBlock;
                 }
 

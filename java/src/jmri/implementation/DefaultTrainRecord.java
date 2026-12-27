@@ -581,8 +581,13 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
     @Override
     @InvokeOnLayoutThread
     public void setReservedBlocks(@Nonnull Set<Block> blocks, boolean keptToThem) {
+        Set<Block> old = reservedBlocks;
+        boolean wasKept = keptToReservedBlocks;
         reservedBlocks = Set.copyOf(blocks);
         keptToReservedBlocks = keptToThem && !reservedBlocks.isEmpty();
+        if (wasKept != keptToReservedBlocks || !old.equals(reservedBlocks)) {
+            firePropertyChange(PROPERTY_RESERVED_BLOCKS, null, getReservedBlocks());
+        }
     }
 
     /** {@inheritDoc} */

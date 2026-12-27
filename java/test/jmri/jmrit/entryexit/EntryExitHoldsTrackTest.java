@@ -81,6 +81,68 @@ public class EntryExitHoldsTrackTest {
         assertTrue(holders.getHoldings(main).isEmpty(), "held no longer");
     }
 
+    /**
+     * A route is set for the train at its entry, which may use the Blocks it
+     * holds: it isn't held for any other train, nor before it is set.
+     */
+    @Test
+    public void testRouteIsForTheTrainAtItsEntry() {
+        TrainRecord atEntry = placed("At its entry", dp.getSource().getStart().getBlock());
+        TrainRecord elsewhere = placed("Elsewhere", main);
+        assertFalse(dp.isFor(atEntry), "not set yet");
+        requestRoute();
+        BlockHolders.Holding h = InstanceManager.getDefault(BlockHolders.class).getHoldings(main).get(0);
+        assertSame(dp, h.getHolder());
+        assertTrue(h.isFor(atEntry), "held for the train at its entry");
+        assertFalse(h.isFor(elsewhere), "not for one in its way");
+    }
+
+    /**
+     * A route is set for a manual train in the Block it starts in, though
+     * that train holds track of the route; and not through what another
+     * manual train holds.
+     */
+    @Test
+    public void testRouteThroughTrackOfAManualTrain() {
+        eep.setQuietFail(true);
+        TrainRecord elsewhere = placed("Elsewhere", main);
+        otherHoldings.add(new BlockHolders.Holding(elsewhere, BlockHolders.Kind.MANUAL_TRAIN, "manual train Elsewhere"));
+        requestRoute();
+        assertFalse(dp.isActive(), "another train holds Main");
+        otherHoldings.clear();
+        TrainRecord atEntry = placed("At its entry", dp.getSource().getStart().getBlock());
+        otherHoldings.add(new BlockHolders.Holding(atEntry, BlockHolders.Kind.MANUAL_TRAIN, "manual train At its entry"));
+        requestRoute();
+        assertTrue(dp.isActive(), "the train the route is for holds Main");
+    }
+
+    /**
+     * What a route holds can be asked while the route's lock is held, as it is
+     * while a message about the route is shown: the layout thread (Swing
+     * thread), which shows it, may be what asks.
+     *
+     * @throws InterruptedException if interrupted
+     */
+    @Test
+    public void testWhatIsHeldIsSaidWhileARouteIsBeingSet() throws InterruptedException {
+        requestRoute();
+        TrainRecord atEntry = placed("At its entry", dp.getSource().getStart().getBlock());
+        List<Boolean> answers = java.util.Collections.synchronizedList(new ArrayList<>());
+        Thread asks = new Thread(() -> InstanceManager.getDefault(BlockHolders.class).getHoldings(main)
+                .forEach(h -> answers.add(h.isFor(atEntry))), "asks what is held");
+        synchronized (dp) {
+            asks.start();
+            asks.join(10000);
+            assertEquals(List.of(true), answers, "answered without waiting");
+        }
+    }
+
+    private static TrainRecord placed(String name, Block block) {
+        TrainRecord r = InstanceManager.getDefault(TrainRecordManager.class).newRecord(name);
+        ThreadingUtil.runOnLayout(() -> r.place(List.of(block), true));
+        return r;
+    }
+
     @Test
     public void testOffByDefaultARouteIsSetThroughHeldTrack() {
         otherHoldings.add(new BlockHolders.Holding("W1", BlockHolders.Kind.WARRANT, "Warrant W1"));

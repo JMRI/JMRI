@@ -70,6 +70,21 @@ public class BlockHoldersTest {
     }
 
     @Test
+    public void testHeldForATrain() {
+        TrainRecordManager records = InstanceManager.getDefault(TrainRecordManager.class);
+        TrainRecord train = records.newRecord("Train");
+        TrainRecord other = records.newRecord("Other");
+        BlockHolders.Holding own = new BlockHolders.Holding(train, BlockHolders.Kind.MANUAL_TRAIN, "Train");
+        assertTrue(own.isFor(train), "held by the train itself");
+        assertFalse(own.isFor(other));
+        BlockHolders.Holding warrant = new BlockHolders.Holding("W1", BlockHolders.Kind.WARRANT, "Warrant W1");
+        assertFalse(warrant.isFor(train), "for no train, unless it says so");
+        warrant = new BlockHolders.Holding("W1", BlockHolders.Kind.WARRANT, "Warrant W1", r -> r == train);
+        assertTrue(warrant.isFor(train));
+        assertFalse(warrant.isFor(other));
+    }
+
+    @Test
     public void testSourcesAndReleases() {
         Block b = new Block("IB1", "Bravo");
         List<Block> released = new ArrayList<>();

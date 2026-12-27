@@ -146,7 +146,9 @@ class DeadlockAvoidance {
             protectedFor = null;
             protectedSections.clear();
         }
+        Set<Section> heldFromIt = heldFrom(at);
         List<Object> layout = snapshot(s, state, inTheWay);
+        layout.add(heldFromIt);
         layout.add(protectedFor);
         if (layout.equals(refusedAt.get(at))) {
             starved(at, null, now, refusedUnsafe.contains(at));
@@ -159,7 +161,7 @@ class DeadlockAvoidance {
         log.trace("{}: [{}] requested, at step {} of {}, {} way(s) to its next place", at.getTrainName(),
                 s.getDisplayName(), state.get(route).getProgress(), route.size(), moves.size());
         for (Move m : moves) {
-            if (m.getPath().get(0) != s || !allFree(m.getPath(), at, check)) {
+            if (m.getPath().get(0) != s || !allFree(m.getPath(), at, check, heldFromIt)) {
                 log.trace("{}: run {} is not free now", at.getTrainName(), names(m.getPath()));
                 continue;
             }
@@ -181,11 +183,16 @@ class DeadlockAvoidance {
             }
             if (last == Result.SAFE) {
                 List<Section> rest = new ArrayList<>(m.getPath());
-                runs.put(at, rest);
-                runEnds.put(at, m.getTo());
                 for (Section x : rest) {
                     reservedSections.put(x.getSystemName(), at.getTrainName());
                 }
+                if (dispatcher.isHeldNow(at, rest)) {
+                    // something else has taken track in it while this was worked out
+                    rest.forEach(x -> reservedSections.remove(x.getSystemName()));
+                    return false;
+                }
+                runs.put(at, rest);
+                runEnds.put(at, m.getTo());
                 reported.remove(at);
                 refusedAt.remove(at);
                 waitingSince.remove(at);
@@ -215,8 +222,10 @@ class DeadlockAvoidance {
         starved(at, wanted, now, last != null);
         if (last == null) {
             log.trace("{}: [{}] waits for its run to be free", at.getTrainName(), s.getDisplayName());
+            sayWhatHolds(at, wanted, heldFromIt);
             return false;
         }
+        dispatcher.sayNotHeld(at);
         report(at, last == Result.GAVE_UP
                 ? at.getTrainName() + ": [" + s.getDisplayName() + "] not allocated; the check of every train's"
                         + " route took too long, so it is treated as unsafe"
@@ -425,11 +434,43 @@ class DeadlockAvoidance {
     }
 
     /*
-     * Whether every Section of a run is free now: not allocated or reserved to
-     * another train, sharing no Block with one that is, and not occupied, or
-     * else still allocated to this train behind it.
+     * The Sections of a train's Transit in which something Dispatcher keeps
+     * off, such as a manual train or a Warrant, holds track.
      */
-    private boolean allFree(List<Section> path, ActiveTrain at, DeadlockCheck check) {
+    private Set<Section> heldFrom(ActiveTrain at) {
+        Set<Section> held = new HashSet<>();
+        if (at.getTransit() != null) {
+            for (TransitSection ts : at.getTransit().getTransitSectionList()) {
+                if (dispatcher.heldFrom(at, ts.getSection()) != null) {
+                    held.add(ts.getSection());
+                }
+            }
+        }
+        return held;
+    }
+
+    /*
+     * Say what a train waits for when something Dispatcher keeps off holds
+     * track in the runs it wants; and no longer say it when nothing does.
+     */
+    private void sayWhatHolds(ActiveTrain at, List<Section> wanted, Set<Section> heldFromIt) {
+        for (Section s : wanted) {
+            jmri.BlockHolders.Holding other = heldFromIt.contains(s) ? dispatcher.heldFrom(at, s) : null;
+            if (other != null) {
+                dispatcher.sayHeld(at, s, other);
+                return;
+            }
+        }
+        dispatcher.sayNotHeld(at);
+    }
+
+    /*
+     * Whether every Section of a run is free now: not allocated or reserved to
+     * another train, sharing no Block with one that is, not held by anything
+     * else Dispatcher keeps off, and not occupied, or else still allocated to
+     * this train behind it.
+     */
+    private boolean allFree(List<Section> path, ActiveTrain at, DeadlockCheck check, Set<Section> heldFromIt) {
         List<Section> others = new ArrayList<>();
         for (ActiveTrain t : dispatcher.getActiveTrainsList()) {
             if (t != at) {
@@ -448,7 +489,8 @@ class DeadlockAvoidance {
         }
         for (Section x : path) {
             // the train's own Sections behind it, still to be released, will be free when it gets there
-            if (!own.contains(x) && (x.getState() != Section.FREE || x.getOccupancy() == Section.OCCUPIED)) {
+            if (!own.contains(x) && (x.getState() != Section.FREE || x.getOccupancy() == Section.OCCUPIED
+                    || heldFromIt.contains(x))) {
                 return false;
             }
             String holder = reservedSections.get(x.getSystemName());

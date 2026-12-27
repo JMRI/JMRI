@@ -90,6 +90,24 @@ public class KeepOffDispatcherTrackTest {
         assertNull(InstanceManager.getDefault(BlockHolders.class).getHolding(blk, x -> x.getKind() == BlockHolders.Kind.WARRANT), "let go of");
     }
 
+    /**
+     * The track a Warrant has allocated is held for the train it runs, and
+     * for no other.
+     */
+    @Test
+    public void testAWarrantHoldsTrackForItsOwnTrain() {
+        Warrant w = newWarrant("W6");
+        w.setTrainName("Express");
+        section.setState(Section.FREE);
+        assertNull(ob.allocate(w));
+        BlockHolders.Holding h = InstanceManager.getDefault(BlockHolders.class).getHolding(
+                section.getBlockList().get(0), x -> x.getKind() == BlockHolders.Kind.WARRANT);
+        assertNotNull(h, "the warrant holds the Block's track");
+        jmri.TrainRecordManager records = InstanceManager.getDefault(jmri.TrainRecordManager.class);
+        assertTrue(h.isFor(records.newRecord("Express")), "its own train's");
+        assertFalse(h.isFor(records.newRecord("Shunter")), "not another's");
+    }
+
     static void commandSpeed(jmri.TrainRecord r, float speed) throws ReflectiveOperationException {
         Method m = r.getClass().getDeclaredMethod("commanded", jmri.TrainRecord.SpeedCommand.class);
         m.setAccessible(true);

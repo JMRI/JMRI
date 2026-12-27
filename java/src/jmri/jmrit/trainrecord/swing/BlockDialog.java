@@ -314,6 +314,17 @@ public class BlockDialog extends JmriJFrame {
                 }
             }
         }
+        // whatever else holds the track: a train about to enter it, Dispatcher, a Warrant, Entry/Exit
+        java.util.Set<String> heldBy = new java.util.LinkedHashSet<>();
+        for (jmri.BlockHolders.Holding h : InstanceManager.getDefault(jmri.BlockHolders.class).getHoldings(block)) {
+            if (!trains.contains(h.getHolder()) // a train in the Block, or that may still be, is named above
+                    && !jmri.jmrit.trainrecord.TrainHolds.mayStillHold(block).contains(h.getHolder())) {
+                heldBy.add(h.getDescription());
+            }
+        }
+        for (String by : heldBy) {
+            holds.add(new JLabel(Bundle.getMessage("BlockDialogHeldBy", by)));
+        }
         if (untrusted) {
             whyText.append("\n").append(Bundle.getMessage("BlockDialogUntrusted"));
         }
