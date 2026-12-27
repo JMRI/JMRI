@@ -190,16 +190,18 @@ def writeDetails(csvFile):
 # Unless modified here, this will create the output file in the same
 # location as the roster itself.
 # Default behaviour is for this to be in the user preferences directory
-fc = JFileChooser()
-fc.setSelectedFile(java.io.File(outFile))
 if (java.awt.GraphicsEnvironment.isHeadless()) :
+    # nobody to ask
     ret = JFileChooser.APPROVE_OPTION
 else :
+    fc = JFileChooser()
+    fc.setSelectedFile(java.io.File(outFile))
     ret = fc.showSaveDialog(None)
+    if ret == JFileChooser.APPROVE_OPTION:
+        outFile = fc.getSelectedFile().toString()
 
 if ret == JFileChooser.APPROVE_OPTION:
     # We've got a valid filename
-    outFile = fc.getSelectedFile().toString()
     print "Output file:", outFile
     csvFile = org.apache.commons.csv.CSVPrinter(java.io.BufferedWriter(java.io.FileWriter(outFile)),org.apache.commons.csv.CSVFormat.DEFAULT)
 
