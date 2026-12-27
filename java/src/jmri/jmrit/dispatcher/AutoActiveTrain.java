@@ -3810,6 +3810,71 @@ public class AutoActiveTrain implements ThrottleListener {
         float allowedMm = pastEndMm;
         guard(new StopBackstop(section, beyond, _currentBlock,
                 b -> stopping.getLengthRemaining(b) + allowedMm, speed, this::stopAsBlockDidNotEmpty));
+        watchDelayBehind(stopping);
+    }
+
+    /**
+     * The part of the room ahead of the train, once its tail is clear of the
+     * Block behind, that it may use up before it is stopped, where that Block's
+     * sensor has a delay going inactive: the rest is for its momentum.
+     */
+    private static final float DELAY_ROOM_FRACTION = 0.25f;
+
+    /**
+     * The train is to stop as the Block behind it empties. Where that Block's
+     * sensor has a delay going inactive, the Block empties that much after the
+     * train's tail has left it, and the train runs on meanwhile, at speed out of
+     * its Section. How far that is follows from the time its tail took to come
+     * clear, no speeds being needed: where it is too far, the train is stopped
+     * by what the detector shows, not at the end of the delay.
+     *
+     * @param stopping the Section it stops in, as allocated
+     */
+    private void watchDelayBehind(AllocatedSection stopping) {
+        Block behind = _stoppingBlock;
+        StopBackstop backstop = _backstop;
+        if (behind == null || backstop == null) {
+            return;
+        }
+        Sensor sensor = behind.getSensor();
+        float trainMm = getMaxTrainLengthMM();
+        if (sensor == null || sensor.getSensorDebounceGoingInActiveTimer() <= 0 || trainMm <= 0
+                || _activeTrain.getTrainDetection() != TrainDetection.TRAINDETECTION_WHOLETRAIN) {
+            return;
+        }
+        float behindMm = 0.0f; // of the Section, behind the train once its tail is clear
+        if (stopping.getSection().containsBlock(behind)) {
+            behindMm = stopping.getActualLength() - stopping.getLengthRemaining(behind) + behind.getLengthMm();
+        } else if (_previousAllocatedSection == null || _previousAllocatedSection.getExitBlock() != behind) {
+            return; // not the Block next behind the Section, as where that is a ghost Block
+        }
+        float roomMm = stopping.getActualLength() - behindMm - trainMm;
+        // it has come this far, or less, in the time its tail took to come clear
+        double roomInTimes = Math.max(0.0, DELAY_ROOM_FRACTION * roomMm / (behindMm + trainMm));
+        backstop.watchDelayed(sensor, tookMs -> tookMs * roomInTimes, () -> stopAsBlockIsSeenEmpty(behind));
+    }
+
+    /**
+     * The detector of the Block behind the train shows that its tail has left
+     * it, though its sensor's delay is not over: stop as for the Block emptying.
+     *
+     * @param behind the Block
+     */
+    private synchronized void stopAsBlockIsSeenEmpty(Block behind) {
+        if (isHeld() || !_stoppingByBlockOccupancy || _stoppingBlock != behind) {
+            return;
+        }
+        log.debug("{}: Block {} seen empty, ahead of its sensor's delay; stopping", _activeTrain.getTrainName(),
+                behind.getDisplayName(USERSYS));
+        _backstop = null;
+        _stoppingByBlockOccupancy = false;
+        _stoppingBlock = null;
+        if (_needSetSpeed) {
+            _needSetSpeed = false;
+            setSpeedBySignal();
+        } else {
+            setStopNow();
+        }
     }
 
     /**

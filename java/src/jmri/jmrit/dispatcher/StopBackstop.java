@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.TimerTask;
 import java.util.function.DoubleSupplier;
 import java.util.function.Consumer;
+import java.util.function.DoubleUnaryOperator;
 import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
 
@@ -16,6 +17,7 @@ import javax.annotation.Nonnull;
 import jmri.Block;
 import jmri.EntryPoint;
 import jmri.Section;
+import jmri.Sensor;
 
 /**
  * Guards a stop that waits for a stopping sensor, in case the sensor never
@@ -55,6 +57,11 @@ import jmri.Section;
  */
 final class StopBackstop {
 
+    /**
+     * The least time the detector of the Block behind must show nothing before
+     * the train is stopped ahead of its sensor's delay, in milliseconds.
+     */
+    static final int SEEN_EMPTY_MS = 100;
     /** How often the distance travelled is reckoned, in milliseconds. */
     static final long RECKON_INTERVAL_MS = 100;
 
@@ -71,6 +78,8 @@ final class StopBackstop {
     private boolean finished = false;
     /** The Blocks beyond the Section whose going occupied is another train's doing. */
     private volatile Predicate<Block> ignored = b -> false;
+    /** While the sensor of the Block behind has a delay going inactive: what watches it, and its timer. */
+    private DelayWatch delayWatch = null;
     /** Once the stopping sensor has stopped the train: told of a run past the Section. */
     private Consumer<String> afterSensor = null;
 
@@ -215,6 +224,90 @@ final class StopBackstop {
     }
 
     /**
+     * Stop the train as its tail leaves the Block behind, where that Block's
+     * sensor has a delay going inactive that would let the train run on for too
+     * long: the Block does not empty until the delay is over. The sensor's
+     * detector is taken at its word once it has shown nothing for as long as
+     * there is time for, so that a flicker as the train goes through does not
+     * stop it.
+     *
+     * @param sensor      the sensor of the Block behind
+     * @param allowed     how long the train may be let run on, in milliseconds,
+     *                    given how long it took from the start of this stop until
+     *                    its tail left the Block
+     * @param stopNow     stops the train; not reported, as nothing is wrong
+     */
+    void watchDelayed(@Nonnull Sensor sensor, @Nonnull DoubleUnaryOperator allowed, @Nonnull Runnable stopNow) {
+        DelayWatch watch = new DelayWatch(sensor, allowed, stopNow);
+        synchronized (this) {
+            if (finished) {
+                return;
+            }
+            delayWatch = watch;
+        }
+        sensor.addRawStateListener(watch);
+        if (isFinished()) { // meanwhile
+            sensor.removeRawStateListener(watch);
+        } else if (sensor.getRawState() == Sensor.INACTIVE) {
+            watch.rawStateChanged(sensor, Sensor.ACTIVE, Sensor.INACTIVE, System.nanoTime());
+        }
+    }
+
+    /** Watches the detector of the Block behind, ahead of its sensor's delay going inactive. */
+    private final class DelayWatch implements Sensor.RawStateListener {
+        private final Sensor sensor;
+        private final DoubleUnaryOperator allowed;
+        private final Runnable stopNow;
+        private final long startedNanos = System.nanoTime();
+        private TimerTask timer = null;
+
+        DelayWatch(Sensor sensor, DoubleUnaryOperator allowed, Runnable stopNow) {
+            this.sensor = sensor;
+            this.allowed = allowed;
+            this.stopNow = stopNow;
+        }
+
+        @Override
+        public void rawStateChanged(@Nonnull Sensor s, int oldState, int newState, long timeNanos) {
+            synchronized (StopBackstop.this) {
+                cancel();
+                if (finished || newState != Sensor.INACTIVE) {
+                    return;
+                }
+                long allowedMs = Math.round(allowed.applyAsDouble(
+                        Math.max(0.0, (timeNanos - startedNanos) / 1.0e6)));
+                if (allowedMs >= s.getSensorDebounceGoingInActiveTimer()) {
+                    return; // there is time for the sensor's delay
+                }
+                timer = new TimerTask() {
+                    @Override
+                    public void run() {
+                        stopIfStillEmpty(this);
+                    }
+                };
+                jmri.util.TimerUtil.schedule(timer, Math.max(SEEN_EMPTY_MS, allowedMs));
+            }
+        }
+
+        private void stopIfStillEmpty(TimerTask ranOut) {
+            synchronized (StopBackstop.this) {
+                if (ranOut != timer || sensor.getRawState() != Sensor.INACTIVE || !finish()) {
+                    return;
+                }
+            }
+            stopNow.run();
+        }
+
+        /** Called with the backstop's lock held. */
+        void cancel() {
+            if (timer != null) {
+                timer.cancel();
+                timer = null;
+            }
+        }
+    }
+
+    /**
      * Add the distance travelled since the last reckoning, and stop the train
      * if it has reached the end of the Section.
      */
@@ -281,6 +374,11 @@ final class StopBackstop {
         if (reckoner != null) {
             reckoner.cancel();
             reckoner = null;
+        }
+        if (delayWatch != null) {
+            delayWatch.cancel();
+            delayWatch.sensor.removeRawStateListener(delayWatch);
+            delayWatch = null;
         }
         return true;
     }

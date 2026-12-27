@@ -142,6 +142,40 @@ public class BlockBehindNotEmptyScenarioTest {
         assertNull(JUnitAppender.checkForMessageStartingWith("SimDiesel: Block "), "no word of a Block that didn't empty");
     }
 
+    /**
+     * West's sensor has a delay of 10 seconds going inactive, in which a train that
+     * doesn't use a speed profile would run on into East: it is stopped in Main,
+     * as West's detector shows that its tail has left it.
+     */
+    @Test
+    public void testBlockBehindHasDelay() throws Exception {
+        s.block("West").getSensor().setSensorDebounceGoingInActiveTimer(10000);
+        runToMain(300, false, false);
+        s.waitFor(this::isStandingOrGone, "stopped");
+        assertEquals(java.util.Set.of(s.block("Main")),
+                java.util.Set.copyOf(SimulationTestUtil.truth(goods).getBlocks()), "the Blocks it stands in");
+        assertNull(JUnitAppender.checkForMessageStartingWith("SimDiesel: Block "), "no word of a Block that didn't empty");
+    }
+
+    /**
+     * With a delay of 10 seconds, a flicker of West's detector as the train goes
+     * through does not stop it: it is stopped with its tail clear of West.
+     */
+    @Test
+    public void testBlockBehindHasDelayAndFlickers() throws Exception {
+        s.block("West").getSensor().setSensorDebounceGoingInActiveTimer(10000);
+        runToMain(300, false, false);
+        s.waitFor(() -> isFrontIn("Main"), "in Main");
+        jmri.implementation.AbstractSensor west = (jmri.implementation.AbstractSensor) s.block("West").getSensor();
+        jmri.util.ThreadingUtil.runOnLayout(() -> {
+            west.setOwnState(jmri.Sensor.INACTIVE);
+            west.setOwnState(jmri.Sensor.ACTIVE);
+        });
+        s.waitFor(this::isStandingOrGone, "stopped");
+        assertEquals(java.util.Set.of(s.block("Main")),
+                java.util.Set.copyOf(SimulationTestUtil.truth(goods).getBlocks()), "the Blocks it stands in");
+    }
+
     @BeforeEach
     public void setUp(@TempDir File folder) throws Exception {
         JUnitUtil.setUp();
