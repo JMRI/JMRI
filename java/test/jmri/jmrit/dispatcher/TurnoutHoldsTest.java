@@ -196,6 +196,7 @@ public class TurnoutHoldsTest {
     @AfterEach
     public void tearDown() {
         holds.releaseAll();
+        JUnitUtil.deregisterBlockManagerShutdownTask();
         JUnitUtil.tearDown();
     }
 }
