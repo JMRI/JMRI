@@ -327,6 +327,29 @@ public class ManualTrainHoldsTest {
     }
 
     /**
+     * A train put down in B, not seen to move yet, creeps the way another train
+     * stands in A already. A stays as it was, so it isn't seen to come in. It
+     * is stopped as B shows empty: it isn't in C, which would show it.
+     */
+    @Test
+    public void testCreepingIntoABlockAnotherTrainIsInItIsStopped() throws Exception {
+        TrainRecord other = InstanceManager.getDefault(TrainRecordManager.class).newRecord("Standing");
+        ThreadingUtil.runOnLayout(() -> {
+            other.place(List.of(a), true);
+            record.place(List.of(b), true);
+            a.setState(Block.OCCUPIED);
+            b.setState(Block.OCCUPIED);
+        });
+        holds.setActive(true);
+        ThrottleSpeedLimits limits = InstanceManager.getDefault(ThrottleSpeedLimits.class);
+        JUnitUtil.waitFor(() -> limits.getSpeedLimit(loco) == ManualTrainHolds.CREEP, () -> "creeps: "
+                + limits.getSpeedLimit(loco));
+        driven(true, 0.15f);
+        ThreadingUtil.runOnLayout(() -> b.setState(Block.UNOCCUPIED));
+        JUnitUtil.waitFor(() -> limits.getSpeedLimit(loco) == 0.0f, () -> "stopped: " + limits.getSpeedLimit(loco));
+    }
+
+    /**
      * A train put down in B, not seen to move yet, with A held by another and
      * C free. Which way its throttle takes it isn't known, so it can creep,
      * and once it has been seen to go into C it isn't held back.

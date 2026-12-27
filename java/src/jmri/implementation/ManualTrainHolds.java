@@ -67,7 +67,9 @@ import jmri.util.ThreadingUtil;
  * where another holds the track it would run out onto, and in a Block it is in
  * that another holds or has come into: it can go back, not on. Until it has
  * been seen to move into a Block, which way its throttle takes it isn't known,
- * so where only one way is another's it can creep ({@link #CREEP}).</li>
+ * so where only one way is another's it can creep ({@link #CREEP}), until none
+ * of its Blocks shows it any more: it has then gone where another train was
+ * already, and is stopped.</li>
  * <li>A train whose place in its Block is known, from its lead loco's speed
  * profile ({@link TrainPositionEstimator}), is stopped in time rather than at
  * once. On the move it holds ahead, Block after Block, as far as it needs to
@@ -427,8 +429,10 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
                         frontRefusal != null ? frontRefusal : rearRefusal);
                 frontRefusal = reason;
                 rearRefusal = reason;
-                frontLimit = CREEP;
-                rearLimit = CREEP;
+                // seen to come into no Block as it leaves its own: into the one another train is in already
+                float limit = hasLeftItsBlocks(r) ? 0.0f : CREEP;
+                frontLimit = limit;
+                rearLimit = limit;
             }
             if (ahead != null && ahead.closing) {
                 closing = true;
@@ -560,6 +564,15 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
             }
         }
         return mine == null || mine.getEnd() == null || (mine.getEnd() == TrainRecord.End.FRONT) == front;
+    }
+
+    /**
+     * @return true if the detectors of all the Blocks a train is in show them
+     *         empty
+     */
+    private static boolean hasLeftItsBlocks(TrainRecord r) {
+        List<Block> blocks = r.getBlocks();
+        return !blocks.isEmpty() && blocks.stream().allMatch(b -> b.getState() == Block.UNOCCUPIED);
     }
 
     /** @return true if a Block beyond either end of a train is neither held by another nor has a train in it */
