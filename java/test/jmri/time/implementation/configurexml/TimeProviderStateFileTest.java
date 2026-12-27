@@ -23,6 +23,7 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -131,6 +132,23 @@ public class TimeProviderStateFileTest {
         assertEquals(SAVED, timeProvider.getTime(), "time");
     }
 
+    @Test
+    public void testConsumersAreSkipped() throws Exception {
+        String main = InstanceManager.getDefault(TimeProviderManager.class).getTimeProvider().getSystemName();
+        setState(false, 4.0, SAVED);
+        TimeProviderStateFile stateFile = new TimeProviderStateFile();
+        stateFile.store(file);
+        for (Element element : stateFile.rootFromFile(file).getChildren("timeProvider")) {
+            assertNotEquals(main, element.getChildText("systemName"));
+        }
+
+        write(states(entry(main, "yes", "2.0", OTHER.toString())));
+        assertTrue(stateFile.load(file), "loaded");
+        assertFalse(timeProvider.isRunning(), "still stopped");
+        assertEquals(4.0, timeProvider.getRate().getRate(), "rate unchanged");
+        assertEquals(SAVED, timeProvider.getTime(), "time unchanged");
+    }
+
     private void setState(boolean run, double rate, ZonedDateTime time) {
         if (run) {
             timeProvider.start();
@@ -158,8 +176,7 @@ public class TimeProviderStateFileTest {
     public void setUp() {
         JUnitUtil.setUp();
         JUnitUtil.initTimeProviderManager();
-        timeProvider = (InternalTimeProvider) InstanceManager.getDefault(TimeProviderManager.class)
-                .getCurrentTimeProvider();
+        timeProvider = JUnitUtil.getInternalTimeProvider();
         file = new File(folder, TimeProviderStateFile.FILE_NAME);
     }
 

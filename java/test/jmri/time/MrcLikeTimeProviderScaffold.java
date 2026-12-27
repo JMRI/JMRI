@@ -41,24 +41,6 @@ public class MrcLikeTimeProviderScaffold extends AbstractTimeProvider implements
     }
 
     @Override
-    public boolean canBeGenerator() {
-        // the command station keeps the time
-        return true;
-    }
-
-    @Override
-    public boolean canBeConsumer() {
-        // it can copy the time and rate of another clock
-        return true;
-    }
-
-    @Override
-    public boolean canBeCurrent() {
-        // this test clock always has a valid time
-        return true;
-    }
-
-    @Override
     public ZonedDateTime getTime() {
         return _time;
     }
@@ -71,6 +53,11 @@ public class MrcLikeTimeProviderScaffold extends AbstractTimeProvider implements
     @Override
     public boolean isRunning() {
         return true;
+    }
+
+    @Override
+    public Status getStatus() {
+        return Status.RUNNING;
     }
 
     @Override

@@ -1,7 +1,9 @@
 package jmri.time.implementation;
 
+import java.beans.PropertyChangeEvent;
 import java.time.*;
 import java.time.temporal.ChronoField;
+import java.util.ArrayList;
 import java.util.List;
 
 import jmri.time.EventRecorder;
@@ -15,6 +17,7 @@ import org.junit.jupiter.api.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -41,12 +44,6 @@ public class InternalTimeProviderTest {
             assertTrue(idt.isSupported(field), field.toString());
             assertTrue(idt.isSettable(field), field.toString());
         }
-    }
-
-    @Test
-    public void testCanLeadAndFollow() {
-        assertTrue(idt.canBeGenerator(), "can lead");
-        assertTrue(idt.canBeConsumer(), "can follow");
     }
 
     @Test
@@ -143,6 +140,26 @@ public class InternalTimeProviderTest {
         ((RateSetter) idt.getRate()).setRateInternal(4.0);
         assertEquals(4.0, idt.getRate().getRate(), "rate");
         assertTrue(recorder.names.isEmpty(), "events: " + recorder.names);
+    }
+
+    @Test
+    public void testStatusFollowsRun() {
+        List<PropertyChangeEvent> events = new ArrayList<>();
+        idt.addPropertyChangeListener(TimeProvider.PROPERTY_CHANGE_STATUS, events::add);
+
+        idt.start();
+        assertEquals(TimeProvider.Status.RUNNING, idt.getStatus());
+        assertEquals(1, events.size());
+        assertEquals(TimeProvider.Status.STOPPED, events.get(0).getOldValue());
+        assertEquals(TimeProvider.Status.RUNNING, events.get(0).getNewValue());
+
+        idt.stop();
+        assertEquals(TimeProvider.Status.STOPPED, idt.getStatus());
+        assertEquals(2, events.size());
+        assertEquals(TimeProvider.Status.RUNNING, events.get(1).getOldValue());
+        assertEquals(TimeProvider.Status.STOPPED, events.get(1).getNewValue());
+
+        assertNull(idt.getMessage(), "no message");
     }
 
     @BeforeEach

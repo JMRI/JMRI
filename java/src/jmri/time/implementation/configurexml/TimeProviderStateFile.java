@@ -17,6 +17,7 @@ import jmri.jmrit.XmlFile;
 import jmri.time.Rate;
 import jmri.time.RateSetter;
 import jmri.time.RunSetter;
+import jmri.time.TimeConsumer;
 import jmri.time.TimeProvider;
 import jmri.time.TimeProviderManager;
 import jmri.time.TimeSetter;
@@ -59,6 +60,9 @@ public class TimeProviderStateFile extends XmlFile {
         root.setAttribute("noNamespaceSchemaLocation", "http://jmri.org/xml/schema/timeproviderstates.xsd", // NOI18N
                 Namespace.getNamespace("xsi", "http://www.w3.org/2001/XMLSchema-instance")); // NOI18N
         for (TimeProvider tp : InstanceManager.getDefault(TimeProviderManager.class).getNamedBeanSet()) {
+            if (isFollowing(tp)) {
+                continue;
+            }
             Element element = new Element("timeProvider");
             if (tp instanceof RunSetter) {
                 element.addContent(new Element("isRunning").addContent(tp.isRunning() ? "yes" : "no"));
@@ -87,10 +91,15 @@ public class TimeProviderStateFile extends XmlFile {
         }
     }
 
+    // its state is the state of the time provider that it follows
+    private static boolean isFollowing(TimeProvider tp) {
+        return tp instanceof TimeConsumer && ((TimeConsumer) tp).getFollowedTimeProvider() != null;
+    }
+
     // Timebase adjusts the rate to follow a hardware clock, so ask it for the user rate.
     // This goes away with ClockControl.
     private static double getUserRate(TimeProvider tp) {
-        Rate currentRate = InstanceManager.getDefault(TimeProviderManager.class).getCurrentTimeProvider().getRate();
+        Rate currentRate = InstanceManager.getDefault(TimeProviderManager.class).getTimeProvider().getRate();
         if (InstanceManager.containsDefault(Timebase.class) && tp.getRate() == currentRate) {
             return InstanceManager.getDefault(Timebase.class).userGetRate();
         }
@@ -130,6 +139,9 @@ public class TimeProviderStateFile extends XmlFile {
             TimeProvider tp = name == null ? null : manager.getBySystemName(name);
             if (tp == null) {
                 log.debug("No time provider {}, its state is skipped", name);
+                continue;
+            }
+            if (isFollowing(tp)) {
                 continue;
             }
             // the same order as the start options in InternalTimeProviderXml

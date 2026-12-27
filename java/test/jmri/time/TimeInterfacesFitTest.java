@@ -11,6 +11,7 @@ import org.junit.jupiter.api.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -37,7 +38,6 @@ public class TimeInterfacesFitTest {
             assertFalse(clock.isSettable(field), field.toString());
         }
         assertFalse(clock instanceof RunSetter, "cannot start or stop");
-        assertTrue(clock.canBeConsumer(), "can follow");
     }
 
     @Test
@@ -70,7 +70,6 @@ public class TimeInterfacesFitTest {
             assertTrue(clock.isSupported(field), field.toString());
             assertTrue(clock.isSettable(field), field.toString());
         }
-        assertTrue(clock.canBeConsumer(), "can follow");
     }
 
     @Test
@@ -120,6 +119,30 @@ public class TimeInterfacesFitTest {
         assertEquals(2.25, rate.getRate(), "quarter step");
         assertTrue(rate.isRateInRange(-512), "lowest");
         assertFalse(rate.isRateInRange(512), "above the highest");
+    }
+
+    @Test
+    public void testErrorKeepsTimeAndHasRateZero() {
+        LccLikeTimeProviderScaffold clock = new LccLikeTimeProviderScaffold("IULCC");
+        ((RateSetter) clock.getRate()).setRate(4);
+        ZonedDateTime timeBefore = clock.getTime();
+        EventRecorder recorder = new EventRecorder();
+        clock.addPropertyChangeListener(recorder);
+
+        clock.setError("LCC network is down");
+        assertEquals(TimeProvider.Status.ERROR, clock.getStatus());
+        assertFalse(clock.isRunning(), "not running");
+        assertEquals(timeBefore, clock.getTime(), "last time");
+        assertEquals(0.0, clock.getRate().getRate(), "rate");
+        assertEquals("LCC network is down", clock.getMessage());
+        assertTrue(recorder.names.contains(TimeProvider.PROPERTY_CHANGE_STATUS), "status event fired");
+        assertTrue(recorder.names.contains(TimeProvider.PROPERTY_CHANGE_MESSAGE), "message event fired");
+
+        clock.clearError();
+        assertEquals(TimeProvider.Status.RUNNING, clock.getStatus());
+        assertTrue(clock.isRunning(), "running again");
+        assertEquals(4.0, clock.getRate().getRate(), "rate is back");
+        assertNull(clock.getMessage(), "no message");
     }
 
     @BeforeEach

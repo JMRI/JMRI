@@ -1,6 +1,7 @@
 package jmri.jmrix.internal;
 
 import java.beans.PropertyVetoException;
+import java.util.List;
 
 import jmri.InstanceManager;
 import jmri.Manager;
@@ -42,6 +43,47 @@ public class InternalTimeProviderManagerTest {
         manager.register(other);
         manager.deleteBean(other, Manager.PROPERTY_DO_DELETE);
         assertNull(manager.getBySystemName("IUTESTOTHER"), "deleted");
+    }
+
+    @Test
+    public void testMainCannotBeDeleted() {
+        assertCannotBeDeleted(manager.getTimeProvider());
+    }
+
+    @Test
+    public void testDeleteMessage() {
+        PropertyVetoException ex = assertThrows(PropertyVetoException.class,
+                () -> manager.deleteBean(manager.getTimeProvider(), Manager.PROPERTY_CAN_DELETE));
+        assertEquals("The main time provider can't be deleted", ex.getMessage());
+    }
+
+    @Test
+    public void testFollowedCannotBeDeleted() {
+        JUnitUtil.useComputerTimeProvider();
+        TimeProvider main = manager.getTimeProvider();
+        for (Exception ex : assertCannotBeDeleted(computer())) {
+            assertTrue(ex.getMessage().contains(main.getDisplayName()), ex.getMessage());
+        }
+    }
+
+    @Test
+    public void testNotFollowedCanBeDeleted() throws PropertyVetoException {
+        TimeProvider computer = computer();
+        manager.deleteBean(computer, Manager.PROPERTY_DO_DELETE);
+        assertNull(manager.getBySystemName(computer.getSystemName()), "deleted");
+    }
+
+    private TimeProvider computer() {
+        return manager.getBySystemName(manager.makeSystemName("SystemClock"));
+    }
+
+    private List<Exception> assertCannotBeDeleted(TimeProvider tp) {
+        PropertyVetoException veto = assertThrows(PropertyVetoException.class,
+                () -> manager.deleteBean(tp, Manager.PROPERTY_CAN_DELETE));
+        assertEquals(Manager.PROPERTY_DO_NOT_DELETE, veto.getPropertyChangeEvent().getPropertyName());
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class, () -> manager.deregister(tp));
+        assertSame(tp, manager.getBySystemName(tp.getSystemName()), "still registered");
+        return List.of(veto, refused);
     }
 
     @BeforeEach

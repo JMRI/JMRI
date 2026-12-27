@@ -96,29 +96,14 @@ public class ComputerTimeProvider extends AbstractTimeProvider {
 
     /** {@inheritDoc} */
     @Override
-    public boolean canBeGenerator() {
-        // it has its own time, from the computer
-        return true;
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public boolean canBeConsumer() {
-        // it always shows the computer's time, so it cannot copy another clock
-        return false;
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public boolean canBeCurrent() {
-        // it always has a valid time
-        return true;
-    }
-
-    /** {@inheritDoc} */
-    @Override
     public boolean isRunning() {
         return true;    // System date and time is always running.
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public Status getStatus() {
+        return Status.RUNNING;
     }
 
     /** {@inheritDoc} */

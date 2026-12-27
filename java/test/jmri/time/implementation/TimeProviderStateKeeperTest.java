@@ -111,11 +111,11 @@ public class TimeProviderStateKeeperTest {
     }
 
     private static double getRate() {
-        return InstanceManager.getDefault(TimeProviderManager.class).getCurrentTimeProvider().getRate().getRate();
+        return InstanceManager.getDefault(TimeProviderManager.class).getTimeProvider().getRate().getRate();
     }
 
     private static void setRate(double rate) {
-        ((RateSetter) InstanceManager.getDefault(TimeProviderManager.class).getCurrentTimeProvider().getRate())
+        ((RateSetter) InstanceManager.getDefault(TimeProviderManager.class).getTimeProvider().getRate())
                 .setRate(rate);
     }
 

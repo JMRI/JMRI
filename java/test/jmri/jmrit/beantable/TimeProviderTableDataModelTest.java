@@ -46,10 +46,10 @@ public class TimeProviderTableDataModelTest extends AbstractBeanTableDataModelBa
     @Test
     @Override
     public void testGetRowCount(){
-        // The rows are "IUInternalTimeProvider" and "IUSystemClock"
-        assertEquals("0 Rows when model created",2, t.getRowCount());
+        // The rows are "IUInternalTimeProvider", "IUMainTimeProvider" and "IUSystemClock"
+        assertEquals("0 Rows when model created",3, t.getRowCount());
         createBean();   // No bean is created by this method
-        assertEquals("1 Row when NamedBean created",2, t.getRowCount());
+        assertEquals("1 Row when NamedBean created",3, t.getRowCount());
     }
 
     @Test
