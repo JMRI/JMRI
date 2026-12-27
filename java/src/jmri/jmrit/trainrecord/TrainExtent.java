@@ -543,14 +543,21 @@ public final class TrainExtent {
 
     /**
      * @return true if the train was told to stop long enough ago to have
-     *         stopped, and the most its front can have gone into the Block it
-     *         leads in is at least its length
+     *         stopped
      */
-    private static boolean mayStandClear(TrainRecord record, Block leadingBlock, double lengthMm, long nowNanos) {
+    static boolean hasStopped(TrainRecord record, long nowNanos) {
         double stoppingTime = jmri.InstanceManager.getOptionalDefault(TrainTrackingPreferences.class)
                 .map(TrainTrackingPreferences::getStoppingTime)
                 .orElse(TrainTrackingPreferences.DEFAULT_STOPPING_TIME);
-        if (!Boolean.FALSE.equals(TrainRecordWatcher.isMoving(record, nowNanos, stoppingTime))) {
+        return Boolean.FALSE.equals(TrainRecordWatcher.isMoving(record, nowNanos, stoppingTime));
+    }
+
+    /**
+     * @return true if the train has stopped, and the most its front can have
+     *         gone into the Block it leads in is at least its length
+     */
+    private static boolean mayStandClear(TrainRecord record, Block leadingBlock, double lengthMm, long nowNanos) {
+        if (!hasStopped(record, nowNanos)) {
             return false;
         }
         jmri.jmrit.roster.RosterEntry lead =

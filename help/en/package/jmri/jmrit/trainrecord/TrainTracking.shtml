@@ -506,10 +506,12 @@
       to the end of its Block: Blocks ahead with no detector are held, as far as the next Block
       with one, or else the next Block, in case its detector has failed. With no speed profile,
       only Blocks with no detector are, once the train is told to move. After a train turns back,
-      the next Block is held at both ends until it is seen to enter one. A train detected all
-      along lets go of a Block behind it that shows empty once it has stopped, if by its speed
-      profile it may be clear of it and that Block's detector has never been seen to drop out.
-      Any other train that stops holds the Blocks behind it until it moves on.</p>
+      the next Block is held at both ends until it is seen to enter one. Once the train has
+      stopped, a next Block with a detector is held only if it would be past the end of its Block
+      even at those speeds slowed by the arrival allowance. A train detected all along lets go of
+      a Block behind it that shows empty once it has stopped, if by its speed profile it may be
+      clear of it and that Block's detector has never been seen to drop out. Any other train that
+      stops holds the Blocks behind it until it moves on.</p>
 
       <h2 id="blockTable">The Block Table</h2>
 

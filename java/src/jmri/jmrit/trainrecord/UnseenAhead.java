@@ -35,6 +35,12 @@ import jmri.jmrit.roster.RosterEntry;
  * if it isn't known which leads. A Block with a detector is then not counted,
  * or every such train would be held in the Block ahead of it all the time.
  * <p>
+ * Once it has stopped, a Block with a detector is counted only if it is past the
+ * end of its Block even by those speeds slowed as far as it may run below its
+ * profile ({@link TrainPositionEstimator#leastSpeedFactor}). One that stands
+ * near the end of its Block is often reckoned to have gone a little past it,
+ * and would otherwise hold the track ahead of it for as long as it stood.
+ * <p>
  * Once it has been told to turn back and run, where it is in its Blocks isn't
  * known until it is next seen to enter one, so it may have gone on at either
  * end.
@@ -72,17 +78,20 @@ final class UnseenAhead {
         boolean turned = since.stream()
                 .anyMatch(c -> c.isForward() != since.get(0).isForward() && c.getSpeedSetting() > 0);
         TrainPositionEstimate estimate = lead instanceof RosterEntry && ((RosterEntry) lead).getSpeedProfile() != null
-                ? TrainPositionEstimator.estimate(record,
+                ? TrainPositionEstimator.estimateDetected(record,
                         TrainPositionEstimator.Momentum.fromRoster((RosterEntry) lead), nowNanos)
                 : null;
-        boolean measured = estimate != null && TrainPositionEstimator.lengthOn(last.getBlock(), last.getFrom()) > 0;
+        double through = TrainPositionEstimator.lengthOn(last.getBlock(), last.getFrom());
+        boolean measured = estimate != null && through > 0;
         boolean mayHaveGoneOn = estimate != null && measured ? estimate.isLimitedByBlock()
                 : since.stream().anyMatch(c -> c.getSpeedSetting() > 0);
         if (!mayHaveGoneOn) {
             return found;
         }
         End leading = record.isFrontKnown() && !turned ? record.getLeadingEnd() : null;
-        boolean intoDetected = measured || turned;
+        boolean intoDetected = TrainExtent.hasStopped(record, nowNanos)
+                ? estimate != null && measured && estimate.getUnlimitedMinMm()
+                        * TrainPositionEstimator.leastSpeedFactor(record) > through : measured || turned;
         int rear = blocks.size() - 1;
         if (record.getHoldingLength() == null
                 && blocks.get(leading == End.REAR ? rear : 0).getState() == Block.OCCUPIED) {

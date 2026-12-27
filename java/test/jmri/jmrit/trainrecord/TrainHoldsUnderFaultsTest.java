@@ -455,6 +455,40 @@ public class TrainHoldsUnderFaultsTest {
         return TrainHolds.mayStillHold(t.line.b[2]).contains(t.record);
     }
 
+    /**
+     * A train whose speed profile is 5% fast stops 40 mm short of the end of a
+     * long Block: it is reckoned to have gone past it, but once it has stopped
+     * it doesn't hold the Block ahead, which has a detector.
+     */
+    @Test
+    public void testStandingNearTheEndOfItsBlock() {
+        oneOnEachLine(FULL_SPEED / 1.05, new double[]{BLOCK, BLOCK, 1300, BLOCK, BLOCK});
+        for (Train t : trains) {
+            t.at(2, 1260, () -> t.speed(0f));
+        }
+        run();
+        for (Train t : trains) {
+            JUnitUtil.waitFor(() -> !TrainHolds.mayStillHold(t.line.b[3]).contains(t.record),
+                    t + " no longer holds the Block ahead");
+        }
+        assertHeldAndLetGo(2);
+    }
+
+    /** A train runs on well into a Block whose detector never shows it, and stands there. */
+    @Test
+    public void testStandingInABlockWithADeadDetector() {
+        oneOnEachLine(FULL_SPEED, blocks(5), line -> dead(line, 3));
+        for (Train t : trains) {
+            t.stopIn(3);
+            t.after(4, () -> { }); // longer than it is taken to need to stop
+        }
+        run();
+        for (Train t : trains) {
+            assertEquals(Set.of(), t.gaps, t + " let go of");
+            assertTrue(TrainHolds.mayStillHold(t.line.b[3]).contains(t.record), t + " held where it stands");
+        }
+    }
+
     /** With the option off, a train gone on into Blocks with no detector is held in none of its Blocks. */
     @Test
     public void testNothingHeldWhenNotChosen() {
