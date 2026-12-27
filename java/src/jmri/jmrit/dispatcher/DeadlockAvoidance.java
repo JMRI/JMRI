@@ -411,20 +411,29 @@ class DeadlockAvoidance {
     /**
      * Check that the trains as they are now can all keep running, as when a
      * train is started, and log a warning naming them if they can't, or if
-     * the check gives up before it knows.
+     * the check gives up before it knows. Trains given track ahead of them are
+     * first let run on to the end of it: two on a loop may hold all of it
+     * between them, and yet both go round.
      *
      * @param at the train just started
      * @return the result
      */
     Result checkNow(@Nonnull ActiveTrain at) {
         Map<Route, Position> state = new LinkedHashMap<>();
+        Map<ActiveTrain, Route> routes = new HashMap<>();
         for (ActiveTrain t : activeTrains()) {
             Route r = routeOf(t);
             if (r != null) {
+                routes.put(t, r);
                 state.put(r, positionOf(t, r));
             }
         }
-        Result result = new DeadlockCheck(Collections.emptyList(), budget).check(state, cacheFor(state));
+        DeadlockCheck check = new DeadlockCheck(Collections.emptyList(), budget);
+        Result result = check.check(state, cacheFor(state));
+        if (result == Result.UNSAFE) {
+            Map<Route, Position> arrived = onceArrived(routes, state, true, true);
+            result = check.check(arrived, cacheFor(arrived));
+        }
         if (result != Result.SAFE) {
             log.debug("{}: start checked {}: {}", at.getTrainName(), result, describe(state));
         }
@@ -935,10 +944,19 @@ class DeadlockAvoidance {
      */
     private Map<Route, Position> onceArrived(Map<ActiveTrain, Route> routes, Map<Route, Position> state,
             boolean tailsMayStay) {
+        return onceArrived(routes, state, tailsMayStay, false);
+    }
+
+    /*
+     * As above; with standingToo, a train standing with track ahead of it is
+     * taken to run on to the end of it as well, as it would once it starts.
+     */
+    private Map<Route, Position> onceArrived(Map<ActiveTrain, Route> routes, Map<Route, Position> state,
+            boolean tailsMayStay, boolean standingToo) {
         Map<Route, Position> arrived = new LinkedHashMap<>(state);
         routes.forEach((t, r) -> {
             Position p = state.get(r);
-            if (p == null || runEnds.containsKey(t) || r.getLength() <= 0 || isStanding(t)
+            if (p == null || runEnds.containsKey(t) || r.getLength() <= 0 || (isStanding(t) && !standingToo)
                     || (tailsMayStay && isInItsLastSection(t))) {
                 return;     // where a run it has been given ends is where it holds only what it covers
             }
