@@ -1,0 +1,286 @@
+package jmri.time.implementation;
+
+import java.beans.PropertyChangeEvent;
+import java.beans.PropertyChangeListener;
+import java.time.LocalTime;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoField;
+import java.util.*;
+
+import javax.annotation.Nonnull;
+
+import jmri.time.*;
+
+/**
+ * Abstract class for a time provider that always follows another time provider.
+ * It gives the values of that time provider and sends its events again. A new
+ * time, start and stop go to that time provider too.
+ *
+ * @since 5.19.2
+ */
+public abstract class AbstractTimeConsumer extends AbstractTimeProvider
+        implements TimeConsumer, TimeSetter, RunSetter {
+
+    private static final Set<String> EVENTS_TO_PASS_ON = Set.of(
+            PROPERTY_CHANGE_SECONDS, PROPERTY_CHANGE_MINUTES, PROPERTY_CHANGE_DATETIME,
+            PROPERTY_CHANGE_RATE, PROPERTY_CHANGE_RUN, PROPERTY_CHANGE_STATUS, PROPERTY_CHANGE_MESSAGE);
+
+    // one object, so that the same listener is removed that was added
+    private final PropertyChangeListener _followedListener = this::followedChanged;
+    private TimeProvider _followed;
+
+    /**
+     * Creates an instance of AbstractTimeConsumer.
+     * The caller must call {@link #startFollowing()} afterwards.
+     * @param systemName the system name
+     * @param userName   the user name, or null
+     * @param followed   the time provider to follow
+     */
+    protected AbstractTimeConsumer(String systemName, String userName, @Nonnull TimeProvider followed) {
+        super(systemName, userName);
+        _followed = Objects.requireNonNull(followed);
+    }
+
+    /**
+     * Start to listen to the time provider that this time provider follows.
+     */
+    protected void startFollowing() {
+        _followed.addPropertyChangeListener(_followedListener);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    @Nonnull
+    public TimeProvider getFollowedTimeProvider() {
+        return _followed;
+    }
+
+    /**
+     * Follow another time provider, and fire an event for each value that is
+     * different. Call {@link #checkNoLoop(TimeProvider)} before this.
+     * @param newFollowed the time provider to follow
+     */
+    protected void changeFollowed(@Nonnull TimeProvider newFollowed) {
+        TimeProvider oldFollowed = _followed;
+        if (newFollowed == oldFollowed) {
+            return;
+        }
+        ZonedDateTime oldTime = getTime();
+        double oldRate = getRate().getRate();
+        boolean oldRunning = isRunning();
+        Status oldStatus = getStatus();
+        String oldMessage = getMessage();
+
+        oldFollowed.removePropertyChangeListener(_followedListener);
+        _followed = newFollowed;
+        newFollowed.addPropertyChangeListener(_followedListener);
+
+        firePropertyChange(PROPERTY_CHANGE_FOLLOWED, oldFollowed, newFollowed);
+        timeIsUpdated(oldTime);
+        firePropertyChange(PROPERTY_CHANGE_RATE, oldRate, getRate().getRate());
+        firePropertyChange(PROPERTY_CHANGE_RUN, oldRunning, isRunning());
+        firePropertyChange(PROPERTY_CHANGE_STATUS, oldStatus, getStatus());
+        fireMessageIfChanged(oldMessage);
+    }
+
+    /**
+     * Fire the message event if the message is not the old one.
+     * @param oldMessage the old message, or null
+     */
+    protected void fireMessageIfChanged(String oldMessage) {
+        // firePropertyChange() also fires when both values are null
+        if (!Objects.equals(oldMessage, getMessage())) {
+            firePropertyChange(PROPERTY_CHANGE_MESSAGE, oldMessage, getMessage());
+        }
+    }
+
+    /**
+     * Check that this time provider can follow another one without a loop.
+     * @param newFollowed the time provider to follow
+     * @throws IllegalArgumentException if there would be a loop
+     */
+    protected void checkNoLoop(@Nonnull TimeProvider newFollowed) throws IllegalArgumentException {
+        if (leadsToThis(newFollowed, Collections.newSetFromMap(new IdentityHashMap<>()))) {
+            throw new IllegalArgumentException(Bundle.getMessage("TimeProviderLoop",
+                    getDisplayName(), newFollowed.getDisplayName()));
+        }
+    }
+
+    private boolean leadsToThis(TimeProvider tp, Set<TimeProvider> visited) {
+        if (tp == this) {
+            return true;
+        }
+        if (!(tp instanceof TimeConsumer) || !visited.add(tp)) {
+            return false;
+        }
+        for (TimeProvider next : ((TimeConsumer) tp).getSelectableTimeProviders()) {
+            if (leadsToThis(next, visited)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void followedChanged(PropertyChangeEvent evt) {
+        if (EVENTS_TO_PASS_ON.contains(evt.getPropertyName())) {
+            firePropertyChange(evt.getPropertyName(), evt.getOldValue(), evt.getNewValue());
+        }
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public ZonedDateTime getTime() {
+        return _followed.getTime();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public Rate getRate() {
+        return _followed.getRate();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean isRunning() {
+        return _followed.isRunning();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public Status getStatus() {
+        return _followed.getStatus();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public String getMessage() {
+        return _followed.getMessage();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean isSupported(ChronoField field) {
+        return _followed.isSupported(field);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean canBeGenerator() {
+        // other time providers can follow it
+        return true;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean canBeConsumer() {
+        // it always follows another time provider
+        return true;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean canBeCurrent() {
+        return true;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean canSetTime() {
+        return _followed instanceof TimeSetter && ((TimeSetter) _followed).canSetTime();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean isSettable(ChronoField field) {
+        return _followed instanceof TimeSetter && ((TimeSetter) _followed).isSettable(field);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void setTime(LocalTime time) throws IllegalStateException {
+        checkCanSetTime();
+        ((TimeSetter) _followed).setTime(time);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void setDateTime(ZonedDateTime time) throws IllegalStateException {
+        checkCanSetTime();
+        ((TimeSetter) _followed).setDateTime(time);
+    }
+
+    private void checkCanSetTime() {
+        if (!canSetTime()) {
+            throw new IllegalStateException(Bundle.getMessage("ClockCantSetTime", getDisplayName()));
+        }
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean canSetRun() {
+        return _followed instanceof RunSetter && ((RunSetter) _followed).canSetRun();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void start() throws IllegalStateException {
+        checkCanSetRun();
+        ((RunSetter) _followed).start();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void stop() throws IllegalStateException {
+        checkCanSetRun();
+        ((RunSetter) _followed).stop();
+    }
+
+    private void checkCanSetRun() {
+        if (!canSetRun()) {
+            throw new IllegalStateException(Bundle.getMessage("ClockCantStartStop", getDisplayName()));
+        }
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean hasStartTime() {
+        // the start options belong to the time provider that makes the time
+        return false;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public ZonedDateTime getStartTime() throws UnsupportedOperationException {
+        throw noStartTime();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void setStartTime(ZonedDateTime time) throws UnsupportedOperationException {
+        throw noStartTime();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean isSetStartTime() {
+        return false;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void setSetStartTime(boolean set) throws UnsupportedOperationException {
+        throw noStartTime();
+    }
+
+    private UnsupportedOperationException noStartTime() {
+        return new UnsupportedOperationException(getDisplayName() + " has no start time");
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void dispose() {
+        _followed.removePropertyChangeListener(_followedListener);
+        super.dispose();
+    }
+
+}
