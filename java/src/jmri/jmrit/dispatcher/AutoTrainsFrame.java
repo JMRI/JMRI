@@ -506,6 +506,19 @@ public class AutoTrainsFrame extends jmri.util.JmriJFrame {
             pack();
         }
 
+        // run automatically again only once the turnouts of its Sections, which may have been changed, are set for it
+        private void toManualOrAuto() {
+            if (activeTrain.getMode() != ActiveTrain.MANUAL) {
+                manualAutoTrain();
+                return;
+            }
+            autoActiveTrain.setTurnoutsAgain(() -> {
+                if (activeTrain.getMode() == ActiveTrain.MANUAL) {
+                    manualAutoTrain();
+                }
+            });
+        }
+
         private JToolBar componentJPanel;
 
         private void drawComponent() {
@@ -521,7 +534,7 @@ public class AutoTrainsFrame extends jmri.util.JmriJFrame {
             stopButton.addActionListener(e -> stopResume());
             manualButton = new JButton(Bundle.getMessage("ToManualButton"));
             componentJPanel.add(manualButton);
-            manualButton.addActionListener(e -> manualAutoTrain());
+            manualButton.addActionListener(e -> toManualOrAuto());
             resumeAutoRunningButton = new JButton(Bundle.getMessage("ResumeAutoButton"));
             componentJPanel.add(resumeAutoRunningButton);
             resumeAutoRunningButton.addActionListener(e -> resumeAutoOperation());

@@ -628,6 +628,22 @@ public class TurnoutPutBackMatrixTest {
         assertEquals(Turnout.CLOSED, ray(p, 0).getLockedPosition());
     }
 
+    /** A person has taken the train over: the turntable is theirs, and nothing says it is sent back. */
+    @Test
+    public void testTurntableLeftToThePersonDriving() {
+        Point p = point(Kind.TURNTABLE, 1);
+        set(p);
+        holds.hold(section(up), needs(ray(p, 1)));
+        assertEquals(Turnout.THROWN, ray(p, 1).getLockedPosition(), "Dispatcher drives it: held");
+        when(up.getMode()).thenReturn(ActiveTrain.MANUAL);
+        holds.driverMayHaveChanged(up);
+        JUnitUtil.waitFor(() -> !ray(p, 1).isLocked() && !ray(p, 0).isLocked(), "taken over: let go");
+        change(p, ray(p, 0), Turnout.THROWN, Source.BUS);
+        JUnitUtil.waitFor(100);
+        assertEquals(Turnout.THROWN, ray(p, 0).getCommandedState(), "where the person sent it");
+        assertTrue(JUnitAppender.verifyNoBacklog(), "nothing said to be sent back");
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();
