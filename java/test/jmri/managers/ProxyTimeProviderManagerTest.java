@@ -1,6 +1,7 @@
 package jmri.managers;
 
 import jmri.InstanceManager;
+import jmri.jmrix.internal.InternalSystemConnectionMemo;
 import jmri.time.TimeProvider;
 import jmri.time.TimeProviderManager;
 import jmri.time.implementation.InternalTimeProvider;
@@ -30,6 +31,20 @@ public class ProxyTimeProviderManagerTest {
         Assertions.assertNotNull(internal);
         Assertions.assertSame(internal, ((SelectTimeProvider) proxy.getTimeProvider()).getFollowedTimeProvider());
         Assertions.assertNotNull(proxy.getBySystemName("IUSystemClock"));
+    }
+
+    @Test
+    public void testInternalManagerIsMadeBeforeProxy() {
+        // The memo makes its manager, and that makes the proxy. tearDown()
+        // fails if the proxy warns that the manager is already present.
+        TimeProviderManager internal = InstanceManager.getDefault(InternalSystemConnectionMemo.class)
+                .getTimeProviderManager();
+
+        ProxyTimeProviderManager proxy = Assertions.assertInstanceOf(ProxyTimeProviderManager.class,
+                InstanceManager.getDefault(TimeProviderManager.class));
+        Assertions.assertEquals(1, proxy.getManagerList().size());
+        Assertions.assertSame(internal, proxy.getManagerList().get(0));
+        Assertions.assertSame(internal, proxy.getDefaultManager());
     }
 
     @Test
