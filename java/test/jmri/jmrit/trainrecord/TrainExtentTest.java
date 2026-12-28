@@ -306,6 +306,26 @@ public class TrainExtentTest {
         assertEquals(List.of(c), in(r), "into C: B reads empty, by a detector that has not dropped out");
     }
 
+    /** Lost for a moment in the Block it has gone into: the Block behind is let go of once it has been seen again a while. */
+    @Test
+    public void testLetGoOfOnceSeenAgainAfterADropOut() {
+        Block a = detected("A", 600);
+        Block b = detected("B", 600);
+        chain(a, b);
+        TrainRecord r = placed(TrainRecord.Detection.ENTIRE_TRAIN, 203.2, true, a);
+        occupy(b);
+        clear(a);
+        clear(b);
+        assertEquals(List.of(b, a), in(r), "not seen: it may have stalled with its rear in A");
+        long before = System.nanoTime();
+        occupy(b);
+        assertEquals(List.of(b, a), in(r), "just seen again: its rear may be seen a little later");
+        JUnitUtil.waitFor(() -> in(r).equals(List.of(b)), "A let go of");
+        assertTrue(System.nanoTime() - before >= (TrainExtent.SEEN_AGAIN_MS - 100) * 1000000, "not at once");
+        clear(b);
+        assertTrue(in(r).contains(a), "lost again");
+    }
+
     /** Seen only in a Block shorter than itself: a part of it is still behind, whatever the detector says. */
     @Test
     public void testWholeTrainLongerThanItsBlockIsKeptBehind() {

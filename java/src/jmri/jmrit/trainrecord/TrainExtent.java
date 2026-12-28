@@ -134,6 +134,13 @@ public final class TrainExtent {
         }
     }
 
+    /**
+     * Detection back for this long after a drop-out is back for all of a
+     * train, in milliseconds: more than detectors and their sensors' delays
+     * differ by.
+     */
+    static final long SEEN_AGAIN_MS = 3000;
+
     private TrainExtent() {
     }
 
@@ -507,7 +514,9 @@ public final class TrainExtent {
      * of it must be elsewhere, whatever the detectors say, and a Block of no
      * known length counts as nothing;</li>
      * <li>detection has not lost it since it last entered a Block, as it does
-     * when track power goes off and JMRI isn't told;</li>
+     * when track power goes off and JMRI isn't told; or it has, but has been
+     * seen again in all of these Blocks for a few seconds, by when a part of
+     * it still behind would have been seen again too;</li>
      * <li>each Block behind has a detector, which reads empty, or shows another
      * train seen there, and has never been seen to drop out under a train
      * ({@link TrainTrackingMeasurements}).</li>
@@ -521,7 +530,8 @@ public final class TrainExtent {
             Map<Block, Entry> withBehind, Map<Block, Entry> found, long nowNanos) {
         if (record.getDetection() != TrainRecord.Detection.ENTIRE_TRAIN
                 || (hasSpeedProfile(record) && !mayStandClear(record, blocks.get(0), lengthMm, nowNanos))
-                || record.getTrail().isEmpty() || isLostSince(record, blocks.get(0))) {
+                || record.getTrail().isEmpty()
+                || (isLostSince(record, blocks.get(0)) && !isSeenAgain(record, blocks))) {
             return false;
         }
         double seenIn = 0;
@@ -539,6 +549,17 @@ public final class TrainExtent {
             }
         }
         return true;
+    }
+
+    /**
+     * @return true if a train detection lost has been seen again, in every
+     *         Block it is in, for {@link #SEEN_AGAIN_MS}
+     */
+    private static boolean isSeenAgain(TrainRecord record, List<Block> blocks) {
+        TrainRecord.Reason why = record.getConfidenceReason();
+        return why != null && why.getRule() == TrainRecord.Reason.Rule.SEEN_AGAIN
+                && blocks.stream().allMatch(b -> b.getState() == Block.OCCUPIED)
+                && java.time.Duration.between(why.getTime(), java.time.Instant.now()).toMillis() >= SEEN_AGAIN_MS;
     }
 
     /**
