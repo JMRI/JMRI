@@ -173,11 +173,64 @@ public class TrainCommonTest extends OperationsTestCase {
                 Arrays.asList("Pickup 2", "Pickup 1", "Move 6", "Move 5", "Setout 4", "Setout 3"),
                 getCarLines(train, cars, rlMiddle));
 
+        // without grouped moves, pick ups are still first
+        Setup.setGroupCarMoves(false);
+        Assert.assertEquals("moves not grouped",
+                Arrays.asList("Pickup 2", "Pickup 1", "Setout 4", "Move 6", "Setout 3", "Move 5"),
+                getCarLines(train, cars, rlMiddle));
+        Setup.setGroupCarMoves(true);
+
         // without headers, all of the work for a track is together
         Setup.setPrintHeadersEnabled(false);
         Assert.assertEquals("no headers",
                 Arrays.asList("Pickup 2", "Move 6", "Setout 4", "Pickup 1", "Move 5", "Setout 3"),
                 getCarLines(train, cars, rlMiddle));
+    }
+
+    /**
+     * The 2nd of two locations with the same name needs its own headers, since
+     * its pick ups follow the set outs from the 1st location.
+     */
+    @Test
+    public void testBlockCarsByTrackSortByTrackSameName() {
+        LocationManager lmanager = InstanceManager.getDefault(LocationManager.class);
+        Location west = lmanager.newLocation("West");
+        Location middle = lmanager.newLocation("Middle");
+        Location east = lmanager.newLocation("East");
+        Track westTrack = addSpur(west, "West Spur");
+        Track alpha = addSpur(middle, "Alpha");
+        Track eastTrack = addSpur(east, "East Spur");
+
+        Route route = InstanceManager.getDefault(RouteManager.class).newRoute("Route");
+        RouteLocation rlWest = route.addLocation(west);
+        RouteLocation rlMiddle = route.addLocation(middle);
+        RouteLocation rlMiddle2 = route.addLocation(middle);
+        RouteLocation rlEast = route.addLocation(east);
+        Train train = InstanceManager.getDefault(TrainManager.class).newTrain("Train");
+        train.setRoute(route);
+
+        List<Car> cars = new ArrayList<>();
+        cars.add(addCar("1", train, westTrack, rlWest, alpha, rlMiddle)); // set out
+        cars.add(addCar("2", train, alpha, rlMiddle2, eastTrack, rlEast)); // pick up
+
+        Setup.setPickupManifestMessageFormat(new String[]{Setup.NUMBER});
+        Setup.setDropManifestMessageFormat(new String[]{Setup.NUMBER});
+        Setup.setPickupCarPrefix("Pickup");
+        Setup.setDropCarPrefix("Setout");
+        Setup.setSortByTrackNameEnabled(true);
+        Setup.setPrintHeadersEnabled(true);
+
+        StringWriter out = new StringWriter();
+        TrainCommon common = new TrainCommon();
+        try (PrintWriter file = new PrintWriter(out)) {
+            common.blockCarsByTrack(file, train, cars, rlMiddle, true, TrainCommon.IS_MANIFEST);
+        }
+        StringWriter out2 = new StringWriter();
+        try (PrintWriter file = new PrintWriter(out2)) {
+            common.blockCarsByTrack(file, train, cars, rlMiddle2, false, TrainCommon.IS_MANIFEST);
+        }
+        String header = common.getPickupCarHeader(TrainCommon.IS_MANIFEST, !TrainCommon.IS_TWO_COLUMN_TRACK);
+        Assert.assertTrue("pick up header", out2.toString().contains(header.trim()));
     }
 
     private static Track addSpur(Location location, String name) {

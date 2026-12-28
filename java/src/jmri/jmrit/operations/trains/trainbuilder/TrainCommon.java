@@ -296,7 +296,9 @@ public class TrainCommon {
      */
     protected void blockCarsByTrack(PrintWriter file, Train train, List<Car> carList, RouteLocation rl,
             boolean printHeader, boolean isManifest) {
-        if (printHeader) {
+        // when work is grouped, the 2nd of two locations with the same name can't
+        // share the headers of the 1st
+        if (printHeader || Setup.isSortByTrackNameEnabled() && Setup.isPrintHeadersEnabled()) {
             _printPickupHeader = true;
             _printSetoutHeader = true;
             _printLocalMoveHeader = true;
