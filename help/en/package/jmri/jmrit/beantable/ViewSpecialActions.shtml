@@ -153,22 +153,23 @@
         "set light action"></li>
 
         <li><strong>Start Bell</strong> - Start bell ringing on a sound decoder. This item will
-        turn throttle function 1 on.</li>
+        turn on the Train's <a href="../dispatcher/NewTrain.shtml#fnumbers">F-Number</a> for the
+        bell, throttle function 1 unless you change it.</li>
 
         <li><strong>Stop Bell</strong> - Stop bell ringing on a sound decoder. This item will turn
-        throttle function 1 off.</li>
+        the same function off.</li>
 
         <li><strong>Sound Horn</strong> - Sound the horn (whistle) of a sound decoder for a
-        specified time. This item is equivalent to holding down throttle function 2 for the
-        specified time.</li>
+        specified time. This item is equivalent to holding down the Train's F-Number for the horn,
+        throttle function 2 unless you change it, for the specified time.</li>
 
         <li><strong>Pattern Sound Horn</strong> - Sound the horn (whistle) in a manner specified by
         a user-entered pattern. The pattern consists of short and long blasts, specified as "s" and
         "l" in the pattern. For example, a pattern of "lsl" specifies long-short-long. Sets the
         duration of the short and long blasts using the two spinners (milliseconds). The short
         blast duration is also used as the wait time between blasts. Actual times realized will
-        depend on the sound decoder and how busy the computer is. The horn/whistle is assumed to be
-        throttle function 2.<br>
+        depend on the sound decoder and how busy the computer is. The horn/whistle is the Train's
+        F-Number for the horn, as for <strong>Sound Horn</strong>.<br>
         <img src="images/AddEditWhatPattern.png" height="171" width="460" alt=
         "horn pattern action"></li>
 
