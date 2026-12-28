@@ -63,7 +63,7 @@ public class DispatcherScaleCheck implements SetUpCheck {
                                 named.getUserName(), warrants)));
     }
 
-    private static boolean same(double ratio, float warrants) {
+    static boolean same(double ratio, float warrants) {
         return Math.abs(ratio - warrants) <= TOLERANCE * warrants;
     }
 

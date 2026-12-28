@@ -14,6 +14,7 @@ import javax.swing.JMenuItem;
 import jmri.InstanceManager;
 import jmri.Scale;
 import jmri.ScaleManager;
+import jmri.implementation.SignalSpeedMap;
 import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
@@ -60,16 +61,7 @@ public class OptionsMenuCustomScaleTest {
     public void testChooseCustomInOptions() {
         DispatcherFrame d = InstanceManager.getDefault(DispatcherFrame.class);
         OptionsMenu menu = new OptionsMenu(d);
-        JMenuItem open = null;
-        for (int i = 0; i < menu.getItemCount(); i++) {
-            JMenuItem item = menu.getItem(i);
-            if (item != null && item.getText().startsWith(Bundle.getMessage("OptionWindowItem"))) {
-                open = item;
-            }
-        }
-        JMenuItem item = Objects.requireNonNull(open);
-        ThreadingUtil.runOnGUI(item::doClick);
-        JFrameOperator options = new JFrameOperator(Bundle.getMessage("OptionWindowItem"));
+        JFrameOperator options = open(menu);
         try {
             assertFalse(menu.customRatioSpinner.isEnabled(), "the options file's scale is G");
 
@@ -89,6 +81,55 @@ public class OptionsMenuCustomScaleTest {
             ThreadingUtil.runOnGUI(() -> options.getWindow().dispose());
             JUnitUtil.dispose(d);
         }
+    }
+
+    /** The scale in Preferences > Warrants is offered while it isn't the one chosen, and set only when asked. */
+    @Test
+    @DisabledIfHeadless
+    public void testUseTheScaleInPreferences() {
+        SignalSpeedMap preferences = InstanceManager.getDefault(SignalSpeedMap.class);
+        preferences.setLayoutScale(160);
+        DispatcherFrame d = InstanceManager.getDefault(DispatcherFrame.class);
+        Scale before = d.getScale();
+        OptionsMenu menu = new OptionsMenu(d);
+        JFrameOperator options = open(menu);
+        try {
+            assertEquals("G", before.getScaleName(), "from the options file");
+            assertSame(before, menu.layoutScaleBox.getSelectedItem(), "nothing changes by itself");
+            assertEquals("Use the Scale in Preferences: N (1:160)", menu.preferencesScaleButton.getText());
+            assertTrue(menu.preferencesScaleButton.isEnabled());
+
+            ThreadingUtil.runOnGUI(() -> menu.preferencesScaleButton.doClick());
+            assertSame(ScaleManager.getScale("N"), menu.layoutScaleBox.getSelectedItem());
+            assertFalse(menu.preferencesScaleButton.isEnabled(), "it is the one chosen");
+            assertSame(before, d.getScale(), "not until it is applied");
+            ThreadingUtil.runOnGUI(() -> menu.autoTurnoutsCheckBox.setSelected(false));
+            new JButtonOperator(options, Bundle.getMessage("ButtonApply")).doClick();
+            assertSame(ScaleManager.getScale("N"), d.getScale());
+
+            // a ratio that is none of JMRI's scales is the CUSTOM one
+            preferences.setLayoutScale(100);
+            ThreadingUtil.runOnGUI(() -> menu.layoutScaleBox.setSelectedItem(before));
+            assertEquals("Use the Scale in Preferences: 1:100", menu.preferencesScaleButton.getText());
+            ThreadingUtil.runOnGUI(() -> menu.preferencesScaleButton.doClick());
+            assertSame(custom, menu.layoutScaleBox.getSelectedItem());
+            assertEquals(100, ((Number) menu.customRatioSpinner.getValue()).doubleValue(), 1e-9);
+            assertFalse(menu.preferencesScaleButton.isEnabled());
+            assertEquals(customRatio, custom.getScaleRatio(), 1e-9, "not until it is applied");
+        } finally {
+            ThreadingUtil.runOnGUI(() -> options.getWindow().dispose());
+            JUnitUtil.dispose(d);
+        }
+    }
+
+    private static JFrameOperator open(OptionsMenu menu) {
+        for (int i = 0; i < menu.getItemCount(); i++) {
+            JMenuItem item = menu.getItem(i);
+            if (item != null && item.getText().startsWith(Bundle.getMessage("OptionWindowItem"))) {
+                ThreadingUtil.runOnGUI(item::doClick);
+            }
+        }
+        return new JFrameOperator(Bundle.getMessage("OptionWindowItem"));
     }
 
     @BeforeEach
