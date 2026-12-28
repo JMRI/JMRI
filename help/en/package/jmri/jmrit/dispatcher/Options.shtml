@@ -233,7 +233,9 @@
           to it shows occupied. The session log says which Block. Unchecked, the train runs on.
           <span class="since">since 5.19.4</span>If the Block ahead still shows occupied when the
           train comes to it, the train is followed through it, with a warning in the log. Before, it
-          was taken to be in the Block before for good, and ran on through its destination.</p>
+          was taken to be in the Block before for good, and ran on through its destination. The same
+          goes for a Block that doesn't see the train at all, as where its detector has failed: the
+          train is followed into the Block after it.</p>
         </li>
 
         <li>

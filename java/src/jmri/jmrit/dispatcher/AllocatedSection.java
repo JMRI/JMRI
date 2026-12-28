@@ -103,6 +103,7 @@ public class AllocatedSection {
     private volatile int mDirection;
     private boolean mEntered = false;
     private boolean mExited = false;
+    private volatile boolean mWentThroughUnseen = false;
     private volatile boolean mHasHadHead = false;
     private volatile boolean mTrainMayBeIn = false;
     private int mAllocationNumber = 0;     // used to keep track of allocation order
@@ -268,6 +269,26 @@ public class AllocatedSection {
 
     protected TransitSection getTransitSection() {
         return mActiveTrain.getTransit().getTransitSectionFromSectionAndSeq(mSection, mSequence);
+    }
+
+    /**
+     * The train has gone through the Section, none of whose Blocks saw it, into
+     * the next one. It counts as entered and left, but as nothing shows when
+     * the train's rear is clear of it, it is kept until the train's length does
+     * ({@link #isWentThroughUnseen()}).
+     */
+    void setWentThroughUnseen() {
+        mEntered = true;
+        mExited = true;
+        mWentThroughUnseen = true;
+    }
+
+    /**
+     * @return true if the train went through the Section without being seen in
+     *         it
+     */
+    boolean isWentThroughUnseen() {
+        return mWentThroughUnseen;
     }
 
     /**
