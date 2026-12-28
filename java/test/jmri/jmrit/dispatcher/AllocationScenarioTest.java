@@ -143,7 +143,11 @@ public class AllocationScenarioTest {
         s.dispatcher().setStoppingSpeedName("Medium");
         s.place("Standing", SimulationTestLayouts.Loco.TANK, 200, "Main", "West", 700);
         train = s.place("Goods", DIESEL, 300, "Line3", "Line2", 850);
-        ActiveTrain at = s.run(s.trainInfo(t, DIESEL, 300, "Line3", "Main"));
+        TrainInfo info = s.trainInfo(t, DIESEL, 300, "Line3", "Main");
+        // slower than usual: West is 250 mm long, and the train would stop some 210 mm into it, so 0.2 s behind on a
+        // busy computer would take it on into Main
+        info.setMaxSpeed(0.3f);
+        ActiveTrain at = s.run(info);
         s.waitFor(() -> front() != s.block("Line3"), "off");
         s.waitForStop(at, train);
         assertEquals(s.block(expected), front(), "waits in");
@@ -201,7 +205,12 @@ public class AllocationScenarioTest {
                 s.section("West", "Line4", "West"));
         train = s.place("Goods", DIESEL, 300, "Line3", "Line2", 400);
         s.dispatcher().setStoppingSpeedName("Medium");
-        ActiveTrain at = s.run(s.trainInfo(t, DIESEL, 300, "Line3", "West"));
+        // Line3 stays allocated, so that West is the third row; and the train is slow, so that it is well short of West
+        // as that is released, also on a busy computer
+        s.dispatcher().setAutoRelease(false);
+        TrainInfo info = s.trainInfo(t, DIESEL, 300, "Line3", "West");
+        info.setMaxSpeed(0.3f);
+        ActiveTrain at = s.run(info);
         s.waitFor(() -> allocated(at).equals(List.of("Line3", "Line4", "West")), "all allocated");
         ThreadingUtil.runOnGUI(() -> s.dispatcher().releaseAllocatedSectionFromTable(2));
         s.waitFor(() -> !allocated(at).contains("West"), "West released");
