@@ -7,16 +7,19 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
-import javax.annotation.concurrent.Immutable;
 
 import jmri.Block;
 import jmri.Disposable;
 import jmri.InstanceManager;
 import jmri.InstanceManagerAutoDefault;
 import jmri.InvokeOnLayoutThread;
+import jmri.JmriException;
+import jmri.Sensor;
+import jmri.SensorManager;
 import jmri.TrainRecord;
 import jmri.TrainRecord.Confidence;
 import jmri.TrainRecord.SpeedCommand;
@@ -27,9 +30,10 @@ import jmri.util.ThreadingUtil;
 
 /**
  * The things train tracking has found wrong, as warnings for the operator:
- * a Block occupied when no train could have entered it, and a train stalled
- * or lost. It only warns: nothing on the layout changes, and no train is
- * stopped.
+ * a Block occupied when no train could have entered it, a train stalled
+ * or lost, and one that Dispatcher says is late. It only warns: nothing on the
+ * layout changes, and no train is stopped. If a Sensor is chosen in Preferences
+ * as the alarm, it is active while any train is stalled, lost or late.
  * <p>
  * It also checks, once a second while any train record is placed, whether a
  * train is overdue: not seen to reach the next Block when even a train
@@ -105,6 +109,8 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
     private final PropertyChangeListener managerListener = this::managerChanged;
     private final PropertyChangeListener recordListener = this::recordChanged;
     private final javax.swing.Timer timer = new javax.swing.Timer(1000, e -> checkOverdue(System.nanoTime()));
+    private final PropertyChangeListener alarmListener = this::alarmSensorChanged;
+    private TrainTrackingPreferences preferences = null;
     private boolean disposed = false;
 
     /**
@@ -137,6 +143,11 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
         }
         timer.setRepeats(true);
         ThreadingUtil.runOnGUIEventually(this::updateTimer);
+        InstanceManager.getOptionalDefault(TrainTrackingPreferences.class).ifPresent(p -> {
+            preferences = p;
+            p.addPropertyChangeListener(TrainTrackingPreferences.ALARM_SENSOR, alarmListener);
+        });
+        ThreadingUtil.runOnLayoutEventually(() -> setAlarm(alarmSensorName(), isAlarming()));
     }
 
     /**
@@ -159,6 +170,99 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
         manager.setUntrusted(block, true);
     }
 
+    /**
+     * A train is late: add a warning of it.
+     *
+     * @param late the warning, from {@link Warning#late}
+     * @since 5.19.4
+     */
+    @InvokeOnLayoutThread
+    public void addLate(@Nonnull Warning late) {
+        add(late);
+    }
+
+    /**
+     * A late train has arrived, or been terminated: end the warning of it.
+     *
+     * @param late the warning
+     * @since 5.19.4
+     */
+    @InvokeOnLayoutThread
+    public void removeLate(@Nonnull Warning late) {
+        remove(w -> w == late);
+    }
+
+    /**
+     * What a late train is waiting for has changed, so its warning reads
+     * differently.
+     *
+     * @since 5.19.4
+     */
+    @InvokeOnLayoutThread
+    public void lateChanged() {
+        firePropertyChange(PROPERTY_WARNINGS, null, null);
+    }
+
+    /**
+     * Find the Block a Sensor is the detector of. Such a Sensor can't be the
+     * alarm, as setting it would show a train there.
+     *
+     * @param sensor the Sensor
+     * @return the Block, or null if it is no Block's detector
+     * @since 5.19.4
+     */
+    @CheckForNull
+    public static Block getBlockDetectedBy(@Nonnull Sensor sensor) {
+        for (Block b : InstanceManager.getDefault(jmri.BlockManager.class).getNamedBeanSet()) {
+            if (sensor.equals(b.getSensor())) {
+                return b;
+            }
+        }
+        return null;
+    }
+
+    private void alarmSensorChanged(PropertyChangeEvent e) {
+        ThreadingUtil.runOnLayoutEventually(() -> {
+            if (!disposed) {
+                setAlarm((String) e.getOldValue(), false); // or it would be left sounding
+                setAlarm((String) e.getNewValue(), isAlarming());
+            }
+        });
+    }
+
+    /** @return true if a train is stalled, lost or late */
+    private boolean isAlarming() {
+        return warnings.stream().anyMatch(Warning::isOfTrain);
+    }
+
+    private String alarmSensorName() {
+        return preferences == null ? "" : preferences.getAlarmSensor();
+    }
+
+    private void setAlarm(String name, boolean on) {
+        if (disposed || name == null || name.isEmpty()) {
+            return;
+        }
+        Sensor sensor = InstanceManager.getDefault(SensorManager.class).getSensor(name);
+        if (sensor == null) {
+            if (on) {
+                log.warn("The alarm Sensor {} chosen in Preferences, Train Tracking, doesn't exist.", name);
+            }
+            return;
+        }
+        Block block = getBlockDetectedBy(sensor);
+        if (block != null) {
+            log.warn("The alarm Sensor {} chosen in Preferences, Train Tracking, is the detector of Block {}, so it is not set.",
+                    name, block.getDisplayName());
+            return;
+        }
+        try {
+            sensor.setKnownState(on ? Sensor.ACTIVE : Sensor.INACTIVE);
+        } catch (JmriException ex) {
+            log.error("Can't set the alarm Sensor {}", name, ex);
+        }
+    }
+
     private void managerChanged(PropertyChangeEvent e) {
         ThreadingUtil.runOnLayoutEventually(() -> {
             if (TrainRecordManager.PROPERTY_UNEXPLAINED.equals(e.getPropertyName())) {
@@ -175,7 +279,7 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
                     r.addPropertyChangeListener(TrainRecord.PROPERTY_BLOCKS, recordListener);
                     // it may have been stalled or lost before these listeners were added
                     Warning w = warningFor(r);
-                    if (w != null && warnings.stream().noneMatch(x -> x.getRecord() == r)) {
+                    if (w != null && warnings.stream().noneMatch(x -> isStalledOrLost(x, r))) {
                         add(w);
                     }
                 }
@@ -185,11 +289,16 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
                     r.removePropertyChangeListener(TrainRecord.PROPERTY_BLOCKS, recordListener);
                     pastEndSince.remove(r);
                     emptied.remove(r);
-                    remove(w -> w.getRecord() == r);
+                    remove(w -> isStalledOrLost(w, r));
                 }
                 updateTimer();
             }
         });
+    }
+
+    /** A late train's warning is ended by Dispatcher, not by what its record says. */
+    private static boolean isStalledOrLost(Warning w, TrainRecord r) {
+        return w.getRecord() == r && w.getKind() != Warning.Kind.LATE;
     }
 
     private void recordChanged(PropertyChangeEvent e) {
@@ -199,22 +308,25 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
                 pastEndSince.remove(r);
                 emptied.remove(r);
                 updateTimer();
+                if (warnings.stream().anyMatch(w -> w.getRecord() == r && w.getKind() == Warning.Kind.LATE)) {
+                    lateChanged(); // it says where the train is
+                }
             } else {
                 noteEmptied(r);
             }
             Warning now = warningFor(r);
             Warning old = null;
             for (Warning w : warnings) {
-                if (w.getRecord() == r) {
+                if (isStalledOrLost(w, r)) {
                     old = w;
                 }
+            }
+            if (now != null && (old == null || now.getKind() != old.getKind())) {
+                add(now); // before the old one goes, so that the alarm stays on
             }
             if (old != null && (now == null || now.getKind() != old.getKind())) {
                 Warning o = old;
                 remove(w -> w == o);
-            }
-            if (now != null && (old == null || now.getKind() != old.getKind())) {
-                add(now);
             }
         });
     }
@@ -239,11 +351,18 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
 
     private void add(Warning w) {
         warnings.add(w);
+        if (w.isOfTrain()) {
+            setAlarm(alarmSensorName(), true);
+        }
         firePropertyChange(PROPERTY_WARNINGS, null, null);
     }
 
     private void remove(java.util.function.Predicate<Warning> which) {
+        boolean alarming = isAlarming();
         if (warnings.removeIf(which)) {
+            if (alarming && !isAlarming()) {
+                setAlarm(alarmSensorName(), false);
+            }
             firePropertyChange(PROPERTY_WARNINGS, null, null);
         }
     }
@@ -410,6 +529,9 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
     public void dispose() {
         disposed = true;
         timer.stop();
+        if (preferences != null) {
+            preferences.removePropertyChangeListener(TrainTrackingPreferences.ALARM_SENSOR, alarmListener);
+        }
         emptied.clear();
         manager.removePropertyChangeListener(managerListener);
         for (TrainRecord r : manager.getRecords()) {
@@ -421,10 +543,12 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
         momentum.clear();
     }
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(TrainTrackingWarnings.class);
+
     /**
-     * Something train tracking has found wrong.
+     * Something train tracking has found wrong. A late train's warning says
+     * where the train is now; the others never change.
      */
-    @Immutable
     public static final class Warning {
 
         /**
@@ -436,13 +560,23 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
             /** A train was told to move but not seen to reach the next Block. */
             STALLED,
             /** A train was expected somewhere and not found. */
-            LOST
+            LOST,
+            /**
+             * A train Dispatcher runs isn't at its destination in the time it
+             * was given.
+             *
+             * @since 5.19.4
+             */
+            LATE
         }
 
         private final Kind kind;
         private final Block block;
         private final TrainRecord record;
         private final java.time.Instant time = java.time.Instant.now();
+        private final String trainName;
+        private final int minutes; // the time a late train was given
+        private final Supplier<String> waitingFor; // what a late train is waiting for
 
         /**
          * @param kind   what is wrong
@@ -450,9 +584,49 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
          * @param record the train, or null for an unexplained occupancy
          */
         public Warning(@Nonnull Kind kind, @Nonnull Block block, @CheckForNull TrainRecord record) {
+            this(kind, block, record, record == null ? "" : record.getName(), 0, () -> null);
+        }
+
+        private Warning(Kind kind, Block block, TrainRecord record, String trainName, int minutes,
+                Supplier<String> waitingFor) {
             this.kind = Objects.requireNonNull(kind, "kind");
             this.block = Objects.requireNonNull(block, "block");
             this.record = record;
+            this.trainName = trainName;
+            this.minutes = minutes;
+            this.waitingFor = waitingFor;
+        }
+
+        /**
+         * Make a warning of a late train.
+         *
+         * @param trainName  the train's name
+         * @param record     its record, which says where it is; null if none
+         * @param block      where to say it is when its record doesn't
+         * @param minutes    the fast clock minutes it was given
+         * @param waitingFor gives what it is waiting for, in a few words; or
+         *                   null when that isn't known
+         * @return the warning
+         * @since 5.19.4
+         */
+        @Nonnull
+        public static Warning late(@Nonnull String trainName, @CheckForNull TrainRecord record, @Nonnull Block block,
+                int minutes, @Nonnull Supplier<String> waitingFor) {
+            return new Warning(Kind.LATE, block, record, trainName, minutes, waitingFor);
+        }
+
+        /** @return true if a train is stalled, lost or late: what the alarm is for */
+        private boolean isOfTrain() {
+            return kind != Kind.UNEXPLAINED;
+        }
+
+        /**
+         * @return the train's name; empty for an unexplained occupancy
+         * @since 5.19.4
+         */
+        @Nonnull
+        public String getTrainName() {
+            return trainName;
         }
 
         /**
@@ -464,10 +638,17 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
         }
 
         /**
-         * @return where
+         * @return where; for a late train, where it is now, or where it set
+         *         off from if train tracking doesn't know
          */
         @Nonnull
         public Block getBlock() {
+            if (kind == Kind.LATE && record != null) {
+                List<Block> blocks = record.getBlocks();
+                if (!blocks.isEmpty()) {
+                    return blocks.get(0);
+                }
+            }
             return block;
         }
 
@@ -492,8 +673,11 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
          */
         @Nonnull
         public String getTitle() {
-            return Bundle.getMessage("Warning" + kind.name(), block.getDisplayName(),
-                    record == null ? "" : record.getName());
+            String waiting = waitingFor.get();
+            boolean unseen = kind == Kind.LATE && record != null && record.getBlocks().isEmpty();
+            String where = unseen ? Bundle.getMessage("WarningLATEUnseen") : getBlock().getDisplayName();
+            return Bundle.getMessage("Warning" + kind.name() + (waiting == null ? "" : "Waiting"), where, trainName,
+                    Integer.toString(minutes), waiting);
         }
 
         @Override

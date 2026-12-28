@@ -137,6 +137,36 @@ public class ActivateTrainFrameMoreOptionsTest {
         assertEquals("12", gui(field::getText), "what the user typed is kept");
     }
 
+    // the window shows the minutes a train is given, 0 unless set, and gives them to its train information
+    @Test
+    @DisabledIfHeadless
+    public void testWarnIfLate() throws ReflectiveOperationException {
+        javax.swing.JSpinner minutes = (javax.swing.JSpinner) gui(new JLabelOperator(newTrain,
+                Bundle.getMessage("WarnIfLateLabel"))::getLabelFor);
+        assertTrue(gui(minutes::isShowing), "for any train, run automatically or not");
+        assertEquals(0, gui(minutes::getValue), "never, unless set");
+
+        ActivateTrainFrame frame = InstanceManager.getDefault(DispatcherFrame.class).getActiveTrainFrame();
+        java.lang.reflect.Method show = ActivateTrainFrame.class.getDeclaredMethod("trainInfoToDialog", TrainInfo.class);
+        java.lang.reflect.Method read = ActivateTrainFrame.class.getDeclaredMethod("dialogToTrainInfo", TrainInfo.class);
+        show.setAccessible(true);
+        read.setAccessible(true);
+        TrainInfo info = new TrainInfo();
+        info.setTrainFromUser(true);
+        info.setTrainFromRoster(false);
+        info.setTrainUserName("T1");
+        info.setTransitName(InstanceManager.getDefault(jmri.TransitManager.class).getNamedBeanSet().first().getDisplayName());
+        info.setWarnIfLateMinutes(25);
+        TrainInfo entered = new TrainInfo();
+        ThreadingUtil.runOnGUI(() -> {
+            assertDoesNotThrow(() -> show.invoke(frame, info));
+            assertEquals(25, minutes.getValue());
+            minutes.setValue(30);
+            assertDoesNotThrow(() -> read.invoke(frame, entered));
+        });
+        assertEquals(30, entered.getWarnIfLateMinutes());
+    }
+
     private static RosterEntry loco(String id, int address) {
         RosterEntry re = new RosterEntry(id + ".xml");
         re.setId(id);

@@ -109,6 +109,20 @@
       Block's detector until it is trusted again, from the Warnings window or the Block dialog;
       nothing else that uses the sensor changes.</p>
 
+      <p id="late"><span class="since">since 5.19.4</span>A train Dispatcher runs is also listed if it
+      is late: not at its destination within the fast clock minutes entered for it in the
+      <a href="../dispatcher/NewTrain.shtml#warniflate">Activate New Train window</a>. The warning says how
+      long it was given, where it is now and what it is waiting for, if Dispatcher knows. It is given
+      once for each trip, and goes when the train gets there or is terminated.</p>
+
+      <p id="alarm"><span class="since">since 5.19.4</span>To sound a bell or flash a lamp, choose a
+      sensor in <strong>Preferences &rArr; Train Tracking &rArr; Sensor to set active while a train
+      is stalled, lost or late</strong>, and have LogixNG act on it. JMRI sets it active for each new
+      warning of such a train, and inactive when none is left; occupancy no train explains doesn't
+      count. If LogixNG or you set it inactive to silence the bell, it stays so until the next such
+      warning. It is best an internal sensor made for this, and can't be the detector of a Block. None
+      is chosen unless you choose one.</p>
+
       <p>When a train not told to stop leaves its only Block, and along a set path the next Block,
       or the one after it, is the only one shown occupied with no train to explain it, the train
       is taken to have gone into that Block, and the warning ends. Where an empty Block lies

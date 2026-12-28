@@ -17,6 +17,7 @@ import jmri.util.junit.annotations.DisabledIfHeadless;
 
 import org.jdom2.JDOMException;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Swing tests for dispatcher train info.
@@ -68,6 +69,26 @@ public class DispatcherTrainInfoFileTest {
         assertEquals( 1, ti.getFNumberBell(), "Bell Function key");
         assertEquals( 2, ti.getFNumberHorn(), "Horn Function key");
 
+    }
+
+    @Test
+    @DisabledIfHeadless
+    public void testWarnIfLate(@TempDir File folder) throws IOException, JDOMException {
+        TrainInfoFile tif = new TrainInfoFile();
+        tif.setFileLocation("java/test/jmri/jmrit/dispatcher/traininfo/");
+        TrainInfo ti = tif.readTrainInfo("TestTrain.xml");
+        assertEquals(0, ti.getWarnIfLateMinutes(), "a file from before there was one: no warning");
+
+        tif.setFileLocation(folder.getPath() + File.separator);
+        ti.setRosterId("");
+        ti.setWarnIfLateMinutes(12);
+        tif.writeTrainInfo(ti, "late.xml");
+        assertEquals(12, tif.readTrainInfo("late.xml").getWarnIfLateMinutes());
+        ti.setWarnIfLateMinutes(0);
+        tif.writeTrainInfo(ti, "never.xml");
+        assertEquals(0, tif.readTrainInfo("never.xml").getWarnIfLateMinutes());
+        assertFalse(java.nio.file.Files.readString(new File(folder, "never.xml").toPath()).contains("warniflate"),
+                "written only when set");
     }
 
     // Version 2

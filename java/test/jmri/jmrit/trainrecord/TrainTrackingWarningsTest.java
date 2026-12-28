@@ -462,6 +462,82 @@ public class TrainTrackingWarningsTest {
         return r;
     }
 
+    /** Follow the alarm Sensor through a late, a stalled and a lost train, and an unexplained Block. */
+    @Test
+    public void testAlarmSensor() {
+        TrainTrackingPreferences p = new TrainTrackingPreferences();
+        p.setAlarmSensor("ISBELL");
+        InstanceManager.setDefault(TrainTrackingPreferences.class, p);
+        SensorManager sm = InstanceManager.getDefault(SensorManager.class);
+        Sensor bell = sm.provideSensor("ISBELL");
+        Block a = new Block("IB1", "A");
+        Block far = new Block("IB2", "Far");
+        InstanceManager.getDefault(jmri.BlockManager.class).register(a);
+        InstanceManager.getDefault(jmri.BlockManager.class).register(far);
+        a.setSensor("IS1");
+        far.setSensor("IS2");
+        TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
+        TrainTrackingWarnings warnings = InstanceManager.getDefault(TrainTrackingWarnings.class);
+        settle();
+        assertEquals(Sensor.INACTIVE, bell.getKnownState(), "no warning");
+
+        TrainRecord r = ThreadingUtil.runOnGUIwithReturn(() -> {
+            sm.provideSensor("IS1").setCommandedState(Sensor.ACTIVE);
+            TrainRecord t = manager.newRecord("T1");
+            t.place(List.of(a), false);
+            sm.provideSensor("IS2").setCommandedState(Sensor.ACTIVE);
+            return t;
+        });
+        settle();
+        assertEquals(1, warnings.getWarnings().size(), "unexplained occupancy");
+        assertEquals(Sensor.INACTIVE, bell.getKnownState(), "which isn't what the alarm is for");
+
+        String[] waitingFor = {null};
+        Warning late = Warning.late("Express", r, far, 10, () -> waitingFor[0]);
+        ThreadingUtil.runOnGUI(() -> warnings.addLate(late));
+        assertEquals(Sensor.ACTIVE, bell.getKnownState(), "a train is late");
+        assertEquals("Train late: Express, given 10 min, now in A", late.getTitle());
+        waitingFor[0] = "turnout LT5";
+        assertEquals("Train late: Express, given 10 min, now in A, waiting for turnout LT5", late.getTitle());
+
+        List<Object> changes = new java.util.ArrayList<>();
+        ThreadingUtil.runOnGUI(() -> manager.reportOverdue(r, a, true));
+        settle();
+        assertEquals(3, warnings.getWarnings().size(), "late and stalled");
+        ThreadingUtil.runOnGUI(() -> warnings.removeLate(late));
+        assertEquals(Sensor.ACTIVE, bell.getKnownState(), "still stalled");
+        bell.addPropertyChangeListener(Sensor.PROPERTY_KNOWN_STATE, e -> changes.add(e.getNewValue()));
+        ThreadingUtil.runOnGUI(() -> r.place(List.of(a), true));
+        settle();
+        assertEquals(List.of(Sensor.INACTIVE), changes, "found again: none left");
+
+        ThreadingUtil.runOnGUI(() -> warnings.addLate(late));
+        Sensor lamp = sm.provideSensor("ISLAMP");
+        ThreadingUtil.runOnGUI(() -> p.setAlarmSensor("ISLAMP"));
+        settle();
+        assertEquals(Sensor.INACTIVE, bell.getKnownState(), "not left sounding");
+        assertEquals(Sensor.ACTIVE, lamp.getKnownState(), "another chosen instead");
+
+        ThreadingUtil.runOnGUI(() -> p.setAlarmSensor("IS2"));
+        settle();
+        jmri.util.JUnitAppender.assertWarnMessageStartsWith("The alarm Sensor IS2 chosen in Preferences");
+        ThreadingUtil.runOnGUI(() -> warnings.removeLate(late));
+        jmri.util.JUnitAppender.assertWarnMessageStartsWith("The alarm Sensor IS2 chosen in Preferences");
+        assertEquals(Sensor.ACTIVE, sm.provideSensor("IS2").getKnownState(), "a Block's detector is never set");
+
+        ThreadingUtil.runOnGUI(r::unplace);
+        assertEquals("Train late: Express, given 10 min, now in a place JMRI doesn't know, waiting for turnout LT5",
+                late.getTitle());
+    }
+
+    /** Work queued on the layout thread (Swing thread), and what that queues, is done. */
+    private static void settle() {
+        for (int i = 0; i < 3; i++) {
+            ThreadingUtil.runOnGUI(() -> {
+            });
+        }
+    }
+
     @BeforeEach
     public void setUp(@TempDir File tempDir) throws IOException {
         JUnitUtil.setUp();

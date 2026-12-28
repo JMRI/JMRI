@@ -34,6 +34,24 @@ public class TrainTrackingPreferencesTest {
     }
 
     @Test
+    public void testAlarmSensorSavedWithTheProfile(@TempDir File folder) throws IOException, InitializationException {
+        TrainTrackingPreferences p = new TrainTrackingPreferences();
+        assertEquals("", p.getAlarmSensor(), "none unless chosen");
+        JUnitUtil.resetProfileManager(new NullProfile(folder));
+        Profile profile = ProfileManager.getDefault().getActiveProfile();
+        p.setAlarmSensor("ISBELL");
+        p.savePreferences(profile);
+        TrainTrackingPreferences read = new TrainTrackingPreferences();
+        read.initialize(profile);
+        assertEquals("ISBELL", read.getAlarmSensor());
+        read.setAlarmSensor(null);
+        read.savePreferences(profile);
+        TrainTrackingPreferences none = new TrainTrackingPreferences();
+        none.initialize(profile);
+        assertEquals("", none.getAlarmSensor());
+    }
+
+    @Test
     public void testArrivalAllowanceKeptWithinItsLimits() {
         TrainTrackingPreferences p = new TrainTrackingPreferences();
         List<Object> changes = new ArrayList<>();

@@ -45,6 +45,7 @@
     <!ATTLIST traininfo delayedstart            CDATA "no">
     <!ATTLIST traininfo departuretimehr         CDATA #REQUIRED>
     <!ATTLIST traininfo departuretimemin        CDATA #REQUIRED>
+    <!ATTLIST traininfo warniflateminutes       CDATA "0">
     <!ATTLIST traininfo traintype               CDATA #REQUIRED>
     <!ATTLIST traininfo autorun                 CDATA #REQUIRED>
     <!ATTLIST traininfo speedfactor             CDATA "1.0">

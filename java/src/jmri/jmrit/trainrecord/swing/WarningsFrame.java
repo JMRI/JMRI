@@ -153,8 +153,13 @@ public class WarningsFrame extends JmriJFrame {
 
     private void refresh() {
         ThreadingUtil.runOnGUIEventually(() -> {
+            Warning selected = selectedWarning();
             warningsModel.warnings = InstanceManager.getDefault(TrainTrackingWarnings.class).getWarnings();
             warningsModel.fireTableDataChanged();
+            int row = warningsModel.warnings.indexOf(selected);
+            if (row >= 0) {
+                warningsTable.setRowSelectionInterval(row, row); // the change was to another, or to what it says
+            }
             untrustedModel.blocks = InstanceManager.getDefault(TrainRecordManager.class).getUntrusted();
             untrustedModel.fireTableDataChanged();
         });

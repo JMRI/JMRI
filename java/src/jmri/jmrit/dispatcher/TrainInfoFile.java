@@ -291,6 +291,13 @@ public class TrainInfoFile extends jmri.jmrit.XmlFile {
                     if (traininfo.getAttribute("departuretimemin") != null) {
                         tInfo.setDepartureTimeMin(Integer.parseInt(traininfo.getAttribute("departuretimemin").getValue()));
                     }
+                    if (traininfo.getAttribute("warniflateminutes") != null) {
+                        try {
+                            tInfo.setWarnIfLateMinutes(traininfo.getAttribute("warniflateminutes").getIntValue());
+                        } catch (org.jdom2.DataConversionException ex) {
+                            log.error("Minutes before a train is late invalid when reading TrainInfoFile {}: no warning", name);
+                        }
+                    }
                     if (traininfo.getAttribute("delayedSensor") != null) {
                         tInfo.setDelaySensorName(traininfo.getAttribute("delayedSensor").getValue());
                     }
@@ -710,6 +717,10 @@ public class TrainInfoFile extends jmri.jmrit.XmlFile {
         traininfo.setAttribute("terminatewhendone", (tf.getTerminateWhenDone() ? "yes" : "no"));
         traininfo.setAttribute("departuretimehr", Integer.toString(tf.getDepartureTimeHr()));
         traininfo.setAttribute("departuretimemin", Integer.toString(tf.getDepartureTimeMin()));
+        if (tf.getWarnIfLateMinutes() > 0) {
+            // only when chosen, so that other trains are written as before
+            traininfo.setAttribute("warniflateminutes", Integer.toString(tf.getWarnIfLateMinutes()));
+        }
         traininfo.setAttribute("traintype", tf.getTrainType());
         traininfo.setAttribute("autorun", "" + (tf.getAutoRun() ? "yes" : "no"));
         traininfo.setAttribute("loadatstartup", "" + (tf.getLoadAtStartup() ? "yes" : "no"));

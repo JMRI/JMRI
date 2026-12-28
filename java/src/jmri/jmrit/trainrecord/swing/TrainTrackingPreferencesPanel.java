@@ -1,6 +1,7 @@
 package jmri.jmrit.trainrecord.swing;
 
 import java.awt.BorderLayout;
+import java.util.Objects;
 
 import javax.swing.BoxLayout;
 import javax.swing.JCheckBox;
@@ -10,10 +11,16 @@ import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 
+import jmri.Block;
 import jmri.InstanceManager;
+import jmri.Sensor;
+import jmri.SensorManager;
 import jmri.implementation.TrainTrackingPreferences;
+import jmri.jmrit.trainrecord.TrainTrackingWarnings;
 import jmri.profile.ProfileManager;
+import jmri.swing.NamedBeanComboBox;
 import jmri.swing.PreferencesPanel;
+import jmri.util.swing.JmriJOptionPane;
 import jmri.util.swing.WrapLayout;
 
 import org.openide.util.lookup.ServiceProvider;
@@ -30,6 +37,10 @@ public class TrainTrackingPreferencesPanel extends JPanel implements Preferences
     /** The width the text above a value wraps at, in pixels. */
     private static final int TEXT_WIDTH = 450;
 
+    private final NamedBeanComboBox<Sensor> alarmSensor =
+            new NamedBeanComboBox<>(InstanceManager.getDefault(SensorManager.class));
+    private String alarmSensorName; // kept even if no such Sensor is loaded yet
+    private Sensor alarmSensorShown; // null for none, or if it isn't loaded
     private final JSpinner stoppingTime = new JSpinner(new SpinnerNumberModel(
             TrainTrackingPreferences.DEFAULT_STOPPING_TIME, TrainTrackingPreferences.MIN_STOPPING_TIME,
             TrainTrackingPreferences.MAX_STOPPING_TIME, 1));
@@ -54,9 +65,15 @@ public class TrainTrackingPreferencesPanel extends JPanel implements Preferences
                 Bundle.getMessage("PreferencesSeconds"), Bundle.getMessage("PreferencesStoppingTimeToolTip")));
         settings.add(setting(Bundle.getMessage("PreferencesTimeToNextBlock"), arrivalAllowance,
                 Bundle.getMessage("PreferencesTimesAsLong"), Bundle.getMessage("PreferencesArrivalAllowanceToolTip")));
+        alarmSensor.setAllowNull(true);
+        settings.add(setting(Bundle.getMessage("PreferencesAlarmSensor"), alarmSensor,
+                Bundle.getMessage("PreferencesAlarmSensorHint"), Bundle.getMessage("PreferencesAlarmSensorToolTip")));
         settings.add(record);
         add(settings, BorderLayout.NORTH); // at the top, not spread down the window
 
+        alarmSensorName = preferences().getAlarmSensor();
+        showAlarmSensor();
+        alarmSensor.addActionListener(e -> alarmSensorChosen());
         stoppingTime.setValue(preferences().getStoppingTime());
         recordSessions.setSelected(preferences().isRecordSessions());
         arrivalAllowance.setValue(preferences().getArrivalAllowance());
@@ -71,7 +88,7 @@ public class TrainTrackingPreferencesPanel extends JPanel implements Preferences
      * A line saying what a value is for, above the value and its units. The
      * line wraps, so that a translation can be as long as it needs to be.
      */
-    static JPanel setting(String text, JSpinner value, String units, String toolTip) {
+    static JPanel setting(String text, JComponent value, String units, String toolTip) {
         JLabel label = new JLabel("<html><body width='" + TEXT_WIDTH + "'>" + text + "</body></html>"); // NOI18N
         label.setLabelFor(value);
         label.setToolTipText(toolTip);
@@ -90,6 +107,44 @@ public class TrainTrackingPreferencesPanel extends JPanel implements Preferences
 
     private static TrainTrackingPreferences preferences() {
         return InstanceManager.getDefault(TrainTrackingPreferences.class);
+    }
+
+    /** Show the alarm Sensor in the box, if it is loaded. */
+    private void showAlarmSensor() {
+        alarmSensorShown = alarmSensorName.isEmpty() ? null
+                : InstanceManager.getDefault(SensorManager.class).getSensor(alarmSensorName);
+        alarmSensor.setSelectedItem(alarmSensorShown);
+    }
+
+    /**
+     * A Sensor, or none, was chosen, or the box has listed its Sensors again
+     * as some were added or removed: refuse a Block's detector.
+     */
+    private void alarmSensorChosen() {
+        Sensor chosen = alarmSensor.getSelectedItem();
+        if (Objects.equals(chosen, alarmSensorShown)) {
+            if (chosen == null && !alarmSensorName.isEmpty()
+                    && InstanceManager.getDefault(SensorManager.class).getSensor(alarmSensorName) != null) {
+                showAlarmSensor(); // it has been loaded since
+            }
+            return;
+        }
+        Block block = chosen == null ? null : TrainTrackingWarnings.getBlockDetectedBy(chosen);
+        if (chosen == null || block == null) {
+            alarmSensorShown = chosen;
+            alarmSensorName = chosen == null ? "" : chosen.getSystemName();
+            return;
+        }
+        alarmSensor.setSelectedItem(alarmSensorShown);
+        JmriJOptionPane.showMessageDialog(this, Bundle.getMessage("PreferencesAlarmSensorIsDetector",
+                chosen.getDisplayName(), block.getDisplayName()), getPreferencesItemText(), JmriJOptionPane.ERROR_MESSAGE);
+    }
+
+    /**
+     * @return the system name of the alarm Sensor chosen; empty for none
+     */
+    String getAlarmSensor() {
+        return alarmSensorName;
     }
 
     /**
@@ -194,6 +249,7 @@ public class TrainTrackingPreferencesPanel extends JPanel implements Preferences
     @Override
     public void savePreferences() {
         TrainTrackingPreferences p = preferences();
+        p.setAlarmSensor(getAlarmSensor());
         p.setStoppingTime(getStoppingTime());
         p.setArrivalAllowance(getArrivalAllowance());
         p.setManualTrainsHoldTrack(isManualTrainsHoldTrack());
@@ -205,7 +261,8 @@ public class TrainTrackingPreferencesPanel extends JPanel implements Preferences
     @Override
     public boolean isDirty() {
         TrainTrackingPreferences p = preferences();
-        return getStoppingTime() != p.getStoppingTime()
+        return !getAlarmSensor().equals(p.getAlarmSensor())
+                || getStoppingTime() != p.getStoppingTime()
                 || Double.compare(getArrivalAllowance(), p.getArrivalAllowance()) != 0
                 || isManualTrainsHoldTrack() != p.isManualTrainsHoldTrack()
                 || isRecordSessions() != p.isRecordSessions();

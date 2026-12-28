@@ -3,6 +3,9 @@ package jmri.implementation;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
+import javax.annotation.CheckForNull;
+import javax.annotation.Nonnull;
+
 import jmri.InstanceManager;
 import jmri.profile.Profile;
 import jmri.profile.ProfileUtils;
@@ -23,6 +26,9 @@ import org.openide.util.lookup.ServiceProvider;
  * The arrival allowance is how many times longer than its speed profile says
  * a train may take to reach the next Block before it can be reported stalled
  * or lost (see jmri.jmrit.trainrecord.TrainTrackingWarnings).
+ * <p>
+ * The alarm Sensor, none unless chosen, is active while a train is stalled,
+ * lost or late (see jmri.jmrit.trainrecord.TrainTrackingWarnings).
  * <p>
  * Recording each session, off unless chosen, keeps what train tracking is
  * told in every session, so that a problem can be replayed later (see
@@ -56,6 +62,13 @@ public class TrainTrackingPreferences extends AbstractPreferencesManager {
      */
     public static final int MAX_STOPPING_TIME = 300;
 
+    /**
+     * The name of the alarm Sensor property and preference.
+     *
+     * @since 5.19.4
+     */
+    public static final String ALARM_SENSOR = "alarmSensor"; // NOI18N
+
     /** The name of the arrival allowance property and preference. */
     public static final String ARRIVAL_ALLOWANCE = "arrivalAllowance"; // NOI18N
 
@@ -88,6 +101,7 @@ public class TrainTrackingPreferences extends AbstractPreferencesManager {
      */
     public static final String RECORD_SESSIONS = "recordSessions"; // NOI18N
 
+    private String alarmSensor = "";
     private int stoppingTime = DEFAULT_STOPPING_TIME;
     private boolean manualTrainsHoldTrack = false;
     private boolean recordSessions = false;
@@ -98,6 +112,7 @@ public class TrainTrackingPreferences extends AbstractPreferencesManager {
     public void initialize(Profile profile) throws InitializationException {
         if (!isInitialized(profile)) {
             Preferences preferences = ProfileUtils.getPreferences(profile, getClass(), true);
+            setAlarmSensor(preferences.get(ALARM_SENSOR, ""));
             setStoppingTime(preferences.getInt(STOPPING_TIME, DEFAULT_STOPPING_TIME));
             setArrivalAllowance(preferences.getDouble(ARRIVAL_ALLOWANCE, DEFAULT_ARRIVAL_ALLOWANCE));
             setManualTrainsHoldTrack(preferences.getBoolean(MANUAL_TRAINS_HOLD_TRACK, false));
@@ -110,6 +125,11 @@ public class TrainTrackingPreferences extends AbstractPreferencesManager {
     @Override
     public void savePreferences(Profile profile) {
         Preferences preferences = ProfileUtils.getPreferences(profile, getClass(), true);
+        if (alarmSensor.isEmpty()) {
+            preferences.remove(ALARM_SENSOR); // saved only when chosen
+        } else {
+            preferences.put(ALARM_SENSOR, alarmSensor);
+        }
         preferences.putInt(STOPPING_TIME, stoppingTime);
         preferences.putDouble(ARRIVAL_ALLOWANCE, arrivalAllowance);
         if (manualTrainsHoldTrack) {
@@ -143,6 +163,29 @@ public class TrainTrackingPreferences extends AbstractPreferencesManager {
         int old = stoppingTime;
         stoppingTime = Math.max(MIN_STOPPING_TIME, Math.min(MAX_STOPPING_TIME, seconds));
         firePropertyChange(STOPPING_TIME, old, stoppingTime);
+    }
+
+    /**
+     * @return the name of the Sensor that is active while a train is stalled,
+     *         lost or late; empty, unless chosen, for none
+     * @since 5.19.4
+     */
+    @Nonnull
+    public String getAlarmSensor() {
+        return alarmSensor;
+    }
+
+    /**
+     * @param name the name of the Sensor to set active while a train is
+     *             stalled, lost or late, and inactive otherwise; empty or
+     *             null for none. A Sensor that is a Block's detector is never
+     *             set.
+     * @since 5.19.4
+     */
+    public void setAlarmSensor(@CheckForNull String name) {
+        String old = alarmSensor;
+        alarmSensor = name == null ? "" : name.trim();
+        firePropertyChange(ALARM_SENSOR, old, alarmSensor);
     }
 
     /**
