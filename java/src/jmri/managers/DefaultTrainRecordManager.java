@@ -97,6 +97,16 @@ public class DefaultTrainRecordManager extends PropertyChangeSupport implements 
             }
 
             @Override
+            public boolean useReporters() {
+                return isReportersUsed();
+            }
+
+            @Override
+            public TrainRecord trainReported(@Nonnull Object report) {
+                return new ReportedTrain(DefaultTrainRecordManager.this).find(report);
+            }
+
+            @Override
             public double stoppedAfterSeconds() {
                 return InstanceManager.getOptionalDefault(TrainTrackingPreferences.class)
                         .map(TrainTrackingPreferences::getStoppingTime)
@@ -126,6 +136,32 @@ public class DefaultTrainRecordManager extends PropertyChangeSupport implements 
     }
 
     /**
+     * The name of the user preference that keeps {@link #isReportersUsed()}.
+     *
+     * @since 5.19.4
+     */
+    public static final String REPORTERS_PREFERENCE = DefaultTrainRecordManager.class.getName()
+            + ".reportersUsed"; // NOI18N
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean isReportersUsed() {
+        return InstanceManager.getOptionalDefault(UserPreferencesManager.class)
+                .map(p -> p.getSimplePreferenceState(REPORTERS_PREFERENCE)).orElse(false);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    @InvokeOnLayoutThread
+    public void setReportersUsed(boolean use) {
+        boolean old = isReportersUsed();
+        InstanceManager.getDefault(UserPreferencesManager.class).setSimplePreferenceState(REPORTERS_PREFERENCE, use);
+        if (old != use) {
+            firePropertyChange(PROPERTY_REPORTERS_USED, old, use);
+        }
+    }
+
+    /**
      * Stop following the layout. Called when the InstanceManager is cleared.
      */
     @Override
@@ -147,6 +183,12 @@ public class DefaultTrainRecordManager extends PropertyChangeSupport implements 
      */
     private void placeFromValue(Block block, Object value) {
         TrainRecord r = getByValue(value);
+        if (r == null && value instanceof IdTag && isReportersUsed()) {
+            r = new ReportedTrain(this).find(value);
+            if (r == null) {
+                return; // not every tag is a train's: a wagon may have one
+            }
+        }
         if (r == null) {
             String name = null;
             if (value instanceof BasicRosterEntry) {
@@ -416,6 +458,9 @@ public class DefaultTrainRecordManager extends PropertyChangeSupport implements 
         }
         if (value instanceof IdTag) {
             return getByIdTag((IdTag) value);
+        }
+        if (value instanceof TrainRecord) {
+            return records.contains(value) ? (TrainRecord) value : null;
         }
         if (value instanceof String && !((String) value).trim().isEmpty()) {
             return getByName((String) value);

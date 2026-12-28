@@ -98,6 +98,12 @@
       <p>More information about Reporters can be found in the <a href="Reporters.shtml">Reporters
       help page</a>.</p>
 
+      <h3>Trains and ID Tags</h3>
+
+      <p><span class="since">since 5.19.4</span>JMRI can follow trains by their ID Tags: see <a href=
+      "../../package/jmri/jmrit/trainrecord/TrainTracking.shtml#reporters">Trains where Reporters
+      report them</a>.</p>
+
       <h3>Saving ID Tags to disk</h3>
 
       <p>ID Tags are not stored with the other tables. Whenever an ID Tag is changed, the details of

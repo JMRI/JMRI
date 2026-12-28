@@ -78,6 +78,11 @@
         for creating your own Reporters, either "internal" or for any 
         <a href="../hardware/mqtt/index.shtml#objects">MQTT connections</a>.</p>
 
+        <p><span class="since">since 5.19.4</span>A Reporter that reads which train is in a Block can
+        tell JMRI where the train is: see <a href=
+        "../../package/jmri/jmrit/trainrecord/TrainTracking.shtml#reporters">Trains where Reporters
+        report them</a>.</p>
+
         <h2>Creating and Updating Reporters</h2>
 
         <p>Reporters can be created manually by direct entry or via script into the Reporter Table. For some hardware

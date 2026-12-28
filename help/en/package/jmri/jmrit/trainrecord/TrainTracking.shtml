@@ -45,6 +45,43 @@
       well, check <strong>Tools &gt; Train Tracking &gt; Place Trains from Values Blocks Pass
       Along</strong>; it is off unless checked.</p>
 
+      <h3 id="reporters">Trains where Reporters report them</h3>
+
+      <p><span class="since">since 5.19.4</span>A <a href=
+      "../../../../html/tools/Reporters.shtml">Reporter</a> that reads ID tags, RailCom or
+      transponding says which train is there, where a detector says only that something is. With
+      <strong>Tools &gt; Train Tracking &gt; Place Trains Where Reporters Report Them</strong>
+      checked (off unless checked), a train is where the Reporter of a Block (Edit Block window,
+      Reporter tab) reports it, whether or not the Block has a detector. Without any detectors, a
+      train goes from Reporter to Reporter.</p>
+
+      <p>A report is of the train whose train record has the ID tag, roster entry or name reported.
+      To say whose an ID tag is, give the tag the train's name, or its loco's roster ID, as its User
+      Name in the <a href="../beantable/IdTagTable.shtml">ID Tag Table</a>. A RailCom, transponding
+      or LISSY report is of the train with a loco of that address. A loco in the Roster that has no
+      train record gets one. Any other report, such as a wagon's tag, does nothing.</p>
+
+      <ul>
+        <li>A train reported in a Block it can have reached has moved there; one reported where it
+        already is, is Confirmed. If several trains could have entered the Block, it is the one that
+        did.</li>
+
+        <li>A train that a detector shows in one Block is not moved to another that it can't have
+        reached from there. <strong>History</strong> in the dialog of the Block that reported it
+        says so.</li>
+
+        <li>A report can come late, or before the detector. One of a train in the Block it left in
+        the last 3 seconds is ignored; so is one from a Block that emptied in the last 3 seconds.
+        One from a Block still shown empty counts if the Block is shown occupied within 5
+        seconds.</li>
+
+        <li>A report that doesn't come says nothing: a tag can be missed.</li>
+
+        <li>Where a train has several tags and no detector sees it, it is kept in the Block behind
+        the last report too, until all of the tags that have been reported have reached the new
+        Block.</li>
+      </ul>
+
       <p id="putDownBeside"><span class="since">since 5.19.4</span>A train put down beside
       another first shows as a Block going occupied, which may be taken as the other train moving
       on. When the train is then placed there, the other is put back where it was, if it had not

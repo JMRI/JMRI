@@ -74,6 +74,40 @@ public interface TrainRecordManager extends PropertyChangeProvider {
     void setFollowedValuesUsed(boolean use);
 
     /**
+     * Property name for {@link #isReportersUsed()} changing; the values are
+     * Booleans.
+     *
+     * @since 5.19.4
+     */
+    String PROPERTY_REPORTERS_USED = "reportersUsed"; // NOI18N
+
+    /**
+     * Whether a train is where a Reporter reports it. A report of a train, or
+     * of a loco in one, by the Reporter of a Block then places the train's
+     * record there, moves it there, or confirms it there, whether or not the
+     * Block has a detector. Off unless turned on.
+     *
+     * @return true if reports are used
+     * @since 5.19.4
+     */
+    default boolean isReportersUsed() {
+        return false;
+    }
+
+    /**
+     * Use, or don't use, Reporters to say where trains are; kept in the
+     * user's preferences.
+     *
+     * @param use true to use them
+     * @see #isReportersUsed()
+     * @since 5.19.4
+     */
+    @InvokeOnLayoutThread
+    default void setReportersUsed(boolean use) {
+        // a manager that follows no trains has nothing to do
+    }
+
+    /**
      * Create a record for a train. It is one component with no length,
      * detected as Entire Train, with no roster entries and no ID tags.
      *
@@ -127,7 +161,8 @@ public interface TrainRecordManager extends PropertyChangeProvider {
 
     /**
      * The record a Block value identifies: a roster entry's, an ID tag's,
-     * or, for a String, the record of that name.
+     * or, for a String, the record of that name. A record of this manager
+     * identifies itself.
      *
      * @param value a Block value
      * @return the record, or null if the value identifies none
