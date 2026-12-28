@@ -1,10 +1,17 @@
 package jmri.jmrix;
 
+import java.beans.PropertyChangeListener;
+import java.util.concurrent.atomic.AtomicReference;
+
+import jmri.DccThrottle;
 import jmri.SystemConnectionMemo;
+import jmri.ThrottleListener;
+import jmri.jmrix.debugthrottle.DebugThrottleManager;
 import jmri.jmrix.debugthrottle.DebugThrottle;
 import jmri.util.JUnitUtil;
 import jmri.DccLocoAddress;
 
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.junit.jupiter.api.*;
 
@@ -114,6 +121,46 @@ public class AbstractThrottleManagerTest extends jmri.managers.AbstractThrottleM
                 "the manager is not locked while the listener is told: a dialog there can't block the GUI thread");
         Assertions.assertEquals(0, pending.getThrottleUsageCount(address));
         pending.dispose();
+    }
+
+    @Test
+    public void testThrottleAskedForAsItIsReleasedIsNotClosed() throws InterruptedException {
+        DccLocoAddress address = new DccLocoAddress(42, false);
+        ThrottleListener first = Mockito.mock(ThrottleListener.class);
+        ThrottleListener second = Mockito.mock(ThrottleListener.class);
+        AtomicReference<Thread> asks = new AtomicReference<>();
+        DebugThrottleManager manager = new DebugThrottleManager(memo) {
+            @Override
+            public void requestThrottleSetup(jmri.LocoAddress a, boolean control) {
+                notifyThrottleKnown(new DebugThrottle((DccLocoAddress) a, adapterMemo) {
+                    @Override
+                    public PropertyChangeListener[] getPropertyChangeListeners() {
+                        PropertyChangeListener[] found = super.getPropertyChangeListeners();
+                        if (asks.get() == null) { // as the manager looks whether anyone still uses it, another thread asks for the loco
+                            asks.set(new Thread(() -> requestThrottle(address, second, false)));
+                            asks.get().start();
+                            try {
+                                asks.get().join(500); // long enough unless it has to wait for the manager
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                            }
+                        }
+                        return found;
+                    }
+                }, a);
+            }
+        };
+        Assertions.assertTrue(manager.requestThrottle(address, first, false));
+        ArgumentCaptor<DccThrottle> given = ArgumentCaptor.forClass(DccThrottle.class);
+        Mockito.verify(first).notifyThrottleFound(given.capture());
+        manager.releaseThrottle(given.getValue(), first);
+        asks.get().join(5000);
+
+        ArgumentCaptor<DccThrottle> givenToSecond = ArgumentCaptor.forClass(DccThrottle.class);
+        Mockito.verify(second).notifyThrottleFound(givenToSecond.capture());
+        Assertions.assertNotSame(given.getValue(), givenToSecond.getValue(), "not the one being closed");
+        Assertions.assertEquals(1, manager.getThrottleUsageCount(address), "the manager knows of its user");
+        manager.dispose();
     }
 
     @AfterEach
