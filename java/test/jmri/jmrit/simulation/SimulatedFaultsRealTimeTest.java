@@ -17,6 +17,26 @@ import org.junit.jupiter.api.*;
  */
 public class SimulatedFaultsRealTimeTest {
 
+    /** The mover goes on until a random drop-out ends, though the train in it stands. */
+    @Test
+    public void testRandomDropOutEndsWhileNothingMoves() {
+        Block[] b = SimulationTestUtil.line(600, "RA", "RB");
+        SimulationTestUtil.layout().getFaults().dropOutAtRandom(7L, 1.0, 600); // the whole of each Block
+        VirtualTrain t = VirtualTrain.builder("Stands").loco(SimulatedLoco.builder(SimulationTestUtil.address(3))
+                .length(100).fullSpeed(400).build()).length(300).detection(Detection.entireTrain()).build();
+        SimulationTestUtil.place(t, b[0], null, 350);
+        DccThrottle th = SimulationTestUtil.throttle(3);
+        ThreadingUtil.runOnLayout(() -> {
+            th.setIsForward(true);
+            th.setSpeedSetting(0.1f);
+        });
+        JUnitUtil.waitFor(() -> b[0].getState() == Block.UNOCCUPIED, "lost");
+        ThreadingUtil.runOnLayout(() -> th.setSpeedSetting(0f));
+        JUnitUtil.waitFor(() -> b[0].getState() == Block.OCCUPIED, "seen again, standing");
+        Assertions.assertEquals(b[0], SimulationTestUtil.truth(t).getFrontBlock());
+        ThreadingUtil.runOnLayout(() -> th.release(null));
+    }
+
     @Test
     public void testBreakawayInRealTime() {
         Block[] b = SimulationTestUtil.line(500, "A", "B", "C");

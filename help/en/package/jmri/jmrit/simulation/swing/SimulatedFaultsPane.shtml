@@ -38,7 +38,9 @@
       <strong>Measured from</strong>, or from the end of the track.</p>
 
       <p>Or drop-outs at random: each Block a train enters may have one, of the length given, at a
-      random place in it. The same seed gives the same drop-outs for the same runs.</p>
+      random place in it. The same seed gives the same drop-outs for the same runs.
+      One lasts no longer than two seconds, so a train that stops there is seen again. For a place
+      where a train that stops is never seen, set a stretch.</p>
 
       <h2 id="phantom">Phantom</h2>
 
