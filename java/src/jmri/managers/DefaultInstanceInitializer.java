@@ -57,6 +57,10 @@ public class DefaultInstanceInitializer extends AbstractInstanceInitializer {
             return new DefaultAudioSourceManager();
         }
 
+        if (type == CabSignalManager.class) {
+            return new DefaultCabSignalManager();
+        }
+
         if (type == ClockControl.class) {
             return new DefaultClockControl();
         }
@@ -169,6 +173,7 @@ public class DefaultInstanceInitializer extends AbstractInstanceInitializer {
                 AnalogIOManager.class,
                 AudioManager.class,
                 AudioSourceManager.class,
+                CabSignalManager.class,
                 ClockControl.class,
                 ConditionalManager.class,
                 IdTagManager.class,
