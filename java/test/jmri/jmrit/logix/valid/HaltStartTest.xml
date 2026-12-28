@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet href="/xml/XSLT/panelfile-5-5-5.xsl" type="text/xsl"?>
+<layout-config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/layout-5-5-5.xsd">
+  <oblocks class="jmri.jmrit.logix.configurexml.OBlockManagerXml">
+    <oblock systemName="OB1" userName="A" length="1000.0" units="true" curve="0" permissive="false" speedNotch="">
+      <userName>A</userName>
+      <path pathName="through" blockName="OB1" fromDirection="0" toDirection="0" length="0.0" />
+    </oblock>
+    <oblock systemName="OB2" userName="B" length="1000.0" units="true" curve="0" permissive="false" speedNotch="">
+      <userName>B</userName>
+      <path pathName="through" blockName="OB2" fromDirection="0" toDirection="0" length="0.0" />
+    </oblock>
+  </oblocks>
+  <warrants class="jmri.jmrit.logix.configurexml.WarrantManagerXml">
+    <warrant systemName="IW1" userName="Chosen" wtype="normal">
+      <blockOrder pathName="through" entryName="" exitName="">
+        <block systemName="OB1" userName="A" />
+      </blockOrder>
+      <blockOrder pathName="through" entryName="" exitName="">
+        <block systemName="OB2" userName="B" />
+      </blockOrder>
+      <train trainId="" dccAddress="99" dccType="L" runBlind="false" shareRoute="false" noRamp="false" haltStart="true" trainName="Express" />
+    </warrant>
+    <warrant systemName="IW2" userName="As before" wtype="normal">
+      <blockOrder pathName="through" entryName="" exitName="">
+        <block systemName="OB1" userName="A" />
+      </blockOrder>
+      <blockOrder pathName="through" entryName="" exitName="">
+        <block systemName="OB2" userName="B" />
+      </blockOrder>
+      <train trainId="" dccAddress="98" dccType="L" runBlind="false" shareRoute="false" noRamp="false" trainName="Goods" />
+    </warrant>
+  </warrants>
+</layout-config>
