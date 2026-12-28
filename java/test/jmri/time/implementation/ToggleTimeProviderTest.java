@@ -128,6 +128,38 @@ public class ToggleTimeProviderTest extends AbstractTimeConsumerTestBase {
     }
 
     @Test
+    public void testRestartStopped() {
+        internal.start();
+        toggle().setStopOld(true);
+        toggle().setRestartStopped(true);
+        toggle().setAlternateActive(true);
+        assertFalse(internal.isRunning(), "stopped");
+        toggle().setAlternateActive(false);
+        assertTrue(internal.isRunning(), "started again");
+        assertTrue(consumer.isRunning());
+    }
+
+    @Test
+    public void testRestartOnlyIfToggleStoppedIt() {
+        internal.stop();
+        toggle().setStopOld(true);
+        toggle().setRestartStopped(true);
+        toggle().setAlternateActive(true);
+        toggle().setAlternateActive(false);
+        assertFalse(internal.isRunning(), "the user stopped it before");
+    }
+
+    @Test
+    public void testRestartWithoutStopOld() {
+        internal.start();
+        toggle().setRestartStopped(true);
+        toggle().setAlternateActive(true);
+        internal.stop();
+        toggle().setAlternateActive(false);
+        assertFalse(internal.isRunning(), "the user stopped it");
+    }
+
+    @Test
     public void testMessage() {
         LccLikeTimeProviderScaffold lcc = new LccLikeTimeProviderScaffold("IULCC");
         toggle().setAlternateTimeProvider(lcc);

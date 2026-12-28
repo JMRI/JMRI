@@ -30,9 +30,7 @@ public class ProxyTimeProviderManager extends AbstractProxyManager<TimeProvider>
         // made the manager before this proxy, the proxy does not get it, and
         // register() below fails. This occurs in tests when a task on the GUI
         // thread asks for this manager while InstanceManager is cleared.
-        if (!getManagerList().contains(internalManager)) {
-            addManager(internalManager);
-        }
+        addManager(internalManager);
         // in that case the manager can already have the time providers, and to
         // register them again fails, so use the time providers that are there
         String internalName = internalManager.makeSystemName(InternalTimeProvider.DEFAULT_NAME);
@@ -51,6 +49,20 @@ public class ProxyTimeProviderManager extends AbstractProxyManager<TimeProvider>
         String mainName = internalManager.makeSystemName(SelectTimeProvider.MAIN_NAME);
         if (internalManager.getBySystemName(mainName) == null) {
             register(new SelectTimeProvider(mainName, internalTimeProvider).init());
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     * A manager that is already present is ignored without a warning.
+     */
+    @Override
+    public void addManager(@Nonnull Manager<TimeProvider> m) {
+        // If InternalSystemConnectionMemo.getTimeProviderManager() is called before
+        // there is a proxy, initialize() adds the internal manager, and then the
+        // memo adds it again.
+        if (!getManagerList().contains(m)) {
+            super.addManager(m);
         }
     }
 

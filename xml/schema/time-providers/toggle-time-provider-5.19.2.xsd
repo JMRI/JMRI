@@ -45,6 +45,7 @@
               <xs:element name="alternate" type="systemNameType" minOccurs="0" maxOccurs="1"/>
               <xs:element name="alternateActive" type="yesNoType" minOccurs="0" maxOccurs="1"/>
               <xs:element name="stopOld" type="yesNoType" minOccurs="0" maxOccurs="1"/>
+              <xs:element name="restartStopped" type="yesNoType" minOccurs="0" maxOccurs="1"/>
               <xs:element name="alternateMessage" type="xs:string" minOccurs="0" maxOccurs="1"/>
 
             </xs:sequence>
