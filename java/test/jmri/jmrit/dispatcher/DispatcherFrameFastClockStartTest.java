@@ -95,6 +95,8 @@ public class DispatcherFrameFastClockStartTest {
     public void testExactMinuteOnlyWhenPreviousTimeUnknown() {
         assertTrue(DispatcherFrame.isFastClockTimeReached(8, 0, null, time(1, 8, 0)), "the exact minute");
         assertFalse(DispatcherFrame.isFastClockTimeReached(8, 0, null, time(1, 8, 5)), "a minute already passed");
+        assertTrue(DispatcherFrame.isFastClockTimeReached(8, 0, time(1, 8, 0), time(1, 8, 1)),
+                "set in the minute of the change before, after it was handled");
     }
 
     @Test

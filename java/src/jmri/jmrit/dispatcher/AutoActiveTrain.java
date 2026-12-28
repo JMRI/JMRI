@@ -6455,7 +6455,9 @@ public class AutoActiveTrain implements ThrottleListener {
             // wait for specified fast clock time
             Timebase _clock = InstanceManager.getDefault(jmri.Timebase.class);
             java.beans.PropertyChangeListener _clockListener = (java.beans.PropertyChangeEvent e) -> {
-                _fastMinutes--;
+                if (_clock.getRun()) { // no time passes as a stopped clock is set
+                    _fastMinutes--;
+                }
             };
             _clock.addMinuteChangeListener(_clockListener);
             // wait for fast minutes to tick away
