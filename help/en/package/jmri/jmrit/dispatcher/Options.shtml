@@ -218,6 +218,26 @@
         </li>
 
         <li>
+          <a id="TurnoutConnectionDelay" name="TurnoutConnectionDelay"></a>
+          <p>Check <strong>Apply Connections Turnout Delay</strong> to space out the turnout
+          commands Dispatcher sends by the <strong>Output Interval</strong> of the connection, set
+          in Preferences &rArr; Connections. Use it where turnouts are missed when several are set
+          one after another. Unchecked, the default, each command is sent without waiting for that
+          interval.</p>
+        </li>
+
+        <li>
+          <a id="OccupiedTrackSpeed" name="OccupiedTrackSpeed"></a>
+          <p>Check <strong>Apply Lowest Occupied Track Speed</strong> to keep an automatic train to
+          a Block's speed until the whole train has left the Block: it runs no faster than the
+          lowest speed of the Blocks it still occupies. Where its Train Detection is Head Only or
+          Head and Tail, every Block of the Sections it has entered counts until the Section is
+          released. Unchecked, the default, the train can speed up once its front has entered the
+          slower Block. It works with Signal Masts and with No Signals, not with Signal Heads. A
+          Block's speed is set in the <a href="../beantable/BlockTable.shtml">Block Table</a>.</p>
+        </li>
+
+        <li>
           <p>With Signal Heads/SSL, check <strong>Add Directions Sensors to SSL if missing</strong>
           (checked by default) to have Dispatcher, when an automatic Active Train is created, place
           the direction sensors of the Sections in its Transit in the signal logic of their signal

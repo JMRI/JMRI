@@ -864,6 +864,11 @@
       "AllocateExtra.shtml"><strong>Allocate Extra...</strong></a> button. Extra Allocated Sections
       must be released manually by the dispatcher.</p>
 
+      <p><strong>Auto Release</strong> does not release the Sections of a train whose status is
+      <strong>STOPPED</strong>, <strong>WORKING</strong> or <strong>READY</strong>, or whose mode is
+      <strong>MANUAL</strong>, though the train has left them, unless it is at the end of its
+      Transit and waiting to restart. Release them by hand if another train needs them.</p>
+
       <p>Often a Section should not be released if it is still <strong>OCCUPIED</strong>. When an
       Active Train is terminated, all of its Allocated Sections are automatically released,
       regardless of occupancy. <strong>Auto Release</strong> will not release an

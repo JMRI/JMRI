@@ -287,13 +287,13 @@
         </li>
 
         <li>
-          <p>Check <strong>Reset when Done</strong> to set up the Active Train for continuous
-          running. When checked, the train will restart based on the "Add Delay" value. When an
+          <p>Check <strong>Restart when Done (Continuous running)</strong> to set up the Active
+          Train for continuous running. When checked, the train will restart based on the "Add Delay" value. When an
           Active Train has completed running through its Transit, it is immediately reset to run
           around its Transit again. Continuous running requires that the selected Transit be set up
           in a certain way--the first Section and the last Section must be the same. If the
           selected Transit is not capable of continuous running, the user is warned and
-          <strong>Reset when Done</strong> remains unchecked.<br>
+          <strong>Restart when Done</strong> remains unchecked.<br>
           For more information on setting up a Transit for continuous running see the
           <strong><a href="../beantable/TransitTable.shtml">Transit Table</a></strong> help
           file.</p>
@@ -307,7 +307,7 @@
           isn't the first of the Transit. For back and forth running, the Transit should
           have at least three Sections, one at each end and at least one in the middle, and the
           Active Train should fit into each of the end Sections. Continuous back and forth running
-          is accomplished by also checking <strong>Reset when Done</strong>.</p>
+          is accomplished by also checking <strong>Restart when Done</strong>.</p>
         </li>
 
         <li>

@@ -311,6 +311,17 @@
         0.00794. The defaults are set for a modest amount of momentum, i.e. perhaps less than
         prototype but visually OK. Observe how trains behave starting up and stopping with NX
         Warrants and adjust accordingly.</li>
+
+        <li><strong>Trace warrant activity on console</strong> - its button changes between
+        Enabled and Disabled. Enabled, what each warrant does as it runs is written to the JMRI
+        System Console and log, to help find out why a train did what it did. Disabled unless
+        changed.</li>
+
+        <li><strong>Slow Speed Assistance</strong> - the least, in percent of full throttle, that
+        one <strong>Increase Speed</strong> command from the <a href="WarrantTable.shtml">Warrant
+        List</a> adds to a train's throttle setting, for a train that has stopped short or is
+        crawling. The command adds this or the Ramp Step Throttle Increment, whichever is more. 2%
+        unless changed.</li>
       </ul>
       <!--#include virtual="/help/en/parts/Footer.shtml" -->
     </div>
