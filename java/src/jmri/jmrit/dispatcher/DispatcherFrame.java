@@ -2744,7 +2744,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
      * Once this Dispatcher has been disposed, no change is made: the
      * allocation thread may still be finishing a task it had started.
      */
-    private void onLayoutThread(Runnable change) {
+    void onLayoutThread(Runnable change) {
         Runnable unlessDisposed = () -> {
             if (disposed) {
                 log.debug("Dispatcher disposed, layout change not made");

@@ -11,12 +11,14 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
 
 import jmri.Block;
 import jmri.InstanceManager;
 import jmri.Section;
 import jmri.SectionManager;
+import jmri.TrainRecord;
 import jmri.Transit;
 import jmri.TransitManager;
 import jmri.TransitSection;
@@ -26,6 +28,7 @@ import jmri.jmrit.dispatcher.DeadlockCheck.Option;
 import jmri.jmrit.dispatcher.DeadlockCheck.Position;
 import jmri.jmrit.dispatcher.DeadlockCheck.Result;
 import jmri.jmrit.dispatcher.DeadlockCheck.Route;
+import jmri.jmrit.dispatcher.DrivenTrains.Driven;
 import jmri.util.ThreadingUtil;
 
 import org.slf4j.Logger;
@@ -46,7 +49,9 @@ import org.slf4j.LoggerFactory;
  * A run is given only if, with it given, {@link DeadlockCheck} finds a way for
  * every Active Train to keep running. Sections occupied by anything that isn't
  * an Active Train must be clear of the run, but are taken to be cleared later,
- * so they don't count against the future.
+ * so they don't count against the future. But a train being driven that isn't
+ * an Active Train, as by hand, must be left a way out of where it is, or be
+ * given one again by moves of the Active Trains ({@link DrivenTrains}).
  * <p>
  * Used only by the allocator thread, so nothing changes between the check and
  * the allocation.
@@ -99,6 +104,8 @@ class DeadlockAvoidance {
     static final long STARVED_MS = 30000;      // waiting this long gets a train a turn
     static final int LOOK_AGAIN_MARGIN_MS = 100; // looking again this much late, so not just too early
     static final long PROTECT_MS = 120000;     // for at most this long, then another may have a turn
+    static final int DRIVEN_LIMIT = 2000;      // the most arrangements searched for a way out for a train being driven
+    static final long LOOK_AGAIN_FOR_DRIVEN_MS = 60000; // looking again this often while it is left one
     static final int WAY_LIMIT = 500;          // the most arrangements searched for how it gets its turn
     static final long WAY_LIMIT_MS = 200;      // the longest it is looked for
     static final int WAY_CHECK_BUDGET = 5000;  // and the most each check of one of them may search
@@ -184,18 +191,27 @@ class DeadlockAvoidance {
             protectedSections.clear();
         }
         Set<Section> heldFromIt = heldFrom(at);
+        List<Driven> driven = drivenTrains();
         List<Object> layout = snapshot(s, state, inTheWay);
+        driven.forEach(d -> {
+            layout.add(d.getName());
+            layout.add(d.getBlocks());
+        });
         layout.add(heldFromIt);
         layout.add(protectedFor);
         routes.keySet().stream().filter(DeadlockAvoidance::isStanding).map(ActiveTrain::getTrainName).sorted()
                 .forEach(layout::add);
         if (layout.equals(refusedAt.get(at))) {
             starved(at, null, now);
+            if (!driven.isEmpty()) {
+                lookAgainIn(LOOK_AGAIN_FOR_DRIVEN_MS);  // once one is parked, nothing else may say so
+            }
             return false;   // nothing has changed since it was refused
         }
         DeadlockCheck check = new DeadlockCheck(inTheWay, budget);
         DeadlockCheck future = new DeadlockCheck(Collections.emptyList(), budget);
         Result last = null;
+        Driven shutIn = null;
         List<Move> moves = check.moves(route, state.get(route), state);
         log.trace("{}: [{}] requested, at step {} of {}, {} way(s) to its next place", at.getTrainName(),
                 s.getDisplayName(), state.get(route).getProgress(), route.size(), moves.size());
@@ -225,6 +241,9 @@ class DeadlockAvoidance {
                 log.trace("{}: run {} checked {}: {}", at.getTrainName(), names(m.getPath()), last, describe(after));
             }
             if (last == Result.SAFE) {
+                shutIn = shutIn(driven, inTheWay, onceArrived(routes, state, true), after);
+            }
+            if (last == Result.SAFE && shutIn == null) {
                 List<Section> rest = new ArrayList<>(m.getPath());
                 for (Section x : rest) {
                     reservedSections.put(x.getSystemName(), at.getTrainName());
@@ -269,12 +288,72 @@ class DeadlockAvoidance {
             return false;
         }
         dispatcher.sayNotHeld(at);
+        if (shutIn != null) {
+            report(at, at.getTrainName() + ": [" + s.getDisplayName() + "] not allocated yet; given now, "
+                    + shutIn.getName() + " would have no way out of where it is");
+            lookAgainIn(LOOK_AGAIN_FOR_DRIVEN_MS);
+            return false;
+        }
         report(at, last == Result.GAVE_UP
                 ? at.getTrainName() + ": [" + s.getDisplayName() + "] not allocated; the check of every train's"
                         + " route took too long, so it is treated as unsafe"
                 : at.getTrainName() + ": [" + s.getDisplayName() + "] not allocated yet; given now, the trains "
                         + names(state.keySet()) + " could end up waiting for each other");
         return false;
+    }
+
+    /*
+     * The trains being driven that aren't Dispatcher's.
+     */
+    private List<Driven> drivenTrains() {
+        List<Driven> found = new ArrayList<>();
+        List<TrainRecord> own = new ArrayList<>();
+        activeTrains().forEach(t -> own.add(t.getTrainRecord()));
+        dispatcher.onLayoutThread(() -> found.addAll(DrivenTrains.now(own, System.nanoTime())));
+        return found;
+    }
+
+    /**
+     * Whether a run would leave a train being driven with no way out, that has
+     * one now.
+     *
+     * @param driven   the trains being driven that aren't Dispatcher's
+     * @param inTheWay what is in the way of Dispatcher's trains, those trains included
+     * @param before   where Dispatcher's trains are without the run
+     * @param after    where they are with it
+     * @return the first such train, or null if there is none
+     */
+    @CheckForNull
+    static Driven shutIn(@Nonnull List<Driven> driven, @Nonnull Set<Block> inTheWay,
+            @Nonnull Map<Route, Position> before, @Nonnull Map<Route, Position> after) {
+        for (Driven d : driven) {
+            // a way with room to get clear; and, where it has none of those, a Block to go into at all
+            if (wouldLose(d, d.getWaysOut(), inTheWay, before, after)
+                    || wouldLose(d, d.getNextBlocks(), inTheWay, before, after)) {
+                return d;
+            }
+        }
+        return null;
+    }
+
+    private static boolean wouldLose(Driven d, List<Set<Block>> waysOut, Set<Block> inTheWay,
+            Map<Route, Position> before, Map<Route, Position> after) {
+        List<Set<Block>> ways = new ArrayList<>(waysOut);
+        ways.removeIf(way -> !Collections.disjoint(way, inTheWay));
+        if (ways.isEmpty()) {
+            return false;
+        }
+        Set<Block> obstacles = new HashSet<>(inTheWay);
+        obstacles.addAll(d.getBlocks());
+        DeadlockCheck stays = new DeadlockCheck(obstacles, 1);  // it stays while they move
+        return !stays.canComeTo(after, x -> isAWayFree(ways, x), DRIVEN_LIMIT)
+                && stays.canComeTo(before, x -> isAWayFree(ways, x), DRIVEN_LIMIT);
+    }
+
+    private static boolean isAWayFree(List<Set<Block>> ways, Map<Route, Position> state) {
+        Set<Block> held = new HashSet<>();
+        state.values().forEach(p -> p.getHeld().forEach(x -> held.addAll(x.getBlockList())));
+        return ways.stream().anyMatch(way -> Collections.disjoint(way, held));
     }
 
     /**

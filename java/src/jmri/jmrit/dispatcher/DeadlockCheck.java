@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import javax.annotation.Nonnull;
 
@@ -944,6 +945,44 @@ public class DeadlockCheck {
             result[v] = good[comp[v]];
         }
         return result;
+    }
+
+    /**
+     * Whether the trains can come to an arrangement, from where they are or by
+     * moves of theirs.
+     *
+     * @param start  each train's route and position
+     * @param wanted says whether an arrangement is one
+     * @param limit  the most arrangements to look at
+     * @return true if they can, or if the limit was reached before it was known
+     */
+    boolean canComeTo(@Nonnull Map<Route, Position> start, @Nonnull Predicate<Map<Route, Position>> wanted,
+            int limit) {
+        List<Route> routes = new ArrayList<>(start.keySet());
+        Set<List<Object>> seen = new HashSet<>();
+        Deque<Map<Route, Position>> toLookAt = new ArrayDeque<>();
+        toLookAt.add(normalised(routes, start));
+        seen.add(key(routes, toLookAt.peek()));
+        while (!toLookAt.isEmpty()) {
+            Map<Route, Position> state = toLookAt.remove();
+            if (wanted.test(state)) {
+                return true;
+            }
+            for (Route r : routes) {
+                for (Move m : moves(r, state.get(r), state)) {
+                    Map<Route, Position> next = new LinkedHashMap<>(state);
+                    next.put(r, m.getTo());
+                    next = normalised(routes, next);
+                    if (seen.add(key(routes, next))) {
+                        if (seen.size() > limit) {
+                            return true;
+                        }
+                        toLookAt.add(next);
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private static Map<Route, Position> normalised(List<Route> routes, Map<Route, Position> state) {
