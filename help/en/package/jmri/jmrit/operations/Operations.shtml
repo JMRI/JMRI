@@ -4114,6 +4114,17 @@ Command sequences should also be enclose in "strong" formatting.    jerryg2003 2
         responsibility when using planned pick ups and not the programs to build and terminate a
         train that eliminates the potential overloading.</p>
 
+      <p>If you select <strong>Use train schedules</strong> in the Planned Pick Ups window, planned
+        pick ups is only used if a train that hasn't run is scheduled to pull cars from the track
+        after the train being built departs. Once all of the trains that can pick up cars from the
+        track are built, the program no longer ignores the cars sitting on the track. The train being
+        built counts as a train to be built. So does a train that isn't selected to be built, or one
+        that has been reset. A train that departs before the pick up can set out cars on a full
+        track, even if it sets them out before the pick up happens. A train that departs after the
+        pick up can't rely on planned pick ups. Trains that are already built are handled by their
+        pick up times. A terminated train has already run, so reset your trains before building them
+        for your next session.</p>
+
       <p>
         The following is an example using planned pick ups to get a desired set of car moves. Say you
         only have two tracks at a location that can hold exactly three cars each. You place three

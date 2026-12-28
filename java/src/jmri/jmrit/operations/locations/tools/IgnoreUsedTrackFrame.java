@@ -31,6 +31,8 @@ class IgnoreUsedTrackFrame extends OperationsFrame {
     JRadioButton seventyfivePercent = new JRadioButton(Track.IGNORE_75+"%"); // NOI18N
     JRadioButton hundredPercent = new JRadioButton(Track.IGNORE_100+"%");  // NOI18N
 
+    JCheckBox useSchedules = new JCheckBox(Bundle.getMessage("PPUseTrainSchedules"));
+
     // major buttons
     JButton saveButton = new JButton(Bundle.getMessage("ButtonSave"));
 
@@ -96,6 +98,9 @@ class IgnoreUsedTrackFrame extends OperationsFrame {
         seventyfivePercent.setSelected(percentage >= Track.IGNORE_75);
         hundredPercent.setSelected(percentage >= Track.IGNORE_100);
         
+        useSchedules.setSelected(_track.isPlannedPickupsScheduleEnabled());
+        useSchedules.setToolTipText(Bundle.getMessage("PPUseTrainSchedulesTip"));
+
         // warning text for planned pick ups.
         JPanel p3 = new JPanel();
         p3.setLayout(new BoxLayout(p3, BoxLayout.Y_AXIS));
@@ -104,6 +109,7 @@ class IgnoreUsedTrackFrame extends OperationsFrame {
         
         JPanel pW = new JPanel();
         pW.setLayout(new GridBagLayout());
+        addItem(pW, useSchedules, 0, 0);
         addItem(pW, p3, 0, 1);
         addItem(pW, saveButton, 0, 2);
 
@@ -134,6 +140,7 @@ class IgnoreUsedTrackFrame extends OperationsFrame {
             }
             if (_track != null) {
                 _track.setIgnoreUsedLengthPercentage(percentage);
+                _track.setPlannedPickupsScheduleEnabled(useSchedules.isSelected());
                 // issue error message if using an alternate track
                 if (_track.getAlternateTrack() != null && percentage > 0) {
                     JmriJOptionPane.showMessageDialog(null, Bundle.getMessage("PPWarningAlternate"),

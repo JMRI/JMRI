@@ -10,6 +10,9 @@ import jmri.InstanceManager;
 import jmri.jmrit.operations.OperationsTestCase;
 import jmri.jmrit.operations.locations.schedules.*;
 import jmri.jmrit.operations.rollingstock.cars.*;
+import jmri.jmrit.operations.routes.*;
+import jmri.jmrit.operations.trains.Train;
+import jmri.jmrit.operations.trains.TrainManager;
 
 /**
  * Tests for the Operations Locations class Last manually cross-checked on
@@ -510,6 +513,76 @@ public class LocationTest extends OperationsTestCase {
         testPLannedPickUps(t1);
         testPLannedPickUps(t3);
         testPLannedPickUps(t5);
+    }
+
+    @Test
+    public void testPlannedPickUpsAllTrainsBuilt() {
+        Location l = InstanceManager.getDefault(LocationManager.class).newLocation("Planned Location");
+        // yards don't have pick up restrictions, so use an interchange
+        Track track = l.addTrack("Interchange 1", Track.INTERCHANGE);
+        track.setLength(100);
+        Car c1 = new Car("C", "1");
+        c1.setLength("76");
+        c1.setTypeName("Boxcar");
+        Assert.assertEquals("Place C1", Track.OKAY, c1.setLocation(l, track));
+        track.setIgnoreUsedLengthPercentage(Track.IGNORE_50);
+        track.setPlannedPickupsScheduleEnabled(true);
+
+        // no trains, planned pickups used
+        Assert.assertFalse(track.isAllPickupTrainsBuilt());
+        Assert.assertEquals("available", 60, track.getAvailableTrackSpace());
+
+        Route route = InstanceManager.getDefault(RouteManager.class).newRoute("Planned Route");
+        RouteLocation rl = route.addLocation(l);
+        TrainManager tmanager = InstanceManager.getDefault(TrainManager.class);
+        Train t1 = tmanager.newTrain("Planned Train 1");
+        t1.setRoute(route);
+        Train t2 = tmanager.newTrain("Planned Train 2");
+        t2.setRoute(route);
+        // a train without a route can't service the track
+        tmanager.newTrain("Planned Train 3");
+
+        t1.setBuilt(true);
+        Assert.assertFalse("t2 not built", track.isAllPickupTrainsBuilt());
+        Assert.assertEquals("available", 60, track.getAvailableTrackSpace());
+
+        t2.setBuilt(true);
+        Assert.assertTrue("both trains built", track.isAllPickupTrainsBuilt());
+        Assert.assertEquals("percentage", Track.IGNORE_0, track.getActiveIgnoreUsedLengthPercentage());
+        Assert.assertEquals("setting doesn't change", Track.IGNORE_50, track.getIgnoreUsedLengthPercentage());
+        Assert.assertEquals("available", 20, track.getAvailableTrackSpace());
+
+        // only when using train schedules
+        track.setPlannedPickupsScheduleEnabled(false);
+        Assert.assertEquals("available", 60, track.getAvailableTrackSpace());
+        track.setPlannedPickupsScheduleEnabled(true);
+
+        // t2 not built, but not able to pull from this track
+        t2.setBuilt(false);
+        Assert.assertFalse(track.isAllPickupTrainsBuilt());
+        track.setPickupOption(Track.EXCLUDE_TRAINS);
+        track.addPickupId(t2.getId());
+        Assert.assertTrue("t2 excluded", track.isAllPickupTrainsBuilt());
+        track.setPickupOption(Track.ANY);
+        Assert.assertFalse(track.isAllPickupTrainsBuilt());
+        t2.addTrainSkipsLocation(rl);
+        Assert.assertTrue("t2 skips location", track.isAllPickupTrainsBuilt());
+        t2.deleteTrainSkipsLocation(rl);
+        for (String type : t2.getTypeNames()) {
+            t2.deleteTypeName(type);
+        }
+        Assert.assertTrue("t2 doesn't service car types", track.isAllPickupTrainsBuilt());
+    }
+
+    @Test
+    public void testPlannedPickUpsScheduleSaved() {
+        Location l = InstanceManager.getDefault(LocationManager.class).newLocation("Schedule Location");
+        Track track = l.addTrack("Interchange 1", Track.INTERCHANGE);
+        Assert.assertFalse("default", track.isPlannedPickupsScheduleEnabled());
+        track.setPlannedPickupsScheduleEnabled(true);
+
+        Assert.assertTrue(new Track(track.store(), l).isPlannedPickupsScheduleEnabled());
+        Assert.assertTrue(track.copyTrack("Interchange 2", l).isPlannedPickupsScheduleEnabled());
     }
 
     private void testPLannedPickUps(Track track) {

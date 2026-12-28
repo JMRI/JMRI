@@ -8422,6 +8422,170 @@ public class TrainBuilderTest extends OperationsTestCase {
         JUnitOperationsUtil.checkOperationsShutDownTask();
     }
 
+    /**
+     * When using train schedules, planned pickups is only used if there's a
+     * train that can pull from the track that hasn't been built.
+     */
+    @Test
+    public void testPlannedPickupsAllTrainsBuilt() {
+        Location westford = JUnitOperationsUtil.createOneNormalLocation("Westford");
+        Track spur = westford.getTrackByName("Westford Spur 1", null);
+        Track interchange = westford.getTrackByName("Westford Interchange 1", null);
+        for (Track track : westford.getTracksList()) {
+            if (track != spur && track != interchange) {
+                westford.deleteTrack(track);
+            }
+        }
+        spur.setLength(100);
+        interchange.setLength(100);
+
+        Car c1 = JUnitOperationsUtil.createAndPlaceCar("A", "1", "Boxcar", "40", spur, 0);
+        JUnitOperationsUtil.createAndPlaceCar("A", "3", "Boxcar", "40", interchange, 20);
+        JUnitOperationsUtil.createAndPlaceCar("A", "4", "Boxcar", "40", interchange, 30);
+        interchange.setIgnoreUsedLengthPercentage(Track.IGNORE_100);
+
+        Route route = rmanager.newRoute("Route Westford");
+        route.addLocation(westford);
+        // only train 1 can pull from the interchange
+        Train train1 = tmanager.newTrain("Pulls from interchange");
+        train1.setRoute(route);
+        Train train2 = tmanager.newTrain("Can't pull from interchange");
+        train2.setRoute(route);
+        interchange.setPickupOption(Track.TRAINS);
+        interchange.addPickupId(train1.getId());
+
+        // without train schedules, there's space even with train 1 built
+        train1.setBuilt(true);
+        Assert.assertTrue(new TrainBuilder().build(train2));
+        Assert.assertEquals("c1 train", train2, c1.getTrain());
+        Assert.assertEquals("c1 destination", interchange, c1.getDestinationTrack());
+
+        // using train schedules, the interchange is full
+        train2.reset();
+        interchange.setPlannedPickupsScheduleEnabled(true);
+        Assert.assertTrue(new TrainBuilder().build(train2));
+        Assert.assertNull("c1 train", c1.getTrain());
+
+        JUnitOperationsUtil.checkOperationsShutDownTask();
+    }
+
+    /**
+     * Planned pickups using train schedules. A full interchange is cleared by
+     * the interchange train while the morning local is out.
+     */
+    @Test
+    public void testPlannedPickupsTrainSchedules() {
+        Setup.setTravelTime(60);
+        Location yard = JUnitOperationsUtil.createOneNormalLocation("Yard");
+        Location town = JUnitOperationsUtil.createOneNormalLocation("Town");
+        Location beyond = JUnitOperationsUtil.createOneNormalLocation("Beyond");
+        Track interchange = yard.getTrackByName("Yard Interchange 1", null);
+        for (Track track : yard.getTracksList()) {
+            if (track != interchange) {
+                yard.deleteTrack(track);
+            }
+        }
+        interchange.setLength(100);
+        interchange.setIgnoreUsedLengthPercentage(Track.IGNORE_100);
+        interchange.setPlannedPickupsScheduleEnabled(true);
+
+        Track spur = town.getTrackByName("Town Spur 1", null);
+        Car c1 = JUnitOperationsUtil.createAndPlaceCar("A", "1", "Boxcar", "40", interchange, 20);
+        Car c2 = JUnitOperationsUtil.createAndPlaceCar("A", "2", "Boxcar", "40", interchange, 21);
+        // destined for the interchange
+        Car c3 = JUnitOperationsUtil.createAndPlaceCar("A", "3", "Boxcar", "40", spur, 1);
+
+        Route localRoute = rmanager.newRoute("Local");
+        localRoute.addLocation(yard);
+        localRoute.addLocation(town);
+        RouteLocation localReturn = localRoute.addLocation(yard);
+        Route interchangeRoute = rmanager.newRoute("Interchange");
+        interchangeRoute.addLocation(yard);
+        interchangeRoute.addLocation(beyond);
+
+        Train morning = tmanager.newTrain("Morning");
+        morning.setRoute(localRoute);
+        morning.setDepartureTime("0", "06", "00");
+        Train interchangeTrain = tmanager.newTrain("Interchange");
+        interchangeTrain.setRoute(interchangeRoute);
+        interchangeTrain.setDepartureTime("0", "07", "00");
+        Train afternoon = tmanager.newTrain("Afternoon");
+        afternoon.setRoute(localRoute);
+        afternoon.setDepartureTime("0", "13", "00");
+        interchange.setPickupOption(Track.TRAINS);
+        interchange.addPickupId(interchangeTrain.getId());
+
+        c3.setFinalDestination(yard);
+        c3.setFinalDestinationTrack(interchange);
+
+        // morning local returns after the interchange train leaves
+        Assert.assertTrue(new TrainBuilder().build(morning));
+        Assert.assertEquals("morning car", interchange, c3.getDestinationTrack());
+
+        Assert.assertTrue(new TrainBuilder().build(interchangeTrain));
+        Assert.assertEquals("c1 pulled", interchangeTrain, c1.getTrain());
+        Assert.assertEquals("c2 pulled", interchangeTrain, c2.getTrain());
+
+        // room for one more car
+        Car c4 = JUnitOperationsUtil.createAndPlaceCar("A", "4", "Boxcar", "40", spur, 2);
+        Car c5 = JUnitOperationsUtil.createAndPlaceCar("A", "5", "Boxcar", "40", spur, 3);
+        for (Car car : new Car[]{c4, c5}) {
+            car.setFinalDestination(yard);
+            car.setFinalDestinationTrack(interchange);
+        }
+        Assert.assertTrue(new TrainBuilder().build(afternoon));
+        Assert.assertEquals("one afternoon car fits", 1,
+                (c4.getDestinationTrack() == interchange ? 1 : 0) +
+                        (c5.getDestinationTrack() == interchange ? 1 : 0));
+
+        // the build order doesn't matter
+        afternoon.reset();
+        interchangeTrain.reset();
+        morning.reset();
+        Assert.assertTrue(new TrainBuilder().build(interchangeTrain));
+        Assert.assertTrue(new TrainBuilder().build(morning));
+        Assert.assertEquals("morning car", interchange, c3.getDestinationTrack());
+
+        // the local can set out before the interchange train arrives
+        morning.reset();
+        interchangeTrain.reset();
+        interchangeTrain.setDepartureTime("0", "12", "00");
+        Assert.assertTrue(new TrainBuilder().build(morning));
+        Assert.assertEquals("set out before pick up", interchange, c3.getDestinationTrack());
+
+        // a local departing after the interchange train can't overfill
+        morning.reset();
+        morning.setDepartureTime("0", "13", "00");
+        Assert.assertTrue(new TrainBuilder().build(morning));
+        Assert.assertNull("too late", c3.getDestinationTrack());
+
+        // without schedules it could
+        morning.reset();
+        interchange.setPlannedPickupsScheduleEnabled(false);
+        Assert.assertTrue(new TrainBuilder().build(morning));
+        Assert.assertEquals("build order only", interchange, c3.getDestinationTrack());
+        interchange.setPlannedPickupsScheduleEnabled(true);
+        interchangeTrain.setDepartureTime("0", "07", "00");
+
+        // a terminated train has already run, until it's reset
+        morning.reset();
+        morning.setDepartureTime("0", "06", "00");
+        Assert.assertTrue(new TrainBuilder().build(interchangeTrain));
+        interchangeTrain.terminate();
+        // put the cars back to fill the interchange
+        Assert.assertEquals(Track.OKAY, c1.setLocation(yard, interchange));
+        Assert.assertEquals(Track.OKAY, c2.setLocation(yard, interchange));
+        Assert.assertTrue(new TrainBuilder().build(morning));
+        Assert.assertNull("interchange train has run", c3.getDestinationTrack());
+
+        morning.reset();
+        interchangeTrain.reset();
+        Assert.assertTrue(new TrainBuilder().build(morning));
+        Assert.assertEquals("next session", interchange, c3.getDestinationTrack());
+
+        JUnitOperationsUtil.checkOperationsShutDownTask();
+    }
+
     @Test
     public void testTurnFinalDestination() {
 

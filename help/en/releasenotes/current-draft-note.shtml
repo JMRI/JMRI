@@ -508,7 +508,7 @@
     <h3>OperationsPro</h3>
         <a id="Operations" name="Operations"></a>
         <ul>
-            <li></li>
+            <li>Planned pick ups has a new option, "Use train schedules", so that it's only used while a train is scheduled to pull cars after the train being built departs.</li>
         </ul>
 
    <h3>Panel Editor</h3>

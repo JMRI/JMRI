@@ -86,6 +86,7 @@
 <!ATTLIST track comment			CDATA #IMPLIED>
 <!ATTLIST track blockOptions	CDATA #IMPLIED>
 <!ATTLIST track ignoreUsedPercentage	CDATA #IMPLIED>
+<!ATTLIST track plannedPickupsSchedule	CDATA #IMPLIED>
 <!ATTLIST track trackDestinationOption	CDATA #IMPLIED>
 <!ATTLIST track blockingOrder	CDATA #IMPLIED>
 <!ATTLIST track holdCustomLoads	(true | false) "false">
