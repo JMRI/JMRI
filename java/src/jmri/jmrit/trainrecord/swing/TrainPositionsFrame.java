@@ -102,7 +102,7 @@ public class TrainPositionsFrame extends JmriJFrame {
         main.add(new JLabel(Bundle.getMessage("TrainPositionsIntro")), BorderLayout.NORTH);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         JScrollPane pane = new JScrollPane(table);
-        pane.setPreferredSize(new java.awt.Dimension(560, 200));
+        pane.setPreferredSize(new java.awt.Dimension(760, 200));
         main.add(pane, BorderLayout.CENTER);
 
         boolean mayCorrect = PermissionsTrainTracking.mayCorrect();
@@ -131,6 +131,12 @@ public class TrainPositionsFrame extends JmriJFrame {
         rowButtons.add(removed);
         rowButtons.add(change);
         rowButtons.add(confirm);
+        JButton length = button("TrainPositionsSetLength", mayCorrect);
+        length.addActionListener(e -> {
+            LengthAndDetection.ask(this, selected());
+            refresh();
+        });
+        rowButtons.add(length);
 
         JPanel bottom = new JPanel(new BorderLayout());
         bottom.add(rowButtons, BorderLayout.NORTH);
@@ -243,7 +249,7 @@ public class TrainPositionsFrame extends JmriJFrame {
 
         @Override
         public int getColumnCount() {
-            return 3;
+            return 5;
         }
 
         @Override
@@ -253,8 +259,12 @@ public class TrainPositionsFrame extends JmriJFrame {
                     return Bundle.getMessage("TrainPositionsTrain");
                 case 1:
                     return Bundle.getMessage("TrainPositionsBlocks");
-                default:
+                case 2:
                     return Bundle.getMessage("TrainPositionsState");
+                case 3:
+                    return Bundle.getMessage("TrainPositionsLength");
+                default:
+                    return Bundle.getMessage("TrainPositionsDetection");
             }
         }
 
@@ -273,8 +283,12 @@ public class TrainPositionsFrame extends JmriJFrame {
                         names.add(b.getDisplayName());
                     }
                     return String.join(", ", names);
-                default:
+                case 2:
                     return state(r);
+                case 3:
+                    return r.record == null ? "" : LengthAndDetection.lengthText(r.record);
+                default:
+                    return r.record == null ? "" : LengthAndDetection.detectionText(r.record);
             }
         }
 

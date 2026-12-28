@@ -111,7 +111,8 @@ public class TrainTrackingChecksTest {
         List<Finding> found = run(records);
         assertEquals(List.of(
                 "Train \"Shunt\" has no length from any source, so how many Blocks it takes up isn't known. If "
-                + "Dispatcher runs it, enter its Max Train Length.",
+                + "Dispatcher runs it, enter its Max Train Length; otherwise enter its length in Train Positions, or in "
+                + "its lead loco's roster entry.",
                 "Train \"Down goods\" has no speed profile in its lead loco's roster entry \"Class 08\", so where it "
                 + "is between detectors can't be estimated. Measure one with the speed profiling tool.",
                 "Train \"Shunt\" has no loco with a roster entry, so its speed can't be followed and where it is "

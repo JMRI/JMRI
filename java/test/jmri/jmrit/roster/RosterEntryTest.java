@@ -539,6 +539,29 @@ public class RosterEntryTest {
     }
 
     @Test
+    public void testTrainLengthAndDetection() {
+        RosterEntry r = new RosterEntry();
+        Assertions.assertNull(r.getTrainLengthMm(), "not known at first");
+        Assertions.assertNull(r.getTrainDetection(), "not known at first");
+        r.setTrainLengthMm(2300.0);
+        r.setTrainDetection(jmri.TrainRecord.Detection.HEAD_ONLY);
+        Assertions.assertEquals(2300.0, r.getTrainLengthMm());
+        Assertions.assertEquals(jmri.TrainRecord.Detection.HEAD_ONLY, r.getTrainDetection());
+        Assertions.assertEquals("HEAD_ONLY", r.getAttribute(RosterEntry.ATTRIBUTE_TRAIN_DETECTION));
+        r.putAttribute(RosterEntry.ATTRIBUTE_TRAIN_LENGTH, "long");
+        r.putAttribute(RosterEntry.ATTRIBUTE_TRAIN_DETECTION, "CUSTOM");
+        Assertions.assertNull(r.getTrainLengthMm(), "not a length");
+        Assertions.assertNull(r.getTrainDetection(), "a loco has no markers of its own");
+        r.setTrainLengthMm(null);
+        r.setTrainDetection(null);
+        Assertions.assertNull(r.getAttribute(RosterEntry.ATTRIBUTE_TRAIN_LENGTH), "removed");
+        Assertions.assertNull(r.getAttribute(RosterEntry.ATTRIBUTE_TRAIN_DETECTION), "removed");
+        Assertions.assertThrows(IllegalArgumentException.class, () -> r.setTrainLengthMm(0.0));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> r.setTrainDetection(jmri.TrainRecord.Detection.CUSTOM));
+    }
+
+    @Test
     public void testWheelOverhang() {
         RosterEntry r = new RosterEntry("file here");
         Assertions.assertNull(r.getWheelOverhangMm(true), "not known at first");

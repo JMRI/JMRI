@@ -1600,6 +1600,103 @@ public class RosterEntry extends ArbitraryBean implements RosterObject, BasicRos
         putAttribute(key, mm.toString());
     }
 
+    /**
+     * The attribute holding the usual length of the train a loco leads, loco
+     * included, in millimetres on the model.
+     *
+     * @since 5.19.4
+     */
+    public static final String ATTRIBUTE_TRAIN_LENGTH = "TrainLengthMm"; // NOI18N
+
+    /**
+     * The attribute holding how the train a loco leads is usually detected:
+     * the name of a {@link jmri.TrainRecord.Detection}.
+     *
+     * @since 5.19.4
+     */
+    public static final String ATTRIBUTE_TRAIN_DETECTION = "TrainDetection"; // NOI18N
+
+    /**
+     * The usual length of the train this loco leads, loco included. Train
+     * tracking uses it for a train led by this loco that has been given no
+     * length of its own.
+     *
+     * @return the length in millimetres on the model, or null if not known
+     * @since 5.19.4
+     */
+    @CheckForNull
+    public Double getTrainLengthMm() {
+        String value = getAttribute(ATTRIBUTE_TRAIN_LENGTH);
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            double mm = Double.parseDouble(value.trim());
+            return mm > 0 && Double.isFinite(mm) ? mm : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Set the usual length of the train this loco leads (see
+     * {@link #getTrainLengthMm()}).
+     *
+     * @param mm the length in millimetres on the model, more than 0, or null
+     *           if not known
+     * @throws IllegalArgumentException if mm is not more than 0
+     * @since 5.19.4
+     */
+    public void setTrainLengthMm(@CheckForNull Double mm) {
+        if (mm == null) {
+            deleteAttribute(ATTRIBUTE_TRAIN_LENGTH);
+            return;
+        }
+        if (!(mm > 0) || !Double.isFinite(mm)) {
+            throw new IllegalArgumentException("not a train's length: " + mm);
+        }
+        putAttribute(ATTRIBUTE_TRAIN_LENGTH, mm.toString());
+    }
+
+    /**
+     * How the train this loco leads is usually detected. Train tracking uses
+     * it for a train led by this loco that nothing else has said it for.
+     *
+     * @return the detection, never
+     *         {@link jmri.TrainRecord.Detection#CUSTOM}; null if not known
+     * @since 5.19.4
+     */
+    @CheckForNull
+    public jmri.TrainRecord.Detection getTrainDetection() {
+        String value = getAttribute(ATTRIBUTE_TRAIN_DETECTION);
+        for (jmri.TrainRecord.Detection d : jmri.TrainRecord.Detection.values()) {
+            if (d != jmri.TrainRecord.Detection.CUSTOM && value != null && d.name().equals(value.trim())) {
+                return d;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Set how the train this loco leads is usually detected (see
+     * {@link #getTrainDetection()}).
+     *
+     * @param detection the detection, or null if not known
+     * @throws IllegalArgumentException if it is
+     *             {@link jmri.TrainRecord.Detection#CUSTOM}
+     * @since 5.19.4
+     */
+    public void setTrainDetection(@CheckForNull jmri.TrainRecord.Detection detection) {
+        if (detection == null) {
+            deleteAttribute(ATTRIBUTE_TRAIN_DETECTION);
+            return;
+        }
+        if (detection == jmri.TrainRecord.Detection.CUSTOM) {
+            throw new IllegalArgumentException("a custom list of markers belongs to a train, not a loco");
+        }
+        putAttribute(ATTRIBUTE_TRAIN_DETECTION, detection.name());
+    }
+
     @Override
     public void putAttribute(String key, String value) {
         String oldValue = getAttribute(key);

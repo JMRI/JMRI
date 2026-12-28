@@ -251,6 +251,55 @@ public class DefaultTrainRecordTest {
         assertEquals(1010.0, record.getHoldingLength());
     }
 
+    private static RosterEntry lead(Double lengthMm, Detection detection) {
+        RosterEntry e = new RosterEntry();
+        e.setId("Lead");
+        e.setTrainLengthMm(lengthMm);
+        e.setTrainDetection(detection);
+        return e;
+    }
+
+    @Test
+    public void testLengthFromTheLeadLocosRosterEntry() {
+        RosterEntry e = lead(2300.0, null);
+        record.insertFirstRosterEntry(e);
+        assertEquals(2300.0, record.getLength(LengthSource.ROSTER_DEFAULT));
+        assertEquals(2300.0, record.getHoldingLength(), "nothing else gives one");
+        assertTrue(propertyNames().contains(TrainRecord.PROPERTY_LENGTHS));
+
+        record.setLength(LengthSource.ENTERED, 900.0);
+        assertEquals(900.0, record.getHoldingLength(), "an entered length takes its place, though shorter");
+        record.setLength(LengthSource.ENTERED, null);
+        record.setLength(LengthSource.OPERATIONS, 1200.0);
+        assertEquals(1200.0, record.getHoldingLength(), "and so does Operations' length");
+        record.setLength(LengthSource.OPERATIONS, null);
+
+        e.setTrainLengthMm(1500.0);
+        JUnitUtil.waitFor(() -> Double.valueOf(1500.0).equals(record.getHoldingLength()), "a change in the roster");
+        assertThrows(IllegalArgumentException.class, () -> record.setLength(LengthSource.ROSTER_DEFAULT, 1.0));
+        record.removeFirstRosterEntry();
+        assertNull(record.getHoldingLength(), "no longer its loco");
+    }
+
+    @Test
+    public void testDetectionFromTheLeadLocosRosterEntry() {
+        record.insertFirstRosterEntry(lead(null, Detection.HEAD_ONLY));
+        assertEquals(Detection.HEAD_ONLY, record.getDetection());
+        assertEquals(List.of(DetectionMarker.front(null)), record.getMarkers());
+        assertTrue(record.isDetectionSet());
+        assertFalse(record.isDetectionEntered(), "from the roster, not the train's own");
+
+        record.setDetection(Detection.ENTIRE_TRAIN);
+        assertEquals(Detection.ENTIRE_TRAIN, record.getDetection(), "the train's own takes its place");
+        assertTrue(record.isDetectionEntered());
+
+        record.clearDetection();
+        assertEquals(Detection.HEAD_ONLY, record.getDetection(), "the roster's again");
+        record.removeFirstRosterEntry();
+        assertFalse(record.isDetectionSet());
+        assertEquals(Detection.ENTIRE_TRAIN, record.getDetection());
+    }
+
     @Test
     public void testPlacingLength() {
         record.setLength(LengthSource.ENTERED, 900.0);

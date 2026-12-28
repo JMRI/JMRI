@@ -2,6 +2,7 @@ package jmri.jmrit.trainrecord.swing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.io.File;
 import java.io.IOException;
@@ -27,8 +28,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.netbeans.jemmy.operators.JButtonOperator;
+import org.netbeans.jemmy.operators.JComboBoxOperator;
+import org.netbeans.jemmy.operators.JDialogOperator;
 import org.netbeans.jemmy.operators.JFrameOperator;
 import org.netbeans.jemmy.operators.JTableOperator;
+import org.netbeans.jemmy.operators.JTextFieldOperator;
+import org.netbeans.jemmy.util.NameComponentChooser;
 
 /**
  * The Train Positions window lists the trains, and confirms restored ones.
@@ -126,6 +131,56 @@ public class TrainPositionsFrameTest {
         JUnitUtil.waitFor(() -> !restored.isPlaced(), "taken off the layout");
         JUnitUtil.dispose(f.getWindow());
         assertFalse(restored.isPlaced());
+    }
+
+    @Test
+    public void testLengthAndDetection() {
+        TrainRecord r = InstanceManager.getDefault(TrainRecordManager.class).newRecord("47012 Coal empties");
+        new TrainPositionsFrame.Action().actionPerformed(null);
+        JFrameOperator f = new JFrameOperator(Bundle.getMessage("TrainPositionsTitle"));
+        JTableOperator table = new JTableOperator(f);
+        JUnitUtil.waitFor(() -> table.getRowCount() == 1, "the train listed");
+        assertEquals("", table.getValueAt(0, 3), "no length");
+        assertEquals("", table.getValueAt(0, 4), "nothing says how it is detected");
+
+        answer("2300", LengthAndDetection.Unit.MM, 2, f, table);
+        JUnitUtil.waitFor(() -> r.getDetection() == TrainRecord.Detection.HEAD_ONLY, "Head Only");
+        assertEquals(2300.0, r.getLength(TrainRecord.LengthSource.ENTERED));
+        JUnitUtil.waitFor(() -> "2300 mm".equals(table.getValueAt(0, 3)), "the length shown");
+        assertEquals("Head Only", table.getValueAt(0, 4));
+
+        answer("10", LengthAndDetection.Unit.INCHES, 0, f, table);
+        JUnitUtil.waitFor(() -> !r.isDetectionSet(), "detection no longer set");
+        assertEquals(254.0, r.getLength(TrainRecord.LengthSource.ENTERED), 1e-6);
+        JUnitUtil.waitFor(() -> "10 in".equals(table.getValueAt(0, 3)), "shown in the unit chosen");
+        JUnitUtil.dispose(f.getWindow());
+    }
+
+    private static void answer(String length, LengthAndDetection.Unit unit, int detection, JFrameOperator f,
+            JTableOperator table) {
+        Thread t = new Thread(() -> {
+            JDialogOperator d = new JDialogOperator(Bundle.getMessage("TrainLengthTitle"));
+            new JComboBoxOperator(d, new NameComponentChooser("units")).setSelectedItem(unit);
+            JTextFieldOperator text = new JTextFieldOperator(d, new NameComponentChooser("length"));
+            text.setText(length);
+            new JComboBoxOperator(d, new NameComponentChooser("detection")).setSelectedIndex(detection);
+            new JButtonOperator(d, "OK").doClick();
+        }, "Answer the length dialog");
+        t.start();
+        table.selectCell(0, 0);
+        new JButtonOperator(f, Bundle.getMessage("TrainPositionsSetLength")).doClick();
+        JUnitUtil.waitFor(() -> !t.isAlive(), "dialog answered");
+    }
+
+    @Test
+    public void testLengthsEntered() {
+        assertEquals(25.4, LengthAndDetection.toMm(" 1 ", LengthAndDetection.Unit.INCHES), 1e-9);
+        for (String bad : new String[]{"", "0", "-5", "5x", "long"}) {
+            assertNull(LengthAndDetection.toMm(bad, LengthAndDetection.Unit.MM), bad);
+        }
+        double scaleMetre = LengthAndDetection.toMm("1", LengthAndDetection.Unit.SCALE_METRES);
+        double scaleFoot = LengthAndDetection.toMm("1", LengthAndDetection.Unit.SCALE_FEET);
+        assertEquals(0.3048, scaleFoot / scaleMetre, 1e-9);
     }
 
     @Test

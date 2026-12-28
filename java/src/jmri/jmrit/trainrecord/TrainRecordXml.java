@@ -66,7 +66,7 @@ final class TrainRecordXml {
     static Element store(@Nonnull TrainRecord r) {
         Element e = new Element(TRAIN_RECORD);
         e.setAttribute(NAME, r.getName());
-        if (r.isDetectionSet()) {
+        if (r.isDetectionEntered()) {
             e.setAttribute(DETECTION, r.getDetection().name());
         }
         Double entered = r.getLength(LengthSource.ENTERED);
@@ -96,7 +96,7 @@ final class TrainRecordXml {
             setNumber(ce, REAR_OVERHANG, c.getRearOverhang());
             e.addContent(ce);
         }
-        if (r.getDetection() == Detection.CUSTOM) {
+        if (r.isDetectionEntered() && r.getDetection() == Detection.CUSTOM) {
             for (DetectionMarker m : r.getMarkers()) {
                 Element me = new Element(MARKER);
                 me.setAttribute(PLACEMENT, m.getPlacement().name());

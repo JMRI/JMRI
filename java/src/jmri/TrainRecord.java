@@ -233,11 +233,35 @@ public interface TrainRecord extends PropertyChangeProvider {
      * never run, such as one driven only from a throttle, has Entire Train
      * until something does, which then says nothing about the train.
      *
-     * @return true if its detection or detection markers have been set
+     * @return true if its detection or detection markers have been set, or
+     *         its lead loco's roster entry gives its detection
      * @since 5.19.3
      */
     default boolean isDetectionSet() {
         return true;
+    }
+
+    /**
+     * Has the train's detection been set for the train itself, and not only
+     * for its lead loco, in its roster entry?
+     *
+     * @return true if its detection or detection markers have been set
+     * @since 5.19.4
+     */
+    default boolean isDetectionEntered() {
+        return isDetectionSet();
+    }
+
+    /**
+     * Forget the detection set for the train itself, so that it is what its
+     * lead loco's roster entry says, or Entire Train if that says nothing.
+     *
+     * @throws IllegalStateException if the record has been disposed
+     * @since 5.19.4
+     */
+    @InvokeOnLayoutThread
+    default void clearDetection() {
+        setDetection(Detection.ENTIRE_TRAIN);
     }
 
     /**
@@ -295,13 +319,15 @@ public interface TrainRecord extends PropertyChangeProvider {
      * Set or clear the train's length from one source. For
      * {@link LengthSource#TRAIN_COMPONENTS} use {@link #setTrainComponents}:
      * that length is worked out from the components. For {@link LengthSource#MEASURED} use
-     * {@link #setMeasuredLength}.
+     * {@link #setMeasuredLength}. {@link LengthSource#ROSTER_DEFAULT} is read
+     * from the roster entry, so it is changed there.
      *
      * @param source the source
      * @param mm     the length in millimetres, more than 0, or null to clear
      * @throws IllegalArgumentException if the source is
-     *                                  {@link LengthSource#TRAIN_COMPONENTS} or
-     *                                  {@link LengthSource#MEASURED}, or the
+     *                                  {@link LengthSource#TRAIN_COMPONENTS},
+     *                                  {@link LengthSource#MEASURED} or
+     *                                  {@link LengthSource#ROSTER_DEFAULT}, or the
      *                                  length is not more than 0
      * @throws IllegalStateException    if the record has been disposed
      */
@@ -331,7 +357,10 @@ public interface TrainRecord extends PropertyChangeProvider {
     /**
      * The length used for holding Blocks: the longest length any source gives,
      * measured included, so that nothing is released earlier than the
-     * longest length says.
+     * longest length says. The train's usual length, from its lead loco's
+     * roster entry, counts only where no other source gives the whole train's
+     * length ({@link LengthSource#ENTERED}, {@link LengthSource#OPERATIONS} or
+     * {@link LengthSource#TRAIN_COMPONENTS}).
      *
      * @return the length in millimetres, or null if no source gives one
      */
@@ -1213,7 +1242,15 @@ public interface TrainRecord extends PropertyChangeProvider {
         /** The sum of the components' lengths, when every component has one. */
         TRAIN_COMPONENTS,
         /** Measured from the train's crossings. */
-        MEASURED
+        MEASURED,
+        /**
+         * The train's usual length, from its lead loco's roster entry. It
+         * stands in for a length of the whole train that nothing else gives:
+         * see {@link #getHoldingLength()}.
+         *
+         * @since 5.19.4
+         */
+        ROSTER_DEFAULT
     }
 
     /**

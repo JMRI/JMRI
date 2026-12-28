@@ -570,6 +570,23 @@
       with its trains where they started, ready to replay again. A recording made before 5.19.3
       has no starting state, so there is nothing to return to.</p>
 
+      <h2 id="trainLength">A train's length and detection</h2>
+
+      <p><span class="since">since 5.19.4</span>Train Positions shows each train's length and its
+      Train Detection: what the detectors see of it. Dispatcher gives them for the trains it runs.
+      For any other train, select it and press <strong>Length...</strong>. Enter its length, locos
+      and all, in millimetres or inches on the model or in metres or feet at the layout's scale
+      (set in <strong>Preferences &gt; Warrants</strong>), and choose Entire Train, Head Only or
+      Head and Tail. They are kept with the train, as above. When Dispatcher runs the train, its
+      Train Detection takes their place, and so does its Max Train Length if it has one.</p>
+
+      <p>If a loco usually leads the same train, enter <strong>Train Length (mm)</strong> and
+      <strong>Train Detection</strong> in its roster entry instead. They are used for a train led
+      by that loco where nothing else gives them: a length entered for the train, or worked out
+      from Operations, is used in place of the roster's. What comes from the roster is shown with
+      "from the roster" after it. Without a length, <a href="#hold">Blocks a train may
+      still be in</a> can't be held behind it.</p>
+
       <h2 id="hold">Blocks a train may still be in</h2>
 
       <p><span class="since">since 5.19.3</span>A train detected only in part leaves Blocks that show empty while some of it is still

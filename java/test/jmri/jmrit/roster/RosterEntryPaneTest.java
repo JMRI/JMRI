@@ -73,6 +73,24 @@ public class RosterEntryPaneTest {
     }
 
     @Test
+    public void testTrainLengthAndDetection() {
+        RosterEntryPane p = new RosterEntryPane(rOld);
+        Assertions.assertEquals("", p.trainLength.getText());
+        Assertions.assertEquals(0, p.trainDetection.getSelectedIndex(), "not set");
+        Assertions.assertFalse(p.guiChanged(rOld));
+        p.trainLength.setText("2300");
+        Assertions.assertTrue(p.guiChanged(rOld), "a length entered");
+        p.trainDetection.setSelectedIndex(2);
+        p.update(rOld);
+        Assertions.assertEquals(2300.0, rOld.getTrainLengthMm());
+        Assertions.assertEquals(jmri.TrainRecord.Detection.HEAD_ONLY, rOld.getTrainDetection());
+        Assertions.assertFalse(p.guiChanged(rOld));
+        RosterEntryPane again = new RosterEntryPane(rOld);
+        Assertions.assertEquals("2300", again.trainLength.getText());
+        Assertions.assertEquals(2, again.trainDetection.getSelectedIndex());
+    }
+
+    @Test
     public void testCreate() {
         RosterEntryPane p = new RosterEntryPane(rOld);
 
