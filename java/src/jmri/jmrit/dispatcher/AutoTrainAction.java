@@ -1,9 +1,10 @@
 package jmri.jmrit.dispatcher;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -71,10 +72,14 @@ public class AutoTrainAction {
     private ActiveTrain _activeTrain = null;
     private ArrayList<TransitSection> _activeTransitSectionList = new ArrayList<TransitSection>();
     private ArrayList<TransitSectionAction> _activeActionList = new ArrayList<TransitSectionAction>();
-    // actions for when the train stops, with the threads waiting for it to stop
-    private final Map<TransitSectionAction, Thread> _waitingForStop = new HashMap<>();
-    // actions counting down their delay, with the threads doing it
-    private final Map<TransitSectionAction, Thread> _delaying = new HashMap<>();
+    // actions for when the train stops or starts that are waiting for it to, in the order they were set up
+    private final List<TransitSectionAction> _waitingForTrain = new ArrayList<>();
+    // those of them for when it starts, once the train has stopped, or if it was standing as they were set up
+    private final Set<TransitSectionAction> _stopSeen = new HashSet<>();
+    // the thread watching the train for them, null if none are waiting
+    private Thread _trainWatch = null;
+    // actions counting down their delay, in the order they began to, with when each is due, by System.nanoTime()
+    private final Map<TransitSectionAction, Long> _delaying = new LinkedHashMap<>();
     // Load Train Info actions still counting down their delay when the train ended its trip
     private final Set<TransitSectionAction> _loadsAfterTripEnd = new HashSet<>();
 
@@ -101,8 +106,29 @@ public class AutoTrainAction {
                         }
                     }
                 } else {
-                    log.debug("Ignored, Prestart Process already running.");
+                    log.debug("Prestart Process already running, starts at speed[{}]", speed);
+                    t.setDataWhat1Float(speed);
+                    t.setDataWhat2Float(distance);
                 }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Change the speed the train is to start at, if its start delay is
+     * counting down.
+     *
+     * @param distance the distance to reach the speed in, or below 0 for none
+     * @param speed    the speed
+     * @return true if its start delay is counting down, and takes the speed
+     */
+    protected synchronized boolean changeDelayedStart(float distance, float speed) {
+        for (TransitSectionAction t : _activeActionList) {
+            if (t.getWhenCode() == TransitSectionAction.PRESTARTDELAY && _delaying.containsKey(t)) {
+                t.setDataWhat1Float(speed);
+                t.setDataWhat2Float(distance);
                 return true;
             }
         }
@@ -138,7 +164,11 @@ public class AutoTrainAction {
                         break;
                     case TransitSectionAction.ENTRY:
                         // on entry to Section - if here Section was entered
-                        checkDelay(tsa);
+                        if (tsa.getDataWhen() <= 0 && setsSpeed(tsa)) {
+                            executeAfterBlockChanges(tsa);
+                        } else {
+                            checkDelay(tsa);
+                        }
                         break;
                     case TransitSectionAction.EXIT:
                         // on exit from Section
@@ -154,13 +184,7 @@ public class AutoTrainAction {
                     // when train stops - monitor in separate thread
                     case TransitSectionAction.TRAINSTART:
                         // when train starts - monitor in separate thread
-                        Runnable monTrain = new MonitorTrain(tsa);
-                        Thread tMonTrain = jmri.util.ThreadingUtil.newThread(monTrain, "Monitor Train Transit Action " + _activeTrain.getDccAddress());
-                        tsa.setWaitingThread(tMonTrain);
-                        if (tsa.getWhenCode() == TransitSectionAction.TRAINSTOP) {
-                            _waitingForStop.put(tsa, tMonTrain);
-                        }
-                        tMonTrain.start();
+                        waitForTrain(tsa);
                         break;
                     case TransitSectionAction.SENSORACTIVE:
                     // when specified Sensor changes to Active
@@ -245,10 +269,11 @@ public class AutoTrainAction {
 
     // this method is called with the state the Block changed to
     protected synchronized void handleBlockStateChange(AllocatedSection as, Block b, int state) {
-        // Ignore call if not waiting on Block state change
-        for (int i = 0; i < _activeActionList.size(); i++) {
-            if (_activeActionList.get(i).getWaitingForBlock()) {
-                TransitSectionAction tsa = _activeActionList.get(i);
+        // Ignore call if not waiting on Block state change.
+        // Walk a copy: an action with no delay runs at once and removes itself from
+        // _activeActionList (completedAction), which made a loop by index skip the action after it.
+        for (TransitSectionAction tsa : new ArrayList<>(_activeActionList)) {
+            if (tsa.getWaitingForBlock() && _activeActionList.contains(tsa)) {
                 Block target = InstanceManager.getDefault(jmri.BlockManager.class).getBlock(tsa.getStringWhen());
                 if (b == target) {
                     // waiting on state change for this block
@@ -270,23 +295,27 @@ public class AutoTrainAction {
             }
         }
         // perform any actions triggered by leaving Section
-        for (int i = 0; i < _activeActionList.size(); i++) {
-            if (_activeActionList.get(i).getWaitingForSectionExit()
-                    && (_activeActionList.get(i).getTargetTransitSection() == ts)) {
+        // Walk a copy, as for a Block's change: most actions remove themselves as they run.
+        for (TransitSectionAction tsa : new ArrayList<>(_activeActionList)) {
+            if (_activeActionList.contains(tsa) && tsa.getWaitingForSectionExit()
+                    && (tsa.getTargetTransitSection() == ts)) {
                 // this action is waiting for this Section to exit
                 // no delay on exit
-                executeAction(_activeActionList.get(i));
+                executeAction(tsa);
             }
         }
         // cancel any O/S actions not triggered.
         for (int ix = _activeActionList.size()-1; ix > -1; ix--) {
             TransitSectionAction t = _activeActionList.get(ix);
             if ( t.getTargetTransitSection() == ts) {
-                if (t.getWaitingThread() != null) {
+                Thread waiting = t.getWaitingThread();
+                if (waiting != null && waiting != _trainWatch) {
                     // kill any task still waiting
-                    t.getWaitingThread().interrupt();
+                    waiting.interrupt();
                 }
-                _waitingForStop.remove(t);
+                // the thread watching the train goes on for the others, and ends once none are waiting
+                _waitingForTrain.remove(t);
+                _stopSeen.remove(t);
                 _delaying.remove(t);
                 _activeActionList.remove(ix);
                 t=null;
@@ -320,19 +349,9 @@ public class AutoTrainAction {
      */
     protected synchronized void runStopActionsAtTripEnd() {
         AutoActiveTrain.AutoEngineer engineer = _autoActiveTrain.getAutoEngineer();
-        if (engineer == null || !engineer.isStopped()) {
-            return;
-        }
-        for (Map.Entry<TransitSectionAction, Thread> e : new ArrayList<>(_waitingForStop.entrySet())) {
-            TransitSectionAction tsa = e.getKey();
-            if (_activeActionList.contains(tsa) && tsa.getWaitingThread() == e.getValue()
-                    && isSeenInItsSection(tsa)) {
-                _waitingForStop.remove(tsa);
-                e.getValue().interrupt();
-                log.debug("{}: trip ended, running action {} for when the train stops in Section {}",
-                        _activeTrain.getTrainName(), tsa.getWhatCode(), tsa.getTargetTransitSection().getSectionName());
-                checkDelay(tsa);
-            }
+        if (engineer != null && engineer.isStopped()) {
+            log.debug("{}: trip ended with the train stopped", _activeTrain.getTrainName());
+            trainHasStopped();
         }
     }
 
@@ -377,8 +396,133 @@ public class AutoTrainAction {
             tsa.initialize();
             _activeActionList.remove(i);
         }
-        _waitingForStop.clear();
+        _waitingForTrain.clear();
+        _stopSeen.clear();
+        if (_trainWatch != null) {
+            _trainWatch.interrupt();
+            _trainWatch = null;
+        }
         _delaying.keySet().retainAll(_loadsAfterTripEnd);
+    }
+
+    /**
+     * Whether an action sets the train's speed itself, so that Dispatcher
+     * setting the train's speed afterwards undoes it.
+     *
+     * @param tsa the action
+     * @return true if it does
+     */
+    private static boolean setsSpeed(TransitSectionAction tsa) {
+        switch (tsa.getWhatCode()) {
+            case TransitSectionAction.SETCURRENTSPEED:
+            case TransitSectionAction.RAMPTRAINSPEED:
+            case TransitSectionAction.ESTOP:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * Note that a speed an action asked for was not set: Dispatcher is
+     * stopping the train or holding it stopped, or its operator has stopped it
+     * or is driving it. It is not tried again.
+     *
+     * @param tsa the action
+     */
+    private void speedNotSet(TransitSectionAction tsa) {
+        log.info("{}: the Transit action to set its speed to {}% in Section {} is not applied: "
+                + "the train is stopping, or is to stand, or is not running automatically",
+                _activeTrain.getTrainName(), tsa.getDataWhat1(), tsa.getTargetTransitSection().getSectionName());
+    }
+
+    // actions due before the train had its throttle, which they need; null once it has had one
+    private List<TransitSectionAction> _awaitingThrottle = new ArrayList<>();
+
+    /**
+     * Keep an action for when the train has its throttle, if it needs one and
+     * the train, just activated, has not been given one yet: as the actions
+     * for entering the Section it starts in. Later, a train without a
+     * throttle is being driven by an operator, and the action is ignored.
+     *
+     * @param tsa the action
+     * @return true if it was kept
+     */
+    private boolean keptForThrottle(TransitSectionAction tsa) {
+        if (_awaitingThrottle == null || _autoActiveTrain.getAutoEngineer() != null) {
+            return false;
+        }
+        switch (tsa.getWhatCode()) {
+            case TransitSectionAction.SETCURRENTSPEED:
+            case TransitSectionAction.RAMPTRAINSPEED:
+            case TransitSectionAction.ESTOP:
+            case TransitSectionAction.SETLIGHT:
+            case TransitSectionAction.STARTBELL:
+            case TransitSectionAction.STOPBELL:
+            case TransitSectionAction.SOUNDHORN:
+            case TransitSectionAction.SOUNDHORNPATTERN:
+            case TransitSectionAction.LOCOFUNCTION:
+                _awaitingThrottle.add(tsa);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * The train has been given a throttle, and its speed set: run the actions
+     * kept for that, those cleared meanwhile apart.
+     */
+    protected synchronized void throttleReady() {
+        List<TransitSectionAction> kept = _awaitingThrottle;
+        _awaitingThrottle = null;
+        if (kept != null) {
+            for (TransitSectionAction tsa : kept) {
+                if (_activeActionList.contains(tsa)) {
+                    executeAction(tsa);
+                }
+            }
+        }
+    }
+
+    /**
+     * Run an action for a Section's entry that sets the train's speed, once
+     * the train has handled the Block change that brought it into the
+     * Section. Handling that change, Dispatcher sets the train's own speed for
+     * the Block entered, which undid a speed set as the Section was entered:
+     * the Section's change is handled first, on the thread that reports it,
+     * and the Block's a few milliseconds later, from the train's queue of
+     * Block changes. The Block's change joins that queue during the event
+     * being handled now, so the action goes round the layout thread's queue
+     * (Swing thread) and then joins the train's queue behind it. It runs as an
+     * action for the Block's entry does: on the train's Block change thread,
+     * after the change has been handled. An action cleared meanwhile is not
+     * run.
+     *
+     * @param tsa the action
+     */
+    private void executeAfterBlockChanges(TransitSectionAction tsa) {
+        jmri.util.ThreadingUtil.runOnLayoutEventually(() -> queueBehindBlockChanges(tsa));
+    }
+
+    /**
+     * Run an action on the train's Block change thread, after the Block
+     * changes waiting in the train's queue have been handled. An action
+     * cleared meanwhile is not run.
+     *
+     * @param tsa the action
+     */
+    private void queueBehindBlockChanges(TransitSectionAction tsa) {
+        _activeTrain.queueBlockStateChange(() -> {
+            synchronized (this) {
+                if (_activeActionList.contains(tsa)) {
+                    executeAction(tsa);
+                } else {
+                    log.trace("Action Code[{}] cleared before the train's Block changes were handled",
+                            tsa.getWhatCode());
+                }
+            }
+        });
     }
 
     // this method is called when an event has occurred, to check if action should be delayed.
@@ -392,7 +536,7 @@ public class AutoTrainAction {
             Runnable r = new TSActionDelay(tsa, delay);
             Thread t = jmri.util.ThreadingUtil.newThread( r, "Check Delay on Action");
             tsa.setWaitingThread(t);
-            _delaying.put(tsa, t);
+            _delaying.put(tsa, System.nanoTime() + delay * 1_000_000L);
             t.start();
         }
     }
@@ -442,6 +586,9 @@ public class AutoTrainAction {
     public synchronized void executeAction(TransitSectionAction tsa) {
         if (tsa == null) {
             log.error("executeAction called with null TransitSectionAction");
+            return;
+        }
+        if (keptForThrottle(tsa)) {
             return;
         }
         Sensor s = null;
@@ -508,29 +655,26 @@ public class AutoTrainAction {
             case TransitSectionAction.PRESTARTRESUME:
                 // set current speed either higher or lower than current value
                 log.trace("Resume After Prestart Setting Target[{}] Section:[{}]",tsa.getDataWhat1Float(),tsa.getTargetTransitSection().getSectionName());
-                _autoActiveTrain.setTargetSpeedByPass (tsa.getDataWhat2Float(),tsa.getDataWhat1Float());
+                _autoActiveTrain.startAfterDelay(tsa.getDataWhat2Float(), tsa.getDataWhat1Float());
                 completedAction(tsa);
                 break;
             case TransitSectionAction.SETCURRENTSPEED:
                 // set current speed either higher or lower than current value
                 log.trace("Set Current Speed Section:[{}]",tsa.getTargetTransitSection().getSectionName());
-                temp = tsa.getDataWhat1();
-                float spd = temp * 0.01f;
-                if (spd > _autoActiveTrain.getMaxSpeed()) {
-                    spd = _autoActiveTrain.getMaxSpeed();
+                // its speed factor and maximum speed are applied as the speed is set
+                if (!_autoActiveTrain.setSpeedForAction(tsa.getDataWhat1() * 0.01f)) {
+                    speedNotSet(tsa);
+                } else if (tsa.getDataWhat1() <= 0) {
+                    stoppedByAction();
                 }
-                _autoActiveTrain.getAutoEngineer().setSpeedImmediate(spd * _autoActiveTrain.getSpeedFactor());
                 completedAction(tsa);
                 break;
             case TransitSectionAction.RAMPTRAINSPEED:
                 // set current speed to target using specified ramp rate
                 log.trace("Set Ramp Speed Section:[{}]",tsa.getTargetTransitSection().getSectionName());
-                temp = tsa.getDataWhat1();
-                float spdx = temp * 0.01f;
-                if (spdx > _autoActiveTrain.getMaxSpeed()) {
-                    spdx = _autoActiveTrain.getMaxSpeed();
+                if (!_autoActiveTrain.rampToSpeedForAction(tsa.getDataWhat1() * 0.01f)) {
+                    speedNotSet(tsa);
                 }
-                _autoActiveTrain.setTargetSpeed(spdx * _autoActiveTrain.getSpeedFactor());
                 completedAction(tsa);
                 break;
             case TransitSectionAction.TOMANUALMODE:
@@ -697,7 +841,9 @@ public class AutoTrainAction {
                 break;
             case TransitSectionAction.ESTOP:
                 log.trace("EStop Section:[{}]",tsa.getTargetTransitSection().getSectionName());
-                _autoActiveTrain.getAutoEngineer().setSpeedImmediate(-1);
+                if (_autoActiveTrain.setSpeedForAction(-1.0f)) {
+                    stoppedByAction();
+                }
                 break;
             default:
                 log.error("illegal What code - {} - in call to executeAction  Section:[{}]",
@@ -707,46 +853,45 @@ public class AutoTrainAction {
     }
 
     /**
-     * Continue an action that a thread of its own has been waiting on: a
-     * delay, or the train stopping or starting. The waiting thread holds no
-     * lock; the action changes the train and may set sensors, so it continues
-     * on the layout thread (Swing thread), where the train's Block changes are
-     * handled under this object's lock. An action cleared while the step was
-     * waiting to run, which also interrupts its thread, is not continued.
-     *
-     * @param tsa  the action
-     * @param step what to do next for it
-     */
-    private void continueOnLayoutThread(TransitSectionAction tsa, Runnable step) {
-        jmri.util.ThreadingUtil.runOnLayoutEventually(() -> {
-            synchronized (this) {
-                if (_activeActionList.contains(tsa)) {
-                    step.run();
-                } else {
-                    log.trace("Action Code[{}] cleared before it could continue", tsa.getWhatCode());
-                }
-            }
-        });
-    }
-
-    /**
-     * Run an action whose delay is up, on the layout thread (Swing thread),
-     * as {@link #continueOnLayoutThread}; also a Load Train Info action kept
-     * when the train ended its trip.
+     * Run an action whose delay is up. The thread that waited holds no lock;
+     * the action changes the train and may set sensors, so it runs on the
+     * layout thread (Swing thread), where the train's Block changes are
+     * handled under this object's lock. Threads given the same delay wake in
+     * any order, so any action due before this one whose thread is still to
+     * get here is run first: actions for one event with the same delay run in
+     * the order the Transit lists them. An action cleared while this was
+     * waiting to run, which also interrupts its thread, is not run.
      *
      * @param tsa the action
      */
     private void runAfterDelay(TransitSectionAction tsa) {
         jmri.util.ThreadingUtil.runOnLayoutEventually(() -> {
             synchronized (this) {
-                _delaying.remove(tsa);
-                if (_activeActionList.contains(tsa) || _loadsAfterTripEnd.remove(tsa)) {
-                    executeAction(tsa);
-                } else {
-                    log.trace("Action Code[{}] cleared before its delay was up", tsa.getWhatCode());
+                Long due = _delaying.get(tsa);
+                if (due == null) {
+                    log.trace("Action Code[{}] has been run, or was cleared before its delay was up", tsa.getWhatCode());
+                    return;
+                }
+                for (TransitSectionAction t : new ArrayList<>(_delaying.keySet())) {
+                    Long itsDue = _delaying.get(t);
+                    // none if one before it has ended the train's trip, and so cleared it
+                    if (itsDue != null && itsDue - due <= 0) {
+                        _delaying.remove(t);
+                        runDelayed(t);
+                    }
                 }
             }
         });
+    }
+
+    private void runDelayed(TransitSectionAction tsa) {
+        // a Load Train Info action kept when the train ended its trip is no longer in the active list
+        if (_activeActionList.contains(tsa) && tsa.getWhenCode() == TransitSectionAction.ENTRY && setsSpeed(tsa)) {
+            // the delay may be so short that the Block's change is still waiting to be handled
+            queueBehindBlockChanges(tsa);
+        } else if (_activeActionList.contains(tsa) || _loadsAfterTripEnd.remove(tsa)) {
+            executeAction(tsa);
+        }
     }
 
     /**
@@ -870,79 +1015,188 @@ public class AutoTrainAction {
     }
 
     /**
-     * A runnable to monitor whether the autoActiveTrain is moving or stopped.
+     * Whether the train has stopped, as the actions for when it stops, or next
+     * starts, go by. A train whose speed is 0 only until Dispatcher sets it
+     * running again, once the next Section is allocated to it or the signal
+     * clears, has not. It has if an action or its operator stopped it, if it
+     * is pausing or has ended its trip, or once it has stood for a second
+     * ({@link AutoActiveTrain.AutoEngineer#isStopMomentary()}).
+     *
+     * @param engineer the train's engineer
+     * @return true if it has stopped
+     */
+    private boolean hasStopped(AutoActiveTrain.AutoEngineer engineer) {
+        if (!engineer.isStopped()) {
+            return false;
+        }
+        switch (_activeTrain.getStatus()) {
+            case ActiveTrain.STOPPED:
+            case ActiveTrain.PAUSED:
+            case ActiveTrain.DONE:
+                return true;
+            default:
+                return !engineer.isStopMomentary();
+        }
+    }
+
+    /**
+     * Have an action wait for the train to stop, or to start. An action for
+     * when it starts waits for it to stop first, unless it is standing now: it
+     * has stopped, or has not moved off since it was given its throttle, or
+     * has none, as before its first start or while an operator drives it.
+     *
+     * @param tsa the action
+     */
+    private void waitForTrain(TransitSectionAction tsa) {
+        if (!_waitingForTrain.contains(tsa)) {
+            _waitingForTrain.add(tsa);
+        }
+        if (tsa.getWhenCode() == TransitSectionAction.TRAINSTART) {
+            AutoActiveTrain.AutoEngineer engineer = _autoActiveTrain.getAutoEngineer();
+            if (engineer == null || hasStopped(engineer) || (engineer.isStopped() && !engineer.hasRun())) {
+                _stopSeen.add(tsa);
+            }
+        }
+        if (_trainWatch == null) {
+            _trainWatch = jmri.util.ThreadingUtil.newThread(new MonitorTrain(),
+                    "Monitor Train Transit Action " + _activeTrain.getDccAddress());
+            _trainWatch.start();
+        }
+        tsa.setWaitingThread(_trainWatch);
+    }
+
+    /**
+     * An action has set the train's speed to 0. Run the actions waiting for
+     * the train to stop, after the one being run now, however soon Dispatcher
+     * sets the train running again.
+     */
+    private void stoppedByAction() {
+        AutoActiveTrain.AutoEngineer engineer = _autoActiveTrain.getAutoEngineer();
+        if (engineer != null && engineer.isStopped()) {
+            jmri.util.ThreadingUtil.runOnLayoutEventually(this::trainHasStopped);
+        }
+    }
+
+    /**
+     * The train has stopped: run the actions waiting for that, and have those
+     * waiting for it to start run when it next does. Called on the layout
+     * thread (Swing thread).
+     */
+    protected synchronized void trainHasStopped() {
+        runWaiting(dueAtStop());
+    }
+
+    /**
+     * Find the actions to run as the train has stopped, and note the stop for
+     * those waiting for the train to start.
+     *
+     * @return the actions for when the train stops whose Section it is seen
+     *         in, in the order they were set up
+     */
+    private List<TransitSectionAction> dueAtStop() {
+        List<TransitSectionAction> due = new ArrayList<>();
+        for (TransitSectionAction tsa : _waitingForTrain) {
+            if (tsa.getWhenCode() == TransitSectionAction.TRAINSTART) {
+                _stopSeen.add(tsa);
+            } else if (isSeenInItsSection(tsa)) {
+                due.add(tsa);
+            }
+        }
+        return due;
+    }
+
+    /**
+     * Look at the train for the actions waiting for it to stop or to start.
+     *
+     * @return the actions to run now, in the order they were set up
+     */
+    private synchronized List<TransitSectionAction> lookAtTrain() {
+        AutoActiveTrain.AutoEngineer engineer = _autoActiveTrain.getAutoEngineer();
+        List<TransitSectionAction> due = new ArrayList<>();
+        if (engineer == null) {
+            // no throttle yet, or an operator drives it: it next starts when it is given one
+            for (TransitSectionAction tsa : _waitingForTrain) {
+                if (tsa.getWhenCode() == TransitSectionAction.TRAINSTART) {
+                    _stopSeen.add(tsa);
+                }
+            }
+        } else if (hasStopped(engineer)) {
+            due = dueAtStop();
+        } else if (!engineer.isStopped() && engineer.getTargetSpeed() > 0.0f) {
+            // told to go, as well as its throttle showing a speed: LocoNet's echo of the speed before can
+            // show for a moment on one just told to stop
+            for (TransitSectionAction tsa : _waitingForTrain) {
+                if (_stopSeen.contains(tsa)) {
+                    due.add(tsa);
+                }
+            }
+        }
+        return due;
+    }
+
+    /**
+     * Run actions that have been waiting for the train to stop or to start,
+     * one after another: each now, or when its delay is up. All those due at
+     * one stop are run by one call, so none is left out by the train starting
+     * again. If one ends the train's trip, that has run the rest already, or
+     * cleared them.
+     *
+     * @param due the actions, in the order the Transit lists them
+     */
+    private synchronized void runWaiting(List<TransitSectionAction> due) {
+        for (TransitSectionAction tsa : due) {
+            if (_waitingForTrain.remove(tsa)) {
+                _stopSeen.remove(tsa);
+                log.debug("{}: train {}, action {} in Section {} is due", _activeTrain.getTrainName(),
+                        tsa.getWhenCode() == TransitSectionAction.TRAINSTART ? "started" : "stopped",
+                        tsa.getWhatCode(), tsa.getTargetTransitSection().getSectionName());
+                checkDelay(tsa);
+            }
+        }
+    }
+
+    /**
+     * @return true if the thread asking is the one watching the train, and an
+     *         action is waiting for it to stop or start; otherwise the thread
+     *         is to end
+     */
+    private synchronized boolean isWatchingTrain() {
+        if (_trainWatch != Thread.currentThread()) {
+            return false;
+        }
+        if (_waitingForTrain.isEmpty()) {
+            _trainWatch = null;
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * A runnable to monitor whether the autoActiveTrain is moving or stopped,
+     * for as long as an action is waiting for it to stop or start. One thread
+     * does so for all of them.
      * Note: If train stops to do work with a manual throttle, this thread will
      * continue to wait until auto operation is resumed.
      */
     class MonitorTrain implements Runnable {
 
-        public MonitorTrain(TransitSectionAction tsa) {
-            _tsa = tsa;
-        }
-
         @Override
         public void run() {
-            if (_tsa != null) {
-                boolean waitingOnTrain = true;
-                if (_tsa.getWhenCode() == TransitSectionAction.TRAINSTOP) {
-                    try {
-                        while (waitingOnTrain) {
-                            if ((_autoActiveTrain.getAutoEngineer() != null)
-                                    && (_autoActiveTrain.getAutoEngineer().isStopped())
-                                    && isSeenInItsSection(_tsa)) {
-                                waitingOnTrain = false;
-                            } else {
-                                Thread.sleep(_delay);
-                            }
-                        }
-                        continueOnLayoutThread(_tsa, () -> {
-                            // unless the train's trip has ended and run it already
-                            if (_waitingForStop.remove(_tsa) != null) {
-                                checkDelay(_tsa);
-                            }
-                        });
-                    } catch (InterruptedException e) {
-                        // interrupting will cause termination without executing the action
+            try {
+                while (isWatchingTrain()) {
+                    List<TransitSectionAction> due = lookAtTrain();
+                    if (!due.isEmpty()) {
+                        // This thread holds no lock. The actions change the train and may set sensors, so they
+                        // run on the layout thread (Swing thread), where the train's Block changes are handled.
+                        jmri.util.ThreadingUtil.runOnLayout(() -> runWaiting(due));
                     }
-                } else if (_tsa.getWhenCode() == TransitSectionAction.TRAINSTART) {
-                    if ( _autoActiveTrain.getThrottle() != null
-                            && _autoActiveTrain.getAutoEngineer() != null
-                            && !_autoActiveTrain.getAutoEngineer().isStopped()) {
-                        // if train is not currently stopped, wait for it to stop
-                        boolean waitingForStop = true;
-                        try {
-                            while (waitingForStop) {
-                                if ((_autoActiveTrain.getAutoEngineer() != null)
-                                        && (_autoActiveTrain.getAutoEngineer().isStopped())) {
-                                    waitingForStop = false;
-                                } else {
-                                    Thread.sleep(_delay);
-                                }
-                            }
-                        } catch (InterruptedException e) {
-                            // interrupting will cause termination without executing the action
-                        }
-                    }
-                    // train is stopped, wait for it to start
-                    try {
-                        while (waitingOnTrain) {
-                            if ( _autoActiveTrain.getThrottle() != null
-                                    && _autoActiveTrain.getAutoEngineer() != null
-                                    && !_autoActiveTrain.getAutoEngineer().isStopped()) {
-                                waitingOnTrain = false;
-                            } else {
-                                Thread.sleep(_delay);
-                            }
-                        }
-                        continueOnLayoutThread(_tsa, () -> checkDelay(_tsa));
-                    } catch (InterruptedException e) {
-                        // interrupting will cause termination without executing the action
-                    }
+                    Thread.sleep(_delay);
                 }
+            } catch (InterruptedException e) {
+                // interrupting will cause termination without executing the actions
             }
         }
-        private int _delay = 50;
-        private TransitSectionAction _tsa = null;
+        private final int _delay = 50;
     }
 
     /**

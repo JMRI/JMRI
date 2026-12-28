@@ -73,6 +73,26 @@ public class AutoTrainActionTest {
                 "the delayed action set the sensor on the layout thread");
     }
 
+    // Each delay is counted down by a thread of its own, and threads given the same delay wake in any order.
+    @Test
+    public void testActionsWithTheSameDelayRunInTheOrderListed() {
+        TransitSection ts = new TransitSection(new DefaultSection("TS1"), 1, Section.FORWARD);
+        List<String> listed = new ArrayList<>();
+        List<String> ran = Collections.synchronizedList(new ArrayList<>());
+        for (int i = 1; i <= 20; i++) {
+            Sensor sensor = InstanceManager.sensorManagerInstance().provideSensor("IS" + i);
+            sensor.addPropertyChangeListener("KnownState", e -> ran.add(sensor.getSystemName()));
+            listed.add(sensor.getSystemName());
+            ts.addAction(new TransitSectionAction(TransitSectionAction.ENTRY,
+                    TransitSectionAction.SETSENSORACTIVE, 50, 0, 0, "", sensor.getSystemName()));
+        }
+
+        newAction().addTransitSection(ts);
+
+        JUnitUtil.waitFor(() -> ran.size() >= listed.size(), "all the actions run");
+        Assertions.assertEquals(listed, new ArrayList<>(ran), "in the order the Transit lists them");
+    }
+
     @Test
     public void testActionClearedWhileWaitingToContinueDoesNotRun() throws InterruptedException {
         Sensor sensor = InstanceManager.sensorManagerInstance().provideSensor("IS1");
