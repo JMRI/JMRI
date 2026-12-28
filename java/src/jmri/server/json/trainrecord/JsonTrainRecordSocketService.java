@@ -4,14 +4,16 @@ import static jmri.server.json.JSON.GET;
 import static jmri.server.json.JSON.NAME;
 import static jmri.server.json.JSON.POST;
 import static jmri.server.json.trainrecord.JsonTrainRecordServiceFactory.TRAIN_RECORD;
+import static jmri.server.json.trainrecord.JsonTrainRecordServiceFactory.TRAIN_RECORDS;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.io.IOException;
-import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.annotation.Nonnull;
 
@@ -22,17 +24,22 @@ import jmri.server.json.JsonConnection;
 import jmri.server.json.JsonException;
 import jmri.server.json.JsonRequest;
 import jmri.server.json.JsonSocketService;
+import jmri.util.ThreadingUtil;
 
 /**
  * Train records over a JSON socket: a client that asks for a train record,
- * or for the list, is sent the record again each time it changes.
+ * or for the list, is sent the record again each time it changes. One that asks
+ * for the list is sent the list again when a record is added or removed.
  *
  * @author Keith Bruce Copyright (C) 2026
  * @since 5.19.2
  */
 public class JsonTrainRecordSocketService extends JsonSocketService<JsonTrainRecordHttpService> {
 
-    private final Map<TrainRecord, PropertyChangeListener> listeners = new HashMap<>();
+    // added to on the connection's thread, and used on the layout thread (Swing thread)
+    private final Map<TrainRecord, PropertyChangeListener> listeners = new ConcurrentHashMap<>();
+    private final PropertyChangeListener recordsListener = evt -> ThreadingUtil.runOnLayoutEventually(this::sendList);
+    private volatile boolean listed = false; // the client has asked for the list, and is still there
 
     /**
      * @param connection the connection to the client
@@ -62,23 +69,62 @@ public class JsonTrainRecordSocketService extends JsonSocketService<JsonTrainRec
 
     @Override
     public void onList(String type, JsonNode data, JsonRequest request) throws IOException, JsonException {
-        for (TrainRecord r : InstanceManager.getDefault(TrainRecordManager.class).getRecords()) {
+        TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
+        synchronized (this) {
+            if (!listed) {
+                listed = true;
+                manager.addPropertyChangeListener(TrainRecordManager.PROPERTY_RECORDS, recordsListener);
+            }
+        }
+        for (TrainRecord r : manager.getRecords()) {
             listen(r);
         }
         connection.sendMessage(service.doGetList(type, data, request), request.id);
     }
 
+    /** A record was added or removed: send the list again, and each listed record as it changes. */
+    private void sendList() {
+        if (!listed) {
+            return;
+        }
+        List<TrainRecord> records = InstanceManager.getDefault(TrainRecordManager.class).getRecords();
+        for (TrainRecord r : listeners.keySet()) {
+            if (!records.contains(r)) {
+                r.removePropertyChangeListener(listeners.remove(r));
+            }
+        }
+        records.forEach(this::listen);
+        try {
+            connection.sendMessage(service.doGetList(TRAIN_RECORDS, connection.getObjectMapper().createObjectNode(),
+                    new JsonRequest(connection.getLocale(), connection.getVersion(), GET, 0)), 0);
+        } catch (IOException | JsonException ex) {
+            // the client has gone; the connection closes the service
+            log.debug("could not send the train records: {}", ex.getMessage());
+            stopListing();
+        }
+    }
+
+    private synchronized void stopListing() {
+        if (listed) {
+            listed = false;
+            InstanceManager.getDefault(TrainRecordManager.class)
+                    .removePropertyChangeListener(TrainRecordManager.PROPERTY_RECORDS, recordsListener);
+        }
+    }
+
     @Override
     public void onClose() {
+        stopListing();
         listeners.forEach((r, l) -> r.removePropertyChangeListener(l));
         listeners.clear();
     }
 
     private void listen(TrainRecord record) {
-        if (record != null && !listeners.containsKey(record)) {
+        if (record != null) {
             PropertyChangeListener l = evt -> changed(record, evt);
-            listeners.put(record, l);
-            record.addPropertyChangeListener(l);
+            if (listeners.putIfAbsent(record, l) == null) {
+                record.addPropertyChangeListener(l);
+            }
         }
     }
 

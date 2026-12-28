@@ -299,13 +299,16 @@ code {
 				</tr>
 				<tr>
 					<td><code>{"type":"trainRecord","data":{"name":"Express"}}</code></td>
-					<td><code>{"type":"trainRecord","data":{"name":"Express","rosterEntry":"Class 47","placed":true,"blocks":["IB12","IB11"],"frontKnown":true,"confidence":"CONFIRMED"}}</code></td>
+					<td><code>{"type":"trainRecord","data":{"name":"Express","rosterEntry":"Class 47","placed":true,"blocks":["IB12","IB11"],"blockNames":["Platform 1","West"],"frontKnown":true,"confidence":"CONFIRMED","state":"Confirmed","why":"..."}}</code></td>
 					<td>where train tracking places the train "Express": the Blocks it is in, front first, and how sure it is
-						(CONFIRMED, ESTIMATED, AMBIGUOUS, STALLED or LOST); sent again whenever it changes</td>
+						(CONFIRMED, ESTIMATED, AMBIGUOUS, STALLED or LOST); sent again whenever it changes.
+						<span class="since">since 5.19.4</span><code>blockNames</code> has the Blocks' names,
+						<code>state</code> says how sure it is and <code>why</code> why the train is taken to be there,
+						in words in JMRI's language</td>
 				</tr>
 				<tr>
 					<td><code>{"type":"trainRecord","method":"post","data":{"name":"Express","block":"Platform 2"}}</code></td>
-					<td><code>{"type":"trainRecord","data":{"name":"Express","rosterEntry":"Class 47","placed":true,"blocks":["IB20"],"frontKnown":false,"confidence":"CONFIRMED"}}</code></td>
+					<td><code>{"type":"trainRecord","data":{"name":"Express","rosterEntry":"Class 47","placed":true,"blocks":["IB20"],"blockNames":["Platform 2"],"frontKnown":false,"confidence":"CONFIRMED", ...}}</code></td>
 					<td>correct train tracking: the train is in this Block alone. <code>"emptyBlock"</code> instead says no
 						train is in a Block. Corrections need the Correct where trains are permission: with the permission
 						system on, log in with <code>sessionLogin</code> and send its token as <code>"token"</code></td>
@@ -313,7 +316,8 @@ code {
 				<tr>
 					<td><code>{"list":"trainRecords"}</code></td>
 					<td><code>[{"type":"trainRecord","data":{"name":"Express", ...}}]</code></td>
-					<td>list every train record; each is sent again whenever it changes</td>
+					<td>list every train record; each is sent again whenever it changes, and
+						<span class="since">since 5.19.4</span>the list when one is added or removed</td>
 				</tr>
 				<tr>
 					<td><code>{"type":"memory","data":{"name":"IMCURRENTTIME"}}</code></td>

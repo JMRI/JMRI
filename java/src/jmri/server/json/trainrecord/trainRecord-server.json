@@ -24,6 +24,21 @@
                 "type": "string"
             }
         },
+        "blockNames": {
+            "type": "array",
+            "description": "User names of those Blocks, or system names where they have none, in the same order",
+            "items": {
+                "type": "string"
+            }
+        },
+        "state": {
+            "type": "string",
+            "description": "How sure train tracking is of where the train is, in words in JMRI's language; empty if it is not on the layout"
+        },
+        "why": {
+            "type": "string",
+            "description": "Why the train is taken to be there, or to have left, in words in JMRI's language; empty if there is nothing to say"
+        },
         "frontKnown": {
             "type": "boolean",
             "description": "True if the first Block is known to hold the train's front"
@@ -47,6 +62,9 @@
         "rosterEntry",
         "placed",
         "blocks",
+        "blockNames",
+        "state",
+        "why",
         "frontKnown",
         "confidence"
     ]

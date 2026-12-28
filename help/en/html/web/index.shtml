@@ -176,6 +176,13 @@
       include Turnouts, Sensors, Routes etc. See <a href="TablesServlet.shtml">Tables Servlet</a>
       for more information.</p>
 
+      <h3 id="trainPositions">Train Positions</h3>
+
+      <p><span class="since">since 5.19.4</span>The page at <a href=
+      "http://localhost:12080/trainPositions">http://localhost:12080/trainPositions</a>, in the
+      Tables menu, shows where JMRI has each train, and changes as the trains move. See <a href=
+      "../../package/jmri/jmrit/trainrecord/TrainTracking.shtml#web">Train Tracking</a>.</p>
+
       <h3><a id="frames" href="FrameServlet.shtml">Windows</a>
       </h3>
       <!-- frameServlet intro -->
