@@ -442,6 +442,11 @@ public class DestinationPoints extends jmri.implementation.AbstractNamedBean {
                 routeDetails.remove(0);
             }
         }
+        // Mark the route's blocks as used now, and not in the first step, which is run later. A route over
+        // the same blocks can be asked for before that, such as the next one of the stacked routes.
+        if (getEntryExitType() == EntryExitPairs.FULLINTERLOCK) {
+            blocks.stream().skip(1).forEach(lb -> lb.setUseExtraColor(true));
+        }
         /* The route is set in steps on the layout thread. Each step sets one turnout and schedules
          the next one, so nothing waits while the turnouts move and the panel, including the
          flashing of the NX buttons, carries on as normal. */

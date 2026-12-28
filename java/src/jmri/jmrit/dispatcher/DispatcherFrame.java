@@ -1498,8 +1498,21 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                 releaseAllocatedSection(allocatedSections.get(k - 1), true);
             }
         }
+        // the Section may be released by the Auto Allocator: until it is, it is still the train's last one
+        queueWaitForEmpty();
         at.removeLastAllocatedSection();
         return true;
+    }
+
+    /**
+     * Whether a holding is that of the Entry/Exit route a Section was added to
+     * the end of a train's Transit for, by {@link #extendActiveTrainsPath}: it
+     * is set for the train, though the train may not have come to it yet.
+     */
+    private static boolean isRouteAddedTo(@CheckForNull ActiveTrain at, Section s, Block b, jmri.BlockHolders.Holding h) {
+        return at != null && h.getKind() == jmri.BlockHolders.Kind.ENTRY_EXIT && s == at.getEndBlockSection()
+                && s.containsBlock(b) && at.getTransit().getTransitSectionList().stream()
+                        .anyMatch(ts -> ts.getSection() == s && ts.isTemporary());
     }
 
     // cancel the automatic restart request of an Active Train from the button in the Dispatcher window
@@ -4253,7 +4266,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             blocks.addAll(LayoutCrossings.getBlocksCrossing(b));
         }
         for (Block b : blocks) {
-            jmri.BlockHolders.Holding h = holders.getHolding(b, x -> keepsOff(x, at));
+            jmri.BlockHolders.Holding h = holders.getHolding(b, x -> keepsOff(x, at) && !isRouteAddedTo(at, s, b, x));
             if (h != null) {
                 return h;
             }
