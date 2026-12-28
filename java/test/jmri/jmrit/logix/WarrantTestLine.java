@@ -4,10 +4,13 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import jmri.BeanSetting;
 import jmri.InstanceManager;
 import jmri.Sensor;
+import jmri.ShutDownManager;
+import jmri.ShutDownTask;
 import jmri.SignalHead;
 import jmri.SignalHeadManager;
 import jmri.Turnout;
@@ -76,6 +79,16 @@ class WarrantTestLine {
     void dispose() {
         warrants.forEach(w -> w.stopWarrant(true, true));
         warrants.clear();
+        // these wait for a warrant to end before they run the next
+        JUnitUtil.waitFor(() -> Thread.getAllStackTraces().keySet().stream()
+                .noneMatch(t -> t.getName().startsWith("CheckForTermination")), "no warrant is about to be run");
+        InstanceManager.getDefault(WarrantManager.class).dispose();
+        ShutDownManager sdm = InstanceManager.getNullableDefault(ShutDownManager.class);
+        if (sdm != null) {
+            sdm.getRunnables().stream().filter(r -> r instanceof WarrantShutdownTask)
+                    .map(r -> (ShutDownTask) r).collect(Collectors.toList()).forEach(sdm::deregister);
+        }
+        JUnitUtil.deregisterBlockManagerShutdownTask();
         JUnitUtil.tearDown();
     }
 
