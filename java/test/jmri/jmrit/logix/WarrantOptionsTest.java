@@ -15,7 +15,6 @@ import jmri.InstanceManager;
 import jmri.Turnout;
 import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
-import jmri.util.JmriJFrame;
 import jmri.util.ThreadingUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
 
