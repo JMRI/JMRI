@@ -306,6 +306,7 @@ public class WarrantRunningTest {
 
     @BeforeEach
     public void setUp(@TempDir File tempDir) throws IOException {
+        JUnitUtil.setUp();
         line = new WarrantTestLine(tempDir);
     }
 
@@ -315,6 +316,7 @@ public class WarrantRunningTest {
         JUnitAppender.suppressWarnMessageStartsWith("No room for train");
         line.dispose();
         line = null;
+        JUnitUtil.tearDown();
     }
 
 }

@@ -235,6 +235,7 @@ public class WarrantOptionsTest {
 
     @BeforeEach
     public void setUp(@TempDir File tempDir) throws IOException {
+        JUnitUtil.setUp();
         line = new WarrantTestLine(tempDir);
         caller = new WarrantRoute() {
             @Override
@@ -272,6 +273,7 @@ public class WarrantOptionsTest {
         routes.clear();
         line.dispose();
         line = null;
+        JUnitUtil.tearDown();
     }
 
 }

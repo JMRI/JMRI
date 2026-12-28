@@ -196,6 +196,7 @@ public class WarrantHeadDetectionTest {
 
     @BeforeEach
     public void setUp(@TempDir File tempDir) throws IOException {
+        JUnitUtil.setUp();
         line = new WarrantTestLine(tempDir);
         // a Layout Editor Block for each occupancy block, as they are often made from
         BlockManager bm = InstanceManager.getDefault(BlockManager.class);
@@ -223,6 +224,7 @@ public class WarrantHeadDetectionTest {
         tracks.clear();
         line.dispose();
         line = null;
+        JUnitUtil.tearDown();
     }
 
 }

@@ -37,12 +37,12 @@ class WarrantTestLine {
     private final List<Warrant> warrants = new ArrayList<>();
 
     /**
-     * Set up JMRI and the layout.
+     * Set up the layout. The test calls JUnitUtil.setUp() before this, and
+     * JUnitUtil.tearDown() after {@link #dispose()}.
      *
      * @param tempDir folder for the profile
      */
     WarrantTestLine(File tempDir) throws IOException {
-        JUnitUtil.setUp();
         JUnitUtil.resetProfileManager(new jmri.profile.NullProfile(tempDir));
         JUnitUtil.initDebugThrottleManager();
         JUnitUtil.initRosterConfigManager();
@@ -89,7 +89,6 @@ class WarrantTestLine {
                     .map(r -> (ShutDownTask) r).collect(Collectors.toList()).forEach(sdm::deregister);
         }
         JUnitUtil.deregisterBlockManagerShutdownTask();
-        JUnitUtil.tearDown();
     }
 
     OBlock block(String name) {
