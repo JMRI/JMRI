@@ -67,6 +67,14 @@ public class TrainTrackingPreferences extends AbstractPreferencesManager {
      */
     public static final double DEFAULT_ARRIVAL_ALLOWANCE = 1.5;
 
+    /**
+     * The name of the property and preference for Block values naming the
+     * trains that train tracking places there.
+     *
+     * @since 5.19.4
+     */
+    public static final String BLOCK_VALUES_FOLLOW_TRAINS = "blockValuesFollowTrains"; // NOI18N
+
     /** The least arrival allowance: no slower than the profile. */
     public static final double MIN_ARRIVAL_ALLOWANCE = 1.0;
 
@@ -103,6 +111,7 @@ public class TrainTrackingPreferences extends AbstractPreferencesManager {
             setManualTrainsHoldTrack(preferences.getBoolean(MANUAL_TRAINS_HOLD_TRACK, false));
             setRecordSessions(preferences.getBoolean(RECORD_SESSIONS, false));
             setInitialized(profile, true);
+            setBlockValuesFollowTrains(preferences.getBoolean(BLOCK_VALUES_FOLLOW_TRAINS, false));
         }
     }
 
@@ -112,6 +121,11 @@ public class TrainTrackingPreferences extends AbstractPreferencesManager {
         Preferences preferences = ProfileUtils.getPreferences(profile, getClass(), true);
         preferences.putInt(STOPPING_TIME, stoppingTime);
         preferences.putDouble(ARRIVAL_ALLOWANCE, arrivalAllowance);
+        if (blockValuesFollowTrains) {
+            preferences.putBoolean(BLOCK_VALUES_FOLLOW_TRAINS, true);
+        } else {
+            preferences.remove(BLOCK_VALUES_FOLLOW_TRAINS); // saved only when on
+        }
         if (manualTrainsHoldTrack) {
             preferences.putBoolean(MANUAL_TRAINS_HOLD_TRACK, true);
         } else {
@@ -211,6 +225,33 @@ public class TrainTrackingPreferences extends AbstractPreferencesManager {
         boolean old = recordSessions;
         recordSessions = record;
         firePropertyChange(RECORD_SESSIONS, old, record);
+    }
+
+    private boolean blockValuesFollowTrains = false;
+
+    /**
+     * @return true if each Block's value is made to name the train that train
+     *         tracking places there; off unless chosen
+     * @see BlockValuesFollowTrains
+     * @since 5.19.4
+     */
+    public boolean isBlockValuesFollowTrains() {
+        return blockValuesFollowTrains;
+    }
+
+    /**
+     * @param follow true to make each Block's value name the train that train
+     *               tracking places there
+     * @see BlockValuesFollowTrains
+     * @since 5.19.4
+     */
+    public void setBlockValuesFollowTrains(boolean follow) {
+        boolean old = blockValuesFollowTrains;
+        blockValuesFollowTrains = follow;
+        if (follow || old) {
+            InstanceManager.getDefault(BlockValuesFollowTrains.class).setActive(follow);
+        }
+        firePropertyChange(BLOCK_VALUES_FOLLOW_TRAINS, old, follow);
     }
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(TrainTrackingPreferences.class);

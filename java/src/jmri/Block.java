@@ -576,7 +576,8 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
      * Whether the Block's value was passed along by the Block itself rather
      * than set by {@link #setValue(Object)}: taken from a neighbouring Block
      * as a train entered, or restored after the Block was unoccupied only
-     * briefly. Where trains run close together a value passed along can be
+     * briefly; or worked out by train tracking, while Block values follow it.
+     * Where trains run close together a value passed along can be
      * another train's, since which neighbour a train came from is a guess.
      *
      * @return true if the value was passed along; false if it was set, or
@@ -589,11 +590,15 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
 
     /**
      * Take a value passed along: from a neighbouring Block as a train
-     * enters, or the value restored after a brief drop-out.
+     * enters, the value restored after a brief drop-out, or the train that
+     * train tracking has worked out is here. Unlike a value set by
+     * {@link #setValue(Object)}, it isn't taken as news of where a train is;
+     * see {@link #isValueFollowed()}.
      *
-     * @param value the value
+     * @param value the value, or null for none
+     * @since 5.19.4
      */
-    private void followValue(Object value) {
+    public void followValue(@CheckForNull Object value) {
         _following = true;
         try {
             setValue(value);

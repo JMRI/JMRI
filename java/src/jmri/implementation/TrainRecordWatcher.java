@@ -1237,6 +1237,9 @@ public class TrainRecordWatcher {
         if (block.isValueFollowed() && !placer.useFollowedValues()) {
             return null;
         }
+        if (BlockValuesFollowTrains.isWritten(block)) {
+            return null; // it came from a train's record, so it says nothing new
+        }
         return block.getValue();
     }
 
