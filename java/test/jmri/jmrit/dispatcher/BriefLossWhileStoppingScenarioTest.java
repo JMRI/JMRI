@@ -75,12 +75,7 @@ public class BriefLossWhileStoppingScenarioTest {
     @Test
     public void testLostAsTheTailLeaves() throws IOException, NamedBean.BadNameException {
         ActiveTrain at = runIntoMain(this::byDistance);
-        ThreadingUtil.runOnLayout(() -> Objects.requireNonNull(s.block("West").getSensor())
-                .addPropertyChangeListener(Sensor.PROPERTY_KNOWN_STATE, e -> {
-                    if (Integer.valueOf(Sensor.INACTIVE).equals(e.getNewValue())) {
-                        setMain(Sensor.INACTIVE);
-                    }
-                }));
+        loseMainAsWestEmpties();
         s.waitFor(() -> s.block("Main").getState() == Block.UNOCCUPIED, "lost in Main");
         seenAgainAfter(100);
         assertStopsAt(at, 900.0);
@@ -207,6 +202,73 @@ public class BriefLossWhileStoppingScenarioTest {
         assertTrue(SimulationTestUtil.truth(train).getSpeedMmPerSecond() > 0.0, "still running");
     }
 
+    /**
+     * On its way, in the middle of its route, the detector of its head's Block
+     * loses it for a moment just as its tail leaves the Block behind, whose
+     * change comes first: it goes on.
+     */
+    @Test
+    public void testLostOnItsWayAsTheTailLeaves() throws IOException, NamedBean.BadNameException {
+        ActiveTrain at = runToLine1();
+        loseMainAsWestEmpties();
+        waitForLostInMain();
+        seenAgainAfter(300);
+        s.waitForStop(at, train);
+        assertEquals(s.block("Line1"), SimulationTestUtil.truth(train).getFrontBlock(), "stopped in Line1");
+        assertEquals(ActiveTrain.DONE, at.getStatus());
+    }
+
+    /** The same, but the head's Block loses it a moment before the tail leaves. */
+    @Test
+    public void testLostOnItsWayJustBeforeTheTailLeaves() throws IOException, NamedBean.BadNameException {
+        ActiveTrain at = runToLine1();
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Main")
+                && frontMm() > LENGTH_MM - 30.0, "tail about to leave West");
+        lose(300);
+        s.waitForStop(at, train);
+        assertEquals(s.block("Line1"), SimulationTestUtil.truth(train).getFrontBlock(), "stopped in Line1");
+        assertEquals(ActiveTrain.DONE, at.getStatus());
+    }
+
+    /** Lost as its tail left, and not seen again in time: stopped as lost, within the same half second. */
+    @Test
+    public void testLostOnItsWayAsTheTailLeavesForLonger() throws IOException, NamedBean.BadNameException {
+        ActiveTrain at = runToLine1();
+        loseMainAsWestEmpties();
+        waitForLostInMain();
+        double lostAt = frontMm();
+        lost = true;
+        JUnitUtil.waitFor(() -> at.getStatus() == ActiveTrain.STOPPED, "stopped as lost");
+        double most = SimulationTestUtil.truth(train).getSpeedMmPerSecond()
+                * (AutoActiveTrain.LOSS_ALLOWED_MS + 500) / 1000.0 + 50.0;
+        s.waitFor(() -> SimulationTestUtil.truth(train).getSpeedMmPerSecond() == 0.0, "stands");
+        assertEquals(s.block("Main"), SimulationTestUtil.truth(train).getFrontBlock(), "stopped in Main");
+        assertTrue(frontMm() - lostAt < Math.max(most, 400.0), "ran on " + Math.round(frontMm() - lostAt) + " mm");
+    }
+
+    /**
+     * The head's Block lost it for longer than is allowed before the tail
+     * leaves the one behind: stopped as soon as that shows it no more.
+     */
+    @Test
+    public void testLostOnItsWayLongBeforeTheTailLeaves() throws IOException, NamedBean.BadNameException {
+        ActiveTrain at = runToLine1();
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Main")
+                && frontMm() > 20.0, "into Main");
+        long[] when = new long[2];
+        lost = true;
+        ThreadingUtil.runOnLayout(() -> {
+            setMain(Sensor.INACTIVE);
+            s.block("West").addPropertyChangeListener(Block.PROPERTY_STATE, e -> when[0] = System.nanoTime());
+            at.addPropertyChangeListener(ActiveTrain.PROPERTY_STATUS, e -> when[1] = System.nanoTime());
+        });
+        JUnitUtil.waitFor(() -> at.getStatus() == ActiveTrain.STOPPED && when[1] != 0, "stopped as lost");
+        assertEquals(Block.UNOCCUPIED, s.block("West").getState());
+        // it takes some ms; being let go on would take the whole of the time allowed
+        assertTrue(when[1] - when[0] < AutoActiveTrain.LOSS_ALLOWED_MS * 1_000_000L,
+                "stopped " + (when[1] - when[0]) / 1_000_000L + " ms after West emptied");
+    }
+
     /** On its way, and not seen again in time: stopped as lost. */
     @Test
     public void testLostOnItsWayForLonger() throws IOException, NamedBean.BadNameException {
@@ -316,6 +378,22 @@ public class BriefLossWhileStoppingScenarioTest {
 
     private double frontMm() {
         return SimulationTestUtil.truth(train).getFrontPositionMm();
+    }
+
+    private void waitForLostInMain() {
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Main")
+                && s.block("West").getState() == Block.UNOCCUPIED && s.block("Main").getState() == Block.UNOCCUPIED,
+                "lost in Main");
+    }
+
+    /** Main's detector loses the train as West empties, whose change is dealt with first. */
+    private void loseMainAsWestEmpties() {
+        ThreadingUtil.runOnLayout(() -> Objects.requireNonNull(s.block("West").getSensor())
+                .addPropertyChangeListener(Sensor.PROPERTY_KNOWN_STATE, e -> {
+                    if (Integer.valueOf(Sensor.INACTIVE).equals(e.getNewValue())) {
+                        setMain(Sensor.INACTIVE);
+                    }
+                }));
     }
 
     /** Main's detector loses the train for so long. */

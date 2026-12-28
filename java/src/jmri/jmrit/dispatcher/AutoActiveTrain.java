@@ -4137,6 +4137,8 @@ public class AutoActiveTrain implements ThrottleListener {
     private volatile Block _lostInWhileStopping = null;
     // the Block the head is in, once its losing the train has been handled; or null
     private volatile Block _lossDealtWith = null;
+    // until when the train may yet be seen in it again, on the System.nanoTime() scale
+    private volatile long _lossAllowedUntilNanos = 0;
 
     /**
      * How long, in milliseconds, a train that its Block lost while it stood
@@ -4159,6 +4161,10 @@ public class AutoActiveTrain implements ThrottleListener {
      * <p>
      * A train that stands waiting is left waiting, and looked for again once
      * it moves off (see {@link #lookAgainMovingOff}).
+     * <p>
+     * While the Block behind still shows the tail the train isn't lost, and
+     * the change is handled as usual; if the tail then leaves that one, see
+     * {@link #mayBeSeenAgain}.
      *
      * @param as the Allocated Section holding the Block
      * @param b  the Block
@@ -4170,43 +4176,60 @@ public class AutoActiveTrain implements ThrottleListener {
                 return true;
             }
             _lostWhileStopping = null; // not seen again in time
-        } else if (b == _currentBlock && _lostWhileStopping == null && isStandingOnItsWay() && !isShown()) {
-            // a detector may not see a train that stands, as it draws little current: it is where it was
-            log.info("{}: Block {} no longer shows the train, which is standing: looked for again when it moves off",
-                    _activeTrain.getTrainName(), b.getDisplayName(USERSYS));
-            _lostWhileStandingIn = as;
-            _lostWhileStanding = b;
-            return true;
-        } else if (b == _currentBlock && _lostWhileStopping == null
-                && (_nextBlock == null ? isStoppingOrRolling()
-                        : (isStopping() || hasNextBlock()) && _dispatcher.getUseStrictTrainTracking()
-                                && isTrainLost())) {
-            waitToSeeAgain(as, b);
-            return true;
-        }
-        if (b == _currentBlock) {
             _lossDealtWith = b;
+            _lossAllowedUntilNanos = System.nanoTime();
+        } else if (b == _currentBlock) {
+            if (_lostWhileStopping == null && isLeftToBeSeenAgain(as, b, lossAllowedMs())) {
+                return true;
+            }
+            _lossDealtWith = b;
+            _lossAllowedUntilNanos = System.nanoTime() + lossAllowedMs() * 1_000_000L;
         }
         return false;
     }
 
     /**
-     * No Block shows the train. In the last Block of its route, that may be
-     * as its tail leaves the Block behind just as the detector of the head's
-     * own loses it: that Block's change is still to be dealt with, and says
-     * whether the train is lost.
+     * No Block shows the train, as its tail leaves one. The detector of the
+     * head's own may have lost it just then: that Block's change is still to be
+     * dealt with, or was no longer ago than the train is allowed to go unseen.
      *
      * @return true if the train may be seen again yet
      */
     private boolean mayBeSeenAgain() {
         Block head = _currentBlock;
         AllocatedSection headIn = _currentAllocatedSection;
-        if (head == null || head == _lossDealtWith || _nextBlock != null || !isStoppingOrRolling()
-                || headIn == null || !headIn.getSection().containsBlock(head)) {
+        if (head == null || headIn == null || !headIn.getSection().containsBlock(head)) {
             return false;
         }
-        waitToSeeAgain(headIn, head);
-        return true;
+        long allowedMs = head != _lossDealtWith ? lossAllowedMs()
+                : (_lossAllowedUntilNanos - System.nanoTime()) / 1_000_000L;
+        return allowedMs > 0 && isLeftToBeSeenAgain(headIn, head, (int) allowedMs);
+    }
+
+    /**
+     * The Block the head is in doesn't show the train. If that would stop it at
+     * once, as lost, leave it to go on for a time, or as it stands.
+     *
+     * @param as        the Allocated Section holding the Block
+     * @param b         the Block the head is in
+     * @param allowedMs for how long
+     * @return true if it is left so; false if it isn't to be
+     */
+    private boolean isLeftToBeSeenAgain(AllocatedSection as, Block b, int allowedMs) {
+        if (isStandingOnItsWay() && !isShown()) {
+            // a detector may not see a train that stands, as it draws little current: it is where it was
+            log.info("{}: Block {} no longer shows the train, which is standing: looked for again when it moves off",
+                    _activeTrain.getTrainName(), b.getDisplayName(USERSYS));
+            _lostWhileStandingIn = as;
+            _lostWhileStanding = b;
+            return true;
+        }
+        if (_nextBlock == null ? isStoppingOrRolling()
+                : (isStopping() || hasNextBlock()) && _dispatcher.getUseStrictTrainTracking() && !isShown()) {
+            waitToSeeAgain(as, b, allowedMs);
+            return true;
+        }
+        return false;
     }
 
     /** @return true if the train stands, neither making a stop nor at the end of its trip, where losing it would stop it */
@@ -4244,10 +4267,6 @@ public class AutoActiveTrain implements ThrottleListener {
         if (b != null && as != null && b == _currentBlock && b.getState() != Block.OCCUPIED) {
             waitToSeeAgain(as, b, LOSS_ALLOWED_MOVING_OFF_MS);
         }
-    }
-
-    private void waitToSeeAgain(AllocatedSection as, Block b) {
-        waitToSeeAgain(as, b, lossAllowedMs());
     }
 
     /** @return how long the train may go unseen at the speed it is told to run at, ms */
@@ -4294,7 +4313,11 @@ public class AutoActiveTrain implements ThrottleListener {
      *         train has not entered it anew
      */
     private boolean isSeenAgainAfterLoss(Block b) {
-        if (b == _turnedRoundIn && b == _currentBlock && _nextBlock == null && b != _lossDealtWith
+        boolean dealtWith = b == _lossDealtWith;
+        if (dealtWith) {
+            _lossDealtWith = null; // seen again: another loss is a new one
+        }
+        if (b == _turnedRoundIn && b == _currentBlock && _nextBlock == null && !dealtWith
                 && b != _lostWhileStopping) {
             // lost just before it turned round there
             log.debug("{}: seen again in Block {}, where it turned round", _activeTrain.getTrainName(),
