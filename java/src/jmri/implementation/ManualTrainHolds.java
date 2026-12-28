@@ -365,6 +365,7 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
         if (isManual(r)) {
             takenOver.remove(r);
             Sides sides = sides(r, full ? TrainExtent.of(r) : List.of());
+            addPossible(r, sides);
             mayBeIn.put(r, sides.in);
             now.addAll(sides.in);
             if (!full) {
@@ -850,16 +851,18 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
             if (!step.set) {
                 continue;
             }
+            // it isn't seen to go into a Block with no detector, so once at it, it may as well be through it
+            boolean unseen = step.block.getSensor() == null || step.block.getIsGhost();
             for (Block on : joined(step.block, seen)) {
-                double through = throughMm(step.block, step.from, on);
+                double through = unseen ? 0.0 : throughMm(step.block, step.from, on);
                 // a Block with no length: how far on the next is isn't known, so it isn't looked at from here
-                if (through > 0.0 && step.toIt + through < sight) {
+                if ((unseen || through > 0.0) && step.toIt + through < sight) {
                     way.add(new Step(on, step.block, step.toIt + through, true));
                 }
             }
             for (Block on : notSet(step.block, seen)) {
-                double through = throughMm(step.block, step.from, on);
-                if (leadsOn(step.block, step.from, on) && through > 0.0 && step.toIt + through < sight) {
+                double through = unseen ? 0.0 : throughMm(step.block, step.from, on);
+                if (leadsOn(step.block, step.from, on) && (unseen || through > 0.0) && step.toIt + through < sight) {
                     way.add(new Step(on, step.block, step.toIt + through, false));
                 }
             }
@@ -1196,6 +1199,31 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
             sides.rearNotSet.addAll(notSet(b, sides.in));
         }
         return sides;
+    }
+
+    /**
+     * Take a train to be, too, in each Block next to it that it may have been
+     * the one of several trains to enter, so that it is stopped before what is
+     * beyond that Block, not only before it.
+     */
+    private static void addPossible(TrainRecord r, Sides sides) {
+        for (Block b : InstanceManager.getDefault(TrainRecordManager.class).getPossibleBlocks(r)) {
+            boolean front = sides.front.remove(b) | sides.frontNotSet.remove(b);
+            boolean rear = sides.rear.remove(b) | sides.rearNotSet.remove(b);
+            if (front || rear) {
+                sides.in.add(b);
+                if (front) {
+                    sides.mayBeInAtFront.add(b);
+                    sides.front.addAll(joined(b, sides.in));
+                    sides.frontNotSet.addAll(notSet(b, sides.in));
+                }
+                if (rear) {
+                    sides.mayBeInAtRear.add(b);
+                    sides.rear.addAll(joined(b, sides.in));
+                    sides.rearNotSet.addAll(notSet(b, sides.in));
+                }
+            }
+        }
     }
 
     /** The Blocks joined to a Block by a Path that is set, other than some. */

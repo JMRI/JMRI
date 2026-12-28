@@ -65,7 +65,10 @@
         <li><strong>Position estimated</strong>: between detectors, or not seen since a detector
         dropped out.</li>
         <li><strong>Ambiguous</strong>: one of several trains that could have entered a
-        Block.</li>
+        Block.
+        <span class="since">since 5.19.4</span>If a Block beyond is then entered too, it was by the
+        same train, whichever that is: the Block dialog of each such Block says which trains it may
+        be, and once something shows which it was, that train is in them all.</li>
         <li><strong>Stalled</strong>: told to move, but not seen to reach the next Block in
         time.</li>
         <li><strong>Lost</strong>: expected to have reached the next Block, with nothing telling
@@ -501,6 +504,9 @@
       held by train "47012" (part of it may still be in it)", and it is given the Section once that
       train has gone, or the option is turned off. A train doesn't wait for its own tail. Warrants
       and Entry/Exit don't keep off such a Block yet.</p>
+
+      <p><span class="since">since 5.19.4</span>A Block that one of several trains has entered, when
+      it isn't known which, is held for each of them in the same way until it is.</p>
 
       <p>How far a train reaches is worked out from its length (the longest length any source
       gives it, such as Max Train Length in Dispatcher), less what its detection covers. The part

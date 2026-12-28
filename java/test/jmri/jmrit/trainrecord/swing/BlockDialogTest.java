@@ -302,6 +302,34 @@ public class BlockDialogTest {
         return found;
     }
 
+    /** Two trains next to a Block that goes occupied: it is one of them. */
+    @Test
+    public void testShowsPossibleTrains() {
+        BlockManager bm = InstanceManager.getDefault(BlockManager.class);
+        TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
+        List<Block> abc = new java.util.ArrayList<>();
+        for (String name : List.of("A", "B", "C")) {
+            Block b = bm.provideBlock("IB" + name);
+            b.setUserName(name);
+            InstanceManager.getDefault(jmri.SensorManager.class).provideSensor("IS" + name);
+            b.setSensor("IS" + name);
+            abc.add(b);
+        }
+        Block middle = abc.get(1);
+        for (Block end : List.of(abc.get(0), abc.get(2))) {
+            end.addPath(new jmri.Path(middle, 0, 0));
+            middle.addPath(new jmri.Path(end, 0, 0));
+            ThreadingUtil.runOnGUI(() -> manager.newRecord("T" + end.getDisplayName()).place(List.of(end), false));
+        }
+        ThreadingUtil.runOnGUI(() -> BlockDialog.open(middle, true));
+        JFrameOperator f = new JFrameOperator(Bundle.getMessage("BlockDialogTitle", "B (IBB)"));
+        new JLabelOperator(f, Bundle.getMessage("BlockDialogNoTrain"));
+        ThreadingUtil.runOnLayout(() -> ((jmri.implementation.AbstractSensor) middle.getSensor())
+                .setOwnState(jmri.Sensor.ACTIVE));
+        new JLabelOperator(f, Bundle.getMessage("BlockDialogPossible", "TA, TC"));
+        JUnitUtil.dispose(f.getWindow());
+    }
+
     @Test
     public void testEditValue() {
         Block a = InstanceManager.getDefault(BlockManager.class).provideBlock("IB2");
