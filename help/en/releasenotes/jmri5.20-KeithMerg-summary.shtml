@@ -1,0 +1,511 @@
+<!--KeithMerg summary-->
+<!--
+  A draft for the JMRI 5.20 production release note, not a release note itself. It says, for someone coming from 5.18,
+  what KeithMerg's changes in the 5.19 test releases do, and is to take the place of his points in those releases'
+  notes: 5.19.1 to 5.19.3 so far. The headings are those of jmri5.19-master.shtml, with the warnings first.
+
+  scripts/release-notes-without-KeithMerg.py puts the test releases' notes together without his points.
+-->
+    <h3>New warnings for this production release:</h3>
+        <ul>
+            <li><span class="since">Since <a href="jmri5.19.1.shtml">JMRI 5.19.1</a></span>
+                <strong>Dispatcher: with &quot;Place train name in allocated Blocks&quot; on, a
+                Block's value no longer holds the train the Block is allocated to,</strong> only the
+                train Block tracking has placed there. A LogixNG or script that needs the value as
+                it was can use the Block's display value instead (<code>getDisplayValue()</code> in
+                a script). The train the Block is allocated to is its allocated value
+                (<code>getAllocatedValue()</code>, property <code>allocatedValue</code>).</li><!--KeithMerg-->
+            <li><span class="since">Since <a href="jmri5.19.1.shtml">JMRI 5.19.1</a></span>
+                <strong>LogixNG: a Sequence that doesn't run continuously now runs once each time
+                its Start expression becomes true,</strong> instead of repeating for as long as it
+                stays true. In any Sequence, Reset acts once each time it becomes true, and Start
+                sequence immediately on load starts it once.</li><!--KeithMerg-->
+            <li><span class="since">Since <a href="jmri5.19.2.shtml">JMRI 5.19.2</a></span>
+                <strong>JMRI now refuses its own commands to move a locked turnout, on every system,
+                NCE included.</strong> Cabs and push buttons are still locked out only on NCE. A
+                Route, Logix, LogixNG or script that locks a turnout has to unlock it before moving
+                it. Signal Mast Logic's option Lock Turnouts when Signal Mast Logic is active did
+                nothing except on NCE; it now works on every system. The log says what holds a lock,
+                and unchecking Locked in the Turnout Table can release one that is stuck.</li><!--KeithMerg-->
+            <li><span class="since">Since <a href="jmri5.19.1.shtml">JMRI 5.19.1</a>,
+                <a href="jmri5.19.2.shtml">5.19.2</a> and
+                <a href="jmri5.19.3.shtml">5.19.3</a></span> <strong>Dispatcher: trains that stop by
+                distance or by speed profile can now stop in a different place.</strong> Stops now
+                allow for the decoder's momentum (CV 4), a speed factor other than 100%, the speed
+                profile's overrun times and the loco's speed steps, and a stop by distance is
+                planned again at each Block the front enters or a detected tail leaves. If you have
+                set a train's stopping distance or Adjust percentage to make up for any of this, set
+                it again. Stop by Distance as in Earlier Versions, in Dispatcher's Options, keeps
+                the old planning, but still plans again at each Block.</li><!--KeithMerg-->
+            <li><span class="since">Since <a href="jmri5.19.3.shtml">JMRI 5.19.3</a></span>
+                <strong>Dispatcher now locks the turnouts of a Section while it is allocated to a
+                train.</strong> A panel, Route, Logix, LogixNG or script can't change them, and one
+                changed by a cab or a push button is set back at once. If something on your layout
+                has to change them, uncheck Hold Turnouts in Allocated Sections in Dispatcher's
+                Options.</li><!--KeithMerg-->
+        </ul>
+
+    <h3>Hardware Support</h3>
+        <ul>
+            <li>Connections that recover from a failure work again. A serial one that reopened at
+                the first attempt sent and received nothing. On NCE, C/MRI, CAN and others, messages
+                and replies could get out of step, as they could on XpressNet, Roco Z21 and DCC4PC
+                after a &quot;busy&quot; answer.</li><!--KeithMerg-->
+            <li>CBUS network gateways, and other connections over TCP, take much less processor time
+                on a busy bus.</li><!--KeithMerg-->
+            <li>A message dropped because its connection isn't ready to take it is now logged as a
+                warning.</li><!--KeithMerg-->
+        </ul>
+
+        <h4>CBUS</h4>
+            <ul>
+                <li>On a large layout, each message now goes only to the sensors, turnouts and
+                    lights that use it. The CBUS Console no longer slows down as it runs with event
+                    highlighting on.</li><!--KeithMerg-->
+                <li>When several throttles are asked for at the same moment, as when Dispatcher
+                    starts several trains, each now gets its loco.</li><!--KeithMerg-->
+                <li>CBUS Node Manager: messages from another configuration tool, such as MMC, no
+                    longer give a node the wrong CAN ID, and a CANSERVO with firmware 2H takes the
+                    NVs sent to it.</li><!--KeithMerg-->
+                <li>CBUS Node Manager, VLCB modules: released firmware no longer looks like a beta
+                    version, and the CAN ID buttons, which these modules ignore, are no longer
+                    shown. A new option, Use VLCB Protocol, completes writes to them as VLCB
+                    specifies. Off by default.</li><!--KeithMerg-->
+                <li>The Reporter Table's new Clear CBUS Reporter column, seen with Show
+                    System-specific columns checked, clears a report a chosen time after the last
+                    tag read. It does the job of the CbusReporterTimeoutControl.py script.</li><!--KeithMerg-->
+                <li>Quitting JMRI with a serial CAN adapter, such as a Pi-SPROG 3 or a CANUSB4, no
+                    longer logs an error and opens the port again.</li><!--KeithMerg-->
+                <li>The CBUS simulator can answer as turnout motors with feedback would, and take
+                    the time a real interface takes: see its window's menus.</li><!--KeithMerg-->
+            </ul>
+
+        <h4>C/MRI</h4>
+            <ul>
+                <li>Deleting a node no longer mixes up which of the other nodes need initialising.</li><!--KeithMerg-->
+            </ul>
+
+        <h4>Direct</h4>
+            <ul>
+                <li>Throttles now send their speed, not only their functions, and JMRI's throttle
+                    windows find them.</li><!--KeithMerg-->
+            </ul>
+
+        <h4>Lenz XPressNet</h4>
+            <ul>
+                <li>A turnout commanded straight after the other turnout of its feedback pair no
+                    longer goes back to its old position. Starting a connection no longer hangs when
+                    the command station answers very quickly.</li><!--KeithMerg-->
+            </ul>
+
+        <h4>LocoNet</h4>
+            <ul>
+                <li>The Power Control window offers Idle with a DCS240+ or DCS210+ command station
+                    too.</li><!--KeithMerg-->
+            </ul>
+
+        <h4>Marklin CS2</h4>
+            <ul>
+                <li>DCC locos now get 128 speed steps, not 28, and the command station is told so. A
+                    long DCC address below 100 is sent as long.</li><!--KeithMerg-->
+            </ul>
+
+        <h4><a href="http://openlcb.org">OpenLCB</a> / LCC</h4>
+            <ul>
+                <li>A sensor, turnout or light set by a script, Logix or LogixNG just as a message
+                    for it arrives now changes on the layout too, not only in JMRI.</li><!--KeithMerg-->
+            </ul>
+
+        <h4>Roco z21/Z21</h4>
+            <ul>
+                <li>Turnouts above 1024, and messages longer than 120 bytes, no longer log
+                    exceptions.</li><!--KeithMerg-->
+            </ul>
+
+    <h3>New / Updated decoder definitions</h3>
+
+        <h4>ESU</h4>
+            <ul>
+                <li>LokSound 5 and LokPilot 5: the German label for the Firebox output is now
+                    &quot;Feuerb&uuml;chse&quot;, not &quot;Bremsen 2&quot; (Brake 2).</li><!--KeithMerg-->
+            </ul>
+
+    <h3>DecoderPro</h3>
+        <a id="DecoderPro" name="DecoderPro"></a>
+        <ul>
+            <li>Closing a programmer window soon after a CV read or write error no longer logs an
+                exception.</li><!--KeithMerg-->
+        </ul>
+
+    <h3>Dispatcher</h3>
+        <a id="Dispatcher" name="Dispatcher"></a>
+        <ul>
+            <li>New option Prevent Deadlock: automatic allocation gives a train track only where
+                every train can still run its Transit, so that trains don't end up waiting for each
+                other for good, such as two that each hold half of a single line. Off by default.</li><!--KeithMerg-->
+            <li>New option Wait Where Trains Can Stop: automatic allocation doesn't give a train a
+                Section too short for it to stop in until it can have the track beyond as well. Off
+                by default.</li><!--KeithMerg-->
+            <li>New options to keep off track held by Warrants, track ahead of moving trains, and
+                Entry/Exit routes. Each is off by default.</li><!--KeithMerg-->
+            <li>New option Hold Automatic Trains While Track Power Is Off: they start again a set
+                time after it comes back, instead of at full speed the moment it does. Off by
+                default.</li><!--KeithMerg-->
+            <li>A Section can be set as not for some train types. Trains of those types take an
+                alternate Section where there is one.</li><!--KeithMerg-->
+            <li>A ghost Block that has a length now shows occupied until the train is clear of it,
+                so that its turnout can't be given to another train too soon. Enter a length for
+                each ghost Block that is real track. A train stopping into a ghost Block no longer
+                gets an emergency stop as if it had disappeared.</li><!--KeithMerg-->
+            <li>New option Track Trains through Dark Blocks runs trains through Blocks with no
+                sensor. Off by default.</li><!--KeithMerg-->
+            <li>A Section can have a stop point for each direction, which a train with a speed
+                profile slows to whenever it stops there. The Signal Mast table's Stop Short By
+                column, hidden until shown, says how far short of a mast to stop.</li><!--KeithMerg-->
+            <li>The New Train window has More Starting and Stopping Options, each off unless chosen:
+                let the decoder's momentum stop the train; stop by distance after standing part way
+                along a Block; wait for a loco that starts late; turn functions off at the start;
+                and turn the loco's brake function on at each stop.</li><!--KeithMerg-->
+            <li>A stop planned from a speed profile no longer overruns when JMRI is busy. A new
+                option, Stop by Speed Profile: Response Time, says how long a train is taken to run
+                on after it is told to stop.</li><!--KeithMerg-->
+            <li>A train whose stopping sensor never goes active is now stopped, with a warning, as
+                it enters a free Block beyond its Section. New options, off by default, stop a train
+                at its sensor's first report, without waiting for the debounce delay, and give an
+                emergency stop to one that runs on past its sensor and out of the Section.</li><!--KeithMerg-->
+            <li>Automatic trains no longer slow down, or stop for a moment, just after passing a
+                signal. This began in 5.17.5 and happened mostly on slower computers.</li><!--KeithMerg-->
+            <li>Trains no longer wait for ever for a meet that can't happen, a turnout already set,
+                a start sensor already active or, on going back the way they came, their own tail;
+                nor stop for good at the end of a Restart when Done trip started part way along its
+                Transit. A train that has run on into its next Section goes on, where train tracking
+                is sure it is the only one there.</li><!--KeithMerg-->
+            <li>A train stopping by speed profile after standing in its Block, as at a signal, stops
+                at once instead of running on. One ending its trip in a one-Block Section reached
+                through a turnout no longer leaves its tail in the Section behind.</li><!--KeithMerg-->
+            <li>A train starting in a Block with turnouts now waits, with a warning, if one it needs
+                is set against it: Dispatcher doesn't move it, as the train may be standing on it.
+                Set it, and the train goes. With Trust Known State of Turnouts off, a turnout that
+                can't be set holds a train back, as it does with it on.</li><!--KeithMerg-->
+            <li>Sections are now released behind a Head and Tail train as its tail leaves them, and
+                behind a stopped Head Only train that fits in its Section.</li><!--KeithMerg-->
+            <li>New warnings in the System Console: a train that ran out of its Section past its
+                stopping sensor; a trip that ends where nothing allows for the decoder's momentum; a
+                Max Train Length that looks wrong; a train waiting only for its own tail; and a Load
+                TrainInfo action that can't load its train.</li><!--KeithMerg-->
+            <li>Transit Table, Tools &gt; Transit Actions lists every Transit's Actions and shows
+                those that name something that does not exist. It can copy Actions and replace
+                names, and does the job of the TransitActionsReport.py script.</li><!--KeithMerg-->
+            <li>A Transit made with Duplicate has Actions of its own, and a Section's Actions are no
+                longer lost when its detection drops out for a moment or as the train ends its trip.</li><!--KeithMerg-->
+            <li>With Place train name in allocated Blocks on, a Block Contents icon shows the train
+                the Block is allocated to in italics after an arrow until the train is seen there,
+                and a Block Contents Input icon is empty until then. Names are no longer overwritten
+                or lost as trains move. The Block Table has an Allocated Value column, hidden until
+                chosen.</li><!--KeithMerg-->
+            <li>Layout Scale offers CUSTOM, with its ratio.</li><!--KeithMerg-->
+            <li>Also put right: errors with Auto Allocate on, now and then or when a Section is
+                allocated by hand; from a pre-start Action with no delay; and when scripts start
+                trains at the same moment. A train of type &lt;none&gt; is no longer shown as Local
+                Freight.</li><!--KeithMerg-->
+        </ul>
+
+    <h3>Layout Editor</h3>
+        <a id="LE" name="LE"></a>
+        <ul>
+            <li>New Edit menu, with Undo (Ctrl+Z) and Redo (Ctrl+Y; Command+Shift+Z on macOS) for up
+                to 100 steps. It replaces Tools &gt; Undo Translate Selection.</li><!--KeithMerg-->
+            <li>In operating mode, a Block's pop-up menu can add a loco marker there. A new Marker
+                menu option, off unless chosen, has a dropped marker name the train in the Block.</li><!--KeithMerg-->
+            <li>New option Show Trains from Train Tracking draws each train along the track it is
+                on, to its length, and can show it moving. Off unless chosen.</li><!--KeithMerg-->
+            <li>Panels repaint only the Block, turnout or signal that changed, not the whole panel.</li><!--KeithMerg-->
+            <li>Rail color no longer shows beside a solid block line drawn over track.</li><!--KeithMerg-->
+            <li>Generate Sections, in the Signal Mast Logic Table, makes one Section, not two, for a
+                line with a dead end at both ends. A Section whose Blocks are changed no longer
+                keeps its old occupancy. Looking for the signal heads at a turnout with a leg not
+                drawn no longer fails.</li><!--KeithMerg-->
+        </ul>
+
+        <h4>NX - Entry/Exit Tool</h4>
+            <ul>
+                <li>A route set with full interlocking holds its Blocks, and Dispatcher and Warrants
+                    keep off them if their own Keep Off Entry/Exit Routes option is on. A new option
+                    here, off by default, keeps routes off track held by them or by moving trains.</li><!--KeithMerg-->
+            </ul>
+
+    <h3>Logix</h3>
+        <a id="Logix" name="Logix"></a>
+        <ul>
+            <li>The LRoute initializer Logix no longer runs when it has been disabled, or when
+                Logixs are loaded disabled.</li><!--KeithMerg-->
+        </ul>
+
+    <h3>LogixNG</h3>
+        <a id="LogixNG" name="LogixNG"></a>
+        <ul>
+            <li>The Block expression, and the Local Variable and Table actions, can use a Block's
+                allocated value or display value.</li><!--KeithMerg-->
+            <li>The Throttle and Throttle function actions have a Protocol option, such as for
+                Motorola or MFX locos on a Marklin connection.</li><!--KeithMerg-->
+            <li>New Train tracking expression and action, to test which train is in a Block and to
+                say where a train is.</li><!--KeithMerg-->
+            <li>An item, such as a sensor, that a LogixNG can't find as it loads is named in an
+                error. The Execute action, Last result of digital expression, and the Entry/Exit
+                action and expression no longer lose an item that was renamed.</li><!--KeithMerg-->
+            <li>Clock expressions on the system clock are checked at the start of each minute, no
+                longer up to 59 seconds later.</li><!--KeithMerg-->
+        </ul>
+
+    <h3>Meters and MeterFrames</h3>
+        <a id="Meters" name="Meters"></a>
+        <ul>
+            <li>Closing one of two windows showing the same meter no longer freezes the other.</li><!--KeithMerg-->
+        </ul>
+
+    <h3>Panel Editor</h3>
+        <a id="PE" name="PE"></a>
+        <ul>
+            <li>Roster icons in labels face the right way when the loco is in reverse. Throttle on a
+                loco marker's menu shows the throttle already open for the loco.</li><!--KeithMerg-->
+            <li>A label showing HTML text is as wide as the text, not its markup.</li><!--KeithMerg-->
+        </ul>
+
+    <h3>Permissions</h3>
+        <a id="Permissions" name="Permissions"></a>
+        <ul>
+            <li>The Permissions preferences no longer fail to load now and then.</li><!--KeithMerg-->
+        </ul>
+
+    <h3>Preferences</h3>
+        <a id="Preferences" name="Preferences"></a>
+        <ul>
+            <li>Moving or resizing a window no longer makes JMRI stutter.</li><!--KeithMerg-->
+            <li>Speed names are listed in the order of the Speed Names table.</li><!--KeithMerg-->
+        </ul>
+
+    <h3>Roster</h3>
+        <a id="Roster" name="Roster"></a>
+        <ul>
+            <li>Saving an entry after adding or changing an attribute in its Media tab no longer
+                fails.</li><!--KeithMerg-->
+            <li>JMRI can record how long each loco runs, under any throttle it sees, and say which
+                are due for service: Preferences &gt; Roster, Record how long each loco runs, and
+                Roster &gt; Locos Due for Service. Off by default.</li><!--KeithMerg-->
+            <li>Check Starting and Stopping Settings, in PanelPro's Roster menu and DecoderPro's
+                Actions menu, shows what a loco's decoder settings mean for automatic running.</li><!--KeithMerg-->
+            <li>The Speed Profile tool has a Braking Test of how a loco slows, can keep its start
+                delay, and has a time-out for a sensor the loco doesn't reach.</li><!--KeithMerg-->
+            <li>Function Labels can say what a function does for automatic running, such as Brake or
+                Momentum off.</li><!--KeithMerg-->
+        </ul>
+
+    <h3>Routes</h3>
+        <a id="Routes" name="Routes"></a>
+        <ul>
+            <li>A Route no longer waits 50 ms after each internal output sensor. For modules that
+                miss some of a Route's turnout commands at start-up, connections have a new
+                additional setting, Always enforce the Output Interval, off by default.</li><!--KeithMerg-->
+        </ul>
+
+    <h3>Signals</h3>
+        <a id="Signals" name="Signals"></a>
+
+        <h4>Signal Systems</h4>
+            <ul>
+                <li>BR-2003 defines the junction indicator (feather) aspects Zero to Six, which its
+                    masts already use.</li><!--KeithMerg-->
+            </ul>
+
+        <h4>Signal Heads</h4>
+            <ul>
+                <li>Deleting a flashing signal head stops it flashing. A MERG SD2 head no longer
+                    reports an appearance it can't show.</li><!--KeithMerg-->
+            </ul>
+
+        <h4>Signal Groups</h4>
+            <ul>
+                <li>A Signal Group head with both turnouts and sensors now uses its AND/OR setting.
+                    Before, matching sensors alone set it On.</li><!--KeithMerg-->
+            </ul>
+
+        <h4>Cab Signals</h4>
+            <ul>
+                <li>CBUS Cab Signals can send the aspects of any signal system, not only BR-2003.
+                    Off unless switched on in the connection's menu.</li><!--KeithMerg-->
+            </ul>
+
+        <h4>Simple Signal Logic</h4>
+            <ul>
+                <li>Holding a signal head driven by Simple Signal Logic works in every language, not
+                    only English. Deleting a Signal Mast removes the Signal Mast Repeaters that use
+                    it.</li><!--KeithMerg-->
+            </ul>
+
+    <h3>Simulated Trains</h3>
+        <a id="SimT" name="SimT"></a>
+        <ul>
+            <li>JMRI can now run simulated trains, in a profile whose connections are all
+                simulators. Drop a loco marker on a panel's track in operating mode, then drive the
+                train from a throttle or run it with Dispatcher or a Warrant: it follows the track
+                and turnouts, and works the sensors as it passes. See the help page Tools: Simulated
+                Trains and the script SimulatedTrains.py.</li><!--KeithMerg-->
+            <li>They run on the Internal connection and the CAN, DCC-EX, Direct, EasyDCC, LocoNet,
+                MRC, NCE, SPROG, TAMS, TMCC, XpressNet and Z21 simulators. Each simulator has a
+                Simulated trains setting to leave it out. The LocoNet Simulator now simulates a
+                command station, unless its Simulated command station setting is off.</li><!--KeithMerg-->
+            <li>They run on turntables and traversers, follow consists and momentum CVs written on
+                the main, carry ID tags for reporters, and set a sensor that has a Position on the
+                Track in its Edit window. The turntable editor's Bridge turns setting is for them.</li><!--KeithMerg-->
+            <li>Tools &gt; Simulated Layout Faults makes things go wrong on purpose, such as
+                detectors that drop out, swapped sensors and stalled trains.</li><!--KeithMerg-->
+        </ul>
+
+    <h3>Throttle</h3>
+        <a id="throttle" name="throttle"></a>
+        <ul>
+            <li>A throttle window that can't acquire its loco no longer freezes JMRI when another
+                throttle is opened or closed at the same moment.</li><!--KeithMerg-->
+            <li>A throttle window can be given momentum.</li><!--KeithMerg-->
+            <li>A speed that a script sends &quot;again&quot; now reaches the layout on every
+                system.</li><!--KeithMerg-->
+        </ul>
+
+    <h3>Train Tracking</h3>
+        <a id="tracking" name="tracking"></a>
+        <ul>
+            <li>New: JMRI follows each train from Block to Block once Dispatcher, a Block's value or
+                you have placed it, and works out where it is between detectors. It sets nothing on
+                the layout and stops no train itself. See Tools &gt; Train Tracking, and its help
+                page.</li><!--KeithMerg-->
+            <li>&quot;Block ...&quot;, on the menu of a Block's track or Block Contents icon in
+                operating mode, shows which trains are in the Block, how sure JMRI is, and why. You
+                can put it right there, or by dropping a loco marker on the Block.</li><!--KeithMerg-->
+            <li>Set-up Checks lists what makes following and stopping trains less sure, such as a
+                Block with no length or the wrong one, a slow detector, or a sensor used by two
+                Blocks.</li><!--KeithMerg-->
+            <li>Warnings lists trains that have stalled or been lost, and occupancy no train
+                explains. Preferences &gt; Messages can open a window for each stalled or lost
+                train, and Preferences &gt; Train Tracking says how late is late.</li><!--KeithMerg-->
+            <li>Measurements compares trains' speeds over each Block with their speed profiles, and
+                times the detectors. Advice names the detectors, Block lengths, sensors and speed
+                profiles that look wrong.</li><!--KeithMerg-->
+            <li>Train Positions, opened by hand or by its Start Up action, keeps where trains are
+                from one session to the next. Diagnostics records sessions, and replays them on a
+                simulator.</li><!--KeithMerg-->
+            <li>Settings for it: what a sensor Detects; a train's Markers..., in the New Train
+                window; a loco's Wheel Overhang, in the Roster; and Hold Blocks a Train May Still Be
+                In, which nothing keeps off yet. A train named as a built Operations train takes its
+                make-up from there.</li><!--KeithMerg-->
+        </ul>
+
+    <h3>Turnouts, Lights, Sensors and other elements</h3>
+        <a id="TLae" name="TLae"></a>
+        <ul>
+            <li>Routes, Signal Mast Logic, Logix, LogixNG and the Turnout Table each hold their own
+                lock on a turnout, so one unlocking it no longer unlocks it for the others. Any
+                turnout, and any Route with turnouts, can be locked in its table. The Turnout
+                Table's Locked By column, hidden until chosen, names what holds each lock.</li><!--KeithMerg-->
+            <li>When a script renames a sensor, turnout or other item, the Logix, LogixNG, Routes
+                and panels that use it by name now follow the change, and no longer lose it when the
+                panel file is next loaded.</li><!--KeithMerg-->
+            <li>A debounced sensor no longer skips its debounce when a state is reported twice, or
+                misses a change while JMRI is busy.</li><!--KeithMerg-->
+            <li>Sensor Table, Tools &gt; Sensor Activity lists each change of state as it happens,
+                which shows a sensor that bounces. It does the job of the SensorLog.py script.</li><!--KeithMerg-->
+            <li>Block Table: Name Trains in Occupied Blocks and Clear Values, in its Values menu,
+                and Block Details, in its Paths menu, do the job of the SetBlockValues.py,
+                AllocateRosterEntryToBlock.py, ClearBlockValues.py and BlockLister.py scripts.</li><!--KeithMerg-->
+            <li>Start-up actions Set Unknown Sensors Inactive and Set Unknown Turnouts Closed do the
+                job of SetAllUnknownSensorsToInactive.py, SetUnknownTurnoutsClosed.py and
+                InitUnknownTurnoutsSensorsExceptInternal.py, but leave internal sensors and turnouts
+                as they are, and the first leaves turnouts' feedback sensors too.</li><!--KeithMerg-->
+            <li>The Memory Table's Keep Value column, seen with Show System-specific columns
+                checked, keeps a value from one session to the next, as MemoryValuesPersistence.py
+                does. Create a Section for Each Block, in the Section Table's Tools menu, does the
+                job of CreateSectionsFromBlocks.py.</li><!--KeithMerg-->
+            <li>Edit Block has new settings: a length for each way through the Block, for train
+                tracking; a braking section, so that a train it stops is not reported as stalled, if
+                its lead loco's roster entry has the attribute ObeysBrakingSections with the value
+                yes; and sensors that say whether its track has power or an error, which nothing
+                uses yet.</li><!--KeithMerg-->
+            <li>A dimmable light's analog value now sets its level when it is fully on or off too,
+                and follows its transition time.</li><!--KeithMerg-->
+        </ul>
+
+    <h3>Warrants</h3>
+        <a id="Wt" name="Wt"></a>
+        <ul>
+            <li>Import Blocks as Occupancy Blocks, in the OBlock tables' Options menu, now lets
+                Warrants use track drawn in Layout Editor without entering it again. It makes only
+                the paths a train can follow and can take over the panel's signals. The OBlocks
+                follow later changes to their Blocks' sensors and lengths.</li><!--KeithMerg-->
+            <li>New preferences to keep off track held by Dispatcher, track ahead of moving trains,
+                and Entry/Exit routes. Each is off by default.</li><!--KeithMerg-->
+            <li>Finding a route on a layout with loops is faster and uses much less memory.</li><!--KeithMerg-->
+            <li>New preference Read momentum CVs in the decoder maker's units, for ESU, ZIMO,
+                Doehler &amp; Haass and Massoth decoders. Off by default.</li><!--KeithMerg-->
+            <li>Layout Scale offers Dispatcher's list: OO is now UK-OO, UK-N is added, and G is
+                1:32. A scale already set that isn't in the list is kept as Custom.</li><!--KeithMerg-->
+        </ul>
+
+    <h3>Web Server</h3>
+        <a id="server" name="server"></a>
+        <ul>
+            <li>Each login gets a session ID that can't be predicted. A new help page, Web Access
+                from the Internet, says how to put a reverse proxy in front of the web server for
+                HTTPS.</li><!--KeithMerg-->
+            <li>Custom web pages that load jQuery 2.2.4 are for now given jQuery 3.7.1 and jQuery
+                Migrate in its place, so that they keep working until this is taken out in a later
+                version. The browser's console says what to change.</li><!--KeithMerg-->
+            <li>A web panel showing a sensor as text no longer reloads when the sensor changes, and
+                JSON clients are sent a list again only if they asked for it.</li><!--KeithMerg-->
+            <li>JSON server: a block's allocatedValue is the train it is allocated to, and the new
+                trainRecord type says where train tracking places each train.</li><!--KeithMerg-->
+        </ul>
+
+    <h3>WiThrottle Server</h3>
+        <a id="WS" name="WS"></a>
+        <ul>
+            <li>Devices can connect and acquire locos again after Stop then Start in the WiThrottle
+                window.</li><!--KeithMerg-->
+        </ul>
+
+    <h3>Miscellaneous</h3>
+        <a id="Misc" name="Misc"></a>
+        <ul>
+            <li>JMRI quits sooner on a computer with several network addresses, and an error no
+                longer stops it quitting. A preferences error that stopped JMRI starting is now
+                shown.</li><!--KeithMerg-->
+            <li>A fault in one of JMRI's timed tasks no longer stops every later delayed action.</li><!--KeithMerg-->
+            <li>Monitor windows and the system console no longer slow down once they are full.</li><!--KeithMerg-->
+            <li>With more than one screen, a window that opens beside another stays on that screen.
+                Windows with the same title no longer share a saved size and position.</li><!--KeithMerg-->
+            <li>A failed CV19 write for an advanced consist is shown as an error, not as success.</li><!--KeithMerg-->
+            <li>Speed matching, in the Speedometer, puts a loco's momentum (CV 3 and CV 4) back
+                afterwards.</li><!--KeithMerg-->
+        </ul>
+
+    <h3>Developer Notes</h3>
+        <a id="Dev" name="Dev"></a>
+        <ul>
+            <li><code>AbstractThrottle.setSpeedSetting</code> is final. A system's throttle class
+                implements <code>sendSpeedSetting</code> instead, and calls
+                <code>speedSettingChanged</code>.</li><!--KeithMerg-->
+            <li><code>Section.setNameInBlocks</code>, <code>Section.setNameFromActiveBlock</code>,
+                <code>Section.suppressNameUpdate</code> and
+                <code>LayoutBlock.setSuppressNameUpdate</code> are no longer needed. They still
+                work, but log a warning, and will be removed.</li><!--KeithMerg-->
+            <li>New, among others: <code>TrainRecord</code> and <code>TrainRecordManager</code>
+                (where trains are); <code>BlockHolders</code>, <code>BlockPower</code>,
+                <code>BlockTrackError</code> and <code>TrackPosition</code>;
+                <code>LocoSpeedSource</code> and <code>Throttle.addSpeedSentListener</code> (the
+                speeds sent to locos, and when); <code>ThrottleSpeedLimits</code>;
+                <code>Turnout.setLocked</code> with a holder; <code>Sensor.isPhysicalSensor</code>;
+                <code>FunctionRole</code>; <code>DecoderMomentumUnits</code>; and
+                <code>EditHistory</code>.</li><!--KeithMerg-->
+            <li>A new page, Writing Tests with Simulated Trains, says how to test with them.</li><!--KeithMerg-->
+            <li>Installers built for a pull request with /build-installers are also on jmri.org, for
+                testers without a GitHub account, until 14 days after its last build.</li><!--KeithMerg-->
+        </ul>
+<!--end of KeithMerg summary-->
