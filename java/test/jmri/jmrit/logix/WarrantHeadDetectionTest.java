@@ -213,6 +213,8 @@ public class WarrantHeadDetectionTest {
         // train tracking as it is once it has been used
         InstanceManager.setDefault(TrainTrackingPreferences.class, new TrainTrackingPreferences());
         ThreadingUtil.runOnLayout(() -> InstanceManager.getDefault(TrainTrackingWarnings.class));
+        // as a Layout Editor panel does when it is opened
+        jmri.jmrit.trainrecord.swing.WarningDialog.start();
     }
 
     @AfterEach
