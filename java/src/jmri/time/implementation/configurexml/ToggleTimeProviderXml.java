@@ -29,6 +29,7 @@ public class ToggleTimeProviderXml extends AbstractTimeConsumerXml {
         storeLink(element, "alternate", p.getAlternateTimeProvider());
         element.addContent(new Element("alternateActive").addContent(p.isAlternateActive() ? "yes" : "no"));
         element.addContent(new Element("stopOld").addContent(p.isStopOld() ? "yes" : "no"));
+        element.addContent(new Element("restartStopped").addContent(p.isRestartStopped() ? "yes" : "no"));
         if (p.getAlternateMessage() != null) {
             element.addContent(new Element("alternateMessage").addContent(p.getAlternateMessage()));
         }
@@ -62,6 +63,7 @@ public class ToggleTimeProviderXml extends AbstractTimeConsumerXml {
 
         if (tp instanceof ToggleTimeProvider) {
             ((ToggleTimeProvider) tp).setStopOld("yes".equals(shared.getChildTextTrim("stopOld")));
+            ((ToggleTimeProvider) tp).setRestartStopped("yes".equals(shared.getChildTextTrim("restartStopped")));
             ((ToggleTimeProvider) tp).setAlternateMessage(shared.getChildText("alternateMessage"));
         }
 

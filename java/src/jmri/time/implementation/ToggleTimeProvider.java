@@ -24,6 +24,9 @@ public class ToggleTimeProvider extends AbstractTimeConsumer {
     private TimeProvider _alternateTimeProvider;
     private boolean _isAlternateActive = false;
     private boolean _isStopOld = false;
+    private boolean _isRestartStopped = false;
+    // the time provider that this toggle stopped at the last change, or null
+    private TimeProvider _stoppedTimeProvider;
     private String _alternateMessage;
 
     /**
@@ -100,7 +103,8 @@ public class ToggleTimeProvider extends AbstractTimeConsumer {
 
     /**
      * Change to the alternate or the default time provider. If {@link #isStopOld()} is true, the time provider
-     * that it followed before is stopped. It does not start again automatically.
+     * that it followed before is stopped. If {@link #isRestartStopped()} is true, it starts again when this
+     * toggle changes back to it.
      * @param active true for the alternate time provider, false for the default one
      */
     @InvokeOnGuiThread
@@ -109,9 +113,14 @@ public class ToggleTimeProvider extends AbstractTimeConsumer {
             return;
         }
         TimeProvider oldFollowed = getFollowedTimeProvider();
+        TimeProvider stoppedBefore = _stoppedTimeProvider;
+        _stoppedTimeProvider = null;
         changeAlternateActive(active);
         if (_isStopOld) {
             stopIfNotInUse(oldFollowed);
+        }
+        if (_isRestartStopped && stoppedBefore == getFollowedTimeProvider()) {
+            restart(stoppedBefore);
         }
     }
 
@@ -135,10 +144,26 @@ public class ToggleTimeProvider extends AbstractTimeConsumer {
                 || !(oldFollowed instanceof RunSetter) || !((RunSetter) oldFollowed).canSetRun()) {
             return;
         }
+        boolean wasRunning = oldFollowed.isRunning();
         try {
             ((RunSetter) oldFollowed).stop();
+            if (wasRunning) {
+                _stoppedTimeProvider = oldFollowed;
+            }
         } catch (IllegalStateException ex) {
             log.debug("{} cannot stop", oldFollowed.getDisplayName(), ex);
+        }
+    }
+
+    private void restart(TimeProvider stopped) {
+        // the user can start it before this toggle changes back
+        if (stopped.isRunning() || !((RunSetter) stopped).canSetRun()) {
+            return;
+        }
+        try {
+            ((RunSetter) stopped).start();
+        } catch (IllegalStateException ex) {
+            log.debug("{} cannot start", stopped.getDisplayName(), ex);
         }
     }
 
@@ -161,6 +186,25 @@ public class ToggleTimeProvider extends AbstractTimeConsumer {
      */
     public void setStopOld(boolean stopOld) {
         _isStopOld = stopOld;
+    }
+
+    /**
+     * Does a time provider that this toggle stopped start again when this toggle
+     * changes back to it?
+     * @return true if it starts again, false if the user must start it
+     */
+    public boolean isRestartStopped() {
+        return _isRestartStopped;
+    }
+
+    /**
+     * Set if a time provider that this toggle stopped starts again when this toggle
+     * changes back to it. A time provider that was already stopped does not start.
+     * This has no effect if {@link #isStopOld()} is false.
+     * @param restartStopped true to start it again, false otherwise
+     */
+    public void setRestartStopped(boolean restartStopped) {
+        _isRestartStopped = restartStopped;
     }
 
     /**

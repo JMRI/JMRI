@@ -36,12 +36,14 @@ public class ToggleTimeProviderXmlTest {
     @Test
     public void testStoreAndLoad() throws PropertyVetoException {
         toggle.setStopOld(true);
+        toggle.setRestartStopped(true);
         toggle.setAlternateMessage("Dinner break");
         toggle.setAlternateActive(true);
         ToggleTimeProvider loaded = storeAndLoad();
         assertSame(internal, loaded.getDefaultTimeProvider());
         assertSame(computer, loaded.getAlternateTimeProvider());
         assertTrue(loaded.isStopOld(), "option");
+        assertTrue(loaded.isRestartStopped(), "option");
         assertEquals("Dinner break", loaded.getAlternateMessage());
         assertTrue(loaded.isAlternateActive(), "alternate");
         assertSame(computer, loaded.getFollowedTimeProvider());
