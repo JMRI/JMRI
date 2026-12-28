@@ -863,6 +863,9 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
         } else if (_waitForBlock) {
             BlockOrder order = getBlockOrderAt(_stoppingBlock != null ? _idxStoppingBlock : _idxCurrentOrder);
             String locked = order == null ? null : order.getLockedMessage();
+            if (locked == null && order != null) {
+                locked = order.getNotThereMessage(this);
+            }
             if (locked != null && !_engineer.isRamping()) {
                 return Bundle.getMessage("trainWaiting", getTrainName(), locked, blockName);
             }
@@ -2007,13 +2010,57 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
         }
     }
 
+    /** The turnouts this warrant waits to see in position, each with the order whose path needs it. */
+    private final Map<Turnout, BlockOrder> _lateTurnouts = new ConcurrentHashMap<>();
+    private final PropertyChangeListener _positionListener = e -> turnoutMoved((Turnout) e.getSource());
+
+    /**
+     * Look again at a block this warrant's train can't go into yet, as a
+     * turnout on its path isn't seen in position, once it is.
+     *
+     * @param turnout the turnout
+     * @param order   the order whose path needs it
+     */
+    void lookAgainWhenThere(@Nonnull Turnout turnout, @Nonnull BlockOrder order) {
+        if (_runMode == MODE_RUN && _lateTurnouts.put(turnout, order) == null) {
+            turnout.addPropertyChangeListener(Turnout.PROPERTY_KNOWN_STATE, _positionListener);
+            ThreadingUtil.runOnLayoutEventually(() -> turnoutMoved(turnout)); // it may just have got there
+        }
+    }
+
+    /** Look again at the turnouts this warrant waits to see in position. */
+    void lookAtLateTurnouts() {
+        _lateTurnouts.keySet().forEach(this::turnoutMoved);
+    }
+
+    private void turnoutMoved(Turnout turnout) {
+        BlockOrder order = _lateTurnouts.get(turnout);
+        if (order == null) {
+            return;
+        }
+        Turnout late = order.getTurnoutNotThere(this);
+        if (late != turnout) {
+            stopWaitingForPosition(turnout);
+            if (late != null) {
+                lookAgainWhenThere(late, order);
+            } else {
+                ThreadingUtil.runOnLayoutEventually(() -> pathUnlocked(order));
+            }
+        }
+    }
+
+    private void stopWaitingForPosition(Turnout turnout) {
+        turnout.removePropertyChangeListener(Turnout.PROPERTY_KNOWN_STATE, _positionListener);
+        _lateTurnouts.remove(turnout);
+    }
+
     private void stopWaitingForLock(Turnout turnout) {
         turnout.removePropertyChangeListener(Turnout.PROPERTY_LOCK_HOLDERS, _lockListener);
         _lockedTurnouts.remove(turnout);
     }
 
     /**
-     * The turnouts on the path of an order aren't locked against it any more:
+     * The turnouts on the path of an order aren't locked against it any more, or are in position:
      * go on, if that is what this warrant waits for.
      */
     private synchronized void pathUnlocked(BlockOrder order) {
@@ -2789,6 +2836,7 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
                 _idxStoppingBlock = -1;
             }
             _lockedTurnouts.keySet().forEach(this::stopWaitingForLock);
+            _lateTurnouts.keySet().forEach(this::stopWaitingForPosition);
         }
     }
 

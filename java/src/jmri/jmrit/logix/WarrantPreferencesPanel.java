@@ -82,6 +82,7 @@ public class WarrantPreferencesPanel extends JPanel implements PreferencesPanel,
         leftPanel.add(keepOffDispatcherTrackPanel());
         leftPanel.add(keepOffTrackAheadOfTrainsPanel());
         leftPanel.add(keepOffEntryExitRoutesPanel());
+        leftPanel.add(waitForTurnoutsPanel());
         _timeIncre = new JSpinner(new SpinnerNumberModel(750, 200, 10000, 1));
         leftPanel.add(timeIncrementPanel(true, _timeIncre));
         _rampIncre = new JTextField(6);
@@ -247,6 +248,17 @@ public class WarrantPreferencesPanel extends JPanel implements PreferencesPanel,
 
     private final javax.swing.JCheckBox _keepOffEntryExitRoutesBox =
             new javax.swing.JCheckBox(Bundle.getMessage("KeepOffEntryExitRoutes"));
+
+    private final javax.swing.JCheckBox _waitForTurnoutsBox =
+            new javax.swing.JCheckBox(Bundle.getMessage("WaitForTurnouts"));
+
+    private JPanel waitForTurnoutsPanel() {
+        _waitForTurnoutsBox.setSelected(WarrantPreferences.getDefault().isWaitForTurnouts());
+        _waitForTurnoutsBox.setToolTipText(Bundle.getMessage("ToolTipWaitForTurnouts"));
+        JPanel p = new JPanel();
+        p.add(_waitForTurnoutsBox);
+        return p;
+    }
 
     private JPanel keepOffEntryExitRoutesPanel() {
         _keepOffEntryExitRoutesBox.setSelected(WarrantPreferences.getDefault().getKeepOffEntryExitRoutes());
@@ -595,6 +607,10 @@ public class WarrantPreferencesPanel extends JPanel implements PreferencesPanel,
 
         if (preferences.getKeepOffTrackAheadOfTrains() != _keepOffTrackAheadOfTrainsBox.isSelected()) {
             preferences.setKeepOffTrackAheadOfTrains(_keepOffTrackAheadOfTrainsBox.isSelected());
+            _isDirty = true;
+        }
+        if (preferences.isWaitForTurnouts() != _waitForTurnoutsBox.isSelected()) {
+            preferences.setWaitForTurnouts(_waitForTurnoutsBox.isSelected());
             _isDirty = true;
         }
 
