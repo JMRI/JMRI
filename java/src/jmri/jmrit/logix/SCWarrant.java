@@ -166,6 +166,18 @@ public class SCWarrant extends Warrant {
         return allocateStartBlock();
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * It has no engineer: the train runner looks again.
+     */
+    @Override
+    synchronized void trackReleasedElsewhere(@javax.annotation.Nonnull OBlock block) {
+        if (block.equals(_stoppingBlock)) {
+            notifyAll();
+        }
+    }
+
     boolean allTurnoutsSet() {
         for (int i=0; i<getBlockOrders().size(); i++) {
             OBlock block_i = getBlockOrderAt(i).getBlock();

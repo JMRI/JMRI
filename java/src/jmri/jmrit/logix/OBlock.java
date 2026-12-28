@@ -465,6 +465,9 @@ public class OBlock extends jmri.Block implements java.beans.PropertyChangeListe
             }
         }
         jmri.BlockHolders.Holding other = otherHolding(this, warrant);
+        if (other == null) {
+            other = heldAcross(this, warrant);
+        }
         if (other != null) {
             return Bundle.getMessage("TrackHeldElsewhere", getDisplayName(), other.getDescription());
         }
@@ -527,6 +530,27 @@ public class OBlock extends jmri.Block implements java.beans.PropertyChangeListe
         }
         jmri.TrainRecordManager trm = InstanceManager.getNullableDefault(jmri.TrainRecordManager.class);
         return trm != null && trm.getRecords().stream().anyMatch(r -> isWarrantsTrain(r, warrant) && h.isFor(r));
+    }
+
+    /**
+     * What another warrant holds that crosses the track of a block on the
+     * level: the block of the other track of a level crossing, for example.
+     *
+     * @param block   the block
+     * @param warrant the warrant that wants it
+     * @return the holding, or null if there is none
+     */
+    @CheckForNull
+    static jmri.BlockHolders.Holding heldAcross(@Nonnull OBlock block, @Nonnull Warrant warrant) {
+        for (OBlock across : InstanceManager.getDefault(OBlockManager.class).getBlocksCrossing(block)) {
+            Warrant other = across.getWarrant();
+            if (other != null && !other.equals(warrant)) {
+                return new jmri.BlockHolders.Holding(other, jmri.BlockHolders.Kind.WARRANT,
+                        Bundle.getMessage("HeldByWarrantAcross", other.getDisplayName(), other.getTrainName(),
+                                across.getDisplayName()));
+            }
+        }
+        return null;
     }
 
     static boolean isWarrantsTrain(jmri.TrainRecord r, Warrant warrant) {
@@ -633,6 +657,7 @@ public class OBlock extends jmri.Block implements java.beans.PropertyChangeListe
         if (InstanceManager.containsDefault(jmri.BlockHolders.class)) {
             InstanceManager.getDefault(jmri.BlockHolders.class).released(List.of(this));
         }
+        InstanceManager.getDefault(OBlockManager.class).tellWarrantsAcross(this);
         return true;
     }
 

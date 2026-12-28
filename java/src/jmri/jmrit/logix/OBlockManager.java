@@ -105,6 +105,42 @@ public class OBlockManager extends AbstractManager<OBlock>
     }
 
     /**
+     * @param block an OBlock
+     * @return the OBlocks whose track crosses its track on the level, as the
+     *         Layout Editor panels have it; empty if there are none
+     */
+    @Nonnull
+    java.util.List<OBlock> getBlocksCrossing(@Nonnull OBlock block) {
+        java.util.List<OBlock> list = new java.util.ArrayList<>();
+        java.util.Set<jmri.Block> tracks = jmri.jmrit.display.layoutEditor.LayoutCrossings.getBlocksCrossing(block);
+        if (!tracks.isEmpty()) {
+            for (OBlock ob : getNamedBeanSet()) {
+                if (tracks.stream().anyMatch(t -> jmri.BlockHolders.isSameTrack(t, ob))) {
+                    list.add(ob);
+                }
+            }
+        }
+        return list;
+    }
+
+    /**
+     * A warrant has let go of an OBlock: warrants that wait for track that
+     * crosses it look again.
+     *
+     * @param block the OBlock
+     */
+    void tellWarrantsAcross(@Nonnull OBlock block) {
+        for (OBlock across : getBlocksCrossing(block)) {
+            for (java.beans.PropertyChangeListener l : across.getPropertyChangeListeners()) {
+                if (l instanceof Warrant) { // it watches the block it waits for
+                    // later, as this may be on another warrant's thread
+                    jmri.util.ThreadingUtil.runOnLayoutEventually(() -> ((Warrant) l).trackReleasedElsewhere(across));
+                }
+            }
+        }
+    }
+
+    /**
      * Create a new OBlock if it does not exist.
      *
      * @param systemName System name

@@ -480,6 +480,12 @@ class Engineer extends Thread implements java.beans.PropertyChangeListener {
             if (endSpeedType.equals(_ramp._endSpeedType)) {
                 return; // already ramping to speedType
             }
+        } else if (speed <= 0.0f && getSpeedSetting() > 0.0f && !endSpeedType.equals(Warrant.Stop)) {
+            // the script gives no speed here, as before its first one: the user has increased it. A ramp down
+            // would skip the script's next speed, and the train would never go on
+            setSpeed(speed);
+            rampDone(false, endSpeedType, endBlockIdx);
+            return;
         } else if (speed == getSpeedSetting()){
             // to be sure flags and notification is done
             rampDone(false, endSpeedType, endBlockIdx);

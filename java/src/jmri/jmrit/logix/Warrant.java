@@ -1266,7 +1266,7 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
                     }
                     if (!ret) {
 //                        _engineer.setHalt(true);
-                        if (_message.equals(Bundle.getMessage("blockUnoccupied", block.getDisplayName()))) {
+                        if (Bundle.getMessage("blockUnoccupied", block.getDisplayName()).equals(_message)) {
                             ret = askResumeQuestion(block, _message);
                             if (ret) {
                                 ret = reStartTrain();
@@ -1957,6 +1957,16 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
         _stoppingBlock.removePropertyChangeListener(this);
         _stoppingBlock = null;
         _idxStoppingBlock = -1;
+    }
+
+    /**
+     * @param order one of this warrant's orders
+     * @return true if it is for the block this warrant's train is in, that
+     *         this warrant has
+     */
+    boolean hasTrainIn(@Nonnull BlockOrder order) {
+        return _runMode == MODE_RUN && order.getIndex() == _idxCurrentOrder && order.getBlock().isOccupied()
+                && this.equals(order.getBlock().getWarrant());
     }
 
     /**
