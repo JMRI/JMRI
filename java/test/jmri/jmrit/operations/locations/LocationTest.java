@@ -13,6 +13,7 @@ import jmri.jmrit.operations.rollingstock.cars.*;
 import jmri.jmrit.operations.routes.*;
 import jmri.jmrit.operations.trains.Train;
 import jmri.jmrit.operations.trains.TrainManager;
+import jmri.util.JUnitOperationsUtil;
 
 /**
  * Tests for the Operations Locations class Last manually cross-checked on
@@ -521,16 +522,12 @@ public class LocationTest extends OperationsTestCase {
         // yards don't have pick up restrictions, so use an interchange
         Track track = l.addTrack("Interchange 1", Track.INTERCHANGE);
         track.setLength(100);
-        Car c1 = new Car("C", "1");
-        c1.setLength("76");
-        c1.setTypeName("Boxcar");
-        Assert.assertEquals("Place C1", Track.OKAY, c1.setLocation(l, track));
+        JUnitOperationsUtil.createAndPlaceCar("C", "1", "Boxcar", "76", track, 0);
         track.setIgnoreUsedLengthPercentage(Track.IGNORE_50);
         track.setPlannedPickupsScheduleEnabled(true);
 
-        // no trains, planned pickups used
-        Assert.assertFalse(track.isAllPickupTrainsBuilt());
-        Assert.assertEquals("available", 60, track.getAvailableTrackSpace());
+        // no train can pull from the track
+        Assert.assertEquals("available", 20, track.getAvailableTrackSpace());
 
         Route route = InstanceManager.getDefault(RouteManager.class).newRoute("Planned Route");
         RouteLocation rl = route.addLocation(l);
@@ -543,12 +540,11 @@ public class LocationTest extends OperationsTestCase {
         tmanager.newTrain("Planned Train 3");
 
         t1.setBuilt(true);
-        Assert.assertFalse("t2 not built", track.isAllPickupTrainsBuilt());
+        Assert.assertEquals("t2 not built", Track.IGNORE_50, track.getActiveIgnoreUsedLengthPercentage());
         Assert.assertEquals("available", 60, track.getAvailableTrackSpace());
 
         t2.setBuilt(true);
-        Assert.assertTrue("both trains built", track.isAllPickupTrainsBuilt());
-        Assert.assertEquals("percentage", Track.IGNORE_0, track.getActiveIgnoreUsedLengthPercentage());
+        Assert.assertEquals("both trains built", Track.IGNORE_0, track.getActiveIgnoreUsedLengthPercentage());
         Assert.assertEquals("setting doesn't change", Track.IGNORE_50, track.getIgnoreUsedLengthPercentage());
         Assert.assertEquals("available", 20, track.getAvailableTrackSpace());
 
@@ -559,19 +555,73 @@ public class LocationTest extends OperationsTestCase {
 
         // t2 not built, but not able to pull from this track
         t2.setBuilt(false);
-        Assert.assertFalse(track.isAllPickupTrainsBuilt());
+        Assert.assertEquals(Track.IGNORE_50, track.getActiveIgnoreUsedLengthPercentage());
         track.setPickupOption(Track.EXCLUDE_TRAINS);
         track.addPickupId(t2.getId());
-        Assert.assertTrue("t2 excluded", track.isAllPickupTrainsBuilt());
+        Assert.assertEquals("t2 excluded", Track.IGNORE_0, track.getActiveIgnoreUsedLengthPercentage());
         track.setPickupOption(Track.ANY);
-        Assert.assertFalse(track.isAllPickupTrainsBuilt());
+        Assert.assertEquals(Track.IGNORE_50, track.getActiveIgnoreUsedLengthPercentage());
         t2.addTrainSkipsLocation(rl);
-        Assert.assertTrue("t2 skips location", track.isAllPickupTrainsBuilt());
+        Assert.assertEquals("t2 skips location", Track.IGNORE_0, track.getActiveIgnoreUsedLengthPercentage());
         t2.deleteTrainSkipsLocation(rl);
         for (String type : t2.getTypeNames()) {
             t2.deleteTypeName(type);
         }
-        Assert.assertTrue("t2 doesn't service car types", track.isAllPickupTrainsBuilt());
+        Assert.assertEquals("t2 doesn't service car types", Track.IGNORE_0, track.getActiveIgnoreUsedLengthPercentage());
+    }
+
+    /**
+     * Only a train that is able to pull the rolling stock on the track counts.
+     */
+    @Test
+    public void testPlannedPickUpsScheduleTrainCanPull() {
+        LocationManager lmanager = InstanceManager.getDefault(LocationManager.class);
+        Location l = lmanager.newLocation("Planned Location");
+        Location other = lmanager.newLocation("Other Location");
+        Track track = l.addTrack("Interchange 1", Track.INTERCHANGE);
+        track.setLength(100);
+        Car c1 = JUnitOperationsUtil.createAndPlaceCar("C", "1", "Boxcar", "40", track, 0);
+        track.setIgnoreUsedLengthPercentage(Track.IGNORE_50);
+        track.setPlannedPickupsScheduleEnabled(true);
+
+        RouteManager rmanager = InstanceManager.getDefault(RouteManager.class);
+        Route route = rmanager.newRoute("Inbound");
+        route.addLocation(other);
+        route.addLocation(l);
+        Train train = InstanceManager.getDefault(TrainManager.class).newTrain("Train");
+        train.setRoute(route);
+        Assert.assertEquals("train ends here", Track.IGNORE_0, track.getActiveIgnoreUsedLengthPercentage());
+
+        route.addLocation(other);
+        Assert.assertEquals("train passes through", Track.IGNORE_50, track.getActiveIgnoreUsedLengthPercentage());
+
+        train.deleteTypeName(c1.getTypeName());
+        Assert.assertEquals("car type", Track.IGNORE_0, track.getActiveIgnoreUsedLengthPercentage());
+        train.addTypeName(c1.getTypeName());
+
+        train.setCarRoadOption(Train.EXCLUDE_ROADS);
+        train.addCarRoadName(c1.getRoadName());
+        Assert.assertEquals("car road", Track.IGNORE_0, track.getActiveIgnoreUsedLengthPercentage());
+    }
+
+    @Test
+    public void testPlannedPickUpsScheduleStagingStop() {
+        LocationManager lmanager = InstanceManager.getDefault(LocationManager.class);
+        Location staging = lmanager.newLocation("Staging");
+        Location other = lmanager.newLocation("Other Location");
+        Track track = staging.addTrack("Track 1", Track.STAGING);
+        track.setLength(100);
+        JUnitOperationsUtil.createAndPlaceCar("C", "1", "Boxcar", "40", track, 0);
+        track.setIgnoreUsedLengthPercentage(Track.IGNORE_50);
+        track.setPlannedPickupsScheduleEnabled(true);
+
+        Route route = InstanceManager.getDefault(RouteManager.class).newRoute("Through");
+        route.addLocation(other);
+        route.addLocation(staging);
+        route.addLocation(other);
+        InstanceManager.getDefault(TrainManager.class).newTrain("Train").setRoute(route);
+        // trains only pick up from staging when departing
+        Assert.assertEquals(Track.IGNORE_0, track.getActiveIgnoreUsedLengthPercentage());
     }
 
     @Test

@@ -706,24 +706,59 @@ public class Track extends PropertyChangeSupport {
     }
 
     /*
-     * Determines if a train that hasn't run pulls from this track after the
-     * train being built departs. The train being built can pull from the track
-     * at any time.
+     * Determines if a train that hasn't run is able to pull from this track.
+     * When a train is being built, other trains have to depart after it does.
      */
-    private boolean isPickupScheduled(Train building) {
+    private boolean isPickupPending(Train building) {
         for (Train train : InstanceManager.getDefault(TrainManager.class).getList()) {
             // built trains are accounted for by their pick up times
-            if (train.isBuilt() || isTerminated(train) || !isPickupTrain(train)) {
+            if (train.isBuilt() || isTerminated(train) || !isAbleToPull(train)) {
                 continue;
             }
-            if (train == building) {
-                return true;
-            }
             for (RouteLocation rLoc : train.getRoute().getLocationsBySequenceList()) {
-                if (isPickupRouteLocation(train, rLoc) &&
-                        train.getExpectedDepartureTimeInMinutes(rLoc) > building.getDepartTimeMinutes()) {
+                if (isScheduledPickupLocation(train, rLoc) &&
+                        (building == null ||
+                                train == building ||
+                                train.getExpectedDepartureTimeInMinutes(rLoc) > building.getDepartTimeMinutes())) {
                     return true;
                 }
+            }
+        }
+        return false;
+    }
+
+    /*
+     * Cars aren't pulled where a train terminates, unless it's a switcher, or
+     * from a staging location that the train passes through.
+     */
+    private boolean isScheduledPickupLocation(Train train, RouteLocation rLoc) {
+        return isPickupRouteLocation(train, rLoc) &&
+                (rLoc != train.getTrainTerminatesRouteLocation() || train.isLocalSwitcher()) &&
+                (!getLocation().isStaging() || rLoc == train.getTrainDepartsRouteLocation());
+    }
+
+    /*
+     * Determines if the train can pull any of the rolling stock on this track.
+     */
+    private boolean isAbleToPull(Train train) {
+        if (train.getRoute() == null || !isPickupTrainAccepted(train)) {
+            return false;
+        }
+        for (Car car : InstanceManager.getDefault(CarManager.class).getList(this)) {
+            if (train.isTypeNameAccepted(car.getTypeName()) &&
+                    train.isCarRoadNameAccepted(car.getRoadName()) &&
+                    train.isLoadNameAccepted(car.getLoadName(), car.getTypeName()) &&
+                    train.isOwnerNameAccepted(car.getOwnerName()) &&
+                    train.isBuiltDateAccepted(car.getBuilt())) {
+                return true;
+            }
+        }
+        for (Engine engine : InstanceManager.getDefault(EngineManager.class).getList(this)) {
+            if (train.isTypeNameAccepted(engine.getTypeName()) &&
+                    train.isLocoRoadNameAccepted(engine.getRoadName()) &&
+                    train.isOwnerNameAccepted(engine.getOwnerName()) &&
+                    train.isBuiltDateAccepted(engine.getBuilt())) {
+                return true;
             }
         }
         return false;
@@ -735,11 +770,9 @@ public class Track extends PropertyChangeSupport {
 
     /**
      * The planned pickups percentage used to determine available track space.
-     * When using train schedules, it's zero if there aren't any pulls left to
-     * plan for: no train that hasn't run is scheduled to pull from this track
-     * after the train being built departs. When a train isn't being built, it's
-     * zero if all of the trains that can pull from this track are built or
-     * terminated.
+     * When using train schedules, it's zero unless a train that hasn't run is
+     * able to pull from this track. If a train is being built, the pull also
+     * has to be scheduled after it departs.
      *
      * @return the percentage of used track length to ignore
      */
@@ -748,41 +781,7 @@ public class Track extends PropertyChangeSupport {
             return getIgnoreUsedLengthPercentage();
         }
         Train building = InstanceManager.getDefault(TrainManager.class).getTrainBuilding();
-        boolean isUsed = building != null ? isPickupScheduled(building) : !isAllPickupTrainsBuilt();
-        return isUsed ? getIgnoreUsedLengthPercentage() : IGNORE_0;
-    }
-
-    /**
-     * Determines if all of the trains that can pull rolling stock from this
-     * track are built or terminated. A train that is being built isn't
-     * considered built.
-     *
-     * @return true if there's at least one train that can pull from this track,
-     *         and all of the trains that can are built or terminated.
-     */
-    public boolean isAllPickupTrainsBuilt() {
-        boolean found = false;
-        for (Train train : InstanceManager.getDefault(TrainManager.class).getList()) {
-            if (isPickupTrain(train)) {
-                if (!train.isBuilt() && !isTerminated(train)) {
-                    return false;
-                }
-                found = true;
-            }
-        }
-        return found;
-    }
-
-    private boolean isPickupTrain(Train train) {
-        if (!isPickupTrainRouteServiced(train)) {
-            return false;
-        }
-        for (String type : train.getTypeNames()) {
-            if (isTypeNameAccepted(type)) {
-                return true;
-            }
-        }
-        return false;
+        return isPickupPending(building) ? getIgnoreUsedLengthPercentage() : IGNORE_0;
     }
 
     /**

@@ -109,7 +109,8 @@ public class ExportLocations extends XmlFile {
                     Bundle.getMessage("Comment"),
                     Bundle.getMessage("CommentBoth"),
                     Bundle.getMessage("CommentPickup"),
-                    Bundle.getMessage("CommentSetout"));
+                    Bundle.getMessage("CommentSetout"),
+                    Bundle.getMessage("PPUseTrainSchedules"));
 
             List<Location> locations = locationManager.getLocationsByNameList();
             for (Location location : locations) {
@@ -287,7 +288,8 @@ public class ExportLocations extends XmlFile {
                             track.getComment().replace('\n', ' '),
                             track.getCommentBoth().replace('\n', ' '),
                             track.getCommentPickup().replace('\n', ' '),
-                            track.getCommentSetout().replace('\n', ' '));
+                            track.getCommentSetout().replace('\n', ' '),
+                            (track.isPlannedPickupsScheduleEnabled() ? Bundle.getMessage("ButtonYes") : ""));
                 }
             }
             log.info("Exported {} locations to file {}", locations.size(), defaultOperationsFilename());
