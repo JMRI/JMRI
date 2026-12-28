@@ -346,7 +346,45 @@ public class ManualTrainHoldsTest {
                 + limits.getSpeedLimit(loco));
         driven(true, 0.15f);
         ThreadingUtil.runOnLayout(() -> b.setState(Block.UNOCCUPIED));
-        JUnitUtil.waitFor(() -> limits.getSpeedLimit(loco) == 0.0f, () -> "stopped: " + limits.getSpeedLimit(loco));
+        JUnitUtil.waitFor(() -> limits.getSpeedLimit(loco, true) == 0.0f, () -> "stopped: " + limits.getSpeedLimit(loco));
+        assertEquals(ManualTrainHolds.CREEP, limits.getSpeedLimit(loco, false), 0.0f, "but it can creep back");
+
+        driven(false, 0.15f);
+        ThreadingUtil.runOnLayout(() -> holds.update());
+        assertEquals(0.0f, limits.getSpeedLimit(loco, true), 0.0f, "still not on");
+        assertEquals(ManualTrainHolds.CREEP, limits.getSpeedLimit(loco, false), 0.0f, "creeping back");
+        ThreadingUtil.runOnLayout(() -> b.setState(Block.OCCUPIED));
+        JUnitUtil.waitFor(() -> limits.getSpeedLimit(loco, true) == ManualTrainHolds.CREEP, "in B again, as it was");
+    }
+
+    /**
+     * A train in B that has run on into C, which is held for another, with A
+     * held too. It can creep back out of C into B, but not with a train in A.
+     */
+    @Test
+    public void testPartlyInAnothersTrackItCanCreepBackOut() {
+        set(a, Sensor.INACTIVE);
+        ThreadingUtil.runOnLayout(() -> record.place(List.of(b), true));
+        nanos = System.nanoTime() - 1_000_000_000L;
+        driven(true, 0.15f);
+        long moved = nanos + 100_000_000L;
+        ThreadingUtil.runOnLayout(() -> ((DefaultTrainRecord) record).entered(List.of(), c, true, moved,
+                java.time.Instant.now(), false));
+        Section s = InstanceManager.getDefault(SectionManager.class).createNewSection("IY1", "Sections A and C");
+        s.addBlock(a);
+        s.setState(Section.FORWARD);
+        BlockHolders.Source route = track -> track == c ? List.of(new BlockHolders.Holding("Route",
+                BlockHolders.Kind.ENTRY_EXIT, "Entry/Exit route", train -> false)) : List.of();
+        holders.addSource(route);
+        holds.setActive(true);
+        ThrottleSpeedLimits limits = InstanceManager.getDefault(ThrottleSpeedLimits.class);
+        JUnitUtil.waitFor(() -> limits.getSpeedLimit(loco, false) == ManualTrainHolds.CREEP, () -> "back: "
+                + limits.getSpeedLimit(loco, false) + ", on: " + limits.getSpeedLimit(loco, true) + " " + record.getBlocks());
+        assertEquals(0.0f, limits.getSpeedLimit(loco, true), 0.0f, "not on");
+
+        set(a, Sensor.ACTIVE);
+        JUnitUtil.waitFor(() -> limits.getSpeedLimit(loco, false) == 0.0f, "nor back, with a train in A");
+        holders.removeSource(route);
     }
 
     /**
