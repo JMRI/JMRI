@@ -2,11 +2,13 @@ package jmri.jmrit.display.layoutEditor;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
 
 import jmri.Block;
+import jmri.BlockHolders;
 import jmri.InstanceManager;
 import jmri.jmrit.display.EditorManager;
 
@@ -31,7 +33,7 @@ public final class LayoutCrossings {
     }
 
     /**
-     * @param block a Block
+     * @param block a Block, or an OBlock for the same track as one
      * @return the Blocks whose track crosses its track, as double crossovers
      *         lie now; empty if there are none
      */
@@ -58,18 +60,53 @@ public final class LayoutCrossings {
         return found;
     }
 
+    /**
+     * What a system asking should keep off in the track of a Block, or in
+     * track that crosses it on the level.
+     *
+     * @param track   the Block, which may be an OBlock
+     * @param keepOff which holdings count, as the system asking chooses
+     * @return the first holding that counts, its description naming the Block
+     *         that crosses if it is there; null if there is none
+     * @see BlockHolders#getHolding(Block, Predicate)
+     * @since 5.19.4
+     */
+    @CheckForNull
+    public static BlockHolders.Holding getHoldingOnOrAcross(@Nonnull Block track,
+            @Nonnull Predicate<BlockHolders.Holding> keepOff) {
+        BlockHolders holders = InstanceManager.getDefault(BlockHolders.class);
+        BlockHolders.Holding held = holders.getHolding(track, keepOff);
+        if (held != null) {
+            return held;
+        }
+        for (Block across : getBlocksCrossing(track)) {
+            held = holders.getHolding(across, keepOff);
+            if (held != null) {
+                return new BlockHolders.Holding(held.getHolder(), held.getKind(),
+                        Bundle.getMessage("HeldAcrossTrack", held.getDescription(), across.getDisplayName()),
+                        held::isFor);
+            }
+        }
+        return null;
+    }
+
     /*
      * Add the Blocks of the way that crosses the one a Block is in; none where
      * a Block is in both, as Blocks can't then keep trains on the two apart.
      */
     private static void addAcross(Block block, Set<Block> one, Set<Block> other, Set<Block> found) {
         if (java.util.Collections.disjoint(one, other)) {
-            if (one.contains(block)) {
+            if (isIn(block, one)) {
                 found.addAll(other);
-            } else if (other.contains(block)) {
+            } else if (isIn(block, other)) {
                 found.addAll(one);
             }
         }
+    }
+
+    /** Whether the track of a Block, which may be an OBlock, is among some Blocks. */
+    private static boolean isIn(Block block, Set<Block> blocks) {
+        return blocks.contains(block) || blocks.stream().anyMatch(b -> BlockHolders.isSameTrack(block, b));
     }
 
     private static Set<Block> blocks(@CheckForNull LayoutBlock... layoutBlocks) {

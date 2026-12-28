@@ -4223,7 +4223,9 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             case WARRANT:
                 return _KeepOffWarrantTrack;
             case ENTRY_EXIT:
-                return _KeepOffEntryExitRoutes;
+                // not off a route that is set for the train itself
+                return _KeepOffEntryExitRoutes && !(at != null && at.getTrainRecord() != null
+                        && h.isFor(at.getTrainRecord()));
             case MOVING_TRAIN:
                 return _KeepOffTrackAheadOfTrains && !(h.getHolder() instanceof jmri.TrainRecord
                         && isOwnTrain((jmri.TrainRecord) h.getHolder()));

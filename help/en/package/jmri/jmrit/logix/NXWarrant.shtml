@@ -299,7 +299,9 @@
 
         <li id="keepOffEntryExitRoutes"><span class="since">since 5.19.3</span><strong>Keep off Entry/Exit routes</strong> - with it
         checked, a warrant stops before a block whose track an Entry/Exit route holds, and goes on
-        as the route clears. Unchecked, the default, warrants don't look at Entry/Exit routes.</li>
+        as the route clears. Unchecked, the default, warrants don't look at Entry/Exit routes.
+        <span class="since">since 5.19.4</span>For all three, the other track of a level crossing
+        counts as the block does, and a route set for the warrant's own train doesn't.</li>
 
         <li><strong>Ramp Step time increment</strong> and <strong>Ramp Step Throttle
         Increment</strong> regulate the smoothness and prototypical look of speed changes.<br>

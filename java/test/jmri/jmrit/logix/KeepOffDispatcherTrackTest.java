@@ -166,6 +166,47 @@ public class KeepOffDispatcherTrackTest {
         InstanceManager.getDefault(BlockHolders.class).removeSource(nx);
     }
 
+    /** A route set for the warrant's own train doesn't keep it off, and any other does. */
+    @Test
+    public void testAnEntryExitRouteForItsOwnTrain() throws ReflectiveOperationException {
+        section.setState(Section.FREE);
+        jmri.TrainRecordManager records = InstanceManager.getDefault(jmri.TrainRecordManager.class);
+        jmri.TrainRecord own = records.newRecord("Express");
+        jmri.TrainRecord other = records.newRecord("Shunter");
+        jmri.TrainRecord[] setFor = {other};
+        InstanceManager.getDefault(BlockHolders.class).addSource(track -> BlockHolders.isSameTrack(track, ob)
+                ? List.of(new BlockHolders.Holding("R1", BlockHolders.Kind.ENTRY_EXIT, "Entry/Exit route R1",
+                        r -> r == setFor[0])) : List.of());
+        WarrantPreferences.getDefault().setKeepOffEntryExitRoutes(true);
+        Warrant w = newWarrant("W7");
+        w.setTrainName("Express");
+        assertNotNull(stopCondition(w), "set for another train");
+        setFor[0] = own;
+        assertNull(stopCondition(w), "set for its own");
+    }
+
+    /**
+     * A block a part of another train may still be in is kept off, with no
+     * preference of Warrants' on: there is none unless that is chosen in
+     * train tracking.
+     */
+    @Test
+    public void testKeepsOffABlockATrainMayStillBeIn() throws ReflectiveOperationException {
+        section.setState(Section.FREE);
+        jmri.TrainRecordManager records = InstanceManager.getDefault(jmri.TrainRecordManager.class);
+        jmri.TrainRecord[] in = {records.newRecord("Shunter")};
+        InstanceManager.getDefault(BlockHolders.class).addSource(track -> BlockHolders.isSameTrack(track, ob)
+                ? List.of(new BlockHolders.Holding(in[0], BlockHolders.Kind.TRAIN_MAY_BE_IN, in[0].getName()))
+                : List.of());
+        Warrant w = newWarrant("W8");
+        w.setTrainName("Express");
+        assertNotNull(stopCondition(w), "some of Shunter may be there");
+        assertNotNull(ob.allocate(w));
+        in[0] = records.newRecord("Express");
+        assertNull(stopCondition(w), "its own tail");
+        assertNull(ob.allocate(w));
+    }
+
     @Test
     public void testPreferenceSavedOnlyWhenOn() {
         WarrantPreferences prefs = WarrantPreferences.getDefault();

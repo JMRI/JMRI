@@ -165,6 +165,42 @@ public class EntryExitHoldsTrackTest {
         assertTrue(dp.isActive(), "another route is Entry/Exit's own business");
     }
 
+    /**
+     * With the option on, a route is set for the train at its entry through
+     * track held for that train, as Dispatcher's, or that it is about to
+     * enter, and not through what is held for another.
+     */
+    @Test
+    public void testRouteThroughTrackHeldForTheTrainAtItsEntry() {
+        eep.setKeepOffHeldTrack(true);
+        eep.setQuietFail(true);
+        TrainRecord atEntry = placed("At its entry", dp.getSource().getStart().getBlock());
+        TrainRecord elsewhere = placed("Elsewhere", main);
+        otherHoldings.add(new BlockHolders.Holding("AT", BlockHolders.Kind.DISPATCHER, "Section", r -> r == elsewhere));
+        requestRoute();
+        assertFalse(dp.isActive(), "Dispatcher holds it for another");
+        otherHoldings.clear();
+        otherHoldings.add(new BlockHolders.Holding("AT", BlockHolders.Kind.DISPATCHER, "Section", r -> r == atEntry));
+        otherHoldings.add(new BlockHolders.Holding(atEntry, BlockHolders.Kind.MOVING_TRAIN, "ahead of it"));
+        requestRoute();
+        assertTrue(dp.isActive(), "Dispatcher holds it for the train at the entry");
+    }
+
+    /** A route isn't set through a Block another train may still be in, whether or not the option is on. */
+    @Test
+    public void testRouteThroughABlockATrainMayStillBeIn() {
+        eep.setQuietFail(true);
+        TrainRecord elsewhere = placed("Elsewhere", main);
+        otherHoldings.add(new BlockHolders.Holding(elsewhere, BlockHolders.Kind.TRAIN_MAY_BE_IN, "Elsewhere"));
+        requestRoute();
+        assertFalse(dp.isActive(), "some of it may be there");
+        otherHoldings.clear();
+        TrainRecord atEntry = placed("At its entry", dp.getSource().getStart().getBlock());
+        otherHoldings.add(new BlockHolders.Holding(atEntry, BlockHolders.Kind.TRAIN_MAY_BE_IN, "At its entry"));
+        requestRoute();
+        assertTrue(dp.isActive(), "the train the route is for");
+    }
+
     @Test
     public void testOptionSavedOnlyWhenOn() {
         EntryExitPairsXml xml = new EntryExitPairsXml();

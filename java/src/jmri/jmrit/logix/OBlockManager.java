@@ -5,6 +5,7 @@ import javax.annotation.Nonnull;
 
 import jmri.InstanceManagerAutoDefault;
 import jmri.ProvidingManager;
+import jmri.jmrit.display.layoutEditor.LayoutCrossings;
 import jmri.managers.AbstractManager;
 
 /**
@@ -57,15 +58,23 @@ public class OBlockManager extends AbstractManager<OBlock>
             if (track instanceof OBlock) {
                 return; // a warrant's own release: warrants watch their blocks
             }
+            // a warrant may wait for track that crosses its own on the level
+            java.util.Set<jmri.Block> tracks = new java.util.LinkedHashSet<>(LayoutCrossings.getBlocksCrossing(track));
+            tracks.add(track);
             WarrantManager wm = jmri.InstanceManager.getNullableDefault(WarrantManager.class);
-            if (wm == null) {
-                return;
-            }
             for (OBlock ob : getNamedBeanSet()) {
-                if (jmri.BlockHolders.isSameTrack(track, ob)) {
-                    for (Warrant w : wm.getNamedBeanSet()) {
-                        w.trackReleasedElsewhere(ob);
+                if (tracks.stream().anyMatch(t -> jmri.BlockHolders.isSameTrack(t, ob))) {
+                    java.util.List<Warrant> warrants = new java.util.ArrayList<>();
+                    if (wm != null) {
+                        warrants.addAll(wm.getNamedBeanSet());
                     }
+                    // and any waiting at it that isn't in the manager, as an NX Warrant isn't
+                    for (java.beans.PropertyChangeListener l : ob.getPropertyChangeListeners()) {
+                        if (l instanceof Warrant && warrants.stream().noneMatch(w -> w == l)) {
+                            warrants.add((Warrant) l);
+                        }
+                    }
+                    warrants.forEach(w -> w.trackReleasedElsewhere(ob));
                 }
             }
         }

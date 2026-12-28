@@ -480,8 +480,9 @@
       a train a Section with such a Block in it, whichever way of running trains the one that may
       still be there belongs to: its status says what it waits for, such as "WAITING: Section Main,
       held by train "47012" (part of it may still be in it)", and it is given the Section once that
-      train has gone, or the option is turned off. A train doesn't wait for its own tail. Warrants
-      and Entry/Exit don't keep off such a Block yet.</p>
+      train has gone, or the option is turned off. A train doesn't wait for its own tail. A
+      Warrant stops before such a Block in the same way, and an Entry/Exit route isn't set through
+      it.</p>
 
       <p>How far a train reaches is worked out from its length (the longest length any source
       gives it, such as Max Train Length in Dispatcher), less what its detection covers. The part
