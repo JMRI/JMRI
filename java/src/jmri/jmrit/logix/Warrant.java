@@ -2478,6 +2478,9 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
                 OBlock nextBlock = getBlockAt(_idxCurrentOrder + 1);
                 if (nextBlock.isDark()) {
                     goingActive(nextBlock); // fake occupancy for dark block
+                    if (_shareRoute) {
+                        releaseBlock(block, idx); // the train has now moved on from it
+                    }
                     return;
                 }
                 if (checkForOverrun(nextBlock)) {
@@ -2537,20 +2540,25 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
                         doStoppingBlockClear();
                     }
                 }
-                if (_shareRoute) { // don't deallocate if closer than 2 blocks, otherwise deallocate
-                    int k = Math.min(3, _orders.size());
-                    while (k > _idxCurrentOrder) {
-                        if (!curBlock.equals(getBlockAt(k))) {
-                            if (deAllocateBlock(curBlock)) {
-                                curBlock.setValue(null);
-                                _totalAllocated = false;
-                            }
-                        }
-                        k--;
-                    }
+                if (_shareRoute && !isWantedSoon(curBlock) && deAllocateBlock(curBlock)) {
+                    curBlock.setValue(null);
+                    _totalAllocated = false;
                 }
             }
         }
+    }
+
+    /**
+     * Whether a block is the one the train is in, or either of the next two on
+     * the route, which a warrant that shares its route keeps allocated.
+     */
+    private boolean isWantedSoon(OBlock block) {
+        for (int i = _idxCurrentOrder; i < _idxCurrentOrder + 3; i++) {
+            if (block.equals(getBlockAt(i))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /*
