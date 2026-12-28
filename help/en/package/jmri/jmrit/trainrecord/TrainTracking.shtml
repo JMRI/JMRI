@@ -59,6 +59,14 @@
       to 300 seconds: longer is safer for trains with heavy momentum; shorter settles more often
       which train moved. A train with no speed command JMRI has heard is never ruled out this way.</p>
 
+      <p><span class="since">since 5.19.4</span>At a double slip drawn on a Layout Editor panel, the
+      slip's turnouts say which of the trains beside it can go into its Block. A turnout with no
+      feedback isn't known until it is first commanded: a train is followed over one if it is the
+      only train that could have gone that way. A train kept in a Block that has shown empty for ten
+      seconds, and that JMRI hasn't heard told to move, isn't taken to have gone on where a train
+      seen next to the Block could have: its record was left there. Put it right with <strong>Train
+      here</strong> in the Block dialog, or <strong>Removed</strong> in Train Positions.</p>
+
       <p>For each train, train tracking records how sure it is of where the train is:</p>
       <ul>
         <li><strong>Confirmed</strong>: just seen by a detector, or placed.</li>

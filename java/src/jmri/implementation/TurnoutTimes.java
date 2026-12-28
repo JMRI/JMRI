@@ -193,4 +193,23 @@ final class TurnoutTimes {
         }
         return timeNanos < c.end ? MOVING : AS_NOW;
     }
+
+    /**
+     * Where a turnout that may still have been moving at a time was going, if
+     * it began to move long enough before.
+     *
+     * @param bean       a bean a path depends on, usually a turnout
+     * @param timeNanos  the time, on the {@link System#nanoTime()} scale
+     * @param sinceNanos how long before the time it must have begun to move
+     * @return the position it was moving to, or null if it wasn't moving then,
+     *         or began to later than that
+     */
+    @CheckForNull
+    Integer movedTo(@CheckForNull NamedBean bean, long timeNanos, long sinceNanos) {
+        if (stateAt(bean, timeNanos) != MOVING) {
+            return null;
+        }
+        Change c = changes.get(bean);
+        return timeNanos - c.start >= sinceNanos ? c.after : null;
+    }
 }

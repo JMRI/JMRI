@@ -17,6 +17,8 @@ import jmri.TurnoutManager;
 import jmri.jmrit.display.layoutEditor.HitPointType;
 import jmri.jmrit.display.layoutEditor.LayoutBlock;
 import jmri.jmrit.display.layoutEditor.LayoutBlockManager;
+import jmri.jmrit.display.layoutEditor.LayoutDoubleSlip;
+import jmri.jmrit.display.layoutEditor.LayoutDoubleSlipView;
 import jmri.jmrit.display.layoutEditor.LayoutEditor;
 import jmri.jmrit.display.layoutEditor.LayoutLHTurnout;
 import jmri.jmrit.display.layoutEditor.LayoutLHTurnoutView;
@@ -203,6 +205,32 @@ public final class SimulationLayoutBuilder {
             c.setLayoutBlockDByName(blockCD);
             editor.addLayoutTrack(c, new LayoutRHXOverView(c, new Point2D.Double(x, y), 0.0, 1.0, 1.0, editor));
             return c;
+        });
+    }
+
+    /**
+     * A double slip, drawn as "SLName", in its own Block, worked by two
+     * internal turnouts: "ITName", closed for its connection A and thrown for
+     * B, and "ITNameB", closed for its connection C and thrown for D.
+     *
+     * @param name      the slip's name
+     * @param blockName the Block it is in, already added
+     * @param x         where on the panel
+     * @param y         where on the panel
+     * @return the slip as drawn
+     */
+    @Nonnull
+    public LayoutDoubleSlip doubleSlip(@Nonnull String name, @Nonnull String blockName, double x, double y) {
+        requireBlock(blocks, blockName);
+        String it = provideTurnout(name).getSystemName();
+        String itB = provideTurnout(name + "B").getSystemName();
+        return ThreadingUtil.runOnGUIwithReturn(() -> {
+            LayoutDoubleSlip s = new LayoutDoubleSlip("SL" + name, editor);
+            s.setTurnout(it);
+            s.setTurnoutB(itB);
+            s.setLayoutBlockByName(blockName);
+            editor.addLayoutTrack(s, new LayoutDoubleSlipView(s, new Point2D.Double(x, y), 0.0, editor));
+            return s;
         });
     }
 

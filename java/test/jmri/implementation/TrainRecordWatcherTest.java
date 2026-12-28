@@ -420,6 +420,31 @@ public class TrainRecordWatcherTest {
     }
 
     /**
+     * Points with no feedback that nobody has moved since JMRI started: how
+     * they lie isn't known, so the only train beside them is followed over
+     * them, but not where they are known to lie against it.
+     */
+    @Test
+    public void testFollowedOverPointsNotYetKnown() {
+        Block a = block("A");
+        Block b = block("B");
+        Block c = block("C");
+        Turnout t = InstanceManager.getDefault(TurnoutManager.class).provideTurnout("IT1");
+        assertEquals(Turnout.UNKNOWN, t.getKnownState());
+        Path ab = new Path(b, 0, 0);
+        ab.addSetting(new BeanSetting(t, Turnout.CLOSED));
+        a.addPath(ab);
+        b.addPath(new Path(a, 0, 0));
+        TrainRecord r = manager.newRecord("T1");
+        place(r, true, a);
+        occupy(c);
+        assertEquals(List.of(a), r.getBlocks(), "C isn't joined to A");
+        occupy(b);
+        assertEquals(List.of(b, a), r.getBlocks(), "entered B");
+        assertEquals(Confidence.CONFIRMED, r.getConfidence());
+    }
+
+    /**
      * The points are set for the next train just after this one has passed
      * them, before its Block change is handled, as Dispatcher does: the train
      * is followed by the way they lay when it got there.

@@ -8143,7 +8143,11 @@
       <permissive>no</permissive>
       <occupancysensor>MS-SA</occupancysensor>
       <path todir="64" fromdir="128" block="IB39" />
-      <path todir="16" fromdir="32" block="IB41" />
+      <path todir="16" fromdir="32" block="IB41">
+        <beansetting setting="4">
+          <turnout systemName="MS-VE" />
+        </beansetting>
+      </path>
       <path todir="128" fromdir="64" block="IB50">
         <beansetting setting="2">
           <turnout systemName="MS-VE" />
