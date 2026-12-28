@@ -247,6 +247,7 @@ public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.Ho
     private jmri.jmrit.roster.RosterEntry mRoster = null;
     private volatile int mStatus = WAITING;
     private volatile String mWaitingFor = null;
+    private volatile String mStoppedAs = null; // why Dispatcher stopped it, until it isn't stopped
     private volatile int mMode = DISPATCHED;
     private boolean mTransitReversed = false;  // true if Transit is running in reverse
     private boolean mAllocationReversed = false;  // true if allocating Sections in reverse
@@ -394,6 +395,7 @@ public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.Ho
             if (mStatus != status) {
                 int old = mStatus;
                 mStatus = status;
+                mStoppedAs = null;
                 reserveInTrainRecord();
                 firePropertyChange(PROPERTY_STATUS, old, mStatus);
                 if (mStatus == DONE) {
@@ -443,9 +445,28 @@ public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.Ho
         return mWaitingFor;
     }
 
+    /**
+     * Say why Dispatcher has stopped the train, to be shown with its status
+     * until that changes. The train is STOPPED already.
+     *
+     * @param why a few words
+     */
+    void setStoppedAs(@Nonnull String why) {
+        String old = mStoppedAs;
+        if (mStatus == STOPPED && !why.equals(old)) {
+            mStoppedAs = why;
+            firePropertyChange(PROPERTY_WAITING_FOR, old, why);
+        }
+    }
+
+    /**
+     * @return the train's status in words: with what it waits for, or why
+     *         Dispatcher stopped it, where that is known
+     */
     public String getStatusText() {
         if (mStatus == RUNNING) {
-            return Bundle.getMessage("RUNNING");
+            String waitingFor = mWaitingFor;
+            return waitingFor == null ? Bundle.getMessage("RUNNING") : Bundle.getMessage("RunningWaitsFor", waitingFor);
         } else if (mStatus == PAUSED) {
             return Bundle.getMessage("PAUSED");
         } else if (mStatus == WAITING) {
@@ -473,7 +494,8 @@ public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.Ho
             }
             return Bundle.getMessage("READY");
         } else if (mStatus == STOPPED) {
-            return Bundle.getMessage("STOPPED");
+            String why = mStoppedAs;
+            return why == null ? Bundle.getMessage("STOPPED") : Bundle.getMessage("StoppedAs", why);
         } else if (mStatus == DONE) {
             return Bundle.getMessage("DONE");
         }
