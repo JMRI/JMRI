@@ -2587,8 +2587,8 @@ public class TrainRecordWatcher {
 
         Watched(Block block) {
             this.block = block;
+            reports = new Reports(this); // before listening: another thread may change the Block at once
             block.addPropertyChangeListener(blockListener);
-            reports = new Reports(this);
         }
 
         void setSensorWatched(boolean on) {

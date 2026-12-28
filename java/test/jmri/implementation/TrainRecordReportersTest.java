@@ -378,6 +378,20 @@ public class TrainRecordReportersTest {
         assertEquals(List.of(a), train.getBlocks());
     }
 
+    // as when another thread changes a Block just as train tracking starts to listen to it
+    @Test
+    public void testBlockChangedAsItIsFirstListenedTo() {
+        Block busy = new Block("IBBusy") {
+            @Override
+            public void addPropertyChangeListener(java.beans.PropertyChangeListener listener) {
+                super.addPropertyChangeListener(listener);
+                setValue("changed at once " + getNumPropertyChangeListeners());
+            }
+        };
+        InstanceManager.getDefault(BlockManager.class).register(busy);
+        assertTrue(busy.getNumPropertyChangeListeners() > 0, "listened to");
+    }
+
     @Test
     public void testReporterChanged() {
         use(true);
