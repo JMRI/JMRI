@@ -3936,11 +3936,12 @@ public class AutoActiveTrain implements ThrottleListener {
     /**
      * Put a backstop to work, reckoning from where the head is. It takes no
      * notice of another train entering a Block beyond the Section that has been
-     * given to it since, as where two trains arrive to pass each other.
+     * given to it since, as where two trains arrive to pass each other, or that
+     * it is driven into by hand.
      */
     private void guard(StopBackstop backstop) {
         _backstop = backstop;
-        backstop.ignoreBlocks(this::isAllocatedToAnotherTrain);
+        backstop.ignoreBlocks(b -> isAllocatedToAnotherTrain(b) || isEnteredByAnotherTrain(b));
         Float into = headIntoBlock();
         if (into != null) {
             backstop.headIsInto(into);
@@ -3987,6 +3988,50 @@ public class AutoActiveTrain implements ThrottleListener {
             }
         }
         return false;
+    }
+
+    /**
+     * Whether it is another train that has entered a Block beyond the Section
+     * this one is stopping in, such as one driven by hand, which has nothing
+     * allocated to it. It is taken to be this one that has run past its stop
+     * unless train tracking has another in the Block or next to it, and says
+     * that this one's head is still inside its Section however fast it may
+     * have gone.
+     *
+     * @param b the Block, which has gone occupied
+     * @return true if it is another train
+     */
+    private boolean isEnteredByAnotherTrain(Block b) {
+        AllocatedSection stopping = _currentAllocatedSection;
+        Block head = _currentBlock;
+        if (stopping == null || head == null || !stopping.getSection().containsBlock(head)
+                || !isAnotherTrainBy(b)) {
+            return false;
+        }
+        Float furthest = trackedIntoCurrentBlock(TrainPositionEstimate::getMaxMm);
+        boolean anothers = furthest != null && furthest < stopping.getLengthRemaining(head);
+        log.debug("{}: Block {}, beyond the Section it stops in, went occupied with another train by it; its own head is"
+                + " at most {}mm into Block {}, {}mm from the end of the Section: {}", _activeTrain.getTrainName(),
+                b.getDisplayName(USERSYS), furthest, head.getDisplayName(USERSYS), stopping.getLengthRemaining(head),
+                anothers ? "the other train" : "it may be this one");
+        return anothers;
+    }
+
+    /**
+     * @param b a Block
+     * @return true if train tracking has another train in the Block or in one
+     *         next to it
+     */
+    private boolean isAnotherTrainBy(Block b) {
+        TrainRecordManager manager = InstanceManager.getNullableDefault(TrainRecordManager.class);
+        TrainRecord own = _activeTrain.getTrainRecord();
+        if (manager == null || own == null) {
+            return false;
+        }
+        List<Block> near = new ArrayList<>();
+        near.add(b);
+        b.getPaths().stream().map(Path::getBlock).filter(java.util.Objects::nonNull).forEach(near::add);
+        return near.stream().anyMatch(n -> manager.getRecordsIn(n).stream().anyMatch(r -> r != own));
     }
 
     /**

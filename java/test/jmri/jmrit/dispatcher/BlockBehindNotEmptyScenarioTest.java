@@ -5,8 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
+import java.util.List;
 
 import jmri.Block;
+import jmri.DccThrottle;
+import jmri.InstanceManager;
+import jmri.TrainRecord;
+import jmri.TrainRecordManager;
+import jmri.jmrit.roster.Roster;
 import jmri.jmrit.simulation.Detection;
 import jmri.jmrit.simulation.SimulatedLoco;
 import jmri.jmrit.simulation.SimulationTestLayouts;
@@ -15,6 +21,7 @@ import jmri.jmrit.simulation.SimulationTruth;
 import jmri.jmrit.simulation.VirtualTrain;
 import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
 
 import org.junit.jupiter.api.*;
@@ -127,6 +134,64 @@ public class BlockBehindNotEmptyScenarioTest {
     }
 
     /**
+     * A train driven by hand comes into East, beyond Main, as the train is
+     * stopping in Main with its rear still in West. It is the other train that
+     * is in East, and Dispatcher's train goes on until West empties. It was
+     * taken to have run past its stop, and was stopped where it was.
+     */
+    @Test
+    public void testAnotherTrainDrivenIntoTheBlockBeyond() throws Exception {
+        VirtualTrain other = placeDrivenByHand();
+        runToMain(700, false, true);
+        s.waitFor(() -> isFrontIn("Main"), "into Main");
+        throttle.setSpeedSetting(0.6f);
+        s.waitFor(() -> s.block("East").getState() == Block.OCCUPIED, "the other into East");
+        throttle.setSpeedSetting(-1.0f);
+        SimulationTruth.TrainTruth t = SimulationTestUtil.truth(goods);
+        assertTrue(t.getFrontPositionMm() < 700, "its rear still in West, " + t.getFrontPositionMm() + " mm into Main");
+        s.waitFor(() -> at.getStatus() == ActiveTrain.DONE
+                && SimulationTestUtil.truth(goods).getSpeedMmPerSecond() == 0.0, "stopped");
+        assertEquals(java.util.Set.of(s.block("Main")),
+                java.util.Set.copyOf(SimulationTestUtil.truth(goods).getBlocks()), "the Blocks it stands in");
+        assertEquals(s.block("East"), SimulationTestUtil.truth(other).getFrontBlock(), "where the other is");
+        assertNull(JUnitAppender.checkForMessageStartingWith("SimDiesel: Block "), "no word of a Block that didn't empty");
+    }
+
+    /**
+     * The train runs past Main as Line4 sticks, into East, with one driven by
+     * hand standing next to East, in Line1: it is still stopped.
+     */
+    @Test
+    public void testRunsPastWithAnotherTrainByTheBlockBeyond() throws Exception {
+        placeDrivenByHand();
+        runToMain(300, true, false);
+        s.waitFor(() -> isFrontIn("West"), "in West");
+        SimulationTestUtil.layout().getFaults().phantom(s.block("Line4"));
+        s.waitFor(this::isStandingOrGone, "stopped");
+        assertTrue(isFrontIn("East"), "its front stands in East");
+        assertTrue(SimulationTestUtil.truth(goods).getFrontPositionMm() < 100, "only just in East, "
+                + SimulationTestUtil.truth(goods).getFrontPositionMm() + " mm");
+        JUnitAppender.suppressMessagesContaining("may carry it past the end of Section");
+        JUnitAppender.assertWarnMessageStartsWith("SimDiesel: Block Line4 (IBLine4) behind the train has not emptied");
+    }
+
+    private DccThrottle throttle;
+
+    /** Place a train in Line1, facing East, that is driven by a throttle and followed by train tracking. */
+    private VirtualTrain placeDrivenByHand() throws Exception {
+        SimulationTestLayouts.Loco loco = SimulationTestLayouts.Loco.SHUNTER;
+        VirtualTrain train = s.place("Other", loco, 100, "Line1", "Line2", 850);
+        TrainRecord record = InstanceManager.getDefault(TrainRecordManager.class).newRecord("Other");
+        ThreadingUtil.runOnLayout(() -> {
+            record.setRosterEntries(List.<jmri.BasicRosterEntry>of(Roster.getDefault().getEntryForId(loco.getId())));
+            record.place(List.of(s.block("Line1")), true);
+        });
+        throttle = SimulationTestUtil.throttle(loco.getAddress().getNumber());
+        throttle.setIsForward(true);
+        return train;
+    }
+
+    /**
      * The first Block of the Section it stops in has not been given a length, so
      * nothing is reckoned: it is stopped as that Block empties, in the next.
      */
@@ -200,6 +265,10 @@ public class BlockBehindNotEmptyScenarioTest {
 
     @AfterEach
     public void tearDown() {
+        if (throttle != null) {
+            throttle.setSpeedSetting(0.0f);
+            InstanceManager.getDefault(jmri.ThrottleManager.class).releaseThrottle(throttle, null);
+        }
         s.dispose();
         JUnitUtil.deregisterBlockManagerShutdownTask();
         JUnitUtil.tearDown();
