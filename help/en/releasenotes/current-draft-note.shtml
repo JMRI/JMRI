@@ -508,7 +508,7 @@
     <h3>OperationsPro</h3>
         <a id="Operations" name="Operations"></a>
         <ul>
-            <li></li>
+            <li>New build option, "Try Next Staging Track if Build Failure from Staging".</li>
         </ul>
 
    <h3>Panel Editor</h3>

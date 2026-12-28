@@ -70,6 +70,8 @@ public class TrainBuilderBase extends TrainCommon {
     Hashtable<String, Integer> _numOfBlocks; // Number of blocks of cars
                                              // departing staging.
     List<Car> _notRoutable = new ArrayList<>(); // cars that couldn't be routed
+    // departure staging tracks that have already been tried by this build
+    List<Track> _departStageTracksTried = new ArrayList<>();
     List<Location> _modifiedLocations = new ArrayList<>(); // modified locations
     int _warnings = 0; // the number of warnings in the build report
 
@@ -235,6 +237,21 @@ public class TrainBuilderBase extends TrainCommon {
         }
     }
 
+    /**
+     * Resets the counters and lists modified when placing engines and cars into
+     * the train, so the build can start over.
+     */
+    protected void initializeBuild() {
+        _numberCars = 0;
+        _completedMoves = 0;
+        _reqNumOfMoves = 0;
+        _lastEngine = null;
+        _secondLeadEngine = null;
+        _thirdLeadEngine = null;
+        _notRoutable.clear();
+        _modifiedLocations.clear();
+    }
+
     protected void setUpRoute() throws BuildFailedException {
         if (getTrain().getRoute() == null) {
             throw new BuildFailedException(
@@ -324,6 +341,9 @@ public class TrainBuilderBase extends TrainCommon {
             }
             if (Setup.isStagingTryNormalBuildEnabled() && getDepartureLocation().isStaging()) {
                 addLine(FIVE, rb.getString("TryNormalStaging"));
+            }
+            if (Setup.isStagingTryNextTrackEnabled() && getDepartureLocation().isStaging()) {
+                addLine(FIVE, rb.getString("TryNextStagingTrack"));
             }
         }
 

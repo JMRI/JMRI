@@ -2,8 +2,12 @@ package jmri.jmrit.operations.trains.trainbuilder;
 
 import java.io.*;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import jmri.InstanceManager;
 import jmri.jmrit.operations.OperationsTestCase;
@@ -21691,6 +21695,270 @@ public class TrainBuilderTest extends OperationsTestCase {
         Assert.assertEquals("load", "NoBags", c6.getLoadName());
 
         JUnitOperationsUtil.checkOperationsShutDownTask();
+    }
+
+    /**
+     * Route StageA -> StageB. Two staging tracks at A, the program tries Track 1
+     * first. The yard at B doesn't accept flat cars, so any flat cars are stuck
+     * in staging.
+     */
+    private Location setupStagingTracks(Train train) {
+        Setup.setStagingTryNextTrackEnabled(true);
+        Location a = lmanager.newLocation("StageA");
+        Track track1 = a.addTrack("Track 1", Track.STAGING);
+        track1.setLength(500);
+        track1.setMoves(0);
+        Track track2 = a.addTrack("Track 2", Track.STAGING);
+        track2.setLength(500);
+        track2.setMoves(10);
+
+        Location b = lmanager.newLocation("StageB");
+        Track yard = b.addTrack("B Yard", Track.YARD);
+        yard.setLength(1000);
+        yard.deleteTypeName("Flat");
+
+        Route route = rmanager.newRoute(train.getName());
+        route.addLocation(a).setMaxCarMoves(10);
+        route.addLocation(b).setMaxCarMoves(10);
+        train.setRoute(route);
+        return a;
+    }
+
+    /**
+     * The 1st track fails after some of its rolling stock was assigned to the
+     * train. Confirm that everything is released, and the 2nd track is used.
+     */
+    @Test
+    public void testStagingTryNextTrack() {
+        for (boolean aggressive : new boolean[]{false, true}) {
+            Setup.setBuildAggressive(aggressive);
+            Train train = tmanager.newTrain("testStagingTryNextTrack" + aggressive);
+            train.setNumberEngines("1");
+            Location a = setupStagingTracks(train);
+            Track track1 = a.getTrackByName("Track 1", null);
+            Track track2 = a.getTrackByName("Track 2", null);
+            Track yard = lmanager.getLocationByName("StageB").getTrackByName("B Yard", null);
+
+            Engine e1 = createStagingEngine("1" + aggressive, track1);
+            Engine e2 = createStagingEngine("2" + aggressive, track2);
+            Car box1 = JUnitOperationsUtil.createAndPlaceCar("S1", "1" + aggressive, "Boxcar", "40", track1, 0);
+            box1.setFinalDestination(yard.getLocation());
+            box1.setFinalDestinationTrack(yard);
+            Car flat1 = JUnitOperationsUtil.createAndPlaceCar("S1", "2" + aggressive, "Flat", "40", track1, 1);
+            Car box2 = JUnitOperationsUtil.createAndPlaceCar("S2", "1" + aggressive, "Boxcar", "40", track2, 2);
+
+            Assert.assertTrue("build", new TrainBuilder().build(train));
+            Assert.assertTrue("train built", train.isBuilt());
+            Assert.assertFalse("build failed", train.isBuildFailed());
+            Assert.assertEquals("departure track", track2, train.getDepartureTrack());
+
+            // 1st track released
+            Assert.assertNull("engine 1", e1.getTrain());
+            Assert.assertNull("engine 1 destination", e1.getDestination());
+            Assert.assertNull("box car 1", box1.getTrain());
+            Assert.assertNull("box car 1 destination", box1.getDestination());
+            Assert.assertEquals("box car 1 final destination", yard, box1.getFinalDestinationTrack());
+            Assert.assertEquals("box car 1 track", track1, box1.getTrack());
+            Assert.assertNull("flat car 1", flat1.getTrain());
+            Assert.assertEquals("no pick ups", 0, track1.getPickupRS());
+
+            // 2nd track used
+            Assert.assertEquals("engine 2", train, e2.getTrain());
+            Assert.assertEquals("lead engine", e2, train.getLeadEngine());
+            Assert.assertEquals("box car 2", train, box2.getTrain());
+            Assert.assertEquals("cars worked", 1, train.getNumberCarsWorked());
+            Assert.assertEquals("moves", 1, train.getTrainDepartsRouteLocation().getCarMoves());
+            Assert.assertEquals("reserved", box2.getTotalLength() + e2.getTotalLength(), yard.getReserved());
+
+            // cleanup before trying the next mode
+            train.reset();
+            lmanager.deregister(yard.getLocation());
+            lmanager.deregister(a);
+        }
+
+        JUnitOperationsUtil.checkOperationsShutDownTask();
+    }
+
+    /**
+     * @return the names of the staging tracks that failed, in the order that they
+     *         appear in the train's build report
+     */
+    private List<String> getStagingFailures(Train train) throws IOException {
+        File file = InstanceManager.getDefault(TrainManagerXml.class).getTrainBuildReportFile(train.getName());
+        List<String> tracks = new ArrayList<>();
+        try (BufferedReader in = JUnitOperationsUtil.getBufferedReader(file)) {
+            // long lines are wrapped, and all lines start with the report level
+            String report = in.lines().map(line -> line.substring(2)).collect(Collectors.joining());
+            Matcher matcher =
+                    Pattern.compile("could not find destinations.*?\\(StageA, (.*?)\\)").matcher(report);
+            while (matcher.find()) {
+                tracks.add(matcher.group(1));
+            }
+        }
+        return tracks;
+    }
+
+    private Engine createStagingEngine(String number, Track track) {
+        Engine engine = InstanceManager.getDefault(EngineManager.class).newRS("SE", number);
+        engine.setModel("GP40");
+        engine.setTypeName("Diesel");
+        engine.setLength("60");
+        Assert.assertEquals("place engine", Track.OKAY, engine.setLocation(track.getLocation(), track));
+        return engine;
+    }
+
+    /**
+     * The option is disabled by default, the build fails on the 1st track.
+     */
+    @Test
+    public void testStagingTryNextTrackDisabled() throws IOException {
+        Assert.assertFalse("default", Setup.isStagingTryNextTrackEnabled());
+        Train train = tmanager.newTrain("testStagingTryNextTrackDisabled");
+        Location a = setupStagingTracks(train);
+        Setup.setStagingTryNextTrackEnabled(false);
+        JUnitOperationsUtil.createAndPlaceCar("S1", "1", "Flat", "40", a.getTrackByName("Track 1", null), 0);
+        Car box = JUnitOperationsUtil.createAndPlaceCar("S2", "1", "Boxcar", "40",
+                a.getTrackByName("Track 2", null), 0);
+
+        Assert.assertFalse("build", new TrainBuilder().build(train));
+        Assert.assertEquals("only the 1st track", List.of("Track 1"), getStagingFailures(train));
+        Assert.assertNull("other track not used", box.getTrain());
+    }
+
+    /**
+     * There are three tracks, and none of them can be used.
+     */
+    @Test
+    public void testStagingTryNextTrackAllFail() throws IOException {
+        Train train = tmanager.newTrain("testStagingTryNextTrackAllFail");
+        Location a = setupStagingTracks(train);
+        Track track3 = a.addTrack("Track 3", Track.STAGING);
+        track3.setLength(500);
+        track3.setMoves(20);
+        for (int i = 1; i < 4; i++) {
+            JUnitOperationsUtil.createAndPlaceCar("BX", Integer.toString(i), "Boxcar", "40",
+                    a.getTrackByName("Track " + i, null), 0);
+            JUnitOperationsUtil.createAndPlaceCar("FL", Integer.toString(i), "Flat", "40",
+                    a.getTrackByName("Track " + i, null), 0);
+        }
+
+        Assert.assertFalse("build", new TrainBuilder().build(train));
+        Assert.assertTrue("build failed", train.isBuildFailed());
+        Assert.assertEquals("status", Train.CODE_BUILD_FAILED, train.getStatusCode());
+        Assert.assertEquals("each track tried, 1st track reported", List.of("Track 1", "Track 2", "Track 3", "Track 1"),
+                getStagingFailures(train));
+        for (Car car : cmanager.getList()) {
+            Assert.assertNull("released " + car, car.getTrain());
+            Assert.assertNull("destination " + car, car.getDestination());
+        }
+    }
+
+    /**
+     * The train returns to the same staging track that it departed on. Confirm
+     * that the termination track also changes.
+     */
+    @Test
+    public void testStagingTryNextTrackReturn() {
+        Setup.setBuildAggressive(true);
+        Setup.setStagingTrackImmediatelyAvail(true);
+        // cars aren't allowed to stay in staging
+        Setup.setStagingAllowReturnEnabled(false);
+        Train train = tmanager.newTrain("testStagingTryNextTrackReturn");
+        train.setAllowReturnToStagingEnabled(false);
+        Location a = setupStagingTracks(train);
+        train.getRoute().addLocation(a);
+        Track track1 = a.getTrackByName("Track 1", null);
+        Track track2 = a.getTrackByName("Track 2", null);
+        Car flat = JUnitOperationsUtil.createAndPlaceCar("S1", "1", "Flat", "40", track1, 0);
+        Car box = JUnitOperationsUtil.createAndPlaceCar("S2", "1", "Boxcar", "40", track2, 0);
+
+        Assert.assertTrue("build", new TrainBuilder().build(train));
+        Assert.assertEquals("departure track", track2, train.getDepartureTrack());
+        Assert.assertEquals("termination track", track2, train.getTerminationTrack());
+        Assert.assertEquals("box car", train, box.getTrain());
+        Assert.assertNull("flat car", flat.getTrain());
+        Assert.assertEquals("flat car returned to its track", track1, flat.getTrack());
+
+        JUnitOperationsUtil.checkOperationsShutDownTask();
+    }
+
+    /**
+     * The train terminates into a different staging location. Confirm that the
+     * termination track is kept when the 2nd departure track is used.
+     */
+    @Test
+    public void testStagingTryNextTrackTerminateStaging() {
+        Train train = tmanager.newTrain("testStagingTryNextTrackTerminateStaging");
+        Location a = setupStagingTracks(train);
+        Location c = lmanager.newLocation("StageC");
+        Track terminate = c.addTrack("C Track", Track.STAGING);
+        terminate.setLength(500);
+        terminate.deleteTypeName("Flat");
+        train.getRoute().addLocation(c);
+        Track track2 = a.getTrackByName("Track 2", null);
+        Car flat = JUnitOperationsUtil.createAndPlaceCar("S1", "1", "Flat", "40", a.getTrackByName("Track 1", null), 0);
+        Car box = JUnitOperationsUtil.createAndPlaceCar("S2", "1", "Boxcar", "40", track2, 0);
+
+        // the train carries flat cars, but the termination track doesn't accept them
+        Setup.setStagingTrainCheckEnabled(false);
+        Assert.assertTrue("build", new TrainBuilder().build(train));
+        Assert.assertEquals("departure track", track2, train.getDepartureTrack());
+        Assert.assertEquals("termination track", terminate, train.getTerminationTrack());
+        Assert.assertEquals("box car", train, box.getTrain());
+        Assert.assertNull("flat car", flat.getTrain());
+
+        JUnitOperationsUtil.checkOperationsShutDownTask();
+    }
+
+    /**
+     * The user selects the departure track. Don't use a different one.
+     */
+    @Test
+    public void testStagingTryNextTrackPrompt() throws IOException {
+        Setup.setStagingPromptFromEnabled(true);
+        Train train = tmanager.newTrain("testStagingTryNextTrackPrompt");
+        Location a = setupStagingTracks(train);
+        Track track1 = a.getTrackByName("Track 1", null);
+        JUnitOperationsUtil.createAndPlaceCar("S1", "1", "Flat", "40", track1, 0);
+        Car box = JUnitOperationsUtil.createAndPlaceCar("S2", "1", "Boxcar", "40",
+                a.getTrackByName("Track 2", null), 0);
+
+        TrainBuilder builder = new TrainBuilder() {
+            @Override
+            protected Track promptFromStagingDialog() {
+                return track1;
+            }
+        };
+        Assert.assertFalse("build", builder.build(train));
+        Assert.assertEquals("only the selected track", List.of("Track 1"), getStagingFailures(train));
+        Assert.assertNull("other track not used", box.getTrain());
+    }
+
+    /**
+     * The next track can't be used after the 1st track is released. Confirm that
+     * the reason for the 1st failure is reported.
+     */
+    @Test
+    public void testStagingTryNextTrackNotAvailable() throws IOException {
+        Train train = tmanager.newTrain("testStagingTryNextTrackNotAvailable");
+        Location a = setupStagingTracks(train);
+        Track track1 = a.getTrackByName("Track 1", null);
+        Track track2 = a.getTrackByName("Track 2", null);
+        JUnitOperationsUtil.createAndPlaceCar("S1", "1", "Flat", "40", track1, 0);
+        JUnitOperationsUtil.createAndPlaceCar("S2", "1", "Boxcar", "40", track2, 0);
+
+        TrainBuilder builder = new TrainBuilder() {
+            private int count = 0;
+
+            @Override
+            protected boolean checkDepartureStagingTrack(Track track) {
+                return super.checkDepartureStagingTrack(track) && (track != track2 || count++ == 0);
+            }
+        };
+        Assert.assertFalse("build", builder.build(train));
+        // reported when it occurs, and again when the build ends
+        Assert.assertEquals("1st failure reported", List.of("Track 1", "Track 1"), getStagingFailures(train));
+        Assert.assertEquals("cars released", 0, cmanager.getList(train).size());
     }
 
     /**

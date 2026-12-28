@@ -201,6 +201,7 @@ public class Xml {
     protected static final String PROMPT_STAGING_ENABLED = "promptStagingEnabled"; // NOI18N
     protected static final String PROMPT_TO_STAGING_ENABLED = "promptToStagingEnabled"; // NOI18N
     protected static final String STAGING_TRY_NORMAL = "stagingTryNormal"; // NOI18N
+    protected static final String STAGING_TRY_NEXT_TRACK = "stagingTryNextTrack"; // NOI18N
 
     protected static final String GENERATE_CSV_MANIFEST = "generateCsvManifest"; // NOI18N
     protected static final String GENERATE_CSV_SWITCH_LIST = "generateCsvSwitchList"; // NOI18N
