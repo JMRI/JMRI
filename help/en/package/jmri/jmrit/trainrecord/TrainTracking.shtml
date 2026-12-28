@@ -67,6 +67,52 @@
       seen next to the Block could have: its record was left there. Put it right with <strong>Train
       here</strong> in the Block dialog, or <strong>Removed</strong> in Train Positions.</p>
 
+      <h3 id="junctions">Which way a train can go at a junction</h3>
+      <p><span class="since">since 5.19.4</span>Train tracking, the values Blocks pass on, the
+      Blocks held for trains and Dispatcher take the ways over a junction from the track as a Layout
+      Editor panel draws it:</p>
+
+      <table border="1">
+        <tr>
+          <th>Junction</th>
+          <th>Where a train can go</th>
+        </tr>
+
+        <tr>
+          <td>Right-hand, left-hand or wye turnout</td>
+          <td>Between the throat and the leg it is set for.</td>
+        </tr>
+
+        <tr>
+          <td>Crossover</td>
+          <td>Straight on along each line, or across, as it is set. Never from one line to the
+          other where it has no track across. Give each line's half a Block of its own: with all of
+          it in one Block, that Block can't show whether a train went straight on or across.</td>
+        </tr>
+
+        <tr>
+          <td>Single or double slip</td>
+          <td>Between the two tracks its turnouts are set for.</td>
+        </tr>
+
+        <tr>
+          <td>Level crossing</td>
+          <td>Straight on along each line, even where both lines are in one Block. Never from one
+          line to the other.</td>
+        </tr>
+
+        <tr>
+          <td>Turntable or traverser worked by turnouts</td>
+          <td>Between the bridge and the track whose turnout is thrown, or the one opposite. While
+          none is thrown it is turning, and a train could go to any. A train on the bridge can leave
+          by whichever track it is turned to. Give the bridge a Block of its own.</td>
+        </tr>
+      </table>
+
+      <p>While a turnout's state isn't known, as when it has no feedback and hasn't been moved since
+      JMRI started, a train may have gone either way. A turnout with a second turnout goes by the
+      first, as JMRI sets the two together.</p>
+
       <p>For each train, train tracking records how sure it is of where the train is:</p>
       <ul>
         <li><strong>Confirmed</strong>: just seen by a detector, or placed.</li>

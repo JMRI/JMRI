@@ -28,6 +28,8 @@ import jmri.jmrit.display.layoutEditor.LayoutRHXOver;
 import jmri.jmrit.display.layoutEditor.LayoutRHXOverView;
 import jmri.jmrit.display.layoutEditor.LayoutTrack;
 import jmri.jmrit.display.layoutEditor.LayoutTurnout;
+import jmri.jmrit.display.layoutEditor.LayoutTurntable;
+import jmri.jmrit.display.layoutEditor.LayoutTurntableView;
 import jmri.jmrit.display.layoutEditor.LevelXing;
 import jmri.jmrit.display.layoutEditor.LevelXingView;
 import jmri.jmrit.display.layoutEditor.PositionablePoint;
@@ -265,6 +267,41 @@ public final class SimulationLayoutBuilder {
     }
 
     /**
+     * A turntable, drawn as "TTName", with its bridge in its own Block, and a
+     * ray at each angle given. Ray n is worked by the internal turnout
+     * "ITNamen", thrown to line the bridge up with it; ray 0's starts thrown.
+     *
+     * @param name      the turntable's name
+     * @param blockName the Block the bridge is in, already added
+     * @param x         where on the panel
+     * @param y         where on the panel
+     * @param angles    the rays' angles, in degrees
+     * @return the turntable as drawn
+     */
+    @Nonnull
+    public LayoutTurntable turntable(@Nonnull String name, @Nonnull String blockName, double x, double y,
+            @Nonnull double... angles) {
+        requireBlock(blocks, blockName);
+        String[] its = new String[angles.length];
+        for (int i = 0; i < angles.length; i++) {
+            its[i] = provideTurnout(name + i).getSystemName();
+        }
+        LayoutTurntable made = ThreadingUtil.runOnGUIwithReturn(() -> {
+            LayoutTurntable t = new LayoutTurntable("TT" + name, editor);
+            t.setLayoutBlockByName(blockName);
+            editor.addLayoutTrack(t, new LayoutTurntableView(t, new Point2D.Double(x, y), editor));
+            t.setTurnoutControlled(true);
+            for (int i = 0; i < angles.length; i++) {
+                t.addRay(angles[i]);
+                t.setRayTurnout(i, its[i], Turnout.THROWN);
+            }
+            return t;
+        });
+        turnouts.get(name + 0).setCommandedState(Turnout.THROWN);
+        return made;
+    }
+
+    /**
      * A track segment between two pieces, connected at both ends.
      *
      * @param c1        the piece at one end
@@ -314,8 +351,10 @@ public final class SimulationLayoutBuilder {
             } catch (JmriException e) {
                 throw new IllegalStateException(e);
             }
+        } else if (end instanceof LayoutTurntable) {
+            ((LayoutTurntable) end).setRayConnect(s, type.ordinal() - HitPointType.TURNTABLE_RAY_0.ordinal());
         } else {
-            throw new IllegalStateException("not a point, turnout or level crossing: " + end.getName());
+            throw new IllegalStateException("not a point, turnout, level crossing or turntable: " + end.getName());
         }
     }
 

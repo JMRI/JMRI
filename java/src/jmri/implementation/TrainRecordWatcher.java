@@ -1176,7 +1176,36 @@ public class TrainRecordWatcher {
         List<Candidate> left = new ArrayList<>(candidates);
         left.removeIf(c -> c.isBesideBlock() && c.record.getBlocks().stream()
                 .noneMatch(b -> joinedOncePointsMovedAt(b, block, timeNanos)));
+        List<Candidate> onTracksThatLeadHere = new ArrayList<>(left);
+        onTracksThatLeadHere.removeIf(c -> c.isBesideBlock() && isOnAnotherTrack(c.record, block));
+        if (!onTracksThatLeadHere.isEmpty()) {
+            left = onTracksThatLeadHere;
+        }
         return left.stream().allMatch(c -> Boolean.FALSE.equals(isMoving(c.record, timeNanos))) ? candidates : left;
+    }
+
+    /**
+     * Whether the track a train is on, by the way it came into each Block at
+     * its ends, doesn't lead on to a Block beside it, as on the other road of a
+     * level crossing.
+     */
+    private static boolean isOnAnotherTrack(@Nonnull DefaultTrainRecord r, @Nonnull Block to) {
+        List<Block> blocks = r.getBlocks();
+        int last = blocks.size() - 1;
+        if (last > 0) {
+            return !leadsOn(blocks.get(1), blocks.get(0), to) && !leadsOn(blocks.get(last - 1), blocks.get(last), to);
+        }
+        Block from = null;
+        for (TrainRecord.TrailEntry e : r.getTrail()) {
+            if (e.getBlock() == blocks.get(0)) {
+                from = e.getFrom();
+            }
+        }
+        return from != null && !leadsOn(from, blocks.get(0), to);
+    }
+
+    private static boolean leadsOn(@Nonnull Block from, @Nonnull Block through, @Nonnull Block to) {
+        return through.getPaths().stream().anyMatch(p -> p.getBlock() == to) && through.isWayThrough(from, to);
     }
 
     /**
@@ -2279,6 +2308,9 @@ public class TrainRecordWatcher {
 
     // as Block.isPathSet: each of the path's settings held then, or its turnout was moving
     private boolean setAt(Path p, long timeNanos) {
+        if (!conditionMayBeMetAt(p, timeNanos)) {
+            return false;
+        }
         for (BeanSetting s : p.getSettings()) {
             int at = turnoutTimes.stateAt(s.getBean(), timeNanos);
             if (at == TurnoutTimes.AS_NOW ? !s.check()
@@ -2287,6 +2319,14 @@ public class TrainRecordWatcher {
             }
         }
         return true;
+    }
+
+    // what the path needs besides its settings, as a turntable lined up with it, may have been so then
+    private boolean conditionMayBeMetAt(Path p, long timeNanos) {
+        return p.mayConditionBeMet(bean -> {
+            int at = turnoutTimes.stateAt(bean, timeNanos);
+            return at == TurnoutTimes.AS_NOW ? bean.getState() : at == TurnoutTimes.MOVING ? NamedBean.UNKNOWN : at;
+        });
     }
 
     // as Block.isPathSet's check of the neighbour's paths back: one of them may have been set then, or there are none
@@ -2305,6 +2345,9 @@ public class TrainRecordWatcher {
 
     // as Block.mayBeSet: no setting known to have been against the path then
     private boolean mayBeSetAt(Path p, long timeNanos) {
+        if (!conditionMayBeMetAt(p, timeNanos)) {
+            return false;
+        }
         for (BeanSetting s : p.getSettings()) {
             int at = turnoutTimes.stateAt(s.getBean(), timeNanos);
             int state = at == TurnoutTimes.AS_NOW ? s.getBean().getState() : at;

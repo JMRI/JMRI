@@ -300,7 +300,7 @@ public final class TrainExtent {
     private static void unseen(Block from, @CheckForNull Block cameFrom, End end, Map<Block, Entry> found) {
         for (Path p : from.getPaths()) {
             Block next = p.getBlock();
-            if (next != null && next != cameFrom && !found.containsKey(next) && from.isPathSet(p)
+            if (next != null && next != cameFrom && !found.containsKey(next) && from.mayPathBeSet(p)
                     && joinedBack(next, from) && TrainTrackingDetectors.detector(next) == null) {
                 found.put(next, new Entry(next, Kind.MAY_STILL_BE_HERE, end, 0));
                 unseen(next, from, end, found);
@@ -315,7 +315,7 @@ public final class TrainExtent {
     private static void nextDetected(Block from, @CheckForNull Block cameFrom, End end, Map<Block, Entry> found) {
         for (Path p : from.getPaths()) {
             Block next = p.getBlock();
-            if (next != null && next != cameFrom && !found.containsKey(next) && from.isPathSet(p)
+            if (next != null && next != cameFrom && !found.containsKey(next) && from.mayPathBeSet(p)
                     && joinedBack(next, from) && TrainTrackingDetectors.detector(next) != null) {
                 found.put(next, new Entry(next, Kind.MAY_STILL_BE_HERE, end, 0));
             }
@@ -449,7 +449,7 @@ public final class TrainExtent {
      */
     private static boolean joinedBack(Block next, Block from) {
         for (Path back : next.getPaths()) {
-            if (back.getBlock() == from && next.isPathSet(back)) {
+            if (back.getBlock() == from && next.mayPathBeSet(back)) {
                 return true;
             }
         }

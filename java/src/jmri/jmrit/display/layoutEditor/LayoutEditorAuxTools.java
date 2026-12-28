@@ -242,6 +242,9 @@ public final class LayoutEditorAuxTools {
      */
     public void addBeanSettings(Path p, LayoutConnectivity lc, LayoutBlock layoutBlock) {
         p.clearSettings();
+        // a boundary with no track or crossover given is at the edge of a turntable or traverser
+        p.setCondition(lc.getTrackSegment() == null && lc.getXover() == null ? TrackThroughBlock.linedUp(models,
+                layoutBlock, lc.getBlock1() == layoutBlock ? lc.getBlock2() : lc.getBlock1()) : null);
         LayoutTrack curConnection = null;
         LayoutTrack prevConnection = null;
         HitPointType typeCurConnection = HitPointType.NONE;

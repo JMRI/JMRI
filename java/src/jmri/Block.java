@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiPredicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -568,6 +569,7 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
             log.debug("Block {} value changed from '{}' to '{}'", getDisplayName(), _value, value);
             _previousValue = _value;
             _value = value;
+            _cameFrom = null; // another train, or none
             firePropertyChange(PROPERTY_VALUE, _previousValue, _value); // NOI18N
         }
     }
@@ -1060,7 +1062,9 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
      * The ways through this Block, from its paths: each pair of neighbouring
      * Blocks whose paths can be set at once. Two neighbours reached only by
      * setting one turnout both ways, as the two legs of a turnout are, are
-     * not a way through.
+     * not a way through; nor are two whose tracks don't meet in this Block, as
+     * where it holds both tracks of a level crossing (see
+     * {@link #setTracksJoined}).
      *
      * @return the ways, in system name order of their ends; empty if the
      *         Block has fewer than two neighbours
@@ -1068,6 +1072,7 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
      */
     @Nonnull
     public List<WayThrough> getWaysThrough() {
+        BiPredicate<Block, Block> joined = _joined;
         List<Path> list = getPaths();
         java.util.Set<WayThrough> ways = new java.util.TreeSet<>(
                 java.util.Comparator.comparing((WayThrough w) -> w.getOneEnd().getSystemName())
@@ -1077,12 +1082,47 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
                 Block a = list.get(i).getBlock();
                 Block b = list.get(j).getBlock();
                 if (a != null && b != null && a != b && a != this && b != this
-                        && settable(list.get(i), list.get(j))) {
+                        && settable(list.get(i), list.get(j)) && (joined == null || joined.test(a, b))) {
                     ways.add(new WayThrough(a, b));
                 }
             }
         }
         return new ArrayList<>(ways);
+    }
+
+    private BiPredicate<Block, Block> _joined = null;
+
+    /**
+     * Set how to tell whether the track in this Block leads from one of its
+     * neighbours to another. A path leads to one neighbour, so the paths can't
+     * tell it where this Block holds more than one track: at a level crossing,
+     * or where a crossover joins some of its tracks and not others. A panel that
+     * draws this Block sets it as it makes the paths, so it isn't stored.
+     *
+     * @param joined given two neighbours, false if no setting of the turnouts
+     *               lets a train go through from one to the other; true if one
+     *               does, or it can't be told. Null if nothing is known
+     * @since 5.19.4
+     */
+    public void setTracksJoined(@CheckForNull BiPredicate<Block, Block> joined) {
+        _joined = joined;
+    }
+
+    /**
+     * Whether a train can go through this Block from one neighbour to another
+     * with its turnouts set some way, not necessarily as they are now: a train
+     * may already be past the turnouts that moved.
+     *
+     * @param from the neighbour it came from
+     * @param to   the other neighbour
+     * @return false if no setting of the turnouts makes a way; true if one
+     *         does, if the two are the same, or if either isn't a neighbour
+     * @since 5.19.4
+     */
+    public boolean isWayThrough(@Nonnull Block from, @Nonnull Block to) {
+        return from == to || getPaths().stream().noneMatch(p -> p.getBlock() == from)
+                || getPaths().stream().noneMatch(p -> p.getBlock() == to)
+                || getWaysThrough().contains(new WayThrough(from, to));
     }
 
     /**
@@ -1342,6 +1382,8 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
     private boolean _valueFollowed = false;
     private boolean _following = false;
     private int _direction;
+    // the neighbour whose value was taken as the train here entered, while that is known
+    private Block _cameFrom = null;
     private int _curvature = NONE;
     private float _length = 0.0f;  // always stored in millimeters
     private Reporter _reporter = null;
@@ -1449,6 +1491,7 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
 
     private void takeValueFrom(Path from) {
         followValue(from.getBlock().getValue());
+        _cameFrom = from.getBlock();
         setDirection(from.getFromBlockDirection());
         log.debug("Block {} gets new value '{}' from {}, direction {}",
                 getDisplayName(), getValue(), from.getBlock().getDisplayName(), Path.decodeDirection(getDirection()));
@@ -1549,6 +1592,7 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
                 Path.decodeDirection(entrant.getFromBlockDirection()));
         }
         followValue(entrant.getBlock().getValue());
+        _cameFrom = entrant.getBlock();
         setDirection(entrant.getFromBlockDirection());
     }
 
@@ -1594,6 +1638,9 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
      *         whose turnouts' states aren't known may be set
      */
     private static boolean mayBeSet(Path p) {
+        if (!p.mayConditionBeMet(NamedBean::getState)) {
+            return false;
+        }
         for (BeanSetting s : p.getSettings()) {
             int state = s.getBean().getState();
             if (state != NamedBean.UNKNOWN && state != NamedBean.INCONSISTENT && state != s.getSetting()) {
@@ -1601,6 +1648,25 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
             }
         }
         return true;
+    }
+
+    /**
+     * As {@link #isPathSet(Path)}, but turnouts in this Block whose state isn't
+     * known, or is changing, may be set for the path too.
+     *
+     * @param p one of this Block's paths
+     * @return false if a turnout is known to be set against it, here or in the
+     *         neighbour
+     * @since 5.19.4
+     */
+    public boolean mayPathBeSet(@Nonnull Path p) {
+        if (!mayBeSet(p)) {
+            return false;
+        }
+        Block other = p.getBlock();
+        return other == null || other == this
+                || other.getPaths().stream().noneMatch(back -> back.getBlock() == this)
+                || other.getPaths().stream().anyMatch(back -> back.getBlock() == this && mayBeSet(back));
     }
 
     /**
@@ -1732,6 +1798,39 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
     private int infoMessageCount = 0;
 
     /**
+     * @return true if this Block had a value a moment ago, or power has just
+     *         come back on: with no train to come from a neighbour it is taken
+     *         to be occupied by its own again, and its value is restored
+     */
+    private boolean mayBeOwnTrainAgain() {
+        return _previousValue != null && (InstanceManager.getDefault(BlockManager.class).timeSinceLastLayoutPowerOn() < 5000
+                || (_timeLastInactive != null && Instant.now().toEpochMilli() - _timeLastInactive.toEpochMilli() < 2000));
+    }
+
+    /**
+     * Of several occupied neighbours with a way set to here, leave out those
+     * whose train is on a track there that doesn't lead here, as on the other
+     * road of a level crossing, unless that leaves none.
+     */
+    private void leaveOutThoseOnOtherTracks(Path[] pList, boolean[] isSet, boolean[] isActive) {
+        List<Integer> elsewhere = new ArrayList<>();
+        int left = 0;
+        for (int i = 0; i < pList.length; i++) {
+            if (isSet[i] && isActive[i]) {
+                Block b = pList[i].getBlock();
+                if (b._cameFrom != null && !b.isWayThrough(b._cameFrom, this)) {
+                    elsewhere.add(i);
+                } else {
+                    left++;
+                }
+            }
+        }
+        if (left > 0) {
+            elsewhere.forEach(i -> isSet[i] = false);
+        }
+    }
+
+    /**
      * Handles Block sensor going ACTIVE: this block is now occupied, figure out
      * from who and copy their value.
      */
@@ -1768,6 +1867,18 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
                 count++;
                 next = pList[i];
             }
+        }
+        if (count == 0 && !mayBeOwnTrainAgain()) {
+            // no neighbour has a way set to here, but one may have over turnouts whose state isn't known
+            for (int i = 0; i < currPathCnt; i++) {
+                isSet[i] = mayPathBeSet(pList[i]);
+                if (isSet[i] && isActive[i]) {
+                    count++;
+                    next = pList[i];
+                }
+            }
+        } else if (count > 1) {
+            leaveOutThoseOnOtherTracks(pList, isSet, isActive);
         }
         // sort on number of neighbors
         switch (count) {
@@ -1811,6 +1922,7 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
                 if ((next != null) && (next.getBlock() != null)) {
                     // normal case, transfer value object
                     followValue(next.getBlock().getValue());
+                    _cameFrom = next.getBlock();
                     setDirection(next.getFromBlockDirection());
                     log.debug("Block {} gets new value '{}' from {}, direction={}",
                             getDisplayName(),
@@ -1868,6 +1980,16 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
             if (isSet[i] && isActive[i]) {
                 count++;
                 next = pList[i];
+            }
+        }
+        if (count == 0 && !mayBeOwnTrainAgain()) {
+            // as in goingActive
+            for (int i = 0; i < currPathCnt; i++) {
+                isSet[i] = mayPathBeSet(pList[i]);
+                if (isSet[i] && isActive[i]) {
+                    count++;
+                    next = pList[i];
+                }
             }
         }
         // sort on number of neighbors
