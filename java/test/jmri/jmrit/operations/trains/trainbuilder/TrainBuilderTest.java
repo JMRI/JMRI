@@ -21826,6 +21826,64 @@ public class TrainBuilderTest extends OperationsTestCase {
     }
 
     /**
+     * A car's wait count is only decremented once, no matter how many staging
+     * tracks are tried.
+     */
+    @Test
+    public void testStagingTryNextTrackWait() {
+        Train train = tmanager.newTrain("testStagingTryNextTrackWait");
+        Location a = setupStagingTracks(train);
+        Location b = lmanager.getLocationByName("StageB");
+        Track spur = b.addTrack("B Spur", Track.SPUR);
+        spur.setLength(500);
+        spur.deleteTypeName("Flat");
+        Location c = lmanager.newLocation("StageC");
+        c.addTrack("C Yard", Track.YARD).setLength(1000);
+        train.getRoute().addLocation(c).setMaxCarMoves(10);
+        JUnitOperationsUtil.createAndPlaceCar("S1", "1", "Flat", "40", a.getTrackByName("Track 1", null), 0);
+        c.getTrackByName("C Yard", null).deleteTypeName("Flat");
+        JUnitOperationsUtil.createAndPlaceCar("S2", "1", "Boxcar", "40", a.getTrackByName("Track 2", null), 0);
+        Car waiting = JUnitOperationsUtil.createAndPlaceCar("BS", "1", "Boxcar", "40", spur, 0);
+        waiting.setWait(3);
+
+        Assert.assertTrue("build", new TrainBuilder().build(train));
+        Assert.assertEquals("departure track", a.getTrackByName("Track 2", null), train.getDepartureTrack());
+        Assert.assertEquals("wait", 2, waiting.getWait());
+
+        JUnitOperationsUtil.checkOperationsShutDownTask();
+    }
+
+    /**
+     * A spur's schedule only advances for the cars delivered by the train.
+     */
+    @Test
+    public void testStagingTryNextTrackSchedule() {
+        Train train = tmanager.newTrain("testStagingTryNextTrackSchedule");
+        Location a = setupStagingTracks(train);
+        Location b = lmanager.getLocationByName("StageB");
+        b.getTrackByName("B Yard", null).deleteTypeName("Boxcar");
+        Track spur = b.addTrack("B Spur", Track.SPUR);
+        spur.setLength(500);
+        spur.deleteTypeName("Flat");
+        Schedule schedule = InstanceManager.getDefault(ScheduleManager.class).newSchedule("Boxcars");
+        ScheduleItem first = schedule.addItem("Boxcar");
+        ScheduleItem second = schedule.addItem("Boxcar");
+        spur.setSchedule(schedule);
+        spur.setScheduleMode(Track.SEQUENTIAL);
+        JUnitOperationsUtil.createAndPlaceCar("S1", "1", "Boxcar", "40", a.getTrackByName("Track 1", null), 0);
+        JUnitOperationsUtil.createAndPlaceCar("S1", "2", "Flat", "40", a.getTrackByName("Track 1", null), 1);
+        JUnitOperationsUtil.createAndPlaceCar("S2", "1", "Boxcar", "40", a.getTrackByName("Track 2", null), 0);
+
+        Assert.assertTrue("build", new TrainBuilder().build(train));
+        Assert.assertEquals("departure track", a.getTrackByName("Track 2", null), train.getDepartureTrack());
+        Assert.assertEquals("next schedule item", second.getId(), spur.getScheduleItemId());
+        Assert.assertEquals("hits", 1, first.getHits() + second.getHits());
+        Assert.assertEquals("moves", 1, spur.getMoves());
+
+        JUnitOperationsUtil.checkOperationsShutDownTask();
+    }
+
+    /**
      * There are three tracks, and none of them can be used.
      */
     @Test

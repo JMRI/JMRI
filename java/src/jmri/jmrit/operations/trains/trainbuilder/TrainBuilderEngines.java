@@ -945,6 +945,15 @@ public class TrainBuilderEngines extends TrainBuilderBase {
         return cloneEng; // return clone
     }
 
+    @Override
+    protected void initializeBuild() {
+        super.initializeBuild();
+        _hpAvailable = 0;
+        _extraHpNeeded = 0;
+        _rlNeedHp = null;
+        _rlStart = null;
+    }
+
     int _hpAvailable = 0;
     int _extraHpNeeded = 0;
     RouteLocation _rlNeedHp;

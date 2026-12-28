@@ -2,11 +2,13 @@ package jmri.jmrit.operations.trains.trainbuilder;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 import jmri.InstanceManager;
 import jmri.jmrit.operations.locations.Location;
 import jmri.jmrit.operations.locations.Track;
+import jmri.jmrit.operations.locations.schedules.*;
 import jmri.jmrit.operations.rollingstock.cars.Car;
 import jmri.jmrit.operations.routes.RouteLocation;
 import jmri.jmrit.operations.setup.Setup;
@@ -127,6 +129,7 @@ public class TrainBuilder extends TrainBuilderCars {
         Track firstTrack = null; // the 1st departure track that failed
         boolean isFirstTry = true;
         boolean isLastTry = false;
+        Runnable restore = Setup.isStagingTryNextTrackEnabled() ? saveCarsAndSpurs() : null;
         while (true) {
             try {
                 addEnginesAndCarsToTrain(isFirstTry);
@@ -157,6 +160,7 @@ public class TrainBuilder extends TrainBuilderCars {
                 }
                 addLine(ONE, BLANK_LINE);
                 releaseEnginesAndCars();
+                restore.run();
                 _warnings = warnings;
                 isFirstTry = false;
             }
@@ -201,6 +205,54 @@ public class TrainBuilder extends TrainBuilderCars {
         setDepartureStagingTrack(null);
         initializeBuild();
         showAndInitializeTrainRoute();
+    }
+
+    /*
+     * Saves the car and spur values that building a train can change, and that
+     * aren't restored when the train is reset.
+     */
+    private Runnable saveCarsAndSpurs() {
+        List<Runnable> restores = new ArrayList<>();
+        for (Car car : carManager.getList()) {
+            int wait = car.getWait();
+            String loadName = car.getLoadName();
+            String nextLoadName = car.getNextLoadName();
+            Location finalDestination = car.getFinalDestination();
+            Track finalDestinationTrack = car.getFinalDestinationTrack();
+            String scheduleItemId = car.getScheduleItemId();
+            String pickupScheduleId = car.getPickupScheduleId();
+            restores.add(() -> {
+                car.setWait(wait);
+                car.setLoadName(loadName);
+                car.setNextLoadName(nextLoadName);
+                car.setFinalDestination(finalDestination);
+                car.setFinalDestinationTrack(finalDestinationTrack);
+                car.setScheduleItemId(scheduleItemId);
+                car.setPickupScheduleId(pickupScheduleId);
+            });
+        }
+        for (Location location : locationManager.getList()) {
+            for (Track track : location.getTracksList()) {
+                if (!track.isSpur()) {
+                    continue;
+                }
+                int moves = track.getMoves();
+                int scheduleCount = track.getScheduleCount();
+                String scheduleItemId = track.getScheduleItemId();
+                restores.add(() -> {
+                    track.setMoves(moves);
+                    track.setScheduleCount(scheduleCount);
+                    track.setScheduleItemId(scheduleItemId);
+                });
+            }
+        }
+        for (Schedule schedule : InstanceManager.getDefault(ScheduleManager.class).getSchedulesByNameList()) {
+            for (ScheduleItem item : schedule.getItemsBySequenceList()) {
+                int hits = item.getHits();
+                restores.add(() -> item.setHits(hits));
+            }
+        }
+        return () -> restores.forEach(Runnable::run);
     }
 
     private void addEnginesAndCarsToTrain(boolean isFirstTry) throws BuildFailedException {
