@@ -104,10 +104,6 @@ public class CbusCommandStation implements CommandStation {
     }
 
     /**
-     * Send keep alive (DKEEP) packet for a throttle.
-     * @param handle    The handle of the session to which it applies
-     */
-    /**
      * Ask what a session is now: answered with PLOC, or with ERR if there is
      * no such session.
      * @param handle the session
@@ -123,6 +119,10 @@ public class CbusCommandStation implements CommandStation {
         tc.sendCanMessage(msg, null);
     }
 
+    /**
+     * Send keep alive (DKEEP) packet for a throttle.
+     * @param handle    The handle of the session to which it applies
+     */
     protected void sendKeepAlive(int handle) {
         if (!isValidHandle(handle, "DKEEP")) {
             return;
