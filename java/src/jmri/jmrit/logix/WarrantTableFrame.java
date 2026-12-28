@@ -20,6 +20,8 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
+import javax.annotation.CheckForNull;
+import javax.annotation.Nonnull;
 import javax.swing.*;
 import javax.swing.table.TableModel;
 import javax.swing.table.TableRowSorter;
@@ -445,7 +447,21 @@ public class WarrantTableFrame extends jmri.util.JmriJFrame implements JmriMouse
             return null;
         }
         lastClicktime = time;
+        return launch(w, mode);
+    }
 
+    /**
+     * Run or manually run a warrant, however soon after another was started.
+     * A linked warrant that is launched when the one before it ends isn't a
+     * second click. Call it on the layout thread (Swing thread), where other
+     * systems take and let go of track too.
+     *
+     * @param w    warrant to run
+     * @param mode Warrant.MODE_RUN or Warrant.MODE_MANUAL
+     * @return null if warrant is started
+     */
+    @CheckForNull
+    String launch(@Nonnull Warrant w, int mode) {
         String msg = null;
         WarrantFrame frame = WarrantTableAction.getDefault().getOpenFrame();
         if (frame != null) {
