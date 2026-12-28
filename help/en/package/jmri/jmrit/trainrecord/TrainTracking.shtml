@@ -439,6 +439,12 @@
       <code>traintracking/recordings</code> folder of the profile's user files, named for when it
       started; the 10 most recent are kept. It is off unless chosen.</p>
 
+      <p><span class="since">since 5.19.4</span>Beside each session's recording is a text file, its
+      name starting <code>held-track</code>, that says when each Block's track was taken and let go
+      of and by what, and which train waited for what. If trains end up waiting for each other, read
+      it back from the end to see how they came to. It is looked at twice a second, so track held for
+      less than that may be missed.</p>
+
       <p><span class="since">since 5.19.3</span><strong>Replay...</strong> sets the state the
       recording started with, places its trains, then plays it back at the speed it was recorded.
       The first change is played at once: the time the recording ran before anything happened is

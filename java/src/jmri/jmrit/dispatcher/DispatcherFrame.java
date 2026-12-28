@@ -4053,6 +4053,18 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         }
 
         @Override
+        public Map<String, String> getWaiting() {
+            Map<String, String> waiting = new HashMap<>();
+            for (ActiveTrain at : new ArrayList<>(activeTrainsList)) {
+                String what = at.getWaitingFor();
+                if (what != null) {
+                    waiting.put(at.getTrainName(), what);
+                }
+            }
+            return waiting;
+        }
+
+        @Override
         public void released(Block track) {
             if (_AutoAllocate && keepsOffTrack()) {
                 queueScanOfAllocationRequests();

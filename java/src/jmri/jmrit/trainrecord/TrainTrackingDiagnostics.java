@@ -98,6 +98,12 @@ public final class TrainTrackingDiagnostics {
         out.println();
         out.println("Occupied, no train: " + names(manager.getUnexplained())); // NOI18N
         out.println("Detectors not trusted: " + names(manager.getUntrusted())); // NOI18N
+        jmri.BlockHolders holders = InstanceManager.getDefault(jmri.BlockHolders.class);
+        for (Block b : InstanceManager.getDefault(jmri.BlockManager.class).getNamedBeanSet()) {
+            holders.getHoldings(b).stream().map(jmri.BlockHolders.Holding::getDescription).distinct()
+                    .forEach(h -> out.println("Held: " + b.getDisplayName() + " by " + h)); // NOI18N
+        }
+        holders.getWaiting().forEach((train, what) -> out.println("Waiting: " + train + ": " + what)); // NOI18N
         for (Warning w : InstanceManager.getDefault(TrainTrackingWarnings.class).getWarnings()) {
             out.println("Warning: " + w.getTime() + " " + w.getTitle()); // NOI18N
         }
