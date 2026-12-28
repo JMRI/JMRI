@@ -524,6 +524,11 @@ public class TrainTrackingWarningsTest {
         ThreadingUtil.runOnGUI(() -> warnings.removeLate(late));
         jmri.util.JUnitAppender.assertWarnMessageStartsWith("The alarm Sensor IS2 chosen in Preferences");
         assertEquals(Sensor.ACTIVE, sm.provideSensor("IS2").getKnownState(), "a Block's detector is never set");
+        jmri.jmrit.logix.OBlock ob = InstanceManager.getDefault(jmri.jmrit.logix.OBlockManager.class)
+                .createNewOBlock("OB1", "Platform");
+        Sensor platform = sm.provideSensor("ISPLATFORM");
+        ob.setSensor("ISPLATFORM");
+        assertSame(ob, TrainTrackingWarnings.getBlockDetectedBy(platform), "nor an OBlock's");
 
         ThreadingUtil.runOnGUI(r::unplace);
         assertEquals("Train late: Express, given 10 min, now in a place JMRI doesn't know, waiting for turnout LT5",

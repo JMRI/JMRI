@@ -204,7 +204,7 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
     }
 
     /**
-     * Find the Block a Sensor is the detector of. Such a Sensor can't be the
+     * Find the Block or OBlock a Sensor is the detector of. Such a Sensor can't be the
      * alarm, as setting it would show a train there.
      *
      * @param sensor the Sensor
@@ -213,7 +213,12 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
      */
     @CheckForNull
     public static Block getBlockDetectedBy(@Nonnull Sensor sensor) {
-        for (Block b : InstanceManager.getDefault(jmri.BlockManager.class).getNamedBeanSet()) {
+        List<Block> all = new ArrayList<>(InstanceManager.getDefault(jmri.BlockManager.class).getNamedBeanSet());
+        jmri.jmrit.logix.OBlockManager oblocks = InstanceManager.getNullableDefault(jmri.jmrit.logix.OBlockManager.class);
+        if (oblocks != null) {
+            all.addAll(oblocks.getNamedBeanSet());
+        }
+        for (Block b : all) {
             if (sensor.equals(b.getSensor())) {
                 return b;
             }
