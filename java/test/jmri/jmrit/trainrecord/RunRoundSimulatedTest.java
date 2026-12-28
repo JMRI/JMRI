@@ -25,6 +25,7 @@ import jmri.jmrit.simulation.SimulationTestUtil;
 import jmri.jmrit.simulation.VirtualTrain;
 import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
+import jmri.util.junit.annotations.DisabledIfHeadless;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +41,7 @@ import org.junit.jupiter.params.provider.CsvSource;
  *
  * @author Keith Bruce Copyright (C) 2026
  */
+@DisabledIfHeadless // the layout is drawn on a panel
 public class RunRoundSimulatedTest {
 
     private static final int ADDRESS = 3;
