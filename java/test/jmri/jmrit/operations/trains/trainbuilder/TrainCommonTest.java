@@ -1,14 +1,21 @@
 package jmri.jmrit.operations.trains.trainbuilder;
 
 import java.awt.Color;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.time.LocalDateTime;
-import java.util.List;
+import java.util.*;
+import java.util.stream.Collectors;
 
 import jmri.InstanceManager;
 import jmri.jmrit.operations.OperationsTestCase;
+import jmri.jmrit.operations.locations.*;
 import jmri.jmrit.operations.rollingstock.cars.Car;
 import jmri.jmrit.operations.rollingstock.cars.CarManager;
+import jmri.jmrit.operations.routes.*;
 import jmri.jmrit.operations.setup.Setup;
+import jmri.jmrit.operations.trains.Train;
+import jmri.jmrit.operations.trains.TrainManager;
 import jmri.util.JUnitOperationsUtil;
 
 import org.junit.Assert;
@@ -125,6 +132,80 @@ public class TrainCommonTest extends OperationsTestCase {
         Assert.assertNull("should be null", s);
     }
     
+    @Test
+    public void testBlockCarsByTrackSortByTrack() {
+        LocationManager lmanager = InstanceManager.getDefault(LocationManager.class);
+        Location west = lmanager.newLocation("West");
+        Location middle = lmanager.newLocation("Middle");
+        Location east = lmanager.newLocation("East");
+        Track westTrack = addSpur(west, "West Spur");
+        Track alpha = addSpur(middle, "Alpha");
+        Track bravo = addSpur(middle, "Bravo");
+        Track eastTrack = addSpur(east, "East Spur");
+
+        Route route = InstanceManager.getDefault(RouteManager.class).newRoute("Route");
+        RouteLocation rlWest = route.addLocation(west);
+        RouteLocation rlMiddle = route.addLocation(middle);
+        RouteLocation rlEast = route.addLocation(east);
+        Train train = InstanceManager.getDefault(TrainManager.class).newTrain("Train");
+        train.setRoute(route);
+
+        List<Car> cars = new ArrayList<>();
+        cars.add(addCar("1", train, bravo, rlMiddle, eastTrack, rlEast)); // pick up
+        cars.add(addCar("2", train, alpha, rlMiddle, eastTrack, rlEast)); // pick up
+        cars.add(addCar("3", train, westTrack, rlWest, bravo, rlMiddle)); // set out
+        cars.add(addCar("4", train, westTrack, rlWest, alpha, rlMiddle)); // set out
+        cars.add(addCar("5", train, alpha, rlMiddle, bravo, rlMiddle)); // local move
+        cars.add(addCar("6", train, bravo, rlMiddle, alpha, rlMiddle)); // local move
+
+        Setup.setPickupManifestMessageFormat(new String[]{Setup.NUMBER});
+        Setup.setDropManifestMessageFormat(new String[]{Setup.NUMBER});
+        Setup.setLocalManifestMessageFormat(new String[]{Setup.NUMBER});
+        Setup.setPickupCarPrefix("Pickup");
+        Setup.setDropCarPrefix("Setout");
+        Setup.setLocalPrefix("Move");
+        Setup.setGroupCarMoves(true);
+        Setup.setSortByTrackNameEnabled(true);
+
+        // with headers, each type of work is sorted by track within its block
+        Setup.setPrintHeadersEnabled(true);
+        Assert.assertEquals("headers",
+                Arrays.asList("Pickup 2", "Pickup 1", "Move 6", "Move 5", "Setout 4", "Setout 3"),
+                getCarLines(train, cars, rlMiddle));
+
+        // without headers, all of the work for a track is together
+        Setup.setPrintHeadersEnabled(false);
+        Assert.assertEquals("no headers",
+                Arrays.asList("Pickup 2", "Move 6", "Setout 4", "Pickup 1", "Move 5", "Setout 3"),
+                getCarLines(train, cars, rlMiddle));
+    }
+
+    private static Track addSpur(Location location, String name) {
+        Track track = location.addTrack(name, Track.SPUR);
+        track.setLength(1000);
+        return track;
+    }
+
+    private static Car addCar(String number, Train train, Track from, RouteLocation rl, Track to,
+            RouteLocation rld) {
+        Car car = JUnitOperationsUtil.createAndPlaceCar("AA", number, "Boxcar", "40", from, 0);
+        car.setTrain(train);
+        car.setRouteLocation(rl);
+        car.setRouteDestination(rld);
+        car.setDestination(to.getLocation(), to);
+        return car;
+    }
+
+    // returns the car lines, without headers or separators
+    private static List<String> getCarLines(Train train, List<Car> cars, RouteLocation rl) {
+        StringWriter out = new StringWriter();
+        try (PrintWriter file = new PrintWriter(out)) {
+            new TrainCommon().blockCarsByTrack(file, train, cars, rl, true, TrainCommon.IS_MANIFEST);
+        }
+        return out.toString().lines().map(line -> line.trim().replaceAll(" +", " "))
+                .filter(line -> line.matches("(Pickup|Setout|Move) \\d")).collect(Collectors.toList());
+    }
+
     @Test
     public void testConvertStringTime() {
         Assert.assertEquals("blank time", 0, TrainCommon.convertStringTime(""));

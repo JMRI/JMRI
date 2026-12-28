@@ -301,28 +301,48 @@ public class TrainCommon {
             _printSetoutHeader = true;
             _printLocalMoveHeader = true;
         }
-        List<Track> tracks = rl.getLocation().getTracksByNameList(null);
+        List<Track> tracks = new ArrayList<>();
         List<String> trackNames = new ArrayList<>();
-        clearUtilityCarTypes(); // list utility cars by quantity
-        for (Track track : tracks) {
-            if (trackNames.contains(track.getSplitName())) {
-                continue;
+        for (Track track : rl.getLocation().getTracksByNameList(null)) {
+            if (!trackNames.contains(track.getSplitName())) {
+                trackNames.add(track.getSplitName()); // use a track name once
+                tracks.add(track);
             }
-            trackNames.add(track.getSplitName()); // use a track name once
+        }
+        if (!Setup.isSortByTrackNameEnabled() && !tracks.isEmpty()) {
+            tracks = tracks.subList(0, 1); // one pass, cars aren't filtered by track
+        }
+        clearUtilityCarTypes(); // list utility cars by quantity
 
-            // car pick ups
-            blockCarsPickups(file, train, carList, rl, track, isManifest);
-
-            // now do car set outs and local moves
-            // group local moves first?
-            blockCarsSetoutsAndMoves(file, train, carList, rl, track, isManifest, false,
-                    Setup.isGroupCarMovesEnabled());
+        // Headers are only printed once per location, so when they're enabled
+        // each type of work has to stay together and is sorted by track within
+        // its block. Without headers, all of the work for a track is together.
+        if (Setup.isPrintHeadersEnabled()) {
+            for (Track track : tracks) {
+                blockCarsPickups(file, train, carList, rl, track, isManifest);
+            }
+            // local moves first if grouped
+            for (Track track : tracks) {
+                blockCarsSetoutsAndMoves(file, train, carList, rl, track, isManifest, false,
+                        Setup.isGroupCarMovesEnabled());
+            }
             // set outs or both
-            blockCarsSetoutsAndMoves(file, train, carList, rl, track, isManifest, true,
-                    !Setup.isGroupCarMovesEnabled());
+            for (Track track : tracks) {
+                blockCarsSetoutsAndMoves(file, train, carList, rl, track, isManifest, true,
+                        !Setup.isGroupCarMovesEnabled());
+            }
+        } else {
+            for (Track track : tracks) {
+                // car pick ups
+                blockCarsPickups(file, train, carList, rl, track, isManifest);
 
-            if (!Setup.isSortByTrackNameEnabled()) {
-                break; // done
+                // now do car set outs and local moves
+                // group local moves first?
+                blockCarsSetoutsAndMoves(file, train, carList, rl, track, isManifest, false,
+                        Setup.isGroupCarMovesEnabled());
+                // set outs or both
+                blockCarsSetoutsAndMoves(file, train, carList, rl, track, isManifest, true,
+                        !Setup.isGroupCarMovesEnabled());
             }
         }
     }

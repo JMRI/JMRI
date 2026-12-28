@@ -508,7 +508,7 @@
     <h3>OperationsPro</h3>
         <a id="Operations" name="Operations"></a>
         <ul>
-            <li></li>
+            <li>When "Sort by Track", "Print Headers" and "Group Local Moves" are all selected, manifests and switch lists in the standard format now keep pick ups, local moves, and set outs grouped, and sort by track within each group.</li>
         </ul>
 
    <h3>Panel Editor</h3>
