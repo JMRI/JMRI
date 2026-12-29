@@ -716,16 +716,17 @@ abstract public class AbstractThrottleManager implements ThrottleManager, LocoSp
 
 //        if (!active) log.error("Dispose called when not active");  <-- might need to control this in the sub class
         LocoAddress la = t.getLocoAddress();
-        if (addressReleased(la, l)) {
-            log.debug("Address {} still has active users", t.getLocoAddress());
-            return false;
-        }
-        if (t.getPropertyChangeListeners().length > 0) {
-            log.debug("Throttle {} still has {} active propertyChangeListeners registered to the throttle", t.getLocoAddress(), t.getPropertyChangeListeners().length);
-            return false;
-        }
         boolean removed = false;
+        // one step, so that the throttle isn't given to someone else between finding it unused and removing it
         synchronized (this) {
+            if (addressReleased(la, l)) {
+                log.debug("Address {} still has active users", t.getLocoAddress());
+                return false;
+            }
+            if (t.getPropertyChangeListeners().length > 0) {
+                log.debug("Throttle {} still has {} active propertyChangeListeners registered to the throttle", t.getLocoAddress(), t.getPropertyChangeListeners().length);
+                return false;
+            }
             if (addressThrottles.containsKey(la)) {
                 addressThrottles.remove(la);
                 removed = true;

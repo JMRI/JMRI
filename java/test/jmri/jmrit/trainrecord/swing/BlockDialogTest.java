@@ -127,11 +127,52 @@ public class BlockDialogTest {
         JFrameOperator f = new JFrameOperator(Bundle.getMessage("BlockDialogTitle", "IB2"));
         new JLabelOperator(f, Bundle.getMessage("BlockDialogHeadingTowards", "Down Loop"));
 
-        // a second train placed in the same Block while the dialog is open is shown too
+        // a second train placed in the same Block, once the first is wholly in it, while the dialog is open is shown too
+        ThreadingUtil.runOnGUI(() -> {
+            try {
+                sm.provideSensor("IS1").setKnownState(jmri.Sensor.INACTIVE);
+            } catch (jmri.JmriException e) {
+                throw new RuntimeException(e);
+            }
+        });
+        JUnitUtil.waitFor(() -> r.getBlocks().equals(List.of(b)), "left IB1");
         TrainRecord r2 = InstanceManager.getDefault(TrainRecordManager.class).newRecord("Light engine");
         ThreadingUtil.runOnGUI(() -> r2.place(List.of(b), false));
         new JLabelOperator(f, "Light engine");
         new JLabelOperator(f, "6M45");
+        JUnitUtil.dispose(f.getWindow());
+    }
+
+    @Test
+    public void testChoosingTheTrainPutDownBesideAnother() throws jmri.JmriException {
+        // 6M45 stands in IB1 and IB2 shows occupied: it is taken to have entered it, until the dialog is told that it
+        // was a light engine, put down there
+        BlockManager bm = InstanceManager.getDefault(BlockManager.class);
+        Block a = bm.provideBlock("IB1");
+        Block b = bm.provideBlock("IB2");
+        a.setSensor("IS1");
+        b.setSensor("IS2");
+        a.addPath(new jmri.Path(b, 0, 0));
+        b.addPath(new jmri.Path(a, 0, 0));
+        TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
+        TrainRecord r = ThreadingUtil.runOnGUIwithReturn(() -> manager.newRecord("6M45"));
+        TrainRecord light = ThreadingUtil.runOnGUIwithReturn(() -> manager.newRecord("Light engine"));
+        jmri.Sensor s1 = a.getSensor();
+        jmri.Sensor s2 = b.getSensor();
+        s1.setKnownState(jmri.Sensor.ACTIVE);
+        ThreadingUtil.runOnGUI(() -> r.place(List.of(a), false));
+        s2.setKnownState(jmri.Sensor.ACTIVE);
+        JUnitUtil.waitFor(() -> r.getBlocks().contains(b), "entered IB2");
+
+        BlockDialog d = ThreadingUtil.runOnGUIwithReturn(() -> BlockDialog.open(b, true));
+        JFrameOperator f = new JFrameOperator(Bundle.getMessage("BlockDialogTitle", "IB2"));
+        new JLabelOperator(f, "6M45");
+        ThreadingUtil.runOnGUI(() -> jmri.jmrit.trainrecord.TrainCorrections.trainIsHere(light, d.getBlock()));
+        new JLabelOperator(f, "Light engine");
+        JUnitUtil.waitFor(() -> JLabelOperator.findJLabel((java.awt.Container) f.getSource(), "6M45", false, false) == null,
+                "6M45 no longer shown in IB2");
+        assertEquals(List.of(a), r.getBlocks());
+        assertEquals(List.of(b), light.getBlocks());
         JUnitUtil.dispose(f.getWindow());
     }
 

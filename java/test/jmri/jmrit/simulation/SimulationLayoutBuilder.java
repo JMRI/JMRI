@@ -26,6 +26,8 @@ import jmri.jmrit.display.layoutEditor.LayoutRHXOver;
 import jmri.jmrit.display.layoutEditor.LayoutRHXOverView;
 import jmri.jmrit.display.layoutEditor.LayoutTrack;
 import jmri.jmrit.display.layoutEditor.LayoutTurnout;
+import jmri.jmrit.display.layoutEditor.LevelXing;
+import jmri.jmrit.display.layoutEditor.LevelXingView;
 import jmri.jmrit.display.layoutEditor.PositionablePoint;
 import jmri.jmrit.display.layoutEditor.PositionablePointView;
 import jmri.jmrit.display.layoutEditor.TrackSegment;
@@ -205,11 +207,41 @@ public final class SimulationLayoutBuilder {
     }
 
     /**
+     * A level crossing, drawn as "XName": the line A to C crosses the line B to
+     * D, each in a Block of its own.
+     *
+     * @param name    the crossing's name
+     * @param blockAC the Block its A-C line is in, already added
+     * @param blockBD the Block its B-D line is in, already added
+     * @param x       where on the panel
+     * @param y       where on the panel
+     * @return the crossing as drawn
+     */
+    @Nonnull
+    public LevelXing levelCrossing(@Nonnull String name, @Nonnull String blockAC, @Nonnull String blockBD, double x,
+            double y) {
+        requireBlock(blocks, blockAC);
+        requireBlock(blocks, blockBD);
+        return ThreadingUtil.runOnGUIwithReturn(() -> {
+            LevelXing c = new LevelXing("X" + name, editor);
+            // as LevelXing.setObjects does when a panel file is loaded
+            LayoutBlock ac = editor.provideLayoutBlock(blockAC);
+            LayoutBlock bd = editor.provideLayoutBlock(blockBD);
+            c.setLayoutBlockAC(ac);
+            c.setLayoutBlockBD(bd);
+            ac.incrementUse();
+            bd.incrementUse();
+            editor.addLayoutTrack(c, new LevelXingView(c, new Point2D.Double(x, y), editor));
+            return c;
+        });
+    }
+
+    /**
      * A track segment between two pieces, connected at both ends.
      *
      * @param c1        the piece at one end
      * @param t1        where on it: {@link HitPointType#POS_POINT} for a
-     *                  point, or the turnout's connection point
+     *                  point, or the turnout's or crossing's connection point
      * @param c2        the piece at the other end
      * @param t2        where on it
      * @param blockName the Block the segment is in, already added
@@ -248,8 +280,14 @@ public final class SimulationLayoutBuilder {
             } catch (JmriException e) {
                 throw new IllegalStateException(e);
             }
+        } else if (end instanceof LevelXing) {
+            try {
+                ((LevelXing) end).setConnection(type, s, HitPointType.TRACK);
+            } catch (JmriException e) {
+                throw new IllegalStateException(e);
+            }
         } else {
-            throw new IllegalStateException("not a point or turnout: " + end.getName());
+            throw new IllegalStateException("not a point, turnout or level crossing: " + end.getName());
         }
     }
 

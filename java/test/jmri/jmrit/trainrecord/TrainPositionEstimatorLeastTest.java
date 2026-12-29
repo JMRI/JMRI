@@ -148,7 +148,7 @@ public class TrainPositionEstimatorLeastTest {
      * distance is more than it ran, the lower bound isn't.
      */
     @Test
-    public void testAGreaterDistanceThanASlowTrainRanIsNotGiven() {
+    public void testAGreaterDistanceThanASlowTrainRanIsNotGiven() throws IOException {
         SensorManager sm = InstanceManager.getDefault(SensorManager.class);
         Block a = new Block("IB1", "A");
         Block b = new Block("IB2", "B");
@@ -198,6 +198,18 @@ public class TrainPositionEstimatorLeastTest {
         double least = TrainPositionEstimator.leastGoneMm(r, entered + 2 * S);
         assertEquals(2 * 200 / 1.5 + 20, least, 1, "the profile's speed over the arrival allowance");
         assertTrue(least <= ran, "no more than the slow train ran");
+
+        // its roster file is read once, and again when it has been written: Blocks may be asked about twice a second
+        File file = new File(Roster.getDefault().getRosterFilesLocation(), "cv0.xml");
+        byte[] cv3AsZero = Files.readAllBytes(file.toPath());
+        long written = file.lastModified();
+        Files.write(file.toPath(), new byte[cv3AsZero.length]); // not to be read: the same size and time, and no XML
+        assertTrue(file.setLastModified(written));
+        assertEquals(least, TrainPositionEstimator.leastGoneMm(r, entered + 2 * S), 1e-9, "not read again");
+        Files.write(file.toPath(), new String(cv3AsZero, StandardCharsets.UTF_8)
+                .replace("name=\"3\" value=\"0\"", "name=\"3\" value=\"200\"").getBytes(StandardCharsets.UTF_8));
+        assertTrue(TrainPositionEstimator.leastGoneMm(r, entered + 2 * S) < least, "read again: slower to start");
+        Files.write(file.toPath(), cv3AsZero);
 
         // the brake put on a second after it entered
         entry.setFunctionRoles(4, EnumSet.of(FunctionRole.BRAKE));

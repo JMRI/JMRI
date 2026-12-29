@@ -21,6 +21,7 @@ import jmri.jmrit.display.EditorManager;
 import jmri.jmrit.display.layoutEditor.LayoutBlock;
 import jmri.jmrit.display.layoutEditor.LayoutBlockConnectivityTools;
 import jmri.jmrit.display.layoutEditor.LayoutBlockManager;
+import jmri.jmrit.display.layoutEditor.LayoutCrossings;
 import jmri.jmrit.display.layoutEditor.LayoutEditor;
 import jmri.jmrix.internal.InternalSystemConnectionMemo;
 import jmri.util.ThreadingUtil;
@@ -114,7 +115,7 @@ public class EntryExitPairs extends VetoableChangeSupport implements Manager<Des
                 for (jmri.Block b : dp.getHeldBlocks()) {
                     if (jmri.BlockHolders.isSameTrack(track, b)) {
                         list.add(new jmri.BlockHolders.Holding(dp, jmri.BlockHolders.Kind.ENTRY_EXIT,
-                                Bundle.getMessage("HeldByRoute", dp.getDisplayName())));
+                                Bundle.getMessage("HeldByRoute", dp.getDisplayName()), dp::isFor));
                         break;
                     }
                 }
@@ -235,31 +236,53 @@ public class EntryExitPairs extends VetoableChangeSupport implements Manager<Des
     }
 
     /**
-     * What holds track a route would use, when routes keep off held track.
+     * What holds track a route would use, or track that crosses it on the
+     * level: a manual train or one that may still be in it, or, when routes
+     * keep off held track, any other system. A train in the Block the route
+     * starts in is the one the route is for, so what it holds, or is held for
+     * it, doesn't count.
      *
      * @param blocks the route's Blocks
-     * @return the first holding by Dispatcher, a Warrant or a moving train,
-     *         or null if there is none or routes don't keep off held track
+     * @param start  the Block the route starts in
+     * @return the first holding to keep off, or null if there is none
      */
     @javax.annotation.CheckForNull
-    jmri.BlockHolders.Holding heldElsewhere(@Nonnull List<LayoutBlock> blocks) {
-        if (!keepOffHeldTrack) {
-            return null;
+    jmri.BlockHolders.Holding heldElsewhere(@Nonnull List<LayoutBlock> blocks, @Nonnull LayoutBlock start) {
+        jmri.TrainRecordManager trm = InstanceManager.getNullableDefault(jmri.TrainRecordManager.class);
+        List<jmri.TrainRecord> atEntry = new ArrayList<>();
+        if (trm != null) {
+            for (jmri.TrainRecord r : trm.getRecords()) {
+                if (r.getBlocks().contains(start.getBlock())) {
+                    atEntry.add(r);
+                }
+            }
         }
-        jmri.BlockHolders holders = InstanceManager.getDefault(jmri.BlockHolders.class);
         for (LayoutBlock lb : blocks) {
             jmri.Block b = lb.getBlock();
             if (b == null) {
                 continue;
             }
-            jmri.BlockHolders.Holding h = holders.getHolding(b, x -> x.getKind() == jmri.BlockHolders.Kind.DISPATCHER
-                    || x.getKind() == jmri.BlockHolders.Kind.WARRANT
-                    || x.getKind() == jmri.BlockHolders.Kind.MOVING_TRAIN);
+            jmri.BlockHolders.Holding h = LayoutCrossings.getHoldingOnOrAcross(b,
+                    x -> keepsOff(x.getKind()) && atEntry.stream().noneMatch(x::isFor));
             if (h != null) {
                 return h;
             }
         }
         return null;
+    }
+
+    private boolean keepsOff(jmri.BlockHolders.Kind kind) {
+        switch (kind) {
+            case MANUAL_TRAIN:    // there is none unless manual trains hold track
+            case TRAIN_MAY_BE_IN: // there is none unless Hold Blocks a Train May Still Be In is on
+                return true;
+            case DISPATCHER:
+            case WARRANT:
+            case MOVING_TRAIN:
+                return keepOffHeldTrack;
+            default:
+                return false;
+        }
     }
 
     /**

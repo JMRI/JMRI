@@ -3,6 +3,7 @@ package jmri.implementation;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
+import jmri.InstanceManager;
 import jmri.profile.Profile;
 import jmri.profile.ProfileUtils;
 import jmri.spi.PreferencesManager;
@@ -73,6 +74,14 @@ public class TrainTrackingPreferences extends AbstractPreferencesManager {
     public static final double MAX_ARRIVAL_ALLOWANCE = 5.0;
 
     /**
+     * Whether a train no one runs automatically holds the track it is on and
+     * the Block ahead as it goes, and is stopped before track another holds.
+     *
+     * @since 5.19.4
+     */
+    public static final String MANUAL_TRAINS_HOLD_TRACK = "manualTrainsHoldTrack"; // NOI18N
+
+    /**
      * The name of the property and preference for recording each session.
      *
      * @since 5.19.3
@@ -80,6 +89,7 @@ public class TrainTrackingPreferences extends AbstractPreferencesManager {
     public static final String RECORD_SESSIONS = "recordSessions"; // NOI18N
 
     private int stoppingTime = DEFAULT_STOPPING_TIME;
+    private boolean manualTrainsHoldTrack = false;
     private boolean recordSessions = false;
     private double arrivalAllowance = DEFAULT_ARRIVAL_ALLOWANCE;
 
@@ -90,6 +100,7 @@ public class TrainTrackingPreferences extends AbstractPreferencesManager {
             Preferences preferences = ProfileUtils.getPreferences(profile, getClass(), true);
             setStoppingTime(preferences.getInt(STOPPING_TIME, DEFAULT_STOPPING_TIME));
             setArrivalAllowance(preferences.getDouble(ARRIVAL_ALLOWANCE, DEFAULT_ARRIVAL_ALLOWANCE));
+            setManualTrainsHoldTrack(preferences.getBoolean(MANUAL_TRAINS_HOLD_TRACK, false));
             setRecordSessions(preferences.getBoolean(RECORD_SESSIONS, false));
             setInitialized(profile, true);
         }
@@ -101,6 +112,11 @@ public class TrainTrackingPreferences extends AbstractPreferencesManager {
         Preferences preferences = ProfileUtils.getPreferences(profile, getClass(), true);
         preferences.putInt(STOPPING_TIME, stoppingTime);
         preferences.putDouble(ARRIVAL_ALLOWANCE, arrivalAllowance);
+        if (manualTrainsHoldTrack) {
+            preferences.putBoolean(MANUAL_TRAINS_HOLD_TRACK, true);
+        } else {
+            preferences.remove(MANUAL_TRAINS_HOLD_TRACK); // saved only when on
+        }
         preferences.putBoolean(RECORD_SESSIONS, recordSessions);
         try {
             preferences.sync();
@@ -150,6 +166,31 @@ public class TrainTrackingPreferences extends AbstractPreferencesManager {
         arrivalAllowance = Double.isNaN(allowance) ? DEFAULT_ARRIVAL_ALLOWANCE
                 : Math.max(MIN_ARRIVAL_ALLOWANCE, Math.min(MAX_ARRIVAL_ALLOWANCE, allowance));
         firePropertyChange(ARRIVAL_ALLOWANCE, old, arrivalAllowance);
+    }
+
+    /**
+     * @return true if a train no one runs automatically holds its track and
+     *         the Block ahead as it goes, and is stopped before track another
+     *         holds; off unless chosen
+     * @since 5.19.4
+     */
+    public boolean isManualTrainsHoldTrack() {
+        return manualTrainsHoldTrack;
+    }
+
+    /**
+     * @param hold true for a train no one runs automatically to hold its
+     *             track and the Block ahead as it goes, and to be stopped
+     *             before track another holds
+     * @since 5.19.4
+     */
+    public void setManualTrainsHoldTrack(boolean hold) {
+        boolean old = manualTrainsHoldTrack;
+        manualTrainsHoldTrack = hold;
+        if (hold || old) {
+            InstanceManager.getDefault(ManualTrainHolds.class).setActive(hold);
+        }
+        firePropertyChange(MANUAL_TRAINS_HOLD_TRACK, old, hold);
     }
 
     /**

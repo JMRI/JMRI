@@ -25,18 +25,21 @@ import jmri.jmrit.trainrecord.TrainTrackingMeasurements.Measurement;
  * profile (see {@link Measurement#getDetectorOffset()}) says how much later
  * the detector of the Block left for reports than the detector of the Block
  * crossed: a difference between two detectors' delays, never either delay
- * on its own. Joined up along the routes measured, these differences give
- * every detector's delay relative to the others it is joined to: a group.
- * Where a group has more ways through than it needs, the differences are
- * reconciled by least squares, and what is left over is the group's
- * {@link Group#getResidual() residual}.
+ * on its own. Only as much of it is used as its crossings are sure of (see
+ * {@link Measurement#getSureDetectorOffset()}): detectors are taken to be
+ * alike until they are shown not to be. Joined up along the routes
+ * measured, these differences give every detector's delay relative to the
+ * others it is joined to: a group. Where a group has more ways through than
+ * it needs, the differences are reconciled by least squares, and what is
+ * left over is the group's {@link Group#getResidual() residual}.
  * <p>
  * A group's delays become known outright only from an anchor: one
  * detector's own delay, found some other way (an entered figure, or a
  * source with its own timing such as a RailCom read). Without one, the
  * detector in the group that reports earliest is taken as 0. Since no
  * detector reports before the train arrives, each delay given that way is
- * the least it can be: a lower bound, never more than the true delay.
+ * the least it can be: a lower bound, as far as the differences measured
+ * are right.
  * <p>
  * A snapshot: it doesn't change as more is measured.
  *
@@ -69,7 +72,7 @@ public final class DetectorDelays {
         List<Edge> edges = new ArrayList<>();
         Map<Block, List<Edge>> byBlock = new LinkedHashMap<>();
         for (Measurement m : measurements) {
-            double offset = m.getDetectorOffset();
+            double offset = m.getSureDetectorOffset();
             if (!m.isFitted() || !Double.isFinite(offset) || m.getBlock() == m.getTo()) {
                 continue;
             }
@@ -243,6 +246,26 @@ public final class DetectorDelays {
     @CheckForNull
     public Double getDelay(@Nonnull Block block) {
         return delays.get(block);
+    }
+
+    /**
+     * How late a detector reports a train arriving, where the figure can be
+     * used: its own delay where that has been given, or one worked out from
+     * ways through that agree (see {@link Group#isConsistent()}).
+     *
+     * @param block a Block
+     * @return the delay in seconds, 0 or more, since no detector reports a
+     *         train before it arrives; null if it isn't known, or the ways
+     *         through it would be worked out from disagree
+     * @since 5.19.4
+     */
+    @CheckForNull
+    public Double getUsableDelay(@Nonnull Block block) {
+        Group g = groups.get(block);
+        if (g == null || !(g.isConsistent() || g.getAnchors().contains(block))) {
+            return null;
+        }
+        return Math.max(0, delays.get(block));
     }
 
     /**

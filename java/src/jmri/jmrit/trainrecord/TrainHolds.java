@@ -23,6 +23,7 @@ import jmri.TrainRecord;
 import jmri.TrainRecordManager;
 import jmri.UserPreferencesManager;
 import jmri.beans.PropertyChangeSupport;
+import jmri.util.LoggingUtil;
 import jmri.util.ThreadingUtil;
 
 /**
@@ -179,6 +180,18 @@ public class TrainHolds extends PropertyChangeSupport
     }
 
     /**
+     * Whether Blocks are given the trains they may still hold, asked without
+     * starting holding.
+     *
+     * @return true if holding has been started and is on
+     * @since 5.19.4
+     */
+    public static boolean isHolding() {
+        return InstanceManager.containsDefault(TrainHolds.class)
+                && InstanceManager.getDefault(TrainHolds.class).isEnabled();
+    }
+
+    /**
      * @return true if Blocks are given the trains they may still hold
      */
     public boolean isEnabled() {
@@ -219,6 +232,12 @@ public class TrainHolds extends PropertyChangeSupport
         if (RECORD_PROPERTIES.contains(e.getPropertyName())) {
             TrainRecord r = (TrainRecord) e.getSource();
             ThreadingUtil.runOnLayoutEventually(() -> update(r));
+            if (TrainRecord.PROPERTY_BLOCKS.equals(e.getPropertyName())
+                    || TrainRecord.PROPERTY_DIRECTION.equals(e.getPropertyName())) {
+                // whether it is the train coming up to a signal may be different now
+                ThreadingUtil.runOnLayoutEventually(() -> InstanceManager.getDefault(BlockHolders.class)
+                        .mayStillBeIn(published.getOrDefault(r, Set.of())));
+            }
         }
     }
 
@@ -242,8 +261,15 @@ public class TrainHolds extends PropertyChangeSupport
             return;
         }
         Set<Block> now = new LinkedHashSet<>();
-        for (TrainExtent.Entry e : TrainExtent.of(r)) {
-            now.add(e.getBlock());
+        try {
+            for (TrainExtent.Entry e : TrainExtent.of(r)) {
+                now.add(e.getBlock());
+            }
+        } catch (RuntimeException ex) {
+            // no less is held for this train than before, and the other trains' Blocks are still held
+            LoggingUtil.warnOnce(log, "Can't work out where train {} may be", r.getName(), ex);
+            now.addAll(published.getOrDefault(r, Set.of()));
+            now.addAll(r.getBlocks());
         }
         publish(r, now);
     }
@@ -285,6 +311,9 @@ public class TrainHolds extends PropertyChangeSupport
             InstanceManager.getDefault(BlockHolders.class).released(letGo);
         }
         if (!changed.isEmpty()) {
+            changed.removeIf(b -> !now.contains(b));
+            InstanceManager.getDefault(BlockHolders.class).mayStillBeIn(changed);
+            changed.addAll(letGo);
             firePropertyChange(PROPERTY_HELD, null, Collections.unmodifiableSet(changed));
         }
         if (now.isEmpty()) {
@@ -334,4 +363,7 @@ public class TrainHolds extends PropertyChangeSupport
         }
         InstanceManager.getDefault(BlockHolders.class).removeSource(this);
     }
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(TrainHolds.class);
+
 }
