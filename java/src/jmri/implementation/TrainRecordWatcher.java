@@ -2502,10 +2502,18 @@ public class TrainRecordWatcher {
 
         Reports(Watched watched) {
             this.watched = watched;
+        }
+
+        /**
+         * Listen to the Reporter the Block has now. It is looked up in here, as
+         * another thread may be giving the Block one: the last to come in
+         * finds the right one.
+         */
+        synchronized void listenToBlocks() {
             listenTo(watched.block.getReporter());
         }
 
-        final void listenTo(@CheckForNull Reporter r) {
+        synchronized void listenTo(@CheckForNull Reporter r) {
             if (reporter != null) {
                 reporter.removePropertyChangeListener(listener);
             }
@@ -2517,7 +2525,7 @@ public class TrainRecordWatcher {
 
         void blockChanged(PropertyChangeEvent e) {
             if (Block.BLOCK_REPORTER_CHANGE.equals(e.getPropertyName())) {
-                listenTo(watched.block.getReporter());
+                listenToBlocks();
             } else if (Block.PROPERTY_VALUE.equals(e.getPropertyName()) && e.getNewValue() instanceof IdTag
                     && !watched.block.isValueFollowed()) {
                 Reporter r = ((IdTag) e.getNewValue()).getWhereLastSeen();
@@ -2589,6 +2597,7 @@ public class TrainRecordWatcher {
             this.block = block;
             reports = new Reports(this); // before listening: another thread may change the Block at once
             block.addPropertyChangeListener(blockListener);
+            reports.listenToBlocks(); // now, so that one it is given meanwhile isn't missed
         }
 
         void setSensorWatched(boolean on) {

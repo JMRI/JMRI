@@ -383,7 +383,7 @@ public class TrainRecordReportersTest {
     public void testBlockChangedAsItIsFirstListenedTo() {
         Block busy = new Block("IBBusy") {
             @Override
-            public void addPropertyChangeListener(java.beans.PropertyChangeListener listener) {
+            public synchronized void addPropertyChangeListener(java.beans.PropertyChangeListener listener) {
                 super.addPropertyChangeListener(listener);
                 setValue("changed at once " + getNumPropertyChangeListeners());
             }
