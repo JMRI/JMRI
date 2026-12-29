@@ -4,7 +4,9 @@ import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
 
 import jmri.BeanSetting;
+import jmri.Turnout;
 import jmri.jmrit.logix.TrainOrder.Cause;
+import jmri.util.TurnoutLocks;
 
 /**
  * A BlockOrder is a row in the route of the warrant.
@@ -179,6 +181,12 @@ public class BlockOrder {
             return new TrainOrder(Warrant.Stop, Cause.OCCUPY, bo.getIndex(), bo.getIndex(),
                     Bundle.getMessage("TrackHeldElsewhere", block.getDisplayName(), other.getDescription()));
         }
+        Turnout locked = bo.getTurnoutLockedAgainst();
+        if (locked != null) {
+            warrant.lookAgainWhenUnlocked(locked, bo);
+            return new TrainOrder(Warrant.Stop, Cause.OCCUPY, bo.getIndex(), bo.getIndex(),
+                    bo.getLockedMessage());
+        }
         if (block.isOccupied()) {
             String rogue = (String)block.getValue();
             if (rogue == null) {
@@ -198,6 +206,46 @@ public class BlockOrder {
                 msg = Bundle.getMessage("BlockSpeedAspect", block.getDisplayName(), speedType);
             }
             return new TrainOrder(speedType, Cause.SIGNAL, bo.getIndex(), bo.getIndex(), msg);
+        }
+        return null;
+    }
+
+    /**
+     * The first turnout of this order's path that is locked the other way, so
+     * that JMRI would refuse to set it.
+     *
+     * @return the turnout; null if there is none
+     */
+    @CheckForNull
+    Turnout getTurnoutLockedAgainst() {
+        BeanSetting bs = getSettingLockedAgainst();
+        return bs == null ? null : (Turnout) bs.getBean();
+    }
+
+    /**
+     * Why this order's path can't be set.
+     *
+     * @return the turnout that is locked the other way, and what has it
+     *         locked, to show the user; null if none is
+     */
+    @CheckForNull
+    String getLockedMessage() {
+        BeanSetting bs = getSettingLockedAgainst();
+        String locked = bs == null ? null
+                : TurnoutLocks.getLockedAgainst((Turnout) bs.getBean(), bs.getSetting());
+        return locked == null ? null : Bundle.getMessage("PathTurnoutLocked", _block.getDisplayName(), locked);
+    }
+
+    @CheckForNull
+    private BeanSetting getSettingLockedAgainst() {
+        OPath path = getPath();
+        if (path != null) {
+            for (BeanSetting bs : path.getSettings()) {
+                if (bs.getBean() instanceof Turnout
+                        && TurnoutLocks.isLockedAgainst((Turnout) bs.getBean(), bs.getSetting())) {
+                    return bs;
+                }
+            }
         }
         return null;
     }

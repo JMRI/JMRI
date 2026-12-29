@@ -189,6 +189,12 @@
       suspend the warrant's throttle commands and issue throttle commands it calculates to ramp the
       train's speed smoothly to meet the required speed or stop just before entering the block.</p>
 
+      <p id="lockedTurnouts"><span class="since">since 5.19.4</span>A turnout in the block that is
+      locked against the route, such as one held for a train of Dispatcher's or locked in the
+      Turnout Table, also denies permission, as JMRI would refuse to move it. The warrant's status
+      names the turnout and what has it locked, and the warrant goes on by itself once it is
+      unlocked. If the turnout is in the warrant's first block, the warrant isn't started.</p>
+
       <p>When permission to enter a block is denied, a warranted train will not move. Clearing
       these conditions causing the a denial is cleared, the train will proceed automatically. The
       only thing that may override automatically proceeding is if the user has set the control to

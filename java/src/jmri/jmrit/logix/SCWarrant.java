@@ -142,7 +142,10 @@ public class SCWarrant extends Warrant {
     private String allocateStartBlock() {
         BlockOrder bo = getBlockOrderAt(0);
         OBlock block = bo.getBlock();
-        String message = block.allocate(this);
+        String message = bo.getLockedMessage();
+        if (message == null) {
+            message = block.allocate(this);
+        }
         if (message != null) {
            log.info("{} START-block allocation failed {} ",_trainName,message);
            return message;
@@ -441,6 +444,14 @@ public class SCWarrant extends Warrant {
                 if ((block.getState() & Block.OCCUPIED) != 0) {
                     log.info("{} block allocation failed {} not allocated, but Occupied.",_trainName,block.getDisplayName());
                     message = " block allocation failed ";
+                }
+                if (message == null) {
+                    // given the block, it would go on over a turnout JMRI refuses to set for it
+                    message = bo.getLockedMessage();
+                    if (message != null && !message.equals(_message)) {
+                        log.info("{} waits: {}", _trainName, message);
+                        _message = message;
+                    }
                 }
                 if (message == null) {
                     message = block.allocate(this);
