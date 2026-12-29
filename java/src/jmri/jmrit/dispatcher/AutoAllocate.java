@@ -6,12 +6,16 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
+
+import javax.annotation.Nonnull;
 
 import jmri.Block;
 import jmri.EntryPoint;
 import jmri.InstanceManager;
 import jmri.Section;
+import jmri.SectionManager;
 import jmri.Sensor;
 import jmri.Transit;
 import jmri.TransitSection;
@@ -89,6 +93,15 @@ public class AutoAllocate implements Runnable {
         avoidance = new DeadlockAvoidance(_dispatcher, reservedSections, DeadlockCheck.DEFAULT_BUDGET);
     }
 
+    /**
+     * For tests: what decides, with Prevent Deadlock on.
+     *
+     * @return the deadlock avoidance
+     */
+    DeadlockAvoidance getAvoidance() {
+        return avoidance;
+    }
+
     // operational variables
     private static final jmri.NamedBean.DisplayOptions USERSYS = jmri.NamedBean.DisplayOptions.USERNAME_SYSTEMNAME;
     private DispatcherFrame _dispatcher = null;
@@ -96,7 +109,8 @@ public class AutoAllocate implements Runnable {
     private int nextPlanNum = 1;
     private final List<AllocationRequest> orderedRequests = new ArrayList<>();
     private List<AllocationRequest> allocationRequests = null;
-    private final Map<String, String> reservedSections = new HashMap<String, String>();
+    // read on any thread by getReservations
+    private final Map<String, String> reservedSections = new ConcurrentHashMap<>();
     private DeadlockAvoidance avoidance = null;
     // when each request was first seen, for its waiting time
     private final Map<AllocationRequest, Long> firstSeen = new HashMap<>();
@@ -307,7 +321,7 @@ public class AutoAllocate implements Runnable {
                         int iStart = 0;
                         if (activeTrain.isTransitReversed()) {
                             iIncrement = -1;
-                            iLimit = 0;
+                            iLimit = activeTrain.getSequenceNumberComesBackTo() - 1;
                             iStart = itSequ; // reverse transits start
                                              // allocating from the next
                                              // one, they allocate the one
@@ -373,6 +387,10 @@ public class AutoAllocate implements Runnable {
                                         log.debug("{}: Forward section [{}] is not unoccupied", trainName,
                                                 sS.getDisplayName(USERSYS));
                                         areForwardsFree = false;
+                                    } else if (_dispatcher.heldFrom(activeTrain, sS) != null) {
+                                        log.debug("{}: Forward section [{}] is held elsewhere", trainName,
+                                                sS.getDisplayName(USERSYS));
+                                        areForwardsFree = false;
                                     } else if (_dispatcher.checkBlocksNotInAllocatedSection(sS, ar) != null) {
                                         if (log.isDebugEnabled()) {
                                             log.debug("{}: Forward section [{}] is in conflict with [{}]",
@@ -401,6 +419,7 @@ public class AutoAllocate implements Runnable {
                                     }
                                 }
                                 if (!areForwardsFree) {
+                                    sayWhatHolds(activeTrain, ix);
                                     // delete all reserves for this train
                                     removeAllReservesForTrain(trainName);
                                     break;
@@ -416,6 +435,9 @@ public class AutoAllocate implements Runnable {
                             }
 
                             log.trace("ForwardsFree[{}]", areForwardsFree);
+                            if (areForwardsFree && _dispatcher.isHeldNow(activeTrain, reservedFor(activeTrain))) {
+                                areForwardsFree = false; // taken by something else meanwhile
+                            }
                             if (!areForwardsFree) {
                                 // delete all reserves for this train
                                 removeAllReservesForTrain(trainName);
@@ -451,6 +473,7 @@ public class AutoAllocate implements Runnable {
                 if (!checkUnallocatedCleanly(activeTrain, ar.getSection())) {
                     log.debug("{}: section [{}] is allocated to [{}]", trainName,
                             ar.getSection().getDisplayName(USERSYS), allocatedTo(ar.getSection()));
+                    sayWhatHolds(activeTrain, ar.getSectionSeqNumber());
                     okToAllocate = false;
                     continue;
                 }
@@ -539,6 +562,8 @@ public class AutoAllocate implements Runnable {
                                 }
                             }
                         }
+                    } else {
+                        sayWhatHolds(activeTrain, ar.getSectionSeqNumber());
                     }
                 }
             } catch (RuntimeException e) {
@@ -547,6 +572,36 @@ public class AutoAllocate implements Runnable {
                 continue;
             }
         }
+    }
+
+    /**
+     * The Sections reserved for trains: the rest of a run a train has been
+     * given, each still to be allocated.
+     *
+     * @return each Section, and its train; a copy
+     */
+    @Nonnull
+    Map<Section, ActiveTrain> getReservations() {
+        Map<Section, ActiveTrain> found = new HashMap<>();
+        reservedSections.forEach((name, trainName) -> {
+            Section section = InstanceManager.getDefault(SectionManager.class).getBySystemName(name);
+            for (ActiveTrain at : _dispatcher.getActiveTrainsList()) {
+                if (section != null && at.getTrainName().equals(trainName)) {
+                    found.put(section, at);
+                }
+            }
+        });
+        return found;
+    }
+
+    private List<Section> reservedFor(ActiveTrain at) {
+        List<Section> sections = new ArrayList<>();
+        getReservations().forEach((s, train) -> {
+            if (train == at) {
+                sections.add(s);
+            }
+        });
+        return sections;
     }
 
     /**
@@ -699,7 +754,8 @@ public class AutoAllocate implements Runnable {
             }
         }
         // no prepared choice, or prepared choice failed, is there an unoccupied
-        // Section available
+        // Section available, one that nothing else holds before one it will wait for
+        Section held = null;
         for (int i = 0; i < sList.size(); i++) {
             if ((sList.get(i).getOccupancy() == Section.UNOCCUPIED) &&
                     (sList.get(i).getState() == Section.FREE) &&
@@ -707,8 +763,16 @@ public class AutoAllocate implements Runnable {
                             ar.getActiveTrain().getSignalType() == DispatcherFrame.SECTIONSALLOCATED ||
                             (ar.getActiveTrain().getSignalType() == DispatcherFrame.SIGNALMAST &&
                                     _dispatcher.checkBlocksNotInAllocatedSection(sList.get(i), ar) == null))) {
-                return sList.get(i);
+                if (_dispatcher.heldFrom(at, sList.get(i)) == null) {
+                    return sList.get(i);
+                }
+                if (held == null) {
+                    held = sList.get(i);
+                }
             }
+        }
+        if (held != null) {
+            return held;
         }
         // no unoccupied Section available, check for Section allocated in same
         // direction as this request
@@ -1192,6 +1256,7 @@ public class AutoAllocate implements Runnable {
                 }
             }
             if (free == null) {
+                sayWhatHolds(at, seq);
                 return new ArrayList<>();
             }
             run.add(free);
@@ -1200,6 +1265,22 @@ public class AutoAllocate implements Runnable {
             }
         }
         return run;
+    }
+
+    /*
+     * Say what a train that isn't given track waits for when something
+     * Dispatcher keeps off, such as a manual train, holds track it needs at a
+     * sequence number; and no longer say it when nothing does.
+     */
+    private void sayWhatHolds(ActiveTrain at, int seq) {
+        for (Section s : at.getTransit().getSectionListBySeq(seq)) {
+            jmri.BlockHolders.Holding other = _dispatcher.heldFrom(at, s);
+            if (other != null) {
+                _dispatcher.sayHeld(at, s, other);
+                return;
+            }
+        }
+        _dispatcher.sayNotHeld(at);
     }
 
     /*
@@ -1221,7 +1302,8 @@ public class AutoAllocate implements Runnable {
      */
     private static int nextSequence(ActiveTrain at, int seq) {
         int next = at.isAllocationReversed() ? seq - 1 : seq + 1;
-        return (next >= 1 && next <= at.getTransit().getMaxSequence()) ? next : 0;
+        int first = at.isAllocationReversed() ? at.getSequenceNumberComesBackTo() : 1;
+        return (next >= first && next <= at.getTransit().getMaxSequence()) ? next : 0;
     }
 
     /*
@@ -1235,13 +1317,14 @@ public class AutoAllocate implements Runnable {
 
     /*
      * Check that a Section could be allocated now: free, not occupied other
-     * than by the train alone, and none of its Blocks in a Section allocated
-     * to another train.
+     * than by the train alone, none of its Blocks in a Section allocated
+     * to another train, and none held by anything else Dispatcher keeps off.
      */
     private boolean isFree(Section s, AllocationRequest ar) {
         return s.getState() == Section.FREE && !isOccupiedByOtherThan(s, ar.getActiveTrain())
                 && !SectionTrainTypes.isClosedTo(s, ar.getActiveTrain())
-                && _dispatcher.checkBlocksNotInAllocatedSection(s, ar) == null;
+                && _dispatcher.checkBlocksNotInAllocatedSection(s, ar) == null
+                && _dispatcher.heldFrom(ar.getActiveTrain(), s) == null;
     }
 
     private boolean checkForXingPlan(AllocationRequest ar, ActiveTrain nt,

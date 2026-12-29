@@ -2,9 +2,13 @@ package jmri.jmrit.logix;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
+import java.beans.PropertyChangeEvent;
+import java.beans.PropertyChangeListener;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ListIterator;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.annotation.concurrent.GuardedBy;
 import javax.annotation.CheckForNull;
@@ -857,6 +861,11 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
                 where = _stoppingBlock.getDisplayName();
             }
         } else if (_waitForBlock) {
+            BlockOrder order = getBlockOrderAt(_stoppingBlock != null ? _idxStoppingBlock : _idxCurrentOrder);
+            String locked = order == null ? null : order.getLockedMessage();
+            if (locked != null && !_engineer.isRamping()) {
+                return Bundle.getMessage("trainWaiting", getTrainName(), locked, blockName);
+            }
             which = Bundle.getMessage("Occupancy");
             if (_stoppingBlock != null) {
                 where = _stoppingBlock.getDisplayName();
@@ -1027,7 +1036,10 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
         if (address != null) {
             _speedUtil.setDccAddress(address);
         }
-        _message = setPathAt(0);
+        _message = getBlockOrderAt(0).getLockedMessage(); // a turnout JMRI would refuse to set
+        if (_message == null) {
+            _message = setPathAt(0);
+        }
         if (_message != null) {
             return _message;
         }
@@ -1961,6 +1973,65 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
         }
     }
 
+    /** The turnouts, locked the other way, that this warrant waits for, each with the order whose path needs it. */
+    private final Map<Turnout, BlockOrder> _lockedTurnouts = new ConcurrentHashMap<>();
+    private final PropertyChangeListener _lockListener = this::lockChanged;
+
+    /**
+     * Look again at a block this warrant can't be given yet, as a turnout on
+     * its path is locked the other way, once the turnout is unlocked.
+     *
+     * @param turnout the turnout
+     * @param order   the order whose path needs it
+     */
+    void lookAgainWhenUnlocked(@Nonnull Turnout turnout, @Nonnull BlockOrder order) {
+        if (_runMode == MODE_RUN && _lockedTurnouts.put(turnout, order) == null) {
+            turnout.addPropertyChangeListener(Turnout.PROPERTY_LOCK_HOLDERS, _lockListener);
+        }
+    }
+
+    private void lockChanged(PropertyChangeEvent e) {
+        Turnout turnout = (Turnout) e.getSource();
+        BlockOrder order = _lockedTurnouts.get(turnout);
+        if (order == null) {
+            return;
+        }
+        Turnout locked = order.getTurnoutLockedAgainst();
+        if (locked == null) {
+            stopWaitingForLock(turnout);
+            ThreadingUtil.runOnLayoutEventually(() -> pathUnlocked(order));
+        } else if (locked != turnout) {
+            // this one is free, and another on the same path isn't
+            stopWaitingForLock(turnout);
+            lookAgainWhenUnlocked(locked, order);
+        }
+    }
+
+    private void stopWaitingForLock(Turnout turnout) {
+        turnout.removePropertyChangeListener(Turnout.PROPERTY_LOCK_HOLDERS, _lockListener);
+        _lockedTurnouts.remove(turnout);
+    }
+
+    /**
+     * The turnouts on the path of an order aren't locked against it any more:
+     * go on, if that is what this warrant waits for.
+     */
+    private synchronized void pathUnlocked(BlockOrder order) {
+        if (_runMode != MODE_RUN || !_waitForBlock || _engineer == null) {
+            return;
+        }
+        OBlock block = order.getBlock();
+        if (block.equals(_stoppingBlock)) {
+            if (!block.isOccupied()) {
+                clearStoppingBlock();
+            }
+        } else if (_stoppingBlock == null && order == getBlockOrderAt(_idxCurrentOrder)) {
+            // it waits in the block that has the turnout
+            _waitForBlock = false;
+            restoreRunning(_curSignalAspect != null ? _curSignalAspect : _engineer.getSpeedType(false));
+        }
+    }
+
     /**
      * Called when a rogue or warranted train has left a block.
      * Also called from propertyChange() to allow warrant to acquire a throttle
@@ -2717,6 +2788,7 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
                 _stoppingBlock = null;
                 _idxStoppingBlock = -1;
             }
+            _lockedTurnouts.keySet().forEach(this::stopWaitingForLock);
         }
     }
 

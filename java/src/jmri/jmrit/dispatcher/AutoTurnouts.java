@@ -17,12 +17,15 @@ import jmri.jmrit.display.layoutEditor.ConnectivityUtil;
 import jmri.jmrit.display.layoutEditor.LayoutBlock;
 import jmri.jmrit.display.layoutEditor.LayoutBlockManager;
 import jmri.jmrit.display.layoutEditor.LayoutDoubleXOver;
+import jmri.jmrit.display.layoutEditor.LayoutEditor;
 import jmri.jmrit.display.layoutEditor.LayoutLHXOver;
 import jmri.jmrit.display.layoutEditor.LayoutRHXOver;
 import jmri.jmrit.display.layoutEditor.LayoutSlip;
 import jmri.jmrit.display.layoutEditor.LayoutTrack;
 import jmri.jmrit.display.layoutEditor.LayoutTrackExpectedState;
+import jmri.jmrit.display.layoutEditor.LayoutTraverser;
 import jmri.jmrit.display.layoutEditor.LayoutTurnout;
+import jmri.jmrit.display.layoutEditor.LayoutTurntable;
 import jmri.jmrit.display.layoutEditor.PositionablePoint;
 import jmri.jmrit.display.layoutEditor.TrackSegment;
 import org.slf4j.Logger;
@@ -802,6 +805,182 @@ public class AutoTurnouts {
             return true;
         }
         return false;
+    }
+
+    // how often, and how many times, to look whether turnouts set again have moved
+    private static final int LOOK_AGAIN_MS = 250;
+    private static final int MOST_LOOKS = 60;
+
+    // true once Dispatcher has been disposed of
+    private volatile boolean closed = false;
+
+    /** Dispatcher is disposed of: no train waiting for its turnouts is run again. */
+    void close() {
+        closed = true;
+    }
+
+    // the trains whose turnouts are being set again
+    private final java.util.Set<ActiveTrain> beingSetAgain = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** A turnout a train needs, the position it needs it in, and the Blocks a train stands in when on it. */
+    private static final class Needed {
+        private final Turnout turnout;
+        private final int position;
+        private final java.util.Set<LayoutBlock> over;
+
+        Needed(Turnout turnout, int position, java.util.Set<LayoutBlock> over) {
+            this.turnout = turnout;
+            this.position = position;
+            this.over = over;
+        }
+
+        Block occupiedBlock() {
+            return over.stream().filter(java.util.Objects::nonNull).map(LayoutBlock::getBlock)
+                    .filter(b -> b != null && b.getState() == Block.OCCUPIED).findFirst().orElse(null);
+        }
+    }
+
+    /**
+     * Before Dispatcher drives a train again that a person has driven: set the
+     * turnouts of its Sections for it again, as that person may have changed
+     * them, and when they are, go on. If one is not as the train needs it and
+     * can't be set, because it is locked by something else, its Block is
+     * occupied or it doesn't move, say so instead and leave the train as it is.
+     *
+     * @param at   the train
+     * @param then what to do when its turnouts are as it needs them; done
+     *             before this returns if they are already, and never if the
+     *             train is terminated first
+     */
+    void setAgain(ActiveTrain at, Runnable then) {
+        if (!beingSetAgain.add(at)) {
+            return; // asked again before they have moved
+        }
+        List<Needed> all = neededAhead(at);
+        List<Needed> toSet = new ArrayList<>();
+        for (Needed n : all) {
+            Block occupied = n.occupiedBlock();
+            boolean canSet = holds.canSet(n.turnout, n.position, at);
+            if (n.turnout.getKnownState() != n.position) {
+                if (!canSet) {
+                    tellNotSetAgain(at, n, Bundle.getMessage("TurnoutLockedBy", n.turnout.getLockHolders().stream()
+                            .map(Object::toString).collect(java.util.stream.Collectors.joining(", "))));
+                    return;
+                }
+                if (occupied != null) {
+                    tellNotSetAgain(at, n, Bundle.getMessage("TurnoutBlockOccupied", occupied.getDisplayName()));
+                    return;
+                }
+                toSet.add(n);
+            } else if (!_dispatcher.getTrustKnownTurnouts() && canSet && occupied == null) {
+                toSet.add(n);
+            }
+        }
+        for (Needed n : toSet) {
+            log.debug("{}: turnout {} set again", at.getTrainName(), n.turnout.getDisplayName(USERSYS));
+            holds.aboutToSet(n.turnout, n.position, at);
+            if (_dispatcher.getUseTurnoutConnectionDelay()) {
+                n.turnout.setCommandedStateAtInterval(n.position);
+            } else {
+                n.turnout.setCommandedState(n.position);
+            }
+        }
+        whenAllMoved(at, all, then, MOST_LOOKS);
+    }
+
+    private void whenAllMoved(ActiveTrain at, List<Needed> all, Runnable then, int looks) {
+        if (closed || at.isTerminating()) {
+            // the train is Dispatcher's no longer: started now, nothing would stop it
+            log.debug("{}: terminated before its turnouts had moved", at.getTrainName());
+            beingSetAgain.remove(at);
+            return;
+        }
+        java.util.Optional<Needed> notYet = all.stream().filter(n -> n.turnout.getKnownState() != n.position).findFirst();
+        if (!notYet.isPresent()) {
+            beingSetAgain.remove(at);
+            then.run();
+        } else if (looks == 0) {
+            tellNotSetAgain(at, notYet.get(), Bundle.getMessage("TurnoutHasNotMoved"));
+        } else {
+            jmri.util.ThreadingUtil.runOnLayoutDelayed(() -> whenAllMoved(at, all, then, looks - 1), LOOK_AGAIN_MS);
+        }
+    }
+
+    /**
+     * The turnouts of the Sections a train has yet to leave. One that two
+     * Sections need is as the later needs it, and so is a turntable or
+     * traverser, which has a turnout for each of its rays or slots.
+     */
+    private static List<Needed> neededAhead(ActiveTrain at) {
+        java.util.Map<Object, Needed> needed = new java.util.LinkedHashMap<>();
+        for (AllocatedSection as : at.getAllocatedSectionList()) {
+            List<LayoutTrackExpectedState<LayoutTurnout>> response = as.getAutoTurnoutsResponse();
+            if (as.getExited() || response == null) {
+                continue;
+            }
+            for (LayoutTrackExpectedState<LayoutTurnout> tes : response) {
+                LayoutTurnout lt = tes.getObject();
+                Turnout to = lt.getTurnout();
+                int state = tes.getExpectedState();
+                java.util.Set<LayoutBlock> over = new java.util.LinkedHashSet<>(java.util.Arrays.asList(
+                        lt.getLayoutBlock(), lt.getLayoutBlockB(), lt.getLayoutBlockC(), lt.getLayoutBlockD()));
+                if (lt instanceof LayoutSlip) {
+                    LayoutSlip slip = (LayoutSlip) lt;
+                    needed.put(to, new Needed(to, slip.getTurnoutState(state), over));
+                    needed.put(slip.getTurnoutB(), new Needed(slip.getTurnoutB(), slip.getTurnoutBState(state), over));
+                    continue;
+                }
+                LayoutTrack moved = turntableOrTraverser(to);
+                if (moved != null) {
+                    needed.put(moved, new Needed(to, state, java.util.Collections.singleton(
+                            moved instanceof LayoutTurntable ? ((LayoutTurntable) moved).getLayoutBlock()
+                                    : ((LayoutTraverser) moved).getLayoutBlock())));
+                    continue;
+                }
+                needed.put(to, new Needed(to, state, over));
+                Turnout second = lt.getSecondTurnout();
+                if (second != null) { // such as the far end of a crossover worked by two addresses
+                    needed.put(second, new Needed(second,
+                            lt.isSecondTurnoutInverted() ? Turnout.invertTurnoutState(state) : state, over));
+                }
+            }
+        }
+        needed.remove(null);
+        return new ArrayList<>(needed.values());
+    }
+
+    /** The turntable or traverser that a turnout sends to one of its rays or slots; null if it does not. */
+    private static LayoutTrack turntableOrTraverser(Turnout to) {
+        for (LayoutEditor panel : InstanceManager.getDefault(jmri.jmrit.display.EditorManager.class)
+                .getAll(LayoutEditor.class)) {
+            for (LayoutTurntable turntable : panel.getLayoutTurntables()) {
+                for (int i = 0; i < turntable.getNumberRays(); i++) {
+                    if (turntable.getRayTurnout(i) == to) {
+                        return turntable;
+                    }
+                }
+            }
+            for (LayoutTraverser traverser : panel.getLayoutTraversers()) {
+                for (int i = 0; i < traverser.getNumberSlots(); i++) {
+                    if (traverser.getSlotTurnout(i) == to) {
+                        return traverser;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private void tellNotSetAgain(ActiveTrain at, Needed n, String why) {
+        beingSetAgain.remove(at);
+        String message = Bundle.getMessage("NotRunAgainMessage", at.getTrainName(), n.turnout.getDisplayName(),
+                n.position == Turnout.CLOSED ? closedText : thrownText, why);
+        log.warn("Not resumed: {}", message.replace('\n', ' '));
+        if (!java.awt.GraphicsEnvironment.isHeadless()) {
+            jmri.util.ThreadingUtil.runOnGUIEventually(() -> jmri.util.swing.JmriJOptionPane.showMessageDialogNonModal(
+                    _dispatcher, message, Bundle.getMessage("NotRunAgainTitle"),
+                    jmri.util.swing.JmriJOptionPane.WARNING_MESSAGE, null));
+        }
     }
 
     private static final Logger log = LoggerFactory.getLogger(AutoTurnouts.class);

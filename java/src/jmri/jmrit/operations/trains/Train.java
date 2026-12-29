@@ -454,12 +454,15 @@ public class Train extends PropertyChangeSupport implements Identifiable, Proper
             return minutes;
         }
         // add any work at this location
-        for (Car rs : InstanceManager.getDefault(CarManager.class).getList(this)) {
-            if (rs.getRouteLocation() == routeLocation && !rs.getTrackName().equals(RollingStock.NONE)) {
-                minutes += Setup.getSwitchTime();
-            }
-            if (rs.getRouteDestination() == routeLocation) {
-                minutes += Setup.getSwitchTime();
+        for (Car car : InstanceManager.getDefault(CarManager.class).getList(this)) {
+            // switch time for a kernel is equal to a single car
+            if (car.getKernel() == null || car.isLead()) {
+                if (car.getRouteLocation() == routeLocation && !car.getTrackName().equals(RollingStock.NONE)) {
+                    minutes += Setup.getSwitchTime();
+                }
+                if (car.getRouteDestination() == routeLocation) {
+                    minutes += Setup.getSwitchTime();
+                }
             }
         }
         return minutes;

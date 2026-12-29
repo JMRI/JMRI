@@ -1,7 +1,9 @@
 
     <h3>Hardware Support</h3>
         <ul>
-          <li></li>
+          <li>The Connection Status indicator now has a more
+                reliable indication that the connection is down
+                when a USB port disconnects.</li>
         </ul>
 
         <h4>Acela CTI</h4>
@@ -319,6 +321,11 @@
                 <li></li>
             </ul>
 
+        <h4>N3IX Engineering</h4>
+            <ul>
+                <li>Add N3IX Engineering as manufacturer of the QuadLN_S decoder family</li>
+            </ul>
+
         <h4>NCE</h4>
             <ul>
                 <li></li>
@@ -455,7 +462,8 @@
    <h3>Dispatcher</h3>
         <a id="Dispatcher" name="Dispatcher"></a>
         <ul>
-             <li></li>
+             <li>The Dispatcher window opens again after Dispatcher's options have been saved. In
+                 5.19.3, saved options stopped it from opening.</li>
         </ul>
 
     <h3>Dispatcher System</h3>
@@ -508,6 +516,7 @@
     <h3>OperationsPro</h3>
         <a id="Operations" name="Operations"></a>
         <ul>
+            <li>OperationsPro now uses the time to switch one car when calculating how long it takes to switch a kernel at a location.</li>
             <li>Planned pick ups has a new option, "Use train schedules", so that it's only used while a train is scheduled to pull cars after the train being built departs.</li>
         </ul>
 

@@ -3830,6 +3830,20 @@ public final class LayoutEditor extends PanelEditor implements MouseWheelListene
     }
 
     /**
+     * In operating mode, the pop-up menu of the turnout, slip or crossing
+     * found at a point; where it has none to show, the one for its Blocks.
+     *
+     * @param loc   the point, in panel coordinates
+     * @param event the mouse event
+     */
+    private void showTrackPopUpOrItsBlocks(@Nonnull Point2D loc, @Nonnull JmriMouseEvent event) {
+        JPopupMenu shown = foundTrackView.showPopup(event);
+        if (shown == null || shown.getComponentCount() == 0) {
+            showTrackBlockPopUp(loc, event);
+        }
+    }
+
+    /**
      * In operating mode, a popup menu for the Block of the track at a point,
      * if there is one: it opens the Block dialog.
      *
@@ -3837,20 +3851,24 @@ public final class LayoutEditor extends PanelEditor implements MouseWheelListene
      * @param event the mouse event
      */
     private void showTrackBlockPopUp(@Nonnull Point2D loc, @Nonnull JmriMouseEvent event) {
-        jmri.Block block = blockOfTrackAt(loc);
-        if (block == null) {
+        List<jmri.Block> blocks = blocksOfTrackAt(loc);
+        if (blocks.isEmpty()) {
             return;
         }
+        jmri.Block block = blocks.get(0);
         JPopupMenu popup = new JPopupMenu();
-        JMenuItem header = new JMenuItem(block.getDisplayName());
-        header.setEnabled(false);
-        popup.add(header);
-        popup.add(new AbstractAction(jmri.jmrit.trainrecord.swing.BlockDialog.menuItemText(block)) {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                jmri.jmrit.trainrecord.swing.BlockDialog.open(block, true, allControlling());
-            }
-        });
+        for (jmri.Block b : blocks) {
+            // a turnout or crossing can be in more than one Block: each has its own dialog
+            JMenuItem header = new JMenuItem(b.getDisplayName());
+            header.setEnabled(false);
+            popup.add(header);
+            popup.add(new AbstractAction(jmri.jmrit.trainrecord.swing.BlockDialog.menuItemText(b)) {
+                @Override
+                public void actionPerformed(ActionEvent e) {
+                    jmri.jmrit.trainrecord.swing.BlockDialog.open(b, true, allControlling());
+                }
+            });
+        }
         if (allControlling()) {
             for (TrackMarkerDropHandler handler : java.util.ServiceLoader.load(TrackMarkerDropHandler.class)) {
                 if (handler.isActive()) {
@@ -3910,18 +3928,62 @@ public final class LayoutEditor extends PanelEditor implements MouseWheelListene
 
     /**
      * @param loc a point, in panel coordinates
-     * @return the Block of the track drawn there, or null
+     * @return the Block of the track drawn there, or null; for a turnout,
+     *         slip or crossing in more than one Block, the first of them
      */
     @CheckForNull
     jmri.Block blockOfTrackAt(@Nonnull Point2D loc) {
+        List<jmri.Block> blocks = blocksOfTrackAt(loc);
+        return blocks.isEmpty() ? null : blocks.get(0);
+    }
+
+    /**
+     * The Blocks of the track drawn at a point: that of a track segment, or
+     * those of the turnout, slip, crossing or turntable whose control point
+     * is there.
+     *
+     * @param loc a point, in panel coordinates
+     * @return the Blocks, each once; empty if no track with a Block is there
+     */
+    @Nonnull
+    List<jmri.Block> blocksOfTrackAt(@Nonnull Point2D loc) {
+        List<jmri.Block> blocks = new ArrayList<>();
         java.awt.Stroke hit = new java.awt.BasicStroke((float) (2 * SIZE * getTurnoutCircleSize()));
         for (TrackSegmentView tsv : getTrackSegmentViews()) {
             if (hit.createStrokedShape(tsv.getCentreLine()).contains(loc)) {
-                LayoutBlock lb = tsv.getTrackSegment().getLayoutBlock();
-                return lb == null ? null : lb.getBlock();
+                addBlock(blocks, tsv.getTrackSegment().getLayoutBlock());
+                return blocks;
             }
         }
-        return null;
+        for (LayoutTrack track : getLayoutTracks()) {
+            if (track instanceof TrackSegment
+                    || getLayoutTrackView(track).findHitPointType(loc, false, false) == HitPointType.NONE) {
+                continue;
+            }
+            if (track instanceof LayoutTurnout) { // slips too
+                LayoutTurnout t = (LayoutTurnout) track;
+                addBlock(blocks, t.getLayoutBlock());
+                addBlock(blocks, t.getLayoutBlockB());
+                addBlock(blocks, t.getLayoutBlockC());
+                addBlock(blocks, t.getLayoutBlockD());
+            } else if (track instanceof LevelXing) {
+                addBlock(blocks, ((LevelXing) track).getLayoutBlockAC());
+                addBlock(blocks, ((LevelXing) track).getLayoutBlockBD());
+            } else if (track instanceof LayoutTurntable) {
+                addBlock(blocks, ((LayoutTurntable) track).getLayoutBlock());
+            }
+            if (!blocks.isEmpty()) {
+                break;
+            }
+        }
+        return blocks;
+    }
+
+    private static void addBlock(@Nonnull List<jmri.Block> blocks, @CheckForNull LayoutBlock layoutBlock) {
+        jmri.Block b = layoutBlock == null ? null : layoutBlock.getBlock();
+        if (b != null && !blocks.contains(b)) {
+            blocks.add(b);
+        }
     }
 
     /**
@@ -4564,7 +4626,7 @@ public final class LayoutEditor extends PanelEditor implements MouseWheelListene
                                 LayoutTurnout t = (LayoutTurnout) foundTrack;
                                 t.setState(Turnout.THROWN);
                             } else {
-                                foundTrackView.showPopup(event);
+                                showTrackPopUpOrItsBlocks(dLoc, event);
                             }
                             break;
                         }
@@ -4572,7 +4634,7 @@ public final class LayoutEditor extends PanelEditor implements MouseWheelListene
                         case LEVEL_XING_CENTER:
                         case SLIP_RIGHT:
                         case SLIP_LEFT: {
-                            foundTrackView.showPopup(event);
+                            showTrackPopUpOrItsBlocks(dLoc, event);
                             break;
                         }
 

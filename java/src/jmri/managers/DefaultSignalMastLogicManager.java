@@ -262,6 +262,81 @@ public class DefaultSignalMastLogicManager
         signalLogicDelay = l;
     }
 
+    /** The user preference for {@link #isTrainMayBeInOccupied()}. */
+    public static final String TRAIN_MAY_BE_IN_PREFERENCE = DefaultSignalMastLogicManager.class.getName()
+            + ".trainMayBeInOccupied";
+
+    /** As chosen, or null until first asked for. */
+    private volatile Boolean trainMayBeInOccupied = null;
+
+    /** Told of Blocks trains may still be in; among the sources only while they count as occupied. */
+    private final BlockHolders.Source holdsListener = new BlockHolders.Source() {
+        @Override
+        public List<BlockHolders.Holding> getHoldings(Block track) {
+            return List.of(); // the signals hold no track
+        }
+
+        @Override
+        public void released(Block track) {
+            holdChanged(track);
+        }
+
+        @Override
+        public void mayStillBeIn(Block track) {
+            holdChanged(track);
+        }
+
+        private void holdChanged(Block track) {
+            for (SignalMastLogic sml : getSignalMastLogicList()) {
+                if (sml instanceof DefaultSignalMastLogic) {
+                    ((DefaultSignalMastLogic) sml).checkTrack(track);
+                }
+            }
+        }
+    };
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Kept with the user's preferences.
+     */
+    @Override
+    public boolean isTrainMayBeInOccupied() {
+        Boolean chosen = trainMayBeInOccupied;
+        if (chosen == null) {
+            chosen = InstanceManager.getOptionalDefault(UserPreferencesManager.class)
+                    .map(p -> p.getSimplePreferenceState(TRAIN_MAY_BE_IN_PREFERENCE)).orElse(false);
+            followHolds(chosen);
+            trainMayBeInOccupied = chosen;
+        }
+        return chosen;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void setTrainMayBeInOccupied(boolean on) {
+        if (on == isTrainMayBeInOccupied()) {
+            return;
+        }
+        followHolds(on);
+        trainMayBeInOccupied = on;
+        InstanceManager.getOptionalDefault(UserPreferencesManager.class)
+                .ifPresent(p -> p.setSimplePreferenceState(TRAIN_MAY_BE_IN_PREFERENCE, on));
+        for (SignalMastLogic sml : getSignalMastLogicList()) {
+            if (sml instanceof DefaultSignalMastLogic) {
+                ((DefaultSignalMastLogic) sml).checkTrack(null);
+            }
+        }
+    }
+
+    private void followHolds(boolean follow) {
+        if (follow) {
+            InstanceManager.getDefault(BlockHolders.class).addSource(holdsListener);
+        } else if (InstanceManager.containsDefault(BlockHolders.class)) {
+            InstanceManager.getDefault(BlockHolders.class).removeSource(holdsListener);
+        }
+    }
+
     private final PropertyChangeListener propertyBlockManagerListener = new PropertyChangeListener() {
         @Override
         public void propertyChange(PropertyChangeEvent e) {
@@ -521,6 +596,7 @@ public class DefaultSignalMastLogicManager
         layoutBlockManager.removePropertyChangeListener(propertyBlockManagerListener);
         signalMastManager.removeVetoableChangeListener(this);
         turnoutManager.removeVetoableChangeListener(this);
+        followHolds(false);
         super.dispose();
     }
 

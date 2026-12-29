@@ -41,6 +41,14 @@ public class SpecificTrafficController extends SerialTrafficController {
     }
 
     /**
+     * The simulator does not generate command replies, so timeouts are expected.
+     */
+    @Override
+    protected void warnOnTimeout(AbstractMRMessage msg, AbstractMRListener l) {
+        log.debug("Simulator timed out waiting for reply to {}", msg);
+    }
+
+    /**
      * Send a sequence of X10 messages.
      * <p>
      * Makes them into the local messages and then queues in order.

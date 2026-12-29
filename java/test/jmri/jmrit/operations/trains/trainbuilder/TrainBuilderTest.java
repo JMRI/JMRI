@@ -4110,7 +4110,130 @@ public class TrainBuilderTest extends OperationsTestCase {
         Assert.assertFalse("Train 1 staging track too short", train1.isBuilt());
 
         JUnitOperationsUtil.checkOperationsShutDownTask();
+    }
 
+    /*
+     * Test switch times when there are kernels
+     */
+    @Test
+    public void testSwitchTimesWithKernels() {
+
+        Setup.setSwitchTime(9);
+        Setup.setTravelTime(25);
+
+        JUnitOperationsUtil.initOperationsData();
+
+        Train train1 = tmanager.getTrainById("1");
+        Car c1 = cmanager.getByRoadAndNumber("CP", "C10099"); // caboose
+        Car c2 = cmanager.getByRoadAndNumber("CP", "C20099"); // caboose
+        Car c3 = cmanager.getByRoadAndNumber("CP", "X10001");
+        Car c4 = cmanager.getByRoadAndNumber("CP", "X10002");
+        Car c5 = cmanager.getByRoadAndNumber("CP", "X20001");
+        Car c6 = cmanager.getByRoadAndNumber("CP", "X20002");
+        Car c7 = cmanager.getByRoadAndNumber("CP", "777");
+        Car c8 = cmanager.getByRoadAndNumber("CP", "888");
+        Car c9 = cmanager.getByRoadAndNumber("CP", "99");
+
+        Location northEndStaging = lmanager.getLocationById("1"); // staging
+        Location northIndustries = lmanager.getLocationById("20");
+        Location southEndStaging = lmanager.getLocationById("3"); // staging
+        Track northEnd1 = northEndStaging.getTrackById("1s1");
+        Track northEnd2 = northEndStaging.getTrackById("1s2");
+        Track niYard = northIndustries.getTrackById("20s1");
+        Track southEnd1 = southEndStaging.getTrackById("3s1");
+        Track southEnd2 = southEndStaging.getTrackById("3s2");
+        Route route1 = rmanager.getRouteById("1");
+        RouteLocation rl1 = route1.getRouteLocationById("1r1");
+        RouteLocation rl2 = route1.getRouteLocationById("1r2");
+        RouteLocation rl3 = route1.getRouteLocationById("1r3");
+
+        // increase the number of moves
+        rl2.setMaxCarMoves(7);
+
+        // put c3 and c4 in a kernel
+        KernelManager km = InstanceManager.getDefault(KernelManager.class);
+        Kernel kernel2 = km.newKernel("TwoCars");
+        Assert.assertNotNull(kernel2);
+        c3.setKernel(kernel2);
+        c4.setKernel(kernel2);
+
+        // put c7, c8, and c9 in a kernel 
+
+        Kernel kernel3 = km.newKernel("ThreeCars");
+        Assert.assertNotNull(kernel3);
+        c7.setKernel(kernel3);
+        c8.setKernel(kernel3);
+        c9.setKernel(kernel3);
+
+        // allow train 1 to service flat cars
+        train1.addTypeName("Flat");
+
+        // Build the train
+        Assert.assertTrue(new TrainBuilder().build(train1));
+        // Both should build
+        Assert.assertTrue("Train 1", train1.isBuilt());
+
+        // Are the proper cars assigned to train 1?
+        Assert.assertEquals("Car c1 After Build should be assigned to Train", train1, c1.getTrain());
+        Assert.assertEquals("Car c2 After Build should be assigned to Train", train1, c2.getTrain());
+        Assert.assertEquals("Car c3 After Build should be assigned to Train", train1, c3.getTrain());
+        Assert.assertEquals("Car c4 After Build should be assigned to Train", train1, c4.getTrain());
+
+        Assert.assertEquals("Car c5 After Build should be not be assigned", null, c5.getTrain());
+        Assert.assertEquals("Car c5 After Build should be not be assigned", null, c6.getTrain());
+        Assert.assertEquals("Car c7 After Build should be assigned to Train", train1, c7.getTrain());
+        Assert.assertEquals("Car c8 After Build should be assigned to Train", train1, c8.getTrain());
+        Assert.assertEquals("Car c9 After Build should be assigned to Train", train1, c9.getTrain());
+
+        // Are the car destination test correct?
+        Assert.assertEquals("Car c3 After Build track", "South End 1", c1.getDestinationTrackName());
+        Assert.assertEquals("Car c3 After Build track", "South End 1", c2.getDestinationTrackName());
+        Assert.assertEquals("Car c3 After Build track", "NI Yard", c3.getDestinationTrackName());
+        Assert.assertEquals("Car c4 After Build track", "NI Yard", c4.getDestinationTrackName());
+        Assert.assertEquals("Car c8 After Build track", "South End 1", c7.getDestinationTrackName());
+        Assert.assertEquals("Car c8 After Build track", "South End 1", c8.getDestinationTrackName());
+        Assert.assertEquals("Car c8 After Build track", "South End 1", c9.getDestinationTrackName());
+
+        // Are the location pickup and drop counts correct?
+        Assert.assertEquals("Drop count for North End", 0, northEndStaging.getDropRS());
+        Assert.assertEquals("Drop count for North Industries", 2, northIndustries.getDropRS());
+        Assert.assertEquals("Drop count for South End", 5, southEndStaging.getDropRS());
+        // train pickups
+        Assert.assertEquals("Pickup count for North End", 4, northEndStaging.getPickupRS());
+        Assert.assertEquals("Pickup count for North Industries", 3, northIndustries.getPickupRS());
+        Assert.assertEquals("Pickup count for South End", 0, southEndStaging.getPickupRS());
+
+        // Are the track pickup and drop counts correct?
+        Assert.assertEquals("Drop count for North End, track North End 1", 0, northEnd1.getDropRS());
+        Assert.assertEquals("Drop count for North End, track North End 2", 0, northEnd2.getDropRS());
+        Assert.assertEquals("Pickup count for North End, track North End 1", 4, northEnd1.getPickupRS());
+        Assert.assertEquals("Pickup count for North End, track North End 2", 0, northEnd2.getPickupRS());
+
+        Assert.assertEquals("Drop count for North Industries, track NI Yard", 2, niYard.getDropRS());
+        Assert.assertEquals("Pickup count for North Industries, track NI Yard", 3, niYard.getPickupRS());
+        Assert.assertEquals("Drop count for South End, track South End 1", 5, southEnd1.getDropRS());
+        Assert.assertEquals("Drop count for South End, track South End 2", 0, southEnd2.getDropRS());
+        Assert.assertEquals("Pickup count for South End, track South End 1", 0, southEnd1.getPickupRS());
+        Assert.assertEquals("Pickup count for South End, track South End 2", 0, southEnd2.getPickupRS());
+
+        // Confirm time for car moves and train travel times
+        Assert.assertEquals("Per Car move time", 9, Setup.getSwitchTime());
+        Assert.assertEquals("Train travel time", 25, Setup.getTravelTime());
+
+        // Check expected times
+        Assert.assertEquals("Train 1 expected departure time", "06:05", train1.getExpectedArrivalTime(rl1));
+        Assert.assertEquals("Train 1 expected departure time", "06:05", train1.getExpectedDepartureTime(rl1));
+
+        // travel time 25 minutes
+        Assert.assertEquals("Train 1 expected North Industries", "06:30", train1.getExpectedArrivalTime(rl2));
+
+        // one kernel dropped and one kernel is picked up at North Industries, so travel time +
+        // two car moves 9 minutes each
+        Assert.assertEquals("Train 1 expected departure North Industries", "06:48",
+                train1.getExpectedDepartureTime(rl2));
+        Assert.assertEquals("Train 1 expected south end staging", "07:13", train1.getExpectedArrivalTime(rl3));
+
+        JUnitOperationsUtil.checkOperationsShutDownTask();
     }
 
     /*
@@ -17640,7 +17763,7 @@ public class TrainBuilderTest extends OperationsTestCase {
         // confirm staging at start of route
         Assert.assertEquals("1st location in route", staging, train.getTrainDepartsRouteLocation().getLocation());
 
-        Car c1 = cmanager.getByRoadAndNumber("AA", "1");        // place cars in staging
+        Car c1 = cmanager.getByRoadAndNumber("AA", "1"); // place cars in staging
         Car c3 = JUnitOperationsUtil.createAndPlaceCar("AA", "3", "Boxcar", "50", stagingTrack1, 0);
         Car c4 = JUnitOperationsUtil.createAndPlaceCar("AA", "4", "Boxcar", "50", stagingTrack1, 1);
 
@@ -17656,7 +17779,7 @@ public class TrainBuilderTest extends OperationsTestCase {
         // the "hit" on Flour caused a reset in match mode, now Bags is the next schedule item
         Assert.assertEquals("car load", "Bags", c4.getLoadName());
         Assert.assertEquals("car destination track", midtownSpur1, c4.getDestinationTrack());
-        
+
         // note c1 has the custom load Bags which causes a hit
         Assert.assertEquals("c1 assigned to train", train, c1.getTrain());
         Assert.assertEquals("c1 destination", "Midtown spur 1", c1.getDestinationTrackName());
@@ -22740,7 +22863,7 @@ public class TrainBuilderTest extends OperationsTestCase {
 
         JUnitOperationsUtil.checkOperationsShutDownTask();
     }
-    
+
     /**
      * Test that cars are correctly redirected when a spur is in quick mode with
      * a schedule and also has an alternate track.
@@ -22754,12 +22877,12 @@ public class TrainBuilderTest extends OperationsTestCase {
         RouteLocation rlActon = route.getDepartsRouteLocation();
         Location acton = rlActon.getLocation();
         Track actonSpur1 = acton.getTrackByName("Acton Spur 1", null);
-        
+
         // get rid of yards and interchanges at Acton
         Track actonYard1 = acton.getTrackByName("Acton Yard 1", null);
         acton.deleteTrack(actonYard1);
-//        Track actonYard2 = acton.getTrackByName("Acton Yard 2", null);
-//        acton.deleteTrack(actonYard2);
+        //        Track actonYard2 = acton.getTrackByName("Acton Yard 2", null);
+        //        acton.deleteTrack(actonYard2);
         Track actonInterchange1 = acton.getTrackByName("Acton Interchange 1", null);
         acton.deleteTrack(actonInterchange1);
         Track actonInterchange2 = acton.getTrackByName("Acton Interchange 2", null);
@@ -22773,17 +22896,17 @@ public class TrainBuilderTest extends OperationsTestCase {
         bostonYard1.setQuickServiceEnabled(true);
         bostonSpur1.setAlternateTrack(bostonYard1);
         bostonSpur1.setLength(150); // room for 3 cars
-        
+
         Location chelmsford = route.getRouteLocationBySequenceNumber(3).getLocation();
         Track chelmsfordSpur1 = chelmsford.getTrackByName("Chelmsford Spur 1", null);
-        
+
         // create the schedule, spur is requesting loads in this order:
         // Bags, Flour, Nuts, repeat
         // register the car loads used
         cld.addName("Boxcar", "Flour");
         cld.addName("Boxcar", "Bags");
         cld.addName("Boxcar", "Nuts");
-        
+
         Schedule schedule = smanager.newSchedule("Schedule for car load");
         ScheduleItem sch1Item1 = schedule.addItem("Boxcar");
         sch1Item1.setReceiveLoadName("Bags");
@@ -22796,27 +22919,27 @@ public class TrainBuilderTest extends OperationsTestCase {
         ScheduleItem sch1Item3 = schedule.addItem("Boxcar");
         sch1Item3.setReceiveLoadName("Nuts");
         sch1Item3.setShipLoadName("Bags");
-        
+
         bostonSpur1.setSchedule(schedule);
-        
+
         Car c3 = JUnitOperationsUtil.createAndPlaceCar("CP", "30", "Boxcar", "40", actonSpur1, 12);
         Car c4 = JUnitOperationsUtil.createAndPlaceCar("CP", "40", "Boxcar", "40", actonSpur1, 13);
         Car c5 = JUnitOperationsUtil.createAndPlaceCar("CP", "50", "Boxcar", "40", actonSpur1, 14);
-        
+
         // three cars to force the use of the alternate track at Boston
         Car c6 = JUnitOperationsUtil.createAndPlaceCar("CP", "60", "Boxcar", "40", bostonSpur1, 15);
         Car c7 = JUnitOperationsUtil.createAndPlaceCar("CP", "70", "Boxcar", "40", bostonSpur1, 16);
         Car c8 = JUnitOperationsUtil.createAndPlaceCar("CP", "80", "Boxcar", "40", bostonSpur1, 17);
-        
+
         // build one kernel with 2 cars
         Kernel kernel2 = InstanceManager.getDefault(KernelManager.class).newKernel("KernelTwo");
         c4.setKernel(kernel2);
         c5.setKernel(kernel2);
-        
+
         // use custom loads to direct cars to Boston spur
         c3.setLoadName("Bags");
         c4.setLoadName("Flour");
-        
+
         Assert.assertEquals("should be 6 cars", 6, cmanager.getNumEntries());
 
         // define the train
@@ -22836,7 +22959,7 @@ public class TrainBuilderTest extends OperationsTestCase {
         Assert.assertEquals("new location", "Boston", c3.getLocationName());
         Assert.assertEquals("new location", "Boston", c4.getLocationName());
         Assert.assertEquals("new location", "Boston", c5.getLocationName());
-        
+
         Assert.assertEquals("old location", "Boston", c6.getLocationName());
         Assert.assertEquals("old location", "Boston", c7.getLocationName());
         Assert.assertEquals("old location", "Boston", c8.getLocationName());
@@ -22849,7 +22972,7 @@ public class TrainBuilderTest extends OperationsTestCase {
         Assert.assertEquals("load", "Flour", c3.getLoadName());
         Assert.assertEquals("load", "Nuts", c4.getLoadName());
         Assert.assertEquals("load", "Nuts", c5.getLoadName());
-        
+
         // car's destination
         Assert.assertEquals("final destination", "Chelmsford", c3.getFinalDestinationName());
         Assert.assertEquals("final destination track", "Chelmsford Spur 1", c3.getFinalDestinationTrackName());
@@ -22863,7 +22986,7 @@ public class TrainBuilderTest extends OperationsTestCase {
         Assert.assertEquals("last train", train1, c3.getLastTrain());
         Assert.assertEquals("last train", train1, c4.getLastTrain());
         Assert.assertEquals("last train", train1, c5.getLastTrain());
-        
+
         // train
         Assert.assertEquals("last train", train1, c6.getTrain());
         Assert.assertEquals("last train", train1, c7.getTrain());
@@ -22931,7 +23054,6 @@ public class TrainBuilderTest extends OperationsTestCase {
 
         JUnitOperationsUtil.checkOperationsShutDownTask();
     }
-
 
     /**
      * Creates two trains. Cars on a quick service track shouldn't be pulled if

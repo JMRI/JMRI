@@ -1,6 +1,8 @@
 package jmri.jmrit.simulation;
 
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
@@ -17,8 +19,10 @@ import jmri.Sensor;
 import jmri.SensorManager;
 import jmri.ThrottleListener;
 import jmri.ThrottleManager;
+import jmri.implementation.AbstractSensor;
 import jmri.jmrix.ConnectionConfigManager;
 import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
 
 /**
  * Simulated trains for tests in any package: a fully simulated profile with
@@ -226,7 +230,7 @@ public final class SimulationTestUtil {
             }
         };
         InstanceManager.getDefault(ThrottleManager.class).requestThrottle(address(address), listener, true);
-        JUnitUtil.waitFor(() -> found[0] != null, "throttle for " + address);
+        waitFor(() -> found[0] != null, "throttle for " + address);
         return found[0];
     }
 
@@ -252,6 +256,16 @@ public final class SimulationTestUtil {
     }
 
     /**
+     * @param train a placed train
+     * @return true if it stands. The simulator gives a train's speed as it was
+     *         a nanosecond before the end of its last step, which is not quite 0
+     *         for one that came to a stand just then
+     */
+    public static boolean isStanding(@Nonnull VirtualTrain train) {
+        return Math.abs(truth(train).getSpeedMmPerSecond()) < 0.001;
+    }
+
+    /**
      * Wait until a train's front is really in a Block, by the ground truth.
      *
      * @param train the train
@@ -271,7 +285,98 @@ public final class SimulationTestUtil {
      * @param description what is waited for, for the failure message
      */
     public static void waitForTruth(@Nonnull Predicate<SimulationTruth> condition, @Nonnull String description) {
-        JUnitUtil.waitFor(() -> condition.test(truth()), description);
+        waitFor(() -> condition.test(truth()), description);
+    }
+
+    /**
+     * Wait for a condition as {@link JUnitUtil#waitFor(JUnitUtil.ReleaseUntil, String)}
+     * does, saying what there was to see if it doesn't come: how long the wait
+     * really took, how long the layout thread (Swing thread) took to answer,
+     * where each train is and its speed.
+     *
+     * @param condition   the condition
+     * @param description what is waited for, for the failure message
+     */
+    public static void waitFor(@Nonnull JUnitUtil.ReleaseUntil condition, @Nonnull String description) {
+        waitFor(condition, () -> description);
+    }
+
+    /**
+     * As {@link #waitFor(JUnitUtil.ReleaseUntil, String)}.
+     *
+     * @param condition   the condition
+     * @param description what is waited for, made only for the failure message
+     */
+    public static void waitFor(@Nonnull JUnitUtil.ReleaseUntil condition, @Nonnull Supplier<String> description) {
+        long started = System.nanoTime();
+        JUnitUtil.waitFor(condition, () -> description.get() + "; after " + (System.nanoTime() - started) / 1_000_000L
+                + " ms; " + describe());
+    }
+
+    /**
+     * Let time pass for the simulated trains: return once they have run for
+     * so long, however long this computer takes over it. A sleep of the
+     * test's thread is no measure of that: on a busy computer the trains
+     * can have run for much longer, or their thread have had no turn at all.
+     * With no train placed, or none that can move, it is the computer's own
+     * time.
+     *
+     * @param ms how long, in ms
+     */
+    public static void letRun(int ms) {
+        long until = truth().getTimeNanos() + ms * 1_000_000L;
+        waitFor(() -> truth().getTimeNanos() - until >= 0, ms + " ms for the simulated trains");
+        // and for what they have reported to be dealt with
+        ThreadingUtil.runOnLayout(() -> { });
+    }
+
+    /**
+     * Show a Block's detector in a state it isn't in, for a time measured as
+     * in {@link #letRun(int)}, then put it back: a detector that loses a train
+     * for a moment, or shows one that isn't there.
+     *
+     * @param block the Block
+     * @param state {@link Sensor#ACTIVE} or {@link Sensor#INACTIVE}, for the
+     *              moment
+     * @param ms    for how long, in ms
+     */
+    public static void show(@Nonnull Block block, int state, int ms) {
+        AbstractSensor sensor = (AbstractSensor) block.getSensor();
+        if (sensor == null) {
+            throw new IllegalArgumentException(block.getDisplayName() + " has no sensor");
+        }
+        ThreadingUtil.runOnLayout(() -> sensor.setOwnState(state));
+        letRun(ms);
+        ThreadingUtil.runOnLayout(() -> sensor.setOwnState(
+                state == Sensor.ACTIVE ? Sensor.INACTIVE : Sensor.ACTIVE));
+    }
+
+    /**
+     * @return what there is to see now, for a failure message
+     */
+    @Nonnull
+    public static String describe() {
+        long asked = System.nanoTime();
+        AtomicLong answered = new AtomicLong();
+        ThreadingUtil.runOnLayoutEventually(() -> answered.set(System.nanoTime()));
+        for (int i = 0; i < 200 && answered.get() == 0; i++) {
+            JUnitUtil.waitFor(5);
+        }
+        StringBuilder text = new StringBuilder(answered.get() == 0
+                ? "the layout thread did not answer in " + (System.nanoTime() - asked) / 1_000_000L + " ms"
+                : "the layout thread answered in " + (answered.get() - asked) / 1_000_000L + " ms");
+        if (InstanceManager.getNullableDefault(SimulatedLayout.class) != null) {
+            SimulationTruth now = truth();
+            text.append("; trains as of ").append((System.nanoTime() - now.getTimeNanos()) / 1_000_000L)
+                    .append(" ms ago:");
+            for (SimulationTruth.TrainTruth t : now.getTrains()) {
+                text.append(' ').append(t.getTrain().getName()).append(" front ")
+                        .append(t.getFrontBlock().getDisplayName()).append(' ')
+                        .append(Math.round(t.getFrontPositionMm())).append(" mm, ")
+                        .append(Math.round(t.getSpeedMmPerSecond())).append(" mm/s;");
+            }
+        }
+        return text.toString();
     }
 
     /**

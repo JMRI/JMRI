@@ -173,6 +173,32 @@ public final class DecoderMomentumUnits {
      * @since 5.19.3
      */
     public static float decelerationSeconds(@CheckForNull RosterEntry re) {
+        return momentumSeconds(re, "4");
+    }
+
+    /**
+     * The time the decoder in a roster entry takes to bring its loco from a
+     * stand to full speed: its CV3, as the roster entry's file has it (as
+     * DecoderPro last read or wrote it), in the decoder's own units. CV23,
+     * which adjusts it for a decoder in a consist, is not used: a roster
+     * entry can't say what the decoders in a consist apply.
+     *
+     * @param re the roster entry; may be null
+     * @return the seconds; 0 if the decoder has no momentum to speed up by,
+     *         or the roster entry's CV values can't be had
+     * @since 5.19.4
+     */
+    public static float accelerationSeconds(@CheckForNull RosterEntry re) {
+        return momentumSeconds(re, "3");
+    }
+
+    /**
+     * @param re the roster entry; may be null
+     * @param cv the momentum CV, "3" or "4"
+     * @return the time it gives between a stand and full speed, seconds; 0
+     *         where the roster entry's file doesn't have it
+     */
+    private static float momentumSeconds(@CheckForNull RosterEntry re, String cv) {
         if (re == null || jmri.InstanceManager.getNullableDefault(RosterConfigManager.class) == null) {
             return 0.0f; // no roster entry, or no roster to have its file
         }
@@ -180,7 +206,7 @@ public final class DecoderMomentumUnits {
         if (!DecoderStartDelay.read(re, cvs, new java.util.HashSet<>())) {
             return 0.0f;
         }
-        Integer cv4 = cvs.get("4");
-        return cv4 == null ? 0.0f : Math.max(0, Math.min(255, cv4)) * secondsPerUnit(re);
+        Integer value = cvs.get(cv);
+        return value == null ? 0.0f : Math.max(0, Math.min(255, value)) * secondsPerUnit(re);
     }
 }
