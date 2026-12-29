@@ -252,7 +252,7 @@ public final class TrainExtent {
         }
         List<TrainRecord.TrailEntry> trail = record.getTrail();
         java.time.Instant entered = trail.get(trail.size() - 1).getTime();
-        return record.getHistory().stream().anyMatch(why -> why.getTime().isAfter(entered)
+        return record.getHistory().stream().anyMatch(why -> !why.getTime().isBefore(entered) // a clock can show both at once
                 && (why.getRule() == TrainRecord.Reason.Rule.KEPT_AFTER_DROPOUT
                         || why.getRule() == TrainRecord.Reason.Rule.NOT_SEEN));
     }
