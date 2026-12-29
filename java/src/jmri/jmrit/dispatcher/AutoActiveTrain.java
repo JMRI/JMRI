@@ -1996,10 +1996,13 @@ public class AutoActiveTrain implements ThrottleListener {
             }
         } else if (as.getSection().getOccupancy() == Section.UNOCCUPIED) {
             if (as == _currentAllocatedSection && backOutOf(as)) {
-                if (waitingOnAllocation) {
-                    waitingOnAllocation = false;
-                    _activeTrain.queueBlockStateChange(this::setSpeedBySignal);
-                }
+                // once its going occupied has been dealt with, which can still be stopping the train
+                _activeTrain.queueBlockStateChange(() -> {
+                    if (waitingOnAllocation) {
+                        waitingOnAllocation = false;
+                        setSpeedBySignal();
+                    }
+                });
                 return;
             }
             if (as == _currentAllocatedSection) {
