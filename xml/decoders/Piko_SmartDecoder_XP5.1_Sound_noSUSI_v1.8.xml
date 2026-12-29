@@ -23,6 +23,8 @@
     <!-- Version 5 - Add CVs and pane for decorder informationen, set highVersionID="16" -->
     <version author="Ulrich Gerlach" version="6" lastUpdated="2026-04-04"/>
     <!-- Version 6 - Support for the product ID and replacementModels -->
+    <version author="Ulrich Gerlach" version="7" lastUpdated="2026-12-26"/>
+    <!-- Version 7 - Description and Tooltip CV 11 -->
     <!-- WARNING: output names fully linked to function mapping include file - do not change independently -->
     <decoder>
         <family name="PIKO SmartDecoder XP5.1 (version 1.8+)" mfg="PIKO" lowVersionID="8" highVersionID="16" comment="Decoders not sorted (necessarily) in numerical order">
@@ -93,7 +95,9 @@
             <variable item="Time Digitalprotocol" CV="11" default="0">
                 <decVal/>
                 <label>Time without digital protocol</label>
-                <label xml:lang="de">Zeit ohne Digitalprotokoll</label>
+                <label xml:lang="de">Zeit ohne Digitalprotokoll (CV 11)</label>
+                <tooltip>time = CV value * 0,1 sec</tooltip>
+                <tooltip xml:lang="de">Dauer = CV-Wert * 0,1 Sek</tooltip>
             </variable>
             <!-- CV 12 -->
             <xi:include href="http://jmri.org/xml/decoders/piko/cv12_v5.1.xml"/>

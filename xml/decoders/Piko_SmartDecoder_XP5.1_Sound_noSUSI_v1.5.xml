@@ -21,6 +21,8 @@
     <!-- Version 3 - Supported decoder: PIKO56505-22 = PluX22 decoder neutral, PIKO56508-16 = PluX16 decoder neutral -->
     <version author="Ulrich Gerlach" version="4" lastUpdated="2026-04-04"/>
     <!-- Version 4 - Support for the product ID and replacementModels -->
+    <version author="Ulrich Gerlach" version="5" lastUpdated="2026-12-26"/>
+    <!-- Version 5 - Description and Tooltip CV 11 -->
     <!-- WARNING: output names fully linked to function mapping include file - do not change independently -->
     <decoder>
         <family name="PIKO SmartDecoder XP5.1 (version 1.5+)" mfg="PIKO" lowVersionID="3" highVersionID="5" comment="Decoders not sorted (necessarily) in numerical order">
@@ -91,7 +93,9 @@
             <variable item="Time Digitalprotocol" CV="11" default="0">
                 <decVal/>
                 <label>Time without digital protocol</label>
-                <label xml:lang="de">Zeit ohne Digitalprotokoll</label>
+                <label xml:lang="de">Zeit ohne Digitalprotokoll (CV 11)</label>
+                <tooltip>time = CV value * 0,1 sec</tooltip>
+                <tooltip xml:lang="de">Dauer = CV-Wert * 0,1 Sek</tooltip>
             </variable>
             <!-- CV 12 -->
             <xi:include href="http://jmri.org/xml/decoders/piko/cv12_v5.1.xml"/>

@@ -338,10 +338,30 @@ public final class DispatcherScenario {
         int before = JUnitUtil.WAITFOR_MAX_DELAY;
         JUnitUtil.WAITFOR_MAX_DELAY = 60000;
         try {
-            JUnitUtil.waitFor(condition, () -> description + "; events: " + events());
+            SimulationTestUtil.waitFor(condition, () -> description + "; Dispatcher has: " + trains()
+                    + "; events: " + events());
         } finally {
             JUnitUtil.WAITFOR_MAX_DELAY = before;
         }
+    }
+
+    /**
+     * @return each Active Train as Dispatcher has it: its status, the Block of
+     *         its head, and the speed it is told
+     */
+    private String trains() {
+        StringBuilder text = new StringBuilder();
+        if (dispatcher != null) {
+            for (ActiveTrain at : new ArrayList<>(dispatcher.getActiveTrainsList())) {
+                AutoActiveTrain aat = at.getAutoActiveTrain();
+                Block head = aat == null ? null : aat.getCurrentBlock();
+                text.append(at.getTrainName()).append(' ').append(at.getStatusText()).append(", head in ")
+                        .append(head == null ? "no Block" : head.getUserName()).append(", told ")
+                        .append(aat == null || aat.getThrottle() == null ? "nothing"
+                                : aat.getThrottle().getSpeedSetting()).append("; ");
+            }
+        }
+        return text.length() == 0 ? "no train" : text.toString();
     }
 
     /**
@@ -354,7 +374,7 @@ public final class DispatcherScenario {
     public void waitForStop(@Nonnull ActiveTrain at, @Nonnull VirtualTrain train) {
         waitFor(() -> at.getAutoActiveTrain() != null && at.getAutoActiveTrain().getThrottle() != null
                 && at.getAutoActiveTrain().getThrottle().getSpeedSetting() <= 0.0f
-                && SimulationTestUtil.truth(train).getSpeedMmPerSecond() == 0.0
+                && SimulationTestUtil.isStanding(train)
                 && at.getStatus() != ActiveTrain.RUNNING, at.getTrainName() + " stopped");
     }
 
@@ -364,14 +384,12 @@ public final class DispatcherScenario {
      * {@code JUnitUtil.tearDown()}.
      */
     public void dispose() {
-        // The roster locos have decoder momentum, and a scenario's trains end their trips with no stopping sensor
-        // and no stop from a speed profile unless it gives them one: Dispatcher warns of that as each train starts
-        // (MomentumOverrunCheck). It is how these scenarios are meant to run, so the warning is not a failure.
-        JUnitAppender.suppressMessagesContaining("may carry it past the end of Section");
         if (dispatcher != null) {
             for (ActiveTrain at : new ArrayList<>(dispatcher.getActiveTrainsList())) {
                 dispatcher.terminateActiveTrain(at, true, false);
             }
+            // or it could still be looking for Sections to release as the trains go
+            dispatcher.queueWaitForEmpty();
         }
         SimulationTestUtil.removeTrains();
         undo.forEach(Runnable::run);
@@ -382,5 +400,11 @@ public final class DispatcherScenario {
         JUnitUtil.clearShutDownManager();
         layout.dispose();
         JUnitUtil.deregisterBlockManagerShutdownTask();
+        // The roster locos have decoder momentum, and a scenario's trains end their trips with no stopping sensor
+        // and no stop from a speed profile unless it gives them one: Dispatcher warns of that as each train starts
+        // (MomentumOverrunCheck). It is how these scenarios are meant to run, so the warning is not a failure.
+        // Taken out once the trains have gone: taken out of the backlog while a train still ran, a message
+        // logged at that moment made it throw a ConcurrentModificationException, and nothing was disposed of.
+        JUnitAppender.suppressMessagesContaining("may carry it past the end of Section");
     }
 }

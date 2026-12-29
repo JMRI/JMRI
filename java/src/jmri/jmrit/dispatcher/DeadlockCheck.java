@@ -58,6 +58,20 @@ public class DeadlockCheck {
     /** The default number of arrangements searched before giving up. */
     public static final int DEFAULT_BUDGET = 200000;
 
+    /**
+     * The waiting train can't go within the number of moves asked about.
+     *
+     * @since 5.19.4
+     */
+    public static final int NO_WAY = -1;
+
+    /**
+     * Whether the waiting train can go wasn't found out within the limits.
+     *
+     * @since 5.19.4
+     */
+    public static final int NOT_KNOWN = -2;
+
     /** One Section a train may use at a step of its route. */
     public static final class Option {
 
@@ -412,6 +426,95 @@ public class DeadlockCheck {
             }
         }
         return false;
+    }
+
+    /**
+     * How many moves of the other trains it takes, at the least, until a
+     * train that is waiting can make its next move with every train still able
+     * to keep running. Only moves that leave the trains able to keep running
+     * are counted, as no others are given.
+     *
+     * @param waiting the route of the train that is waiting
+     * @param start   where each train is
+     * @param cache   what earlier checks of the same routes, with no obstacles, found
+     * @param most    the most moves of interest
+     * @param limit   the most arrangements to look at
+     * @param limitMs the longest to look, in milliseconds
+     * @return the number of moves, 0 if it can move with the trains as they
+     *         are; {@link #NO_WAY} if it can't within that many moves; or
+     *         {@link #NOT_KNOWN} if the limits were reached before that was known
+     * @since 5.19.4
+     */
+    public int movesUntilItCanGo(@Nonnull Route waiting, @Nonnull Map<Route, Position> start,
+            @Nonnull ArrangementCache cache, int most, int limit, long limitMs) {
+        long end = System.nanoTime() + limitMs * 1000000;
+        List<Route> routes = new ArrayList<>(start.keySet());
+        Set<List<Object>> seen = new HashSet<>();
+        List<Map<Route, Position>> level = new ArrayList<>();
+        Map<Route, Position> first = normalised(routes, start);
+        seen.add(key(routes, first));
+        level.add(first);
+        for (int moved = 0; !level.isEmpty(); moved++) {
+            for (Map<Route, Position> state : level) {
+                List<Map<Route, Position>> its = movesKeepingAllRunning(waiting, state, cache);
+                if (its == null || System.nanoTime() - end > 0) {
+                    return NOT_KNOWN;
+                }
+                if (!its.isEmpty()) {
+                    return moved;
+                }
+            }
+            if (moved >= most) {
+                break;
+            }
+            List<Map<Route, Position>> next = new ArrayList<>();
+            for (Map<Route, Position> state : level) {
+                for (Route r : routes) {
+                    if (r == waiting) {
+                        continue;
+                    }
+                    List<Map<Route, Position>> others = movesKeepingAllRunning(r, state, cache);
+                    if (others == null || System.nanoTime() - end > 0) {
+                        return NOT_KNOWN;
+                    }
+                    for (Map<Route, Position> s : others) {
+                        Map<Route, Position> n = normalised(routes, s);
+                        if (seen.add(key(routes, n))) {
+                            if (seen.size() > limit) {
+                                return NOT_KNOWN;
+                            }
+                            next.add(n);
+                        }
+                    }
+                }
+            }
+            level = next;
+        }
+        return NO_WAY;
+    }
+
+    /*
+     * The arrangements one move of a train leads to from which every train can
+     * keep running, or null if a check gave up before it knew.
+     */
+    private List<Map<Route, Position>> movesKeepingAllRunning(Route r, Map<Route, Position> state,
+            ArrangementCache cache) {
+        List<Map<Route, Position>> found = new ArrayList<>();
+        Position p = state.get(r);
+        if (!r.isEnd(p.getProgress())) {
+            for (Move m : moves(r, p, state)) {
+                Map<Route, Position> s = new LinkedHashMap<>(state);
+                s.put(r, m.getTo());
+                Result result = check(s, cache);
+                if (result == Result.GAVE_UP) {
+                    return null;
+                }
+                if (result == Result.SAFE) {
+                    found.add(s);
+                }
+            }
+        }
+        return found;
     }
 
     private Result checkGroup(Map<Route, Position> start, ArrangementCache cache, Object group) {

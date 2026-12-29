@@ -63,6 +63,7 @@
     <!ATTLIST traininfo stopbyspeedprofile      CDATA "no">
     <!ATTLIST traininfo momentumbraking         CDATA "no">
     <!ATTLIST traininfo reckoninblock           CDATA "no">
+    <!ATTLIST traininfo approachstops           CDATA "no">
     <!ATTLIST traininfo allowstartdelay         CDATA "no">
     <!ATTLIST traininfo functionsoffatstart     CDATA #IMPLIED>
     <!ATTLIST traininfo brakefunctionatstops    CDATA "no">

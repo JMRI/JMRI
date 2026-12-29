@@ -17,6 +17,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.ServiceLoader;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
@@ -81,9 +83,11 @@ public final class InstanceManager {
 
     // data members to hold contact with the property listeners
     private final PropertyChangeSupport pcs = new PropertyChangeSupport(this);
+    // each list is read without a lock by those that asked for it, so it can be added to as it is read;
+    // it is changed with a lock on its type, as getInstance(type) holds
     private final Map<Class<?>, List<Object>> managerLists = Collections.synchronizedMap(new HashMap<>());
     private final HashMap<Class<?>, InstanceInitializer> initializers = new HashMap<>();
-    private final HashMap<Class<?>, StateHolder> initState = new HashMap<>();
+    private final Map<Class<?>, StateHolder> initState = new ConcurrentHashMap<>();
 
     /**
      * Set by {@link #clearAll()} once another InstanceManager has replaced this
@@ -110,9 +114,7 @@ public final class InstanceManager {
             log.error("Should not store null value of type {}", type.getName());
             throw npe;
         }
-        List<T> l = getList(type);
-        l.add(item);
-        getDefault().pcs.fireIndexedPropertyChange(getListPropertyName(type), l.indexOf(item), null, item);
+        add(item, type);
     }
 
 
@@ -136,13 +138,21 @@ public final class InstanceManager {
             log.error("Should not store null value of type {}", type.getName());
             throw npe;
         }
-        List<T> l = getList(type);
         try {
-            l.add(type.cast(item));
-            getDefault().pcs.fireIndexedPropertyChange(getListPropertyName(type), l.indexOf(item), null, item);
+            add(type.cast(item), type);
         } catch (ClassCastException ex) {
             log.error("Attempt to do unchecked store with invalid type {}", type, ex);
         }
+    }
+
+    private static <T> void add(@Nonnull T item, @Nonnull Class<T> type) {
+        int index;
+        synchronized (type) {
+            List<T> l = getList(type);
+            l.add(item);
+            index = l.indexOf(item);
+        }
+        getDefault().pcs.fireIndexedPropertyChange(getListPropertyName(type), index, null, item);
     }
 
     /**
@@ -216,17 +226,20 @@ public final class InstanceManager {
      */
     public <T> void remove(@Nonnull T item, @Nonnull Class<T> type) {
         log.debug("Remove item type {}", type.getName());
-        List<T> l = getInstances(type);
-        int index = l.indexOf(item);
-        if (index != -1) { // -1 means items was not in list, and therefore, not registered
-            l.remove(item);
-            if (item instanceof Disposable) {
-                dispose((Disposable) item);
+        int index;
+        synchronized (type) {
+            List<T> l = getInstances(type);
+            index = l.indexOf(item);
+            if (index != -1) { // -1 means items was not in list, and therefore, not registered
+                l.remove(index);
+            }
+            // if removing last item, re-initialize later
+            if (l.isEmpty()) {
+                setInitializationState(type, InitializationState.NOTSET);
             }
         }
-        // if removing last item, re-initialize later
-        if (l.isEmpty()) {
-            setInitializationState(type, InitializationState.NOTSET);
+        if (index != -1 && item instanceof Disposable) {
+            dispose((Disposable) item);
         }
         if (index != -1) { // -1 means items was not in list, and therefore, not registered
             // fire property change last
@@ -537,9 +550,13 @@ public final class InstanceManager {
             throw npe;
         }
         Object oldDefault = containsDefault(type) ? getNullableDefault(type) : null;
-        List<T> l = getList(type);
-        l.remove(item);
-        l.add(item);
+        synchronized (type) { // so that another thread never finds the list without the item, and makes a second one
+            List<T> l = getList(type);
+            if (l.isEmpty() || l.get(l.size() - 1) != item) {
+                l.remove(item);
+                l.add(item);
+            }
+        }
         if (oldDefault == null || !oldDefault.equals(item)) {
             getDefault().pcs.firePropertyChange(getDefaultsPropertyName(type), oldDefault, item);
         }
@@ -881,7 +898,7 @@ public final class InstanceManager {
         log.trace("Get list of type {}", type.getName());
         synchronized (type) {
             if (managerLists.get(type) == null) {
-                managerLists.put(type, new ArrayList<>());
+                managerLists.put(type, new CopyOnWriteArrayList<>());
                 pcs.fireIndexedPropertyChange(getListPropertyName(type), 0, null, null);
             }
             return (List<T>) managerLists.get(type);
@@ -913,7 +930,7 @@ public final class InstanceManager {
         log.trace("Get list of type {}", type.getName());
         synchronized (type) {
             if (managerLists.get(type) == null) {
-                managerLists.put(type, new ArrayList<>());
+                managerLists.put(type, new CopyOnWriteArrayList<>());
                 pcs.fireIndexedPropertyChange(getListPropertyName(type), 0, null, null);
             }
             return (List<T>) managerLists.get(type);
@@ -933,7 +950,11 @@ public final class InstanceManager {
      */
     private void dispose(@Nonnull Disposable disposable) {
         boolean canDispose = true;
-        for (List<?> list : this.managerLists.values()) {
+        List<List<Object>> lists;
+        synchronized (managerLists) {
+            lists = new ArrayList<>(managerLists.values());
+        }
+        for (List<?> list : lists) {
             if (list.contains(disposable)) {
                 canDispose = false;
                 break;
@@ -990,7 +1011,7 @@ public final class InstanceManager {
         // already under way finishes before this one is undone
         synchronized (type) {
             setInitializationState(type, InitializationState.NOTSET); // initialization will have to be redone
-            managerLists.put(type, new ArrayList<>());
+            managerLists.put(type, new CopyOnWriteArrayList<>());
         }
     }
 

@@ -91,6 +91,7 @@ public class TrainTrackingMeasurementsStoreTest {
             measurements.measure(r, b, a, c, 0, 2 * S);
             measurements.measure(r, b, a, c, 10 * S, 14 * S);
             measurements.setDetectorDelay(c, 0.2);
+            measurements.setDetectorEmptyDelay(a, 0.35);
         });
         File f = new File(new File(dir, "traintracking"), TrainTrackingMeasurementsStore.FILE_NAME);
         IOException failed = ThreadingUtil.runOnGUIwithReturn(() -> {
@@ -111,6 +112,7 @@ public class TrainTrackingMeasurementsStoreTest {
         assertEquals(2, list.get(0).getCrossings());
         assertEquals(150, list.get(0).getAverageSpeed(), 1e-9, "200 and 100 mm/s");
         assertEquals(0.2, next.getGivenDetectorDelays().get(c), 1e-9);
+        assertEquals(0.35, next.getGivenDetectorEmptyDelays().get(a), 1e-9);
     }
 
     @Test
@@ -178,7 +180,53 @@ public class TrainTrackingMeasurementsStoreTest {
         assertEquals(3, measurements.getDropOuts(a));
         assertEquals(1, measurements.getBoundaries().size());
         assertEquals(0.4, measurements.getBoundaries().get(0).getEmptyDelay(), 1e-9);
+        assertFalse(measurements.getBoundaries().get(0).isConsistent(),
+                "sums kept by a version before 5.19.4 are shown, not relied on");
         assertEquals(0.05, measurements.getGivenDetectorDelays().get(b), 1e-9);
+    }
+
+    /**
+     * A boundary's latest measurements are kept, so its delay is relied on
+     * in the next session as it was in this one; and so is a detector's own
+     * delay in reporting its Block empty, as given.
+     */
+    @Test
+    public void testABoundarysLatestMeasurementsAndAGivenEmptyingDelayAreKept() {
+        Block a = block("A", 1, "IS1");
+        Block b = block("B", 2, "IS2");
+        TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
+        ObjectNode root = JsonNodeFactory.instance.objectNode();
+        root.put("version", TrainTrackingMeasurements.STORED_VERSION);
+        ObjectNode held = root.putArray("figures").addObject().put("kind", "boundary").put("from", "IB1").put("to", "IB2")
+                .put("count", 3).put("sum", 1.5).put("sumSquares", 0.7508);
+        held.putArray("recent").add(0.5).add(0.52).add(0.48);
+        held.putObject("sensors").put("IB1", "IS1").put("IB2", "IS2");
+        ObjectNode given = root.withArray("figures").addObject().put("kind", "givenEmptyDelay").put("block", "IB2")
+                .put("seconds", 0.3);
+        given.putObject("sensors").put("IB2", "IS2");
+        ThreadingUtil.runOnLayout(() -> measurements.restore(root));
+        TrainTrackingMeasurements.Boundary m = measurements.getBoundaries().get(0);
+        assertEquals(0.5, m.getEmptyDelay(), 1e-9);
+        assertTrue(m.isConsistent());
+        assertEquals(0.5, ThreadingUtil.runOnGUIwithReturn(() -> measurements.getEmptyLateness(a, b)), 1e-9);
+        assertEquals(0.3, measurements.getGivenDetectorEmptyDelays().get(b), 1e-9);
+
+        // and written again as they were
+        ObjectNode again = ThreadingUtil.runOnGUIwithReturn(measurements::toStored);
+        int boundaries = 0;
+        int givens = 0;
+        for (com.fasterxml.jackson.databind.JsonNode n : again.path("figures")) {
+            if ("boundary".equals(n.path("kind").asText())) {
+                boundaries++;
+                assertEquals(3, n.path("recent").size());
+                assertEquals(3, n.path("count").asInt(), "the sums too, for a version before 5.19.4");
+            } else if ("givenEmptyDelay".equals(n.path("kind").asText())) {
+                givens++;
+                assertEquals(0.3, n.path("seconds").asDouble(), 1e-9);
+            }
+        }
+        assertEquals(1, boundaries);
+        assertEquals(1, givens);
     }
 
     @Test

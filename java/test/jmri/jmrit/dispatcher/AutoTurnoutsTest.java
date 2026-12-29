@@ -442,7 +442,8 @@ public class AutoTurnoutsTest {
 
         a.setCommandedState(Turnout.CLOSED);
         assertTrue(t.standingBlockTurnoutOK(tes, Turnout.THROWN, true, s, blk, at, true), "commanded with delay");
-        JUnitUtil.waitFor(() -> a.getCommandedState() == Turnout.THROWN, "set after the connection delay");
+        // the known state is set last, on another thread
+        JUnitUtil.waitFor(() -> a.getKnownState() == Turnout.THROWN, "set after the connection delay");
 
         a.setCommandedState(Turnout.CLOSED);
         assertFalse(t.standingBlockTurnoutOK(tes, Turnout.THROWN, false, s, blk, at, false), "check only: not set");

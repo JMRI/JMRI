@@ -36,6 +36,7 @@ public class TrainTrackingPreferencesPanel extends JPanel implements Preferences
     private final JSpinner arrivalAllowance = new JSpinner(new SpinnerNumberModel(
             TrainTrackingPreferences.DEFAULT_ARRIVAL_ALLOWANCE, TrainTrackingPreferences.MIN_ARRIVAL_ALLOWANCE,
             TrainTrackingPreferences.MAX_ARRIVAL_ALLOWANCE, 0.1));
+    private final JCheckBox manualTrainsHoldTrack = new JCheckBox(Bundle.getMessage("PreferencesManualTrainsHoldTrack"));
 
     private final JCheckBox recordSessions = new JCheckBox(Bundle.getMessage("PreferencesRecordSessions"));
 
@@ -59,6 +60,11 @@ public class TrainTrackingPreferencesPanel extends JPanel implements Preferences
         stoppingTime.setValue(preferences().getStoppingTime());
         recordSessions.setSelected(preferences().isRecordSessions());
         arrivalAllowance.setValue(preferences().getArrivalAllowance());
+        manualTrainsHoldTrack.setSelected(preferences().isManualTrainsHoldTrack());
+        manualTrainsHoldTrack.setToolTipText(Bundle.getMessage("PreferencesManualTrainsHoldTrackToolTip"));
+        JPanel manual = new JPanel(new WrapLayout(WrapLayout.LEFT));
+        manual.add(manualTrainsHoldTrack);
+        add(manual);
     }
 
     /**
@@ -112,6 +118,20 @@ public class TrainTrackingPreferencesPanel extends JPanel implements Preferences
      */
     void setArrivalAllowance(double allowance) {
         arrivalAllowance.setValue(allowance);
+    }
+
+    /**
+     * @return true if manual trains holding track as they go is ticked
+     */
+    boolean isManualTrainsHoldTrack() {
+        return manualTrainsHoldTrack.isSelected();
+    }
+
+    /**
+     * @param hold true to tick manual trains holding track as they go
+     */
+    void setManualTrainsHoldTrack(boolean hold) {
+        manualTrainsHoldTrack.setSelected(hold);
     }
 
     /**
@@ -176,6 +196,7 @@ public class TrainTrackingPreferencesPanel extends JPanel implements Preferences
         TrainTrackingPreferences p = preferences();
         p.setStoppingTime(getStoppingTime());
         p.setArrivalAllowance(getArrivalAllowance());
+        p.setManualTrainsHoldTrack(isManualTrainsHoldTrack());
         p.setRecordSessions(isRecordSessions());
         p.savePreferences(ProfileManager.getDefault().getActiveProfile());
     }
@@ -186,6 +207,7 @@ public class TrainTrackingPreferencesPanel extends JPanel implements Preferences
         TrainTrackingPreferences p = preferences();
         return getStoppingTime() != p.getStoppingTime()
                 || Double.compare(getArrivalAllowance(), p.getArrivalAllowance()) != 0
+                || isManualTrainsHoldTrack() != p.isManualTrainsHoldTrack()
                 || isRecordSessions() != p.isRecordSessions();
     }
 
@@ -198,6 +220,6 @@ public class TrainTrackingPreferencesPanel extends JPanel implements Preferences
     /** {@inheritDoc} */
     @Override
     public boolean isPreferencesValid() {
-        return true; // the spinner allows only valid times
+        return true; // the spinners allow only valid values
     }
 }

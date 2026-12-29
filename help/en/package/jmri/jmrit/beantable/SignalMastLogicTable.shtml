@@ -90,6 +90,31 @@
         </dd>
       </dl>
 
+      <h2 id="trainMayBeIn"><span class="since">since 5.19.4</span>Blocks a train may still be
+      in</h2>
+
+      <p>The coaches behind a loco detected Head Only don't show in the Blocks they are in, nor
+      does a train whose detector loses it for a moment. So a signal behind it can clear while
+      part of the train is still there. With <strong>Tools &gt; Blocks a Train May Still Be In
+      Count as Occupied</strong> checked (off unless checked), the signals take such a Block as
+      occupied, and stay at danger until train tracking has all of the train out of it.</p>
+
+      <ul>
+        <li>It needs <a href="../trainrecord/TrainTracking.shtml#hold">Tools &gt; Train Tracking
+        &gt; Hold Blocks a Train May Still Be In</a> as well. Without that it does nothing, and
+        the menu says so.</li>
+
+        <li>A train doesn't hold the signal it is coming up to at danger by itself, as when it has
+        just turned round and its coaches are in the Block ahead. JMRI needs to know which Block
+        the signal faces for this: it does if the signal is on a Layout Editor panel.</li>
+
+        <li>A train that stops holds the Blocks its coaches may be in until it moves on, so the
+        signals behind it stay at danger until then.</li>
+
+        <li>It counts for every Signal Mast Logic. The choice is kept with your preferences, not in
+        the panel file.</li>
+      </ul>
+
       <h2>Saving changes</h2>
       To permanently save changes to the Signal Mast Logic Table, use one of the "Store to file"
       options in the "File" menu before quitting JMRI.

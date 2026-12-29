@@ -17,6 +17,22 @@ public class DefaultSignalMastLogicManagerTest extends AbstractManagerTestBase<j
         Assertions.assertNotNull( l, "exists" );
     }
 
+    /** Off unless chosen, when it asks nothing of the holders of Blocks; kept with the user's preferences. */
+    @Test
+    public void testTrainMayBeInOccupied() {
+        Assertions.assertFalse(l.isTrainMayBeInOccupied(), "off unless chosen");
+        Assertions.assertFalse(InstanceManager.containsDefault(jmri.BlockHolders.class), "nothing listened to");
+        l.setTrainMayBeInOccupied(true);
+        Assertions.assertTrue(l.isTrainMayBeInOccupied());
+
+        jmri.SignalMastLogicManager next = new DefaultSignalMastLogicManager(
+                InstanceManager.getDefault(InternalSystemConnectionMemo.class));
+        Assertions.assertTrue(next.isTrainMayBeInOccupied(), "kept");
+        next.setTrainMayBeInOccupied(false);
+        Assertions.assertFalse(next.isTrainMayBeInOccupied());
+        next.dispose();
+    }
+
     @Test
     @Override
     @Disabled("makeSystemName is not currently supported")
@@ -48,6 +64,7 @@ public class DefaultSignalMastLogicManagerTest extends AbstractManagerTestBase<j
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();
+        JUnitUtil.resetProfileManager();
         l = new DefaultSignalMastLogicManager(InstanceManager.getDefault(InternalSystemConnectionMemo.class));
     }
 

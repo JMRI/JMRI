@@ -486,7 +486,10 @@
             may be standing on, so set it by hand and the train will go. A turnout that joins two
             tracks which are both in the starting Block is checked only where the train comes to it
             from the Block's edge at its throat: otherwise Dispatcher can't tell which of the two
-            tracks the train is standing on, so set such turnouts yourself before the train starts.</li>
+            tracks the train is standing on, so set such turnouts yourself before the train starts.
+            <span class="since">since 5.19.4</span>Where something other than Dispatcher holds track
+            in the Section it needs, such as a train driven by hand or a Warrant that Dispatcher
+            keeps off, it says which Section and what holds it.</li>
 
             <li><strong>WORKING</strong> - Performing work under control of a human engineer. This
             is the status an Active Train assumes when an engineer is picking up or setting out
@@ -818,7 +821,11 @@
           <p>With <strong>Auto Allocate</strong> on, releasing a Section ahead of a train also ticks
           the train's <strong>Held</strong> box in the Active Trains table, so that the Section is not
           allocated to it again straight away. Untick <strong>Held</strong> to let the train carry on.
-          Releasing Sections from scripts, Logix or LogixNG is not restricted.</p>
+          Releasing Sections from scripts, Logix or LogixNG is not restricted.
+          <span class="since">since 5.19.4</span>If the Section directly ahead of a running automatic
+          train is released that way, the train is stopped at once, as the Section can be allocated to
+          another train. How far it runs on depends on its decoder's deceleration (CV4). It goes on
+          when the Section is allocated to it again.</p>
         </li>
       </ul>
 
@@ -996,6 +1003,14 @@
       need the whole Section, the Block in this Section just before the part it needs. If the train
       won't fit, or its detection is <strong>Head Only</strong>, it is stopped when it enters the
       Section.<br>
+      <span class="since">since 5.19.4</span>When the Block behind is a <a href=
+      "../beantable/BlockTable.shtml">ghost Block</a>, Dispatcher watches the Block before it, so
+      when that empties the train's end is only at the start of the ghost. A train with <strong>Use
+      Speed Profile</strong> then slows over the ghost's length, and stands clear of it; without, it
+      is stopped at once, with its end on the ghost, which stays held until the train has gone.
+      However a train stops, a ghost Block behind it is let go of once the train stands clear of it,
+      as far as is known: it needs its length and a speed profile for that. Otherwise the ghost shows
+      occupied until the train has left the Block after it.<br>
       Stopping using a Stop Sensor is the most precise way to stop an Auto Active Train at a
       specific location. Stop Sensors need not be in place for all Sections, but their use for
       automatic station stops and passing tracks is strongly recommended.<br>
@@ -1007,7 +1022,9 @@
       cannot run into a train standing just beyond it. Each such stop is written to the JMRI
       System Console as a warning naming the Stop Sensor, which should then be checked. Where a
       Stop Sensor is the detection sensor of the Block beyond the Section, the train is meant to
-      enter that Block, and neither check is made.<br>
+      enter that Block, and neither check is made.
+      <span class="since">since 5.19.4</span>A train told to stop after it has passed the Stop
+      Sensor, as when its signal goes to stop late, stops at once.<br>
       <span class="since">since 5.19.1</span>A Section can have a <strong>Stop Point</strong> for
       each direction, in mm or inches, where the front of a train stops in it: where its Stop Sensor is, if it has
       one. A train with a speed profile then slows over the distance to it, to its minimum reliable

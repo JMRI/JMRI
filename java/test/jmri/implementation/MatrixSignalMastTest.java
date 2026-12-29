@@ -272,6 +272,23 @@ public class MatrixSignalMastTest {
      * The command delay spaces the outputs out without holding the thread
      * that sets the aspect, which is usually the layout thread.
      */
+    /**
+     * Something else changes an output between two aspects: another mast that
+     * shares it, the Turnout Table or a script. The next aspect sets it back.
+     */
+    @Test
+    public void testOutputChangedByAnother() {
+        MatrixSignalMast m = threeOutputMast(false, 0);
+        m.setAspect("Approach");
+        JUnitUtil.waitFor( ()->{ return it13.getCommandedState() == Turnout.THROWN; }, "it13 for Approach" );
+        it11.setCommandedState(Turnout.THROWN);
+
+        m.setAspect("Clear");
+        JUnitUtil.waitFor( ()->{ return it13.getCommandedState() == Turnout.CLOSED; }, "it13 for Clear" );
+        JUnitUtil.waitFor( ()->{ return it11.getCommandedState() == Turnout.CLOSED; }, "it11 set back for Clear" );
+        Assertions.assertEquals(Turnout.CLOSED, it12.getCommandedState(), "it12 for Clear");
+    }
+
     @Test
     public void testCommandDelayDoesNotHoldCaller() {
         int delay = 500; // the old code slept 3 times this for 3 outputs

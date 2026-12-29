@@ -9,8 +9,12 @@ import java.util.ArrayList;
 import java.util.Hashtable;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 
+import javax.annotation.CheckForNull;
+import javax.annotation.Nonnull;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -28,6 +32,7 @@ import jmri.jmrit.display.layoutEditor.LayoutTrackExpectedState;
 import jmri.jmrit.display.layoutEditor.LayoutTurnout;
 import jmri.util.swing.JmriJOptionPane;
 import jmri.util.ThreadingUtil;
+import jmri.util.TurnoutLocks;
 
 public class DestinationPoints extends jmri.implementation.AbstractNamedBean {
 
@@ -60,9 +65,13 @@ public class DestinationPoints extends jmri.implementation.AbstractNamedBean {
     private boolean uniDirection = true;
     int entryExitType = EntryExitPairs.SETUPTURNOUTSONLY;//SETUPSIGNALMASTLOGIC;
     private boolean enabled = true;
-    private boolean activeEntryExit = false;
+    private volatile boolean activeEntryExit = false;
     private boolean activeEntryExitReversed = false;
-    private List<LayoutBlock> routeDetails = new ArrayList<>();
+    // copied on each change, as what holds track is asked on any thread, without waiting for a route being set
+    private volatile List<LayoutBlock> routeDetails = new CopyOnWriteArrayList<>();
+    // the Blocks of the route when it was set, routeDetails losing each as a train passes it; and the one it starts in
+    private volatile List<LayoutBlock> wholeRoute = List.of();
+    private volatile LayoutBlock routeStart;
     private LayoutBlock destination;
     private boolean disposed = false;
 
@@ -230,20 +239,50 @@ public class DestinationPoints extends jmri.implementation.AbstractNamedBean {
 
     /**
      * The Blocks this route holds now: the Blocks of an active route that the
-     * train has not yet passed.
+     * train has not yet passed. Asked on any thread; it never waits for this
+     * route's lock, which is held while a route is being chosen, and while a
+     * message about it is shown.
      *
      * @return the Blocks; empty if the route is not active
      */
-    synchronized List<jmri.Block> getHeldBlocks() {
+    List<jmri.Block> getHeldBlocks() {
         List<jmri.Block> list = new ArrayList<>();
-        if (activeEntryExit && routeDetails != null) {
-            for (LayoutBlock lb : routeDetails) {
+        List<LayoutBlock> route = routeDetails;
+        if (activeEntryExit && route != null) {
+            for (LayoutBlock lb : route) {
                 if (lb.getBlock() != null) {
                     list.add(lb.getBlock());
                 }
             }
         }
         return list;
+    }
+
+    /**
+     * Whether this route has been set for a train: the train is in the Block
+     * the route is entered from, or has come on into it and is in one of its
+     * Blocks a train has passed into.
+     *
+     * @param train the train
+     * @return true if it is; false if the route is not active
+     */
+    boolean isFor(@Nonnull jmri.TrainRecord train) {
+        LayoutBlock start = routeStart;
+        if (!activeEntryExit || start == null) {
+            return false;
+        }
+        List<jmri.Block> ahead = getHeldBlocks();
+        for (jmri.Block in : train.getBlocks()) {
+            if (in == start.getBlock()) {
+                return true;
+            }
+            for (LayoutBlock lb : wholeRoute) {
+                if (lb.getBlock() == in && !ahead.contains(in)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -390,22 +429,7 @@ public class DestinationPoints extends jmri.implementation.AbstractNamedBean {
         if (manager.isRouteStacked(this, false)) {
             manager.cancelStackedRoute(this, false);
         }
-        ActiveTrain tmpat = null;
-        if (manager.getDispatcherIntegration() && InstanceManager.getNullableDefault(DispatcherFrame.class) != null) {
-            DispatcherFrame df = InstanceManager.getDefault(DispatcherFrame.class);
-            for (ActiveTrain atl : df.getActiveTrainsList()) {
-                if (atl.getEndBlock() == src.getStart().getBlock()) {
-                    if (atl.getLastAllocatedSection() == atl.getEndBlockSection()) {
-                        if (!atl.getReverseAtEnd() && !atl.getResetWhenDone()) {
-                            tmpat = atl;
-                            break;
-                        }
-                        log.warn("Interlock will not be added to existing Active Train as it is set for back and forth operation");  // NOI18N
-                    }
-                }
-            }
-        }
-        final ActiveTrain at = tmpat;
+        final ActiveTrain at = findTrainToExtend(true);
         // The start block is needed to find the turnouts of the first block, but when signal masts
         // protect the route it is not part of the route. Remove it before any block listener is
         // added, so that a train entering the start block now cannot remove a block of the route.
@@ -426,6 +450,96 @@ public class DestinationPoints extends jmri.implementation.AbstractNamedBean {
         manager.routeSettingStarted();
         ThreadingUtil.runOnLayoutEventually(setting::start);
         log.debug("[setRoute] Route setting started, dp = {}", getUserName());
+    }
+
+    /**
+     * The Active Train this route is added to the end of, with Dispatcher
+     * integration. Dispatcher then sets the route's turnouts.
+     *
+     * @param warn true to log a train that can't be extended
+     * @return the train; null if there is none
+     */
+    @CheckForNull
+    private ActiveTrain findTrainToExtend(boolean warn) {
+        if (manager.getDispatcherIntegration() && InstanceManager.getNullableDefault(DispatcherFrame.class) != null) {
+            DispatcherFrame df = InstanceManager.getDefault(DispatcherFrame.class);
+            for (ActiveTrain atl : df.getActiveTrainsList()) {
+                if (atl.getEndBlock() == src.getStart().getBlock()
+                        && atl.getLastAllocatedSection() == atl.getEndBlockSection()) {
+                    if (!atl.getReverseAtEnd() && !atl.getResetWhenDone()) {
+                        return atl;
+                    }
+                    if (warn) {
+                        log.warn("Interlock will not be added to existing Active Train as it is set for back and forth operation");  // NOI18N
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The turnouts a route sets.
+     *
+     * @param blocks the route's Blocks, from the one it starts in
+     * @return the turnouts, each with the state it needs
+     */
+    private Hashtable<Turnout, Integer> findTurnoutSettings(List<LayoutBlock> blocks) {
+        Hashtable<Turnout, Integer> settings = new Hashtable<>();
+        if (!isSignalLogicDynamic()) {
+            SignalMastLogic tmSml = InstanceManager.getDefault(SignalMastLogicManager.class).getSignalMastLogic((SignalMast) src.sourceSignal);
+            for (Turnout t : tmSml.getAutoTurnouts((SignalMast) getSignal())) {
+                settings.put(t, tmSml.getAutoTurnoutState(t, (SignalMast) getSignal()));
+            }
+            return settings;
+        }
+        ConnectivityUtil connection = new ConnectivityUtil(point.getPanel());
+        for (int i = 1; i < blocks.size() - 1; i++) {
+            for (LayoutTrackExpectedState<LayoutTurnout> expected : connection.getTurnoutList(blocks.get(i).getBlock(),
+                    blocks.get(i - 1).getBlock(), blocks.get(i + 1).getBlock())) {
+                if (expected.getObject() instanceof LayoutSlip) {
+                    int slipState = expected.getExpectedState();
+                    LayoutSlip ls = (LayoutSlip) expected.getObject();
+                    Turnout t = ls.getTurnout();
+                    if (t == null) {
+                        log.warn("Found unexpected Turnout reference at {}: {}", i, ls);
+                        continue; // not sure what else do to here
+                    }
+                    settings.put(t, ls.getTurnoutState(slipState));
+                    settings.put(ls.getTurnoutB(), ls.getTurnoutBState(slipState));
+                } else {
+                    LayoutTurnout lt = expected.getObject();
+                    int state = expected.getExpectedState();
+                    Turnout turnout = InstanceManager.turnoutManagerInstance().getTurnout(lt.getTurnoutName());
+                    if (turnout != null) {
+                        settings.put(turnout, state);
+                        Turnout second = lt.getSecondTurnout();
+                        if (second != null) {
+                            settings.put(second, lt.isSecondTurnoutInverted() ? Turnout.invertTurnoutState(state) : state);
+                        }
+                    }
+                }
+            }
+        }
+        return settings;
+    }
+
+    /**
+     * Why a route can't be set: the first of its turnouts that is locked the
+     * other way, which JMRI would refuse to move.
+     *
+     * @param settings the route's turnouts, each with the state it needs
+     * @return the turnout and what has it locked; null if none is
+     */
+    @CheckForNull
+    private static String getLockedAgainst(Map<Turnout, Integer> settings) {
+        for (Map.Entry<Turnout, Integer> e : settings.entrySet()) {
+            String locked = TurnoutLocks.getLockedAgainst(e.getKey(), e.getValue());
+            if (locked != null) {
+                return locked;
+            }
+        }
+        return null;
     }
 
     /**
@@ -502,48 +616,8 @@ public class DestinationPoints extends jmri.implementation.AbstractNamedBean {
                     src.getPoint().getPanel().getGlassPane().setVisible(true);
                 }
 
-                ConnectivityUtil connection = new ConnectivityUtil(point.getPanel());
-
                 // Last block in the route is the one that we are protecting at the last sensor/signalmast
                 for (int i = 0; i < blocks.size(); i++) {
-                    //if we are not using the dispatcher and the signal logic is dynamic, then set the turnouts
-                    if (at == null && isSignalLogicDynamic()) {
-                        if (i > 0) {
-                            List<LayoutTrackExpectedState<LayoutTurnout>> turnoutlist;
-                            int nxtBlk = i + 1;
-                            int preBlk = i - 1;
-                            if (i < blocks.size() - 1) {
-                                turnoutlist = connection.getTurnoutList(blocks.get(i).getBlock(), blocks.get(preBlk).getBlock(), blocks.get(nxtBlk).getBlock());
-                                for (int x = 0; x < turnoutlist.size(); x++) {
-                                    if (turnoutlist.get(x).getObject() instanceof LayoutSlip) {
-                                        int slipState = turnoutlist.get(x).getExpectedState();
-                                        LayoutSlip ls = (LayoutSlip) turnoutlist.get(x).getObject();
-                                        int taState = ls.getTurnoutState(slipState);
-                                        Turnout t = ls.getTurnout();
-                                        if (t==null) {
-                                            log.warn("Found unexpected Turnout reference at {}: {}",i,ls);
-                                            continue; // not sure what else do to here
-                                        }
-                                        turnoutSettings.put(t, taState);
-
-                                        int tbState = ls.getTurnoutBState(slipState);
-                                        ls.getTurnoutB().setCommandedState(tbState);
-                                        turnoutSettings.put(ls.getTurnoutB(), tbState);
-                                    } else {
-                                        String t = turnoutlist.get(x).getObject().getTurnoutName();
-                                        Turnout turnout = InstanceManager.turnoutManagerInstance().getTurnout(t);
-                                        if (turnout != null) {
-                                            turnoutSettings.put(turnout, turnoutlist.get(x).getExpectedState());
-                                            if (turnoutlist.get(x).getObject().getSecondTurnout() != null) {
-                                                turnoutSettings.put(turnoutlist.get(x).getObject().getSecondTurnout(),
-                                                        turnoutlist.get(x).getExpectedState());
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
                     if ((getEntryExitType() == EntryExitPairs.FULLINTERLOCK)) {
                         blocks.get(i).getBlock().addPropertyChangeListener(propertyBlockListener); // was set against occupancy sensor
                         if (i > 0) {
@@ -553,13 +627,9 @@ public class DestinationPoints extends jmri.implementation.AbstractNamedBean {
                         blocks.get(i).getBlock().removePropertyChangeListener(propertyBlockListener); // was set against occupancy sensor
                     }
                 }
+                // if we are not using the dispatcher, then set the turnouts
                 if (at == null) {
-                    if (!isSignalLogicDynamic()) {
-                        SignalMastLogic tmSml = InstanceManager.getDefault(SignalMastLogicManager.class).getSignalMastLogic((SignalMast) src.sourceSignal);
-                        for (Turnout t : tmSml.getAutoTurnouts((SignalMast) getSignal())) {
-                            turnoutSettings.put(t, tmSml.getAutoTurnoutState(t, (SignalMast) getSignal()));
-                        }
-                    }
+                    turnoutSettings.putAll(findTurnoutSettings(blocks));
                     turnoutsToSet.addAll(turnoutSettings.keySet());
                 }
             } catch (RuntimeException ex) {
@@ -585,6 +655,14 @@ public class DestinationPoints extends jmri.implementation.AbstractNamedBean {
                 return;
             }
             try {
+                String locked = getLockedAgainst(turnoutSettings);
+                if (locked != null) {
+                    // since the route was accepted: JMRI would refuse to set it
+                    log.info("Route {} cancelled: {}", getDisplayName(), locked);
+                    cancelClearInterlock(EntryExitPairs.CANCELROUTE);
+                    cancelled();
+                    return;
+                }
                 Turnout turnout = turnoutsToSet.get(index);
                 turnout.setCommandedState(turnoutSettings.get(turnout));
             } catch (RuntimeException ex) {
@@ -1357,7 +1435,8 @@ public class DestinationPoints extends jmri.implementation.AbstractNamedBean {
                     }
                     pathToUse = pathList.get(0);
                 }
-                jmri.BlockHolders.Holding held = manager.heldElsewhere(pathToUse.getListOfBlocks());
+                jmri.BlockHolders.Holding held = manager.heldElsewhere(pathToUse.getListOfBlocks(),
+                        pathToUse.getStartBlock());
                 if (held != null) {
                     String msg = Bundle.getMessage("RouteHeldElsewhere", getDisplayName(), held.getDescription());
                     log.info(msg);
@@ -1368,12 +1447,26 @@ public class DestinationPoints extends jmri.implementation.AbstractNamedBean {
                     point.setNXButtonState(EntryExitPairs.NXBUTTONINACTIVE);
                     return;
                 }
+                String locked = findTrainToExtend(false) == null
+                        ? getLockedAgainst(findTurnoutSettings(pathToUse.getListOfBlocks())) : null;
+                if (locked != null) {
+                    String msg = Bundle.getMessage("RouteTurnoutLocked", getDisplayName(), locked);
+                    log.info("Route {} not set: {}", getDisplayName(), locked);
+                    if (showMessage && !manager.isQuietFail()) {
+                        JmriJOptionPane.showMessageDialog(null, msg);
+                    }
+                    src.pd.setNXButtonState(EntryExitPairs.NXBUTTONINACTIVE);
+                    point.setNXButtonState(EntryExitPairs.NXBUTTONINACTIVE);
+                    return;
+                }
                 startlBlock = pathToUse.getStartBlock();
                 protectLBlock = pathToUse.getProtectingBlock();
                 destinationLBlock = pathToUse.getDestinationBlock();
-                routeDetails = pathToUse.getListOfBlocks();
+                routeDetails = new CopyOnWriteArrayList<>(pathToUse.getListOfBlocks());
 
                 synchronized (this) {
+                    wholeRoute = new ArrayList<>(pathToUse.getListOfBlocks());
+                    routeStart = startlBlock;
                     destination = destinationLBlock;
                 }
 

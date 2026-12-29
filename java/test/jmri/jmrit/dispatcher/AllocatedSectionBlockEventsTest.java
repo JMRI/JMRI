@@ -314,6 +314,34 @@ public class AllocatedSectionBlockEventsTest {
                 "B2 in the train's next Section, occupied: passed");
     }
 
+    /**
+     * The signal can go to stop as soon as the Block's sensor shows occupied,
+     * before the Block and the train's Section have been told.
+     *
+     * @throws Exception if the Block's sensor can't be set
+     */
+    @Test
+    public void testSignalJustPassedBeforeItsBlockIsTold() throws Exception {
+        SlowTrain aat = new SlowTrain(at);
+        Block b1 = block("B1");
+        Block b2 = block("B2");
+        Sensor s2 = InstanceManager.sensorManagerInstance().provideSensor("IS2");
+        s2.setKnownState(Sensor.INACTIVE);
+        List<Boolean> passed = new ArrayList<>();
+        // told before the Block, as it is added before the Block's own listener
+        s2.addPropertyChangeListener(e -> passed.add(
+                AutoActiveTrain.hasJustPassed(b2, at.getAllocatedSectionList(), null)));
+        b2.setSensor("IS2");
+        allocate("TS1", 1, b1);
+        allocate("TS2", 2, b2);
+
+        s2.setKnownState(Sensor.ACTIVE);
+        assertEquals(List.of(true), passed, "B2 has just been entered");
+        aat.letGo.countDown();
+        waitForQueue();
+        assertFalse(AutoActiveTrain.hasJustPassed(b2, at.getAllocatedSectionList(), null), "entry handled");
+    }
+
     private Section b2Section() {
         return sections.get(1).getSection();
     }
