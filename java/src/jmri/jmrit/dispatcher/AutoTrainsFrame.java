@@ -496,7 +496,10 @@ public class AutoTrainsFrame extends jmri.util.JmriJFrame {
                 forwardButton.setVisible(false);
                 reverseButton.setVisible(false);
                 speedSlider.setVisible(false);
-                autoActiveTrain.restoreSavedSpeedAndDirection();
+                // it goes on from a stand at the speed for where it is now, not the one it had when it was taken
+                // over, which could take it past where it has to stop
+                autoActiveTrain.getAutoEngineer().setHalt(true);
+                autoActiveTrain.setForward(autoActiveTrain.getSavedDirection());
                 // autoActiveTrain.setForward(!autoActiveTrain.getRunInReverse());
                 if ((activeTrain.getStatus() == ActiveTrain.RUNNING) ||
                         (activeTrain.getStatus() == ActiveTrain.WAITING)) {

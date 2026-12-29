@@ -1765,6 +1765,26 @@ public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.Ho
     // Sections to release once the train has finished setting directions
     private final List<AllocatedSection> releaseAfterSettingDirections = new ArrayList<>();
 
+    /**
+     * How much of the train goes ahead of what detection sees of it. With only
+     * its head detected, a train that has reversed is seen at its rear: the
+     * rest of it is in front of that, unseen. Where train tracking knows which
+     * end leads, that counts: the loco of a train that has reversed may have run
+     * round it since.
+     *
+     * @return the train's length, mm, if it runs with its detected head behind;
+     *         otherwise 0
+     */
+    float getUnseenAheadMm() {
+        if (trainDetection != TrainDetection.TRAINDETECTION_HEADONLY || mAutoActiveTrain == null) {
+            return 0.0f;
+        }
+        TrainRecord record = getTrainRecord();
+        TrainRecord.End leading = record == null || !record.isFrontKnown() ? null : record.getLeadingEnd();
+        boolean headBehind = leading == null ? isTransitReversed() : leading == TrainRecord.End.REAR;
+        return headBehind ? mAutoActiveTrain.getMaxTrainLengthMM() : 0.0f;
+    }
+
     protected AllocatedSection reverseAllAllocatedSections() {
         return setDirectionOfAllAllocatedSections(true);
     }
