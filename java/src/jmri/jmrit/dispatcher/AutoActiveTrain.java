@@ -107,6 +107,7 @@ public class AutoActiveTrain implements ThrottleListener {
     private int _savedStatus = ActiveTrain.RUNNING;
     private int _currentRampRate = RAMP_NONE; // current Ramp Rate
     private boolean _pausingActive = false;   // true if train pausing thread is active
+    private int _taskAfterPause = NO_TASK;    // what is to be done where the train ran on to as it paused
     private DispatcherFrame _dispatcher;
 
     // persistent instance variables (saved with train info)
@@ -1114,12 +1115,15 @@ public class AutoActiveTrain implements ThrottleListener {
      *         tracking's figure where it has one; 0 if not reckoning
      */
     private float reckonedIntoCurrentBlock() {
+        float unseen = unseenIntoCurrentBlock();
         Float tracked = trackedIntoCurrentBlock();
-        if (tracked != null) {
+        if (tracked != null && unseen <= 0.0f) {
             return tracked;
         }
         HeadReckoner r = _headReckoner;
-        return (r == null || _throttle == null) ? 0.0f : r.mmInto(_currentBlock, _throttle.getIsForward());
+        float mm = unseen + ((r == null || _throttle == null) ? 0.0f
+                : r.mmInto(_currentBlock, _throttle.getIsForward()));
+        return tracked == null ? mm : Math.max(tracked, mm);
     }
 
     public void setStopBySpeedProfile(boolean tf) {
@@ -1379,6 +1383,10 @@ public class AutoActiveTrain implements ThrottleListener {
                 if (_currentAllocatedSection != null) {
                     setSpeedBySignal();
                 }
+            } else if (_currentAllocatedSection != null) {
+                log.debug("{}: has its throttle, and had Sections allocated by hand before",
+                        _activeTrain.getTrainName());
+                setSpeedBySignal();
             }
             _autoTrainAction.throttleReady();
         }, 500);
@@ -1827,6 +1835,7 @@ public class AutoActiveTrain implements ThrottleListener {
             return;
         }
         if (as.getSection().getOccupancy() == Section.OCCUPIED) {
+            noteIfTrainMayBeIn(as);
             enteredUnseen(as);
             // Section changed to OCCUPIED - process if expected next Section
             if (as.getSection() == _nextSection) {
@@ -1838,6 +1847,13 @@ public class AutoActiveTrain implements ThrottleListener {
                 }
             }
         } else if (as.getSection().getOccupancy() == Section.UNOCCUPIED) {
+            if (as == _currentAllocatedSection && backOutOf(as)) {
+                if (waitingOnAllocation) {
+                    waitingOnAllocation = false;
+                    _activeTrain.queueBlockStateChange(this::setSpeedBySignal);
+                }
+                return;
+            }
             if (as == _currentAllocatedSection) {
                 // the head is in this Section and has not been seen in the next one, so the train has
                 // not left it: its detection has dropped out. Keep the Section's actions, a Load Train
@@ -1847,7 +1863,20 @@ public class AutoActiveTrain implements ThrottleListener {
                         _activeTrain.getTrainName(), as.getSection().getDisplayName(USERSYS));
                 return;
             }
+            leftUnseen(as);
             removeTransitSectionOf(as);
+            if (!as.hasHadHead() && !hasGoneThrough(as)) {
+                // it is ahead of the train: a false detection there has gone, and the train has neither entered it nor
+                // left it
+                as.reset();
+                if (waitingOnAllocation && as.getSection() == _nextSection) {
+                    // the train was waiting for it
+                    waitingOnAllocation = false;
+                    // not here: this is called with the Section locked, and setting the speed locks the train, then the
+                    // Section
+                    _activeTrain.queueBlockStateChange(this::setSpeedBySignal);
+                }
+            }
         }
     }
 
@@ -1886,10 +1915,14 @@ public class AutoActiveTrain implements ThrottleListener {
                 // the ghost Block ahead was held for this train, so showed occupied already: it went through it
                 log.debug("{}: went through ghost Block {}, held for it, into {}", _activeTrain.getTrainName(),
                         _nextBlock.getDisplayName(USERSYS), b.getDisplayName(USERSYS));
-                _activeTrain.setCurrentBlock(_currentBlock, _nextBlock);
-                _previousBlock = _currentBlock;
-                _currentBlock = _nextBlock;
-                _nextBlock = b;
+                wentThroughNextBlock(b);
+            } else if (b != _nextBlock) {
+                AllocatedSection ahead = occupiedAheadUnseen();
+                if (ahead != null && b == getNextBlock(_nextBlock, ahead)) {
+                    // the Block ahead showed occupied already, and the train has gone through it into the one after
+                    warnOccupiedAheadUnseen(b);
+                    wentThroughNextBlock(b);
+                }
             }
             if (b == _nextBlock && stoppedForBlockAheadTooSoon(b)) {
                 return; // not this train's head: it stays where it is
@@ -1904,6 +1937,7 @@ public class AutoActiveTrain implements ThrottleListener {
                 _currentBlock = b;
                 _stoodIn = null;
                 reckonFromBlockStart(b);
+                noteIfEnteredUnseen(b);
                 if (_backstop != null) {
                     _backstop.headEntered(b);
                 }
@@ -2066,6 +2100,10 @@ public class AutoActiveTrain implements ThrottleListener {
                     setStopNow();
                 }
             } else {
+                AllocatedSection standsOnIn = b == _currentBlock ? standsOnFrom(as) : null;
+                if (standsOnIn != null) {
+                    goneOnFrom(as, standsOnIn);
+                }
                 if (b == _currentBlock && _previousBlock != null && _previousBlock.getState() == Block.OCCUPIED
                         && _activeTrain.getBlockList().contains(_previousBlock)) {
                     // the train's head is in the Block behind: the one that emptied was only still showing
@@ -2084,6 +2122,11 @@ public class AutoActiveTrain implements ThrottleListener {
                     setSpeedImmediate(-1); //Estop
                     setSavedStatus(_activeTrain.getStatus());
                     _activeTrain.setStatus(ActiveTrain.STOPPED);
+                } else if (b == _currentBlock) {
+                    AllocatedSection ahead = occupiedAheadUnseen();
+                    if (ahead != null) {
+                        goneOnInto(ahead);
+                    }
                 }
                 if (_dispatcher.getUseStrictTrainTracking() && isTrainLost()) {
                     log.error("{}:Train has no occupied section, disappeared leaving block[{}]",
@@ -2099,6 +2142,170 @@ public class AutoActiveTrain implements ThrottleListener {
             }
         }
         _autoTrainAction.handleBlockStateChange(as, b, state);
+    }
+
+    /**
+     * With Strict Occupancy Checking off, a Block ahead of the next one that
+     * goes occupied, as from a false detection, is passed over. If it still
+     * shows occupied when the train comes to it, the train is not seen to go
+     * into it: without {@link #goneOnInto} it would be taken to be in the Block
+     * before for good, and would run on through the rest of its route and past
+     * the end of it. The same goes for a Block that showed occupied when the
+     * train was started.
+     * <p>
+     * Only a train that is running and not stopping is followed so: one that is
+     * stopping in its Section, or standing at a signal, must not be set going.
+     *
+     * @return the train's allocated Section holding the next Block, if that
+     *         Block shows occupied without the train having been seen to enter
+     *         it; otherwise null
+     */
+    @CheckForNull
+    private AllocatedSection occupiedAheadUnseen() {
+        Block next = _nextBlock;
+        if (_dispatcher.getUseStrictTrainTracking() || next == null || next.getState() != Block.OCCUPIED
+                || _currentBlock == null || isStopping() || !canSpeedBeSetOrChecked()
+                || getTargetSpeed() <= 0.0f) {
+            return null;
+        }
+        // in the Section the train's Block is in, or the one after it. Not reckoned from the current Section: that
+        // moves on as a Section goes occupied, before the train is seen in the Block
+        AllocatedSection ahead = null;
+        java.util.List<AllocatedSection> allocated = _activeTrain.getAllocatedSectionList();
+        AllocatedSection from = null;
+        // the Section the train is leaving can have been released before the change of its Block is handled: the next
+        // one, showing occupied, counts as entered. They are released in order, so the first one left will do
+        boolean released = allocated.stream().noneMatch(as -> as.getSection().containsBlock(_currentBlock));
+        for (AllocatedSection as : allocated) {
+            if (from == null && as.getSection().containsBlock(_currentBlock)) {
+                from = as;
+            }
+            if ((released || (from != null && (as == from || as.getSection() == from.getNextSection())))
+                    && as.getSection().containsBlock(next)) {
+                ahead = as;
+                break;
+            }
+        }
+        // where its own report is still waiting to be handled, that will do
+        return (ahead == null || ahead.isInActiveBlockList(next)) ? null : ahead;
+    }
+
+    /**
+     * The train has gone through the next Block, not seen to enter it, into the
+     * one after it.
+     *
+     * @param b the Block after the next one, which has gone occupied
+     */
+    private void wentThroughNextBlock(Block b) {
+        _activeTrain.setCurrentBlock(_currentBlock, _nextBlock);
+        _previousBlock = _currentBlock;
+        _currentBlock = _nextBlock;
+        _nextBlock = b;
+    }
+
+    // set while the train is taken into a Block it wasn't seen to enter
+    private boolean _enteringUnseen = false;
+    // the Block the train was last taken into without being seen to enter it, or null
+    private Block _enteredUnseen = null;
+
+    /**
+     * The Block the train was in has emptied, so take it to have gone on into
+     * the next one, which showed occupied already. See
+     * {@link #occupiedAheadUnseen()}.
+     *
+     * @param ahead the train's allocated Section holding the next Block
+     */
+    private void goneOnInto(AllocatedSection ahead) {
+        Block into = _nextBlock;
+        warnOccupiedAheadUnseen(into);
+        // does nothing unless this is the Section after the current one
+        setNewCurrentSection(ahead);
+        _enteringUnseen = true;
+        try {
+            handleBlockStateChange(ahead, into, Block.OCCUPIED);
+        } finally {
+            _enteringUnseen = false;
+        }
+    }
+
+    /**
+     * A train that turned back standing in three Sections or more is taken to
+     * be in the first Block of the second, and has no next Block, until it is
+     * seen to enter a Block that was clear. It can leave that Section first,
+     * where the next is long enough to hold it: it is in that one then, not
+     * lost. Only a train that is running and not stopping is followed so, as
+     * in {@link #occupiedAheadUnseen()}.
+     *
+     * @param left the train's allocated Section holding the Block that emptied
+     * @return the Section after it, if it is allocated to the train, and shows
+     *         occupied where the train comes into it; otherwise null
+     */
+    @CheckForNull
+    private AllocatedSection standsOnFrom(AllocatedSection left) {
+        if (_nextBlock != null || (_previousBlock != null && _previousBlock.getState() == Block.OCCUPIED)
+                || left.getSection().getOccupancy() == Section.OCCUPIED
+                || isStopping() || !canSpeedBeSetOrChecked() || getTargetSpeed() <= 0.0f) {
+            return null;
+        }
+        AllocatedSection after = getAllocatedSectionForSection(left.getNextSection());
+        // the current Section can have moved on already, as the Section emptied
+        return after != null && (left.getSection() == _nextSection || after == _currentAllocatedSection)
+                && firstBlockOnItsWay(after).getState() == Block.OCCUPIED ? after : null;
+    }
+
+    private void goneOnFrom(AllocatedSection left, AllocatedSection after) {
+        log.debug("{}: has left Section {}, and is in {}, which it stood in already", _activeTrain.getTrainName(),
+                left.getSection().getDisplayName(USERSYS), after.getSection().getDisplayName(USERSYS));
+        setNewCurrentSection(left);
+        setNewCurrentSection(after);
+        _nextBlock = firstBlockOnItsWay(after);
+        _enteringUnseen = true;
+        try {
+            handleBlockStateChange(after, _nextBlock, Block.OCCUPIED);
+        } finally {
+            _enteringUnseen = false;
+        }
+    }
+
+    private static Block firstBlockOnItsWay(AllocatedSection as) {
+        List<Block> blocks = as.getSection().getBlockList();
+        return blocks.get(as.getDirection() == Section.REVERSE ? blocks.size() - 1 : 0);
+    }
+
+    private void warnOccupiedAheadUnseen(Block now) {
+        log.warn("{}: Block {} showed occupied before the train came to it, from Block {}. The train is taken to be in "
+                + "Block {} now.", _activeTrain.getTrainName(), _nextBlock.getDisplayName(USERSYS),
+                _currentBlock.getDisplayName(USERSYS), now.getDisplayName(USERSYS));
+    }
+
+    /**
+     * The head has entered a Block. Where it wasn't seen to, it is some way in
+     * by now, as if it had stood in it: a stop to be made in it is made at once,
+     * or, where the train reckons its position or stops by distance, from its
+     * length into the Block.
+     *
+     * @param b the Block
+     */
+    private void noteIfEnteredUnseen(Block b) {
+        _enteredUnseen = _enteringUnseen ? b : null;
+        if (_enteringUnseen) {
+            _stoodIn = b;
+        }
+    }
+
+    /**
+     * @return how far the head had gone into its Block, mm, when it was found to
+     *         be in it, where it wasn't seen to enter it: at most the train's
+     *         length, as the Block before had just emptied, or the whole Block
+     *         if the length isn't known; 0 for a Block it was seen to enter
+     */
+    private float unseenIntoCurrentBlock() {
+        if (_enteredUnseen == null || _enteredUnseen != _currentBlock) {
+            return 0.0f;
+        }
+        float block = getBlockLength(_currentBlock);
+        float train = getMaxTrainLengthMM();
+        return train > 0.0f ? Math.min(train, block) : block;
     }
 
     /**
@@ -2460,11 +2667,64 @@ public class AutoActiveTrain implements ThrottleListener {
     }
 
     /**
-     * A train coming back through a Section it still holds, after reversing,
-     * finds that Section occupied already, by its own tail or by a ghost
-     * Block held for it, so its going occupied is never seen. When the
-     * Section after it goes occupied, the train has gone through it: make it
-     * the current Section first, so the train's current Section keeps up.
+     * A Section goes occupied: note whether the train can have come into it, as
+     * it is in the Section before that on its way. The head of a long train
+     * that has turned round, and stands in several, is not followed through
+     * them.
+     *
+     * @param as the allocated Section that has gone occupied
+     */
+    private void noteIfTrainMayBeIn(AllocatedSection as) {
+        boolean mayBeIn = false;
+        for (AllocatedSection before : _activeTrain.getAllocatedSectionList()) {
+            mayBeIn |= before != as && before.getNextSection() == as.getSection()
+                    && before.getSection().getOccupancy() == Section.OCCUPIED
+                    && (before.hasHadHead() || before.trainMayBeIn());
+        }
+        as.setTrainMayBeIn(mayBeIn);
+    }
+
+    /**
+     * A Section Dispatcher has not had the head of the train in empties. A false
+     * detection just ahead of the train looks the same as the train coming in
+     * until then: but the train leaves it into the Sections after it, and with
+     * a false detection it is still behind.
+     *
+     * @param as the allocated Section that has emptied
+     * @return true if the train has gone through it
+     */
+    private boolean hasGoneThrough(AllocatedSection as) {
+        if (!as.trainMayBeIn()) {
+            return false;
+        }
+        List<AllocatedSection> after = new ArrayList<>();
+        AllocatedSection last = as;
+        while (last != null) {
+            Section next = last.getNextSection();
+            last = null;
+            for (AllocatedSection a : _activeTrain.getAllocatedSectionList()) {
+                // on a circuit the way ends at the train's own tail, allocated before
+                if (a.getSection() == next && a.getAllocationNumber() > as.getAllocationNumber() && !after.contains(a)) {
+                    last = a;
+                }
+            }
+            if (last != null) {
+                if (last.getSection().getOccupancy() == Section.OCCUPIED) {
+                    return true;
+                }
+                after.add(last); // perhaps under the middle of a Head and Tail train
+            }
+        }
+        return false;
+    }
+
+    /**
+     * A train coming back through Sections it still holds, after reversing,
+     * finds them occupied already, by its own tail or by a ghost Block held
+     * for it, so their going occupied is never seen. When the Section after
+     * them goes occupied, the train has gone through them: make each in turn
+     * the current Section first, so the train's current Section keeps up. Left
+     * behind, it would be the one the train is told to stop in at the end.
      *
      * @param as the allocated Section that has gone occupied
      */
@@ -2472,16 +2732,92 @@ public class AutoActiveTrain implements ThrottleListener {
         if (_nextSection == null || as.getSection() == _nextSection) {
             return;
         }
-        for (AllocatedSection skipped : _activeTrain.getAllocatedSectionList()) {
-            if (skipped.getSection() == _nextSection) {
-                if (skipped.getSection().getOccupancy() == Section.OCCUPIED
-                        && skipped.getNextSection() == as.getSection()) {
+        List<AllocatedSection> skipped = new ArrayList<>();
+        AllocatedSection next = getAllocatedSectionForSection(_nextSection);
+        while (next != null && next != as && !skipped.contains(next)
+                && next.getSection().getOccupancy() == Section.OCCUPIED) {
+            skipped.add(next);
+            if (next.getNextSection() == as.getSection()) {
+                if (skipped.size() > 1) {
+                    _wentThrough = new WentThrough(_currentAllocatedSection, _previousAllocatedSection, skipped, as);
+                }
+                for (AllocatedSection s : skipped) {
                     log.debug("{}: Section {} was occupied already as the train came into it",
-                            _activeTrain.getTrainName(), skipped.getSection().getDisplayName(USERSYS));
-                    setNewCurrentSection(skipped);
+                            _activeTrain.getTrainName(), s.getSection().getDisplayName(USERSYS));
+                    setNewCurrentSection(s);
                 }
                 return;
             }
+            next = getAllocatedSectionForSection(next.getNextSection());
+        }
+    }
+
+    /** The Sections a train was taken to have gone through at once, as the one after them went occupied. */
+    private static final class WentThrough {
+
+        private final AllocatedSection from;
+        private final AllocatedSection beforeThat;
+        private final List<AllocatedSection> skipped;
+        private final AllocatedSection into;
+
+        WentThrough(AllocatedSection from, AllocatedSection beforeThat, List<AllocatedSection> skipped,
+                AllocatedSection into) {
+            this.from = from;
+            this.beforeThat = beforeThat;
+            this.skipped = skipped;
+            this.into = into;
+        }
+    }
+
+    private WentThrough _wentThrough = null;
+
+    /**
+     * The Section that a train went into through several it stood in empties,
+     * and it has left none of those: that was a false detection. The train is
+     * taken to be where it was before.
+     *
+     * @param as the allocated Section that has emptied
+     * @return true if the train is not in it
+     */
+    private boolean backOutOf(AllocatedSection as) {
+        WentThrough w = _wentThrough;
+        if (w == null || w.into != as || w.from == null || !_activeTrain.isInAllocatedList(w.from)
+                || w.from.getSection().getOccupancy() != Section.OCCUPIED
+                || w.skipped.stream().anyMatch(a -> a.getSection().getOccupancy() != Section.OCCUPIED)) {
+            return false;
+        }
+        log.debug("{}: has not come into Section {}; it is where it was", _activeTrain.getTrainName(),
+                as.getSection().getDisplayName(USERSYS));
+        _wentThrough = null;
+        w.skipped.forEach(this::removeTransitSectionOf);
+        removeTransitSectionOf(as);
+        _previousAllocatedSection = w.beforeThat;
+        _currentAllocatedSection = w.from;
+        _nextSection = w.skipped.get(0).getSection();
+        as.reset();
+        return true;
+    }
+
+    /**
+     * The next Section of a train coming back through Sections it still holds
+     * empties before it has come into one that was clear: it has gone through
+     * it, into the one after. Only where the Section it is taken to be in has
+     * been released behind it: on a circuit, a Section ahead that empties is
+     * the one its tail has just left.
+     *
+     * @param as the allocated Section that has emptied
+     */
+    private void leftUnseen(AllocatedSection as) {
+        if (as.getSection() != _nextSection || _currentAllocatedSection == null
+                || _activeTrain.isInAllocatedList(_currentAllocatedSection)) {
+            return;
+        }
+        AllocatedSection after = getAllocatedSectionForSection(as.getNextSection());
+        if (after != null && after.getSection().getOccupancy() == Section.OCCUPIED) {
+            log.debug("{}: has left Section {}, which was occupied already as it came into it",
+                    _activeTrain.getTrainName(), as.getSection().getDisplayName(USERSYS));
+            setNewCurrentSection(as);
+            setNewCurrentSection(after);
         }
     }
 
@@ -2489,6 +2825,7 @@ public class AutoActiveTrain implements ThrottleListener {
         if (as.getSection() == _nextSection) {
             _previousAllocatedSection = _currentAllocatedSection;
             _currentAllocatedSection = as;
+            as.setHasHadHead();
             _nextSection = as.getNextSection();
             if (_previousAllocatedSection != null
                     && _previousAllocatedSection.getSection().getOccupancy() == Section.UNOCCUPIED) {
@@ -2556,7 +2893,7 @@ public class AutoActiveTrain implements ThrottleListener {
 
         // only bother to check signal if the next allocation is ours.
         // and the turnouts have been set
-        if (checkAllocationsAhead() && checkTurn(getAllocatedSectionForSection(_nextSection))) {
+        if (checkAllocationsAhead() && checkTurn(getAllocatedSectionAhead())) {
             if (_activeTrain.getSignalType() == DispatcherFrame.SIGNALHEAD
                     && _controllingSignal != null) {
                 setSpeedBySignalHead();
@@ -2675,18 +3012,35 @@ public class AutoActiveTrain implements ThrottleListener {
         return null;
     }
 
+    /**
+     * The Section after the one the train is in, if it is allocated to it.
+     * <p>
+     * A long train that has turned round is not followed through the Sections
+     * it stood in: its next Section can be one it has been through since, and
+     * that was released behind it. Its Block tells then where it is.
+     *
+     * @return the Section, or null if it is not allocated
+     */
+    @CheckForNull
+    private AllocatedSection getAllocatedSectionAhead() {
+        AllocatedSection ahead = getAllocatedSectionForSection(_nextSection);
+        if (ahead != null || _nextSection == null) {
+            return ahead;
+        }
+        for (AllocatedSection as : _activeTrain.getAllocatedSectionList()) {
+            if (as != _currentAllocatedSection && as.getNextSection() != null
+                    && as.getSection().containsBlock(_currentBlock)) {
+                return getAllocatedSectionForSection(as.getNextSection());
+            }
+        }
+        return null;
+    }
+
     /*
      * Check at least the next section is allocated
      */
     private boolean checkAllocationsAhead() {
-        if (_nextSection != null) {
-            // Check that next section is allocated...
-            for (AllocatedSection allocatedSection : _activeTrain.getAllocatedSectionList()) {
-                if (allocatedSection.getSection() == _nextSection)
-                    return true;
-            }
-        }
-        return false;
+        return getAllocatedSectionAhead() != null;
     }
 
     /**
@@ -3086,9 +3440,9 @@ public class AutoActiveTrain implements ThrottleListener {
      * @param allocatedSections the train's Allocated Sections
      * @param nextSection       the train's next Section, if it is allocated to
      *                          the train, or null
-     * @return true if the Block is occupied, and a change to it is waiting to
-     *         be handled, or being handled, in one of the train's Sections, or
-     *         it is in the next Section
+     * @return true if the Block is occupied, and a change to it is on its way
+     *         to one of the train's Sections, waiting to be handled there or
+     *         being handled, or it is in the next Section
      */
     static boolean hasJustPassed(Block protectedBlock, List<AllocatedSection> allocatedSections, Section nextSection) {
         if (protectedBlock == null || protectedBlock.getSensor() == null
@@ -3096,7 +3450,8 @@ public class AutoActiveTrain implements ThrottleListener {
             return false;
         }
         for (AllocatedSection as : allocatedSections) {
-            if (as.isInActiveBlockList(protectedBlock)) {
+            // in this order: told in between, the Section has it in its active Block list
+            if (as.isYetToSeeOccupied(protectedBlock) || as.isInActiveBlockList(protectedBlock)) {
                 return true;
             }
         }
@@ -4168,6 +4523,10 @@ public class AutoActiveTrain implements ThrottleListener {
         if (((_autoEngineer != null) && _autoEngineer.isStopped()) || isStopping()) {
             log.debug("{}: train is already stopped or stopping.", _activeTrain.getTrainName());
             // ignore if train is already stopped or if stopping is in progress
+            if (_pausingActive && task != NO_TASK) {
+                // it has run on, as it stopped for a pause, to where its trip ends: do this when the pause is up
+                _taskAfterPause = task;
+            }
             return;
         }
         _stoppedShortIn = null;
@@ -4386,6 +4745,7 @@ public class AutoActiveTrain implements ThrottleListener {
                         if ((_nextSection != null) && !_activeTrain.isInAllocatedList(_nextSection)) {
                             _dispatcher.queueScanOfAllocationRequests();
                         }
+                        headOnIntoSectionsStoodIn();
                         // can be mid block
                         setupNewCurrentSignal(null, true);
                         setSpeedBySignal();
@@ -4401,6 +4761,70 @@ public class AutoActiveTrain implements ThrottleListener {
                 log.debug("[{}]Invalid action [{}] in executeStopTasksRequest to execute BEGINNING_RESET cancelled", _activeTrain.getActiveTrainName(),task);
                 break;
         }
+    }
+
+    /**
+     * Back at the start of its Transit, a train longer than the Section it
+     * starts from stands on into the Sections after it, which it still holds:
+     * its head is in the furthest of them it stands in, not in the Block it
+     * came back to. Left there, the signal out of that Block, at stop for the
+     * train itself, was the one it waited for, for good. The head is moved on
+     * through the Blocks of those Sections that show occupied. Which Block it
+     * comes into next isn't known until its way on is allocated; the Section
+     * it is taken to be in follows as the train goes on
+     * ({@link #enteredUnseen}).
+     */
+    private void headOnIntoSectionsStoodIn() {
+        AllocatedSection in = _currentAllocatedSection;
+        Block head = _currentBlock;
+        if (in == null || head == null || !_activeTrain.isInAllocatedList(in) || !isLastBlockOnItsWay(in, head)) {
+            return;
+        }
+        boolean moved = false;
+        AllocatedSection next = heldSectionAfter(in);
+        while (next != null) {
+            List<Block> blocks = new ArrayList<>(next.getSection().getBlockList());
+            if (next.getDirection() == Section.REVERSE) {
+                java.util.Collections.reverse(blocks);
+            }
+            boolean throughIt = true;
+            for (Block b : blocks) {
+                if (b.getState() != Block.OCCUPIED) {
+                    throughIt = false;
+                    break;
+                }
+                _previousBlock = head;
+                head = b;
+                moved = true;
+            }
+            next = throughIt ? heldSectionAfter(next) : null;
+        }
+        if (moved) {
+            log.debug("{}: stands on from {} into the Sections after it: its head is in {}",
+                    _activeTrain.getTrainName(), _currentBlock.getDisplayName(USERSYS), head.getDisplayName(USERSYS));
+            Block was = _currentBlock;
+            _currentBlock = head;
+            _nextBlock = null;
+            _activeTrain.setCurrentBlock(was, head);
+        }
+    }
+
+    /** @return true if a Block is the last one of an Allocated Section, the way the train goes through it */
+    private static boolean isLastBlockOnItsWay(AllocatedSection as, Block b) {
+        List<Block> blocks = as.getSection().getBlockList();
+        return !blocks.isEmpty()
+                && blocks.get(as.getDirection() == Section.REVERSE ? 0 : blocks.size() - 1) == b;
+    }
+
+    /** @return the train's allocation of the next Section of its Transit after one, if it holds it; or null */
+    @CheckForNull
+    private AllocatedSection heldSectionAfter(AllocatedSection as) {
+        for (AllocatedSection a : _activeTrain.getAllocatedSectionList()) {
+            if (a != as && a.getSequence() == as.getSequence() + 1) {
+                return a;
+            }
+        }
+        return null;
     }
 
     /**
@@ -5283,10 +5707,18 @@ public class AutoActiveTrain implements ThrottleListener {
          * it, setting its status and starting it again, is done on the layout
          * thread (Swing thread), where the train's sensor and Block events are
          * handled under the same lock.
+         * <p>
+         * A pause once begun runs its time and sets the train going again, also
+         * where the train has left the Section the pause was for, as when it ran on
+         * while stopping: leaving a Section cancels its actions, which interrupts
+         * this thread. Only terminating the train ends it. A train its operator has
+         * stopped meanwhile stays stopped when the pause is up, and one given to
+         * its operator to run by hand stays so.
          */
         @Override
         public void run() {
             // set to pause at a fast ramp rate
+            _taskAfterPause = NO_TASK;
             _pausingActive = true;
             jmri.util.ThreadingUtil.runOnLayout(() -> {
                 // TODO: use stop in section or block?
@@ -5296,8 +5728,7 @@ public class AutoActiveTrain implements ThrottleListener {
             });
             // wait for train to stop
             boolean waitNow = true;
-            boolean keepGoing = true;
-            while (waitNow) {
+            while (waitNow && !_activeTrain.isTerminating()) {
                 try {
                     Thread.sleep(101);
                     if (_autoEngineer != null) {
@@ -5308,47 +5739,73 @@ public class AutoActiveTrain implements ThrottleListener {
                         waitNow = false;
                     }
                 } catch (InterruptedException e) {
-                    log.trace("InterruptedException while waiting to stop for pause-indicates action cancelled.", e);
-                    waitNow = false;
-                    keepGoing = false;
+                    log.trace("InterruptedException while waiting to stop for pause: the train has left the Section", e);
                 }
             }
-            jmri.util.ThreadingUtil.runOnLayout(() -> _activeTrain.setStatus(ActiveTrain.PAUSED));
-            if (keepGoing) {
-                // wait for specified fast clock time
-                Timebase _clock = InstanceManager.getDefault(jmri.Timebase.class);
-                java.beans.PropertyChangeListener _clockListener = (java.beans.PropertyChangeEvent e) -> {
-                    _fastMinutes--;
-                };
-                _clock.addMinuteChangeListener(_clockListener);
-                // wait for fast minutes to tick away
-                waitNow = true;
-                while (waitNow) {
-                    try {
-                        Thread.sleep(501);
-                        if (_fastMinutes <= 0) {
-                            waitNow = false;
-                        }
-                    } catch (InterruptedException e) {
-                        log.trace("InterruptedException indicates action cancelled.", e);
-                        keepGoing = false;
+            jmri.util.ThreadingUtil.runOnLayout(this::showPaused);
+            // wait for specified fast clock time
+            Timebase _clock = InstanceManager.getDefault(jmri.Timebase.class);
+            java.beans.PropertyChangeListener _clockListener = (java.beans.PropertyChangeEvent e) -> {
+                _fastMinutes--;
+            };
+            _clock.addMinuteChangeListener(_clockListener);
+            // wait for fast minutes to tick away
+            waitNow = true;
+            while (waitNow && !_activeTrain.isTerminating()) {
+                try {
+                    Thread.sleep(501);
+                    if (_fastMinutes <= 0) {
+                        waitNow = false;
                     }
+                } catch (InterruptedException e) {
+                    log.trace("InterruptedException while paused: the train has left the Section", e);
                 }
-                _clock.removeMinuteChangeListener(_clockListener);
             }
-            final boolean resume = keepGoing;
-            jmri.util.ThreadingUtil.runOnLayoutEventually(() -> {
-                _pausingActive = false;
-                if (resume) {
-                    // this thread was not interrupted
-                    //   resume running - restore speed, status, and ramp rate
-                    setCurrentRampRate(_savedRampRate);
-                    // Set speed by signal also works if signal missing
-                    // so we dont need to restore a previous value.
-                    _activeTrain.setStatus(ActiveTrain.RUNNING);
-                    setSpeedBySignal();
-                }
-            });
+            _clock.removeMinuteChangeListener(_clockListener);
+            jmri.util.ThreadingUtil.runOnLayoutEventually(this::goOn);
+        }
+
+        /**
+         * @return true if the train has ended, or been given to its operator by
+         *         Go to Manual Mode: its status is no longer the pause's to set.
+         *         Resume Auto Running needs the status it has
+         */
+        private boolean isOver() {
+            int status = _activeTrain.getStatus();
+            return _activeTrain.isTerminating() || status == ActiveTrain.WORKING || status == ActiveTrain.READY;
+        }
+
+        private void showPaused() {
+            if (isOver()) {
+                return;
+            }
+            if (_activeTrain.getStatus() == ActiveTrain.STOPPED) {
+                // its operator stopped it as it was stopping: it pauses if it is resumed before the pause is up
+                setSavedStatus(ActiveTrain.PAUSED);
+            } else {
+                _activeTrain.setStatus(ActiveTrain.PAUSED);
+            }
+        }
+
+        private void goOn() {
+            _pausingActive = false;
+            if (isOver()) {
+                return;
+            }
+            setCurrentRampRate(_savedRampRate);
+            if (_activeTrain.getStatus() == ActiveTrain.STOPPED) {
+                // stopped meanwhile, by its operator or as track power went off: it goes on when it is resumed
+                setSavedStatus(ActiveTrain.RUNNING);
+                return;
+            }
+            _activeTrain.setStatus(ActiveTrain.RUNNING);
+            if (_taskAfterPause != NO_TASK) {
+                executeStopTasks(_taskAfterPause);
+            } else {
+                // Set speed by signal also works if signal missing
+                // so we dont need to restore a previous value.
+                setSpeedBySignal();
+            }
         }
         private int _fastMinutes = 0;
         private int _savedRampRate = RAMP_NONE;
