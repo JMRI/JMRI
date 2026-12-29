@@ -108,6 +108,22 @@ public class DispatcherKeepOffWarrantTrackTest {
         InstanceManager.getDefault(jmri.BlockHolders.class).removeSource(nx);
     }
 
+    /** A route set for a train of Dispatcher's keeps the others off, not that train. */
+    @Test
+    public void testAnEntryExitRouteForTheTrainItself() {
+        Block blk = section.getBlockList().get(0);
+        jmri.TrainRecord own = mock(jmri.TrainRecord.class);
+        when(train.getTrainRecord()).thenReturn(own);
+        InstanceManager.getDefault(jmri.BlockHolders.class).addSource(track -> track == blk
+                ? java.util.List.of(new jmri.BlockHolders.Holding("R1", jmri.BlockHolders.Kind.ENTRY_EXIT,
+                        "Entry/Exit route R1", r -> r == own)) : java.util.List.of());
+        d.setKeepOffEntryExitRoutes(true);
+        assertNull(d.getOtherHolding(section, train), "set for it");
+        assertNotNull(d.getOtherHolding(section, mock(ActiveTrain.class)), "another train");
+        assertNotNull(d.getOtherHolding(section), "any train");
+        d.setKeepOffEntryExitRoutes(false);
+    }
+
     @Test
     public void testAlwaysKeepsOffAManualTrainsTrack() {
         // Manual Trains Hold Track as They Go makes these: no option of Dispatcher's is needed
