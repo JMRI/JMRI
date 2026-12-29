@@ -320,6 +320,59 @@ public class BlockTest {
         assertFalse(b2.isJoinedBySetPath(b1), "known to be set away");
     }
 
+    // Only one neighbour is occupied, and its points were changed for the next train while this one was still
+    // in it, past them: the train that enters can only have come from there.
+    @Test
+    public void testOnlyNeighbourWithPointsChangedBehindTheTrain() throws JmriException {
+        SensorManager sm = new InternalSensorManager(InstanceManager.getDefault(InternalSystemConnectionMemo.class));
+        Turnout t = InstanceManager.turnoutManagerInstance().provideTurnout("IT1");
+        t.setCommandedState(Turnout.CLOSED);
+
+        Block ladder = new Block("SystemName1");
+        Block road = new Block("SystemName2");
+        Sensor s1 = sm.provideSensor("IS1");
+        ladder.setNamedSensor(InstanceManager.getDefault(NamedBeanHandleManager.class).getNamedBeanHandle("IS1", s1));
+        s1.setState(Sensor.ACTIVE);
+        ladder.setValue("Goods");
+        ladder.setDirection(Path.RIGHT);
+        ladder.addPath(new Path(road, Path.RIGHT, Path.LEFT, new BeanSetting(t, Turnout.CLOSED)));
+        road.addPath(new Path(ladder, Path.LEFT, Path.RIGHT));
+
+        t.setCommandedState(Turnout.THROWN);
+        road.goingActive();
+        assertEquals( "Goods", road.getValue());
+        assertEquals( Path.RIGHT, road.getDirection());
+        assertEquals( ladder, Objects.requireNonNull(road.findFromPath()).getBlock());
+    }
+
+    // A train stands in a road of the ladder, whose points are set for another road, and another
+    // train is on the ladder. The detector of the first loses it for a moment: it keeps its own name.
+    @Test
+    public void testLostForAMomentBesideATrainWithPointsSetAway() throws JmriException {
+        SensorManager sm = new InternalSensorManager(InstanceManager.getDefault(InternalSystemConnectionMemo.class));
+        Turnout t = InstanceManager.turnoutManagerInstance().provideTurnout("IT1");
+        t.setCommandedState(Turnout.THROWN);
+
+        Block ladder = new Block("SystemName1");
+        Block road = new Block("SystemName2");
+        Sensor s1 = sm.provideSensor("IS1");
+        ladder.setNamedSensor(InstanceManager.getDefault(NamedBeanHandleManager.class).getNamedBeanHandle("IS1", s1));
+        ladder.addPath(new Path(road, Path.RIGHT, Path.LEFT, new BeanSetting(t, Turnout.CLOSED)));
+        road.addPath(new Path(ladder, Path.LEFT, Path.RIGHT));
+        road.goingActive();
+        road.setValue("Standing");
+        s1.setState(Sensor.ACTIVE);
+        ladder.setValue("Passing");
+        ladder.setDirection(Path.RIGHT);
+
+        road.goingInactive();
+        assertNull( road.getValue());
+        road.goingActive();
+        assertEquals( "Standing", road.getValue());
+        assertNull( road.findFromPath(), "it came from nowhere");
+        JUnitUtil.deregisterBlockManagerShutdownTask();
+    }
+
     // Two occupied neighbours, but points in one of them are set away from this Block:
     // only the other one's train can have entered. The neighbour's own path to this Block
     // names its points; this Block's path back, as Layout Editor makes it, names none.
