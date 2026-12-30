@@ -1270,9 +1270,15 @@ public class AutoAllocate implements Runnable {
     /*
      * Say what a train that isn't given track waits for when something
      * Dispatcher keeps off, such as a manual train, holds track it needs at a
-     * sequence number; and no longer say it when nothing does.
+     * sequence number, or that it is not for a train of its type; and no longer
+     * say it when neither is so.
      */
     private void sayWhatHolds(ActiveTrain at, int seq) {
+        List<Section> choices = at.getTransit().getSectionListBySeq(seq);
+        if (!choices.isEmpty() && choices.stream().allMatch(s -> SectionTrainTypes.isClosedTo(s, at))) {
+            _dispatcher.sayClosedToIt(at, choices.get(0));
+            return;
+        }
         for (Section s : at.getTransit().getSectionListBySeq(seq)) {
             jmri.BlockHolders.Holding other = _dispatcher.heldFrom(at, s);
             if (other != null) {

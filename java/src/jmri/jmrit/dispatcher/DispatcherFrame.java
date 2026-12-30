@@ -2372,8 +2372,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             return null;
         }
         if (SectionTrainTypes.isClosedTo(s, at)) {
-            log.debug("{}: section [{}] is not for train type {}", at.getTrainName(), s.getDisplayName(USERSYS),
-                    at.getTrainTypeText());
+            sayClosedToIt(at, s);
             if (!_AutoAllocate) {
                 JmriJOptionPane.showMessageDialog(dispatcherFrame,
                         Bundle.getMessage("SectionNotForTrainType", s.getDisplayName(USERSYS), at.getTrainTypeText()),
@@ -4211,7 +4210,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         return held[0];
     }
 
-    // what each train has been said to wait for, as another holds it, so that it is said once
+    // what each train has been said to wait for, as another holds it or it is closed to it, so that it is said once
     private final Map<ActiveTrain, String> saidHeld = Collections.synchronizedMap(new WeakHashMap<>());
 
     /**
@@ -4224,6 +4223,21 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
      */
     void sayHeld(@Nonnull ActiveTrain at, @Nonnull Section s, @Nonnull jmri.BlockHolders.Holding other) {
         String now = Bundle.getMessage("WaitingForHeldTrack", s.getDisplayName(), other.getDescription());
+        at.setWaitingFor(now);
+        if (!now.equals(saidHeld.put(at, now))) {
+            log.info("{}: waits for {}", at.getTrainName(), now);
+        }
+    }
+
+    /**
+     * Say, with a train's status and once in the log, that a Section it asks
+     * for is not for its type, and nor is any alternate.
+     *
+     * @param at the train
+     * @param s  the Section
+     */
+    void sayClosedToIt(@Nonnull ActiveTrain at, @Nonnull Section s) {
+        String now = Bundle.getMessage("WaitingForSectionForType", s.getDisplayName(), at.getTrainTypeText());
         at.setWaitingFor(now);
         if (!now.equals(saidHeld.put(at, now))) {
             log.info("{}: waits for {}", at.getTrainName(), now);

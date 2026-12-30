@@ -1741,6 +1741,8 @@ public class AutoActiveTrain implements ThrottleListener {
             setSavedStatus(status);
             _activeTrain.setStatus(ActiveTrain.STOPPED);
             setSpeedImmediate(-1); // emergency stop
+            _activeTrain.setStoppedAs(Bundle.getMessage("StoppedBlockAhead", ahead.getDisplayName(),
+                    current.getDisplayName()));
         } else {
             log.warn("{}: Block {} ahead shows occupied with the train reckoned {} mm into Block {}, {} mm long:"
                     + " not taken as this train entering it",
@@ -2239,6 +2241,8 @@ public class AutoActiveTrain implements ThrottleListener {
                     setSavedStatus(_activeTrain.getStatus());
                     _activeTrain.setStatus(ActiveTrain.STOPPED);
                     setSpeedImmediate(-1); // Estop
+                    _activeTrain.setStoppedAs(Bundle.getMessage("StoppedBlockAhead", b.getDisplayName(),
+                            _nextBlock.getDisplayName()));
                 }
                 log.trace("{}: block going occupied {} is not ahead of_nextBlock - ignored.",
                         _activeTrain.getTrainName(), b.getDisplayName(USERSYS));
@@ -2311,6 +2315,7 @@ public class AutoActiveTrain implements ThrottleListener {
                     setSpeedImmediate(-1); //Estop
                     setSavedStatus(_activeTrain.getStatus());
                     _activeTrain.setStatus(ActiveTrain.STOPPED);
+                    _activeTrain.setStoppedAs(Bundle.getMessage("StoppedNotSeen", b.getDisplayName()));
                 } else if (b == _currentBlock) {
                     AllocatedSection ahead = occupiedAheadUnseen();
                     if (ahead != null) {
@@ -2326,6 +2331,7 @@ public class AutoActiveTrain implements ThrottleListener {
                     setSpeedImmediate(-1); //Estop
                     setSavedStatus(_activeTrain.getStatus());
                     _activeTrain.setStatus(ActiveTrain.STOPPED);
+                    _activeTrain.setStoppedAs(Bundle.getMessage("StoppedNotSeen", b.getDisplayName()));
                 }
                 if (!isStopping() && _dispatcher.getUseOccupiedTrackSpeed()) {
                     setSpeedBySignal();
