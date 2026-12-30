@@ -28,6 +28,8 @@ import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
 
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -1128,6 +1130,60 @@ public class TrainRecordWatcherTest {
         assertEquals(List.of(b[4]), t2.getBlocks(), "T2 not taken back into D");
         clear(b[1]);
         assertEquals(List.of(b[3]), t1.getBlocks(), "T1 taken past C once B emptied");
+    }
+
+    @Test
+    public void testBlockLostForAMomentIsNotEnteredByATrainInItsWay() {
+        // T2 has backed out of C into D, and T1 has come in to C from the other side. C's detector loses T1 for a
+        // moment, while T2 is told to come back: T1 could only have gone into D, where T2 is, so it is still in C
+        Block[] b = line("A", "B", "C", "D", "E");
+        TrainRecord t2 = train("T2", 4, null, nanos);
+        place(t2, true, b[2]);
+        TrainRecord t1 = train("T1", 3, 0.4f, nanos);
+        place(t1, true, b[0]);
+        command(t2, 0.4f, false);
+        occupy(b[3]);
+        clear(b[2]);
+        assertEquals(List.of(b[3]), t2.getBlocks(), "backed into D");
+        occupy(b[1]);
+        clear(b[0]);
+        occupy(b[2]);
+        clear(b[1]);
+        assertEquals(List.of(b[2]), t1.getBlocks());
+        command(t2, 0.4f, true);
+        clear(b[2]);
+        assertEquals(Confidence.ESTIMATED, t1.getConfidence());
+        occupy(b[2]);
+        assertEquals(List.of(b[3]), t2.getBlocks(), "still only in D");
+        assertEquals(List.of(b[2]), t1.getBlocks());
+        assertEquals(Confidence.CONFIRMED, t1.getConfidence());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true", "false"})
+    public void testPointsBeyondABlockLostForAMoment(boolean ledThere) {
+        // as above, with a turnout in C that led to D, or another way, when C's detector lost T1: if another way, T1
+        // may have gone by it, and T2 come in since. A turnout's changes are timed by the real clock: the last of
+        // them is before C is lost, or after
+        nanos = System.nanoTime() - (ledThere ? 0 : 9_000_000_000L);
+        Block[] b = line("B", "C", "D");
+        Turnout t = InstanceManager.getDefault(TurnoutManager.class).provideTurnout("IT1");
+        ThreadingUtil.runOnLayout(() -> t.setCommandedState(ledThere ? Turnout.CLOSED : Turnout.THROWN));
+        b[1].getPaths().stream().filter(x -> x.getBlock() == b[2]).findFirst().orElseThrow()
+                .addSetting(new BeanSetting(t, Turnout.CLOSED));
+        TrainRecord t2 = train("T2", 4, null, nanos);
+        place(t2, true, b[2]);
+        TrainRecord t1 = train("T1", 3, 0.4f, nanos);
+        place(t1, true, b[0]);
+        occupy(b[1]);
+        clear(b[0]);
+        assertEquals(List.of(b[1]), t1.getBlocks());
+        command(t2, 0.4f, true);
+        clear(b[1]);
+        ThreadingUtil.runOnLayout(() -> t.setCommandedState(Turnout.CLOSED));
+        occupy(b[1]);
+        assertEquals(!ledThere, t2.getBlocks().contains(b[1]), "T2 taken to have come in");
+        assertEquals(ledThere ? Confidence.CONFIRMED : Confidence.ESTIMATED, t1.getConfidence());
     }
 
     @Test

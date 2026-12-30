@@ -415,7 +415,9 @@ public class TrainRecordWatcher {
             // a train kept here after the Block emptied: it is seen again, unless another train next to the Block,
             // not known to be standing, may have entered it, as when the kept train went on past a detector that
             // missed it and the train behind has now come in
-            candidates.removeIf(c -> Boolean.FALSE.equals(isMoving(c.record, timeNanos)));
+            DefaultTrainRecord there = kept;
+            candidates.removeIf(c -> Boolean.FALSE.equals(isMoving(c.record, timeNanos))
+                    || standsInItsWay(c.record, there, block, timeNanos, time));
             if (candidates.isEmpty()) {
                 kept.setConfidence(Confidence.CONFIRMED, reason(Reason.Rule.SEEN_AGAIN, block, time));
                 return;
@@ -687,6 +689,48 @@ public class TrainRecordWatcher {
      * seconds: it stops at once, but its detector may report it late.
      */
     static final double STOPPED_AFTER_EMERGENCY_SECONDS = 2;
+
+    /**
+     * Whether a train is in the Block ahead of one kept in a Block whose
+     * detector lost it. The kept train can't then have gone on past it, so
+     * it is the one seen when that Block shows occupied again, though the
+     * other is told to come towards it.
+     *
+     * @param other     the train beside the Block
+     * @param kept      the train kept in the Block
+     * @param block     the Block
+     * @param timeNanos when it went occupied again
+     * @param time      the same moment
+     * @return true if so; false if the other is behind the kept train, or
+     *         that isn't known, or the points lay another way when the Block
+     *         emptied, by which the kept train may have gone
+     */
+    private boolean standsInItsWay(@Nonnull DefaultTrainRecord other, @Nonnull DefaultTrainRecord kept,
+            @Nonnull Block block, long timeNanos, @Nonnull Instant time) {
+        Watched w = watched.get(block);
+        List<Block> blocks = kept.getBlocks();
+        if (w == null || blocks.isEmpty()
+                || timeNanos - w.emptiedNanos > TurnoutTimes.LOOK_BACK_NANOS) {
+            return false; // lost too long ago to say how the points lay then
+        }
+        Block first = blocks.get(0);
+        Block last = blocks.get(blocks.size() - 1);
+        for (Block next : other.getBlocks()) {
+            TrainRecord.TrailEntry into = lastInto(other, next);
+            if (into != null && into.getTimeNanos() > w.emptiedNanos) {
+                continue; // it came there since, so the kept train may have gone through it unseen
+            }
+            boolean ledThere = turnoutTimes == null ? joinedBySetPath(block, next) : block.getPaths().stream()
+                    .anyMatch(p -> p.getBlock() == next && setAt(p, w.emptiedNanos));
+            List<Block> fromFirst = ledThere && first == block ? List.of() : null;
+            List<Block> fromLast = ledThere && last == block && last != first ? List.of() : null;
+            if ((fromFirst != null || fromLast != null) && Boolean.FALSE.equals(isBehind(
+                    new Candidate(kept, next, fromFirst, fromLast, timeNanos, time, false), next, timeNanos))) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     /**
      * Of several trains that could have entered a Block, the one that was
