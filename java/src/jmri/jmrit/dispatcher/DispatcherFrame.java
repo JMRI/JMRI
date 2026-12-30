@@ -3310,8 +3310,11 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                             // The train must have one occupied section.
                             // The train may be sitting in one of its allocated section undetected.
                             if ( foundOne && !hasTrainAnOccupiedSection(as.getActiveTrain())) {
-                                log.warn("[{}]:CheckAutoRelease release section [{}] failed, train has no occupied section",
-                                        as.getActiveTrain().getActiveTrainName(),as.getSectionName());
+                                // an automatic train says so itself, with strict tracking, once it is lost for good
+                                if (as.getActiveTrain().getAutoActiveTrain() == null || !getUseStrictTrainTracking()) {
+                                    log.warn("[{}]:CheckAutoRelease release section [{}] failed, train has no occupied section",
+                                            as.getActiveTrain().getActiveTrainName(),as.getSectionName());
+                                }
                                 foundOne = false;
                             }
 
