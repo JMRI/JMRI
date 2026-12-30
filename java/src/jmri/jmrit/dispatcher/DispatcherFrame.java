@@ -619,7 +619,9 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
     // operational instance variables
     private Thread autoAllocateThread ;
     private static final jmri.NamedBean.DisplayOptions USERSYS = jmri.NamedBean.DisplayOptions.USERNAME_SYSTEMNAME;
-    private final List<ActiveTrain> activeTrainsList = new ArrayList<>();  // list of ActiveTrain objects
+    // changed and read on several threads, such as the layout thread's and the Auto Allocator's, as are the
+    // allocated Sections: each reader works on the list as it was at one moment
+    private final List<ActiveTrain> activeTrainsList = new CopyOnWriteArrayList<>();  // list of ActiveTrain objects
     private final List<java.beans.PropertyChangeListener> _atListeners
             = new ArrayList<>();
     private final List<ActiveTrain> delayedTrains = new ArrayList<>();  // list of delayed Active Trains
@@ -630,7 +632,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
     // Allocator and the requests table, so each change is made whole and each
     // reader works on a copy taken at one moment.
     private final List<AllocationRequest> allocationRequests = new CopyOnWriteArrayList<>();
-    protected final List<AllocatedSection> allocatedSections = new ArrayList<>();  // List of AllocatedSection objects
+    protected final List<AllocatedSection> allocatedSections = new CopyOnWriteArrayList<>();  // List of AllocatedSection objects
     private boolean optionsRead = false;
     private AutoTurnouts autoTurnouts = null;
     private AutoAllocate autoAllocate = null;
@@ -1215,8 +1217,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
     /* Check trainName not in use */
     protected boolean isTrainFree(String rName) {
-        for (int j = 0; j < getActiveTrainsList().size(); j++) {
-            ActiveTrain at = getActiveTrainsList().get(j);
+        for (ActiveTrain at : activeTrainsList) {
             if (rName.equals(at.getTrainName())) {
                 return false;
             }
@@ -1230,8 +1231,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
      * @return true / false
      */
     public boolean isAddressFree(int addr) {
-        for (int j = 0; j < activeTrainsList.size(); j++) {
-            ActiveTrain at = activeTrainsList.get(j);
+        for (ActiveTrain at : activeTrainsList) {
             if (addr == Integer.parseInt(at.getDccAddress())) {
                 return false;
             }
@@ -1494,10 +1494,9 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         }
 
         //Need to find allocation and remove from list.
-        for (int k = allocatedSections.size(); k > 0; k--) {
-            if (at == allocatedSections.get(k - 1).getActiveTrain()
-                    && allocatedSections.get(k - 1).getSection() == s) {
-                releaseAllocatedSection(allocatedSections.get(k - 1), true);
+        for (AllocatedSection as : allocatedSections) {
+            if (at == as.getActiveTrain() && as.getSection() == s) {
+                releaseAllocatedSection(as, true);
             }
         }
         at.removeLastAllocatedSection();
@@ -1996,9 +1995,8 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
     }
 
     private boolean isInAllocatedSection(jmri.Block b) {
-        for (int i = 0; i < allocatedSections.size(); i++) {
-            Section s = allocatedSections.get(i).getSection();
-            if (s.containsBlock(b)) {
+        for (AllocatedSection as : allocatedSections) {
+            if (as.getSection().containsBlock(b)) {
                 return true;
             }
         }
@@ -2340,6 +2338,9 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             return allocateSection(ar, ns, taken);
         } finally {
             taken.forEach(beingAllocated::remove);
+            if (!taken.isEmpty() && refusedMeanwhile.getAndSet(false) && _AutoAllocate) {
+                queueScanOfAllocationRequests(); // for the train that asked for one of them meanwhile
+            }
         }
     }
 
@@ -3329,9 +3330,10 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                                 ActiveTrain at = as.getActiveTrain();
                                 Section ns = as.getNextSection();
                                 AllocatedSection nas = null;
-                                for (int k = 0; (k < allocatedSections.size()) && (nas == null); k++) {
-                                    if (allocatedSections.get(k).getSection() == ns) {
-                                        nas = allocatedSections.get(k);
+                                for (AllocatedSection next : allocatedSections) {
+                                    if (next.getSection() == ns) {
+                                        nas = next;
+                                        break;
                                     }
                                 }
                                 if ((nas == null) || (at.getStatus() == ActiveTrain.WORKING)
@@ -3586,10 +3588,9 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             }
         }
         // release the Allocated Section
-        for (int i = allocatedSections.size(); i > 0; i--) {
-            if (as == allocatedSections.get(i - 1)) {
-                allocatedSections.remove(i - 1);
-            }
+        if (!allocatedSections.remove(as)) {
+            log.debug("Section [{}] released meanwhile", as.getSectionName());
+            return;
         }
         // setting the Section free runs its listeners, so do it on the layout thread
         onLayoutThread(() -> {
@@ -4083,6 +4084,9 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
     private boolean _KeepOffEntryExitRoutes = false;
     // the Sections being allocated, each with its train, until their own state says so
     private final Map<Section, ActiveTrain> beingAllocated = new ConcurrentHashMap<>();
+    // set when a train is refused a Section as another thread was allocating it
+    private final java.util.concurrent.atomic.AtomicBoolean refusedMeanwhile =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
     // looks again at waiting requests when another system lets go of track
     private final jmri.BlockHolders.Source _holdersSource = new jmri.BlockHolders.Source() {
         @Override
@@ -4168,6 +4172,10 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
      * Marked as the train's first and only then looked at, on the layout
      * thread (Swing thread), where a manual train looks for what others hold
      * and takes its own in one go: so the two never both have a Block.
+     * <p>
+     * A Section can also be asked for on two threads at once, as when a train
+     * is started while the Auto Allocator runs: only the first to mark it gets
+     * it.
      *
      * @param at       the train
      * @param sections the Sections
@@ -4175,12 +4183,20 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
      * @return true if they are the train's
      */
     private boolean take(ActiveTrain at, List<Section> sections, List<Section> taken) {
-        if (!keepsOffTrack()) {
-            return true;
-        }
         for (Section s : sections) {
-            beingAllocated.put(s, at);
+            if (taken.contains(s)) {
+                continue;
+            }
+            if (beingAllocated.putIfAbsent(s, at) != null) {
+                log.debug("{}: section [{}] is being allocated already", at.getTrainName(), s.getDisplayName(USERSYS));
+                refusedMeanwhile.set(true);
+                return false;
+            }
             taken.add(s);
+        }
+        if (sections.get(0).getState() != Section.FREE) { // allocated since it was found free
+            log.debug("{}: section [{}] is no longer free", at.getTrainName(), sections.get(0).getDisplayName(USERSYS));
+            return false;
         }
         return !isHeldNow(at, sections);
     }
@@ -4726,11 +4742,11 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
         @Override
         public Object getValueAt(int r, int c) {
-            int rx = r;
-            if (rx >= activeTrainsList.size()) {
+            Object[] trains = activeTrainsList.toArray(); // as it is now: another thread may take one out
+            if (r >= trains.length) {
                 return null;
             }
-            ActiveTrain at = activeTrainsList.get(rx);
+            ActiveTrain at = (ActiveTrain) trains[r];
             switch (c) {
                 case TRANSIT_COLUMN:
                     return (at.getTransit().getSystemName());
@@ -4820,6 +4836,9 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
         @Override
         public void setValueAt(Object value, int row, int col) {
+            if (row >= activeTrainsList.size()) {
+                return; // it has gone since it was clicked
+            }
             if (col == ALLOCATEBUTTON_COLUMN) {
                 // open an allocate window
                 allocateNextRequested(row);
@@ -5164,11 +5183,11 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
         @Override
         public Object getValueAt(int r, int c) {
-            int rx = r;
-            if (rx >= allocatedSections.size()) {
+            Object[] sections = allocatedSections.toArray(); // as it is now: another thread may take one out
+            if (r >= sections.length) {
                 return null;
             }
-            AllocatedSection as = allocatedSections.get(rx);
+            AllocatedSection as = (AllocatedSection) sections[r];
             switch (c) {
                 case TRANSIT_COLUMN:
                     return (as.getActiveTrain().getTransit().getSystemName());

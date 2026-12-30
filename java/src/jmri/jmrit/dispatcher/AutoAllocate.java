@@ -497,7 +497,7 @@ public class AutoAllocate implements Runnable {
                                                     ar) == null))) {
                         // requested Section is currently free and not
                         // occupied
-                        List<ActiveTrain> activeTrainsList = _dispatcher.getActiveTrainsList();
+                        List<ActiveTrain> activeTrainsList = new ArrayList<>(_dispatcher.getActiveTrainsList());
                         if (activeTrainsList.size() == 1) {
                             // this is the only ActiveTrain
                             if (allocateMore(ar)) {
@@ -777,7 +777,7 @@ public class AutoAllocate implements Runnable {
         // no unoccupied Section available, check for Section allocated in same
         // direction as this request
         int dir = ar.getSectionDirection();
-        List<AllocatedSection> allocatedSections = _dispatcher.getAllocatedSectionsList();
+        List<AllocatedSection> allocatedSections = new ArrayList<>(_dispatcher.getAllocatedSectionsList());
         for (int m = 0; m < sList.size(); m++) {
             boolean notFound = true;
             for (int k = 0; (k < allocatedSections.size()) && notFound; k++) {
@@ -1881,7 +1881,7 @@ public class AutoAllocate implements Runnable {
         // returns 'false' if a different ActiveTrain has allocated track
         // between the
         // two trains, returns 'true' otherwise
-        List<AllocatedSection> allocatedSections = _dispatcher.getAllocatedSectionsList();
+        List<AllocatedSection> allocatedSections = new ArrayList<>(_dispatcher.getAllocatedSectionsList());
         List<TransitSection> atsList = at.getTransit().getTransitSectionList();
         int aSeq = getCurrentSequenceNumber(at);
         Section nSec = getCurrentSection(nt);

@@ -1327,10 +1327,12 @@ public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.Ho
         if (as.getSection() == mLastAllocatedSection) {
             mLastAllocatedSection = null;
             mLastAllocOverrideSafe = null;
-            if (!mAllocatedSections.isEmpty()) {
+            // as they are now: another thread may release the rest meanwhile
+            List<AllocatedSection> left = new ArrayList<>(mAllocatedSections);
+            if (!left.isEmpty()) {
                 // the most recent allocation along the Transit, ignoring extra Sections
-                AllocatedSection lastAs = mAllocatedSections.get(mAllocatedSections.size() - 1);
-                for (AllocatedSection a : mAllocatedSections) {
+                AllocatedSection lastAs = left.get(left.size() - 1);
+                for (AllocatedSection a : left) {
                     if (a.getAllocationNumber() > lastAs.getAllocationNumber()) {
                         lastAs = a;
                     }
