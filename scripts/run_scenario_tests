@@ -1,12 +1,13 @@
 #! /bin/bash
 #
-# Run the scenario tests (*ScenarioTest.java), several at once
+# Run the scenario tests, several at once: *ScenarioTest.java, and the others in
+# the first part of .github/scenario-tests.txt
 #
 # These run simulated trains on a test layout in real time, so each spends most
 # of its time waiting. Each class runs in its own JVM, with its own screen and
 # its own settings directory, so they can't disturb each other.
 #
-# The Windows CI jobs leave them out: see .github/scenario-tests.txt
+# The Windows CI jobs leave them out
 #
 # Argument, if present, is how many to run at once; the default is one for each
 # processor
@@ -19,13 +20,20 @@
 
 at_once=${1:-$(nproc)}
 work=temp/scenario-tests
+list=.github/scenario-tests.txt
 rm -rf ./failed_files.txt "${work}"
 mkdir -p "${work}"
 touch ./failed_files.txt
 
-test_files=$(find java/test -name \*ScenarioTest.java | sort)
-if [ -z "${test_files}" ]; then
-    echo "ERROR: No scenario tests found."
+# the first part of the list, up to the tests that other jobs run
+test_files=$(sed '/^# Run by other jobs/,$d; /^\*\*/!d; s/^\*\*/java\/test\/*/' "${list}" \
+    | while read -r pattern; do
+        found=$(find java/test -path "${pattern}")
+        echo "${found:-MISSING ${pattern}}"
+    done | sed '/^$/d' | sort -u)
+if [ -z "${test_files}" ] || grep -q MISSING <<< "${test_files}"; then
+    echo "ERROR: ${list} lists no scenario tests, or some that aren't there:"
+    grep MISSING <<< "${test_files}"
     exit 2
 fi
 
