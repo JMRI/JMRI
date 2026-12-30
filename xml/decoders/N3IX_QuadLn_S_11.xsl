@@ -395,13 +395,13 @@
         </variable>
     </variables>
 
-    <variable item="Servo{$index} RapidStart" CV="{$CV1}" mask="VVXXXXXX" default="0" include="Quad-LN_S_v1">
+    <variable item="Servo{$index} RapidStart" CV="{$CV1}" mask="VVXXXXXX" default="0" include="QLNS_v1">
         <xi:include href="http://jmri.org/xml/decoders/n3ix/RapidStart.xml"/>
     </variable>
-    <variable item="Servo{$index} DriveType" CV="{$CV1}" mask="VXXXXXXX" default="0" include="Quad-LN_S_v3">
+    <variable item="Servo{$index} DriveType" CV="{$CV1}" mask="VXXXXXXX" default="0" include="QLNS_v3">
         <xi:include href="http://jmri.org/xml/decoders/n3ix/DriveType.xml"/>
     </variable>
-    <variable item="Servo{$index} DriveType" CV="{$CV1}" mask="XXXXXXXX" default="0" include="Quad-LN_S_v1">
+    <variable item="Servo{$index} DriveType" CV="{$CV1}" mask="XXXXXXXX" default="0" include="QLNS_v1">
         <enumVal xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder.xsd">
             <enumChoice choice="Servo"/>
         </enumVal>
@@ -427,10 +427,10 @@
                 <enumChoice choice="" />
             </enumVal>
         </variable>
-        <variable item="Servo{$index} JumpStart" CV="{$CV1}" mask="XVXXXXXX" default="0" include="Quad-LN_S_v3">
+        <variable item="Servo{$index} JumpStart" CV="{$CV1}" mask="XVXXXXXX" default="0" include="QLNS_v3">
             <xi:include href="http://jmri.org/xml/decoders/n3ix/JumpStart.xml"/>
         </variable>
-        <variable item="Servo{$index} JumpStart" CV="{$CV1}" mask="XXXXXXXX" default="0" include="Quad-LN_S_v1">
+        <variable item="Servo{$index} JumpStart" CV="{$CV1}" mask="XXXXXXXX" default="0" include="QLNS_v1">
             <enumVal xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder.xsd">
                 <enumChoice choice="Use Speed Setting"/>
             </enumVal>
@@ -447,7 +447,7 @@
                 </variable>
             </variables>
         </variables>
-        <variable item="Servo{$index} DriveOff" CV="{$CV2}" mask="VXXXXXXX" default="0" include="Quad-LN_S_v3">
+        <variable item="Servo{$index} DriveOff" CV="{$CV2}" mask="VXXXXXXX" default="0" include="QLNS_v3">
             <xi:include href="http://jmri.org/xml/decoders/n3ix/DriveOff.xml"/>
         </variable>
 
@@ -486,13 +486,13 @@
                 <relation>eq</relation>
                 <value>1</value>
             </qualifier>
-             <variable item="Servo{$index} Thrown RapidStart" CV="{$CV2}" mask="VVXXXXXX" default="0" include="Quad-LN_S_v1">
+             <variable item="Servo{$index} Thrown RapidStart" CV="{$CV2}" mask="VVXXXXXX" default="0" include="QLNS_v1">
                 <xi:include href="http://jmri.org/xml/decoders/n3ix/RapidStart.xml"/>
             </variable>
-            <variable item="Servo{$index} Thrown JumpStart" CV="{$CV2}" mask="XVXXXXXX" default="0" include="Quad-LN_S_v3">
+            <variable item="Servo{$index} Thrown JumpStart" CV="{$CV2}" mask="XVXXXXXX" default="0" include="QLNS_v3">
                 <xi:include href="http://jmri.org/xml/decoders/n3ix/JumpStart.xml"/>
             </variable>
-            <variable item="Servo{$index} Thrown JumpStart" CV="{$CV2}" mask="XXXXXXXX" default="0" include="Quad-LN_S_v1">
+            <variable item="Servo{$index} Thrown JumpStart" CV="{$CV2}" mask="XXXXXXXX" default="0" include="QLNS_v1">
                 <enumVal xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder.xsd">
                     <enumChoice choice="Use Speed Setting"/>
                 </enumVal>
@@ -536,7 +536,7 @@
             <relation>gt</relation>
             <value>0</value>
         </qualifier>
-        <variable item="Servo{$index} SwitchPoint" CV="{$CV3+1}" mask="VXXXXXXX" default="0" include="Quad-LN_S_v3">
+        <variable item="Servo{$index} SwitchPoint" CV="{$CV3+1}" mask="VXXXXXXX" default="0" include="QLNS_v3">
             <xi:include href="http://jmri.org/xml/decoders/n3ix/SwitchPoint.xml"/>
         </variable>
     </variables>
@@ -1056,23 +1056,23 @@
             </display>
            <label label=" "/>   
            <display  item="Servo{$index} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Turnout Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Turnout Base Addr on QLNS pane</tooltip>
               <label>Address  LT</label>
            </display>
            <display  item="Lock{$index} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Lock Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Lock Base Addr on QLNS pane</tooltip>
               <label>Lock  LT</label>
            </display>
            <display  item="Turn33{$index} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Turnout Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Turnout Base Addr on QLNS pane</tooltip>
               <label>Address  LT</label>
            </display>
            <display  item="Lock33{$index} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Lock Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Lock Base Addr on QLNS pane</tooltip>
               <label>Lock  LT</label>
            </display>
            <display  item="SERVOLock33Span" viewOnly="yes">
-              <tooltip>To change, adjust Lock Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Lock Base Addr on QLNS pane</tooltip>
               <label>Lock  LT</label>
            </display>
             <xsl:call-template name="ServoParams">
@@ -1092,23 +1092,23 @@
             </display>
            <label label=" "/>   
            <display  item="Servo{$index} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Turnout Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Turnout Base Addr on QLNS pane</tooltip>
               <label>Address  LT</label>
            </display>
            <display  item="Lock{$index} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Lock Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Lock Base Addr on QLNS pane</tooltip>
               <label>Lock  LT</label>
            </display>
            <display  item="Turn33{$index} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Turnout Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Turnout Base Addr on QLNS pane</tooltip>
               <label>Address  LT</label>
            </display>
            <display  item="Lock33{$index} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Lock Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Lock Base Addr on QLNS pane</tooltip>
               <label>Lock  LT</label>
            </display>
            <display  item="MAINLock33Span" viewOnly="yes">
-              <tooltip>To change, adjust Lock Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Lock Base Addr on QLNS pane</tooltip>
               <label>Lock  LT</label>
            </display>
             <xsl:call-template name="ServoParams">
@@ -1126,23 +1126,23 @@
             </display>
             <label label=" "/>   
            <display  item="Servo{$index} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Turnout Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Turnout Base Addr on QLNS pane</tooltip>
               <label>Address  LT</label>
            </display>
            <display  item="Lock{$index} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Lock Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Lock Base Addr on QLNS pane</tooltip>
               <label>Lock  LT</label>
            </display>
            <display  item="Turn33{$index+4} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Turnout Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Turnout Base Addr on QLNS pane</tooltip>
               <label>Address  LT</label>
            </display>
            <display  item="Lock33{$index+4} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Lock Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Lock Base Addr on QLNS pane</tooltip>
               <label>Lock  LT</label>
            </display>
            <display  item="AUXLock33Span" viewOnly="yes">
-              <tooltip>To change, adjust Lock Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Lock Base Addr on QLNS pane</tooltip>
               <label>Lock  LT</label>
            </display>
            <xsl:call-template name="ServoParams">
@@ -1160,23 +1160,23 @@
             </display>
            <label label=" "/>   
            <display  item="Servo{$index} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Turnout Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Turnout Base Addr on QLNS pane</tooltip>
               <label>Address  LT</label>
            </display>
            <display  item="Lock{$index} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Lock Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Lock Base Addr on QLNS pane</tooltip>
               <label>Lock  LT</label>
            </display>
            <display  item="Turn33{$index+8} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Turnout Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Turnout Base Addr on QLNS pane</tooltip>
               <label>Address  LT</label>
            </display>
            <display  item="Lock33{$index+8} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Lock Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Lock Base Addr on QLNS pane</tooltip>
               <label>Lock  LT</label>
            </display>
            <display  item="EXPLock33Span" viewOnly="yes">
-              <tooltip>To change, adjust Lock Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Lock Base Addr on QLNS pane</tooltip>
               <label>Lock  LT</label>
            </display>
             <xsl:call-template name="ServoParams">
@@ -1196,23 +1196,23 @@
             </display>
            <label label=" "/>   
            <display  item="Servo{$index} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Turnout Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Turnout Base Addr on QLNS pane</tooltip>
               <label>Address  LT</label>
            </display>
            <display  item="Lock{$index} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Lock Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Lock Base Addr on QLNS pane</tooltip>
               <label>Lock  LT</label>
            </display>
            <display  item="Turn33{$index} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Turnout Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Turnout Base Addr on QLNS pane</tooltip>
               <label>Address  LT</label>
            </display>
            <display  item="Lock33{$index} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Lock Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Lock Base Addr on QLNS pane</tooltip>
               <label>Lock  LT</label>
            </display>
            <display  item="AUXLock33Span" viewOnly="yes">
-              <tooltip>To change, adjust Lock Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Lock Base Addr on QLNS pane</tooltip>
               <label>Lock  LT</label>
            </display>
             <xsl:call-template name="ServoParams">
@@ -1230,23 +1230,23 @@
             </display>
            <label label=" "/>   
            <display  item="Servo{$index} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Turnout Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Turnout Base Addr on QLNS pane</tooltip>
               <label>Address  LT</label>
            </display>
            <display  item="Lock{$index} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Lock Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Lock Base Addr on QLNS pane</tooltip>
               <label>Lock  LT</label>
            </display>
            <display  item="Turn33{$index+4} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Turnout Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Turnout Base Addr on QLNS pane</tooltip>
               <label>Address  LT</label>
            </display>
            <display  item="Lock33{$index+4} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Lock Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Lock Base Addr on QLNS pane</tooltip>
               <label>Lock  LT</label>
            </display>
            <display  item="EXPLock33Span" viewOnly="yes">
-              <tooltip>To change, adjust Lock Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Lock Base Addr on QLNS pane</tooltip>
               <label>Lock  LT</label>
            </display>
             <xsl:call-template name="ServoParams">
@@ -1261,23 +1261,23 @@
             </display>
            <label label=" "/>   
            <display  item="Servo{$index} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Turnout Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Turnout Base Addr on QLNS pane</tooltip>
               <label>Address  LT</label>
            </display>
            <display  item="Lock{$index} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Lock Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Lock Base Addr on QLNS pane</tooltip>
               <label>Lock  LT</label>
            </display>
            <display  item="Turn33{$index} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Turnout Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Turnout Base Addr on QLNS pane</tooltip>
               <label>Address  LT</label>
            </display>
            <display  item="Lock33{$index} Addr" viewOnly="yes">
-              <tooltip>To change, adjust Lock Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Lock Base Addr on QLNS pane</tooltip>
               <label>Lock  LT</label>
            </display>
            <display  item="EXPLock33Span" viewOnly="yes">
-              <tooltip>To change, adjust Lock Base Addr on Quad-LN_S pane</tooltip>
+              <tooltip>To change, adjust Lock Base Addr on QLNS pane</tooltip>
               <label>Lock  LT</label>
            </display>
             <xsl:call-template name="ServoParams">
@@ -1416,11 +1416,11 @@
          </display>
          <label label=" "/>   
          <display  item="Main IO{$index} Addr" viewOnly="yes">
-            <tooltip>To change, adjust Main IO Base Addr on Quad-LN_S pane</tooltip>
+            <tooltip>To change, adjust Main IO Base Addr on QLNS pane</tooltip>
             <label>Address   LS</label>
          </display>
          <display  item="Main IO33{$index} Addr" viewOnly="yes">
-            <tooltip>To change, adjust Main IO Base Addr on Quad-LN_S pane</tooltip>
+            <tooltip>To change, adjust Main IO Base Addr on QLNS pane</tooltip>
             <label>Address   LS</label>
          </display>
          <label label=" "/>   
@@ -1485,11 +1485,11 @@
          </display>
          <label label=" "/>   
          <display  item="Aux IO{$index} Addr" viewOnly="yes">
-            <tooltip>To change, adjust Aux IO Base Addr on Quad-LN_S pane</tooltip>
+            <tooltip>To change, adjust Aux IO Base Addr on QLNS pane</tooltip>
             <label>Address   LS</label>
          </display>
          <display  item="Aux IO33{$index} Addr" viewOnly="yes">
-            <tooltip>To change, adjust Aux IO Base Addr on Quad-LN_S pane</tooltip>
+            <tooltip>To change, adjust Aux IO Base Addr on QLNS pane</tooltip>
             <label>Address   LS</label>
          </display>
          <label label=" "/>   
