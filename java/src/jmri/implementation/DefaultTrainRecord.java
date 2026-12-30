@@ -1,5 +1,6 @@
 package jmri.implementation;
 
+import java.beans.PropertyChangeListener;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -30,6 +31,8 @@ import jmri.LocoAddress;
 import jmri.NamedBean;
 import jmri.TrainRecord;
 import jmri.beans.PropertyChangeSupport;
+import jmri.jmrit.roster.RosterEntry;
+import jmri.util.ThreadingUtil;
 
 /**
  * The default {@link TrainRecord}. Records are made by a
@@ -122,6 +125,12 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
     private List<DetectionMarker> customMarkers = null;
     private final Map<LengthSource, Double> lengths = new EnumMap<>(LengthSource.class);
     private boolean measuredConsistent = false;
+    /** The lead loco's roster entry while it is listened to, for the train's usual length and detection. */
+    private RosterEntry lead = null;
+    /** What the lead loco's roster entry gave when last read. */
+    private Double usualLength = null;
+    private Detection usualDetection = null;
+    private final PropertyChangeListener leadListener = e -> ThreadingUtil.runOnLayoutEventually(this::readLead);
     private boolean disposed = false;
     private final List<Block> blocks = new ArrayList<>();
     private boolean frontKnown = false;
@@ -250,6 +259,46 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         rosterEntries = Collections.unmodifiableList(list);
         registry.rosterEntriesChanged(this);
         firePropertyChange(PROPERTY_ROSTER_ENTRIES, old, getRosterEntries());
+        listenToLead();
+        readLead();
+    }
+
+    /**
+     * Listen to the lead loco's roster entry, and to no other.
+     */
+    private void listenToLead() {
+        BasicRosterEntry first = disposed ? null : getFirstRosterEntry();
+        if (first == lead) {
+            return;
+        }
+        if (lead != null) {
+            lead.removePropertyChangeListener(leadListener);
+        }
+        lead = first instanceof RosterEntry ? (RosterEntry) first : null;
+        if (lead != null) {
+            lead.addPropertyChangeListener(leadListener);
+        }
+    }
+
+    /**
+     * Read the train's usual length and detection from its lead loco's roster
+     * entry, and tell of any change.
+     */
+    private void readLead() {
+        if (disposed) {
+            return;
+        }
+        Double length = lead == null ? null : lead.getTrainLengthMm();
+        if (!Objects.equals(length, usualLength)) {
+            usualLength = length;
+            firePropertyChange(PROPERTY_LENGTHS, null, null);
+        }
+        Detection usual = lead == null ? null : lead.getTrainDetection();
+        if (usual != usualDetection) {
+            List<DetectionMarker> old = getMarkers();
+            usualDetection = usual;
+            firePropertyChange(PROPERTY_DETECTION, old, getMarkers());
+        }
     }
 
     /**
@@ -340,13 +389,31 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
     @Override
     @Nonnull
     public Detection getDetection() {
-        return detection;
+        return detectionSet || usualDetection == null ? detection : usualDetection;
     }
 
     /** {@inheritDoc} */
     @Override
     public boolean isDetectionSet() {
+        return detectionSet || usualDetection != null;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean isDetectionEntered() {
         return detectionSet;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    @InvokeOnLayoutThread
+    public void clearDetection() {
+        checkNotDisposed();
+        List<DetectionMarker> old = getMarkers();
+        detectionSet = false;
+        detection = Detection.ENTIRE_TRAIN;
+        customMarkers = null;
+        firePropertyChange(PROPERTY_DETECTION, old, getMarkers());
     }
 
     /** {@inheritDoc} */
@@ -358,14 +425,14 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         if (detection == Detection.CUSTOM) {
             throw new IllegalArgumentException("set a custom list of markers with setCustomMarkers");
         }
-        detectionSet = true;
-        if (detection == this.detection) {
-            return;
-        }
         List<DetectionMarker> old = getMarkers();
+        boolean same = detection == getDetection();
+        detectionSet = true;
         this.detection = detection;
         customMarkers = null;
-        firePropertyChange(PROPERTY_DETECTION, old, getMarkers());
+        if (!same) {
+            firePropertyChange(PROPERTY_DETECTION, old, getMarkers());
+        }
     }
 
     /** {@inheritDoc} */
@@ -383,12 +450,12 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
                 throw new IllegalArgumentException("a whole-train marker is only for Entire Train");
             }
         }
-        detectionSet = true;
         List<DetectionMarker> list = Collections.unmodifiableList(new ArrayList<>(markers));
         if (detection == Detection.CUSTOM && list.equals(customMarkers)) {
             return;
         }
         List<DetectionMarker> old = getMarkers();
+        detectionSet = true;
         detection = Detection.CUSTOM;
         customMarkers = list;
         firePropertyChange(PROPERTY_DETECTION, old, getMarkers());
@@ -401,7 +468,7 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         if (detection == Detection.CUSTOM) {
             return customMarkers;
         }
-        return DetectionMarker.forDetection(detection);
+        return DetectionMarker.forDetection(getDetection());
     }
 
     /** {@inheritDoc} */
@@ -420,6 +487,9 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
             }
             return sum;
         }
+        if (source == LengthSource.ROSTER_DEFAULT) {
+            return usualLength;
+        }
         return lengths.get(source);
     }
 
@@ -434,6 +504,9 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         }
         if (source == LengthSource.MEASURED) {
             throw new IllegalArgumentException("set a measured length with setMeasuredLength");
+        }
+        if (source == LengthSource.ROSTER_DEFAULT) {
+            throw new IllegalArgumentException("the train's usual length comes from its lead loco's roster entry");
         }
         checkLength(mm);
         if (Objects.equals(mm, lengths.get(source))) {
@@ -469,8 +542,10 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
     @CheckForNull
     public Double getHoldingLength() {
         Double longest = null;
+        boolean wholeKnown = getLength(LengthSource.ENTERED) != null || getLength(LengthSource.OPERATIONS) != null
+                || getLength(LengthSource.TRAIN_COMPONENTS) != null;
         for (LengthSource s : LengthSource.values()) {
-            Double l = getLength(s);
+            Double l = s == LengthSource.ROSTER_DEFAULT && wholeKnown ? null : getLength(s);
             if (l != null && (longest == null || l > longest)) {
                 longest = l;
             }
@@ -1163,6 +1238,7 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
     @InvokeOnLayoutThread
     public void dispose() {
         disposed = true;
+        listenToLead();
     }
 
     @Override

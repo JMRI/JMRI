@@ -89,6 +89,19 @@ public class TrainRecordXmlTest {
     }
 
     @Test
+    public void testRosterDefaultsNotStoredForTheTrain() {
+        RosterEntry lead = loco("47012");
+        lead.setTrainLengthMm(2300.0);
+        lead.setTrainDetection(Detection.HEAD_ONLY);
+        TrainRecord r = manager.newRecord("Coal empties");
+        r.setRosterEntries(List.of(lead));
+        assertEquals(Detection.HEAD_ONLY, r.getDetection());
+        Element e = TrainRecordXml.store(r);
+        assertNull(e.getAttribute(TrainRecordXml.DETECTION), "the roster's, which may change");
+        assertNull(e.getAttribute(TrainRecordXml.ENTERED_LENGTH));
+    }
+
+    @Test
     public void testRoundTrip() {
         TrainRecord r = fullRecord();
         TrainRecord plain = manager.newRecord("Light engine");

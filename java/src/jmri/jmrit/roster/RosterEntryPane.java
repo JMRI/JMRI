@@ -14,6 +14,7 @@ import javax.swing.text.*;
 import jmri.DccLocoAddress;
 import jmri.InstanceManager;
 import jmri.LocoAddress;
+import jmri.TrainRecord;
 import jmri.jmrit.DccLocoAddressSelector;
 import jmri.jmrit.decoderdefn.DecoderFile;
 import jmri.jmrit.decoderdefn.DecoderIndexFile;
@@ -37,6 +38,13 @@ public class RosterEntryPane extends javax.swing.JPanel {
     JSpinner maxSpeedSpinner = new JSpinner(); // percentage stored as fraction
     JTextField frontOverhang = new JTextField(5);
     JTextField rearOverhang = new JTextField(5);
+    JTextField trainLength = new JTextField(7);
+    /** The Train Detection choices, in the order the box lists them after "not set". */
+    private static final List<TrainRecord.Detection> DETECTIONS = List.of(TrainRecord.Detection.ENTIRE_TRAIN,
+            TrainRecord.Detection.HEAD_ONLY, TrainRecord.Detection.HEAD_AND_TAIL);
+    JComboBox<String> trainDetection = new JComboBox<>(new String[]{
+        Bundle.getMessage("TrainDetectionNotSet"), Bundle.getMessage("TrainDetectionEntireTrain"),
+        Bundle.getMessage("TrainDetectionHeadOnly"), Bundle.getMessage("TrainDetectionHeadAndTail")});
     JCheckBox locoDataEnabled = new JCheckBox();
 
     JTextField roadNumber = new JTextField(30);
@@ -279,6 +287,21 @@ public class RosterEntryPane extends javax.swing.JPanel {
         gbLayout.setConstraints(overhangs, cR);
         super.add(overhangs);
 
+        cL.gridy++;
+        JLabel trainLabel = new JLabel(Bundle.getMessage("FieldTrainLength") + ":");
+        gbLayout.setConstraints(trainLabel, cL);
+        super.add(trainLabel);
+        JPanel train = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
+        trainLength.getAccessibleContext().setAccessibleName(Bundle.getMessage("FieldTrainLength"));
+        trainLength.setToolTipText(Bundle.getMessage("ToolTipTrainLength"));
+        trainDetection.getAccessibleContext().setAccessibleName(Bundle.getMessage("FieldTrainDetection"));
+        trainDetection.setToolTipText(Bundle.getMessage("ToolTipTrainDetection"));
+        train.add(trainLength);
+        train.add(new JLabel(Bundle.getMessage("FieldTrainDetection")));
+        train.add(trainDetection);
+        cR.gridy = cL.gridy;
+        gbLayout.setConstraints(train, cR);
+        super.add(train);
 
 
 
@@ -468,6 +491,10 @@ public class RosterEntryPane extends javax.swing.JPanel {
                 || !overhangText(r.getWheelOverhangMm(false)).equals(overhangText(overhang(rearOverhang)))) {
             return true;
         }
+        if (!overhangText(r.getTrainLengthMm()).equals(overhangText(trainLength()))
+                || r.getTrainDetection() != trainDetection()) {
+            return true;
+        }
         DccLocoAddress a = addrSel.getAddress();
         if (a == null) {
             return !r.getDccAddress().isEmpty();
@@ -521,11 +548,36 @@ public class RosterEntryPane extends javax.swing.JPanel {
         r.setLocoDataEnabled(locoDataEnabled.isSelected());
         r.setWheelOverhangMm(true, overhang(frontOverhang));
         r.setWheelOverhangMm(false, overhang(rearOverhang));
+        r.setTrainLengthMm(trainLength());
+        r.setTrainDetection(trainDetection());
    }
 
     /**
-     * @param field a wheel overhang field
-     * @return its overhang in millimetres, or null if it is blank or not a
+     * @return the train length entered, in millimetres, or null if it is blank
+     *         or not a length
+     */
+    private Double trainLength() {
+        Double mm = overhang(trainLength);
+        return mm == null || mm == 0 ? null : mm;
+    }
+
+    /**
+     * @return the Train Detection chosen, or null if none is
+     */
+    private TrainRecord.Detection trainDetection() {
+        int i = trainDetection.getSelectedIndex();
+        return i <= 0 ? null : DETECTIONS.get(i - 1);
+    }
+
+    private void showTrain(RosterEntry r) {
+        trainLength.setText(overhangText(r.getTrainLengthMm()));
+        TrainRecord.Detection d = r.getTrainDetection();
+        trainDetection.setSelectedIndex(d == null ? 0 : DETECTIONS.indexOf(d) + 1);
+    }
+
+    /**
+     * @param field a wheel overhang field, or another length
+     * @return its length in millimetres, or null if it is blank or not a
      *         length
      */
     private static Double overhang(JTextField field) {
@@ -578,6 +630,7 @@ public class RosterEntryPane extends javax.swing.JPanel {
         locoDataEnabled.setSelected(r.isLocoDataEnabled());
         frontOverhang.setText(overhangText(r.getWheelOverhangMm(true)));
         rearOverhang.setText(overhangText(r.getWheelOverhangMm(false)));
+        showTrain(r);
     }
 
     public void setDccAddress(String a) {

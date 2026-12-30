@@ -608,9 +608,20 @@ public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.Ho
         } else {
             trainRecord.setCustomMarkers(detectionMarkers);
         }
-        trainRecord.setLength(TrainRecord.LengthSource.ENTERED,
-                maxTrainLengthMM > 0 ? Double.valueOf(maxTrainLengthMM) : null);
+        if (maxTrainLengthMM > 0) {
+            lengthRecorded = Double.valueOf(maxTrainLengthMM);
+            trainRecord.setLength(TrainRecord.LengthSource.ENTERED, lengthRecorded);
+        } else if (lengthRecorded != null) {
+            // only a length this gave: one entered for the train elsewhere is left as it is
+            if (lengthRecorded.equals(trainRecord.getLength(TrainRecord.LengthSource.ENTERED))) {
+                trainRecord.setLength(TrainRecord.LengthSource.ENTERED, null);
+            }
+            lengthRecorded = null;
+        }
     }
+
+    /** The Max Train Length last given to the train's record, or null if none. */
+    private Double lengthRecorded = null;
 
     /**
      * @param detection a Train Detection setting

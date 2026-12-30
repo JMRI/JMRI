@@ -126,6 +126,10 @@ public class ActiveTrainRecordsTest {
         at.setMaxTrainLengthMM(0);
         assertEquals(Detection.ENTIRE_TRAIN, r.getDetection(), "changes are recorded too");
         assertNull(r.getLength(LengthSource.ENTERED), "no Max Train Length, no entered length");
+
+        r.setLength(LengthSource.ENTERED, 800.0); // as in Train Positions
+        at.setMaxTrainLengthMM(0);
+        assertEquals(Double.valueOf(800.0), r.getLength(LengthSource.ENTERED), "not Dispatcher's to clear");
     }
 
     @Test
