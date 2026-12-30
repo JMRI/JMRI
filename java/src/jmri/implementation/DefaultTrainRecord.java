@@ -15,12 +15,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
 
 import jmri.BasicRosterEntry;
 import jmri.Block;
+import jmri.DccLocoAddress;
 import jmri.IdTag;
 import jmri.InvokeOnLayoutThread;
 import jmri.LocoAddress;
@@ -83,6 +86,19 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         }
 
         /**
+         * Is the loco with an address already in another train that is on
+         * the layout, by its roster entry?
+         *
+         * @param record  the record asking
+         * @param address the loco's address
+         * @return true if another placed record has a roster entry with it
+         * @since 5.19.4
+         */
+        default boolean isRosterLocoOfAnother(@Nonnull TrainRecord record, @Nonnull LocoAddress address) {
+            return false;
+        }
+
+        /**
          * Told after the record is renamed.
          *
          * @param record the record
@@ -90,6 +106,11 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         default void nameChanged(@Nonnull TrainRecord record) {
         }
     }
+
+    /** A DCC address in full: its number, then S for a short one or L for a long one. */
+    private static final Pattern ADDRESS_NAME = Pattern.compile("([1-9][0-9]{0,4})\\(([SL])\\)"); // NOI18N
+    private static final int HIGHEST_SHORT_ADDRESS = 127;
+    private static final int HIGHEST_LONG_ADDRESS = 10239;
 
     private final Registry registry;
     private String name;
@@ -616,6 +637,12 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
     @Nonnull
     public List<LocoAddress> getLocoAddresses() {
         List<LocoAddress> addresses = new ArrayList<>();
+        if (rosterEntries.isEmpty()) {
+            LocoAddress named = addressInName(name);
+            if (named != null && !registry.isRosterLocoOfAnother(this, named)) {
+                addresses.add(named);
+            }
+        }
         for (BasicRosterEntry e : rosterEntries) {
             LocoAddress a = e.getDccLocoAddress();
             if (a != null) {
@@ -623,6 +650,25 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
             }
         }
         return addresses;
+    }
+
+    /**
+     * @param name a train's name
+     * @return the DCC address it is, written in full as
+     *         {@link DccLocoAddress#toString()} writes it, such as 42(S) or
+     *         1234(L); null for any other name, a number alone included: that
+     *         doesn't say whether it is an address, nor a short or a long one
+     */
+    @CheckForNull
+    private static LocoAddress addressInName(@Nonnull String name) {
+        Matcher m = ADDRESS_NAME.matcher(name);
+        if (!m.matches()) {
+            return null;
+        }
+        int number = Integer.parseInt(m.group(1));
+        boolean isLong = "L".equals(m.group(2)); // NOI18N
+        return number > (isLong ? HIGHEST_LONG_ADDRESS : HIGHEST_SHORT_ADDRESS) ? null
+                : new DccLocoAddress(number, isLong);
     }
 
     /** {@inheritDoc} */
