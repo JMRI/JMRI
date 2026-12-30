@@ -1316,6 +1316,13 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
             TrainRecord.TrailEntry into = entryInto(r, in);
             Block from = into == null ? null : into.getFrom();
             boolean rearFirst = into != null && into.getEnd() == TrainRecord.End.REAR;
+            TrainRecord.TrailEntry out = from == null ? lastOutOf(r, in) : null;
+            if (out != null) {
+                // put down here, it has been into the next Block and back: the end that went there is at that end,
+                // as the front is of a train that came in from there rear first
+                from = out.getBlock();
+                rearFirst = out.getEnd() == TrainRecord.End.FRONT;
+            }
             for (Block b : joined(in, sides.in)) {
                 boolean both = b == from && isAtBothEnds(in, b);
                 if (both || (b == from) == rearFirst) {
@@ -1392,6 +1399,18 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
      */
     static double throughMm(Block block, Block from, Block to) {
         return from == to ? block.getLengthMm() : block.getRouteLengthMm(from, to);
+    }
+
+    /** @return when, and by which end, the train last went from a Block into another; null if that isn't known */
+    @CheckForNull
+    private static TrainRecord.TrailEntry lastOutOf(TrainRecord r, Block in) {
+        List<TrainRecord.TrailEntry> trail = r.getTrail();
+        for (int i = trail.size() - 1; i >= 0 && trail.get(i).getBlock() != in; i--) {
+            if (trail.get(i).getFrom() == in && trail.get(i).getEnd() != null) {
+                return trail.get(i);
+            }
+        }
+        return null;
     }
 
     @CheckForNull

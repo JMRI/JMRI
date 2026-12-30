@@ -723,6 +723,39 @@ public class ManualTrainHoldsTest {
     }
 
     /**
+     * A train put down in F runs front first into G, and backs again, wholly
+     * into F. It came into F from no Block, but G is still beyond its front,
+     * and E beyond its rear: going rear first, it holds E.
+     */
+    @Test
+    public void testPutDownThenBackedWhollyIntoItsBlock() {
+        Block e = detected("E");
+        Block f = detected("F");
+        Block g = detected("G");
+        e.addPath(new Path(f, 0, 0));
+        f.addPath(new Path(e, 0, 0));
+        f.addPath(new Path(g, 0, 0));
+        g.addPath(new Path(f, 0, 0));
+        nanos = System.nanoTime() - 10_000_000_000L;
+        set(f, Sensor.ACTIVE);
+        ThreadingUtil.runOnLayout(() -> record.place(List.of(f), true));
+        driven(true, 0.5f);
+        set(g, Sensor.ACTIVE);
+        driven(true, 0.0f);
+        driven(false, 0.5f);
+        set(g, Sensor.INACTIVE);
+        assertEquals(List.of(f), record.getBlocks(), "all of it in F");
+
+        ManualTrainHolds.Sides sides = ManualTrainHolds.sides(record);
+        assertEquals(Set.of(g), sides.front, "beyond its front");
+        assertEquals(Set.of(e), sides.rear, "beyond its rear");
+        nanos = System.nanoTime();
+        driven(false, 0.5f);
+        holds.setActive(true);
+        JUnitUtil.waitFor(() -> holds.getHeld(record).equals(Set.of(e, f)), "holds E, where it is going: " + holds.getHeld(record));
+    }
+
+    /**
      * E and F are a circuit of two Blocks, each joined to the other at both
      * its ends. A train that has run from E into F goes on into E again: E is
      * beyond both ends of it. Its loco has a speed profile, so where it is in
