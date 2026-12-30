@@ -146,6 +146,91 @@ public class TimedBlockRunsTest {
         assertEquals(0, throttle.getSpeedSetting());
     }
 
+    private void assertStoppedAndFailed(String reason) {
+        JUnitUtil.waitFor(() -> failed != null, "stopped");
+        assertTrue(failed.contains(reason), failed);
+        assertEquals(0, throttle.getSpeedSetting());
+        assertEquals(-1, speed, "not measured");
+    }
+
+    /** The timed Block's sensor misses the loco: it is stopped as soon as it is seen beyond. */
+    @Test
+    public void testBlockNotSeen() {
+        run(0.5f, true, 60);
+        set(start, Sensor.INACTIVE);
+        set(finish, Sensor.ACTIVE);
+        assertStoppedAndFailed("reached IS3 but was not seen by IS2");
+    }
+
+    @Test
+    public void testBlockNotSeenInReverse() {
+        run(0.5f, true, 60);
+        cross(true);
+        JUnitUtil.waitFor(() -> speed >= 0, "measured");
+        run(0.5f, false, 60);
+        set(finish, Sensor.INACTIVE);
+        set(start, Sensor.ACTIVE);
+        assertStoppedAndFailed("reached IS1 but was not seen by IS2");
+    }
+
+    /** The finish sensor misses the loco: it is stopped once the timed Block has stayed clear. */
+    @Test
+    public void testFinishNotSeen() {
+        runs.dropOutMs = 50;
+        run(0.5f, true, 60);
+        set(middle, Sensor.ACTIVE);
+        set(start, Sensor.INACTIVE);
+        set(middle, Sensor.INACTIVE);
+        assertStoppedAndFailed("left IS2 but was not seen by IS3");
+    }
+
+    @Test
+    public void testStartNotSeenInReverse() {
+        runs.dropOutMs = 50;
+        run(0.5f, true, 60);
+        cross(true);
+        JUnitUtil.waitFor(() -> speed >= 0, "measured");
+        run(0.5f, false, 60);
+        set(middle, Sensor.ACTIVE);
+        set(finish, Sensor.INACTIVE);
+        set(middle, Sensor.INACTIVE);
+        assertStoppedAndFailed("left IS2 but was not seen by IS1");
+    }
+
+    /** The same while it is taken back between two runs forward. */
+    @Test
+    public void testStartNotSeenWhenTakenBack() {
+        runs.dropOutMs = 50;
+        run(0.5f, true, 60);
+        cross(true);
+        JUnitUtil.waitFor(() -> speed >= 0, "measured");
+        run(0.5f, true, 60);
+        assertFalse(throttle.getIsForward(), "taken back");
+        set(middle, Sensor.ACTIVE);
+        set(finish, Sensor.INACTIVE);
+        set(middle, Sensor.INACTIVE);
+        assertStoppedAndFailed("left IS2 but was not seen by IS1");
+    }
+
+    /** A brief drop-out of the timed Block changes nothing. */
+    @Test
+    public void testBriefDropOut() {
+        runs.dropOutMs = 500;
+        run(0.5f, true, 60);
+        set(middle, Sensor.ACTIVE);
+        set(middle, Sensor.INACTIVE);
+        set(middle, Sensor.ACTIVE);
+        JUnitUtil.waitFor(700); // past the time allowed, had it stayed clear
+        assertNull(failed);
+        assertEquals(0.5f, throttle.getSpeedSetting(), 1e-4f, "still running");
+        nanos.addAndGet(2_000_000_000L);
+        set(finish, Sensor.ACTIVE);
+        set(middle, Sensor.INACTIVE);
+        JUnitUtil.waitFor(() -> speed >= 0, "measured");
+        assertEquals(150, speed, 0.01, "timed from when it was first seen");
+        assertNull(failed);
+    }
+
     @Test
     public void testCancel() {
         run(0.5f, true, 0.1);

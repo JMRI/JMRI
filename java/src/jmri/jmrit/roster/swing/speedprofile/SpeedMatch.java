@@ -455,7 +455,10 @@ class SpeedMatch {
         } else if (error == null) {
             startTimer(writeIntervalMs, w.then);
         } else if (restoring) {
-            restored(error);
+            if (restoreError == null) {
+                restoreError = error;
+            }
+            startTimer(writeIntervalMs, w.then); // the other CV may still be written
         } else {
             log.warn("CV {} not written: {}", w.cv, error);
             end(Bundle.getMessage("MatchNotWritten", w.cv, error), false);
@@ -465,6 +468,8 @@ class SpeedMatch {
     private String outcome;
     private boolean completed;
     private boolean restoring = false;
+    // why the momentum, or part of it, couldn't be put back, or null
+    private String restoreError = null;
 
     /**
      * End the match, however it went: stop the loco, wait for a write being
@@ -498,7 +503,7 @@ class SpeedMatch {
             return;
         }
         writeCv("3", options.momentum.getAcceleration(),
-                () -> writeCv("4", options.momentum.getDeceleration(), () -> restored(null)));
+                () -> writeCv("4", options.momentum.getDeceleration(), () -> restored(restoreError)));
     }
 
     /** Say how it went, and how putting the momentum back did. */

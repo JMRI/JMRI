@@ -276,6 +276,18 @@ public class SpeedMatchTest {
         jmri.util.JUnitAppender.assertWarnMessageStartsWith("Speed matching: Momentum NOT put back");
     }
 
+    /** CV 3 gets no reply when the momentum is put back: CV 4 is put back all the same. */
+    @Test
+    public void testSecondMomentumCvPutBackWithoutTheFirst() {
+        decoder.silent = 3;
+        start(p -> 16 * p, true);
+        assertEquals(List.of("3=0", "3=12", "4=7"), decoder.writes);
+        assertEquals(7, decoder.cvs.get(4));
+        assertTrue(outcome.endsWith("Momentum NOT put back (no reply): set CV 3 to 12 and CV 4 to 7."), outcome);
+        jmri.util.JUnitAppender.assertWarnMessageStartsWith("CV 3 not written");
+        jmri.util.JUnitAppender.assertWarnMessageStartsWith("Speed matching: Momentum NOT put back");
+    }
+
     @Test
     public void testPowerOffWhenItEnds() throws JmriException {
         JUnitUtil.initDebugPowerManager();

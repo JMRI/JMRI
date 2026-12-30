@@ -24,7 +24,8 @@ import jmri.util.ThreadingUtil;
  * enough to be up to speed when it comes back.
  * <p>
  * A loco that doesn't reach a sensor in time is taken back to where it
- * started, and the run gives a speed of 0.
+ * started, and the run gives a speed of 0. One that gets past a sensor that
+ * didn't see it is stopped, and the run fails.
  *
  * @author Keith Bruce Copyright (C) 2026
  * @since 5.19.4
@@ -51,6 +52,8 @@ class TimedBlockRuns implements SpeedRuns {
     int stopMs = 1000;
     /** How long moving it may take, to reach or clear a sensor. */
     int moveTimeoutMs = 120000;
+    /** How long the timed Block may read clear before the sensor beyond is active: longer than a brief drop-out. */
+    int dropOutMs = 2000;
 
     private Phase phase = Phase.IDLE;
     private boolean atStart = true;
@@ -63,6 +66,7 @@ class TimedBlockRuns implements SpeedRuns {
     private double speed;
     private double uncertainty;
     private Timer timer;
+    private Timer dropOutTimer;       // runs while the timed Block reads clear with the loco in it
     private Runnable ranOn;
 
     private final PropertyChangeListener sensorListener = this::sensorChanged;
@@ -156,6 +160,8 @@ class TimedBlockRuns implements SpeedRuns {
                     enteredNanos = nanos;
                     phase = Phase.IN_BLOCK;
                     startTimer(timeoutMs, this::tooSlow);
+                } else if (sensor == endSensor(forward) && active) {
+                    fail(Bundle.getMessage("MatchBlockNotSeen", blockSensor.getDisplayName(), sensor.getDisplayName()));
                 }
                 break;
             case IN_BLOCK:
@@ -165,11 +171,18 @@ class TimedBlockRuns implements SpeedRuns {
                     go(forward, moveSetting);
                     startTimer(moveTimeoutMs, () -> fail(Bundle.getMessage("MatchNotCleared", blockSensor.getDisplayName())));
                     clearIfOut();
+                } else if (sensor == blockSensor) {
+                    checkDropOut(active);
                 }
                 break;
             case CROSSING_BACK:
-            case CLEARING:
             case RECOVERING:
+                if (sensor == blockSensor) {
+                    checkDropOut(active);
+                }
+                clearIfOut();
+                break;
+            case CLEARING:
                 clearIfOut();
                 break;
             case RUNNING_ON:
@@ -209,9 +222,25 @@ class TimedBlockRuns implements SpeedRuns {
         startTimer(runOnMs, ranOn);
     }
 
+    /** The timed Block's sensor has changed with the loco in it: if it stays clear the loco has left, unseen. */
+    private void checkDropOut(boolean active) {
+        stopDropOutTimer();
+        if (!active) {
+            dropOutTimer = new Timer(dropOutMs, e -> endNotSeen());
+            dropOutTimer.setRepeats(false);
+            dropOutTimer.start();
+        }
+    }
+
+    private void endNotSeen() {
+        fail(Bundle.getMessage("MatchEndNotSeen", blockSensor.getDisplayName(), endSensor(moving).getDisplayName()));
+    }
+
     private void tooSlow() {
         if (blockSensor.getKnownState() == Sensor.ACTIVE) {
             stop(() -> move(Phase.RECOVERING, !forward));
+        } else if (phase == Phase.IN_BLOCK) {
+            endNotSeen();
         } else {
             stop(this::done); // it hasn't left the Block it was in
         }
@@ -259,6 +288,14 @@ class TimedBlockRuns implements SpeedRuns {
         if (timer != null) {
             timer.stop();
             timer = null;
+        }
+        stopDropOutTimer();
+    }
+
+    private void stopDropOutTimer() {
+        if (dropOutTimer != null) {
+            dropOutTimer.stop();
+            dropOutTimer = null;
         }
     }
 }
