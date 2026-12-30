@@ -216,6 +216,18 @@ layout.remove(train)
       <p>For a loco in the roster, use <code>SimulatedLoco.builder(entry)</code> with its roster
       entry instead of its address.</p>
 
+      <p>A script can also leave part of a train behind, and couple to it again<span class="since">since 5.19.4</span>.
+      This parts the train 150 mm from its front, just behind the loco:</p>
+      <pre style="font-family: monospace;">
+stock = layout.uncouple(train, 150)
+...
+layout.coupleWhenTouching(train, stock)
+</pre>
+
+      <p>The stock stays where it is left and shows its Blocks occupied as its
+      <code>detection</code> says. The second line has the two couple when they next touch, at
+      either end of the stock, so a loco can run round its train. Without it they collide.</p>
+
       <h2 id="uses">What they are for</h2>
 
       <ul>

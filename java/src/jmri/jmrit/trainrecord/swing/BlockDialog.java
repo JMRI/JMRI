@@ -64,6 +64,10 @@ public class BlockDialog extends JmriJFrame {
     private final JPanel holds = new JPanel();
     private final JTextArea why = new JTextArea(4, 40);
     private final JButton trustAgain = new JButton(Bundle.getMessage("WarningsTrustAgain"));
+    private final JButton uncoupled = UncoupleAndJoin.button("ButtonUncoupled",
+            () -> UncoupleAndJoin.askUncoupled(this, chosenHere()));
+    private final JButton joined = UncoupleAndJoin.button("ButtonJoined",
+            () -> UncoupleAndJoin.askJoined(this, chosenHere()));
     private final HistoryModel historyModel = new HistoryModel();
     private final List<TrainRecord> listenedTo = new ArrayList<>();
     private final PropertyChangeListener changed = e -> refresh();
@@ -172,6 +176,13 @@ public class BlockDialog extends JmriJFrame {
         trainHere.setAlignmentX(LEFT_ALIGNMENT);
         trainHere.setToolTipText(Bundle.getMessage("BlockDialogTrainHereHint"));
         main.add(trainHere);
+        JPanel dividing = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 5));
+        dividing.setAlignmentX(LEFT_ALIGNMENT);
+        dividing.add(uncoupled);
+        dividing.add(Box.createHorizontalStrut(5));
+        dividing.add(joined);
+        main.add(dividing);
+        trainHere.addActionListener(e -> updateDividing());
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING));
         clear.setToolTipText(Bundle.getMessage("BlockDialogClearHint"));
@@ -218,6 +229,23 @@ public class BlockDialog extends JmriJFrame {
             m.addPropertyChangeListener(TrainRecordManager.PROPERTY_UNTRUSTED, recordsChanged);
         }
         refresh();
+    }
+
+    /**
+     * @return the train chosen, if it is in this Block and can be divided or
+     *         joined to stock; otherwise null
+     */
+    @CheckForNull
+    private TrainRecord chosenHere() {
+        Choice c = (Choice) trainHere.getSelectedItem();
+        return c != null && UncoupleAndJoin.isTrain(c.record) && c.record.getBlocks().contains(block) ? c.record
+                : null;
+    }
+
+    private void updateDividing() {
+        boolean can = controls && PermissionsTrainTracking.mayCorrect() && chosenHere() != null;
+        uncoupled.setEnabled(can);
+        joined.setEnabled(can);
     }
 
     private static JLabel heading(String text) {
@@ -345,6 +373,7 @@ public class BlockDialog extends JmriJFrame {
                 }
             }
         }
+        updateDividing();
         holds.revalidate();
         holds.repaint();
     }

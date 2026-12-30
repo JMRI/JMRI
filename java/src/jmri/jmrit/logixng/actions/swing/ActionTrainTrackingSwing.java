@@ -12,6 +12,7 @@ import jmri.InstanceManager;
 import jmri.jmrit.logixng.*;
 import jmri.jmrit.logixng.actions.ActionTrainTracking;
 import jmri.jmrit.logixng.actions.ActionTrainTracking.Operation;
+import jmri.jmrit.logixng.actions.ActionTrainTracking.TrainEnd;
 import jmri.jmrit.logixng.swing.SwingConfiguratorInterface;
 import jmri.jmrit.logixng.util.swing.*;
 
@@ -27,6 +28,7 @@ public class ActionTrainTrackingSwing extends AbstractDigitalActionSwing {
     private LogixNG_SelectNamedBeanSwing<Block> _selectNamedBeanSwing;
     private LogixNG_SelectEnumSwing<Operation> _selectOperationSwing;
     private LogixNG_SelectStringSwing _selectTrainNameSwing;
+    private LogixNG_SelectEnumSwing<TrainEnd> _selectEndSwing;
 
 
     public ActionTrainTrackingSwing() {
@@ -47,20 +49,25 @@ public class ActionTrainTrackingSwing extends AbstractDigitalActionSwing {
 
         _selectTrainNameSwing = new LogixNG_SelectStringSwing(getJDialog(), this);
 
+        _selectEndSwing = new LogixNG_SelectEnumSwing<>(getJDialog(), this);
+
         panel = new JPanel();
 
         JPanel tabbedPaneNamedBean;
         JPanel tabbedPaneOperation;
         JPanel tabbedPaneTrainName;
+        JPanel tabbedPaneEnd;
 
         if (action != null) {
             tabbedPaneNamedBean = _selectNamedBeanSwing.createPanel(action.getSelectNamedBean());
             tabbedPaneOperation = _selectOperationSwing.createPanel(action.getSelectEnum(), Operation.values());
             tabbedPaneTrainName = _selectTrainNameSwing.createPanel(action.getSelectTrainName());
+            tabbedPaneEnd = _selectEndSwing.createPanel(action.getSelectEnd(), TrainEnd.values());
         } else {
             tabbedPaneNamedBean = _selectNamedBeanSwing.createPanel(null);
             tabbedPaneOperation = _selectOperationSwing.createPanel(null, Operation.values());
             tabbedPaneTrainName = _selectTrainNameSwing.createPanel(null);
+            tabbedPaneEnd = _selectEndSwing.createPanel(null, TrainEnd.values());
         }
 
         _selectOperationSwing.addAddressingListener((evt) -> { setDataPanelState(); });
@@ -71,7 +78,8 @@ public class ActionTrainTrackingSwing extends AbstractDigitalActionSwing {
         JComponent[] components = new JComponent[]{
             tabbedPaneNamedBean,
             tabbedPaneOperation,
-            tabbedPaneTrainName};
+            tabbedPaneTrainName,
+            tabbedPaneEnd};
 
         List<JComponent> componentList = SwingConfiguratorInterface.parseMessage(
                 Bundle.getMessage("ActionTrainTracking_Components"), components);
@@ -80,9 +88,10 @@ public class ActionTrainTrackingSwing extends AbstractDigitalActionSwing {
     }
 
     private void setDataPanelState() {
-        boolean newState = _selectOperationSwing
-                .isEnumSelectedOrIndirectAddressing(Operation.TrainIsHere);
-        _selectTrainNameSwing.setEnabled(newState);
+        boolean direct = _selectOperationSwing.getAddressing() == NamedBeanAddressing.Direct;
+        Operation operation = _selectOperationSwing.getEnum();
+        _selectTrainNameSwing.setEnabled(!direct || (operation != null && operation.isOfOneTrain()));
+        _selectEndSwing.setEnabled(!direct || (operation != null && operation.isAtAnEnd()));
     }
 
     /** {@inheritDoc} */
@@ -93,6 +102,7 @@ public class ActionTrainTrackingSwing extends AbstractDigitalActionSwing {
         _selectNamedBeanSwing.validate(action.getSelectNamedBean(), errorMessages);
         _selectOperationSwing.validate(action.getSelectEnum(), errorMessages);
         _selectTrainNameSwing.validate(action.getSelectTrainName(), errorMessages);
+        _selectEndSwing.validate(action.getSelectEnd(), errorMessages);
 
         return errorMessages.isEmpty();
     }
@@ -116,6 +126,7 @@ public class ActionTrainTrackingSwing extends AbstractDigitalActionSwing {
         _selectNamedBeanSwing.updateObject(action.getSelectNamedBean());
         _selectOperationSwing.updateObject(action.getSelectEnum());
         _selectTrainNameSwing.updateObject(action.getSelectTrainName());
+        _selectEndSwing.updateObject(action.getSelectEnd());
     }
 
     /** {@inheritDoc} */
@@ -129,6 +140,7 @@ public class ActionTrainTrackingSwing extends AbstractDigitalActionSwing {
         _selectNamedBeanSwing.dispose();
         _selectOperationSwing.dispose();
         _selectTrainNameSwing.dispose();
+        _selectEndSwing.dispose();
     }
 
 }

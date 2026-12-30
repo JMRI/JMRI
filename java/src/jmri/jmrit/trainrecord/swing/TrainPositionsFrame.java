@@ -128,6 +128,13 @@ public class TrainPositionsFrame extends JmriJFrame {
                 ThreadingUtil.runOnLayout(r::unplace);
             }
         });
+        JButton uncoupled = UncoupleAndJoin.button("ButtonUncoupled",
+                () -> UncoupleAndJoin.askUncoupled(this, selected()));
+        uncoupled.setEnabled(mayCorrect);
+        JButton joined = UncoupleAndJoin.button("ButtonJoined", () -> UncoupleAndJoin.askJoined(this, selected()));
+        joined.setEnabled(mayCorrect);
+        rowButtons.add(uncoupled);
+        rowButtons.add(joined);
         rowButtons.add(removed);
         rowButtons.add(change);
         rowButtons.add(confirm);
@@ -292,6 +299,9 @@ public class TrainPositionsFrame extends JmriJFrame {
                     }
                 }
                 return Bundle.getMessage("TrainPositionsNotDetected");
+            }
+            if (r.record.getLeftStandingBy() != null) {
+                return Bundle.getMessage("TrainPositionsStanding", r.record.getLeftStandingBy());
             }
             return TrainRecordReasons.describe(r.record.getConfidence());
         }

@@ -123,6 +123,12 @@ final class PathEntry extends TrackEntry {
     }
 
     @Override
+    @Nonnull
+    TrackEntry anew() {
+        return from == null || towards == null ? this : new PathEntry(models, block, from, null);
+    }
+
+    @Override
     String describe() {
         return models.name(block) + (from != null ? " from " + models.name(from) : " from end of track");
     }
