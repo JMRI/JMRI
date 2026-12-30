@@ -2475,6 +2475,11 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                 if (_AutoAllocate) {
                     nextSection = autoAllocate.autoNextSectionChoice(secList, ar, seqNum);
                     if (nextSection == null) {
+                        ar.setWaitingForAnyOf(secList);
+                        // one of them may have come free before it was listened to
+                        nextSection = autoAllocate.autoNextSectionChoice(secList, ar, seqNum);
+                    }
+                    if (nextSection == null) {
                         // every one of them is taken: the request waits, and is looked at again as they come free
                         log.debug("{}: [{}] not allocated yet, no Section to go on to is free", at.getTrainName(),
                                 s.getDisplayName());

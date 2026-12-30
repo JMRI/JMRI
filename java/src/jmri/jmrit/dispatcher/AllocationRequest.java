@@ -1,6 +1,7 @@
 package jmri.jmrit.dispatcher;
 
 import java.util.ArrayList;
+import java.util.List;
 import jmri.InstanceManager;
 
 /**
@@ -151,6 +152,7 @@ public class AllocationRequest {
         if ((mWaitingOnBlock != null) && (mWaitingOnBlockListener != null)) {
             mWaitingOnBlock.removePropertyChangeListener(mWaitingOnBlockListener);
         }
+        stopWaitingForAnyOf();
         mWaitingOnBlock = null;
         mWaitingOnBlockListener = null;
         mSignalMastListener = null;
@@ -185,6 +187,35 @@ public class AllocationRequest {
         if (mWaitingForSignalMast != null) {
             mWaitingForSignalMast.addPropertyChangeListener(mSignalMastListener);
         }
+    }
+
+    // the Sections to go on to, all taken, the first of which to be left has the request looked at again
+    private final List<jmri.Section> mWaitingForAnyOf = new ArrayList<>();
+    private final java.beans.PropertyChangeListener mWaitingForAnyOfListener = e -> {
+        if ("occupancy".equals(e.getPropertyName()) && Integer.valueOf(jmri.Section.UNOCCUPIED).equals(e.getNewValue())) {
+            InstanceManager.getDefault(DispatcherFrame.class).queueScanOfAllocationRequests();
+        }
+    };
+
+    /**
+     * Have the requests looked at again as any of these Sections becomes
+     * unoccupied. What stands in one need not be a train of Dispatcher's, so
+     * nothing else may tell of it going.
+     *
+     * @param sections the Sections the train could go on to, all of them taken
+     */
+    synchronized void setWaitingForAnyOf(List<jmri.Section> sections) {
+        if (mWaitingForAnyOf.equals(sections)) {
+            return;
+        }
+        stopWaitingForAnyOf();
+        mWaitingForAnyOf.addAll(sections);
+        mWaitingForAnyOf.forEach(s -> s.addPropertyChangeListener(mWaitingForAnyOfListener));
+    }
+
+    private synchronized void stopWaitingForAnyOf() {
+        mWaitingForAnyOf.forEach(s -> s.removePropertyChangeListener(mWaitingForAnyOfListener));
+        mWaitingForAnyOf.clear();
     }
 
     jmri.Block mWaitingOnBlock = null;

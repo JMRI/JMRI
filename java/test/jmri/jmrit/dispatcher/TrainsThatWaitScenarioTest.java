@@ -78,6 +78,7 @@ public class TrainsThatWaitScenarioTest {
         train = s.place("Goods", DIESEL, 200, "Line3", "Line2", 500);
         TrainInfo info = s.trainInfo(t, DIESEL, 200, "Line3", "Line1");
         info.setAllocationMethod(ActiveTrain.ALLOCATE_AS_FAR_AS_IT_CAN);
+        ThreadingUtil.runOnGUI(() -> clock.setRun(false)); // the requests are looked at each minute as well
         s.run(info);
         s.waitFor(() -> isIn("Line4") && isStanding(), "waits outside the station");
         JUnitUtil.waitFor(1000);
