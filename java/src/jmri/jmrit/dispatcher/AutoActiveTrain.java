@@ -4115,6 +4115,7 @@ public class AutoActiveTrain implements ThrottleListener {
                 }
             }
         }
+        distanceMm = Math.max(0.0f, distanceMm - _activeTrain.getUnseenAheadMm());
         float sectionLength = _currentAllocatedSection.getActualLength();
         if (sectionLength > 0.0f && distanceMm > sectionLength) {
             // do not plan to stop beyond the Section, into the next one or a train ahead
@@ -4826,6 +4827,7 @@ public class AutoActiveTrain implements ThrottleListener {
         float distanceMm = (destination && _stopByDistanceMm > 0.0f)
                 ? _stopByDistanceMm + (_stopByDistanceRefTail ? getMaxTrainLengthMM() : 0.0f)
                 : as.getSection().getStopPointMm(as.getDirection() == Section.REVERSE ? Section.REVERSE : Section.FORWARD);
+        distanceMm -= _activeTrain.getUnseenAheadMm();
         float sectionLength = as.getActualLength();
         return (sectionLength > 0.0f && distanceMm > sectionLength) ? sectionLength : distanceMm;
     }
