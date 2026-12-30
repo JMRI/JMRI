@@ -394,6 +394,8 @@ public final class SimulationTestUtil {
         if (layout != null) {
             layout.removeAll();
             JUnitUtil.waitFor(() -> !layout.isMoverRunning(), "simulated trains' thread stopped");
+            // what follows from the sensors' last reports is over before the test's files are deleted
+            ThreadingUtil.runOnGUI(() -> { });
         }
     }
 }
