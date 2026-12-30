@@ -1960,6 +1960,16 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
     }
 
     /**
+     * @param block a block
+     * @return true if this warrant's train stands in it, and is to start from
+     *         there, or is just starting
+     */
+    boolean startsIn(@Nonnull OBlock block) {
+        BlockOrder first = getBlockOrderAt(0);
+        return _idxCurrentOrder <= 0 && first != null && block.equals(first.getBlock()) && block.isOccupied();
+    }
+
+    /**
      * @param order one of this warrant's orders
      * @return true if it is for the block this warrant's train is in, that
      *         this warrant has

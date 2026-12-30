@@ -534,7 +534,10 @@ public class OBlock extends jmri.Block implements java.beans.PropertyChangeListe
 
     /**
      * What another warrant holds that crosses the track of a block on the
-     * level: the block of the other track of a level crossing, for example.
+     * level: the block of the other track of a level crossing, for example. Where
+     * the warrant's train stands on the crossing as it starts, only a train on
+     * the other track with it counts: the other warrant can't use the crossing
+     * until this train has gone.
      *
      * @param block   the block
      * @param warrant the warrant that wants it
@@ -544,7 +547,7 @@ public class OBlock extends jmri.Block implements java.beans.PropertyChangeListe
     static jmri.BlockHolders.Holding heldAcross(@Nonnull OBlock block, @Nonnull Warrant warrant) {
         for (OBlock across : InstanceManager.getDefault(OBlockManager.class).getBlocksCrossing(block)) {
             Warrant other = across.getWarrant();
-            if (other != null && !other.equals(warrant)) {
+            if (other != null && !other.equals(warrant) && (across.isOccupied() || !warrant.startsIn(block))) {
                 return new jmri.BlockHolders.Holding(other, jmri.BlockHolders.Kind.WARRANT,
                         Bundle.getMessage("HeldByWarrantAcross", other.getDisplayName(), other.getTrainName(),
                                 across.getDisplayName()));

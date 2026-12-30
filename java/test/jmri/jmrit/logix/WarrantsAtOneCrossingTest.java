@@ -59,6 +59,25 @@ public class WarrantsAtOneCrossingTest {
         assertFalse(both, "never both on the crossing: " + s.events());
     }
 
+    /** The train standing on the crossing goes first, whatever track another Warrant has already. */
+    @Test
+    public void testATrainStartsFromTheCrossing() throws IOException {
+        VirtualTrain we = VirtualTrain.builder("WE").loco(SimulatedLoco.builder(
+                SimulationTestLayouts.rosterEntry(SimulationTestLayouts.Loco.DIESEL)).length(200).build())
+                .length(200).build();
+        SimulationTestUtil.place(we, s.block("OverWE"), s.block("West"), 250);
+        JUnitUtil.waitFor(() -> s.block("OverWE").getState() == Block.OCCUPIED, "on the crossing");
+        VirtualTrain ns = place("NS", SimulationTestLayouts.Loco.TANK, 200, "North");
+        Warrant a = warrant("WE", SimulationTestLayouts.Loco.DIESEL, "OverWE", "East");
+        Warrant b = warrant("NS", SimulationTestLayouts.Loco.TANK, "North", "OverNS", "South");
+        ThreadingUtil.runOnLayout(() -> assertNull(oblocks.get("OverNS").allocate(b), "has the other track"));
+        assertNull(start(a), "starts");
+        s.waitFor(() -> isIn(we, "East") && a.getRunMode() == Warrant.MODE_NONE, "off it: " + a.getRunningMessage());
+        assertNull(start(b));
+        s.waitFor(() -> isIn(ns, "South") && b.getRunMode() == Warrant.MODE_NONE, "over: " + b.getRunningMessage());
+        assertFalse(both, "never both on the crossing: " + s.events());
+    }
+
     @Test
     public void testAWarrantAndATrainDrivenByHand() throws IOException {
         InstanceManager.getDefault(TrainTrackingPreferences.class).setManualTrainsHoldTrack(true);
