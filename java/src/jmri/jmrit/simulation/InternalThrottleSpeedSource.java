@@ -3,6 +3,7 @@ package jmri.jmrit.simulation;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -331,6 +332,32 @@ public class InternalThrottleSpeedSource implements SimulatedSpeedSource {
             this.address = address;
         }
 
+        private List<Object> settingsNow() {
+            return Arrays.asList(manager.getThrottleInfo(address, Throttle.SPEEDSETTING),
+                    manager.getThrottleInfo(address, Throttle.ISFORWARD),
+                    manager.getThrottleInfo(address, Throttle.SPEEDSTEPMODE));
+        }
+
+        /**
+         * Take the throttle's settings as they are now. They are read again
+         * after they are stored: one changed meanwhile, by another thread, has
+         * been stored already and what was read before it has replaced it.
+         */
+        private void readThrottle(long timeNanos) {
+            List<Object> read;
+            List<Object> after = settingsNow();
+            do {
+                read = after;
+                Object speed = read.get(0);
+                Object forward = read.get(1);
+                Object mode = read.get(2);
+                update(address, s -> new Setting(speed instanceof Float ? (Float) speed : s.speed,
+                        forward instanceof Boolean ? (Boolean) forward : s.forward,
+                        mode instanceof SpeedStepMode ? (SpeedStepMode) mode : s.mode), timeNanos);
+                after = settingsNow();
+            } while (!after.equals(read));
+        }
+
         @Override
         public void propertyChange(PropertyChangeEvent e) {
             long now = System.nanoTime(); // when the throttle was told
@@ -348,12 +375,7 @@ public class InternalThrottleSpeedSource implements SimulatedSpeedSource {
                         // when a loco joins a consist on a LocoNet Simulator)
                         break;
                     }
-                    Object speed = manager.getThrottleInfo(address, Throttle.SPEEDSETTING);
-                    Object forward = manager.getThrottleInfo(address, Throttle.ISFORWARD);
-                    Object mode = manager.getThrottleInfo(address, Throttle.SPEEDSTEPMODE);
-                    update(address, s -> new Setting(speed instanceof Float ? (Float) speed : s.speed,
-                            forward instanceof Boolean ? (Boolean) forward : s.forward,
-                            mode instanceof SpeedStepMode ? (SpeedStepMode) mode : s.mode), now);
+                    readThrottle(now);
                     break;
                 case Throttle.SPEEDSETTING:
                     if (v instanceof Float) {
