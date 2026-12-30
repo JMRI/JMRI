@@ -1487,6 +1487,14 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             log.error("Active trains end section {} is not the same as the requested section to remove {}", at.getEndBlockSection().getDisplayName(USERSYS), s.getDisplayName(USERSYS));
             return false;
         }
+        // what the train is letting go of may still wait for the Auto Allocator
+        queueWaitForEmpty();
+        if (at.getAllocatedSectionList().stream().allMatch(as -> as.getSection() == s)) {
+            // the train has come into it, and let go of all behind it: it has nowhere else to end
+            log.debug("{}: section [{}] not taken off its route, it is all the train has", at.getTrainName(),
+                    s.getDisplayName(USERSYS));
+            return false;
+        }
         if (!at.getTransit().removeLastTemporarySection(s)) {
             return false;
         }

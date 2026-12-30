@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
+import java.util.ArrayList;
 
 import jmri.ConfigureManager;
 import jmri.InstanceManager;
@@ -93,6 +94,25 @@ public class DispatcherFrameExtraSectionTest {
         ActiveTrain fwd = startTrain("DN:Blocks FWD", "Block5", "Block2", "Block5");
         ThreadingUtil.runOnGUI(() -> d.allocateExtraSection(fwd, section("DN:Block1+Turnout"), null));
         assertEquals(Section.FORWARD, section("DN:Block1+Turnout").getState());
+    }
+
+    // The train has let go of all behind it, and the Section added to its way
+    // is all it has: it can't be taken off again.
+    @Test
+    public void testTheOnlySectionOfATrainIsNotTakenOff() {
+        ActiveTrain at = startTrain("Blocks FWD", "Block1", "Block4", "Block1");
+        assertTrue(extend(at, "Block5+Turnout"), "Block5+Turnout added to the train's path");
+        Section last = section("Block5+Turnout");
+        ThreadingUtil.runOnGUI(() -> new ArrayList<>(at.getAllocatedSectionList()).stream()
+                .filter(as -> as.getSection() != last)
+                .forEach(as -> d.releaseAllocatedSection(as, true)));
+        d.queueWaitForEmpty();
+        boolean[] removed = new boolean[1];
+        ThreadingUtil.runOnGUI(() -> removed[0] = d.removeFromActiveTrainPath(last, at, null));
+        assertFalse(removed[0], "not taken off");
+        assertEquals(1, at.getAllocatedSectionList().size(), "still the train's");
+        assertEquals(Section.FORWARD, last.getState());
+        assertEquals(last, at.getEndBlockSection(), "its trip ends there");
     }
 
     private boolean extend(ActiveTrain at, String sectionName) {
