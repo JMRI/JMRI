@@ -102,7 +102,8 @@ public class ManualTrainBehindDispatcherScenarioTest {
                 "the automatic train leaves Line3");
         s.waitFor(() -> SimulationTestUtil.truth(manualTrain).getBlocks().contains(s.block("Line3")),
                 "the manual train goes on into Line3");
-        assertTrue(Float.isNaN(limits.getSpeedLimit(manual.getAddress()))
+        // it may be refused Line4 for a moment, until the automatic train is clear of that too
+        s.waitFor(() -> Float.isNaN(limits.getSpeedLimit(manual.getAddress()))
                 || limits.getSpeedLimit(manual.getAddress()) > 0.0f, "the limit lifted");
         // taken back up in steps from where it stood, close to Line3
         s.waitFor(() -> Math.abs(throttle.getSpeedSetting() - 0.5f) < 0.001f,

@@ -518,7 +518,7 @@ abstract public class AbstractThrottle extends PropertyChangeSupport implements 
      * @return the speed requested, from -1 to 1
      * @since 5.19.2
      */
-    protected final float getRequestedSpeed() {
+    public final float getRequestedSpeed() {
         return requestedSpeed;
     }
 
