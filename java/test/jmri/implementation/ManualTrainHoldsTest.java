@@ -102,6 +102,20 @@ public class ManualTrainHoldsTest {
         checkStoppedBeforeC();
     }
 
+    /** The Blocks it may have entered come in no set order: C, and D beyond it, are both found either way round. */
+    @Test
+    public void testPossibleBlocksInAnyOrder() {
+        for (List<Block> possible : List.of(List.of(c, d), List.of(d, c))) {
+            ManualTrainHolds.Sides sides = new ManualTrainHolds.Sides();
+            sides.in.add(b);
+            sides.front.add(c);
+            ManualTrainHolds.addPossible(possible, sides);
+            assertEquals(Set.of(b, c, d), sides.in);
+            assertEquals(Set.of(c, d), sides.mayBeInAtFront);
+            assertTrue(sides.front.isEmpty(), "nothing is only ahead of it");
+        }
+    }
+
     private void checkStoppedBeforeC() {
         c.setLength(250.0f);
         Section s = InstanceManager.getDefault(SectionManager.class).createNewSection("IY1", "Section D");

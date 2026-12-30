@@ -3,6 +3,7 @@ package jmri.implementation;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -365,7 +366,7 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
         if (isManual(r)) {
             takenOver.remove(r);
             Sides sides = sides(r, full ? TrainExtent.of(r) : List.of());
-            addPossible(r, sides);
+            addPossible(InstanceManager.getDefault(TrainRecordManager.class).getPossibleBlocks(r), sides);
             mayBeIn.put(r, sides.in);
             now.addAll(sides.in);
             if (!full) {
@@ -1205,12 +1206,23 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
      * Take a train to be, too, in each Block next to it that it may have been
      * the one of several trains to enter, so that it is stopped before what is
      * beyond that Block, not only before it.
+     *
+     * @param possible the Blocks it may have entered, in any order
+     * @param sides    the Blocks it is in, and those next to it, added to
      */
-    private static void addPossible(TrainRecord r, Sides sides) {
-        for (Block b : InstanceManager.getDefault(TrainRecordManager.class).getPossibleBlocks(r)) {
-            boolean front = sides.front.remove(b) | sides.frontNotSet.remove(b);
-            boolean rear = sides.rear.remove(b) | sides.rearNotSet.remove(b);
-            if (front || rear) {
+    static void addPossible(Collection<Block> possible, Sides sides) {
+        Set<Block> left = new LinkedHashSet<>(possible);
+        boolean more = true;
+        while (more) { // one may be next to the train only once the one before it, later in the list, has been added
+            more = false;
+            for (Block b : new ArrayList<>(left)) {
+                boolean front = sides.front.remove(b) | sides.frontNotSet.remove(b);
+                boolean rear = sides.rear.remove(b) | sides.rearNotSet.remove(b);
+                if (!front && !rear) {
+                    continue;
+                }
+                left.remove(b);
+                more = true;
                 sides.in.add(b);
                 if (front) {
                     sides.mayBeInAtFront.add(b);
