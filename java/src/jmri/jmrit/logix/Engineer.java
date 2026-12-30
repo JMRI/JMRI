@@ -350,7 +350,7 @@ class Engineer extends Thread implements java.beans.PropertyChangeListener {
                 waitForSensor(ts.getNamedBeanHandle(), cmdVal);
                 break;
             case RUN_WARRANT:
-                // must run on the GUI thread because runWarrant() calls WarrantTableFrame.runTrain() directly
+                // must run on the GUI thread because runWarrant() calls WarrantTableFrame.launch() directly
                 ThreadingUtil.runOnGUIEventually(() ->
                     runWarrant(ts.getNamedBeanHandle(), cmdVal));
                 break;
@@ -1149,7 +1149,7 @@ class Engineer extends Thread implements java.beans.PropertyChangeListener {
             log.debug("Exit runWarrant");
         } else {
             java.awt.Color color = java.awt.Color.red;
-            String msg = WarrantTableFrame.getDefault().runTrain(warrant, Warrant.MODE_RUN);
+            String msg = WarrantTableFrame.getDefault().launch(warrant, Warrant.MODE_RUN);
             if (msg == null) {
                 msg = Bundle.getMessage("linkedLaunch",
                         warrant.getDisplayName(), _warrant.getDisplayName(),
@@ -1202,11 +1202,12 @@ class Engineer extends Thread implements java.beans.PropertyChangeListener {
                 log.info("Waited {}ms for warrant \"{}\" to terminate. runMode={}",
                         time, oldWarrant.getDisplayName(), oldWarrant.getRunMode());
             }
-            checkerDone(oldWarrant, newWarrant);
+            // the warrant takes its track in one go there, so that nothing else takes the same track meanwhile
+            ThreadingUtil.runOnLayout(() -> checkerDone(oldWarrant, newWarrant));
         }
 
         // send the messages on success of linked launch completion
-        // runs on CheckForTermination thread, not the GUI thread — avoid Swing calls here as they may cause race conditions or non-deterministic behavior
+        // runs on the layout thread (Swing thread)
         private void checkerDone(Warrant oldWarrant, Warrant newWarrant) {
             OBlock endBlock = oldWarrant.getLastOrder().getBlock();
             if (oldWarrant.getRunMode() != Warrant.MODE_NONE) {
@@ -1215,7 +1216,7 @@ class Engineer extends Thread implements java.beans.PropertyChangeListener {
                 return;
             }
 
-            String msg = WarrantTableFrame.getDefault().runTrain(newWarrant, Warrant.MODE_RUN);
+            String msg = WarrantTableFrame.getDefault().launch(newWarrant, Warrant.MODE_RUN);
             java.awt.Color color = java.awt.Color.red;
             if (msg == null) {
                 CommandValue cmdVal = _currentCommand.getValue();

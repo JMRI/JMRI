@@ -152,6 +152,13 @@ public class LinkedWarrantTest {
         assertNull( ThreadingUtil.runOnGUIwithReturn(() ->
             tableFrame.runTrain(warrant, Warrant.MODE_RUN)),"Warrant starts"); // start run
 
+        // as if a warrant had been started by hand just before the linked one is to be launched
+        assertDoesNotThrow(() -> {
+            java.lang.reflect.Field click = WarrantTableFrame.class.getDeclaredField("lastClicktime");
+            click.setAccessible(true);
+            click.setLong(tableFrame, System.currentTimeMillis() + 3600000);
+        });
+
         JUnitUtil.waitFor(() -> WarrantTest.atOrPastCommand(warrant, 8),
             () -> "Train starts to move at 8th command, but running message was " + warrant.getRunningMessage());
 
@@ -248,6 +255,13 @@ public class LinkedWarrantTest {
         backWarrant.addPropertyChangeListener(Warrant.PROPERTY_WARRANT_START,
                 evt -> backStartCount.incrementAndGet());
 
+        final java.util.List<Boolean> onLayoutThread = new java.util.concurrent.CopyOnWriteArrayList<>();
+        block11.addPropertyChangeListener(evt -> {
+            if (block11.getWarrant() == backWarrant) {
+                onLayoutThread.add(ThreadingUtil.isLayoutThread());
+            }
+        });
+
         // WarrantTable.runTrain() returns a string that is not null if the
         // warrant can't be started
         assertNull(ThreadingUtil.runOnGUIwithReturn( () ->
@@ -273,6 +287,8 @@ public class LinkedWarrantTest {
         }, "WestToEastLink finished first leg out");
 
         JUnitUtil.waitFor(() -> backStartCount.get() >= 1, "EastToWestLink started");
+        assertFalse(onLayoutThread.isEmpty(), "EastToWestLink took its first Block");
+        assertTrue(onLayoutThread.get(0), "on the layout thread, as other systems do");
         JUnitUtil.waitFor(() -> WarrantTest.atOrPastCommand(backWarrant, 8), "EastToWestLink starts to move at 8th command");
 
         assertDoesNotThrow( () -> {
