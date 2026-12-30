@@ -242,6 +242,31 @@ public class ManualTrainHoldsTest {
         JUnitUtil.waitFor(() -> holds.getHeld(record).equals(Set.of(a, b, c)), "on the move, it takes C");
     }
 
+    /**
+     * The turnout to C is set against the train, and C is short and free with
+     * another's D beyond it. The train waits at the turnout with its throttle
+     * open, and is held back for D before the turnout is set, not only after.
+     */
+    @Test
+    public void testHeldBackForWhatIsBeyondATurnoutSetAgainstIt() {
+        JUnitUtil.setBeanStateAndWait(t, Turnout.THROWN);
+        c.setLength(100.0f);
+        Section s = InstanceManager.getDefault(SectionManager.class).createNewSection("IY1", "Section D");
+        s.addBlock(d);
+        s.setState(Section.FORWARD);
+        driven(true, 0.8f);
+        holds.setActive(true);
+        ThrottleSpeedLimits limits = InstanceManager.getDefault(ThrottleSpeedLimits.class);
+        // as in testWithNoSpeedProfileItIsKeptSlowBeforeAShortBlock
+        JUnitUtil.waitFor(() -> limits.getSpeedLimit(loco) > 0.0f, "limited");
+        assertEquals(0.4f, limits.getSpeedLimit(loco), 0.011f);
+        assertTrue(holds.getRefusal(record).startsWith("D is held by"), holds.getRefusal(record));
+        assertEquals(Set.of(a, b, c), holds.getHeld(record), "C is free, and its to have; D isn't");
+        s.setState(Section.FREE);
+        JUnitUtil.waitFor(() -> Float.isNaN(limits.getSpeedLimit(loco)), "free to go");
+        assertEquals(Set.of(a, b, c), holds.getHeld(record), "D is not held for it");
+    }
+
     /** Coming to the throat of a turnout, a train goes the way it is set, and not the other. */
     @Test
     public void testTheOtherLegOfATurnoutIsNotAhead() {
