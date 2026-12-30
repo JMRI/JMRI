@@ -201,6 +201,11 @@ public class XNetSimulatorAdapter extends XNetSimulatorPortController implements
                 ConnectionStatus.CONNECTION_UP);
         for (;;) {
             XNetMessage m = readMessage();
+            if (m == null) {
+                // nothing sends to it any more, as once the connection is closed
+                log.debug("Simulator Thread ended");
+                return;
+            }
             log.debug("Simulator Thread received message {}", m);
             synchronized (feedbackLock) {
                 replying = true;
