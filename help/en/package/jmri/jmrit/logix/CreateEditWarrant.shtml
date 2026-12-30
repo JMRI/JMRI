@@ -276,7 +276,8 @@
       override the Throttle commands.</p>
 
       <ul>
-        <li><strong>Halt</strong> Stop the train.</li>
+        <li><strong>Stop</strong> Ramp the speed down to a stop, as <strong>Halt</strong> does in the
+        <a href="WarrantTable.shtml">Warrant List</a>.</li>
 
         <li><strong>Resume</strong> Ramp the speed up to its previous speed.</li>
 
@@ -304,6 +305,9 @@
         <li><strong>Don't Ramp Speed Changes</strong> - Suppress the ramping calculations. Instead,
         the Warrant makes immediate speed change upon entering the approach block to the block
         requiring a speed change. <span class="since">since 4.5.7</span></li>
+
+        <li><strong>Halt start at Origin Block</strong> - The Warrant is allocated and set, but the
+        train doesn't start until you give the Warrant a <strong>Resume</strong> command.</li>
 
         <li><strong>Use Elapsed Time Only</strong> - Do not use block detection. <em>Using this
         option allows Warrants to be run on layouts without block detection.</em></li>

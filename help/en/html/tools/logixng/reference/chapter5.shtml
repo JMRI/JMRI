@@ -323,8 +323,8 @@
         started using LogixNG.</li>
         <li><strong>Set train priority:</strong> Change the priority of a train.  The default is
         5.  The allowed range is 0 to 100.</li>
-        <li><strong>Set Reset when Done:</strong> Enable or disable the <em>Reset when Done</em>
-        option.</li>
+        <li><strong>Set Reset when Done:</strong> Enable or disable the <em>Restart when
+        Done (Continuous running)</em> option.</li>
         <li><strong>Set Terminate when Done</strong> Enable or disable the <em>Terminate when Done</em>
         option.</li>
       </ul>

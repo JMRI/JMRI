@@ -14,9 +14,15 @@
       <h1>JMRI: Train Tracking</h1>
 
       <p>Train tracking follows each train from Block to Block, works out where it is between
-      detectors, and explains what it has found. It only watches: it doesn't set turnouts or
-      signals, hold Blocks, or stop trains, and Dispatcher, Warrants and throttles carry on as
-      they are.</p>
+      detectors, and explains what it has found. Unless you choose otherwise it only watches: it
+      doesn't set turnouts or signals, hold Blocks, or stop trains, and Dispatcher, Warrants and
+      throttles carry on as they are.</p>
+
+      <p>Two options, both off unless chosen, do more. With <em>Manual trains hold track as they
+      go</em>, a train driven by hand holds its Blocks and the turnouts on its way, and its locos
+      are held back before track that something else holds: see <a href="#manualTrains">Manual trains</a>.
+      With <em>Hold Blocks a Train May Still Be In</em>, others can be kept out of a Block that
+      shows empty: see <a href="#hold">Blocks a train may still be in</a>.</p>
 
       <h2 id="followed">Which trains are followed</h2>
 
@@ -472,7 +478,8 @@
 
       <p><span class="since">since 5.19.3</span>Dispatcher can stop a train from where train
       tracking has it: see <a href="../dispatcher/NewTrain.shtml#reckoninblock">Reckon Position in
-      Block</a> for an automatic train. Train tracking still commands nothing itself.</p>
+      Block</a> for an automatic train. It is Dispatcher
+      that stops the train, not train tracking.</p>
 
       <p>Only detectors are measured from. A Block whose occupancy sensor is an internal
       sensor, set by a script, Logix or LogixNG rather than by hardware on the layout, is

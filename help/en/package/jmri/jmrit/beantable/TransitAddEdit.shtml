@@ -76,6 +76,16 @@
           <p>The <strong>Pause Allocation on Sensor</strong> option can be used to assign a sensor
           that when Active will stop allocating sections. This can also be set later by changing
           the appropriate row in the section list.</p>
+
+          <p>The <strong>Transit Fwd Stop %</strong> and <strong>Transit Rev Stop %</strong> columns
+          of the section list set, for an automatic train that stops in the Section by its speed
+          profile (<strong>Stop By Speed Profile</strong> in <a href=
+          "../dispatcher/NewTrain.shtml">Activate New Train</a>), how much of the length ahead of it
+          there it takes to stop: Fwd as it runs forward through the Transit, Rev on its way back.
+          They go from 0 to 200%, and are 100% unless changed. The train's own
+          <strong>Adjust</strong> percentage is applied as well: 50% here and 80% there make 40%.
+          They also scale the distance over which a train whose Ramp Rate is Speed Profile changes
+          speed. They have no effect on a stop at a stopping sensor or by distance.</p>
         </li>
 
         <li>
