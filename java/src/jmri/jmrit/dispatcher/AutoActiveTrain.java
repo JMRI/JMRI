@@ -17,6 +17,7 @@ import javax.annotation.Nonnull;
 
 import jmri.*;
 import jmri.implementation.SignalSpeedMap;
+import jmri.jmrit.display.layoutEditor.LayoutBlock;
 import jmri.jmrit.dispatcher.ActiveTrain.TrainDetection;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.jmrit.roster.RosterSpeedProfile;
@@ -1511,8 +1512,8 @@ public class AutoActiveTrain implements ThrottleListener {
     private Section _nextSection = null;                      // train has not reached this Section yet
     private volatile AllocatedSection _currentAllocatedSection = null;    // head of the train is in this Section
     private volatile AllocatedSection _previousAllocatedSection = null;   // previous Section - part of train could still be in this section
-    private SignalHead _controllingSignal = null;
-    private SignalMast _controllingSignalMast = null;
+    private volatile SignalHead _controllingSignal = null;
+    private volatile SignalMast _controllingSignalMast = null;
     private SignalHead _controllingSignalPrev = null;
     private SignalMast _controllingSignalMastPrev = null;
     private PropertyChangeListener _conSignalListener = null;
@@ -2711,12 +2712,17 @@ public class AutoActiveTrain implements ThrottleListener {
         }
         if (_activeTrain.getSignalType() == DispatcherFrame.SIGNALHEAD) {
             SignalHead sh = _lbManager.getFacingSignalHead(_currentBlock, _nextBlock);
+            _signalHeadBehindTrain = sh != null && isBehindTrain(sh);
             if (sh != null) {
+                Block before = _conSignalProtectedBlock;
                 _controllingSignal = sh;
                 _conSignalProtectedBlock = _nextBlock;
+                if (sh != _controllingSignalPrev || before != _nextBlock) {
+                    noteIfAnotherInProtectedBlock();
+                }
                 sh.addPropertyChangeListener(_conSignalListener = (PropertyChangeEvent e) -> {
-                    if (e.getPropertyName().equals("Appearance")) {
-                        // controlling signal has changed appearance
+                    if (e.getPropertyName().equals("Appearance") || e.getPropertyName().equals("Held")) {
+                        // controlling signal has changed appearance, or has been held or released
                         setSpeedBySignal();
                     }
                 });
@@ -2752,8 +2758,12 @@ public class AutoActiveTrain implements ThrottleListener {
                 }
             }
             if (sm != null) {
+                Block before = _conSignalProtectedBlock;
                 _controllingSignalMast = sm;
                 _conSignalProtectedBlock = nB;
+                if (sm != _controllingSignalMastPrev || before != nB) {
+                    noteIfAnotherInProtectedBlock();
+                }
                 sm.addPropertyChangeListener(_conSignalMastListener = (PropertyChangeEvent e) -> {
                     if (e.getPropertyName().equals("Aspect") || e.getPropertyName().equals("Held")) {
                         // controlling signal has changed appearance or a hold has been released
@@ -2786,6 +2796,48 @@ public class AutoActiveTrain implements ThrottleListener {
         } else {
             setSpeedBySignal();
         }
+    }
+
+    // true if the train has passed its controlling Signal Head already, on its way into its Block
+    private boolean _signalHeadBehindTrain = false;
+
+    /**
+     * Whether a Signal Head stands at the way into the train's Block, so that a
+     * train in the Block has passed it.
+     * <p>
+     * The Layout Editor gives a train leaving a turnout for one of its legs the
+     * head at the turnout's throat. That is ahead of the train where the track
+     * up to the turnout is in the turnout's Block. Where the Block is the
+     * turnout alone, the head stands at the Block's boundary, and faces a train
+     * coming in there. Crossovers and slips are the same.
+     *
+     * @param head the head facing a train from its Block to its next Block
+     * @return true if the head also faces a train coming into its Block from
+     *         one of the other Blocks it joins
+     */
+    private boolean isBehindTrain(@Nonnull SignalHead head) {
+        Block in = _currentBlock;
+        LayoutBlock layoutBlock = layoutBlockOf(in);
+        if (layoutBlock == null) {
+            return false;
+        }
+        for (Path p : in.getPaths()) {
+            Block from = p.getBlock();
+            LayoutBlock other = layoutBlockOf(from);
+            // a boundary between two panels has no turnout at it
+            if (from != _nextBlock && other != null
+                    && other.getMaxConnectedPanel() == layoutBlock.getMaxConnectedPanel()
+                    && _lbManager.getFacingSignalHead(from, in) == head) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @CheckForNull
+    private LayoutBlock layoutBlockOf(@CheckForNull Block b) {
+        String name = b == null ? null : b.getUserName();
+        return name == null ? null : _lbManager.getByUserName(name);
     }
 
     /**
@@ -3407,15 +3459,17 @@ public class AutoActiveTrain implements ThrottleListener {
     }
 
     private void setSpeedBySignalMast() {
+        // looked at once: as the train enters a Block, another thread changes which signal it goes by
+        SignalMast mast = _controllingSignalMast;
         //Set speed using SignalMasts;
-        if (_controllingSignalMast == null) {
+        if (mast == null) {
             // temporarily revert to by sections allocated
             setSpeedBySectionsAllocated();
             return;
         }
-        String displayedAspect = _controllingSignalMast.getAspect();
+        String displayedAspect = mast.getAspect();
         if (log.isTraceEnabled()) {
-            log.trace("{}: Controlling mast {} ({})", _activeTrain.getTrainName(), _controllingSignalMast.getDisplayName(USERSYS), displayedAspect);
+            log.trace("{}: Controlling mast {} ({})", _activeTrain.getTrainName(), mast.getDisplayName(USERSYS), displayedAspect);
             if (_conSignalProtectedBlock == null) {
                 log.trace("{}: Protected block is null", _activeTrain.getTrainName());
             } else {
@@ -3426,19 +3480,19 @@ public class AutoActiveTrain implements ThrottleListener {
             }
         }
 
-        if ((_controllingSignalMast.getAppearanceMap().getSpecificAppearance(SignalAppearanceMap.DANGER).equals(displayedAspect))
-                || !_controllingSignalMast.getLit() || _controllingSignalMast.getHeld()) {
-            checkForSignalPassedOrStop(_controllingSignalMast.getDisplayName(USERSYS), _controllingSignalMast);
-        } else if (_controllingSignalMast.getAppearanceMap().getSpecificAppearance(SignalAppearanceMap.PERMISSIVE) != null
-                && _controllingSignalMast.getAppearanceMap().getSpecificAppearance(SignalAppearanceMap.PERMISSIVE).equals(displayedAspect)) {
+        if ((mast.getAppearanceMap().getSpecificAppearance(SignalAppearanceMap.DANGER).equals(displayedAspect))
+                || !mast.getLit() || mast.getHeld()) {
+            checkForSignalPassedOrStop(mast.getDisplayName(USERSYS), mast);
+        } else if (mast.getAppearanceMap().getSpecificAppearance(SignalAppearanceMap.PERMISSIVE) != null
+                && mast.getAppearanceMap().getSpecificAppearance(SignalAppearanceMap.PERMISSIVE).equals(displayedAspect)) {
             setTargetSpeedState(RESTRICTED_SPEED);
             _activeTrain.setStatus(ActiveTrain.RUNNING);
         } else {
 
             //if using signalmasts, set speed to lesser of aspect speed and signalmastlogic speed
             //  (minimum speed on the path to next signal, using turnout and block speeds)
-            String aspectSpeedStr = (String) _controllingSignalMast.getSignalSystem().getProperty(displayedAspect, "speed");
-            log.trace("{}: Signal {} speed {} for aspect {}", _activeTrain.getTrainName(), _controllingSignalMast.getDisplayName(USERSYS), aspectSpeedStr, displayedAspect);
+            String aspectSpeedStr = (String) mast.getSignalSystem().getProperty(displayedAspect, "speed");
+            log.trace("{}: Signal {} speed {} for aspect {}", _activeTrain.getTrainName(), mast.getDisplayName(USERSYS), aspectSpeedStr, displayedAspect);
             float speed = -1.0f;
             if (aspectSpeedStr != null) {
                 try {
@@ -3446,7 +3500,7 @@ public class AutoActiveTrain implements ThrottleListener {
                 } catch (NumberFormatException nx) {
                     try {
                         speed = InstanceManager.getDefault(SignalSpeedMap.class).getSpeed(aspectSpeedStr);
-                        log.trace("{}: Signal {} speed from map for {} is {}", _activeTrain.getTrainName(), _controllingSignalMast.getDisplayName(USERSYS), aspectSpeedStr, speed);
+                        log.trace("{}: Signal {} speed from map for {} is {}", _activeTrain.getTrainName(), mast.getDisplayName(USERSYS), aspectSpeedStr, speed);
                     } catch (IllegalArgumentException ex) {
                         //Considered Normal if the speed does not appear in the map
                         log.trace("{}: Speed not found {}", _activeTrain.getTrainName(), aspectSpeedStr);
@@ -3458,7 +3512,7 @@ public class AutoActiveTrain implements ThrottleListener {
             //get maximum speed for the route between current and next signalmasts
             float smLogicSpeed = -1.0f;
             String smDestinationName = "unknown";
-            SignalMastLogic smLogic = InstanceManager.getDefault(SignalMastLogicManager.class).getSignalMastLogic(_controllingSignalMast);
+            SignalMastLogic smLogic = InstanceManager.getDefault(SignalMastLogicManager.class).getSignalMastLogic(mast);
             if (smLogic != null) {
                 SignalMast smDestination = smLogic.getActiveDestination();
                 if (smDestination != null) {
@@ -3474,7 +3528,7 @@ public class AutoActiveTrain implements ThrottleListener {
 
             log.debug("{}: {}({}) {}({}), Dest: {}, path max: {}",
                     _activeTrain.getTrainName(),
-                    _controllingSignalMast.getDisplayName(USERSYS), displayedAspect, aspectSpeedStr, aspectSpeed,
+                    mast.getDisplayName(USERSYS), displayedAspect, aspectSpeedStr, aspectSpeed,
                     smDestinationName, (int) smLogicSpeed);
             // Adjust for occupied blocks.
             if (_dispatcher.getUseOccupiedTrackSpeed()) {
@@ -3488,11 +3542,11 @@ public class AutoActiveTrain implements ThrottleListener {
                  */
                 if (prevSpeed == -1 || speed < prevSpeed) {
                     log.debug("{}: Signal {} setting speed to {} for next", _activeTrain.getTrainName(),
-                            _controllingSignalMast.getDisplayName(USERSYS), speed);
+                            mast.getDisplayName(USERSYS), speed);
                     setTargetSpeedValue(speed);
                 } else {
                     log.debug("{}: Signal {} setting speed to {} for previous", _activeTrain.getTrainName(),
-                            _controllingSignalMast.getDisplayName(USERSYS), speed);
+                            mast.getDisplayName(USERSYS), speed);
                     setTargetSpeedValue(prevSpeed);
                 }
                 prevSpeed = speed;
@@ -3507,10 +3561,20 @@ public class AutoActiveTrain implements ThrottleListener {
     }
 
     private void setSpeedBySignalHead() {
+        // looked at once: as the train enters a Block, another thread changes which signal it goes by
+        SignalHead signal = _controllingSignal;
+        if (signal == null) {
+            return; // its speed is set again once it has its next signal
+        }
         // a held signal always stop
-        if ( _controllingSignal != null && _controllingSignal.getAppearance() == SignalHead.HELD ) {
+        if (signal.getAppearance() == SignalHead.HELD) {
             // Held - Stop
             stopInCurrentSection(NO_TASK, StopContext.SIGNAL);
+            return;
+        }
+        if (signal.getHeld()) {
+            // whatever it shows: only a head with logic goes to stop as it is held
+            checkForSignalPassedOrStop(signal.getDisplayName(USERSYS), null);
             return;
         }
 
@@ -3522,7 +3586,7 @@ public class AutoActiveTrain implements ThrottleListener {
 
             float signalSpeed;
             String signalSpeedName;
-            String displayedAspect = _controllingSignal.getAppearanceName();
+            String displayedAspect = signal.getAppearanceName();
             try {
                 signalSpeedName =
                         InstanceManager.getDefault(SignalSpeedMap.class).getAppearanceSpeed(displayedAspect);
@@ -3541,12 +3605,12 @@ public class AutoActiveTrain implements ThrottleListener {
 
             log.trace("BlockSpeed[{}] SignalSpeed[{}]", blockSpeed, signalSpeed);
             if (useSpeed < 0.01f) {
-                checkForSignalPassedOrStop(_controllingSignal.getDisplayName(USERSYS), null);
+                checkForSignalPassedOrStop(signal.getDisplayName(USERSYS), null);
             } else {
                 setTargetSpeedByProfile(useSpeed,_stopBySpeedProfileAdjust,true);
             }
         } else {
-            switch (_controllingSignal.getAppearance()) {
+            switch (signal.getAppearance()) {
                 case SignalHead.DARK:
                 case SignalHead.RED:
                 case SignalHead.FLASHRED:
@@ -3555,7 +3619,7 @@ public class AutoActiveTrain implements ThrottleListener {
                     // check to to see if its allocated to us!!!
                     //      check Block occupancy sensor if it is in an allocated block, which must change before signal
                     // If the train has no _currentAllocatedSection it is in a first block outside transit.
-                    checkForSignalPassedOrStop(_controllingSignal.getDisplayName(USERSYS), null);
+                    checkForSignalPassedOrStop(signal.getDisplayName(USERSYS), null);
                     break;
                 case SignalHead.YELLOW:
                 case SignalHead.FLASHYELLOW:
@@ -3573,7 +3637,7 @@ public class AutoActiveTrain implements ThrottleListener {
                     _activeTrain.setStatus(ActiveTrain.RUNNING);
                     break;
                 default:
-                    log.warn("Signal Head[{}] has invalid Appearence - using stop",_controllingSignal.getAppearance());
+                    log.warn("Signal Head[{}] has invalid Appearence - using stop",signal.getAppearance());
                     stopInCurrentSection(NO_TASK, StopContext.SIGNAL);
             }
 
@@ -3591,8 +3655,20 @@ public class AutoActiveTrain implements ThrottleListener {
     private void checkForSignalPassedOrStop(String displayName, @CheckForNull SignalMast mast) {
         // if current section is null we are in a pre transit block.
         if (_currentAllocatedSection != null) {
+            if (mast == null && _signalHeadBehindTrain && _conSignalProtectedBlock != null
+                    && _conSignalProtectedBlock.getState() != Block.OCCUPIED) {
+                // it is at stop for the train itself, as its logic watches the Block the train is in
+                log.debug("{}: signal [{}] is behind the train, in Block {}, so ignore.", _activeTrain.getTrainName(),
+                        displayName, _currentBlock.getDisplayName(USERSYS));
+                if (isStopping() || _autoEngineer.isStopped()) {
+                    // it was waiting for its next Section or a turnout, and has them now
+                    setSpeedBySectionsAllocated();
+                }
+                return;
+            }
             Section next = (_nextSection != null && _activeTrain.isInAllocatedList(_nextSection)) ? _nextSection : null;
-            if (hasJustPassed(_conSignalProtectedBlock, _activeTrain.getAllocatedSectionList(), next)) {
+            if (!_anotherInProtectedBlock
+                    && hasJustPassed(_conSignalProtectedBlock, _activeTrain.getAllocatedSectionList(), next)) {
                 // Train has just passed this signal - ignore this signal
                 log.debug("{}: _conSignalProtectedBlock [{}] for signal [{}] is the block just past so ignore.", _activeTrain.getTrainName(),
                         _conSignalProtectedBlock.getDisplayName(USERSYS), displayName);
@@ -3601,6 +3677,118 @@ public class AutoActiveTrain implements ThrottleListener {
                         displayName);
                 stopInCurrentSection(NO_TASK, mast);
             }
+        }
+    }
+
+    // true while something other than this train is in the Block the controlling signal protects: it was there
+    // before the signal became this train's, and has been since
+    private volatile boolean _anotherInProtectedBlock = false;
+    private Block _anotherInBlock = null;
+    private final PropertyChangeListener _anotherLeftListener = (PropertyChangeEvent e) -> {
+        if (Block.PROPERTY_STATE.equals(e.getPropertyName()) && !Integer.valueOf(Block.OCCUPIED).equals(e.getNewValue())) {
+            _anotherInProtectedBlock = false;
+        }
+    };
+
+    /**
+     * The train has come to a new controlling signal: note whether the Block
+     * the signal protects is occupied already, by something other than the
+     * train. The signal showing stop is then for the train, not the signal
+     * going to stop behind it as it passes.
+     */
+    private synchronized void noteIfAnotherInProtectedBlock() {
+        stopWatchingProtectedBlock();
+        Block b = _conSignalProtectedBlock;
+        if (b == null) {
+            return;
+        }
+        // first the listener, so that nothing leaving meanwhile is missed
+        b.addPropertyChangeListener(_anotherLeftListener);
+        _anotherInBlock = b;
+        _anotherInProtectedBlock = isAnotherIn(b);
+        if (b.getState() != Block.OCCUPIED) {
+            _anotherInProtectedBlock = false;
+        }
+        if (_anotherInProtectedBlock) {
+            log.info("{}: something else is in Block {}, beyond its next signal", _activeTrain.getTrainName(),
+                    b.getDisplayName(USERSYS));
+        }
+    }
+
+    private synchronized void stopWatchingProtectedBlock() {
+        if (_anotherInBlock != null) {
+            _anotherInBlock.removePropertyChangeListener(_anotherLeftListener);
+            _anotherInBlock = null;
+        }
+        _anotherInProtectedBlock = false;
+    }
+
+    /**
+     * @param b a Block ahead of the train
+     * @return true if it is occupied, and not by this train: a ghost Block held
+     *         for the train, one the train is going into, its change still to be
+     *         handled, or one it is known to stand in already
+     */
+    private boolean isAnotherIn(@Nonnull Block b) {
+        if (b.getState() != Block.OCCUPIED || GhostHold.isHeld(b)) {
+            return false;
+        }
+        AllocatedSection as = allocatedSectionHolding(b);
+        // in a Section not allocated to the train, it can't be the train's own
+        return as == null || (!as.isInActiveBlockList(b)
+                && _dispatcher.onlyThisTrain(_activeTrain, as.getSection()) == null);
+    }
+
+    /**
+     * @return the Block beyond the train's signal, where the signal holds the
+     *         train because something else was there first; otherwise null
+     */
+    @CheckForNull
+    protected synchronized Block getBlockHeldByAnother() {
+        return _anotherInProtectedBlock ? _conSignalProtectedBlock : null;
+    }
+
+    /**
+     * The train's operator says that only the train is in the Block beyond its
+     * signal: it ran on past the signal as it stopped, and its own front keeps
+     * the Block occupied. Take it to have gone in, so that it can go on.
+     *
+     * @param b the Block, from {@link #getBlockHeldByAnother()}
+     */
+    protected void setInNextBlock(@Nonnull Block b) {
+        AllocatedSection as;
+        synchronized (this) {
+            if (!_anotherInProtectedBlock || b != _conSignalProtectedBlock || b != _nextBlock) {
+                return;
+            }
+            as = allocatedSectionHolding(b);
+            stopWatchingProtectedBlock();
+        }
+        if (as != null) {
+            takeAsEntered(as, b);
+        }
+    }
+
+    @CheckForNull
+    private AllocatedSection allocatedSectionHolding(@Nonnull Block b) {
+        for (AllocatedSection as : _activeTrain.getAllocatedSectionList()) {
+            if (as.getSection().containsBlock(b)) {
+                return as;
+            }
+        }
+        return null;
+    }
+
+    private void takeAsEntered(AllocatedSection as, Block b) {
+        if (_activeTrain.isInAllocatedList(as)) {
+            if (as.getSection() == _nextSection) {
+                setNewCurrentSection(as);
+            }
+            _activeTrain.queueBlockStateChange(() -> {
+                if (!_activeTrain.isTerminating()) {
+                    handleBlockStateChange(as, b, Block.OCCUPIED);
+                }
+            });
         }
     }
 
@@ -5930,8 +6118,9 @@ public class AutoActiveTrain implements ThrottleListener {
         }
         if (_activeTrain.getSignalType() == DispatcherFrame.SIGNALMAST) {
             float mls;
-            if (_controllingSignalMast != null) {
-                mls = _controllingSignalMast.getSignalSystem().getMaximumLineSpeed();
+            SignalMast mast = _controllingSignalMast; // looked at once, as in setSpeedBySignalMast
+            if (mast != null) {
+                mls = mast.getSignalSystem().getMaximumLineSpeed();
             } else {
                 //plan B
                 mls = _dispatcher.getMaximumLineSpeed();
@@ -6048,8 +6237,9 @@ public class AutoActiveTrain implements ThrottleListener {
         }
         _autoEngineer.slowToStop(false);
         float mls;
-        if (_controllingSignalMast != null) {
-            mls = _controllingSignalMast.getSignalSystem().getMaximumLineSpeed();
+        SignalMast mast = _controllingSignalMast; // looked at once, as in setSpeedBySignalMast
+        if (mast != null) {
+            mls = mast.getSignalSystem().getMaximumLineSpeed();
         } else {
             mls = _dispatcher.getMaximumLineSpeed();
         }
@@ -6294,6 +6484,7 @@ public class AutoActiveTrain implements ThrottleListener {
         }
         _controllingSignalMast = null;
         _conSignalMastListener = null;
+        stopWatchingProtectedBlock();
         stopWaitingForTurnout();
         watchStopSensorOf(null);
     }
