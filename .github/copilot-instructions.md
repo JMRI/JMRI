@@ -137,6 +137,7 @@ Mandatory workflow behavior is defined in `.github/workflows/`:
 - `windows-test.yml` / `windows-java25-test.yml` — broad test suite on Windows.
 - `headless-test.yml` — headless Maven tests on Linux.
 - `run-separate.yml` (+ `run-separate-LinkedWarrantTest.yml`) — separately flagged tests on macOS.
+- `run-scenario-tests.yml` — the simulated-train tests (`*ScenarioTest`), several at once, on Linux; the Windows jobs leave them out.
 - `static-analysis.yml` / `static-analysis-25.yml` — ECJ warnings, SpotBugs, Checkstyle, Javadoc, help scan, architecture tests, and repository scripts.
 - `typescript-check.yml` — Node 20 + yarn + `ant typescript` + diff check on `web/js`.
 

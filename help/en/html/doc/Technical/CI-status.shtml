@@ -41,6 +41,9 @@
             <a href="https://github.com/JMRI/JMRI/actions/workflows/run-separate.yml"><img src=
             "https://github.com/JMRI/JMRI/actions/workflows/run-separate.yml/badge.svg?branch=master"
             title="Separate Tests" alt="Separate Tests"></a>
+            <a href="https://github.com/JMRI/JMRI/actions/workflows/run-scenario-tests.yml"><img src=
+            "https://github.com/JMRI/JMRI/actions/workflows/run-scenario-tests.yml/badge.svg?branch=master"
+            title="Scenario Tests" alt="Scenario Tests"></a>
           </td>
         </tr>
 

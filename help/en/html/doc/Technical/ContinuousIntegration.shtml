@@ -69,6 +69,10 @@
         </li>
 
         <li>
+          <a href="#scenario">Scenario Tests</a>
+        </li>
+
+        <li>
           <a href="#static">Static Analysis</a>
         </li>
 
@@ -111,6 +115,13 @@
         <p>About a hundred JUnit graphical tests are run separately from AllTest
         to ensure they have a clean environment. These are run on Linux. All tests must pass.</p>
 
+      <h3 id="scenario">Scenario tests</h3>
+        <p>The tests whose class names end in <code>ScenarioTest</code> run simulated trains on a
+        test layout in real time, so most of their time is spent waiting. They have a job of their
+        own, on Linux, that runs several of them at once. The Windows CI tests leave them out, to
+        finish within their time limit. All tests must pass. To run them yourself on Linux, after
+        <code>ant tests</code>: <code>./scripts/run_scenario_tests</code></p>
+
       <h3 id="static">Static analysis</h3>
       <p>This runs a series of static analysis checks:</p>
         <ul>
@@ -149,7 +160,7 @@
             <li>Use a normal comment in the PR conversation. Review comments and edited comments do
                 not start the command.
             <li>The command reruns only the test and static analysis workflows above (Windows CI,
-                headless and separate tests, and static analysis), and only for the latest commit of
+                headless, separate and scenario tests, and static analysis), and only for the latest commit of
                 the PR.
             <li>The command reruns each run one time only. A new commit starts new runs, so you can
                 use the command again.

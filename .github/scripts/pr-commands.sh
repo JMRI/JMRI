@@ -12,6 +12,7 @@ RERUN_WORKFLOWS='[".github/workflows/headless-test.yml",
   ".github/workflows/windows-java25-test.yml",
   ".github/workflows/run-separate.yml",
   ".github/workflows/run-separate-LinkedWarrantTest.yml",
+  ".github/workflows/run-scenario-tests.yml",
   ".github/workflows/static-analysis.yml",
   ".github/workflows/static-analysis-25.yml"]'
 
