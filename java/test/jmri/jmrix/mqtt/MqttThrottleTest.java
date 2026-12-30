@@ -698,6 +698,26 @@ public class MqttThrottleTest extends jmri.jmrix.AbstractThrottleTest {
         sendDirectionTopic, rcvDirectionTopic, sendFunctionTopic, rcvFunctionTopic, new jmri.DccLocoAddress(3, false));
     }
 
+    /**
+     * A locomotive another cab has stopped stays stopped when a speed limit
+     * on it is set and lifted.
+     */
+    @Test
+    public void testStoppedByAnotherCabStaysStopped() {
+        MqttThrottle t = (MqttThrottle) instance;
+        t.setSpeedSetting(0.5f);
+        t.notifyMqttMessage("cab/3/throttle", "50"); // as sent
+        assertEquals(0.5f, t.getSpeedSetting(), 0.01f, "this throttle's own");
+        t.notifyMqttMessage("cab/3/throttle", "0");
+        assertEquals(0.0f, t.getSpeedSetting(), 0.0f, "stopped by the other cab");
+
+        jmri.jmrix.ThrottleSpeedLimits limits = new jmri.jmrix.ThrottleSpeedLimits();
+        limits.setLimit(this, t.getLocoAddress(), 0.4f, "held");
+        limits.clearLimit(this, t.getLocoAddress());
+        JUnitUtil.waitFor(1750); // longer than it takes to be sure the stop isn't an old report
+        assertEquals(0.0f, t.getSpeedSetting(), 0.0f, "still stopped");
+    }
+
     @Override
     @AfterEach
     public void tearDown() {

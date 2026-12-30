@@ -197,6 +197,31 @@ public class AbstractThrottleTest {
     }
 
     /**
+     * What the layout reports of this throttle's own commands, rounded to a
+     * speed step, isn't another cab's command: the speed requested is kept.
+     * Runs for every system's throttle test.
+     */
+    @Test
+    public void testOwnRequestKeptWhenTheLayoutReportsIt() {
+        float[] limit = {0.3f};
+        jmri.ThrottleSpeedLimiter limiter = address -> limit[0];
+        SpeedStepMode mode = instance.getSpeedStepMode();
+        instance.setSpeedSetting(0.7f);
+        instance.speedSettingChanged(mode.quantise(0.7f));
+        InstanceManager.setDefault(jmri.ThrottleSpeedLimiter.class, limiter);
+        try {
+            instance.reapplySpeedLimit();
+            instance.speedSettingChanged(mode.quantise(0.3f));
+            limit[0] = 0.2f;
+            instance.reapplySpeedLimit();
+            Assertions.assertEquals(0.7f, instance.getRequestedSpeed(), 0.0f, "what this throttle asked for");
+            instance.speedSettingChanged(mode.quantise(0.2f));
+        } finally {
+            InstanceManager.deregister(limiter, jmri.ThrottleSpeedLimiter.class);
+        }
+    }
+
+    /**
      * The limit applied, in AbstractThrottle itself.
      */
     @Test

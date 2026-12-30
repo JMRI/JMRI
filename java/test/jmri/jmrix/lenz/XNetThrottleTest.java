@@ -1822,6 +1822,28 @@ public class XNetThrottleTest extends jmri.jmrix.AbstractThrottleTest {
         // state to idle, and then we can test what we really want to.
     }
 
+    /**
+     * A locomotive the command station reports stopped, as another cab has
+     * stopped it, stays stopped when a speed limit on it is set and lifted.
+     */
+    @Test
+    @Timeout(10)
+    public void testStoppedByAnotherCabStaysStopped() {
+        XNetThrottle t = (XNetThrottle) instance;
+        t.setSpeedStepMode(SpeedStepMode.NMRA_DCC_128);
+        t.setSpeedSetting(0.5f);
+        t.parseSpeedAndDirection(63); // step 62 of 126, as sent
+        assertEquals(0.5f, t.getSpeedSetting(), 0.01f, "this throttle's own");
+        t.parseSpeedAndDirection(0);
+        assertEquals(0.0f, t.getSpeedSetting(), 0.0f, "stopped by the other cab");
+
+        jmri.jmrix.ThrottleSpeedLimits limits = new jmri.jmrix.ThrottleSpeedLimits();
+        limits.setLimit(this, t.getLocoAddress(), 0.4f, "held");
+        limits.clearLimit(this, t.getLocoAddress());
+        JUnitUtil.waitFor(1750); // longer than it takes to be sure the stop isn't an old report
+        assertEquals(0.0f, t.getSpeedSetting(), 0.0f, "still stopped");
+    }
+
     @BeforeEach
     @Override
     public void setUp() {

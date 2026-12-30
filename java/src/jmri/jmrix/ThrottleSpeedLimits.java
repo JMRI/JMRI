@@ -1,9 +1,11 @@
 package jmri.jmrix;
 
 import java.beans.PropertyChangeEvent;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Objects;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import javax.annotation.CheckForNull;
@@ -25,8 +27,9 @@ import jmri.ThrottleSpeedLimiter;
  * When a limit is set or lifted, the locomotive's throttles send their speed
  * again at once, so a locomotive already running above a new limit is slowed
  * to it, and one whose limit is lifted or raised is taken back up to the speed
- * asked for in steps, full speed in 10 seconds, not in one jump. A stop or
- * emergency stop is never changed.
+ * asked for in steps, full speed in 10 seconds, not in one jump. The speed
+ * asked for is the last one, whether of the throttle or of another cab whose
+ * command the layout has reported. A stop or emergency stop is never changed.
  * <p>
  * A limit can apply to one direction only, so that a locomotive held back from
  * going one way, such as towards track another train holds, can still be
@@ -103,12 +106,12 @@ public class ThrottleSpeedLimits extends jmri.beans.PropertyChangeSupport
         boolean changed;
         boolean shown;
         synchronized (this) {
-            Limit was = lowest(address, null);
+            List<Limit> was = lowestEachWay(address);
             Map<Object, Limit> byHolder = limits.computeIfAbsent(address, a -> new LinkedHashMap<>());
             Limit before = byHolder.put(holder, new Limit(clamped, reason, forward));
             changed = before == null || Float.compare(before.speed, clamped) != 0
                     || !Objects.equals(before.forward, forward);
-            shown = !same(was, lowest(address, null));
+            shown = !sameEachWay(was, lowestEachWay(address));
         }
         register();
         if (changed) {
@@ -129,13 +132,13 @@ public class ThrottleSpeedLimits extends jmri.beans.PropertyChangeSupport
         boolean changed;
         boolean shown;
         synchronized (this) {
-            Limit was = lowest(address, null);
+            List<Limit> was = lowestEachWay(address);
             Map<Object, Limit> byHolder = limits.get(address);
             changed = byHolder != null && byHolder.remove(holder) != null;
             if (byHolder != null && byHolder.isEmpty()) {
                 limits.remove(address);
             }
-            shown = !same(was, lowest(address, null));
+            shown = !sameEachWay(was, lowestEachWay(address));
         }
         if (changed) {
             AbstractThrottle.reapplySpeedLimits(address);
@@ -143,6 +146,20 @@ public class ThrottleSpeedLimits extends jmri.beans.PropertyChangeSupport
         if (shown) {
             firePropertyChange(new PropertyChangeEvent(this, PROPERTY_LIMIT, null, address));
         }
+    }
+
+    /** The limits on a locomotive: either way, forward, and reverse; null where there is none. */
+    private List<Limit> lowestEachWay(LocoAddress address) {
+        return Arrays.asList(lowest(address, null), lowest(address, true), lowest(address, false));
+    }
+
+    private static boolean sameEachWay(List<Limit> a, List<Limit> b) {
+        for (int i = 0; i < a.size(); i++) {
+            if (!same(a.get(i), b.get(i))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

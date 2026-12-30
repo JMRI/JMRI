@@ -92,6 +92,7 @@ public class CbusConfigurationManager extends jmri.jmrix.can.ConfigurationManage
         // the speed and direction of every cab's locos, as their sessions cross
         // the bus: started now, so that it hears sessions from the start
         provide(LocoSpeedSource.class);
+        CbusCabSpeedLimiter.startIfChosen(adapterMemo);
 
         // kick-start cbus sim tools ( Dummy Command Station etc. ) if using loopback connection
         if ( adapterMemo.getTrafficController() instanceof jmri.jmrix.can.adapters.loopback.LoopbackTrafficController) {
@@ -293,6 +294,13 @@ public class CbusConfigurationManager extends jmri.jmrix.can.ConfigurationManage
         // dispose method called if they implement jmri.Disposable.
         
         InstanceManager.deregister(cf, jmri.jmrix.swing.ComponentFactory.class);
+
+        // memo disposal passes over what a disabled connection has
+        CbusCabSpeedLimiter limiter = adapterMemo.getFromMap(CbusCabSpeedLimiter.class);
+        if (limiter != null) {
+            limiter.dispose();
+            adapterMemo.deregister(limiter, CbusCabSpeedLimiter.class);
+        }
 
         if (consistManager != null) {
             InstanceManager.deregister(consistManager, ConsistManager.class);

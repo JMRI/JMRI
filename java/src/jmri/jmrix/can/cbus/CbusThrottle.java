@@ -104,9 +104,6 @@ public class CbusThrottle extends AbstractThrottle {
      */
     protected void throttleInit(int speed, int f0f4, int f5f8, int f9f12) {
         log.debug("Setting throttle initial values");
-        // the command station session state is now known, so the next
-        // speed / direction set by JMRI must always be sent to the layout
-        oldCbusSpeed = -2;
         updateSpeedSetting( speed & 0x7f );
         updateIsForward ( (speed & 0x80) == 0x80 );
         updateFunctionGroup(1,f0f4);
@@ -383,12 +380,18 @@ public class CbusThrottle extends AbstractThrottle {
         if (speed < 0) {
             this.speedSetting = -1.f;
         }
+        // the loco no longer has the speed / direction JMRI last sent, so the
+        // next set by JMRI must always be sent, though it may be the same
+        oldCbusSpeed = -2;
 
         setDispatchActive(this.speedSetting > 0);
 
         if (Math.abs(oldSpeed - this.speedSetting) > 0.0001) { // an increment FROM CBUS will always be > 0.00793
             firePropertyChange(SPEEDSETTING, oldSpeed, this.speedSetting);
             record(this.speedSetting); // float
+        }
+        if (!(this.speedSetting > 0)) {
+            stoppedByAnotherCab(); // though a speed limit may have stopped it already
         }
     }
 

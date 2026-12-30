@@ -500,6 +500,71 @@
         <p>Note that as dispatch availability for a single loco address may change, this will be
         reflected by button availability in the main JMRI Throttle.</p>
 
+        <h4 id="cabspeedlimits"><span class="since">since 5.19.4</span>Keeping Cabs to Speed Limits</h4>
+
+        <p>JMRI can set a speed limit on a loco, from a script for example. JMRI's own throttles
+        keep to it. A cab on the bus, such as a CANCAB, does not know of it, and drives the loco at
+        any speed.</p>
+
+        <p>With <strong>Keep Cabs to Speed Limits</strong>, in the connection's menu (MERG,
+        unless you have named it otherwise), JMRI keeps the locos that cabs drive to their
+        limits too. It steps in only when a cab drives a loco faster than its limit. Until
+        then, and once the limit is lifted, the loco is the cab's alone.</p>
+
+        <table border="1">
+          <tr>
+            <th></th>
+            <th>Share the Loco</th>
+            <th>Steal the Loco</th>
+          </tr>
+
+          <tr>
+            <th>The cab</th>
+            <td>keeps the loco, its functions and its direction</td>
+            <td>loses the loco</td>
+          </tr>
+
+          <tr>
+            <th>A CANCAB shows</th>
+            <td>nothing new: its speed display stays at what the driver set, though the loco goes
+            slower</td>
+            <td>Session Cancelled</td>
+          </tr>
+
+          <tr>
+            <th>If the driver turns the speed up</th>
+            <td>JMRI sends the limit again: the loco may speed up for an instant</td>
+            <td>nothing happens</td>
+          </tr>
+
+          <tr>
+            <th>When the limit is lifted</th>
+            <td>a loco still moving goes back up, bit by bit, to the speed the driver set</td>
+            <td>JMRI stops the loco and lets it go. The driver takes it back by its number</td>
+          </tr>
+        </table>
+
+        <ul>
+          <li>It is <strong>Off</strong> unless you choose otherwise, for each connection. The
+          choice is kept with your preferences.</li>
+
+          <li>A loco that has been stopped by its limit is not started again by JMRI. Its driver
+          turns the speed a step up or down to start it.</li>
+
+          <li>JMRI never sends a higher speed than the driver has set, and sends no
+          functions.</li>
+
+          <li>The command station must let cabs share or steal, as a CANCMD with version 4
+          firmware can: see its settings. If it does not, JMRI says so once, and the cab drives as
+          before.</li>
+
+          <li>If another cab steals the loco back, JMRI leaves it alone until the limit is
+          lifted.</li>
+
+          <li>This is no safety device. A loco goes at the driver's speed until JMRI has heard of it
+          and its answer has reached the loco.</li>
+        </ul>
+
         <h3>Consisting</h3>
 
         <p>Support for consisting depends on features of the connected hardware.</p>

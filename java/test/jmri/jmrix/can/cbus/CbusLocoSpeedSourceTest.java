@@ -193,8 +193,9 @@ public class CbusLocoSpeedSourceTest {
         source.reply(reply(5, CbusConstants.CBUS_KLOC, 7));
         assertEquals("3(S) released", told.get(1));
         assertEquals(5L, times.get(1));
-        source.reply(reply(6, CbusConstants.CBUS_DSPD, 7, 0x80 | 40));
-        assertEquals(2, told.size(), "the session has ended");
+        source.reply(reply(6, CbusConstants.CBUS_KLOC, 7));
+        assertEquals(2, told.size(), "released once");
+        assertNull(source.getAddress(7), "the session has ended");
 
         sessionFor3(8);
         source.reply(reply(7, CbusConstants.CBUS_ERR, 8, 0, CbusConstants.ERR_LOCO_STACK_FULL));
@@ -209,6 +210,61 @@ public class CbusLocoSpeedSourceTest {
 
         source.reply(reply(10, CbusConstants.CBUS_KLOC, 9));
         assertEquals(6, told.size(), "a session not known is not released");
+    }
+
+    /** A frame from one cab, by its CAN ID. */
+    private static CanReply from(int canId, long timeNanos, int... bytes) {
+        CanReply r = reply(timeNanos, bytes);
+        r.setHeader(canId);
+        return r;
+    }
+
+    private static final long SECOND = 1000000000L;
+
+    @Test
+    public void testSharedSessionGoesOnWhenJmriLetsGo() {
+        long now = System.nanoTime();
+        sessionFor3(7);
+        source.reply(from(5, now, CbusConstants.CBUS_DSPD, 7, 0x80 | 20));
+        source.message(message(CbusConstants.CBUS_DSPD, 7, 0x80 | 64));
+        told.clear();
+        source.message(message(CbusConstants.CBUS_KLOC, 7));
+        assertEquals(List.of("3(S) 0.5 forward"), told, "the other cab still drives it: not released");
+        told.clear();
+        source.reply(from(5, now, CbusConstants.CBUS_DSPD, 7, 0x80 | 127));
+        assertEquals(List.of("3(S) 1.0 forward"), told, "and it is still followed");
+        assertTrue(source.hearsEveryCab(new DccLocoAddress(3, false)));
+        source.reply(from(5, now, CbusConstants.CBUS_KLOC, 7));
+        assertEquals("3(S) released", told.get(1), "until that cab lets go too");
+    }
+
+    @Test
+    public void testSharedSessionGoesOnWhenAnotherCabLetsGo() {
+        long now = System.nanoTime();
+        sessionFor3(7);
+        source.reply(from(5, now, CbusConstants.CBUS_DKEEP, 7));
+        source.reply(from(6, now, CbusConstants.CBUS_DKEEP, 7));
+        sessionFor3(7); // as the command station tells a third cab that joins
+        told.clear();
+        source.reply(from(5, now, CbusConstants.CBUS_KLOC, 7));
+        assertEquals(List.of("3(S) 0.0 forward"), told);
+        source.reply(from(6, now, CbusConstants.CBUS_KLOC, 7));
+        assertEquals("3(S) released", told.get(1));
+    }
+
+    @Test
+    public void testCabNotHeardLatelyDoesNotKeepASession() {
+        sessionFor3(7);
+        source.reply(from(5, 10 * SECOND, CbusConstants.CBUS_DKEEP, 7));
+        source.reply(from(6, 30 * SECOND, CbusConstants.CBUS_DKEEP, 7));
+        told.clear();
+        source.reply(from(6, 30 * SECOND, CbusConstants.CBUS_KLOC, 7));
+        assertEquals(List.of("3(S) released"), told, "the other cab has been silent for 20 seconds");
+        source.reply(from(5, 31 * SECOND, CbusConstants.CBUS_DKEEP, 7));
+        assertEquals("3(S) 0.0 forward", told.get(1), "it is there after all");
+        source.reply(from(5, 32 * SECOND, CbusConstants.CBUS_DSPD, 7, 0x80 | 64));
+        assertEquals("3(S) 0.5 forward", told.get(2));
+        assertEquals(3, told.size());
     }
 
     @Test

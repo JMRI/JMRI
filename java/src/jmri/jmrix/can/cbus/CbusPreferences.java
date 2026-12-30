@@ -158,6 +158,52 @@ public class CbusPreferences extends PreferencesBean {
     }
 
     /**
+     * What JMRI does, on a connection, about a cab that drives a loco above its
+     * speed limit. Nothing unless chosen for the connection.
+     *
+     * @param connectionPrefix the connection's system prefix
+     * @return what it does
+     * @since 5.19.4
+     */
+    public CbusCabSpeedLimiter.Mode getCabSpeedLimits(String connectionPrefix) {
+        String chosen = cabSpeedLimitsNode().get(connectionPrefix, "");
+        for (CbusCabSpeedLimiter.Mode mode : CbusCabSpeedLimiter.Mode.values()) {
+            if (mode.name().equals(chosen)) {
+                return mode;
+            }
+        }
+        return CbusCabSpeedLimiter.Mode.OFF;
+    }
+
+    /**
+     * Set what JMRI does, on a connection, about a cab that drives a loco above
+     * its speed limit. Saved at once. To have it done as well, use
+     * {@link CbusCabSpeedLimiter#setMode}.
+     *
+     * @param connectionPrefix the connection's system prefix
+     * @param mode             what it does
+     * @since 5.19.4
+     */
+    public void setCabSpeedLimits(String connectionPrefix, CbusCabSpeedLimiter.Mode mode) {
+        Preferences sharedPreferences = cabSpeedLimitsNode();
+        sharedPreferences.put(connectionPrefix, mode.name());
+        try {
+            sharedPreferences.sync();
+        } catch (BackingStoreException ex) {
+            log.error("Exception while saving preferences", ex);
+        }
+    }
+
+    /**
+     * The node the connections' choices are stored in, each under its
+     * connection's system prefix: a name with a dot in it is written to the
+     * profile but not read back when JMRI starts.
+     */
+    private Preferences cabSpeedLimitsNode() {
+        return ProfileUtils.getPreferences(this.getProfile(), this.getClass(), true).node("cabSpeedLimits");
+    }
+
+    /**
      * Get if should add new command stations heard on network to CBUS Node Manager table
      * @return true if adding command stations, else false
      */

@@ -601,6 +601,26 @@ public class DCCppThrottleTest extends jmri.jmrix.AbstractThrottleTest {
         Assert.assertFalse("eStop", l.isEStop());
     }
 
+    /**
+     * A loco another cab has stopped, as DCC-EX broadcasts, stays stopped when
+     * a speed limit on it is set and lifted.
+     */
+    @Test
+    public void testStoppedByAnotherCabStaysStopped() {
+        DCCppThrottle t = (DCCppThrottle) instance;
+        t.setSpeedSetting(0.5f);
+        t.handleLocoState(DCCppReply.parseDCCppReply("l 3 0 192 0")); // forward at 63, as sent
+        Assert.assertEquals("this throttle's own", 0.5f, t.getSpeedSetting(), 0.01f);
+        t.handleLocoState(DCCppReply.parseDCCppReply("l 3 0 128 0"));
+        Assert.assertEquals("stopped by the other cab", 0.0f, t.getSpeedSetting(), 0.0f);
+
+        jmri.jmrix.ThrottleSpeedLimits limits = new jmri.jmrix.ThrottleSpeedLimits();
+        limits.setLimit(this, t.getLocoAddress(), 0.4f, "held");
+        limits.clearLimit(this, t.getLocoAddress());
+        JUnitUtil.waitFor(1750); // longer than it takes to be sure the stop isn't an old report
+        Assert.assertEquals("still stopped", 0.0f, t.getSpeedSetting(), 0.0f);
+    }
+
     // Test the constructor with an address specified.
     @Test
     public void testCtorWithArg() {

@@ -31,7 +31,18 @@ public class CbusDummyCS extends CbusSimCanListener {
     private boolean _trackOn;
     private boolean _estop;
     private CsPane _pane;
-    
+    private boolean stealAllowed = true;
+    private boolean shareAllowed = true;
+
+    /**
+     * The type that lets cabs share and steal sessions, as CANCMD firmware v4
+     * does: see its source, commands.c.
+     * @since 5.19.4
+     */
+    public static final int SHARE_STEAL = 2;
+    /** How many cabs more than one can share a session, as in CANCMD v4. */
+    private static final int MOST_SHARES = 3;
+
     public ArrayList<String> csTypes = new ArrayList<>();
     public ArrayList<String> csTypesTip = new ArrayList<>();
     
@@ -57,6 +68,8 @@ public class CbusDummyCS extends CbusSimCanListener {
         csTypesTip.add(null);
         csTypes.add(Bundle.getMessage("csStandard"));
         csTypesTip.add("Based on CANCMD v3");
+        csTypes.add(Bundle.getMessage("csShareSteal"));
+        csTypesTip.add("Based on CANCMD v4");
         setDummyType(1);
     }
 
@@ -89,6 +102,19 @@ public class CbusDummyCS extends CbusSimCanListener {
         return _simType;
     }
     
+    /**
+     * Whether a command station of type {@link #SHARE_STEAL} lets cabs steal
+     * and share sessions, as a user can set in a CANCMD. It does at first.
+     *
+     * @param steal true to let them steal
+     * @param share true to let them share
+     * @since 5.19.4
+     */
+    public void setStealShareAllowed(boolean steal, boolean share) {
+        stealAllowed = steal;
+        shareAllowed = share;
+    }
+
     public void setPane(CsPane pane) {
         _pane = pane;
     }
@@ -149,21 +175,62 @@ public class CbusDummyCS extends CbusSimCanListener {
         return -1;
     }
     
+    /** Refuse a session: the loco is taken. */
+    private void sendTaken(int locoAddr, boolean isLong) {
+        int a = isLong ? locoAddr | 0xC000 : locoAddr;
+        CanReply r = new CanReply(4);
+        r.setElement(0, CbusConstants.CBUS_ERR);
+        r.setElement(1, a / 256); // addr hi
+        r.setElement(2, a & 0xff);  // addr low
+        r.setElement(3, CbusConstants.ERR_LOCO_ADDRESS_TAKEN);
+        send.sendWithDelay(r,getSendIn(),getSendOut(),getDelay());
+    }
+
+    /**
+     * A request to steal or share a session (GLOC). Of a stolen one its cabs
+     * are told that they have lost it (ERR, session cancelled); it goes on
+     * with its number, speed and functions as they are, and is reported to
+     * all, as is a shared one.
+     */
+    private void processGloc(int locoAddr, boolean isLong, int flags) {
+        int existing = getExistingSession(locoAddr, isLong);
+        if (existing < 0) {
+            processrloc(locoAddr, isLong);
+            return;
+        }
+        CbusDummyCSSession session = _csSessions.stream().filter(x -> x.getSessionNum() == existing).findFirst()
+                .orElseThrow();
+        if ((flags & 1) != 0 && stealAllowed) {
+            session.setShares(0);
+            CanReply r = new CanReply(4);
+            r.setElement(0, CbusConstants.CBUS_ERR);
+            r.setElement(1, existing);
+            r.setElement(2, 0);
+            r.setElement(3, CbusConstants.ERR_SESSION_CANCELLED);
+            send.sendWithDelay(r,getSendIn(),getSendOut(),getDelay());
+            session.sendPloc();
+        } else if ((flags & 2) != 0 && shareAllowed && session.getShares() < MOST_SHARES) {
+            session.setShares(session.getShares() + 1);
+            session.sendPloc();
+        } else {
+            sendTaken(locoAddr, isLong);
+        }
+    }
+
     private void processrloc( int rcvdIntAddr, Boolean rcvdIsLong ) {
+
+        for (CbusDummyCSSession x : _csSessions) {
+            if (x.getIsDispatched() && x.getrcvdIntAddr() == rcvdIntAddr && x.getisLong().equals(rcvdIsLong)) {
+                x.setDispatched(false); // left running with no cab: taken over as it runs
+                x.sendPloc();
+                return;
+            }
+        }
         
         // check for existing session
         int exSession = getExistingSession( rcvdIntAddr, rcvdIsLong );
         if ( exSession > -1 )  {
-            int locoaddr = rcvdIntAddr;
-            if (rcvdIsLong) {
-                locoaddr = locoaddr | 0xC000;
-            }
-            CanReply r = new CanReply(4);
-            r.setElement(0, CbusConstants.CBUS_ERR);
-            r.setElement(1, (locoaddr / 256)); // addr hi
-            r.setElement(2, locoaddr & 0xff);  // addr low
-            r.setElement(3, 2);
-            send.sendWithDelay(r,getSendIn(),getSendOut(),getDelay());
+            sendTaken(rcvdIntAddr, rcvdIsLong);
             return;
         }
 
@@ -283,7 +350,14 @@ public class CbusDummyCS extends CbusSimCanListener {
         for ( int i=0 ; (i < _csSessions.size()) ; i++) {
             if ( _csSessions.get(i).getSessionNum() == session  && (
             !_csSessions.get(i).getIsDispatched() )) {
-                destroySession(_csSessions.get(i) );
+                CbusDummyCSSession released = _csSessions.get(i);
+                if (getDummyType() == SHARE_STEAL && released.getShares() > 0) {
+                    released.setShares(released.getShares() - 1); // the others keep it
+                } else if (getDummyType() == SHARE_STEAL && released.isMoving()) {
+                    released.setDispatched(true); // it runs on
+                } else {
+                    destroySession(released);
+                }
                 return;
             }
         }
@@ -321,6 +395,12 @@ public class CbusDummyCS extends CbusSimCanListener {
                 int rcvdIntAddr = (m.getElement(1) & 0x3f) * 256 + m.getElement(2);
                 boolean rcvdIsLong = (m.getElement(1) & 0xc0) != 0;
                 processrloc(rcvdIntAddr,rcvdIsLong);
+                break;
+            case CbusConstants.CBUS_GLOC:
+                if (getDummyType() == SHARE_STEAL) {
+                    processGloc((m.getElement(1) & 0x3f) * 256 + m.getElement(2), (m.getElement(1) & 0xc0) != 0,
+                            m.getElement(3));
+                }
                 break;
             case CbusConstants.CBUS_QLOC:
                 processQloc( session );

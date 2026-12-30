@@ -34,7 +34,10 @@ import jmri.jmrix.can.TrafficController;
  * <li>an emergency stop of every loco (ESTOP, RESTP), as an emergency stop of
  * each session's loco;</li>
  * <li>the end of a session (KLOC, or an error saying the session is not
- * present or has been cancelled) as the release of its loco;</li>
+ * present or has been cancelled) as the release of its loco. Cabs can share a
+ * session: while another cab has been heard on it lately, one letting it go
+ * (KLOC) is not its end, and the loco's speed is reported again. A cab heard on
+ * a session after its loco has been released is driving the loco again;</li>
  * <li>each function turned on or off (DFNON, DFNOF, and the function groups
  * F0 to F36 of DFUN), since functions can change how a loco moves. Each
  * function is reported when it is first seen, and then only when it
@@ -57,7 +60,7 @@ import jmri.jmrix.can.TrafficController;
  */
 public class CbusLocoSpeedSource implements LocoSpeedSource, CanListener, Disposable {
 
-    /** A session's loco, and how its speeds are coded. */
+    /** A session's loco, how its speeds are coded, and the cabs driving it. */
     private static final class Session {
 
         final DccLocoAddress address;
@@ -66,11 +69,30 @@ public class CbusLocoSpeedSource implements LocoSpeedSource, CanListener, Dispos
         boolean forward;
         /** Each function's state as last seen; null until seen. */
         final Boolean[] functions = new Boolean[MAX_FUNCTION + 1];
+        /** When each cab was last heard on it, by CAN ID, {@link #JMRI} for JMRI's own. */
+        final Map<Integer, Long> cabs = new HashMap<>();
+        /** True once its loco has been reported as released, until a cab is heard on it again. */
+        boolean released = false;
 
         Session(DccLocoAddress address) {
             this.address = address;
         }
+
+        boolean hasCab(long now) {
+            return cabs.values().stream().anyMatch(heard -> now - heard < CAB_SILENT_NANOS);
+        }
     }
+
+    /** In place of a CAN ID, for JMRI's own cabs. */
+    private static final int JMRI = -1;
+
+    /**
+     * How long a cab may be silent before it counts as gone, in milliseconds:
+     * two and a half times the 4 seconds a cab may leave between commands or
+     * keepalives (CBUS Developer's Guide).
+     */
+    static final int CAB_SILENT_MS = 10000;
+    private static final long CAB_SILENT_NANOS = CAB_SILENT_MS * 1000000L;
 
     /** The highest function number followed: DFNON and DFNOF carry 0 to 255, DFUN groups reach F36. */
     static final int MAX_FUNCTION = 255;
@@ -123,7 +145,8 @@ public class CbusLocoSpeedSource implements LocoSpeedSource, CanListener, Dispos
         float speed;
         boolean forward;
         synchronized (this) {
-            Session s = sessions.values().stream().filter(x -> x.address.equals(address)).findFirst().orElse(null);
+            Session s = sessions.values().stream().filter(x -> !x.released && x.address.equals(address))
+                    .findFirst().orElse(null);
             if (s == null) {
                 return;
             }
@@ -139,7 +162,7 @@ public class CbusLocoSpeedSource implements LocoSpeedSource, CanListener, Dispos
      */
     @Override
     public void message(CanMessage m) {
-        handle(m, System.nanoTime());
+        handle(m, JMRI, System.nanoTime());
     }
 
     /**
@@ -149,16 +172,17 @@ public class CbusLocoSpeedSource implements LocoSpeedSource, CanListener, Dispos
      */
     @Override
     public void reply(CanReply r) {
-        handle(r, r.getReceivedTime());
+        handle(r, CbusMessage.getId(r), r.getReceivedTime());
     }
 
     /**
      * Follow one frame.
      *
      * @param m         the frame
+     * @param cab       the CAN ID it came from, or {@link #JMRI}
      * @param timeNanos when it was received or sent
      */
-    private void handle(@Nonnull CanFrame m, long timeNanos) {
+    private void handle(@Nonnull CanFrame m, int cab, long timeNanos) {
         if (m.extendedOrRtr() || m.getNumDataElements() < 1) {
             return;
         }
@@ -172,23 +196,29 @@ public class CbusLocoSpeedSource implements LocoSpeedSource, CanListener, Dispos
                 break;
             case CbusConstants.CBUS_DSPD:
                 if (m.getNumDataElements() >= 3) {
-                    speedCommanded(m.getElement(1), m.getElement(2), timeNanos);
+                    speedCommanded(m.getElement(1), cab, m.getElement(2), timeNanos);
+                }
+                break;
+            case CbusConstants.CBUS_DKEEP:
+                if (m.getNumDataElements() >= 2) {
+                    cabHeard(m.getElement(1), cab, timeNanos);
                 }
                 break;
             case CbusConstants.CBUS_STMOD:
                 if (m.getNumDataElements() >= 3) {
+                    cabHeard(m.getElement(1), cab, timeNanos);
                     stepModeSet(m.getElement(1), m.getElement(2));
                 }
                 break;
             case CbusConstants.CBUS_KLOC:
                 if (m.getNumDataElements() >= 2) {
-                    sessionEnded(m.getElement(1), timeNanos);
+                    cabLeft(m.getElement(1), cab, timeNanos);
                 }
                 break;
             case CbusConstants.CBUS_ERR:
                 if (m.getNumDataElements() >= 4 && (m.getElement(3) == CbusConstants.ERR_SESSION_NOT_PRESENT
                         || m.getElement(3) == CbusConstants.ERR_SESSION_CANCELLED)) {
-                    sessionEnded(m.getElement(1), timeNanos);
+                    sessionLost(m.getElement(1), m.getElement(3) == CbusConstants.ERR_SESSION_CANCELLED, timeNanos);
                 }
                 break;
             case CbusConstants.CBUS_ESTOP:
@@ -198,12 +228,14 @@ public class CbusLocoSpeedSource implements LocoSpeedSource, CanListener, Dispos
             case CbusConstants.CBUS_DFNON:
             case CbusConstants.CBUS_DFNOF:
                 if (m.getNumDataElements() >= 3) {
+                    cabHeard(m.getElement(1), cab, timeNanos);
                     functionsSeen(m.getElement(1), Map.of(m.getElement(2),
                             m.getElement(0) == CbusConstants.CBUS_DFNON), timeNanos);
                 }
                 break;
             case CbusConstants.CBUS_DFUN:
                 if (m.getNumDataElements() >= 4) {
+                    cabHeard(m.getElement(1), cab, timeNanos);
                     functionsSeen(m.getElement(1), functionGroup(m.getElement(2), m.getElement(3)), timeNanos);
                 }
                 break;
@@ -218,15 +250,42 @@ public class CbusLocoSpeedSource implements LocoSpeedSource, CanListener, Dispos
             Session old = sessions.get(session);
             if (old != null && old.address.equals(address)) {
                 s.stepMode = old.stepMode;
+                s.cabs.putAll(old.cabs); // a cab more may share it now
             }
             s.speed = toSpeedSetting(speedDir & 0x7f, s.stepMode);
             s.forward = (speedDir & 0x80) != 0;
+            sessions.values().removeIf(x -> x.released && x.address.equals(address)); // a loco has one session
             sessions.put(session, s);
         }
         tellSpeed(s.address, s.speed, s.forward, timeNanos);
     }
 
-    private void speedCommanded(int session, int speedDir, long timeNanos) {
+    /**
+     * A cab has sent something for a session. If the session's loco had been
+     * released, that cab is driving it: its speed is reported again.
+     */
+    private void cabHeard(int session, int cab, long timeNanos) {
+        DccLocoAddress address;
+        float speed;
+        boolean forward;
+        synchronized (this) {
+            Session s = sessions.get(session);
+            if (s == null) {
+                return;
+            }
+            s.cabs.put(cab, timeNanos);
+            if (!s.released) {
+                return;
+            }
+            s.released = false;
+            address = s.address;
+            speed = s.speed;
+            forward = s.forward;
+        }
+        tellSpeed(address, speed, forward, timeNanos);
+    }
+
+    private void speedCommanded(int session, int cab, int speedDir, long timeNanos) {
         float speed;
         boolean forward;
         DccLocoAddress address;
@@ -236,11 +295,13 @@ public class CbusLocoSpeedSource implements LocoSpeedSource, CanListener, Dispos
                 unknownSessionSeen = true; // a cab this source can't follow
                 return; // not known: can't say which loco
             }
+            s.cabs.put(cab, timeNanos);
             speed = toSpeedSetting(speedDir & 0x7f, s.stepMode);
             forward = (speedDir & 0x80) != 0;
-            if (Float.compare(speed, s.speed) == 0 && forward == s.forward) {
+            if (Float.compare(speed, s.speed) == 0 && forward == s.forward && !s.released) {
                 return; // a repeat, as cabs send
             }
+            s.released = false;
             s.speed = speed;
             s.forward = forward;
             address = s.address;
@@ -255,19 +316,57 @@ public class CbusLocoSpeedSource implements LocoSpeedSource, CanListener, Dispos
         }
     }
 
-    private void sessionEnded(int session, long timeNanos) {
-        Session s;
+    /**
+     * A cab has let a session go (KLOC). The command station keeps a session
+     * for the other cabs that share it, and the loco they drive is then still
+     * driven: its speed is reported again, as whoever follows the cab that has
+     * gone may have been told of a release.
+     */
+    private void cabLeft(int session, int cab, long timeNanos) {
+        DccLocoAddress address;
+        float speed;
+        boolean forward;
+        boolean released;
         synchronized (this) {
-            s = sessions.remove(session);
-        }
-        if (s != null) {
-            for (LocoSpeedSource.Listener l : listeners) {
-                try {
-                    l.released(s.address, timeNanos);
-                } catch (RuntimeException e) {
-                    log.error("A loco speed listener failed on the release of {}", s.address, e);
-                }
+            Session s = sessions.get(session);
+            if (s == null || s.released) {
+                return;
             }
+            s.cabs.remove(cab);
+            address = s.address;
+            speed = s.speed;
+            forward = s.forward;
+            released = !s.hasCab(timeNanos);
+            s.released = released;
+        }
+        if (released) {
+            tellReleased(address, timeNanos);
+        } else {
+            tellSpeed(address, speed, forward, timeNanos);
+        }
+    }
+
+    /**
+     * The command station says that a session isn't there, or that its cabs
+     * have lost it to one that has stolen it: it then reports the session
+     * again, for that cab, with the loco and its speed steps as they were.
+     */
+    private void sessionLost(int session, boolean stolen, long timeNanos) {
+        DccLocoAddress address;
+        synchronized (this) {
+            Session s = sessions.get(session);
+            if (s == null) {
+                return;
+            }
+            address = s.released ? null : s.address;
+            s.cabs.clear();
+            s.released = true;
+            if (!stolen) {
+                sessions.remove(session);
+            }
+        }
+        if (address != null) {
+            tellReleased(address, timeNanos);
         }
     }
 
@@ -277,7 +376,9 @@ public class CbusLocoSpeedSource implements LocoSpeedSource, CanListener, Dispos
             for (Session s : sessions.values()) {
                 if (s.speed >= 0) {
                     s.speed = -1f;
-                    stopped.put(s.address, s.forward);
+                    if (!s.released) {
+                        stopped.put(s.address, s.forward);
+                    }
                 }
             }
         }
@@ -358,6 +459,16 @@ public class CbusLocoSpeedSource implements LocoSpeedSource, CanListener, Dispos
         }
     }
 
+    private void tellReleased(@Nonnull LocoAddress address, long timeNanos) {
+        for (LocoSpeedSource.Listener l : listeners) {
+            try {
+                l.released(address, timeNanos);
+            } catch (RuntimeException e) {
+                log.error("A loco speed listener failed on the release of {}", address, e);
+            }
+        }
+    }
+
     /**
      * Read a CBUS speed as a throttle's speed setting, as JMRI's CBUS throttle
      * does.
@@ -389,12 +500,13 @@ public class CbusLocoSpeedSource implements LocoSpeedSource, CanListener, Dispos
      * The loco address of a session, if known.
      *
      * @param session the session number
-     * @return the address, or null if the session isn't known
+     * @return the address, or null if the session isn't known or has been
+     *         released
      */
     @CheckForNull
     synchronized DccLocoAddress getAddress(int session) {
         Session s = sessions.get(session);
-        return s == null ? null : s.address;
+        return s == null || s.released ? null : s.address;
     }
 
     /**

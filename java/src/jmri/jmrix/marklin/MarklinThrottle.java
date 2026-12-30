@@ -234,23 +234,20 @@ public class MarklinThrottle extends AbstractThrottle implements MarklinListener
                         return;
                     case 0x01:
                         if (!isForward) {
-                            speedSetting = 0.0f;
-                            speedSettingChanged(speedSetting);
+                            speedSettingChanged(0.0f);
                             isForward = true;
                             firePropertyChange(ISFORWARD, false, isForward);
                         }
                         return;
                     case 0x02:
                         if (isForward) {
-                            speedSetting = 0.0f;
-                            speedSettingChanged(speedSetting);
+                            speedSettingChanged(0.0f);
                             isForward = false;
                             firePropertyChange(ISFORWARD, true, isForward);
                         }
                         return;
                     case 0x03:
-                        speedSetting = 0.0f;
-                        speedSettingChanged(speedSetting);
+                        speedSettingChanged(0.0f);
                         isForward = !isForward;
                         firePropertyChange(ISFORWARD, !isForward, isForward);
                         return;
