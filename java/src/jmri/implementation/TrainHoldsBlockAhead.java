@@ -101,6 +101,14 @@ public class TrainHoldsBlockAhead implements BlockHolders.Source, InstanceManage
         if (trm == null) {
             return;
         }
+        watched.removeIf(r -> {
+            if (r.isDisposed()) {
+                r.removePropertyChangeListener(recordListener);
+                held.remove(r);
+                return true;
+            }
+            return false;
+        });
         for (TrainRecord r : trm.getRecords()) {
             if (watched.add(r)) {
                 r.addPropertyChangeListener(recordListener);
