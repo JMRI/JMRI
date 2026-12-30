@@ -5086,6 +5086,11 @@ public class AutoActiveTrain implements ThrottleListener {
 
         log.debug("{}: StopInCurrentSection called for {} task[{}] targetspeed[{}]", _activeTrain.getTrainName(),
                 _currentAllocatedSection.getSection().getDisplayName(USERSYS), task, getTargetSpeed());
+        if (task != NO_TASK && _waitForTrainToStop != null && !_pausingActive) {
+            // it is stopping already, as for want of a Section a moment before it was seen to come to where its
+            // route ends: this is still to be done once it has stopped
+            startWaitForTrainToStop(task);
+        }
 
         if (isHeld()) {
             startWaitForTrainToStop(task); // the stop is planned, and its task run, once it is let go
