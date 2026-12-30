@@ -3,11 +3,14 @@ package jmri.jmrit.dispatcher;
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
+import java.util.Set;
 
 import jmri.Block;
 import jmri.BlockHolders;
 import jmri.InstanceManager;
 import jmri.NamedBean;
+import jmri.Section;
+import jmri.Transit;
 import jmri.jmrit.simulation.SimulationTestLayouts;
 import jmri.jmrit.simulation.SimulationTestUtil;
 import jmri.jmrit.simulation.VirtualTrain;
@@ -18,6 +21,8 @@ import jmri.util.junit.annotations.DisabledIfHeadless;
 
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -67,6 +72,29 @@ public class StatusSaysWhyScenarioTest {
                 "waits no longer");
         s.waitForStop(at, train);
         s.dispatcher().setKeepOffEntryExitRoutes(false);
+    }
+
+    /** The next Section is not for its type of train, whichever way its Sections are allocated. */
+    @ParameterizedTest
+    @ValueSource(ints = {ActiveTrain.ALLOCATE_AS_FAR_AS_IT_CAN, ActiveTrain.ALLOCATE_BY_SAFE_SECTIONS})
+    public void testSectionNotForItsType(int method) throws IOException, NamedBean.BadNameException {
+        train = s.place("Goods", LOCO, 200, "Line2", "Line1", 300);
+        Transit t = s.transit("Up", s.section("Line2", "Line1", "Line2"), s.section("Line3", "Line2", "Line3"),
+                s.section("Line4", "Line3", "Line4"));
+        Section last = t.getTransitSectionList().get(2).getSection();
+        SectionTrainTypes.setNotFor(last, Set.of(ActiveTrain.LOCAL_FREIGHT));
+        TrainInfo info = s.trainInfo(t, LOCO, 200, "Line2", "Line4");
+        info.setTrainType(Bundle.getMessage("LOCAL_FREIGHT"));
+        info.setAllocationMethod(method);
+        ActiveTrain at = s.run(info);
+        String why = "Section " + last.getDisplayName() + ", which is not for train type " + Bundle.getMessage("LOCAL_FREIGHT");
+        s.waitFor(() -> why.equals(at.getWaitingFor()), "says why: " + at.getStatusText());
+
+        SectionTrainTypes.setNotFor(last, Set.of());
+        ThreadingUtil.runOnLayout(() -> s.dispatcher().queueScanOfAllocationRequests());
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Line4"), "goes on");
+        s.waitFor(() -> at.getWaitingFor() == null, "waits no longer");
+        s.waitForStop(at, train);
     }
 
     /** The train is lifted off the track. */
