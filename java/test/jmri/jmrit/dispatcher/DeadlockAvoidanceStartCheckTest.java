@@ -98,6 +98,47 @@ public class DeadlockAvoidanceStartCheckTest {
                 "With E started, Prevent Deadlock can't check whether the trains [E, W] can all run their Transits");
     }
 
+    /** Each has been given the half of the loop ahead of it, so none of it is free; but they follow each other round. */
+    @Test
+    public void testTrainsThatHoldAWholeLoopBetweenThemCanRun() {
+        trains.clear();
+        List<Section> loop = new ArrayList<>();
+        for (int i = 1; i <= 6; i++) {
+            loop.add(section("L" + i, true));
+        }
+        ActiveTrain first = roundTheLoop("First", loop, 0);
+        ActiveTrain second = roundTheLoop("Second", loop, 3);
+        when(first.getAutoActiveTrain().getAutoEngineer().isStopped()).thenReturn(false);
+        when(second.getAutoActiveTrain().getAutoEngineer().isStopped()).thenReturn(true); // it has yet to set off
+        DeadlockAvoidance avoidance = new DeadlockAvoidance(df, new HashMap<>(), DeadlockCheck.DEFAULT_BUDGET);
+        assertEquals(Result.SAFE, avoidance.checkNow(second));
+    }
+
+    private ActiveTrain roundTheLoop(String name, List<Section> loop, int from) {
+        Transit round = new DefaultTransit("Round from " + name);
+        for (int i = 0; i <= loop.size(); i++) {
+            round.addTransitSection(new TransitSection(loop.get((from + i) % loop.size()), i + 1, Section.FORWARD));
+        }
+        ActiveTrain at = train(name, round, loop.get(from));
+        when(at.getEndBlockSectionSequenceNumber()).thenReturn(loop.size() + 1);
+        when(at.getResetWhenDone()).thenReturn(true);
+        when(at.getAutoRun()).thenReturn(true);
+        when(at.getMaxTrainLengthMM()).thenReturn(600L);
+        for (int i = 1; i < 3; i++) {
+            AllocatedSection as = mock(AllocatedSection.class);
+            Section s = loop.get(from + i);
+            when(as.getActiveTrain()).thenReturn(at);
+            when(as.getSection()).thenReturn(s);
+            when(as.getSequence()).thenReturn(i + 1);
+            when(as.getAllocationNumber()).thenReturn(i);
+            allocated.get(at).add(as);
+        }
+        Section last = loop.get(from + 2);
+        when(at.getLastAllocatedSection()).thenReturn(last);
+        when(at.getLastAllocatedSectionSeqNumber()).thenReturn(3);
+        return at;
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

@@ -275,8 +275,8 @@ public class AutoAllocate implements Runnable {
                     }
                     if (_dispatcher.getPreventDeadlock()) {
                         // standing place to standing place, and only if every train can keep running
-                        if (avoidance.mayAllocate(ar)) {
-                            Section section = ar.getSection();  // allocating disposes of the request
+                        Section section = ar.getSection();  // allocating disposes of the request
+                        if (section != null && avoidance.mayAllocate(ar)) {
                             firstSeen.remove(ar);
                             if (_dispatcher.allocateSection(ar, null) != null) {
                                 avoidance.allocated(activeTrain, section);
