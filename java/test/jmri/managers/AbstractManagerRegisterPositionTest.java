@@ -73,6 +73,43 @@ public class AbstractManagerRegisterPositionTest {
         assertEquals(List.of(midPosition, 0, n - 1), removed, "positions of removed beans");
     }
 
+    /**
+     * The beans can be gone through while another thread adds more, as when a
+     * timer on the layout thread (Swing thread) looks at them while a panel
+     * file is loaded.
+     *
+     * @throws InterruptedException if interrupted
+     */
+    @Test
+    public void testReadWhileAnotherThreadAdds() throws InterruptedException {
+        Sensor there = m.provideSensor("JS1");
+        java.util.concurrent.atomic.AtomicReference<Throwable> fault = new java.util.concurrent.atomic.AtomicReference<>();
+        Thread adds = new Thread(() -> {
+            for (int i = 0; i < 5000; i++) {
+                m.provideSensor("JS" + (10000 + i));
+            }
+        }, "adds sensors");
+        adds.setUncaughtExceptionHandler((t, ex) -> fault.set(ex));
+        adds.start();
+        while (adds.isAlive()) {
+            boolean seen = false;
+            for (Sensor s : m.getNamedBeanSet()) {
+                seen |= s == there;
+            }
+            Assertions.assertTrue(seen, "one there throughout is always seen");
+        }
+        adds.join();
+        Assertions.assertNull(fault.get());
+        assertEquals(5001, m.getNamedBeanSet().size());
+        assertEquals(5001, m.getObjectCount());
+        String last = "";
+        for (Sensor s : m.getNamedBeanSet()) {
+            Assertions.assertTrue(last.length() < s.getSystemName().length() || last.compareTo(s.getSystemName()) < 0,
+                    "in system name order");
+            last = s.getSystemName();
+        }
+    }
+
     @Test
     public void testPositionsForBeansListener() {
         List<Integer> indexes = new ArrayList<>();
