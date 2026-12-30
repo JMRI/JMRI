@@ -1590,7 +1590,7 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
         String problem = programmer == null ? Bundle.getMessage("MatchNoProgrammer")
                 : !ThrottleSteps.isSupported(t.getSpeedStepMode().numSteps) ? Bundle.getMessage("MatchSpeedSteps") : null;
         if (problem != null) {
-            if (programmer != null) {
+            if (apm != null && programmer != null) {
                 apm.releaseAddressedProgrammer(programmer);
             }
             releaseThrottle();
@@ -1617,7 +1617,9 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
             @Override
             public void finished(String outcome, String details) {
                 speedMatch = null;
-                apm.releaseAddressedProgrammer(programmer);
+                if (apm != null) { // it was, or this wasn't started
+                    apm.releaseAddressedProgrammer(programmer);
+                }
                 releaseThrottle();
                 setButtonStates(true);
                 showStartDelay();

@@ -154,7 +154,7 @@ public class SpeedMatchInWindowTest {
 
                 @Override
                 public StartingMomentum askMomentum(String loco) {
-                    throw new AssertionError("its roster entry gives it");
+                    return fail("its roster entry gives it");
                 }
             };
             panel.reBox.setSelectedItem(re);

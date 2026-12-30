@@ -9,6 +9,8 @@ import java.util.Map;
 import java.util.Random;
 import java.util.stream.IntStream;
 
+import jmri.util.JUnitUtil;
+
 import org.junit.jupiter.api.*;
 
 /**
@@ -225,5 +227,15 @@ public class SpeedTableSearchTest {
             assertEquals(n, p[n], 0.11);
             assertEquals(s.getSetting(n) * 126, ThrottleSteps.toStep128(p[n]), 1e-4);
         }
+    }
+
+    @BeforeEach
+    public void setUp() {
+        JUnitUtil.setUp();
+    }
+
+    @AfterEach
+    public void tearDown() {
+        JUnitUtil.tearDown();
     }
 }

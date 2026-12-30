@@ -71,7 +71,6 @@ public class SpeedMatchTest {
 
     /** Runs that say what the decoder and its motor would do. */
     private class Runs implements SpeedRuns {
-        boolean atStart = true;
         boolean cancelled = false;
         int count = 0;
         int failAt = -1;
