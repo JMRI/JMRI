@@ -2,7 +2,9 @@ package jmri.util.swing;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.awt.Component;
+import java.awt.*;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.annotation.Nonnull;
 import javax.swing.*;
@@ -235,6 +237,65 @@ public class JemmyUtil {
             f.requestFocusInWindow();
         }
         assertTrue( f.isActive(), () -> "frame " + f.getTitle() +" should be active");
+    }
+
+    /**
+     * Make a window as small as it lets a user make it, then check that each of
+     * these buttons, and every other button beside it, is wholly shown and that
+     * none covers another.
+     *
+     * @param w     the window, open
+     * @param texts the text of a button in each row of buttons to check
+     */
+    public static void assertButtonsWholeWhenSmall(@Nonnull Window w, @Nonnull String... texts) {
+        List<String> wrong = jmri.util.ThreadingUtil.runOnGUIwithReturn(() -> {
+            // setSize() may ignore the minimum size, a user can't
+            w.setSize(w.isMinimumSizeSet() ? w.getMinimumSize() : new Dimension(100, w.getHeight()));
+            w.validate();
+            List<String> found = new ArrayList<>();
+            List<JButton> buttons = new ArrayList<>();
+            for (String text : texts) {
+                int before = buttons.size();
+                addButtonsBeside(w, text, buttons);
+                if (buttons.size() == before) {
+                    found.add("no button " + text);
+                }
+            }
+            for (JButton b : buttons) {
+                if (b.getWidth() < b.getPreferredSize().width) {
+                    found.add(b.getText() + " is too narrow");
+                }
+                if (!b.getVisibleRect().equals(new Rectangle(b.getSize()))) {
+                    found.add(b.getText() + " is cut off");
+                }
+                for (JButton other : buttons) {
+                    if (other != b && bounds(b, w).intersects(bounds(other, w))) {
+                        found.add(b.getText() + " covers " + other.getText());
+                    }
+                }
+            }
+            return found;
+        });
+        assertTrue(wrong.isEmpty(), () -> "in a window " + w.getWidth() + " wide: " + wrong);
+    }
+
+    private static Rectangle bounds(Component c, Window w) {
+        return SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), w);
+    }
+
+    /** Add the visible buttons of the row that has a button with this text. */
+    private static void addButtonsBeside(Container in, String text, List<JButton> found) {
+        List<JButton> here = new ArrayList<>();
+        for (Component c : in.getComponents()) {
+            if (c instanceof JButton && c.isVisible()) {
+                here.add((JButton) c);
+            } else if (c instanceof Container) {
+                addButtonsBeside((Container) c, text, found);
+            }
+        }
+        if (here.stream().anyMatch(b -> text.equals(b.getText()))) {
+            found.addAll(here);
+        }
     }
 
 }

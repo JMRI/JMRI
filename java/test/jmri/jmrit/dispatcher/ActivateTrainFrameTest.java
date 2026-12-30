@@ -8,6 +8,7 @@ import jmri.jmrit.display.layoutEditor.LayoutBlockManager;
 import jmri.jmrit.logix.WarrantPreferences;
 import jmri.util.JUnitUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
+import jmri.util.swing.JemmyUtil;
 
 import org.junit.jupiter.api.*;
 
@@ -85,6 +86,20 @@ public class ActivateTrainFrameTest {
         JFrameOperator dispatcherWindowOperator = new JFrameOperator(Bundle.getMessage("TitleDispatcher"));
         assertNotNull(dispatcherWindowOperator,"Dispatcher Window Exists");
         return dispatcherWindowOperator;
+    }
+
+    @Test
+    @DisabledIfHeadless
+    public void testButtonsWholeInASmallWindow() {
+        OptionsFile.setDefaultFileName("java/test/jmri/jmrit/dispatcher/dispatcheroptions.xml");
+        DispatcherFrame d = InstanceManager.getDefault(DispatcherFrame.class);
+        JFrameOperator dispatcher = new JFrameOperator(Bundle.getMessage("TitleDispatcher"));
+        new JButtonOperator(dispatcher, Bundle.getMessage("InitiateTrain") + "...").doClick();
+        JFrameOperator f = new JFrameOperator(Bundle.getMessage("AddTrainTitle"));
+        JemmyUtil.assertButtonsWholeWhenSmall(f.getWindow(),
+                Bundle.getMessage("SaveButton"), Bundle.getMessage("ButtonCreate"));
+        JUnitUtil.dispose(f.getWindow());
+        JUnitUtil.dispose(d);
     }
 
     @BeforeEach

@@ -27,6 +27,7 @@ import jmri.jmrit.trainrecord.TrainRecordReasons;
 import jmri.jmrit.trainrecord.TrainRecordsFile;
 import jmri.util.JmriJFrame;
 import jmri.util.ThreadingUtil;
+import jmri.util.swing.WindowUtil;
 
 /**
  * The Train Positions window: every train record, where it is recorded, and
@@ -154,6 +155,7 @@ public class TrainPositionsFrame extends JmriJFrame {
         getContentPane().add(main);
         addHelpMenu("package.jmri.jmrit.trainrecord.TrainTracking", true);
         manager().addPropertyChangeListener(changed);
+        WindowUtil.keepRowsWhole(this, rowButtons, closeButtons);
         refresh();
     }
 

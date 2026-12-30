@@ -16,6 +16,7 @@ import jmri.beans.PropertyChangeSupport;
 import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
+import jmri.util.swing.JemmyUtil;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -365,6 +366,20 @@ public class BlockDialogTest {
         assertTrue(!new JButtonOperator(f, Bundle.getMessage("BlockDialogConfirm")).isEnabled());
         assertTrue(!new JButtonOperator(f, Bundle.getMessage("BlockDialogClear")).isEnabled());
         JUnitUtil.dispose(f.getWindow());
+    }
+
+    @Test
+    public void testButtonsWholeInASmallWindow() {
+        Block a = InstanceManager.getDefault(BlockManager.class).provideBlock("IB6");
+        TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
+        BlockDialog d = ThreadingUtil.runOnGUIwithReturn(() -> BlockDialog.open(a, true));
+        new JLabelOperator(new JFrameOperator(d), Bundle.getMessage("BlockDialogNoTrain")); // shown as it is now
+        JemmyUtil.assertButtonsWholeWhenSmall(d, Bundle.getMessage("BlockDialogClose"));
+
+        ThreadingUtil.runOnGUI(() -> manager.setUntrusted(a, true));
+        new JButtonOperator(new JFrameOperator(d), Bundle.getMessage("WarningsTrustAgain")); // one more button
+        JemmyUtil.assertButtonsWholeWhenSmall(d, Bundle.getMessage("WarningsTrustAgain"));
+        JUnitUtil.dispose(d);
     }
 
     @BeforeEach

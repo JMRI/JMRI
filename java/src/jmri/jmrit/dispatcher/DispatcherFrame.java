@@ -78,6 +78,7 @@ import jmri.util.swing.JmriJOptionPane;
 import jmri.util.swing.JmriMouseAdapter;
 import jmri.util.swing.JmriMouseEvent;
 import jmri.util.swing.JmriMouseListener;
+import jmri.util.swing.WindowUtil;
 import jmri.util.swing.XTableColumnModel;
 import jmri.util.table.ButtonEditor;
 import jmri.util.table.ButtonRenderer;
@@ -919,6 +920,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         }
         ThreadingUtil.runOnGUI( () -> {
             dispatcherFrame.pack();
+            WindowUtil.keepRowsWhole(dispatcherFrame, addTrainButton.getParent(), autoAllocateBox.getParent());
             dispatcherFrame.setVisible(true);
         });
     }

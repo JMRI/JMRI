@@ -25,6 +25,7 @@ import jmri.jmrit.trainrecord.TrainTrackingWarnings;
 import jmri.jmrit.trainrecord.TrainTrackingWarnings.Warning;
 import jmri.util.JmriJFrame;
 import jmri.util.ThreadingUtil;
+import jmri.util.swing.WindowUtil;
 
 /**
  * The Warnings window: the train tracking warnings still open, including
@@ -143,6 +144,7 @@ public class WarningsFrame extends JmriJFrame {
                 .addPropertyChangeListener(TrainTrackingWarnings.PROPERTY_WARNINGS, changed);
         InstanceManager.getDefault(TrainRecordManager.class)
                 .addPropertyChangeListener(TrainRecordManager.PROPERTY_UNTRUSTED, changed);
+        WindowUtil.keepRowsWhole(this, warningButtons, untrustedButtons);
         refresh();
     }
 

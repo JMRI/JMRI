@@ -21,6 +21,7 @@ import jmri.jmrit.trainrecord.TrainRecordsFile;
 import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
+import jmri.util.swing.JemmyUtil;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -133,6 +134,15 @@ public class TrainPositionsFrameTest {
         TrainTrackingStartupActionFactory factory = new TrainTrackingStartupActionFactory();
         assertEquals(1, factory.getActionClasses().length);
         assertEquals("Open Train Positions", factory.getTitle(TrainPositionsFrame.Action.class, Locale.US));
+    }
+
+    @Test
+    public void testButtonsWholeInASmallWindow() {
+        ThreadingUtil.runOnGUI(() -> new TrainPositionsFrame.Action().actionPerformed(null));
+        JFrameOperator f = new JFrameOperator(Bundle.getMessage("TrainPositionsTitle"));
+        JemmyUtil.assertButtonsWholeWhenSmall(f.getWindow(),
+                Bundle.getMessage("TrainPositionsConfirm"), Bundle.getMessage("TrainPositionsConfirmAll"));
+        JUnitUtil.dispose(f.getWindow());
     }
 
     @BeforeEach

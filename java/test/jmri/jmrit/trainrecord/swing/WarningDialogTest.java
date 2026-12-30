@@ -20,6 +20,7 @@ import jmri.util.JUnitUtil;
 import jmri.util.JmriJFrame;
 import jmri.util.ThreadingUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
+import jmri.util.swing.JemmyUtil;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +38,16 @@ import org.netbeans.jemmy.operators.JTableOperator;
  * @author Keith Bruce Copyright (C) 2026
  */
 public class WarningDialogTest {
+
+    @Test
+    @DisabledIfHeadless
+    public void testWarningsWindowButtonsWholeInASmallWindow() {
+        ThreadingUtil.runOnGUI(() -> new WarningsFrame.Action().actionPerformed(null));
+        JFrameOperator f = new JFrameOperator(Bundle.getMessage("WarningsTitle"));
+        JemmyUtil.assertButtonsWholeWhenSmall(f.getWindow(),
+                Bundle.getMessage("WarningDetectorStuck"), Bundle.getMessage("WarningsTrustAgain"));
+        JUnitUtil.dispose(f.getWindow());
+    }
 
     @Test
     public void testWhichWarningsOpenAWindow() {

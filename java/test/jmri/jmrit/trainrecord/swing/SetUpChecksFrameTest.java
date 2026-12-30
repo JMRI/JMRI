@@ -18,9 +18,12 @@ import jmri.SensorManager;
 import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
+import jmri.util.swing.JemmyUtil;
 
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
+import org.netbeans.jemmy.operators.JCheckBoxOperator;
+import org.netbeans.jemmy.operators.JFrameOperator;
 
 /**
  * Tests for the Train Tracking Set-up Checks window.
@@ -175,6 +178,16 @@ public class SetUpChecksFrameTest {
     File userFiles;
     private jmri.profile.Profile profile;
     private String userFilesBefore;
+
+    @Test
+    public void testButtonsWholeInASmallWindow() {
+        SetUpChecksFrame f = open();
+        JemmyUtil.assertButtonsWholeWhenSmall(f, Bundle.getMessage("SetUpChecksHide"));
+
+        new JCheckBoxOperator(new JFrameOperator(f), Bundle.getMessage("SetUpChecksShowHidden", 0)).doClick();
+        JemmyUtil.assertButtonsWholeWhenSmall(f, Bundle.getMessage("SetUpChecksUnhide"));
+        ThreadingUtil.runOnGUI(f::dispose);
+    }
 
     @BeforeEach
     public void setUp() {

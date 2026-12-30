@@ -11,6 +11,7 @@ import jmri.jmrit.dispatcher.DispatcherFrame.TrainsFrom;
 import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
+import jmri.util.swing.JemmyUtil;
 
 import org.junit.jupiter.api.*;
 
@@ -233,6 +234,15 @@ public class DispatcherFrameTest {
         assertEquals(Boolean.TRUE, onLayoutThread.get(), "the Section was validated on the layout thread");
 
         new JFrameOperator(Bundle.getMessage("TitleDispatcher")).requestClose();
+        JUnitUtil.dispose(d);
+    }
+
+    @Test
+    @DisabledIfHeadless
+    public void testButtonsWholeInASmallWindow() {
+        DispatcherFrame d = InstanceManager.getDefault(DispatcherFrame.class);
+        new JFrameOperator(Bundle.getMessage("TitleDispatcher")); // wait until it is shown
+        JemmyUtil.assertButtonsWholeWhenSmall(d, Bundle.getMessage("TerminateTrain"));
         JUnitUtil.dispose(d);
     }
 

@@ -20,6 +20,7 @@ import jmri.TrainRecordManager;
 import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
+import jmri.util.swing.JemmyUtil;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -137,6 +138,21 @@ public class DiagnosticsFrameTest {
         ok.start();
         new JButtonOperator(f, Bundle.getMessage("DiagnosticsReplay")).doClick();
         JUnitUtil.waitFor(() -> !o.isAlive() && !ok.isAlive(), "the error shown and closed");
+        JUnitUtil.dispose(f.getWindow());
+    }
+
+    @Test
+    public void testButtonsWholeInASmallWindow() {
+        ThreadingUtil.runOnGUI(() -> new DiagnosticsFrame.Action().actionPerformed(null));
+        JFrameOperator f = new JFrameOperator(Bundle.getMessage("DiagnosticsTitle"));
+        JemmyUtil.assertButtonsWholeWhenSmall(f.getWindow(), Bundle.getMessage("DiagnosticsSave"));
+
+        Thread t = choose(f, new File(dir, "recording.txt"));
+        new JButtonOperator(f, Bundle.getMessage("DiagnosticsRecord")).doClick();
+        JUnitUtil.waitFor(() -> !t.isAlive(), "recording file chosen");
+        JButtonOperator stop = new JButtonOperator(f, Bundle.getMessage("DiagnosticsStop"));
+        JemmyUtil.assertButtonsWholeWhenSmall(f.getWindow(), Bundle.getMessage("DiagnosticsStop"));
+        stop.doClick();
         JUnitUtil.dispose(f.getWindow());
     }
 
