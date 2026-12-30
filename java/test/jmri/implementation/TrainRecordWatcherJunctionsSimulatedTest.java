@@ -189,22 +189,21 @@ public class TrainRecordWatcherJunctionsSimulatedTest {
     // Two tracks that don't join, in one Block: while a train is on one of
     // them, another comes towards it on the other. Which one reaches the next
     // Block is known, as the first came in on a track that doesn't go there.
-    @ParameterizedTest(name = "{0}")
-    @CsvSource({"crossing in one Block,B", "crossover in one Block,D"})
-    public void testOnTracksThatDoNotJoin(String junction, String other) throws IOException {
-        build(junction);
+    @Test
+    public void testOnTracksThatDoNotJoin() throws IOException {
+        build("crossing in one Block");
         occupy("A");
         TrainRecord first = record("First", SimulationTestLayouts.Loco.TANK, "A");
         value("A", "First");
         occupy("X");
         assertEquals("First", layout.block("X").getValue());
-        occupy("Far" + other);
-        TrainRecord second = record("Second", SimulationTestLayouts.Loco.DIESEL, "Far" + other);
-        value("Far" + other, "Second");
-        occupy(other);
+        occupy("FarB");
+        TrainRecord second = record("Second", SimulationTestLayouts.Loco.DIESEL, "FarB");
+        value("FarB", "Second");
+        occupy("B");
         assertEquals(Set.of(layout.block("A"), layout.block("X")), where(first));
-        assertEquals(Set.of(layout.block("Far" + other), layout.block(other)), where(second));
-        assertEquals("Second", layout.block(other).getValue());
+        assertEquals(Set.of(layout.block("FarB"), layout.block("B")), where(second));
+        assertEquals("Second", layout.block("B").getValue());
         assertEquals(Confidence.CONFIRMED, first.getConfidence());
         assertEquals(Confidence.CONFIRMED, second.getConfidence());
     }

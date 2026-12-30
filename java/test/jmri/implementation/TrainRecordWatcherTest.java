@@ -11,6 +11,7 @@ import jmri.BlockManager;
 import jmri.IdTag;
 import jmri.IdTagManager;
 import jmri.InstanceManager;
+import jmri.JmriException;
 import jmri.Path;
 import jmri.Sensor;
 import jmri.SensorManager;
@@ -498,6 +499,34 @@ public class TrainRecordWatcherTest {
         assertEquals(Confidence.CONFIRMED, second.getConfidence(), "the points are set against this one");
         assertEquals(List.of(b, l1), first.getBlocks(), "it entered B");
         assertEquals(List.of(l2), second.getBlocks());
+    }
+
+    @Test
+    public void testShuntingFromOneLegOfATurnoutToTheOther() throws JmriException {
+        // T1 comes from X into L, the points are changed, and it backs into Y. T2 stands beyond Y, and nothing says it
+        // hasn't moved: it isn't taken to have come in to Y in T1's place
+        Block[] b = line("X", "L");
+        Block x = b[0];
+        Block l = b[1];
+        Block[] beyond = line("Y", "Z");
+        Block y = beyond[0];
+        Block z = beyond[1];
+        join(l, y);
+        Turnout t = InstanceManager.getDefault(TurnoutManager.class).provideTurnout("IT1");
+        l.getPaths().forEach(p -> p.addSetting(new BeanSetting(t, p.getBlock() == x ? Turnout.CLOSED : Turnout.THROWN)));
+        t.setCommandedState(Turnout.CLOSED);
+        TrainRecord t1 = train("T1", 3, 0.4f, nanos);
+        place(t1, true, x);
+        TrainRecord t2 = train("T2", 4, null, nanos);
+        place(t2, true, z);
+        occupy(l);
+        clear(x);
+        assertEquals(List.of(l), t1.getBlocks());
+        ThreadingUtil.runOnLayout(() -> t.setCommandedState(Turnout.THROWN));
+        command(t1, 0.4f, false);
+        occupy(y);
+        assertFalse(t2.getBlocks().contains(y), "not T2's for certain");
+        assertTrue(t1.getBlocks().contains(y) || t1.getConfidence() == Confidence.AMBIGUOUS, "T1's, or it may be");
     }
 
     @Test

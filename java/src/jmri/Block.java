@@ -1125,6 +1125,38 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
                 || getWaysThrough().contains(new WayThrough(from, to));
     }
 
+    private BiPredicate<Block, Block> _connected = null;
+
+    /**
+     * Set how to tell whether a train that came into this Block from one of its
+     * neighbours can leave it for another, turning back on the way if need be,
+     * as from one leg of a turnout to the other. Set and used as
+     * {@link #setTracksJoined}.
+     *
+     * @param connected given two neighbours, false if it can't, as from one
+     *                  road of a level crossing to the other; true if it can,
+     *                  or it can't be told. Null if nothing is known
+     * @since 5.19.4
+     */
+    public void setTracksConnected(@CheckForNull BiPredicate<Block, Block> connected) {
+        _connected = connected;
+    }
+
+    /**
+     * Whether a train that came into this Block from one neighbour can leave it
+     * for another, by way of turning back here if need be. For a train that
+     * goes on the way it was going, see {@link #isWayThrough}.
+     *
+     * @param from the neighbour it came from
+     * @param to   the other neighbour
+     * @return false if the tracks to the two don't join here; true if they do,
+     *         or it can't be told
+     * @since 5.19.4
+     */
+    public boolean isTrackJoined(@Nonnull Block from, @Nonnull Block to) {
+        return from == to || _connected == null || _connected.test(from, to);
+    }
+
     /**
      * @return true if no bean is set one way for one path and another way
      *         for the other
@@ -1818,7 +1850,7 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
         for (int i = 0; i < pList.length; i++) {
             if (isSet[i] && isActive[i]) {
                 Block b = pList[i].getBlock();
-                if (b._cameFrom != null && !b.isWayThrough(b._cameFrom, this)) {
+                if (b._cameFrom != null && !b.isTrackJoined(b._cameFrom, this)) {
                     elsewhere.add(i);
                 } else {
                     left++;

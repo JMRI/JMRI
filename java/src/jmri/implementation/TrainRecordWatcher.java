@@ -1187,7 +1187,8 @@ public class TrainRecordWatcher {
     /**
      * Whether the track a train is on, by the way it came into each Block at
      * its ends, doesn't lead on to a Block beside it, as on the other road of a
-     * level crossing.
+     * level crossing. A train may turn back in a Block, as when it shunts from
+     * one leg of a turnout to the other.
      */
     private static boolean isOnAnotherTrack(@Nonnull DefaultTrainRecord r, @Nonnull Block to) {
         List<Block> blocks = r.getBlocks();
@@ -1205,7 +1206,7 @@ public class TrainRecordWatcher {
     }
 
     private static boolean leadsOn(@Nonnull Block from, @Nonnull Block through, @Nonnull Block to) {
-        return through.getPaths().stream().anyMatch(p -> p.getBlock() == to) && through.isWayThrough(from, to);
+        return through.getPaths().stream().anyMatch(p -> p.getBlock() == to) && through.isTrackJoined(from, to);
     }
 
     /**

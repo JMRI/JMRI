@@ -1,6 +1,8 @@
 package jmri.jmrit.simulation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
@@ -656,6 +658,70 @@ public class JunctionMovesTest {
             run("Turntable", "legs" + l, () -> turntable(l, true), 0);
             run("Turntable not controlled", "legs" + l, () -> turntable(l, false), 3);
         }
+    }
+
+    private void draw(Build b) {
+        count = 0;
+        start(1);
+        ThreadingUtil.runOnGUI(b::build);
+        ThreadingUtil.runOnGUI(InstanceManager.getDefault(LayoutBlockManager.class)::initializeLayoutBlockPaths);
+    }
+
+    /** A train can turn back at a turnout and go from one leg to the other, but not from one road of a crossing. */
+    @Test
+    public void testTurningBack() {
+        for (int legs : new int[]{0, 7}) {
+            draw(() -> single(LayoutTurnout.TurnoutType.RH_TURNOUT, legs, 0, false));
+            Block t = blocks.get("T");
+            Block x = blocks.get(legs == 0 ? "OutB" : "LegB");
+            Block y = blocks.get(legs == 0 ? "OutC" : "LegC");
+            assertFalse(t.isWayThrough(x, y), "not straight on, legs " + legs);
+            assertTrue(t.isTrackJoined(x, y), "by turning back, legs " + legs);
+            end();
+        }
+        draw(() -> crossing(true, 0));
+        assertFalse(blocks.get("AC").isTrackJoined(blocks.get("OutA"), blocks.get("OutB")), "the other road");
+        assertTrue(blocks.get("AC").isTrackJoined(blocks.get("OutA"), blocks.get("OutC")), "its own road");
+        end();
+    }
+
+    /** Nothing says where track with no Block leads, so it isn't taken to end the way. */
+    @Test
+    public void testTrackWithNoBlock() {
+        draw(() -> {
+            PositionablePoint last = point(le, PositionablePoint.PointType.END_BUMPER);
+            for (String b : new String[]{"X", "B", "None", "B", "Z"}) {
+                PositionablePoint next = point(le, "Z".equals(b) ? PositionablePoint.PointType.END_BUMPER
+                        : PositionablePoint.PointType.ANCHOR);
+                TrackSegment s = segment(le, last, HitPointType.POS_POINT, next, HitPointType.POS_POINT, b);
+                if ("None".equals(b)) {
+                    s.setLayoutBlock(null);
+                }
+                last = next;
+            }
+        });
+        assertTrue(blocks.get("B").isWayThrough(blocks.get("X"), blocks.get("Z")));
+        end();
+    }
+
+    /** A track with no turnout of its own: the bridge may be turned to it by hand, with another's left thrown. */
+    @Test
+    public void testTurntableTrackWithNoTurnout() {
+        draw(() -> {
+            turntable(0, true);
+            le.getLayoutTracks().stream().filter(LayoutTurntable.class::isInstance)
+                    .forEach(t -> ((LayoutTurntable) t).setRayTurnout(2, null, Turnout.THROWN));
+        });
+        set(new int[]{Turnout.THROWN, Turnout.CLOSED, Turnout.CLOSED});
+        Block d = blocks.get("D");
+        assertTrue(isSet(d, "OutA"), "lined up");
+        assertTrue(isSet(d, "OutB"), "opposite it");
+        assertTrue(isSet(d, "OutC"), "may be lined up, for all that can be told");
+        end();
+    }
+
+    private boolean isSet(Block d, String to) {
+        return d.getPaths().stream().anyMatch(p -> p.getBlock() == blocks.get(to) && d.isPathSet(p));
     }
 
     @BeforeEach

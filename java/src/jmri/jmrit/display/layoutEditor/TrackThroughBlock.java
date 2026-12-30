@@ -29,9 +29,26 @@ final class TrackThroughBlock {
     private final LayoutBlock to;
     private final Set<List<Object>> seen = new HashSet<>();
 
+    /** Whether the train may turn back in the Block, and so go from one leg of a turnout to the other. */
+    private final boolean turningBack;
+
+    /** Whether track with no Block, where nothing says what a train does, is taken to lead there. */
+    private final boolean unknownLeads;
+
     private TrackThroughBlock(LayoutBlock block, LayoutBlock to) {
+        this(block, to, false, false);
+    }
+
+    private TrackThroughBlock(LayoutBlock block, LayoutBlock to, boolean turningBack, boolean unknownLeads) {
         this.block = block;
         this.to = to;
+        this.turningBack = turningBack;
+        this.unknownLeads = unknownLeads;
+    }
+
+    // Whether track in another Block, or in none, is where the train is to go.
+    private boolean isThere(@CheckForNull LayoutBlock there) {
+        return there == null ? unknownLeads : there == to;
     }
 
     /**
@@ -42,17 +59,39 @@ final class TrackThroughBlock {
      * @param block  the Block
      * @param from   the neighbour it comes from
      * @param to     the neighbour it goes to
-     * @return true if one does, or if no panel draws where the Block meets both
+     * @return true if one does; if track with no Block may; or if no panel draws
+     *         where the Block meets both
      */
     static boolean isWay(@Nonnull List<LayoutEditor> panels, @Nonnull LayoutBlock block, @Nonnull Block from,
             @Nonnull Block to) {
+        return isWay(panels, block, from, to, false);
+    }
+
+    /**
+     * Whether a train can come into a Block from one neighbour and leave it for
+     * another, turning back on the way if need be, as from one leg of a turnout
+     * to the other. Not so for the two roads of a level crossing.
+     *
+     * @param panels the panels to look at
+     * @param block  the Block
+     * @param from   the neighbour it comes from
+     * @param to     the neighbour it goes to
+     * @return true if it can; if track with no Block may lead there; or if no
+     *         panel draws where the Block meets both
+     */
+    static boolean isJoined(@Nonnull List<LayoutEditor> panels, @Nonnull LayoutBlock block, @Nonnull Block from,
+            @Nonnull Block to) {
+        return isWay(panels, block, from, to, true);
+    }
+
+    private static boolean isWay(List<LayoutEditor> panels, LayoutBlock block, Block from, Block to, boolean turningBack) {
         boolean drawn = false;
         for (LayoutEditor panel : new ArrayList<>(panels)) {
             LayoutBlock one = neighbour(panel, block, from);
             LayoutBlock other = neighbour(panel, block, to);
             if (one != null && other != null) {
                 drawn = true;
-                if (new TrackThroughBlock(block, other).leadsFrom(panel, one)) {
+                if (new TrackThroughBlock(block, other, turningBack, true).leadsFrom(panel, one)) {
                     return true;
                 }
             }
@@ -106,7 +145,8 @@ final class TrackThroughBlock {
         boolean first = lc.getBlock1() == block;
         LayoutTurnout crossover = lc.getXover();
         if (crossover != null) {
-            return alongFrom(crossover, ends(lc.getXoverBoundaryType())[first ? 0 : 1]);
+            HitPointType end = ends(lc.getXoverBoundaryType())[first ? 0 : 1];
+            return alongFrom(crossover, end) || (turningBack && over(crossover, end));
         }
         if (lc.getAnchor() != null) {
             TrackSegment track = first ? lc.getTrackSegment() : (TrackSegment) lc.getConnectedObject();
@@ -182,7 +222,7 @@ final class TrackThroughBlock {
             return false;
         }
         if (track.getLayoutBlock() != block) {
-            return track.getLayoutBlock() == to;
+            return isThere(track.getLayoutBlock());
         }
         // both ends may be at the same piece, as on a reversing loop
         boolean fromFirst = track.getConnect1() == from
@@ -211,14 +251,14 @@ final class TrackThroughBlock {
     // Go over a piece reached at one of its connections.
     private boolean over(LayoutTrack piece, HitPointType at) {
         if (blockAt(piece, at) != block) {
-            return blockAt(piece, at) == to;
+            return isThere(blockAt(piece, at));
         }
         if (HitPointType.isTurntableRayHitType(at) || HitPointType.isTraverserSlotHitType(at)) {
             Deck deck = new Deck(piece);
             return onDeck(deck, deck.index(at));
         }
-        for (HitPointType out : waysOn(piece, at)) {
-            if (blockAt(piece, out) != block ? blockAt(piece, out) == to : alongFrom(piece, out)) {
+        for (HitPointType out : turningBack ? joinedTo(piece, at) : waysOn(piece, at)) {
+            if (blockAt(piece, out) != block ? isThere(blockAt(piece, out)) : alongFrom(piece, out)) {
                 return true;
             }
         }
@@ -236,7 +276,7 @@ final class TrackThroughBlock {
     // Leave a turntable or traverser by any track but the one the train came by: it may turn with the train on it.
     private boolean onDeck(Deck deck, int from) {
         for (int i = 0; i < deck.tracks.size(); i++) {
-            if (i != from && along(deck.tracks.get(i), deck.piece, deck.type(i))) {
+            if ((i != from || turningBack) && along(deck.tracks.get(i), deck.piece, deck.type(i))) {
                 return true;
             }
         }
@@ -273,6 +313,18 @@ final class TrackThroughBlock {
                 found.add(way[1]);
             } else if (way[1] == at) {
                 found.add(way[0]);
+            }
+        }
+        return found;
+    }
+
+    // Where a train can come out of a piece if it may turn back beyond it, still in the Block.
+    private List<HitPointType> joinedTo(LayoutTrack piece, HitPointType at) {
+        List<HitPointType> found = new ArrayList<>(waysOn(piece, at));
+        for (int i = 0; i < found.size(); i++) {
+            HitPointType out = found.get(i);
+            if (blockAt(piece, out) == block) {
+                waysOn(piece, out).stream().filter(next -> !found.contains(next)).forEach(found::add);
             }
         }
         return found;
@@ -409,20 +461,31 @@ final class TrackThroughBlock {
                 return true;
             }
             boolean elsewhere = false;
+            boolean canBeTold = false;
             for (int i = 0; i < turnouts.size(); i++) {
                 Turnout t = turnouts.get(i);
+                canBeTold |= t != null && leadsTo(beside, i);
                 if (t == null || stateOf.applyAsInt(t) != Turnout.THROWN) {
                     continue;
                 }
-                for (int j = 0; j < tracks.size(); j++) {
-                    TrackSegment track = tracks.get(j);
-                    if (track != null && track.getLayoutBlock() == beside && reaches(j, i)) {
-                        return true;
-                    }
+                if (leadsTo(beside, i)) {
+                    return true;
                 }
                 elsewhere = true;
             }
-            return !elsewhere;
+            // with no turnout for any track to it, nothing says when the bridge is turned to one, as by hand
+            return !elsewhere || !canBeTold;
+        }
+
+        // Whether the bridge reaches a track of a Block when it is lined up with a track.
+        private boolean leadsTo(LayoutBlock beside, int linedUpWith) {
+            for (int j = 0; j < tracks.size(); j++) {
+                TrackSegment track = tracks.get(j);
+                if (track != null && track.getLayoutBlock() == beside && reaches(j, linedUpWith)) {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 }
