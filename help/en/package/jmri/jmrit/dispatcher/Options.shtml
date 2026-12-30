@@ -118,6 +118,13 @@
           most, they are given only track that doesn't make it wait longer. A train coming the
           other way, for example, is held where the waiting train can get past it.</p>
 
+          <p><span class="since">since 5.19.4</span>A train that isn't Dispatcher's but is being
+          driven, such as one with a throttle, is left a way out of where it is: a train isn't
+          given track to where, with the other trains, it would shut that train in for good, each
+          waiting for the other. It counts for ten minutes after it was last told to move or last
+          moved, if <a href="../trainrecord/TrainTracking.shtml">train tracking</a> knows where it
+          is; after that it is taken to be parked.</p>
+
           <p><span class="since">since 5.19.4</span>A train whose allocation method is <strong>Safe
           Sections</strong> is given track only from one Section marked safe to the next, or to the end
           of its Transit, as without Prevent Deadlock: the other Sections it could stop in don't count
