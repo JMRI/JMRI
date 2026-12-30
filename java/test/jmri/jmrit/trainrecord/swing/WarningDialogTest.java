@@ -26,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.netbeans.jemmy.operators.JButtonOperator;
 import org.netbeans.jemmy.operators.JFrameOperator;
+import org.netbeans.jemmy.operators.JLabelOperator;
 import org.netbeans.jemmy.operators.JTableOperator;
 
 /**
@@ -54,6 +55,7 @@ public class WarningDialogTest {
         p.setPreferenceState(WarningDialog.Preferences.class.getName(), WarningDialog.SHOW_WINDOWS, true);
         assertTrue(WarningDialog.opensWindow(stalled), "stalled: a window once turned on");
         assertTrue(WarningDialog.opensWindow(lost), "lost: a window once turned on");
+        assertTrue(WarningDialog.opensWindow(Warning.late("T1", r, b, 10, () -> null)), "late: a window once turned on");
         assertFalse(WarningDialog.opensWindow(unexplained), "unexplained occupancy: still no window");
 
         p.setPreferenceState(WarningDialog.Preferences.class.getName(), WarningDialog.SHOW_WINDOWS, false);
@@ -170,6 +172,41 @@ public class WarningDialogTest {
                 () -> WarningDialog.open(new Warning(Warning.Kind.LOST, a, r)));
         new JButtonOperator(new JFrameOperator(later), Bundle.getMessage("WarningLater")).doClick();
         JUnitUtil.waitFor(() -> !later.isDisplayable(), "Later closes it");
+    }
+
+    /**
+     * A late train's warning is listed and has a window; both say where it
+     * is now, the list keeping what is selected; "Later" leaves it listed.
+     */
+    @Test
+    @DisabledIfHeadless
+    public void testLateTrain() {
+        Block a = new Block("IB1", "A");
+        TrainTrackingWarnings warnings = InstanceManager.getDefault(TrainTrackingWarnings.class);
+        String[] waitingFor = {null};
+        Warning late = Warning.late("T1", null, a, 10, () -> waitingFor[0]);
+        ThreadingUtil.runOnGUI(() -> warnings.addLate(late));
+        ThreadingUtil.runOnGUI(() -> new WarningsFrame.Action().actionPerformed(null));
+        JFrameOperator frame = new JFrameOperator(Bundle.getMessage("WarningsTitle"));
+        JTableOperator listed = new JTableOperator(frame, 0);
+        JUnitUtil.waitFor(() -> listed.getRowCount() == 1, "listed");
+        listed.selectCell(0, 0);
+        WarningDialog d = ThreadingUtil.runOnGUIwithReturn(() -> WarningDialog.open(late));
+        JFrameOperator window = new JFrameOperator(d);
+        new JLabelOperator(window, "Train late: T1, given 10 min, now in A");
+
+        waitingFor[0] = "turnout LT5";
+        ThreadingUtil.runOnGUI(warnings::lateChanged);
+        new JLabelOperator(window, "Train late: T1, given 10 min, now in A, waiting for turnout LT5");
+        assertEquals(late.getTitle(), listed.getValueAt(0, 1));
+        assertEquals(0, listed.getSelectedRow(), "still selected");
+
+        new JButtonOperator(window, Bundle.getMessage("WarningLater")).doClick();
+        JUnitUtil.waitFor(() -> !d.isDisplayable(), "Later closes it");
+        assertEquals(1, listed.getRowCount(), "and leaves it listed");
+        ThreadingUtil.runOnGUI(() -> warnings.removeLate(late));
+        JUnitUtil.waitFor(() -> listed.getRowCount() == 0, "gone when it arrives");
+        JUnitUtil.dispose(frame.getWindow());
     }
 
     @BeforeEach

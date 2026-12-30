@@ -16,8 +16,8 @@ import javax.swing.JPanel;
 import javax.swing.JTextArea;
 
 import jmri.InstanceManager;
-import jmri.TrainRecord;
 import jmri.UserPreferencesManager;
+import jmri.implementation.TrainTrackingPreferences;
 import jmri.jmrit.trainrecord.TrainRecordReasons;
 import jmri.jmrit.trainrecord.TrainTrackingWarnings;
 import jmri.jmrit.trainrecord.TrainTrackingWarnings.Warning;
@@ -30,7 +30,7 @@ import jmri.util.ThreadingUtil;
  * itself when what caused the warning is over.
  * <p>
  * {@link #start()} opens one for each new warning about a train that has
- * stalled or is lost, if that is turned on in Preferences &gt; Messages. It
+ * stalled, is lost or is late, if that is turned on in Preferences &gt; Messages. It
  * is off unless turned on.
  * Occupancy that no train explains opens no window: it is listed in
  * Tools &gt; Train Tracking &gt; Warnings, where its answers are, since a
@@ -44,7 +44,7 @@ public class WarningDialog extends JmriJFrame {
 
     /**
      * The preference item, in Preferences &gt; Messages, that opens a window
-     * for each stalled or lost train. Off unless turned on.
+     * for each stalled, lost or late train. Off unless turned on.
      */
     public static final String SHOW_WINDOWS = "showWarningWindows"; // NOI18N
 
@@ -53,6 +53,7 @@ public class WarningDialog extends JmriJFrame {
     private static TrainTrackingWarnings notifierSource = null;
 
     private final transient Warning warning;
+    private final JLabel title = new JLabel();
     private final transient PropertyChangeListener warningsChanged = e -> closeIfOver();
 
     /**
@@ -61,6 +62,10 @@ public class WarningDialog extends JmriJFrame {
      */
     public static void start() {
         if (java.awt.GraphicsEnvironment.isHeadless()) {
+            InstanceManager.getOptionalDefault(TrainTrackingPreferences.class)
+                    .filter(p -> !p.getAlarmSensor().isEmpty())
+                    // no window, but the alarm Sensor is set
+                    .ifPresent(p -> ThreadingUtil.runOnGUI(() -> InstanceManager.getDefault(TrainTrackingWarnings.class)));
             return;
         }
         InstanceManager.getOptionalDefault(UserPreferencesManager.class)
@@ -98,7 +103,7 @@ public class WarningDialog extends JmriJFrame {
      * Whether a new warning opens a window by itself.
      *
      * @param w the warning
-     * @return true for a stalled or lost train if windows are turned on in
+     * @return true for a stalled, lost or late train if windows are turned on in
      *         Preferences &gt; Messages; false otherwise, and always for
      *         unexplained occupancy
      */
@@ -142,7 +147,7 @@ public class WarningDialog extends JmriJFrame {
         JPanel main = new JPanel();
         main.setLayout(new BoxLayout(main, BoxLayout.Y_AXIS));
         main.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
-        JLabel title = new JLabel(warning.getTitle());
+        title.setText(warning.getTitle());
         title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD, title.getFont().getSize2D() * 1.25f));
         title.setAlignmentX(LEFT_ALIGNMENT);
         main.add(title);
@@ -150,9 +155,8 @@ public class WarningDialog extends JmriJFrame {
         time.setAlignmentX(LEFT_ALIGNMENT);
         main.add(time);
         main.add(Box.createVerticalStrut(8));
-        TrainRecord r = warning.getRecord();
         main.add(text(Bundle.getMessage("Warning" + warning.getKind().name() + "Text",
-                warning.getBlock().getDisplayName(), r == null ? "" : r.getName())));
+                warning.getBlock().getDisplayName(), warning.getTrainName())));
         main.add(Box.createVerticalStrut(6));
         main.add(text(Bundle.getMessage("WarningTrains")));
 
@@ -198,6 +202,9 @@ public class WarningDialog extends JmriJFrame {
         ThreadingUtil.runOnGUIEventually(() -> {
             if (!InstanceManager.getDefault(TrainTrackingWarnings.class).getWarnings().contains(warning)) {
                 dispose();
+            } else if (!warning.getTitle().equals(title.getText())) {
+                title.setText(warning.getTitle()); // a late train has moved, or waits for something else
+                pack();
             }
         });
     }

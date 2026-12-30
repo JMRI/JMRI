@@ -406,6 +406,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             at.setMaxTrainLengthMM((long) (info.getMaxTrainLengthScaleMeters() * 1000.0 * getScale().getScaleFactor()));
             ActiveTrainRecords.link(at);
             at.setAllocateMethod(info.getAllocationMethod());
+            at.setWarnIfLateMinutes(info.getWarnIfLateMinutes()); // before it starts, which starts the time
             at.setDelayedStart(info.getDelayedStart()); //this is a code: NODELAY, TIMEDDELAY, SENSORDELAY
             at.setDepartureTimeHr(info.getDepartureTimeHr()); // hour of day (fast-clock) to start this train
             at.setDepartureTimeMin(info.getDepartureTimeMin()); //minute of hour to start this train

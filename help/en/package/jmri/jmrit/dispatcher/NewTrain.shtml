@@ -354,6 +354,20 @@
           sensor is already active when it is loaded starts at once; before, it never started.</p>
         </li>
 
+        <li id="warniflate">
+          <p><span class="since">since 5.19.4</span>To be told of a train that is late, or never
+          arrives, enter the fast clock minutes it may take in <strong>Warn if not at its
+          destination within</strong>. With 0, as it is unless changed, there is no warning. The time
+          runs from when the train starts. If the train restarts or reverses at its end, each trip is
+          timed afresh from when it sets off again. Time while the fast clock is stopped doesn't
+          count, and the warning can come up to a minute late.</p>
+
+          <p>The warning is listed in <strong>Tools &gt; Train Tracking &gt; Warnings</strong>, with
+          where the train is and what it is waiting for, if Dispatcher knows. It goes when the train
+          gets there or is terminated. The train isn't stopped. A sensor can be set as an alarm: see
+          <a href="../trainrecord/TrainTracking.shtml#alarm">Train Tracking</a>.</p>
+        </li>
+
         <li>Check <strong>Load this Train at Startup</strong> to have Dispatcher automatically load
         this Train when Dispatcher starts. You must <strong>Save Train Info&hellip;</strong> for this
         flag to take effect on the next start.</li>

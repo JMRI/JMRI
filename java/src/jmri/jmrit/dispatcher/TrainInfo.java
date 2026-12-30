@@ -57,6 +57,7 @@ public class TrainInfo {
     private int delayedRestart = ActiveTrain.NODELAY;
     private int departureTimeHr = 8;
     private int departureTimeMin = 00;
+    private int warnIfLateMinutes = 0;
     private String delaySensorName = null;
     private boolean resetStartSensor = true;
 
@@ -330,6 +331,26 @@ public class TrainInfo {
 
     public boolean getTrainFromSetLater() {
         return trainFromSetLater;
+    }
+
+    /**
+     * @param minutes how many fast clock minutes each trip may take before
+     *                train tracking warns that the train is late; 0 for no
+     *                warning
+     * @since 5.19.4
+     */
+    public void setWarnIfLateMinutes(int minutes) {
+        warnIfLateMinutes = Math.max(0, minutes);
+    }
+
+    /**
+     * @return how many fast clock minutes each trip may take before train
+     *         tracking warns that the train is late; 0, unless set, for no
+     *         warning
+     * @since 5.19.4
+     */
+    public int getWarnIfLateMinutes() {
+        return warnIfLateMinutes;
     }
 
     public void setTerminateWhenDone(boolean b) {

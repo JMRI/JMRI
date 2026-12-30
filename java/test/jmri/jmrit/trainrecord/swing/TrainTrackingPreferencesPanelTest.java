@@ -4,20 +4,29 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.io.File;
 import java.io.IOException;
 
 import javax.swing.JSpinner;
 
+import jmri.Block;
+import jmri.BlockManager;
 import jmri.InstanceManager;
+import jmri.Sensor;
+import jmri.SensorManager;
 import jmri.implementation.TrainTrackingPreferences;
 import jmri.profile.NullProfile;
 import jmri.profile.ProfileManager;
+import jmri.swing.NamedBeanComboBox;
 import jmri.swing.PreferencesPanelTestBase;
 import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
+import jmri.util.junit.annotations.DisabledIfHeadless;
 import jmri.util.prefs.InitializationException;
+import jmri.util.swing.JemmyUtil;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -103,6 +112,77 @@ public class TrainTrackingPreferencesPanelTest extends PreferencesPanelTestBase<
         TrainTrackingPreferences read = new TrainTrackingPreferences();
         read.initialize(ProfileManager.getDefault().getActiveProfile());
         assertTrue(read.isRecordSessions(), "kept with the profile");
+    }
+
+    @Test
+    public void testAlarmSensorIsSaved() throws InitializationException {
+        assertEquals("", prefsPanel.getAlarmSensor(), "none unless chosen");
+        Sensor bell = InstanceManager.getDefault(SensorManager.class).provideSensor("ISBELL");
+        choose(bell);
+        assertEquals("ISBELL", prefsPanel.getAlarmSensor());
+        assertTrue(prefsPanel.isDirty());
+        assertEquals("", preferences.getAlarmSensor(), "not until saved");
+        ThreadingUtil.runOnGUI(prefsPanel::savePreferences);
+        assertFalse(prefsPanel.isDirty());
+        TrainTrackingPreferences read = new TrainTrackingPreferences();
+        read.initialize(ProfileManager.getDefault().getActiveProfile());
+        assertEquals("ISBELL", read.getAlarmSensor(), "kept with the profile");
+        choose(null);
+        ThreadingUtil.runOnGUI(prefsPanel::savePreferences);
+        assertEquals("", preferences.getAlarmSensor(), "none again");
+    }
+
+    @Test
+    public void testAlarmSensorNotLoadedYetIsKept() {
+        preferences.setAlarmSensor("ISBELL");
+        prefsPanel = ThreadingUtil.runOnGUIwithReturn(() -> new TrainTrackingPreferencesPanel());
+        assertFalse(prefsPanel.isDirty());
+        SensorManager sm = InstanceManager.getDefault(SensorManager.class);
+        sm.provideSensor("ISOTHER");
+        ThreadingUtil.runOnGUI(() -> { });
+        assertEquals("ISBELL", prefsPanel.getAlarmSensor(), "kept as Sensors are added");
+        Sensor bell = sm.provideSensor("ISBELL");
+        ThreadingUtil.runOnGUI(() -> { });
+        assertEquals(bell, box().getSelectedItem(), "shown once it is loaded");
+        assertFalse(prefsPanel.isDirty());
+    }
+
+    @Test
+    @DisabledIfHeadless
+    public void testABlocksDetectorIsRefused() {
+        SensorManager sm = InstanceManager.getDefault(SensorManager.class);
+        Sensor bell = sm.provideSensor("ISBELL");
+        Sensor detector = sm.provideSensor("IS1");
+        Block main = new Block("IB1", "Main");
+        main.setSensor("IS1");
+        InstanceManager.getDefault(BlockManager.class).register(main);
+        choose(bell);
+        Thread ok = JemmyUtil.createModalDialogOperatorThread(Bundle.getMessage("MenuTrainTracking"),
+                Bundle.getMessage("ButtonOK"));
+        choose(detector);
+        JUnitUtil.waitFor(() -> !ok.isAlive(), "told why");
+        assertEquals("ISBELL", prefsPanel.getAlarmSensor(), "as it was");
+        assertEquals(bell, box().getSelectedItem());
+    }
+
+    private void choose(Sensor s) {
+        ThreadingUtil.runOnGUI(() -> { }); // a Sensor just made is listed
+        ThreadingUtil.runOnGUI(() -> box().setSelectedItem(s));
+    }
+
+    private NamedBeanComboBox<?> box() {
+        return java.util.Objects.requireNonNull(find(prefsPanel));
+    }
+
+    private static NamedBeanComboBox<?> find(Container c) {
+        for (Component child : c.getComponents()) {
+            NamedBeanComboBox<?> found = child instanceof NamedBeanComboBox ? (NamedBeanComboBox<?>) child
+                    : child instanceof Container ? find((Container) child) : null;
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
     }
 
     /** A translation can be much longer than the English, and wraps rather than running off the window. */

@@ -296,6 +296,7 @@ public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.Ho
     private int mTrainType = LOCAL_FREIGHT;
     private boolean terminateWhenFinished = false;
     private String mNextTrain = "";
+    private final LateTrainWarning lateWarning = new LateTrainWarning(this);
     private int mSignalType;
     // Runtime/config flag: whether to honour section stop sensors
     private boolean useStopSensor = true;
@@ -330,6 +331,7 @@ public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.Ho
 
     public void setStarted() {
         mStarted = true;
+        lateWarning.tripStarted();
         mStatus = RUNNING;
         holdAllocation(false);
         setStatus(WAITING);
@@ -397,6 +399,7 @@ public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.Ho
                 reserveInTrainRecord();
                 firePropertyChange(PROPERTY_STATUS, old, mStatus);
                 if (mStatus == DONE) {
+                    lateWarning.tripOver();
                     if (terminateWhenFinished) {
                         endTrip();
                     }
@@ -752,6 +755,28 @@ public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.Ho
         return restartMin;
     }
 
+    /**
+     * Have train tracking warn if the train isn't at its destination in time.
+     * Each trip is timed from when the train starts or restarts, by the fast
+     * clock while it is running.
+     *
+     * @param minutes the fast clock minutes each trip may take, from the next
+     *                one on; 0 for no warning, as it is unless set
+     * @since 5.19.4
+     */
+    public void setWarnIfLateMinutes(int minutes) {
+        lateWarning.setMinutes(minutes);
+    }
+
+    /**
+     * @return the fast clock minutes each trip may take before train tracking
+     *         warns that the train is late; 0 for no warning
+     * @since 5.19.4
+     */
+    public int getWarnIfLateMinutes() {
+        return lateWarning.getMinutes();
+    }
+
     public void setTerminateWhenDone(boolean boo) {
         terminateWhenFinished = boo;
     }
@@ -1028,6 +1053,9 @@ public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.Ho
                 || (mode == DISPATCHED || mode == TERMINATED)) {
             int old = mMode;
             mMode = mode;
+            if (mode == TERMINATED) {
+                lateWarning.tripOver();
+            }
             reserveInTrainRecord();
             firePropertyChange(PROPERTY_MODE, old, mMode);
         } else {
@@ -1831,10 +1859,12 @@ public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.Ho
 
     protected void setRestart(int delayType, int restartDelay, Sensor delaySensor, boolean resetSensorAfter) {
         if (delayType == NODELAY) {
+            lateWarning.tripStarted(); // one trip done, and off on the next
             holdAllocation(false);
             return;
         }
 
+        lateWarning.tripOver();
         setStatus(READY);
         restartPoint = true;
         if (delayType == TIMEDDELAY) {
@@ -1887,6 +1917,7 @@ public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.Ho
     protected void restart() {
         log.debug("{}: restarting", getTrainName());
         restartPoint = false;
+        lateWarning.tripStarted();
         holdAllocation(false);
         setStatus(WAITING);
         if (mAutoActiveTrain != null) {
@@ -1905,6 +1936,7 @@ public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.Ho
      */
     protected void setTerminating() {
         mTerminating = true;
+        lateWarning.tripOver();
         reserveInTrainRecord();
     }
 

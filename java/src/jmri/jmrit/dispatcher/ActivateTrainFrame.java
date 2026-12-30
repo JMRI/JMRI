@@ -179,6 +179,7 @@ public class ActivateTrainFrame extends JmriJFrame {
     private final JLabel departureTimeLabel = new JLabel(Bundle.getMessage("DepartureTime"));
     private final JLabel departureSepLabel = new JLabel(":");
 
+    private final JSpinner warnIfLateSpinner = new JSpinner(new SpinnerNumberModel(0, 0, 10000, 1));
     private final JSpinner delayMinSpinner = new JSpinner(new SpinnerNumberModel(0, 0, 1000, 1));
     private final JLabel delayMinLabel = new JLabel(Bundle.getMessage("RestartTimed"));
 
@@ -578,6 +579,16 @@ public class ActivateTrainFrame extends JmriJFrame {
             resetStartSensorBox.setSelected(true);
             handleDelayStartClick(null);
             initiatePane.add(p13);
+
+            // Warning if late
+            JPanel pLate = new JPanel();
+            JLabel warnIfLateLabel = new JLabel(Bundle.getMessage("WarnIfLateLabel"));
+            warnIfLateLabel.setLabelFor(warnIfLateSpinner);
+            pLate.add(warnIfLateLabel);
+            pLate.add(warnIfLateSpinner);
+            warnIfLateSpinner.setToolTipText(Bundle.getMessage("WarnIfLateHint"));
+            pLate.add(new JLabel(Bundle.getMessage("WarnIfLateMinutes")));
+            initiatePane.add(pLate);
 
             // Load at startup option
             JPanel p14 = new JPanel();
@@ -1972,6 +1983,7 @@ public class ActivateTrainFrame extends JmriJFrame {
         //delayedStartBox.setSelected(info.getDelayedStart());
         departureHrSpinner.setValue(info.getDepartureTimeHr());
         departureMinSpinner.setValue(info.getDepartureTimeMin());
+        warnIfLateSpinner.setValue(info.getWarnIfLateMinutes());
         delaySensor.setSelectedItem(info.getDelaySensor());
         resetStartSensorBox.setSelected(info.getResetStartSensor());
         setDelayModeBox(info.getDelayedRestart(), delayedReStartBox);
@@ -2117,6 +2129,7 @@ public class ActivateTrainFrame extends JmriJFrame {
         info.setResetStartSensor(resetStartSensorBox.isSelected());
         info.setDepartureTimeHr((Integer) departureHrSpinner.getValue());
         info.setDepartureTimeMin((Integer) departureMinSpinner.getValue());
+        info.setWarnIfLateMinutes((Integer) warnIfLateSpinner.getValue());
         info.setTrainType((String) trainTypeBox.getSelectedItem());
         info.setAutoRun(autoRunBox.isSelected());
         info.setLoadAtStartup(loadAtStartupBox.isSelected());
