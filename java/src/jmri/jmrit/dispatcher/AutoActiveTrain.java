@@ -2750,6 +2750,7 @@ public class AutoActiveTrain implements ThrottleListener {
     }
 
     private void removeCurrentSignal() {
+        _stoppingForMast = null; // as at the end of its route, from where it may go back the other way
         stopWatchingMastRanPast();
         dropCurrentSignal();
     }
@@ -2847,6 +2848,8 @@ public class AutoActiveTrain implements ThrottleListener {
             boolean mastAtNextBlock = sm != null && nB == _nextBlock;
             if (mastAtNextBlock) {
                 stopWatchingMastRanPast(); // it goes by this one now
+            } else if (ranPast == sm) {
+                _stoppingForMast = ranPast; // still ahead of it, or none
             } else if (ranPast != null) {
                 watchMastRanPast(ranPast);
             }
@@ -2905,7 +2908,15 @@ public class AutoActiveTrain implements ThrottleListener {
         stopWatchingMastRanPast();
         log.info("{}: ran on past signal {} as it stopped, and goes on when that signal would let it",
                 _activeTrain.getTrainName(), mast.getDisplayName(USERSYS));
-        _ranPastMast = new RanPastMast(mast, this::isAnotherIn, this::goOnPastMast);
+        _ranPastMast = new RanPastMast(mast, b -> isAnotherIn(b) || mayAnotherBeIn(b), this::goOnPastMast);
+    }
+
+    /** @return true if signals count a Block as occupied because another train may still be in it, and one may */
+    private boolean mayAnotherBeIn(@Nonnull Block b) {
+        return InstanceManager.getDefault(jmri.SignalMastLogicManager.class).isTrainMayBeInOccupied()
+                && InstanceManager.getDefault(jmri.BlockHolders.class).getHolding(b,
+                        h -> h.getKind() == jmri.BlockHolders.Kind.TRAIN_MAY_BE_IN
+                                && h.getHolder() != _activeTrain.getTrainRecord()) != null;
     }
 
     private synchronized void goOnPastMast() {
@@ -3271,7 +3282,10 @@ public class AutoActiveTrain implements ThrottleListener {
             return;
         }
         if (isHeldByMastRanPast()) {
-            return; // it has been told to stop
+            if (!isStopping() && getTargetSpeed() > 0.0f) {
+                setStopNow(); // it was to stop once something more was seen, and that has been
+            }
+            return;
         }
 
         // only bother to check signal if the next allocation is ours.
@@ -5187,6 +5201,10 @@ public class AutoActiveTrain implements ThrottleListener {
             if (_pausingActive && task != NO_TASK) {
                 // it has run on, as it stopped for a pause, to where its trip ends: do this when the pause is up
                 _taskAfterPause = task;
+            } else if (task != NO_TASK) {
+                // it was told to stop just before, as for a signal, and has run on to where its route ends: this is
+                // still to be done once it has stopped
+                startWaitForTrainToStop(task);
             }
             return;
         }
@@ -6966,6 +6984,8 @@ public class AutoActiveTrain implements ThrottleListener {
             _activeTrain.setStatus(ActiveTrain.WORKING);
             saveSpeedAndDirection();
             _heldOnItsWay = false; // worked by hand, it is given back wherever it then stands
+            _stoppingForMast = null;
+            stopWatchingMastRanPast();
             if (_autoEngineer != null) {
                 _autoEngineer.setHalt(true);
                 waitUntilStopped();

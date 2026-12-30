@@ -134,6 +134,36 @@ public class RanPastMastScenarioTest {
         logic.initialise();
     }
 
+    /** It ran past the mast into the end of its route, from where it goes back: the mast is behind it then. */
+    @Test
+    public void testGoesBackFromTheEndOfItsRoute() throws IOException, NamedBean.BadNameException {
+        ScenarioSignals.masts(s, "Line2", "Line3", "Clear");
+        train = s.place("Goods", LOCO, 200, "Line1", "East", 400);
+        TrainInfo info = s.trainInfo(s.transit("There", s.section("Line1", "East", "Line1"),
+                s.section("Line2", "Line1", "Line2"), s.section("Line3", "Line2", "Line3")), LOCO, 200, "Line1", "Line3");
+        info.setReverseAtEnd(true);
+        at = s.run(info);
+        s.waitFor(() -> isIn("Line2") && SimulationTestUtil.truth(train).getFrontPositionMm()
+                > s.block("Line2").getLengthMm() - 120, "nearly at the mast");
+        mast = InstanceManager.getDefault(SignalMastManager.class)
+                .getSignalMast(at.getAutoActiveTrain().getCurrentSignal());
+        assertNotNull(mast);
+        ThreadingUtil.runOnLayout(() -> mast.setHeld(true));
+        s.waitFor(() -> isIn("Line3"), "ran past it");
+        s.waitFor(() -> SimulationTestUtil.truth(train).getBlocks().contains(s.block("Line1")), "back in Line1");
+    }
+
+    /** Taken over to be driven by hand where it stands, and given back, it isn't held for the mast it ran past. */
+    @Test
+    public void testGivenBackAfterWorkingByHandIsNotHeld() throws IOException, NamedBean.BadNameException {
+        runPast(true);
+        ThreadingUtil.runOnLayout(() -> at.getAutoActiveTrain().initiateWorking());
+        s.waitFor(() -> at.getStatus() == ActiveTrain.WORKING, "worked by hand");
+        ThreadingUtil.runOnLayout(() -> at.getAutoActiveTrain().resumeAutomaticRunning());
+        goesOn();
+        assertTrue(mast.getHeld());
+    }
+
     @BeforeEach
     public void setUp(@TempDir File folder) throws IOException {
         JUnitUtil.setUp();

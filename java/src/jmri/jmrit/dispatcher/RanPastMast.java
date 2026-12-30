@@ -47,7 +47,13 @@ class RanPastMast {
     RanPastMast(@Nonnull SignalMast mast, @Nonnull Predicate<Block> anotherIn, @Nonnull Runnable look) {
         this.mast = mast;
         this.anotherIn = anotherIn;
-        timer = new Timer(INTERVAL, e -> look.run());
+        timer = new Timer(INTERVAL, e -> {
+            if (over) {
+                ((Timer) e.getSource()).stop(); // ended by another thread just as it was started
+            } else {
+                look.run();
+            }
+        });
         ThreadingUtil.runOnLayoutEventually(this::start);
     }
 
@@ -88,6 +94,9 @@ class RanPastMast {
 
     /** Whether all that a mast's logic asks for on the way to another is so, but for the Blocks the train is in. */
     private boolean isReadyFor(SignalMastLogic logic, SignalMast to) {
+        if (logic.useLayoutEditor(to) && logic.getAutoBlocks(to).isEmpty() && logic.getAutoTurnouts(to).isEmpty()) {
+            return false; // the Layout Editor found no way to it, so the logic never clears for it
+        }
         // what the user has set for one counts before what the Layout Editor has found
         return logic.getBlocks(to).stream().allMatch(b -> isAs(b, logic.getBlockState(b, to)))
                 && logic.getAutoBlocks(to).stream().filter(b -> !logic.isBlockIncluded(b, to))
@@ -103,9 +112,11 @@ class RanPastMast {
 
     private boolean isAs(Block b, int wanted) {
         int state = b.getState();
-        return (wanted != Block.OCCUPIED && wanted != Block.UNOCCUPIED) || state == wanted
-                || (wanted == Block.UNOCCUPIED && (state == Block.UNDETECTED
-                        || (state == Block.OCCUPIED && !anotherIn.test(b))));
+        if (wanted == Block.UNOCCUPIED) {
+            return (state == Block.UNOCCUPIED || state == Block.UNDETECTED || state == Block.OCCUPIED)
+                    && !anotherIn.test(b);
+        }
+        return wanted != Block.OCCUPIED || state == wanted;
     }
 
     private static boolean isAs(Turnout t, int wanted) {
