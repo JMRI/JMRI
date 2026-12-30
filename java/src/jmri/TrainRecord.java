@@ -978,6 +978,20 @@ public interface TrainRecord extends PropertyChangeProvider {
             RESTORED,
             /** No longer placed anywhere. */
             UNPLACED,
+            /**
+             * A Reporter in the Block reported the train, or a loco in it: it
+             * was placed there, taken to have entered, or confirmed there.
+             *
+             * @since 5.19.4
+             */
+            READ_BY_REPORTER,
+            /**
+             * A Reporter in the Block reported the train, but a detector shows
+             * it in a Block it can't have come from: it was left where it was.
+             *
+             * @since 5.19.4
+             */
+            READ_NOT_BELIEVED,
             /** Entered a Block next to one of its ends: its sensor went occupied. */
             ENTERED,
             /** Entered a Block through Blocks with no detector. */

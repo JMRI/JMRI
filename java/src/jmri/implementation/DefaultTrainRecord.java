@@ -504,9 +504,25 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
     @Override
     @InvokeOnLayoutThread
     public void place(@Nonnull List<Block> blocks, boolean frontKnown, @Nonnull Reason.Rule rule) {
+        place(blocks, frontKnown, rule, System.nanoTime(), Instant.now());
+    }
+
+    /**
+     * Place the train, as {@link #place(List, boolean, jmri.TrainRecord.Reason.Rule)}
+     * does, where it was seen at a time.
+     *
+     * @param blocks     its Blocks, front first
+     * @param frontKnown true if its front is known
+     * @param rule       why it is placed
+     * @param now        when, on the {@link System#nanoTime()} scale
+     * @param time       when, as a wall-clock time
+     */
+    @InvokeOnLayoutThread
+    void place(@Nonnull List<Block> blocks, boolean frontKnown, @Nonnull Reason.Rule rule, long now,
+            @Nonnull Instant time) {
         Objects.requireNonNull(blocks, "blocks");
         Objects.requireNonNull(rule, "rule");
-        if (rule != Reason.Rule.PLACED && rule != Reason.Rule.PLACED_BY_VALUE
+        if (rule != Reason.Rule.PLACED && rule != Reason.Rule.READ_BY_REPORTER && rule != Reason.Rule.PLACED_BY_VALUE
                 && rule != Reason.Rule.PLACED_BY_DISPATCHER && rule != Reason.Rule.PLACED_BY_OPERATOR
                 && rule != Reason.Rule.RESTORED) {
             throw new IllegalArgumentException("not a rule that places: " + rule);
@@ -525,8 +541,6 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         this.blocks.clear();
         this.blocks.addAll(blocks);
         identifiedByValue = rule == Reason.Rule.PLACED_BY_VALUE;
-        long now = System.nanoTime();
-        Instant time = Instant.now();
         trail.clear();
         for (int i = blocks.size() - 1; i >= 0; i--) {
             addToTrail(new TrailEntry(blocks.get(i), null, null, now, time));
@@ -903,6 +917,40 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
     }
 
     /**
+     * A Reporter reported the train in a Block it was taken to be in: it is
+     * there. Called by the {@link TrainRecordWatcher}.
+     *
+     * @param reason the report
+     */
+    @InvokeOnLayoutThread
+    void readWhereItIs(@Nonnull Reason reason) {
+        if (disposed || !blocks.contains(reason.getBlock())) {
+            return;
+        }
+        identifiedByValue = false;
+        boolean sure = confidence == Confidence.CONFIRMED;
+        setConfidence(Confidence.CONFIRMED, reason);
+        if (!sure) {
+            addToHistory(reason);
+        }
+    }
+
+    /**
+     * A Reporter reported the train where it can't be. Called by the
+     * {@link TrainRecordWatcher}.
+     *
+     * @param reason the report; kept in the history once, however often it is
+     *               repeated
+     */
+    @InvokeOnLayoutThread
+    void readElsewhere(@Nonnull Reason reason) {
+        List<Reason> known = getHistory();
+        if (known.stream().limit(1).noneMatch(r -> r.getRule() == reason.getRule() && r.getBlock() == reason.getBlock())) {
+            addToHistory(reason);
+        }
+    }
+
+    /**
      * The train was not what showed the Block it was last taken to have
      * entered occupied: it is as it was before. Called by the
      * {@link TrainRecordWatcher}. Nothing happens if it has entered or left a
@@ -1091,7 +1139,7 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
     private static boolean placesOrMoves(Reason.Rule rule) {
         return PLACING_OR_MOVING.contains(rule) || rule == Reason.Rule.SETTLED_BY_MOVEMENT
                 || rule == Reason.Rule.SETTLED_BY_DIRECTION || rule == Reason.Rule.SETTLED_BY_RESERVATION
-                || rule == Reason.Rule.ENTERED_UNEXPLAINED
+                || rule == Reason.Rule.ENTERED_UNEXPLAINED || rule == Reason.Rule.READ_BY_REPORTER
                 || rule == Reason.Rule.ENTERED_UNEXPLAINED_BEYOND
                 || rule == Reason.Rule.SETTLED_BY_LEAVING;
     }

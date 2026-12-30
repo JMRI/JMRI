@@ -250,6 +250,7 @@ public final class TrainExtent {
             case PLACED_BY_OPERATOR:
             case RESTORED:
                 return Boolean.TRUE.equals(toldToMoveFrom(record, trail.get(trail.size() - 1).getTimeNanos()));
+            case READ_BY_REPORTER:
             case KEPT_AFTER_DROPOUT:
             case NOT_SEEN:
                 return !Boolean.FALSE.equals(toldToMoveFrom(record,

@@ -19,10 +19,12 @@ import javax.annotation.Nonnull;
 import jmri.BeanSetting;
 import jmri.Block;
 import jmri.BlockManager;
+import jmri.IdTag;
 import jmri.InstanceManager;
 import jmri.InvokeOnLayoutThread;
 import jmri.NamedBean;
 import jmri.Path;
+import jmri.Reporter;
 import jmri.Sensor;
 import jmri.TrainRecord;
 import jmri.TrainRecord.Confidence;
@@ -97,6 +99,9 @@ import jmri.util.ThreadingUtil;
  * to say which of several trains entered a Block, only if the
  * {@link Placer} says so: where trains run close together it can be another
  * train's.
+ * <p>
+ * If the {@link Placer} says so, a train is also where the Reporter of a Block
+ * reports it, with or without detectors.
  * <p>
  * Everything is handled on the layout thread (Swing thread), in the order
  * it happened.
@@ -174,6 +179,27 @@ public class TrainRecordWatcher {
          */
         default boolean useFollowedValues() {
             return false;
+        }
+
+        /**
+         * @return true if a train is where a Reporter reports it
+         * @since 5.19.4
+         */
+        default boolean useReporters() {
+            return false;
+        }
+
+        /**
+         * The train a Reporter has reported.
+         *
+         * @param report its report
+         * @return the train's record, made if the report names a loco that has
+         *         none; null if the report isn't of a train
+         * @since 5.19.4
+         */
+        @CheckForNull
+        default TrainRecord trainReported(@Nonnull Object report) {
+            return null;
         }
 
         /**
@@ -1234,6 +1260,11 @@ public class TrainRecordWatcher {
      */
     @CheckForNull
     private Object usable(Block block) {
+        Reporter reporter = block.getReporter();
+        if (reporter != null && placer.useReporters() && block.getValue() != null
+                && block.getValue() == reporter.getLastReport()) {
+            return null; // the report itself is used, when it came: see Reports
+        }
         if (block.isValueFollowed() && !placer.useFollowedValues()) {
             return null;
         }
@@ -2246,8 +2277,302 @@ public class TrainRecordWatcher {
         return b.getIsGhost() ? null : b.getSensor();
     }
 
+    /** Where each tag or loco of a train was last reported, for telling where a train with several still is. */
+    private final Map<DefaultTrainRecord, Map<Object, Block>> reported = new java.util.WeakHashMap<>();
+
     /**
-     * One Block: its value always, its sensor while any record is placed.
+     * How long, in seconds, after a train is taken to have left a Block a
+     * report of it there is taken to be a late one, of when it was there.
+     */
+    static final double LATE_REPORT_SECONDS = 3;
+
+    /**
+     * How long, in seconds, a report from a Block whose detector shows it
+     * empty waits for the detector to show the train: either can come first.
+     */
+    static final double REPORT_BEFORE_DETECTOR_SECONDS = 5;
+
+    /**
+     * A Reporter has reported a train in a Block, which doesn't show empty.
+     * <ul>
+     * <li>A train that isn't placed is placed there.</li>
+     * <li>One already taken to be there is confirmed there.</li>
+     * <li>If it is one of several that could have entered the Block, it is the
+     * one that did.</li>
+     * <li>If the Block can be reached from one of its ends it has entered it.
+     * It has then left the Blocks behind that have no detector, but for the
+     * one next behind while another of its tags or locos has yet to be reported
+     * here.</li>
+     * <li>Otherwise it is placed there, unless a detector shows it where it
+     * was: it is then left there, and its history says so.</li>
+     * </ul>
+     *
+     * @param r     the train
+     * @param what  what was reported: a tag, say, of which a train may have
+     *              several
+     * @param block the Block
+     * @param nanos when it was reported
+     * @param time  the same, as a wall-clock time
+     */
+    private void reported(@Nonnull DefaultTrainRecord r, @Nonnull Object what, @Nonnull Block block, long nanos,
+            @Nonnull Instant time) {
+        Map<Object, Block> last = reported.computeIfAbsent(r, k -> new HashMap<>());
+        if (!r.isPlaced()) {
+            last.clear();
+            r.place(List.of(block), false, Reason.Rule.READ_BY_REPORTER, nanos, time);
+            last.put(what, block);
+            return;
+        }
+        if (!r.getBlocks().contains(block)) {
+            settleByValue(block, r);
+            if (ambiguous.getOrDefault(block, List.of()).stream().anyMatch(c -> c.record == r)) {
+                return; // it is the one, and which of its ends came in is shown when it leaves a Block
+            }
+        }
+        Reason reason = new Reason(Reason.Rule.READ_BY_REPORTER, block, null, null, List.of(), time);
+        boolean seen = r.getBlocks().stream().anyMatch(b -> !isDark(b) && b.getState() == Block.OCCUPIED);
+        if (r.getBlocks().contains(block)) {
+            if (r.getConfidence() != Confidence.AMBIGUOUS) {
+                r.readWhereItIs(reason);
+            } // otherwise it may still have gone on into another Block
+            last.put(what, block);
+        } else {
+            boolean another = last.keySet().stream().anyMatch(k -> !k.equals(what));
+            if (!another && hasJustLeft(r, block, nanos)) {
+                return;
+            }
+            Candidate c = reaching(r, block, nanos, time);
+            if (c == null && seen) {
+                Block at = r.getBlocks().stream().filter(b -> !isDark(b) && b.getState() == Block.OCCUPIED).findFirst()
+                        .orElse(null);
+                r.readElsewhere(new Reason(Reason.Rule.READ_NOT_BELIEVED, block, at, null, List.of(), time));
+                return;
+            }
+            if (c == null) {
+                r.place(List.of(block), false, Reason.Rule.READ_BY_REPORTER, nanos, time);
+                last.clear();
+            } else if (!enterReported(r, c, block, another)) {
+                return;
+            }
+            last.put(what, block);
+        }
+        if (!seen) {
+            leaveBlocksPassed(r, block, last);
+        }
+    }
+
+    /**
+     * A train reported in a Block it can have reached has entered it.
+     *
+     * @param another true if another of its tags or locos was last reported
+     *                in a Block it is in
+     * @return false if the Block is behind it, and nothing else of it is known
+     *         to be there: the report is a late one
+     */
+    private boolean enterReported(DefaultTrainRecord r, Candidate c, Block block, boolean another) {
+        TrainRecord.End leading = r.getLeadingEnd();
+        if (another && leading == null) {
+            // the first two of its tags to be reported: it is in both Blocks, and which end is its front isn't known
+            List<Block> blocks = r.getBlocks();
+            blocks.addAll(c.atFirst ? 0 : blocks.size(), c.atFirst ? List.of(block) : withThrough(c, block));
+            r.place(blocks, false, Reason.Rule.READ_BY_REPORTER, c.timeNanos, c.time);
+            return true;
+        }
+        List<TrainRecord.TrailEntry> trail = r.getTrail();
+        boolean cameFromThere = trail.get(trail.size() - 1).getFrom() == block;
+        boolean behind = leading != null && Boolean.TRUE.equals(isBehind(c, block, c.timeNanos));
+        if (behind && !another) {
+            return false;
+        }
+        boolean atFirst = !Boolean.FALSE.equals(c.end());
+        r.entered(c.through(atFirst), block, atFirst, c.timeNanos, c.time, Reason.Rule.READ_BY_REPORTER);
+        if (behind || (another && cameFromThere)) {
+            r.keepLeadingEnd(Objects.requireNonNull(leading, "leading"));
+        }
+        placed(r); // what it is where a report says it is settles, as placing it does
+        leaveEmptyFarEnd(r);
+        return true;
+    }
+
+    private static List<Block> withThrough(Candidate c, Block block) {
+        List<Block> list = new ArrayList<>(c.through(false));
+        list.add(block);
+        return list;
+    }
+
+    /**
+     * Take a train no detector sees out of the Blocks at its ends that it has
+     * been reported beyond. One next to the Block it was reported in is kept
+     * while another of its tags or locos has yet to be reported here too: a
+     * tag can be missed, so no more than that one is kept.
+     */
+    private void leaveBlocksPassed(DefaultTrainRecord r, Block block, Map<Object, Block> last) {
+        for (boolean first : new boolean[]{true, false}) {
+            while (true) {
+                List<Block> blocks = r.getBlocks();
+                Block end = first ? blocks.get(0) : blocks.get(blocks.size() - 1);
+                int away = Math.abs(blocks.indexOf(block) - blocks.indexOf(end));
+                if (away == 0 || !isDark(end) || (away == 1 && last.values().stream().anyMatch(b -> b != block))) {
+                    break;
+                }
+                r.left(end, Reason.Rule.LEFT_DARK_BEHIND);
+            }
+        }
+    }
+
+    /** @return true if a detector that is believed can't say whether a train is in the Block */
+    private boolean isDark(@Nonnull Block b) {
+        return detector(b) == null || placer.isUntrusted(b);
+    }
+
+    /** @return true if the train came here from the Block so lately that a report of it there may be of before it did */
+    private boolean hasJustLeft(DefaultTrainRecord r, Block block, long nanos) {
+        List<TrainRecord.TrailEntry> trail = r.getTrail();
+        TrainRecord.TrailEntry here = trail.isEmpty() ? null : trail.get(trail.size() - 1);
+        return here != null && here.getFrom() == block && nanos - here.getTimeNanos() < (long) (LATE_REPORT_SECONDS * 1e9);
+    }
+
+    /**
+     * How a train can have reached a Block it was reported in: along a path
+     * that is or was set, through Blocks with no detector, or, since it is
+     * there, along any path from the Block at one of its ends.
+     *
+     * @return null if it can't have
+     */
+    @CheckForNull
+    private Candidate reaching(DefaultTrainRecord r, Block block, long nanos, Instant time) {
+        List<Block> blocks = r.getBlocks();
+        Block first = blocks.get(0);
+        Block end = blocks.get(blocks.size() - 1);
+        boolean round = first == end && hasGoneRoundTo(r, block, nanos);
+        for (int how = 0; how < 3; how++) {
+            List<Block> fromFirst = way(first, block, blocks, nanos, how);
+            List<Block> fromEnd = first == end ? null : way(end, block, blocks, nanos, how);
+            if (fromFirst != null || fromEnd != null) {
+                return new Candidate(r, block, fromFirst, fromEnd, nanos, time, round);
+            }
+        }
+        return null;
+    }
+
+    @CheckForNull
+    private List<Block> way(Block from, Block to, List<Block> own, long nanos, int how) {
+        switch (how) {
+            case 0:
+                return joinedBySetPathAt(from, to, nanos) ? List.of() : null;
+            case 1:
+                return darkRoute(from, to, own);
+            default:
+                return from.getPaths().stream().anyMatch(p -> p.getBlock() == to) ? List.of() : null;
+        }
+    }
+
+    /** What a Reporter reported, and when. */
+    private static final class Report {
+        final Object value;
+        final long nanos;
+        final Instant time;
+
+        Report(Object value) {
+            this.value = value;
+            this.nanos = System.nanoTime();
+            this.time = Instant.now();
+        }
+
+        /** @return true if a LocoNet Reporter reports a loco leaving: only this property tells it from one coming in */
+        boolean isLeaving() {
+            return value instanceof IdTag && "exits".equals(((IdTag) value).getProperty("entryexit")); // NOI18N
+        }
+    }
+
+    /**
+     * The reports from one Block: its Reporter's, and those given to it as its
+     * value, as by a script, by a Reporter that is no Block's.
+     */
+    private final class Reports {
+
+        private final Watched watched;
+        private Reporter reporter = null;
+        private Report early = null; // it came before the detector showed the Block occupied
+        private final PropertyChangeListener listener = e -> {
+            if (Reporter.PROPERTY_CURRENT_REPORT.equals(e.getPropertyName()) && e.getNewValue() != null) {
+                heard(e.getNewValue());
+            }
+        };
+
+        Reports(Watched watched) {
+            this.watched = watched;
+        }
+
+        /**
+         * Listen to the Reporter the Block has now. It is looked up in here, as
+         * another thread may be giving the Block one: the last to come in
+         * finds the right one.
+         */
+        synchronized void listenToBlocks() {
+            listenTo(watched.block.getReporter());
+        }
+
+        synchronized void listenTo(@CheckForNull Reporter r) {
+            if (reporter != null) {
+                reporter.removePropertyChangeListener(listener);
+            }
+            reporter = r;
+            if (r != null) {
+                r.addPropertyChangeListener(listener);
+            }
+        }
+
+        void blockChanged(PropertyChangeEvent e) {
+            if (Block.BLOCK_REPORTER_CHANGE.equals(e.getPropertyName())) {
+                listenToBlocks();
+            } else if (Block.PROPERTY_VALUE.equals(e.getPropertyName()) && e.getNewValue() instanceof IdTag
+                    && !watched.block.isValueFollowed()) {
+                Reporter r = ((IdTag) e.getNewValue()).getWhereLastSeen();
+                if (r != null && r != reporter && r.getCurrentReport() == e.getNewValue()
+                        && TrainRecordWatcher.this.watched.keySet().stream().noneMatch(b -> b.getReporter() == r)) {
+                    heard(e.getNewValue());
+                }
+            } else if (Block.PROPERTY_STATE.equals(e.getPropertyName())
+                    && Integer.valueOf(Block.OCCUPIED).equals(e.getNewValue())) {
+                // once the Block's going occupied has been dealt with
+                ThreadingUtil.runOnLayoutEventually(() -> {
+                    Report before = early;
+                    early = null;
+                    if (before != null && System.nanoTime() - before.nanos < (long) (REPORT_BEFORE_DETECTOR_SECONDS * 1e9)) {
+                        use(before);
+                    }
+                });
+            }
+        }
+
+        private void heard(Object value) {
+            Report report = new Report(value);
+            if (!report.isLeaving() && placer.useReporters()) {
+                onLayoutThread(() -> use(report));
+            }
+        }
+
+        private void use(Report report) {
+            Block block = watched.block;
+            if (TrainRecordWatcher.this.watched.get(block) != watched) {
+                return; // the Block has been deleted
+            }
+            if (!isDark(block) && block.getState() == Block.UNOCCUPIED) {
+                // the train has gone, or is about to be seen
+                early = report.nanos - watched.emptiedNanos < (long) (LATE_REPORT_SECONDS * 1e9) ? null : report;
+                return;
+            }
+            TrainRecord r = placer.trainReported(report.value);
+            if (r instanceof DefaultTrainRecord && !r.isDisposed()) {
+                reported((DefaultTrainRecord) r, report.value, block, report.nanos, report.time);
+            }
+        }
+    }
+
+    /**
+     * One Block: its value and Reporter always, its sensor while any record is
+     * placed.
      */
     private final class Watched {
 
@@ -2266,10 +2591,13 @@ public class TrainRecordWatcher {
         private final PropertyChangeListener sensorListener = this::sensorChanged;
         private final Sensor.RawStateListener rawListener = this::rawChanged;
         private boolean sensorWatched = false;
+        private final Reports reports;
 
         Watched(Block block) {
             this.block = block;
+            reports = new Reports(this); // before listening: another thread may change the Block at once
             block.addPropertyChangeListener(blockListener);
+            reports.listenToBlocks(); // now, so that one it is given meanwhile isn't missed
         }
 
         void setSensorWatched(boolean on) {
@@ -2301,6 +2629,7 @@ public class TrainRecordWatcher {
 
         void dispose() {
             block.removePropertyChangeListener(blockListener);
+            reports.listenTo(null);
             attachSensor(null);
         }
 
@@ -2328,6 +2657,7 @@ public class TrainRecordWatcher {
         }
 
         private void blockChanged(PropertyChangeEvent e) {
+            reports.blockChanged(e);
             String name = e.getPropertyName();
             if (Block.OCC_SENSOR_CHANGE.equals(name)) {
                 onLayoutThread(() -> {
