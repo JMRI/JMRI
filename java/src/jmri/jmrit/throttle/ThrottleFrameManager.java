@@ -2,6 +2,7 @@ package jmri.jmrit.throttle;
 
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 
 import javax.annotation.CheckForNull;
 import javax.swing.JFrame;
@@ -192,14 +193,18 @@ public class ThrottleFrameManager implements InstanceManagerAutoDefault {
     }
 
     /**
-     * Request that this manager destroy all throttle containers.
-     */    
-    public synchronized void requestAllThrottleWindowsDestroyed() {
-        for (ThrottleControllersUIContainer frame : throttleUIContainers) {
-            destroyThrottleWindow(frame);
+     * Request that this manager destroy all throttle containers. Each one is
+     * closed, and releases its locos.
+     */
+    public void requestAllThrottleWindowsDestroyed() {
+        List<ThrottleControllersUIContainer> all;
+        synchronized (this) {
+            // out of the list first, as each one asks to be taken out of it while it closes
+            all = throttleUIContainers;
+            throttleUIContainers = new ArrayList<>(0);
         }
-        throttleUIContainers = new ArrayList<>(0);
-        getThrottlesListPanel().getTableModel().fireTableStructureChanged();        
+        all.forEach(ThrottleControllersUIContainer::dispose);
+        getThrottlesListPanel().getTableModel().fireTableStructureChanged();
     }
 
     /**
