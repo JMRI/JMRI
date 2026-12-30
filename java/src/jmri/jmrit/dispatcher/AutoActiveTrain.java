@@ -2824,12 +2824,12 @@ public class AutoActiveTrain implements ThrottleListener {
             // previous signal mast speed unless the mast is held.
             boolean weAreAtSpeedChangingMast=forceSpeedChange;
             if ( !forceSpeedChange  && nB != null ) {
-                sm  = _lbManager.getFacingSignalMast(cB, nB);
+                sm  = getFacingStopMast(cB, nB);
                 if (sm != null) {weAreAtSpeedChangingMast=true;}
             }
 
             while (sm == null && nB != null) {
-                sm = _lbManager.getFacingSignalMast(cB, nB);
+                sm = getFacingStopMast(cB, nB);
                 if (sm == null) {
                     cB = nB;
                     nB = getNextBlock(nB, as);
@@ -2916,6 +2916,28 @@ public class AutoActiveTrain implements ThrottleListener {
     private LayoutBlock layoutBlockOf(@CheckForNull Block b) {
         String name = b == null ? null : b.getUserName();
         return name == null ? null : _lbManager.getByUserName(name);
+    }
+
+    /**
+     * Get the signal mast a train obeys as it goes from one Block to the next.
+     * <p>
+     * One whose type has no aspect to stop at, such as a junction indicator set
+     * as a signal of its own, can't hold a train and is passed over: the train
+     * goes by the next one on its way.
+     *
+     * @param from the Block the train is in
+     * @param to   the Block after it
+     * @return the mast, or null if there is none
+     */
+    @CheckForNull
+    private SignalMast getFacingStopMast(Block from, Block to) {
+        SignalMast mast = _lbManager.getFacingSignalMast(from, to);
+        if (mast != null && mast.getAppearanceMap().getSpecificAppearance(SignalAppearanceMap.DANGER) == null) {
+            log.debug("{}: {} has no stop aspect, so it isn't obeyed", _activeTrain.getTrainName(),
+                    mast.getDisplayName(USERSYS));
+            return null;
+        }
+        return mast;
     }
 
     /**
