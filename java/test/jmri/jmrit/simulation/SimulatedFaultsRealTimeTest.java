@@ -48,6 +48,47 @@ public class SimulatedFaultsRealTimeTest {
         ThreadingUtil.runOnLayout(() -> th.release(null));
     }
 
+    /**
+     * Commands come while track power is off, to a train that is stopped by it
+     * and to one that stands. Told to go once power is back, the first starts
+     * then: it doesn't make up for the time it stood.
+     */
+    @Test
+    public void testNoTimeMadeUpAfterPowerOff() throws jmri.JmriException {
+        Block[] b = SimulationTestUtil.line(3000, "A", "B");
+        VirtualTrain t = SimulationTestUtil.train("T", 3, 100, 200);
+        VirtualTrain standing = SimulationTestUtil.train("Standing", 4, 100, 200);
+        SimulationTestUtil.place(t, b[0], null, 250);
+        SimulationTestUtil.place(standing, b[1], b[0], 2900);
+        DccThrottle th = SimulationTestUtil.throttle(3);
+        DccThrottle other = SimulationTestUtil.throttle(4);
+        ThreadingUtil.runOnLayout(() -> {
+            th.setIsForward(true);
+            other.setIsForward(true);
+            th.setSpeedSetting(0.5f);
+        });
+        SimulationTestUtil.waitForTruth(tr -> tr.getTrain(t).getFrontPositionMm() > 350, "running");
+        SimulationTestUtil.layout().getFaults().setTrackPower(false, false);
+        ThreadingUtil.runOnLayout(() -> th.setSpeedSetting(0f));
+        JUnitUtil.waitFor(200);
+        ThreadingUtil.runOnLayout(() -> other.setIsForward(false)); // still at speed 0
+        JUnitUtil.waitFor(4000);
+        double at = SimulationTestUtil.truth(t).getFrontPositionMm();
+        SimulationTestUtil.layout().getFaults().setTrackPower(true, false);
+        JUnitUtil.waitFor(200);
+        long told = System.nanoTime();
+        ThreadingUtil.runOnLayout(() -> th.setSpeedSetting(0.1f));
+        JUnitUtil.waitFor(300);
+        double moved = SimulationTestUtil.truth(t).getFrontPositionMm() - at;
+        double seconds = (System.nanoTime() - told) / 1e9;
+        Assertions.assertTrue(moved >= 0 && moved < 100 * seconds, moved + " mm in " + seconds + " s");
+        ThreadingUtil.runOnLayout(() -> {
+            th.setSpeedSetting(0f);
+            th.release(null);
+            other.release(null);
+        });
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

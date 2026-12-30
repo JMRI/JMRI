@@ -13,6 +13,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.concurrent.Immutable;
 
 import jmri.Block;
+import jmri.BlockPower;
 import jmri.Disposable;
 import jmri.InstanceManager;
 import jmri.InstanceManagerAutoDefault;
@@ -292,6 +293,10 @@ public class TrainTrackingWarnings extends PropertyChangeSupport implements Inst
                     || r.isIdentifiedByValue()) {
                 pastEndSince.remove(r);
                 emptied.remove(r);
+                continue;
+            }
+            if (r.getBlocks().stream().anyMatch(InstanceManager.getDefault(BlockPower.class)::isPowerOffOrSettling)) {
+                pastEndSince.remove(r); // it can't move, and its detectors say nothing
                 continue;
             }
             TrainPositionEstimate e = TrainPositionEstimator.estimateDetected(r, momentum.of(r.getFirstRosterEntry()),

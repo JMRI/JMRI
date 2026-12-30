@@ -93,6 +93,32 @@ public class TrainTrackingWarningsTest {
         JUnitUtil.waitFor(() -> warnings.getWarnings().isEmpty(), "found again");
     }
 
+    /** As testOverdue, but with track power off since just after the train entered B. */
+    @Test
+    public void testNotOverdueWithoutPower() throws jmri.JmriException {
+        jmri.PowerManager power = new jmri.PowerManagerScaffold();
+        InstanceManager.store(power, jmri.PowerManager.class);
+        TrainRecord r = shunterEntersB(false);
+        TrainTrackingWarnings warnings = InstanceManager.getDefault(TrainTrackingWarnings.class);
+        jmri.BlockPower blockPower = InstanceManager.getDefault(jmri.BlockPower.class);
+        power.setPower(jmri.PowerManager.OFF);
+        JUnitUtil.waitFor(() -> blockPower.getPower(b) == jmri.BlockPower.State.UNPOWERED, "off");
+        long entered = r.getTrail().get(r.getTrail().size() - 1).getTimeNanos();
+        for (int i = 3; i < 60; i += 3) {
+            long now = entered + i * S;
+            ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(now));
+        }
+        assertEquals(Confidence.CONFIRMED, r.getConfidence(), "it stands without power: not stalled");
+        assertTrue(warnings.getWarnings().isEmpty());
+
+        power.setPower(jmri.PowerManager.ON);
+        JUnitUtil.waitFor(() -> blockPower.getPower(b) == jmri.BlockPower.State.POWERED, "on, and settled");
+        long on = blockPower.getCuts(b).get(0).getToNanos();
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(on + 4 * S));
+        ThreadingUtil.runOnGUI(() -> warnings.checkOverdue(on + 10 * S));
+        assertEquals(Confidence.STALLED, r.getConfidence(), "told to move with power back, and not seen to leave B");
+    }
+
     @Test
     public void testHeldByABrakingSectionIsNotStalled() {
         TrainRecord r = shunterEntersB(false);

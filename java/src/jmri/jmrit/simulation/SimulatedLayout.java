@@ -1347,6 +1347,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
     @GuardedBy("this")
     private void detectionChanged(Block block, long when) {
         boolean on = faults.phantoms.contains(block) || (occupancy.getOrDefault(block, 0) > 0 && !droppedOut(block));
+        on &= !(faults.powerOff && faults.emptyWithoutPower);
         if (on != shown.contains(block)) {
             if (on) {
                 shown.add(block);
@@ -1743,6 +1744,26 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
             if (!trains.isEmpty()) {
                 detectionChanged(block, now());
             }
+        }
+        deliver();
+    }
+
+    /**
+     * Switch track power off or on.
+     *
+     * @param on             true for power on
+     * @param detectorsEmpty whether the detectors show empty while it is off
+     */
+    void trackPower(boolean on, boolean detectorsEmpty) {
+        synchronized (this) {
+            faults.powerOff = !on;
+            faults.emptyWithoutPower = detectorsEmpty;
+            Set<Block> changed = new HashSet<>(occupancy.keySet());
+            changed.addAll(shown);
+            for (Block b : changed) {
+                detectionChanged(b, now());
+            }
+            wake();
         }
         deliver();
     }
