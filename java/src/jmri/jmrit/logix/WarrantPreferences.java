@@ -58,6 +58,7 @@ public class WarrantPreferences extends AbstractPreferencesManager {
     public static final String SHUT_DOWN = "shutdown"; // NOI18N
     public static final String KEEP_OFF_DISPATCHER_TRACK = "KeepOffDispatcherTrack"; // NOI18N
     public static final String KEEP_OFF_TRACK_AHEAD_OF_TRAINS = "KeepOffTrackAheadOfTrains"; // NOI18N
+    public static final String WAIT_FOR_TURNOUTS = "WaitForTurnouts"; // NOI18N
     public static final String KEEP_OFF_ENTRY_EXIT_ROUTES = "KeepOffEntryExitRoutes"; // NOI18N
     public static final String NO_MERGE = "NO_MERGE";
     public static final String PROMPT   = "PROMPT";
@@ -82,6 +83,7 @@ public class WarrantPreferences extends AbstractPreferencesManager {
     private Shutdown _shutdown = Shutdown.PROMPT;     // choice for handling session RosterSpeedProfiles
     private boolean _keepOffDispatcherTrack = false;  // refuse blocks whose track another system holds
     private boolean _keepOffTrackAheadOfTrains = false; // refuse blocks a moving train is about to enter
+    private volatile boolean _waitForTurnouts = false; // until their feedback shows them in position
     private boolean _keepOffEntryExitRoutes = false; // refuse blocks an Entry/Exit route holds
 
     private boolean _trace = false;         // trace warrant activity to log.info on the console
@@ -158,6 +160,8 @@ public class WarrantPreferences extends AbstractPreferencesManager {
         _keepOffEntryExitRoutes = keepOffNx != null && "true".equals(keepOffNx.getText());
         Element keepOffAhead = layoutParm.getChild(KEEP_OFF_TRACK_AHEAD_OF_TRAINS);
         setKeepOffTrackAheadOfTrains(keepOffAhead != null && "true".equals(keepOffAhead.getText()));
+        Element waitForTurnouts = layoutParm.getChild(WAIT_FOR_TURNOUTS);
+        setWaitForTurnouts(waitForTurnouts != null && "true".equals(waitForTurnouts.getText()));
         Element shutdown = layoutParm.getChild(SHUT_DOWN);
         if (shutdown != null) {
             String choice = shutdown.getText();
@@ -361,6 +365,11 @@ public class WarrantPreferences extends AbstractPreferencesManager {
                 Element keepOffAhead = new Element(KEEP_OFF_TRACK_AHEAD_OF_TRAINS);
                 keepOffAhead.setText("true");
                 prefs.addContent(keepOffAhead);
+            }
+            if (_waitForTurnouts) {
+                Element waitForTurnouts = new Element(WAIT_FOR_TURNOUTS);
+                waitForTurnouts.setText("true");
+                prefs.addContent(waitForTurnouts);
             }
             Element shutdownPref = new Element(SHUT_DOWN);
             shutdownPref.setText(_shutdown.toString());
@@ -703,6 +712,34 @@ public class WarrantPreferences extends AbstractPreferencesManager {
      */
     public void setKeepOffEntryExitRoutes(boolean set) {
         _keepOffEntryExitRoutes = set;
+    }
+
+    /**
+     * Whether a warrant's train stops before a block until the turnouts on
+     * its path there are seen in position.
+     *
+     * @return true if it does; false, the default, as before
+     * @since 5.19.4
+     */
+    public boolean isWaitForTurnouts() {
+        return _waitForTurnouts;
+    }
+
+    /**
+     * Set whether a warrant's train stops before a block until the turnouts
+     * on its path there are seen in position.
+     *
+     * @param set true to wait for them; when false, one that waits goes on
+     * @since 5.19.4
+     */
+    public void setWaitForTurnouts(boolean set) {
+        boolean was = _waitForTurnouts;
+        _waitForTurnouts = set;
+        if (was && !set && jmri.InstanceManager.containsDefault(OBlockManager.class)) {
+            // by their blocks: a warrant made for one run isn't in the table
+            jmri.InstanceManager.getDefault(OBlockManager.class).getNamedBeanSet().stream().map(OBlock::getWarrant)
+                    .filter(java.util.Objects::nonNull).distinct().forEach(Warrant::lookAtLateTurnouts);
+        }
     }
 
     /**

@@ -161,6 +161,13 @@ public class BlockOrder {
                 return new TrainOrder(Warrant.Stop, Cause.ERROR, _index, _index, msg);
             }
         }
+        if (allocate) {
+            Turnout late = getTurnoutNotThere(warrant);
+            if (late != null) {
+                warrant.lookAgainWhenThere(late, this);
+                return new TrainOrder(Warrant.Stop, Cause.OCCUPY, _index, _index, getNotThereMessage(warrant));
+            }
+        }
         if (to != null) {
             return to;
         }
@@ -244,6 +251,64 @@ public class BlockOrder {
                 if (bs.getBean() instanceof Turnout
                         && TurnoutLocks.isLockedAgainst((Turnout) bs.getBean(), bs.getSetting())) {
                     return bs;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The first turnout a train has to go over next that was told to move for
+     * this order's path, and isn't seen to have done so. For the second order
+     * that includes the path the train starts on.
+     *
+     * @param warrant the warrant whose train it is
+     * @return the turnout; null if there is none, the train is in the block
+     *         already, or warrants don't wait for turnouts
+     */
+    @CheckForNull
+    Turnout getTurnoutNotThere(@Nonnull Warrant warrant) {
+        BeanSetting bs = getSettingNotThere(warrant);
+        return bs == null ? null : (Turnout) bs.getBean();
+    }
+
+    /**
+     * Which turnout this order's path waits for.
+     *
+     * @param warrant the warrant whose train it is
+     * @return the turnout and what it shows, for the user; null if none
+     */
+    @CheckForNull
+    String getNotThereMessage(@Nonnull Warrant warrant) {
+        BeanSetting bs = getSettingNotThere(warrant);
+        if (bs == null) {
+            return null;
+        }
+        Turnout turnout = (Turnout) bs.getBean();
+        return Bundle.getMessage("TurnoutNotThere", turnout.getDisplayName(),
+                turnout.describeState(bs.getSetting()), turnout.describeState(turnout.getKnownState()));
+    }
+
+    @CheckForNull
+    private BeanSetting getSettingNotThere(Warrant warrant) {
+        if (!WarrantPreferences.getDefault().isWaitForTurnouts() || warrant.getCurrentOrderIndex() >= _index) {
+            return null;
+        }
+        BeanSetting notThere = _index == 1 ? getSettingNotThere(warrant.getBlockOrderAt(0)) : null;
+        return notThere != null ? notThere : getSettingNotThere(this);
+    }
+
+    @CheckForNull
+    private static BeanSetting getSettingNotThere(@CheckForNull BlockOrder order) {
+        OPath path = order == null ? null : order.getPath();
+        if (path != null) {
+            for (BeanSetting bs : path.getSettings()) {
+                if (bs.getBean() instanceof Turnout) {
+                    Turnout turnout = (Turnout) bs.getBean();
+                    // one told to go elsewhere since isn't on its way here
+                    if (turnout.getCommandedState() == bs.getSetting() && turnout.getKnownState() != bs.getSetting()) {
+                        return bs;
+                    }
                 }
             }
         }

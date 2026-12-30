@@ -297,6 +297,16 @@
         warrant's own train. Unchecked, the default, warrants don't look at other trains'
         movements.</li>
 
+        <li id="waitForTurnouts"><span class="since">since 5.19.4</span><strong>Wait until turnouts are seen in position</strong> -
+        with it checked, a warrant's train stops before a block until the feedback of each turnout on
+        its path there shows it where the warrant set it, and then goes on by itself. While it waits,
+        its status names the turnout and what it shows. At the start, the turnouts of the first block
+        count too. A turnout with no feedback (feedback mode <em>DIRECT</em>) is taken to have moved
+        as soon as it is told to. One whose feedback never comes keeps the train waiting: put the
+        turnout right, or move the train on yourself. Signal controlled warrants don't look at this;
+        their signals should. Unchecked, the default, a train goes on whether the turnouts have moved
+        or not.</li>
+
         <li id="keepOffEntryExitRoutes"><span class="since">since 5.19.3</span><strong>Keep off Entry/Exit routes</strong> - with it
         checked, a warrant stops before a block whose track an Entry/Exit route holds, and goes on
         as the route clears. Unchecked, the default, warrants don't look at Entry/Exit routes.
