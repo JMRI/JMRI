@@ -1127,7 +1127,8 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
      * Queue a scan
      */
     protected void queueScanOfAllocationRequests() {
-        if (_AutoAllocate) {
+        // there is none while the message that Auto Allocate needs a panel waits to be answered
+        if (_AutoAllocate && autoAllocate != null) {
             autoAllocate.scanAllocationRequests(new TaskAllocateRelease(TaskAction.SCAN_REQUESTS));
         }
     }
@@ -1192,7 +1193,8 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
      * Queue a general release of completed sections
      */
     protected void queueReleaseOfCompletedAllocations() {
-        if (_AutoRelease) {
+        // there is none while the message that Auto Release needs a panel waits to be answered
+        if (_AutoRelease && autoAllocate != null) {
             autoAllocate.scanAllocationRequests(new TaskAllocateRelease(TaskAction.AUTO_RELEASE));
         }
     }
@@ -3816,9 +3818,14 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                     JmriJOptionPane.showMessageDialog(dispatcherFrame, Bundle.getMessage("Error39"),
                             Bundle.getMessage("MessageTitle"), JmriJOptionPane.INFORMATION_MESSAGE);
                 }
+                // neither can work, and what would do so isn't there
                 _AutoAllocate = false;
+                _AutoRelease = false;
                 if (autoAllocateBox != null) {
                     autoAllocateBox.setSelected(_AutoAllocate);
+                }
+                if (autoReleaseBox != null) {
+                    autoReleaseBox.setSelected(_AutoRelease);
                 }
                 return;
             }
@@ -3843,7 +3850,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         _AutoRelease = set;
         stopStartAutoAllocateRelease();
         if (autoReleaseBox != null) {
-            autoReleaseBox.setSelected(_AutoAllocate);
+            autoReleaseBox.setSelected(_AutoRelease);
         }
     }
 
