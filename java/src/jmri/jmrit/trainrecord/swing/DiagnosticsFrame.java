@@ -30,6 +30,7 @@ import jmri.util.JmriJFrame;
 import jmri.util.ThreadingUtil;
 import jmri.util.swing.JmriJFileChooser;
 import jmri.util.swing.JmriJOptionPane;
+import jmri.util.swing.WindowUtil;
 
 /**
  * The Diagnostics window: a trace of every change train tracking makes, as
@@ -120,6 +121,7 @@ public class DiagnosticsFrame extends JmriJFrame {
         getContentPane().setLayout(new BorderLayout());
         getContentPane().add(main, BorderLayout.CENTER);
         addHelpMenu("package.jmri.jmrit.trainrecord.TrainTracking", true);
+        WindowUtil.keepRowsWhole(this, buttons);
 
         ThreadingUtil.runOnLayout(() -> {
             TrainRecordManager m = InstanceManager.getDefault(TrainRecordManager.class);
@@ -202,6 +204,7 @@ public class DiagnosticsFrame extends JmriJFrame {
             });
             recording = started[0];
             record.setText(Bundle.getMessage("DiagnosticsStop"));
+            WindowUtil.keepRowsWhole(this, record.getParent()); // the button may be wider now
             traceLine(Bundle.getMessage("DiagnosticsRecording", file.getPath()));
         } catch (JmriException ex) {
             error(ex.getMessage());

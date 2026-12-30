@@ -29,6 +29,7 @@ import jmri.TrainRecord;
 import jmri.jmrit.trainrecord.TrainTrackingChecks;
 import jmri.jmrit.trainrecord.TrainTrackingChecks.Finding;
 import jmri.util.JmriJFrame;
+import jmri.util.swing.WindowUtil;
 
 /**
  * Lists the set-up problems that make following trains less sure, as
@@ -162,6 +163,7 @@ public class SetUpChecksFrame extends JmriJFrame {
         summary.setText(text);
         showHidden.setText(Bundle.getMessage("SetUpChecksShowHidden", hiddenCount));
         enableButtons();
+        WindowUtil.keepRowsWhole(this, showHidden.getParent()); // the count and Unhide may have widened it
     }
 
     /**

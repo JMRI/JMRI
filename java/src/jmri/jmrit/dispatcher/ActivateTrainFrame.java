@@ -62,6 +62,7 @@ import jmri.swing.NamedBeanComboBox;
 import jmri.util.JmriJFrame;
 import jmri.util.swing.JComboBoxUtil;
 import jmri.util.swing.JmriJOptionPane;
+import jmri.util.swing.WindowUtil;
 
 /**
  * Displays the Activate New Train Frame and processes information entered
@@ -635,6 +636,7 @@ public class ActivateTrainFrame extends JmriJFrame {
         refreshNextTrainCombo();
         setTrainsFromOptions(trainInfo.getTrainsFrom());
         initiateFrame.pack();
+        WindowUtil.keepRowsWhole(initiateFrame, loadButton.getParent(), addNewTrainButton.getParent());
         initiateFrame.setVisible(true);
 
         trainInfoToDialog(trainInfo);

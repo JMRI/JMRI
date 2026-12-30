@@ -36,6 +36,7 @@ import jmri.jmrit.trainrecord.TrainCorrections;
 import jmri.jmrit.trainrecord.TrainRecordReasons;
 import jmri.util.JmriJFrame;
 import jmri.util.swing.JmriJOptionPane;
+import jmri.util.swing.WindowUtil;
 
 /**
  * The Block dialog: the trains a Block holds, how sure JMRI is of each, why,
@@ -217,6 +218,8 @@ public class BlockDialog extends JmriJFrame {
             m.addPropertyChangeListener(TrainRecordManager.PROPERTY_UNEXPLAINED, recordsChanged);
             m.addPropertyChangeListener(TrainRecordManager.PROPERTY_UNTRUSTED, recordsChanged);
         }
+        // before refresh() hides Trust Again, so there is room for it when it is shown
+        WindowUtil.keepRowsWhole(this, buttons);
         refresh();
     }
 
