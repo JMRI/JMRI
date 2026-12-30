@@ -2,6 +2,7 @@ package jmri.jmrit.dispatcher;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
@@ -12,7 +13,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import javax.swing.JButton;
 
 import jmri.Block;
+import jmri.InstanceManager;
 import jmri.NamedBean;
+import jmri.Section;
+import jmri.SectionManager;
+import jmri.Sensor;
 import jmri.Transit;
 import jmri.jmrit.simulation.Detection;
 import jmri.jmrit.simulation.SimulatedLoco;
@@ -380,6 +385,61 @@ public class FalseDetectionAheadScenarioTest {
         assertTrue(mm <= (byDistance ? 1300 : 1400), "stops no later: " + mm + " mm into its Section");
         JUnitAppender.suppressMessagesContaining("may carry it past the end of Section");
         assertEquals(0, JUnitAppender.clearBacklog(Level.WARN), "nothing to warn of");
+    }
+
+    /** The Block's detector sees nothing for longer than any train takes to go through it. */
+    private void seesNothing(String block) {
+        Sensor sensor = s.block(block).getSensor();
+        sensor.setUseDefaultTimerSettings(false);
+        sensor.setSensorDebounceGoingActiveTimer(300000);
+    }
+
+    /**
+     * A Block on the way doesn't see the train. The train is followed into the
+     * one after it, and its trip ends where it should. Before, it was taken to
+     * be in the Block before for good, and ran on through its destination and
+     * round the layout.
+     */
+    @ParameterizedTest(name = "{0} sees nothing, {1} mm")
+    @CsvSource({"Line3, 300, Line2, Line4", "West, 150, Line4, Main", "West, 600, Line4, Main"})
+    public void testBlockThatDoesNotSeeTheTrain(String missed, double lengthMm, String from, String to) throws Exception {
+        Transit t = out();
+        train = s.place("Goods", DIESEL, lengthMm, "Line2", "Line1", 690);
+        s.dispatcher().setUseStrictTrainTracking(false);
+        s.dispatcher().setStoppingSpeedName("Medium");
+        seesNothing(missed);
+        ActiveTrain at = s.run(s.trainInfo(t, DIESEL, lengthMm, "Line2", "Main"));
+        assertEndsInMain(at);
+        JUnitAppender.suppressMessagesContaining("may carry it past the end of Section");
+        JUnitAppender.assertWarnMessage(DIESEL.getId() + ": Block " + name(missed) + " did not show occupied as the train"
+                + " went through it, from Block " + name(from) + " to Block " + name(to) + ". Check its detector.");
+        assertEquals(0, JUnitAppender.clearBacklog(Level.WARN), "nothing else to warn of");
+    }
+
+    /**
+     * A Section none of whose Blocks saw the train is let go of once the train
+     * must be clear of it by its length, not before.
+     */
+    @Test
+    public void testSectionThatDoesNotSeeTheTrainIsReleased() throws Exception {
+        Transit t = s.transit("On", s.section("Line3-4", null, "Line3", "Line4"), s.section("West", "Line4", "West"),
+                s.section("Main", "West", "Main"), s.section("East", "Main|Loop", "East"),
+                s.section("Line1", "East", "Line1"));
+        train = s.place("Goods", DIESEL, 300, "Line3", "Line2", 700);
+        s.dispatcher().setUseStrictTrainTracking(false);
+        s.dispatcher().setStoppingSpeedName("Medium");
+        seesNothing("West");
+        ActiveTrain at = s.run(s.trainInfo(t, DIESEL, 300, "Line3", "Line1"));
+        Section west = InstanceManager.getDefault(SectionManager.class).getSection("West");
+        assertNotNull(west);
+        s.waitFor(() -> front() == s.block("Main"), "into Main");
+        assertTrue(west.getState() != Section.FREE, "held as the train goes through it");
+        s.waitFor(() -> at.getStatus() == ActiveTrain.DONE || front() == s.block("Line2"), "trip ended");
+        s.waitForStop(at, train);
+        assertEquals(s.block("Line1"), front(), "stands in its destination");
+        s.waitFor(() -> west.getState() == Section.FREE, "let go of");
+        JUnitAppender.suppressMessagesContaining("may carry it past the end of Section");
+        JUnitAppender.assertWarnMessageStartsWith(DIESEL.getId() + ": Block " + name("West") + " did not show occupied");
     }
 
     @BeforeEach

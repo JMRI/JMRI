@@ -3384,7 +3384,8 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
      * one, so, as for an "Entire Train" train, nothing more is needed.
      */
     static boolean sectionNotRequiredByTrainLength(boolean foundOne, ActiveTrain at, AllocatedSection as) {
-        if (!foundOne) {
+        // nothing in a Section gone through unseen shows when the train's rear is clear of it
+        if (!foundOne || (as.isWentThroughUnseen() && !isClearByLength(at, as))) {
             return false;
         }
         if (at.getTrainDetection() != TrainDetection.TRAINDETECTION_HEADONLY) {
