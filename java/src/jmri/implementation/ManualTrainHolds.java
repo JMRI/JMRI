@@ -764,7 +764,7 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
         final Block block;
         final Block from;
         final double toIt;
-        /** False if the road isn't set to it: nothing beyond it is looked at. */
+        /** False if the road isn't set to it: nothing beyond it is held. */
         final boolean set;
 
         Step(Block block, Block from, double toIt, boolean set) {
@@ -916,6 +916,7 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
     private Refused walk(TrainRecord r, java.util.ArrayDeque<Step> way, Set<Block> in, double sight, double reach,
             Set<Block> before, Set<Block> now) {
         Refused nearest = null;
+        List<Step> against = new ArrayList<>(); // those the road isn't set to
         Set<Block> seen = new HashSet<>(in);
         while (!way.isEmpty()) {
             Step step = way.poll();
@@ -935,6 +936,7 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
                 }
             }
             if (!step.set) {
+                against.add(step);
                 continue;
             }
             for (Block on : joined(step.block, seen)) {
@@ -948,6 +950,53 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
                 double through = throughMm(step.block, step.from, on);
                 if (leadsOn(step.block, step.from, on) && through > 0.0 && step.toIt + through < sight) {
                     way.add(new Step(on, step.block, step.toIt + through, false));
+                }
+            }
+        }
+        for (Step step : against) {
+            Refused beyond = beyondNotSet(r, step, in, sight);
+            if (beyond != null && (nearest == null || beyond.toIt < nearest.toIt)) {
+                nearest = beyond;
+            }
+        }
+        return nearest;
+    }
+
+    /**
+     * Look on past a Block the road isn't set to. The road may be set at any
+     * moment, with the train at the turnout and its throttle open, and what is
+     * beyond may then be too near to stop for. So the train is held back for
+     * track another holds there, though nothing there is held for it.
+     *
+     * @param first the Block the road isn't set to
+     * @param in    the Blocks the train is in
+     * @param sight how far to look, mm
+     * @return the nearest Block another holds, or null if there is none
+     */
+    @CheckForNull
+    private Refused beyondNotSet(TrainRecord r, Step first, Set<Block> in, double sight) {
+        Refused nearest = null;
+        Set<Block> seen = new HashSet<>(in);
+        seen.add(first.block);
+        java.util.ArrayDeque<Step> way = new java.util.ArrayDeque<>();
+        way.add(first);
+        while (!way.isEmpty()) {
+            Step step = way.poll();
+            for (Path p : step.block.getPaths()) {
+                Block on = p.getBlock();
+                if (on == null || seen.contains(on) || !leadsOn(step.block, step.from, on)) {
+                    continue;
+                }
+                double toIt = step.toIt + throughMm(step.block, step.from, on);
+                if (!(toIt > step.toIt) || toIt >= sight) {
+                    continue; // too far, or how far isn't known
+                }
+                seen.add(on);
+                BlockHolders.Holding other = anothers(r, on);
+                if (other == null) {
+                    way.add(new Step(on, step.block, toIt, false));
+                } else if (nearest == null || toIt < nearest.toIt) {
+                    nearest = new Refused(on, toIt, other);
                 }
             }
         }
@@ -992,6 +1041,13 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
             for (Path p : b.getPaths()) {
                 if (sides.in.contains(p.getBlock()) && p.checkPathSet()) {
                     way.add(new Step(b, p.getBlock(), 0.0, true));
+                }
+            }
+        }
+        for (Block b : end == TrainRecord.End.FRONT ? sides.frontNotSet : sides.rearNotSet) {
+            for (Path p : b.getPaths()) {
+                if (sides.in.contains(p.getBlock())) {
+                    way.add(new Step(b, p.getBlock(), 0.0, false));
                 }
             }
         }
@@ -1260,6 +1316,13 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
             TrainRecord.TrailEntry into = entryInto(r, in);
             Block from = into == null ? null : into.getFrom();
             boolean rearFirst = into != null && into.getEnd() == TrainRecord.End.REAR;
+            TrainRecord.TrailEntry out = from == null ? lastOutOf(r, in) : null;
+            if (out != null) {
+                // put down here, it has been into the next Block and back: the end that went there is at that end,
+                // as the front is of a train that came in from there rear first
+                from = out.getBlock();
+                rearFirst = out.getEnd() == TrainRecord.End.FRONT;
+            }
             for (Block b : joined(in, sides.in)) {
                 boolean both = b == from && isAtBothEnds(in, b);
                 if (both || (b == from) == rearFirst) {
@@ -1336,6 +1399,18 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
      */
     static double throughMm(Block block, Block from, Block to) {
         return from == to ? block.getLengthMm() : block.getRouteLengthMm(from, to);
+    }
+
+    /** @return when, and by which end, the train last went from a Block into another; null if that isn't known */
+    @CheckForNull
+    private static TrainRecord.TrailEntry lastOutOf(TrainRecord r, Block in) {
+        List<TrainRecord.TrailEntry> trail = r.getTrail();
+        for (int i = trail.size() - 1; i >= 0 && trail.get(i).getBlock() != in; i--) {
+            if (trail.get(i).getFrom() == in && trail.get(i).getEnd() != null) {
+                return trail.get(i);
+            }
+        }
+        return null;
     }
 
     @CheckForNull
