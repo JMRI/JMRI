@@ -2,15 +2,21 @@ package jmri.jmrit.logix;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import jmri.InstanceManager;
 import jmri.Sensor;
 import jmri.SensorManager;
+import jmri.SignalHead;
+import jmri.SignalHeadManager;
+import jmri.implementation.VirtualSignalHead;
 import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
 
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
@@ -87,6 +93,65 @@ public class WarrantDelayRampTest {
         assertNull(getDelayCommand(), "no delayed ramp after cancel");
     }
 
+    /** A ramp due just now isn't put off for ever: Object.wait(0) has no end. */
+    @Test
+    public void testDelayRampDueNowIsNotPutOff() throws Exception {
+        assertNull(warrant.setRunMode(Warrant.MODE_RUN, null, null, null, false));
+        JUnitUtil.waitFor(() -> warrant.getRunningMessage().contains("Cmd #2"), "running");
+        rampSpeedDelay(50, Warrant.Stop, 2);    // 50 ms are taken off, which leaves none
+        JUnitUtil.waitFor(() -> assertDoesNotThrow(this::getDelayCommand) == null, "ramp started");
+    }
+
+    /**
+     * The thread of a delayed ramp may first get to run once the warrant has
+     * ended, and its Engineer has gone.
+     */
+    @Test
+    public void testDelayRampEndsQuietlyWhenTheWarrantHasEnded() throws Exception {
+        assertNull(getEngineer(), "not running");
+        Class<?> type = Class.forName(Warrant.class.getName() + "$CommandDelay");
+        Constructor<?> ctor = type.getDeclaredConstructor(
+                Warrant.class, String.class, long.class, float.class, int.class);
+        ctor.setAccessible(true);
+        Thread delay = (Thread) ctor.newInstance(warrant, Warrant.Stop, 10L, 1.0f, 1);
+        Field f = Warrant.class.getDeclaredField("_delayCommand");
+        f.setAccessible(true);
+        f.set(warrant, delay);
+
+        assertDoesNotThrow(delay::run);
+        assertNull(getDelayCommand(), "no longer held by the warrant");
+    }
+
+    /**
+     * A train goes on 2 s after its signal clears. The warrant may be ended
+     * before that.
+     */
+    @Test
+    public void testEndedWarrantDoesNotGoOnWhenASignalHasCleared() throws Exception {
+        OBlock bA = warrant.getBlockAt(0);
+        OBlock bB = warrant.getBlockAt(1);
+        SignalHead head = new VirtualSignalHead("IH1");
+        InstanceManager.getDefault(SignalHeadManager.class).register(head);
+        head.setAppearance(SignalHead.RED);
+        InstanceManager.getDefault(PortalManager.class).getPortal("AB").setProtectSignal(head, 0, bB);
+        bA.setValue(warrant.getTrainName());
+        assertNull(warrant.setRunMode(Warrant.MODE_RUN, null, null, null, false));
+        JUnitUtil.waitFor(() -> warrant.getRunningMessage().contains(Bundle.getMessage("Signal")), "waits for signal");
+
+        AtomicBoolean later = new AtomicBoolean(false);
+        ThreadingUtil.runOnLayout(() -> {
+            head.setAppearance(SignalHead.GREEN);
+            warrant.controlRunTrain(Warrant.ABORT);
+            // due after the warrant's own
+            ThreadingUtil.runOnGUIDelayed(() -> later.set(true), 2100);
+        });
+        JUnitUtil.waitFor(() -> warrant.getRunMode() == Warrant.MODE_NONE, "ended");
+        assertNull(bA.getWarrant(), "A let go of");
+        JUnitUtil.waitFor(later::get, "the time to go on has passed");
+        assertNull(bA.getWarrant(), "A not taken again");
+        assertNull(bB.getWarrant(), "B not taken again");
+    }
+
     @BeforeEach
     public void setUp(@TempDir File tempDir) throws IOException {
         JUnitUtil.setUp();
@@ -130,6 +195,9 @@ public class WarrantDelayRampTest {
         orders.add(new BlockOrder(bA, "AtoB", null, "AB"));
         orders.add(new BlockOrder(bB, "BtoC", "AB", "BC"));
         orders.add(new BlockOrder(bC, "CfromB", "BC", null));
+        for (int i = 0; i < orders.size(); i++) {
+            orders.get(i).setIndex(i);
+        }
         warrant.setBlockOrders(orders);
 
         warrant.setThrottleCommands(new ArrayList<>());

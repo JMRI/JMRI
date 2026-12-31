@@ -1923,9 +1923,7 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
                 if (_trace || log.isDebugEnabled()) {
                     log.info(Bundle.getMessage("SignalCleared", _protectSignal.getDisplayName(), speedType, _trainName));
                 }
-                ThreadingUtil.runOnGUIDelayed(() -> {
-                    restoreRunning(speedType);
-                }, 2000);
+                restoreRunningLater(speedType, 2000);
             }
         }
     }
@@ -2098,9 +2096,7 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
         } else {
             speedType = _engineer.getSpeedType(false); // current speed type
         }
-        ThreadingUtil.runOnGUIDelayed(() -> {
-            restoreRunning(speedType);
-        }, time);
+        restoreRunningLater(speedType, time);
     }
 
     private String okToRun() {
@@ -2147,6 +2143,21 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
             return sb.toString();
         }
         return null;
+    }
+
+    /**
+     * Go on after a while, unless the run has ended by then.
+     *
+     * @param speedType the speed type to go on at
+     * @param delay     how long to wait, in milliseconds
+     */
+    private void restoreRunningLater(String speedType, int delay) {
+        Engineer engineer = _engineer;
+        ThreadingUtil.runOnGUIDelayed(() -> {
+            if (engineer != null && engineer == _engineer && _runMode == MODE_RUN) {
+                restoreRunning(speedType);
+            }
+        }, delay);
     }
 
     /**
@@ -2572,6 +2583,9 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
                 OBlock nextBlock = getBlockAt(_idxCurrentOrder + 1);
                 if (nextBlock.isDark()) {
                     goingActive(nextBlock); // fake occupancy for dark block
+                    if (_shareRoute) {
+                        releaseBlock(block, idx); // the train has now moved on from it
+                    }
                     return;
                 }
                 if (checkForOverrun(nextBlock)) {
@@ -2631,20 +2645,25 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
                         doStoppingBlockClear();
                     }
                 }
-                if (_shareRoute) { // don't deallocate if closer than 2 blocks, otherwise deallocate
-                    int k = Math.min(3, _orders.size());
-                    while (k > _idxCurrentOrder) {
-                        if (!curBlock.equals(getBlockAt(k))) {
-                            if (deAllocateBlock(curBlock)) {
-                                curBlock.setValue(null);
-                                _totalAllocated = false;
-                            }
-                        }
-                        k--;
-                    }
+                if (_shareRoute && !isWantedSoon(curBlock) && deAllocateBlock(curBlock)) {
+                    curBlock.setValue(null);
+                    _totalAllocated = false;
                 }
             }
         }
+    }
+
+    /**
+     * Whether a block is the one the train is in, or either of the next two on
+     * the route, which a warrant that shares its route keeps allocated.
+     */
+    private boolean isWantedSoon(OBlock block) {
+        for (int i = _idxCurrentOrder; i < _idxCurrentOrder + 3; i++) {
+            if (block.equals(getBlockAt(i))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /*
@@ -2708,44 +2727,54 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
 
         @Override
         public void run() {
-            synchronized (this) {
-//                _startTime = System.currentTimeMillis();
-                boolean ramping = _engineer.isRamping();
-                if (ramping) {
-                    long startTime = System.currentTimeMillis();
-                    while (!quit && System.currentTimeMillis() - startTime <= _waitTime) {
-                        if (_engineer.getSpeedSetting() >= _waitSpeed) {
-                            break; // stop ramping beyond this speed
-                        }
-                        try {
-                            wait(100);
-                        } catch (InterruptedException ie) {
-                            if (log.isDebugEnabled() && quit) {
-                                log.debug("CommandDelay interrupt. Ramp to {} not done. warrant {}",
-                                        _speedType, getDisplayName());
-                            }
-                        }
+            Engineer engineer = _engineer;  // null once the warrant has ended
+            try {
+                if (engineer != null) {
+                    delayRamp(engineer);
+                }
+            } finally {
+                endDelayCommand(this);
+            }
+        }
+
+        private synchronized void delayRamp(@Nonnull Engineer engineer) {
+//            _startTime = System.currentTimeMillis();
+            if (quit) {
+                return;
+            }
+            if (engineer.isRamping()) {
+                long startTime = System.currentTimeMillis();
+                while (!quit && System.currentTimeMillis() - startTime <= _waitTime) {
+                    if (engineer.getSpeedSetting() >= _waitSpeed) {
+                        break; // stop ramping beyond this speed
                     }
-                } else {
                     try {
-                        wait(_waitTime);
+                        wait(100);
                     } catch (InterruptedException ie) {
                         if (log.isDebugEnabled() && quit) {
-                            log.debug("CommandDelay interrupt.  Ramp to {} not done. warrant {}",
+                            log.debug("CommandDelay interrupt. Ramp to {} not done. warrant {}",
                                     _speedType, getDisplayName());
                         }
                     }
                 }
-
-                if (!quit && _engineer != null) {
-                    if (_noRamp) {
-                        setSpeedToType(_speedType);
-                    } else {
-                        _engineer.rampSpeedTo(_speedType, _endBlockIdx);
+            } else {
+                try {
+                    wait(Math.max(1, _waitTime)); // 0 would be for ever
+                } catch (InterruptedException ie) {
+                    if (log.isDebugEnabled() && quit) {
+                        log.debug("CommandDelay interrupt.  Ramp to {} not done. warrant {}",
+                                _speedType, getDisplayName());
                     }
                 }
             }
-            endDelayCommand(this);
+
+            if (!quit && engineer == _engineer) {
+                if (_noRamp) {
+                    engineer.setSpeedToType(_speedType);
+                } else {
+                    engineer.rampSpeedTo(_speedType, _endBlockIdx);
+                }
+            }
         }
     }
 
