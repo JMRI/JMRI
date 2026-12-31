@@ -2,7 +2,9 @@ package jmri;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 
@@ -177,6 +179,19 @@ public class BlockHolders implements InstanceManagerAutoDefault {
         }
 
         /**
+         * The trains this system has waiting now for track another holds.
+         * Called on the layout thread (Swing thread).
+         *
+         * @return what each waits for, by the train's name; empty, the
+         *         default, if none does
+         * @since 5.19.4
+         */
+        @Nonnull
+        default Map<String, String> getWaiting() {
+            return Map.of();
+        }
+
+        /**
          * Told when a train that may still be in the track of a Block (a
          * holding of kind {@link Kind#TRAIN_MAY_BE_IN}) has begun to hold it,
          * or holds it and has moved on or turned round. Called on the layout
@@ -306,6 +321,22 @@ public class BlockHolders implements InstanceManagerAutoDefault {
             }
         }
         return null;
+    }
+
+    /**
+     * The trains waiting now for track another holds, as each system that
+     * holds track says.
+     *
+     * @return what each waits for, by the train's name
+     * @see Source#getWaiting()
+     * @since 5.19.4
+     */
+    @Nonnull
+    public Map<String, String> getWaiting() {
+        Map<String, String> all = new TreeMap<>();
+        sources.forEach(source -> source.getWaiting().forEach((train, what) -> all.merge(train, what,
+                (a, b) -> a.equals(b) ? a : a + "; " + b))); // NOI18N
+        return all;
     }
 
 }

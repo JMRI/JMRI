@@ -80,6 +80,7 @@ public class TrainTrackingSessionRecorderTest {
                 Files.readAllLines(session.toPath(), StandardCharsets.UTF_8).get(0));
         List<String> names = Arrays.stream(recordings()).map(File::getName).sorted().collect(
                 java.util.stream.Collectors.toList());
+        assertTrue(names.remove(TrainTrackingSessionRecorder.heldTrackFile(session).getName()), "who held track: " + names);
         assertEquals(TrainTrackingSessionRecorder.KEPT + 1, names.size(), "the 10 most recent, and the notes: " + names);
         assertFalse(names.contains("recording-20260101-000012.txt"), "the oldest deleted: " + names);
         assertTrue(names.contains("recording-20260101-000013.txt"), "the most recent kept: " + names);
@@ -113,7 +114,9 @@ public class TrainTrackingSessionRecorderTest {
             Files.write(new File(dir, "recording-2026010" + i + "-000000.txt").toPath(), List.of("x"),
                     StandardCharsets.UTF_8);
         }
+        Files.write(new File(dir, "held-track-20260101-000000.txt").toPath(), List.of("x"), StandardCharsets.UTF_8);
         TrainTrackingSessionRecorder.deleteOldest(dir, 1);
+        assertFalse(new File(dir, "held-track-20260101-000000.txt").exists(), "deleted with its recording");
         File[] left = dir.listFiles((d, n) -> n.startsWith("recording-"));
         assertNotNull(left);
         assertEquals(1, left.length);

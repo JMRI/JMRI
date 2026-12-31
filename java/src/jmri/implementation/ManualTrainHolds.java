@@ -1566,6 +1566,15 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
         return turnouts.getHeld(r);
     }
 
+    /** {@inheritDoc} */
+    @Override
+    @Nonnull
+    public Map<String, String> getWaiting() {
+        Map<String, String> waiting = new HashMap<>();
+        refused.forEach((r, why) -> waiting.put(r.getName(), why));
+        return waiting;
+    }
+
     @Override
     @Nonnull
     public List<BlockHolders.Holding> getHoldings(@Nonnull Block track) {
