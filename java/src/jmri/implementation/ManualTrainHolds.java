@@ -920,11 +920,17 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
             Set<Block> before, Set<Block> now) {
         Refused nearest = null;
         Set<Block> seen = new HashSet<>(in);
+        Map<Block, Block> into = new HashMap<>(); // each Block looked at, and the one it is entered from
         while (!way.isEmpty()) {
             Step step = way.poll();
+            Block entered = into.get(step.from);
+            if (entered != null && !step.from.isWayThrough(entered, step.block)) {
+                continue; // on another track there
+            }
             if (!seen.add(step.block)) {
                 continue;
             }
+            into.put(step.block, step.from);
             if (!now.contains(step.block)) { // not the Block ahead, taken already
                 BlockHolders.Holding other = anothers(r, step.block);
                 if (other != null) {
@@ -1353,6 +1359,8 @@ public class ManualTrainHolds implements BlockHolders.Source, InstanceManagerAut
         for (Path p : from.getPaths()) {
             Block b = p.getBlock();
             if (b != null && !except.contains(b) && !set.contains(b)
+                    // it can't go on to a turntable turned away, or off one
+                    && p.mayConditionBeMet(jmri.NamedBean::getState)
                     && set.stream().allMatch(other -> leadsOn(from, other, b))) {
                 found.add(b);
             }

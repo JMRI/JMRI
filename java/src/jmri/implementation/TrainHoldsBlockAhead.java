@@ -180,12 +180,14 @@ public class TrainHoldsBlockAhead implements BlockHolders.Source, InstanceManage
         if (into == null || into.getFrom() == null) {
             return beyond; // it hasn't been seen to enter: which way it is going isn't known
         }
+        Block from = java.util.Objects.requireNonNull(into.getFrom(), "from");
         Boolean reversed = reversedSince(r, last, into.getTimeNanos());
         if (reversed == null) {
             return beyond;
         }
         if (!reversed) {
             beyond.remove(into.getFrom());
+            beyond.removeIf(b -> !in.isWayThrough(from, b)); // on another track there
         } else if (beyond.contains(into.getFrom())) {
             beyond.retainAll(Set.of(into.getFrom()));
         } // else the way back is no longer set: where it leads now isn't known
@@ -200,10 +202,15 @@ public class TrainHoldsBlockAhead implements BlockHolders.Source, InstanceManage
         Set<Block> ahead = new LinkedHashSet<>();
         // the Blocks are front first
         if (reversed == null || (leading == TrainRecord.End.FRONT) != reversed) {
-            ahead.addAll(joined(blocks.get(0), blocks));
+            Set<Block> on = joined(blocks.get(0), blocks);
+            on.removeIf(b -> !blocks.get(0).isWayThrough(blocks.get(1), b)); // on another track there
+            ahead.addAll(on);
         }
         if (reversed == null || (leading == TrainRecord.End.FRONT) == reversed) {
-            ahead.addAll(joined(blocks.get(blocks.size() - 1), blocks));
+            Block rear = blocks.get(blocks.size() - 1);
+            Set<Block> on = joined(rear, blocks);
+            on.removeIf(b -> !rear.isWayThrough(blocks.get(blocks.size() - 2), b));
+            ahead.addAll(on);
         }
         return ahead;
     }

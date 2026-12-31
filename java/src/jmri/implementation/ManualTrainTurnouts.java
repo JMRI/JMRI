@@ -233,6 +233,9 @@ class ManualTrainTurnouts {
     }
 
     private static boolean isSet(Path path, Map<Turnout, Integer> before) {
+        if (!path.mayConditionBeMet(jmri.NamedBean::getState)) {
+            return false; // over a turntable or traverser lined up with another track
+        }
         for (BeanSetting s : path.getSettings()) {
             Integer position = before.get(s.getBean()); // null for one not held, or not a turnout
             if (position == null || position.equals(RELEASED) ? !s.check() : position != s.getSetting()) {

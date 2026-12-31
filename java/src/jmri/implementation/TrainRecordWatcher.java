@@ -42,6 +42,13 @@ import jmri.util.ThreadingUtil;
  * train, along a path that is set, that train has entered it at that end.
  * It is dated by when the sensor first reported it (its raw state), not by
  * when any debounce let it through.</li>
+ * <li>When no train has a way set to it, but one is next to it over turnouts
+ * whose state isn't known, as those with no feedback aren't until they are
+ * first commanded, that train has entered it. While points may still be
+ * moving, a train they move away from counts for a second only.</li>
+ * <li>A train kept for some time in a Block with nothing to show it there, and
+ * not heard told to move, hasn't entered the next one if a train seen beside
+ * it could have: its record was left where the train no longer is.</li>
  * <li>When it is next to an end of one train only, that was told to stop long
  * enough before to have stopped (see
  * {@link #isMoving(TrainRecord, long, double)}), the train hasn't entered it:
@@ -490,6 +497,10 @@ public class TrainRecordWatcher {
             // so the Block is occupied by something else, as a fault, stock left there, or a train JMRI doesn't know
             candidates = List.of();
         }
+        if (candidates.size() > 1) {
+            candidates = withoutThosePointsLeft(candidates, block, timeNanos);
+        }
+        candidates = withoutThoseLongUnseen(candidates, timeNanos, time);
         Candidate moving = candidates.size() > 1 ? onlyOneMoving(candidates, timeNanos) : null;
         Candidate heading = candidates.size() > 1 && moving == null ? onlyOneHeadingThere(candidates, block, timeNanos)
                 : null;
@@ -547,8 +558,15 @@ public class TrainRecordWatcher {
             // one of the trains that could have entered the Block before it has gone on into this one
             goneOn.put(block, Objects.requireNonNull(wentOnFrom(block, timeNanos, time), "from"));
         } else {
-            placer.unexplained(block, true);
-            unexplained.add(block);
+            Map.Entry<DefaultTrainRecord, Boolean> over = kept == null ? overTurnoutsNotKnown(block, timeNanos) : null;
+            if (over != null) {
+                over.getKey().entered(List.of(), block, over.getValue(), timeNanos, time, false);
+                beforeAmbiguity.remove(over.getKey());
+                leaveEmptyFarEnd(over.getKey());
+            } else {
+                placer.unexplained(block, true);
+                unexplained.add(block);
+            }
         }
         noteWayInto(block, timeNanos);
         settleByWayGone(timeNanos);
@@ -1142,6 +1160,203 @@ public class TrainRecordWatcher {
     }
 
     /**
+     * The one train next to a Block no train has a way set to, if it could
+     * have entered it over turnouts whose state isn't known. A turnout with no
+     * feedback isn't known until it is first commanded, so trains run over
+     * points nobody has moved since JMRI started. A train known to have stopped
+     * can't have.
+     *
+     * @param block     the Block that went occupied
+     * @param timeNanos when
+     * @return the train, and true if it entered at the first of its Blocks; or
+     *         null if there isn't exactly one, or it could have at either end
+     */
+    @CheckForNull
+    private Map.Entry<DefaultTrainRecord, Boolean> overTurnoutsNotKnown(@Nonnull Block block, long timeNanos) {
+        Map.Entry<DefaultTrainRecord, Boolean> found = null;
+        for (DefaultTrainRecord r : records.get()) {
+            if (!r.isPlaced() || r.isDisposed() || r.getBlocks().contains(block)) {
+                continue;
+            }
+            List<Block> blocks = r.getBlocks();
+            if (joinedBySetPathAt(blocks.get(0), block, timeNanos)
+                    || joinedBySetPathAt(blocks.get(blocks.size() - 1), block, timeNanos)) {
+                return null; // it had a way set, and was ruled out by something else
+            }
+            boolean atFirst = mayBeJoinedAt(blocks.get(0), block, timeNanos);
+            boolean atLast = blocks.size() > 1 && mayBeJoinedAt(blocks.get(blocks.size() - 1), block, timeNanos);
+            if ((!atFirst && !atLast) || Boolean.FALSE.equals(isMoving(r, timeNanos))) {
+                continue;
+            }
+            if (found != null || (atFirst && atLast)) {
+                return null;
+            }
+            found = Map.entry(r, blocks.size() > 1 ? atFirst : !isAtRearOfOneBlock(r, block));
+        }
+        return found;
+    }
+
+    /**
+     * How long after points began to move a train that had gone over them just
+     * before may first be reported in the next Block, in seconds: longer than
+     * detectors take.
+     */
+    static final double GONE_BEFORE_POINTS_SECONDS = 1;
+
+    /**
+     * Of several trains that could have entered a Block, leave out those that
+     * could only have come over points that began to move away from them too
+     * long before (see {@link #GONE_BEFORE_POINTS_SECONDS}), where another has
+     * a way in. While points may still be moving, trains on either side of them
+     * are candidates, as when they are set for the next train as soon as one
+     * has passed; at a double slip that is every train beside it.
+     *
+     * @param candidates the trains that could have entered it
+     * @param block      the Block
+     * @param timeNanos  when it went occupied
+     * @return those left; or all of them, if every one left is known to be
+     *         standing
+     */
+    @Nonnull
+    private List<Candidate> withoutThosePointsLeft(@Nonnull List<Candidate> candidates, @Nonnull Block block,
+            long timeNanos) {
+        List<Candidate> left = new ArrayList<>(candidates);
+        left.removeIf(c -> c.isBesideBlock() && c.record.getBlocks().stream()
+                .noneMatch(b -> joinedOncePointsMovedAt(b, block, timeNanos)));
+        List<Candidate> onTracksThatLeadHere = new ArrayList<>(left);
+        onTracksThatLeadHere.removeIf(c -> c.isBesideBlock() && isOnAnotherTrack(c.record, block));
+        if (!onTracksThatLeadHere.isEmpty()) {
+            left = onTracksThatLeadHere;
+        }
+        return left.stream().allMatch(c -> Boolean.FALSE.equals(isMoving(c.record, timeNanos))) ? candidates : left;
+    }
+
+    /**
+     * Whether the track a train is on, by the way it came into each Block at
+     * its ends, doesn't lead on to a Block beside it, as on the other road of a
+     * level crossing. A train may turn back in a Block, as when it shunts from
+     * one leg of a turnout to the other.
+     */
+    private static boolean isOnAnotherTrack(@Nonnull DefaultTrainRecord r, @Nonnull Block to) {
+        List<Block> blocks = r.getBlocks();
+        int last = blocks.size() - 1;
+        if (last > 0) {
+            return !leadsOn(blocks.get(1), blocks.get(0), to) && !leadsOn(blocks.get(last - 1), blocks.get(last), to);
+        }
+        Block from = null;
+        for (TrainRecord.TrailEntry e : r.getTrail()) {
+            if (e.getBlock() == blocks.get(0)) {
+                from = e.getFrom();
+            }
+        }
+        return from != null && !leadsOn(from, blocks.get(0), to);
+    }
+
+    private static boolean leadsOn(@Nonnull Block from, @Nonnull Block through, @Nonnull Block to) {
+        return through.getPaths().stream().anyMatch(p -> p.getBlock() == to) && through.isTrackJoined(from, to);
+    }
+
+    /**
+     * How long a train must have been kept in a Block with nothing to show it
+     * there for one seen beside a Block to be taken to have entered it
+     * instead, in seconds: longer than a detector drops out for as a train
+     * passes.
+     */
+    static final double LONG_UNSEEN_SECONDS = 10;
+
+    /**
+     * Of the trains that could have entered a Block, leave out those long kept
+     * in one Block unseen (see {@link #isLongUnseen}), where another is seen
+     * beside it, or could have entered the Block the unseen one is kept in and
+     * gone on. A record left where its train no longer is, as at the end of a
+     * session, would otherwise be taken for every train that passes, and leave
+     * that train's own record behind in its place.
+     *
+     * @param candidates the trains that could have entered it
+     * @param timeNanos  when it went occupied
+     * @param time       when, as a wall-clock time
+     * @return those left
+     */
+    @Nonnull
+    private List<Candidate> withoutThoseLongUnseen(@Nonnull List<Candidate> candidates, long timeNanos,
+            @Nonnull Instant time) {
+        List<Candidate> left = new ArrayList<>(candidates);
+        left.removeIf(c -> isLongUnseen(c.record, timeNanos, time));
+        if (left.size() == candidates.size()) {
+            return candidates;
+        }
+        boolean seen = left.stream().anyMatch(c -> c.record.getConfidence() != Confidence.ESTIMATED
+                && anyDetectedOccupied(c.record) && !Boolean.FALSE.equals(isMoving(c.record, timeNanos)));
+        boolean another = left.isEmpty() && candidates.stream()
+                .allMatch(c -> ambiguous.containsKey(c.record.getBlocks().get(0)));
+        return seen || another ? left : candidates;
+    }
+
+    /**
+     * Whether a train is kept in one Block whose detector hasn't shown it for
+     * {@link #LONG_UNSEEN_SECONDS}, with nothing JMRI has heard telling it to
+     * move.
+     */
+    private boolean isLongUnseen(@Nonnull DefaultTrainRecord r, long timeNanos, @Nonnull Instant time) {
+        if (r.getConfidence() != Confidence.ESTIMATED || r.getBlocks().size() != 1
+                || detector(r.getBlocks().get(0)) == null || Boolean.TRUE.equals(isMoving(r, timeNanos))) {
+            return false;
+        }
+        for (Reason reason : r.getHistory()) { // most recent first
+            if (reason.getRule() != Reason.Rule.AMBIGUOUS && reason.getRule() != Reason.Rule.AMBIGUITY_CLEARED) {
+                return java.time.Duration.between(reason.getTime(), time).toMillis() >= LONG_UNSEEN_SECONDS * 1000;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * As {@link #joinedBySetPathAt}, but points that began to move more than
+     * {@link #GONE_BEFORE_POINTS_SECONDS} before count only as they were told
+     * to lie, not as they lay before.
+     */
+    private boolean joinedOncePointsMovedAt(@Nonnull Block from, @Nonnull Block to, long timeNanos) {
+        if (!joinedBySetPathAt(from, to, timeNanos)) {
+            return false;
+        }
+        boolean any = false;
+        for (Path p : from.getPaths()) {
+            if (p.getBlock() == to) {
+                any = true;
+                if (!leftByPointsAt(p, timeNanos) && (to.getPaths().stream().noneMatch(q -> q.getBlock() == from)
+                        || to.getPaths().stream().anyMatch(q -> q.getBlock() == from && !leftByPointsAt(q, timeNanos)))) {
+                    return true;
+                }
+            }
+        }
+        return !any && to.getPaths().stream().anyMatch(q -> q.getBlock() == from && !leftByPointsAt(q, timeNanos));
+    }
+
+    /** @return true if a path needs points that had by then begun to move away from it, long enough before */
+    private boolean leftByPointsAt(@Nonnull Path p, long timeNanos) {
+        if (turnoutTimes == null) {
+            return false;
+        }
+        for (BeanSetting s : p.getSettings()) {
+            Integer to = turnoutTimes.movedTo(s.getBean(), timeNanos, (long) (GONE_BEFORE_POINTS_SECONDS * 1e9));
+            if (to != null && to != s.getSetting()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // a path between them with no turnout known to have been set against it then, in either Block
+    private boolean mayBeJoinedAt(@Nonnull Block from, @Nonnull Block to, long timeNanos) {
+        for (Path p : from.getPaths()) {
+            if (p.getBlock() == to && mayBeSetAt(p, timeNanos) && backMayBeSetAt(from, to, timeNanos)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * The trains that could have reached a Block through a run of Blocks with
      * no detector, from one of their ends, along paths that are set.
      *
@@ -1634,10 +1849,10 @@ public class TrainRecordWatcher {
                 for (Block b : behind) {
                     r.left(b, b == block ? Reason.Rule.LEFT : Reason.Rule.LEFT_DARK_BEHIND);
                 }
-            } else if (blocks.size() == 1 && ambiguousAhead(r, block) != null) {
+            } else if (blocks.size() == 1 && ambiguousAhead(r, block, timeNanos) != null) {
                 // one of the trains that could have entered a Block next to it, and its only Block has emptied
                 // while that Block still shows occupied: it was the one that entered
-                Map.Entry<Block, Candidate> ahead = Objects.requireNonNull(ambiguousAhead(r, block), "ahead");
+                Map.Entry<Block, Candidate> ahead = Objects.requireNonNull(ambiguousAhead(r, block, timeNanos), "ahead");
                 settleByLeaving(ahead.getKey(), ahead.getValue());
                 r.left(block, Reason.Rule.LEFT);
             } else if (blocks.size() == 1 && unexplainedAhead(r, block) != null) {
@@ -1688,33 +1903,38 @@ public class TrainRecordWatcher {
     /**
      * The Block a train in one Block has gone into, if its Block emptied while
      * the train was not known to have stopped, and it is one of the trains
-     * that could have entered exactly one Block that still shows occupied.
+     * that could have entered exactly one Block that still shows occupied; or,
+     * of several, one its own was joined to as the points lay when its rear
+     * left.
      *
-     * @param r     a train's record
-     * @param block its only Block, now empty
+     * @param r         a train's record
+     * @param block     its only Block, now empty
+     * @param timeNanos when it emptied
      * @return that Block, with the train's entry there, or null if there isn't
      *         exactly one
      */
     @CheckForNull
-    private Map.Entry<Block, Candidate> ambiguousAhead(@Nonnull DefaultTrainRecord r, @Nonnull Block block) {
+    private Map.Entry<Block, Candidate> ambiguousAhead(@Nonnull DefaultTrainRecord r, @Nonnull Block block,
+            long timeNanos) {
         if (Boolean.FALSE.equals(isMoving(r, System.nanoTime()))) {
             return null; // told to stop long enough ago: a drop-out, not a departure
         }
-        Map.Entry<Block, Candidate> found = null;
+        List<Map.Entry<Block, Candidate>> found = new ArrayList<>();
         for (Map.Entry<Block, List<Candidate>> e : ambiguous.entrySet()) {
             if (e.getKey() == block || (e.getKey().getState() != Block.OCCUPIED && !isOneBeyond(e.getKey()))) {
                 continue;
             }
             for (Candidate c : e.getValue()) {
                 if (c.record == r && c.end() != null) {
-                    if (found != null) {
-                        return null;
-                    }
-                    found = Map.entry(e.getKey(), c);
+                    found.add(Map.entry(e.getKey(), c));
                 }
             }
         }
-        return found;
+        if (found.size() > 1) {
+            // its rear has just gone over the points, so not into one they lay against
+            found.removeIf(e -> e.getValue().isBesideBlock() && !joinedOncePointsMovedAt(block, e.getKey(), timeNanos));
+        }
+        return found.size() == 1 ? found.get(0) : null;
     }
 
     /**
@@ -2323,14 +2543,25 @@ public class TrainRecordWatcher {
 
     // as Block.isPathSet: each of the path's settings held then, or its turnout was moving
     private boolean setAt(Path p, long timeNanos) {
+        if (!conditionMayBeMetAt(p, timeNanos)) {
+            return false;
+        }
         for (BeanSetting s : p.getSettings()) {
             int at = turnoutTimes.stateAt(s.getBean(), timeNanos);
-            if (at == TurnoutTimes.AS_NOW ? s.getBean().getState() != s.getSetting()
+            if (at == TurnoutTimes.AS_NOW ? !s.check()
                     : at != TurnoutTimes.MOVING && at != s.getSetting()) {
                 return false;
             }
         }
         return true;
+    }
+
+    // what the path needs besides its settings, as a turntable lined up with it, may have been so then
+    private boolean conditionMayBeMetAt(Path p, long timeNanos) {
+        return p.mayConditionBeMet(bean -> {
+            int at = turnoutTimes.stateAt(bean, timeNanos);
+            return at == TurnoutTimes.AS_NOW ? bean.getState() : at == TurnoutTimes.MOVING ? NamedBean.UNKNOWN : at;
+        });
     }
 
     // as Block.isPathSet's check of the neighbour's paths back: one of them may have been set then, or there are none
@@ -2349,6 +2580,9 @@ public class TrainRecordWatcher {
 
     // as Block.mayBeSet: no setting known to have been against the path then
     private boolean mayBeSetAt(Path p, long timeNanos) {
+        if (!conditionMayBeMetAt(p, timeNanos)) {
+            return false;
+        }
         for (BeanSetting s : p.getSettings()) {
             int at = turnoutTimes.stateAt(s.getBean(), timeNanos);
             int state = at == TurnoutTimes.AS_NOW ? s.getBean().getState() : at;
@@ -2433,6 +2667,14 @@ public class TrainRecordWatcher {
             this.atLast = this.fromLast != null;
             this.timeNanos = timeNanos;
             this.time = time;
+        }
+
+        /**
+         * @return true if the train is next to the Block, not reaching it
+         *         through Blocks with no detector
+         */
+        boolean isBesideBlock() {
+            return (fromFirst == null || fromFirst.isEmpty()) && (fromLast == null || fromLast.isEmpty());
         }
 
         /**
