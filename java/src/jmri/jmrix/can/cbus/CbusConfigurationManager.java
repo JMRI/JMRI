@@ -93,6 +93,10 @@ public class CbusConfigurationManager extends jmri.jmrix.can.ConfigurationManage
         // the bus: started now, so that it hears sessions from the start
         provide(LocoSpeedSource.class);
 
+        if (!adapterMemo.getDisabled()) {
+            adapterMemo.store(new CbusStatesAfterLoss(adapterMemo), CbusStatesAfterLoss.class);
+        }
+
         // kick-start cbus sim tools ( Dummy Command Station etc. ) if using loopback connection
         if ( adapterMemo.getTrafficController() instanceof jmri.jmrix.can.adapters.loopback.LoopbackTrafficController) {
             adapterMemo.get( CbusSimulator.class);

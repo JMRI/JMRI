@@ -8,6 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
+import java.util.List;
+import java.util.stream.Collectors;
+
 import javax.annotation.Nonnull;
 
 import jmri.*;
@@ -1255,6 +1258,111 @@ public class CbusThrottleManagerTest extends jmri.managers.AbstractThrottleManag
         assertTrue( tm.disposeThrottle(listenA.found, listenA));
     }
 
+    /** What was sent since outbound was last cleared, without the CAN header. */
+    private List<String> sent() {
+        return tc.outbound.stream().map(m -> m.toString().substring(5)).collect(Collectors.toList());
+    }
+
+    private void layoutSays(int... frame) {
+        ((CbusThrottleManager) tm).reply(new CanReply(frame, 0x12));
+    }
+
+    // Once a lost connection is back, a loco found moving gets the speed and functions JMRI has now.
+    @Test
+    public void testConnectionRestoredSendsPresentSpeedToMovingLoco() {
+        CbusThrottle t = acquireThrottle(new DccLocoAddress(1234, true), 1, new CaptureThrottleListen());
+        t.setSpeedSetting(0.5f);
+        tc.outbound.clear();
+        lost = true;
+        t.setSpeedSetting(0.9f);
+        t.setSpeedSetting(0.0f);
+        t.setFunction(1, true);
+        assertEquals( List.of(), sent(), "nothing left to be sent late");
+
+        layoutBack();
+        assertEquals( List.of("22 01"), sent(), "asks for the session, and sends nothing to it yet");
+        layoutSays(CbusConstants.CBUS_PLOC, 1, 0xc4, 0xd2, 0xc0, 0, 0, 0);
+        assertEquals( List.of("22 01", "44 01 00", "47 01 00", "60 01 01 01"), sent());
+        assertEquals( 0.0f, t.getSpeedSetting());
+        layoutSays(CbusConstants.CBUS_PLOC, 1, 0xc4, 0xd2, 0xc0, 0, 0, 0);
+        assertEquals( 4, tc.outbound.size(), "sent once");
+    }
+
+    // A loco stopped by hand or by the command station meanwhile is not started again.
+    @Test
+    public void testConnectionRestoredDoesNotStartStandingLoco() {
+        CbusThrottle t = acquireThrottle(new DccLocoAddress(1234, true), 1, new CaptureThrottleListen());
+        t.setSpeedSetting(0.5f);
+        layoutBack();
+        layoutSays(CbusConstants.CBUS_PLOC, 1, 0xc4, 0xd2, 0x81, 0, 0, 0);
+        JUnitAppender.assertWarnMessageStartingWith("Loco 1234(L) found standing");
+        assertEquals( -1.0f, t.getSpeedSetting(), "JMRI shows it");
+        assertEquals( "47 01 01", sent().get(sent().size() - 1));
+        t.setSpeedSetting(0.5f);
+        assertEquals( "47 01 40", sent().get(sent().size() - 1), "started again when asked");
+    }
+
+    // A command station that doesn't answer is sent the present speeds.
+    @Test
+    public void testConnectionRestoredWithNoAnswer() {
+        CbusThrottle t = acquireThrottle(new DccLocoAddress(1234, true), 1, new CaptureThrottleListen());
+        t.setSpeedSetting(0.0f);
+        layoutBack();
+        JUnitUtil.waitFor(() -> sent().contains("47 01 00"), "stop sent");
+        JUnitAppender.assertWarnMessageStartingWith("No answer about the session of loco 1234(L)");
+    }
+
+    // The sessions ended meanwhile: each loco gets another, whichever number that has.
+    @Test
+    public void testConnectionRestoredSessionsEnded() {
+        CbusThrottleManager cbtm = (CbusThrottleManager) tm;
+        CbusThrottle a = acquireThrottle(new DccLocoAddress(1234, true), 1, new CaptureThrottleListen());
+        CbusThrottle b = acquireThrottle(new DccLocoAddress(4321, true), 2, new CaptureThrottleListen());
+        a.setSpeedSetting(0.5f);
+        b.setSpeedSetting(0.0f);
+        layoutBack();
+        assertEquals( List.of("22 02", "22 01"), sent(), "stopped loco first");
+        layoutSays(CbusConstants.CBUS_ERR, 2, 0, CbusConstants.ERR_SESSION_NOT_PRESENT);
+        // session 1 is now another cab's, for loco 7
+        layoutSays(CbusConstants.CBUS_PLOC, 1, 0, 7, 0xc0, 0, 0, 0);
+        assertEquals( List.of("22 02", "22 01", "40 D0 E1", "40 C4 D2"), sent(), "nothing sent to loco 7");
+        JUnitAppender.assertWarnMessageStartingWith("Session 2");
+
+        tc.outbound.clear();
+        layoutSays(CbusConstants.CBUS_PLOC, 3, 0xd0, 0xe1, 0xc0, 0, 0, 0); // B still runs
+        layoutSays(CbusConstants.CBUS_PLOC, 2, 0xc4, 0xd2, 0xc0, 0, 0, 0); // and A
+        assertEquals( List.of("44 03 00", "47 03 00", "44 02 00", "47 02 40"), sent());
+        assertEquals( 2, cbtm.getManagedThrottleCount(), "both kept");
+        assertEquals( 0, cbtm.getPendingRequestCount(), "nothing waiting");
+        assertFalse( a.isStolen() || b.isStolen());
+    }
+
+    // Another cab has the loco now: shared if that is preferred, and its speed is left alone.
+    @Test
+    public void testConnectionRestoredLocoTaken() {
+        InstanceManager.getDefault(ThrottlesPreferences.class).setSilentShare(true);
+        CbusThrottle t = acquireThrottle(new DccLocoAddress(1234, true), 1, new CaptureThrottleListen());
+        t.setSpeedSetting(0.0f);
+        layoutBack();
+        layoutSays(CbusConstants.CBUS_ERR, 1, 0, CbusConstants.ERR_SESSION_NOT_PRESENT);
+        JUnitAppender.assertWarnMessageStartingWith("Session 1");
+        layoutSays(CbusConstants.CBUS_ERR, 0xc4, 0xd2, CbusConstants.ERR_LOCO_ADDRESS_TAKEN);
+        JUnitUtil.waitFor(() -> sent().contains("61 C4 D2 02"), "share asked for");
+        tc.outbound.clear();
+        layoutSays(CbusConstants.CBUS_PLOC, 5, 0xc4, 0xd2, 0xc0, 0, 0, 0);
+        assertEquals( List.of(), sent());
+        assertEquals( 5, t.getHandle());
+        assertTrue( t.getSpeedSetting() > 0.4f, "as the other cab drives it");
+    }
+
+    private boolean lost = false;
+
+    private void layoutBack() {
+        tc.outbound.clear();
+        lost = false;
+        ((CbusThrottleManager) tm).connectionRestored();
+    }
+
     // Disposing of the manager stops the timers of requests still waiting.
     @Test
     public void testDisposeStopsWaitingRequests() {
@@ -1280,7 +1388,12 @@ public class CbusThrottleManagerTest extends jmri.managers.AbstractThrottleManag
         JUnitUtil.setUp();
         JUnitUtil.resetInstanceManager();
 
-        tc = new TrafficControllerScaffold();
+        tc = new TrafficControllerScaffold() {
+            @Override
+            public boolean isConnectionLost() {
+                return lost;
+            }
+        };
         memo = new CanSystemConnectionMemo();
         memo.setProtocol(jmri.jmrix.can.CanConfigurationManager.SPROGCBUS);
         memo.setTrafficController(tc);

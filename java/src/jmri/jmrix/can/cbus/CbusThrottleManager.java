@@ -25,6 +25,7 @@ import static jmri.ThrottleListener.DecisionType;
 public class CbusThrottleManager extends AbstractThrottleManager implements CanListener, Disposable {
 
     protected int THROTTLE_TIMEOUT = 5000;
+    private static final int SESSION_ANSWER_MS = 1000; // the command station answers within a few ms
     private boolean canErrorDialogVisible;
     private boolean invalidErrorDialogVisible;
     private boolean _singleThrottleInUse = false; // For single throttle support
@@ -73,6 +74,67 @@ public class CbusThrottleManager extends AbstractThrottleManager implements CanL
         for (PendingRequest p : pendingRequests.values()) {
             finishRequest(p);
         }
+    }
+
+    private int connectionsRestored = 0;
+    private int keyWithoutSession = -1; // the next key for a Throttle whose session has gone
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * The command station went on without JMRI, so each Throttle's session is
+     * asked about before anything is sent to it. Those JMRI has stopped are
+     * first.
+     */
+    @Override
+    public void connectionRestored() {
+        List<CbusThrottle> asked = new ArrayList<>(softThrottles.values());
+        asked.sort(Comparator.comparing(t -> t.getSpeedSetting() > 0));
+        asked.removeIf(t -> !t.checkSession());
+        int restored = ++connectionsRestored;
+        ThreadingUtil.runOnLayoutDelayed(() -> {
+            if (restored != connectionsRestored || tc.isConnectionLost()) {
+                return; // lost again meanwhile
+            }
+            for (CbusThrottle t : asked) {
+                if (t.isSessionInDoubt() && !t.isStolen()) {
+                    log.warn("No answer about the session of loco {}, taken as still there", t);
+                    t.resumeSession();
+                }
+            }
+        }, SESSION_ANSWER_MS);
+    }
+
+    /**
+     * The command station has told which loco a session is for.
+     */
+    private void sessionReported(int session, DccLocoAddress address, int speedDir) {
+        for (CbusThrottle t : new ArrayList<>(softThrottles.values())) {
+            if (t.isSessionInDoubt() && t.getHandle() == session) {
+                if (address.equals(t.getLocoAddress())) {
+                    t.resumeSession(speedDir);
+                } else {
+                    regainSession(t);
+                }
+            }
+        }
+    }
+
+    /**
+     * Ask for a new session, for a Throttle whose session ended while the
+     * connection was lost. No other cab need have the loco, so this is a
+     * normal request, not one to steal or share.
+     */
+    private void regainSession(CbusThrottle throttle) {
+        log.info("Session {} of loco {} ended while the connection was lost, requesting another",
+            throttle.getHandle(), throttle);
+        // its old session number may be given to another of these Throttles first
+        removeSoftThrottle(throttle);
+        softThrottles.put(keyWithoutSession--, throttle);
+        throttle.setStolen(true);
+        throttle.setHandle(-1);
+        _singleThrottleInUse = false;
+        requestThrottleSetup(throttle.getLocoAddress(), DecisionType.STEAL_OR_SHARE, true);
     }
 
     private final TrafficController tc;
@@ -255,6 +317,7 @@ public class CbusThrottleManager extends AbstractThrottleManager implements CanL
                 boolean rcvdIsLong = (m.getElement(2) & 0xc0) != 0;
                 DccLocoAddress rcvdDccAddr = new DccLocoAddress(rcvdIntAddr, rcvdIsLong);
                 log.debug("Throttle manager received PLOC with session {} for address {}",m.getElement(1),rcvdIntAddr);
+                sessionReported(handle, rcvdDccAddr, m.getElement(4));
                 if (takeRequest(rcvdDccAddr) != null) {
                     log.debug("PLOC was expected");
                     // We're expecting an engine report and it matches our address
@@ -277,6 +340,10 @@ public class CbusThrottleManager extends AbstractThrottleManager implements CanL
                            // jmri.util.ThreadingUtil.runOnLayoutDelayed( () -> {
                                 throttle.setStolen(false); // sends the reactivation PCL
                            // },500 );
+                            if (throttle.isSessionInDoubt()) {
+                                throttle.resumeSession(m.getElement(4));
+                                return;
+                            }
                             throttle.throttleInit(m.getElement(4), m.getElement(5), m.getElement(6), m.getElement(7));
                             return;
                         }
@@ -378,6 +445,16 @@ public class CbusThrottleManager extends AbstractThrottleManager implements CanL
                 if (request != null) { // We were expecting an engine report and it matches our address
                     log.debug("Failed throttle request due to ERR");
 
+                    if ( request.recovery && !request.secondLevel ) {
+                        // another cab has the loco now: as for any other session lost to one
+                        for (CbusThrottle throttle : new ArrayList<>(softThrottles.values())) {
+                            if (throttle.isStolen() && rcvdDccAddr.equals(throttle.getLocoAddress())) {
+                                attemptRecoverThrottle(throttle);
+                            }
+                        }
+                        return;
+                    }
+
                     // if this is the result of a share or steal request,
                     // we need to stop here and inform the ThrottleListener
                     if ( request.secondLevel ){
@@ -433,6 +510,10 @@ public class CbusThrottleManager extends AbstractThrottleManager implements CanL
                 // Inform the throttle associated with this session handle, if any
                 for (Map.Entry<Integer, CbusThrottle> entry : softThrottles.entrySet()) {
                     CbusThrottle throttle = entry.getValue();
+                    if (throttle.getHandle() == handle && throttle.isSessionInDoubt()) {
+                        regainSession(throttle);
+                        break;
+                    }
                     if (throttle.getHandle() == handle) {
                         log.warn("Cancelling JMRI Throttle Session {} for loco {}",
                             handle,
@@ -510,6 +591,7 @@ public class CbusThrottleManager extends AbstractThrottleManager implements CanL
             throttle.isStolen(), throttle.getHandle(), throttle.getNumRecoverAttempts(),
             softThrottles.size() );
 
+        throttle.setSessionInDoubt(false);
         throttle.increaseNumRecoverAttempts();
 
         if (throttle.getNumRecoverAttempts() > 10) { // catch runaways

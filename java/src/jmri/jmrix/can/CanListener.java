@@ -18,6 +18,16 @@ public interface CanListener extends jmri.jmrix.AbstractMRListener {
      * @param m the CanReply being received.
      */
     void reply(CanReply m);
+
+    /**
+     * Called on the layout thread (Swing thread) when a connection to the CAN
+     * Network that was lost is back. Messages either way may have been lost
+     * meanwhile.
+     *
+     * @since 5.19.4
+     */
+    default void connectionRestored() {
+    }
     
     /**
      * Add a Traffic Controller Listener.
