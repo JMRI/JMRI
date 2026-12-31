@@ -1968,6 +1968,9 @@ public class AutoTrainsMultiBlockStopTest {
         setHt(3, Sensor.INACTIVE);
         headInto(5);
         setHt(4, Sensor.INACTIVE);
+        JUnitUtil.waitFor(() -> at.getAllocatedSectionList().stream().noneMatch(
+                as -> as.getSection().getBlockList().stream().anyMatch(b -> b.getSensor() == htSensor[3])),
+                "Blocks 3 and 4 let go of");
         setHt(3, Sensor.ACTIVE); // something else, in its way
         headInto(1);
         assertStops("stopped in Block 1");
