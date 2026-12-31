@@ -167,7 +167,7 @@ public class LayoutEntryTest {
      * Copy the layout's configuration, as a placement does.
      */
     private void copy() {
-        models.use(TrackSnapshot.take(java.util.List.of())).dispose();
+        models.use(TrackSnapshot.take(java.util.List.of(), java.util.List.of(), models.bridgeEnds())).dispose();
     }
 
     /**
@@ -683,28 +683,100 @@ public class LayoutEntryTest {
         assertEquals(300.0, onto.length, 1e-9, "the deck's Block length");
         assertEquals(b[0], Objects.requireNonNull(onto.entry.reverse(), "back off the deck").getBlock());
 
-        // two rays' turnouts thrown at once: moving, or wrongly set
+        // two rays' turnouts known thrown at once: moving, or wrongly set. Commanding ray 1's turnout thrown
+        // commands the others closed, as the turntable does; ray 0's feedback still says thrown.
+        Turnout it10 = turnout("IT10");
+        Sensor feedback = InstanceManager.getDefault(SensorManager.class).provideSensor("IS910");
+        try {
+            feedback.setKnownState(Sensor.ACTIVE);
+            it10.provideFirstFeedbackSensor("IS910");
+        } catch (jmri.JmriException e) {
+            throw new IllegalStateException(e);
+        }
+        it10.setFeedbackMode(Turnout.ONESENSOR);
+        assertEquals(Turnout.THROWN, it10.getKnownState(), "ray 0's turnout known thrown, from its feedback");
         turnout("IT11").setCommandedState(Turnout.THROWN);
+        assertEquals(Turnout.CLOSED, it10.getCommandedState(), "the turntable commanded ray 0's turnout closed");
+        assertEquals(Turnout.THROWN, it10.getKnownState(), "its feedback still says thrown");
         assertEquals(Passage.Stop.BLOCKED, next(alongA).follow().stop);
     }
 
+    /**
+     * A train on the bridge keeps facing the same end of it. With the
+     * default setting the end drawn long goes to the selected ray, so the
+     * end the train's rear faces (it came on from ray 0, the selected ray)
+     * goes to each ray selected after.
+     */
     @Test
     public void testTrainOnTheDeckGoesWhereTheDeckTurns() {
         Block[] b = turntable();
         lineUp("IT10", "IT10", "IT11", "IT12");
         LayoutEntry onto = (LayoutEntry) next(models.entryInto(b[0], null).follow());
-        LayoutEntry aboard = onto.aboard();
+        LayoutEntry aboard = onto.aboard(onto.follow());
         assertEquals(b[1], next(aboard.follow()).getBlock(), "not turned: across to ray 1");
 
         lineUp("IT12", "IT10", "IT11", "IT12");
         Passage turned = aboard.follow();
-        assertEquals(b[2], next(turned).getBlock(), "turned to ray 2: off onto ray 2");
-        assertNull(turned.entry.reverse(), "no ray across from ray 2 faces the deck's other end");
+        assertNull(turned.next, "turned to ray 2: its rear faces ray 2, its front the end of the bridge (no ray at 270)");
+        assertEquals(Passage.Stop.END_OF_TRACK, turned.stop);
+        assertEquals(b[2], Objects.requireNonNull(turned.entry.reverse(), "off backwards onto ray 2").getBlock());
 
         lineUp("IT11", "IT10", "IT11", "IT12");
         turned = aboard.follow();
-        assertEquals(b[1], next(turned).getBlock(), "turned to ray 1: off onto ray 1");
-        assertEquals(b[0], Objects.requireNonNull(turned.entry.reverse(), "ray 0 is across from ray 1").getBlock());
+        assertEquals(b[0], next(turned).getBlock(), "turned to ray 1: its rear faces ray 1, its front ray 0");
+        assertEquals(b[1], Objects.requireNonNull(turned.entry.reverse(), "off backwards onto ray 1").getBlock());
+    }
+
+    /**
+     * Dave Sand's case on #16081: a train runs onto the bridge from the
+     * selected ray and stops, and the ray straight across is selected. The
+     * long end swings half way round to it, so the train must change
+     * direction to leave by that ray, as on his layout.
+     */
+    @Test
+    public void testTrainMustReverseWhenTheLongEndTurnsToTheRayAcross() {
+        Block[] b = turntable();
+        lineUp("IT10", "IT10", "IT11", "IT12");
+        LayoutEntry onto = (LayoutEntry) next(models.entryInto(b[0], null).follow());
+        LayoutEntry aboard = onto.aboard(onto.follow());
+        lineUp("IT11", "IT10", "IT11", "IT12"); // ray 1, straight across from ray 0
+        Passage turned = aboard.follow();
+        assertEquals(b[0], next(turned).getBlock(), "forwards: back to ray 0");
+        assertEquals(b[1], Objects.requireNonNull(turned.entry.reverse(), "backwards: ray 1").getBlock());
+    }
+
+    /**
+     * Set to turn the shorter way round, the bridge doesn't turn for the ray
+     * straight across: the end already there serves it.
+     */
+    @Test
+    public void testBridgeTurnsTheShorterWayRound() {
+        Block[] b = turntable();
+        ThreadingUtil.runOnGUI(() -> turntable.setBridgeTurn(LayoutTurntable.BridgeTurn.SHORTER_WAY));
+        copy();
+        lineUp("IT10", "IT10", "IT11", "IT12");
+        LayoutEntry onto = (LayoutEntry) next(models.entryInto(b[0], null).follow());
+        LayoutEntry aboard = onto.aboard(onto.follow());
+        lineUp("IT11", "IT10", "IT11", "IT12"); // ray 1: the bridge's far end is there already
+        Passage turned = aboard.follow();
+        assertEquals(b[1], next(turned).getBlock(), "forwards: on to ray 1, no change of direction");
+        assertEquals(b[0], Objects.requireNonNull(turned.entry.reverse(), "backwards: ray 0").getBlock());
+
+        lineUp("IT10", "IT10", "IT11", "IT12"); // and back: still no turn
+        assertEquals(b[1], next(aboard.follow()).getBlock(), "still facing ray 1");
+    }
+
+    /**
+     * Both ends of the bridge are lined up with a ray: a train runs onto it
+     * from the ray straight across from the selected one too.
+     */
+    @Test
+    public void testTrainRunsOntoTheBridgeFromTheRayAtItsOtherEnd() {
+        Block[] b = turntable();
+        lineUp("IT10", "IT10", "IT11", "IT12");
+        Passage onto = next(models.entryInto(b[1], null).follow()).follow();
+        assertEquals(Passage.Stop.NONE, onto.stop, "ray 1 faces the bridge's other end");
+        assertEquals(b[0], next(onto).getBlock(), "across to ray 0");
     }
 
     @Test
@@ -728,11 +800,12 @@ public class LayoutEntryTest {
 
         lineUp("IT12", "IT10", "IT11", "IT12"); // turn it, train and all, to ray 2
         layout.runFor(0.5);
-        throttle.setSpeed(loco, 100, SpeedStepMode.NMRA_DCC_128, true, layout.now());
-        layout.runFor(5.0); // 150 mm to the end of the deck, 300 along ray 2
+        // the end of the bridge its rear faces went to ray 2 (the long end, as drawn): it backs off onto ray 2
+        throttle.setSpeed(loco, 100, SpeedStepMode.NMRA_DCC_128, false, layout.now());
+        layout.runFor(5.0); // 50 mm to the end of the deck, 300 along ray 2
         truth = Objects.requireNonNull(layout.getTruth().getTrain(t), "T placed");
         assertFalse(truth.isDerailed(), "the deck turned with the train wholly on it");
-        assertEquals(b[2], truth.getFrontBlock(), "it left by the ray the deck was turned to");
+        assertEquals(List.of(b[2]), truth.getBlocks(), "it left by the ray the deck was turned to");
         JUnitAppender.assertWarnMessage("Simulated train \"T\" has stopped: The track ends at the far end of \"C\".");
         layout.dispose();
     }
@@ -875,7 +948,7 @@ public class LayoutEntryTest {
                 "not lined up with lane 1");
 
         lineUp("IT21", "IT20", "IT21");
-        Passage moved = onto.aboard().follow();
+        Passage moved = onto.aboard(across).follow();
         assertEquals(b[3], next(moved).getBlock(), "moved to lane 1: off by slot 3, on the far side still");
         assertEquals(b[2], Objects.requireNonNull(moved.entry.reverse(), "slot 2 behind it").getBlock());
     }

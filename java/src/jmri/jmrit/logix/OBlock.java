@@ -17,6 +17,7 @@ import jmri.NamedBeanUsageReport;
 import jmri.Path;
 import jmri.Sensor;
 import jmri.Turnout;
+import jmri.jmrit.display.layoutEditor.LayoutCrossings;
 import jmri.util.ThreadingUtil;
 
 /**
@@ -463,6 +464,10 @@ public class OBlock extends jmri.Block implements java.beans.PropertyChangeListe
                 return null;
             }
         }
+        jmri.BlockHolders.Holding other = otherHolding(this, warrant);
+        if (other != null) {
+            return Bundle.getMessage("TrackHeldElsewhere", getDisplayName(), other.getDescription());
+        }
         /*
         int state = getState();
         if ((state & OUT_OF_SERVICE) != 0) {
@@ -476,6 +481,61 @@ public class OBlock extends jmri.Block implements java.beans.PropertyChangeListe
         }
         super.setState(getState() | ALLOCATED);
         return null;
+    }
+
+    /**
+     * What holds the track of a block that a warrant wants, of the kinds the
+     * Warrant preferences say to keep off: Dispatcher's Sections with "Keep off
+     * track held by Dispatcher", Entry/Exit routes with "Keep off Entry/Exit
+     * routes", and moving trains with "Keep off track ahead of moving trains".
+     * What manual trains hold, and Blocks a train may still be in, always
+     * count: there are none unless train tracking's options for them are on.
+     * Track that crosses the block on the level counts as the block does.
+     * What is held for the warrant's own train doesn't count.
+     *
+     * @param block   the block
+     * @param warrant the warrant that wants it
+     * @return the holding, or null if there is none to keep off
+     */
+    @CheckForNull
+    static jmri.BlockHolders.Holding otherHolding(@Nonnull OBlock block, @Nonnull Warrant warrant) {
+        WarrantPreferences prefs = WarrantPreferences.getDefault();
+        return LayoutCrossings.getHoldingOnOrAcross(block, h -> {
+            switch (h.getKind()) {
+                case DISPATCHER:
+                    return prefs.getKeepOffDispatcherTrack();
+                case ENTRY_EXIT:
+                    return prefs.getKeepOffEntryExitRoutes() && !isForWarrantsTrain(h, warrant);
+                case MOVING_TRAIN:
+                    return prefs.getKeepOffTrackAheadOfTrains() && !isForWarrantsTrain(h, warrant);
+                case MANUAL_TRAIN:    // there is none unless manual trains hold track
+                case TRAIN_MAY_BE_IN: // there is none unless Hold Blocks a Train May Still Be In is on
+                    return !isForWarrantsTrain(h, warrant);
+                default:
+                    return false;
+            }
+        });
+    }
+
+    /**
+     * Whether track is held by the train a warrant runs, or for it, as an
+     * Entry/Exit route set for it is.
+     */
+    private static boolean isForWarrantsTrain(jmri.BlockHolders.Holding h, Warrant warrant) {
+        if (h.getHolder() instanceof jmri.TrainRecord) {
+            return isWarrantsTrain((jmri.TrainRecord) h.getHolder(), warrant);
+        }
+        jmri.TrainRecordManager trm = InstanceManager.getNullableDefault(jmri.TrainRecordManager.class);
+        return trm != null && trm.getRecords().stream().anyMatch(r -> isWarrantsTrain(r, warrant) && h.isFor(r));
+    }
+
+    static boolean isWarrantsTrain(jmri.TrainRecord r, Warrant warrant) {
+        if (r.getName().equals(warrant.getTrainName())) {
+            return true;
+        }
+        jmri.BasicRosterEntry first = r.getFirstRosterEntry();
+        String rosterId = warrant.getSpeedUtil().getRosterId();
+        return first != null && rosterId != null && rosterId.equals(first.getId());
     }
 
     // Highlights track icons to show that block is allocated.
@@ -570,6 +630,9 @@ public class OBlock extends jmri.Block implements java.beans.PropertyChangeListe
             }
         }
         super.setState(getState() & ~(ALLOCATED | RUNNING));  // unset allocated and running bits
+        if (InstanceManager.containsDefault(jmri.BlockHolders.class)) {
+            InstanceManager.getDefault(jmri.BlockHolders.class).released(List.of(this));
+        }
         return true;
     }
 

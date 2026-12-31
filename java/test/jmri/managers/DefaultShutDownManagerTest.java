@@ -33,6 +33,7 @@ public class DefaultShutDownManagerTest {
     private ConcurrentMap<String, String> concurrentEarlyRuns = new ConcurrentHashMap<>();
 
     private int runs;
+    private volatile boolean earlyRunReleased;
     private DefaultShutDownManager dsdm;
 
     @Test
@@ -263,6 +264,74 @@ public class DefaultShutDownManagerTest {
     }
 
     @Test
+    public void testTasksRunAsProgramEnds() {
+        java.util.List<String> done = new java.util.concurrent.CopyOnWriteArrayList<>();
+        dsdm.register(new AbstractShutDownTask("ending") {
+            @Override
+            public Boolean call() {
+                done.add("asked");
+                return false;
+            }
+
+            @Override
+            public void runEarly() {
+                done.add("early");
+            }
+
+            @Override
+            public void run() {
+                done.add("main");
+            }
+        });
+        dsdm.runTasksAsProgramEnds();
+        assertThat(done).containsExactly("early", "main");
+        assertThat(dsdm.isShutDownComplete()).isTrue();
+
+        dsdm.runTasksAsProgramEnds();
+        assertThat(done).as("once only, as after a normal shut down").hasSize(2);
+        JUnitAppender.suppressInfoMessageStartsWith("The program is being ended");
+    }
+
+    /*
+     * In a program of its own, as only its end shows whether they run.
+     */
+    @Test
+    public void testTasksRunWhenSystemExitIsCalled(@org.junit.jupiter.api.io.TempDir java.io.File folder)
+            throws java.io.IOException, InterruptedException {
+        for (String how : new String[]{"other", "gui"}) {
+            java.io.File ran = new java.io.File(folder, how);
+            Process p = new ProcessBuilder(
+                    new java.io.File(System.getProperty("java.home"), "bin/java").getPath(),
+                    "-Djava.awt.headless=true", "-cp", System.getProperty("java.class.path"),
+                    Ends.class.getName(), how, ran.getPath())
+                    .redirectErrorStream(true).redirectOutput(new java.io.File(folder, how + ".log")).start();
+            assertThat(p.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)).as("the program ended").isTrue();
+            assertThat(ran).as("its task ran: " + how).exists();
+            assertThat(p.exitValue()).isEqualTo(3);
+        }
+    }
+
+    /** A program that ends by System.exit(), called on the GUI thread or another one. */
+    public static class Ends {
+
+        public static void main(String[] args) {
+            new DefaultShutDownManager().register((Runnable) () -> {
+                try {
+                    Thread.sleep(200);  // long enough to be cut off if nothing waits for it
+                    java.nio.file.Files.createFile(java.nio.file.Path.of(args[1]));
+                } catch (java.io.IOException | InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+            if (args[0].equals("gui")) {
+                javax.swing.SwingUtilities.invokeLater(() -> System.exit(3));
+            } else {
+                System.exit(3);
+            }
+        }
+    }
+
+    @Test
     public void testInstanceManagerCreates() {
         assertThat(InstanceManager.getNullableDefault(ShutDownManager.class)).isNotNull();
     }
@@ -338,9 +407,13 @@ public class DefaultShutDownManagerTest {
     public void testEarlyTasks() {
         concurrentEarlyRuns = new ConcurrentHashMap<>(3);
         concurrentRuns = new ConcurrentHashMap<>(3);
-        // the early task takes 100 ms; allow for a slow test machine
-        dsdm.tasksTimeOutMilliSec = 2000;
-        dsdm.register(new EarlyShutDownTask("testEarlyTasks"));
+        CountDownLatch earlyMayFinish = new CountDownLatch(1);
+        // The early task runs until this test lets it finish, which takes a
+        // few milliseconds. The manager stops waiting as soon as the task is
+        // done, so 5 seconds costs nothing and leaves a wide margin on a busy
+        // test machine (a sleeping task can be held up there for seconds).
+        dsdm.tasksTimeOutMilliSec = 5000;
+        dsdm.register(new EarlyShutDownTask("testEarlyTasks", earlyMayFinish));
 
         Thread t1 = new Thread(() -> {
             dsdm.shutdown(0, false);
@@ -349,8 +422,11 @@ public class DefaultShutDownManagerTest {
         t1.start();
 
         JUnitUtil.waitFor(() -> concurrentEarlyRuns.size() == 1 , "early run triggered");
-        Assertions.assertEquals(0, concurrentRuns.size(),"early run triggered before main run");
+        Assertions.assertEquals(0, concurrentRuns.size(),
+                "the main run waits while the early run is still going");
+        earlyMayFinish.countDown();
         JUnitUtil.waitFor(() -> concurrentRuns.size() == 1 , "run triggered");
+        Assertions.assertTrue(earlyRunReleased, "the early run finished when the test let it");
         JUnitUtil.waitFor(()->{return !(t1.isAlive());}, "shutdown thread completed");
         JUnitUtil.waitFor( () -> dsdm.isShutDownComplete(),"ShutDown Completed");
     }
@@ -440,8 +516,11 @@ public class DefaultShutDownManagerTest {
 
     private class EarlyShutDownTask extends AbstractShutDownTask {
 
-        EarlyShutDownTask(String id){
+        private final CountDownLatch mayFinish;
+
+        EarlyShutDownTask(String id, CountDownLatch mayFinish){
             super("EarlyShutDownTask " + id );
+            this.mayFinish = mayFinish;
         }
 
         @Override
@@ -452,7 +531,12 @@ public class DefaultShutDownManagerTest {
         @Override
         public void runEarly() {
             concurrentEarlyRuns.putIfAbsent(this.getName(), this.getName());
-            JUnitUtil.waitFor(100);
+            try {
+                // bounded, so a failed test can't leave this thread waiting
+                earlyRunReleased = mayFinish.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
         }
 
         @Override

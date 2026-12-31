@@ -1,8 +1,25 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/util/node-client.json",
     "title": "jmri-json-node-client-message",
     "type": "object",
     "description": "Schema data object in message from client to JMRI for type \"node\"",
-    "properties": {},
+    "properties": {
+        "node": {
+            "type": "string",
+            "description": "The current JMRI node identity",
+            "readOnly": true
+        },
+        "formerNodes": {
+            "type": "array",
+            "description": "Prior node identities this node had",
+            "uniqueItems": true,
+            "items": {
+                "type": "string",
+                "description": "The former node identity"
+            },
+            "readOnly": true
+        }
+    },
     "additionalProperties": false
 }

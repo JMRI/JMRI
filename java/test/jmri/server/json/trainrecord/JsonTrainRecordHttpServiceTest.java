@@ -62,6 +62,8 @@ public class JsonTrainRecordHttpServiceTest extends JsonHttpServiceTestBase<Json
         assertEquals("IBA", data.path(JsonTrainRecordServiceFactory.BLOCKS).path(0).asText(), "in Block A");
         assertEquals("CONFIRMED", data.path(JsonTrainRecordServiceFactory.CONFIDENCE).asText());
         assertTrue(data.path(JsonTrainRecordServiceFactory.ROSTER_ENTRY).isNull(), "no roster entry");
+        // what the server sends is a valid client message; the properties only the server sets are read only
+        validateData(JsonTrainRecordServiceFactory.TRAIN_RECORD, data, false);
     }
 
     @Test

@@ -50,6 +50,7 @@ public class ThrottleController implements ThrottleListener, PropertyChangeListe
 
     DccThrottle throttle;
     DccThrottle functionThrottle;
+    private LimitNotice limitNotice = null;
     RosterEntry rosterLoco = null;
     DccLocoAddress leadAddress;
     char whichThrottle;
@@ -128,6 +129,7 @@ public class ThrottleController implements ThrottleListener, PropertyChangeListe
      */
     public void addressRelease() {
         isAddressSet = false;
+        stopLimitNotice();
         jmri.InstanceManager.throttleManagerInstance().releaseThrottle(throttle, this);
         throttle.removePropertyChangeListener(this);
         throttle = null;
@@ -143,6 +145,7 @@ public class ThrottleController implements ThrottleListener, PropertyChangeListe
 
     public void addressDispatch() {
         isAddressSet = false;
+        stopLimitNotice();
         jmri.InstanceManager.throttleManagerInstance().dispatchThrottle(throttle, this);
         throttle.removePropertyChangeListener(this);
         throttle = null;
@@ -200,6 +203,26 @@ public class ThrottleController implements ThrottleListener, PropertyChangeListe
 
         sendSpeedStepMode(throttle);
 
+        limitNotice = new LimitNotice(throttle, message -> {
+            for (ControllerInterface listener : controllerListeners) {
+                listener.sendInfoMessage(message);
+            }
+        });
+        limitNotice.update();
+    }
+
+    private void stopLimitNotice() {
+        if (limitNotice != null) {
+            limitNotice.dispose();
+            limitNotice = null;
+        }
+    }
+
+    private void updateLimitNotice() {
+        LimitNotice n = limitNotice;
+        if (n != null) {
+            n.update();
+        }
     }
 
     @Override
@@ -581,11 +604,13 @@ public class ThrottleController implements ThrottleListener, PropertyChangeListe
               log.debug("failed attempting to add speed to queue");
         }
         throttle.setSpeedSetting(spd);
+        updateLimitNotice();
     }
 
     protected void setDirection(boolean isForward) {
         log.debug("set direction to: {}", (isForward ? "Fwd" : "Rev"));
         throttle.setIsForward(isForward);
+        updateLimitNotice();
     }
 
     protected void eStop() {

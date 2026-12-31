@@ -397,6 +397,122 @@ public class TrainInfo {
         return useSpeedProfile;
     }
 
+    /**
+     * @param b true to stop by distance with the decoder's own momentum, where
+     *          the train's speed profile has a measured braking
+     */
+    public void setMomentumBraking(boolean b) {
+        momentumBraking = b;
+    }
+
+    /**
+     * @return true to stop by distance with the decoder's own momentum
+     */
+    public boolean getMomentumBraking() {
+        return momentumBraking;
+    }
+
+    private boolean momentumBraking = false;
+
+    /**
+     * @param b true to reckon how far the head is into its Block, so that a
+     *          train stopped part way along a Block starts from there when it
+     *          next stops by distance
+     */
+    public void setReckonInBlock(boolean b) {
+        reckonInBlock = b;
+    }
+
+    /**
+     * @return true to reckon how far the head is into its Block
+     */
+    public boolean getReckonInBlock() {
+        return reckonInBlock;
+    }
+
+    private boolean reckonInBlock = false;
+
+    /**
+     * @param b true to approach each stop by distance at Dispatcher's
+     *          Stopping Speed, then at a crawl, so that the train's last
+     *          fixes before the stop are taken at low speed
+     * @since 5.19.4
+     */
+    public void setApproachStops(boolean b) {
+        approachStops = b;
+    }
+
+    /**
+     * @return true to approach each stop by distance at Dispatcher's
+     *         Stopping Speed, then at a crawl
+     * @since 5.19.4
+     */
+    public boolean getApproachStops() {
+        return approachStops;
+    }
+
+    private boolean approachStops = false;
+
+    /**
+     * @param b true to allow for the start delay kept in the train's speed
+     *          profile: after a start from rest, hold the train's first speed
+     *          step, and its reckoning, until the delay has passed
+     */
+    public void setAllowStartDelay(boolean b) {
+        allowStartDelay = b;
+    }
+
+    /**
+     * @return true to allow for the speed profile's start delay
+     */
+    public boolean getAllowStartDelay() {
+        return allowStartDelay;
+    }
+
+    private boolean allowStartDelay = false;
+
+    /**
+     * @param s function numbers to turn off when the train is set running,
+     *          such as "9, 10"; empty for none
+     */
+    public void setFunctionsOffAtStart(String s) {
+        functionsOffAtStart = s == null ? "" : s.trim();
+    }
+
+    /**
+     * @return function numbers to turn off when the train is set running;
+     *         empty for none
+     */
+    public String getFunctionsOffAtStart() {
+        return functionsOffAtStart;
+    }
+
+    private String functionsOffAtStart = "";
+
+    /**
+     * Set whether the functions the loco's roster entry gives the Brake role
+     * are turned on each time the train is sent speed 0, and off again when
+     * it is next sent a speed.
+     *
+     * @param b true to work the brake functions with each stop
+     * @since 5.19.3
+     */
+    public void setBrakeFunctionAtStops(boolean b) {
+        brakeFunctionAtStops = b;
+    }
+
+    /**
+     * Get whether the loco's brake functions are worked with each stop.
+     *
+     * @return true if they are
+     * @since 5.19.3
+     */
+    public boolean getBrakeFunctionAtStops() {
+        return brakeFunctionAtStops;
+    }
+
+    private boolean brakeFunctionAtStops = false;
+
     public void setStopBySpeedProfile(boolean b) {
         stopBySpeedProfile = b;
     }

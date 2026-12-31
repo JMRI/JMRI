@@ -1,0 +1,87 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/schema/namedBean-common.json",
+    "title": "jmri-json-namedBean-common",
+    "description": "Definitions shared by the schemas for NamedBeans. This is not the schema for a message.",
+    "$defs": {
+        "namedBeanProperties": {
+            "type": "array",
+            "description": "NamedBean properties; each item has a single key, the property name, with the value as a string or null",
+            "items": {
+                "type": "object",
+                "minProperties": 1,
+                "maxProperties": 1,
+                "additionalProperties": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            }
+        },
+        "namedBeanValue": {
+            "type": [
+                "string",
+                "object",
+                "null"
+            ],
+            "description": "The value held by a NamedBean such as a memory or a block: null, text, or, if the value is an idTag, a reporter or a roster entry, a complete message for it",
+            "oneOf": [
+                {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "description": "A complete \"idTag\" message",
+                    "properties": {
+                        "type": {
+                            "const": "idTag"
+                        },
+                        "data": {
+                            "$ref": "../idtag/idTag-server.json"
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "description": "A complete \"reporter\" message",
+                    "properties": {
+                        "type": {
+                            "const": "reporter"
+                        },
+                        "data": {
+                            "$ref": "../reporter/reporter-server.json"
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "description": "A complete \"rosterEntry\" message",
+                    "properties": {
+                        "type": {
+                            "const": "rosterEntry"
+                        },
+                        "data": {
+                            "$ref": "../roster/rosterEntry-server.json"
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "data"
+                    ]
+                }
+            ]
+        }
+    }
+}

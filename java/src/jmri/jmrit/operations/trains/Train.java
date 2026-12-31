@@ -444,12 +444,15 @@ public class Train extends PropertyChangeSupport implements Identifiable, Proper
             return minutes;
         }
         // add any work at this location
-        for (Car rs : InstanceManager.getDefault(CarManager.class).getList(this)) {
-            if (rs.getRouteLocation() == routeLocation && !rs.getTrackName().equals(RollingStock.NONE)) {
-                minutes += Setup.getSwitchTime();
-            }
-            if (rs.getRouteDestination() == routeLocation) {
-                minutes += Setup.getSwitchTime();
+        for (Car car : InstanceManager.getDefault(CarManager.class).getList(this)) {
+            // switch time for a kernel is equal to a single car
+            if (car.getKernel() == null || car.isLead()) {
+                if (car.getRouteLocation() == routeLocation && !car.getTrackName().equals(RollingStock.NONE)) {
+                    minutes += Setup.getSwitchTime();
+                }
+                if (car.getRouteDestination() == routeLocation) {
+                    minutes += Setup.getSwitchTime();
+                }
             }
         }
         return minutes;
@@ -1877,8 +1880,6 @@ public class Train extends PropertyChangeSupport implements Identifiable, Proper
      */
     private boolean isServiceableDestination(PrintWriter buildReport, Car car, RouteLocation rLoc,
             List<RouteLocation> rLocations) {
-        // car can be a kernel so get total length
-        int length = car.getTotalKernelLength();
         // now see if the train's route services the car's destination
         for (int k = rLocations.indexOf(rLoc); k < rLocations.size(); k++) {
             RouteLocation rldest = rLocations.get(k);
@@ -1960,7 +1961,7 @@ public class Train extends PropertyChangeSupport implements Identifiable, Proper
                             Bundle.getMessage("trainCanReturnCarToStaging",
                                     getName(), car.toString(), car.getDestinationName(),
                                     car.getDestinationTrackName()));
-                    return true; // done
+                    return isTrainRouteLengthOkay(buildReport, car, rLoc, rLocations, rldest); // done
                 }
                 // is this local move allowed?
                 if (!isLocalMoveAllowed(buildReport, car, rLoc, rldest)) {
@@ -1978,11 +1979,7 @@ public class Train extends PropertyChangeSupport implements Identifiable, Proper
                     log.debug("Car ({}) can be dropped by train ({}) to ({}, {})", car.toString(), getName(),
                             car.getDestinationName(), car.getDestinationTrackName());
                 }
-                return true; // done
-            }
-            // check to see if train length is okay
-            if (!isTrainLengthOkay(buildReport, car, rldest, length)) {
-                return false;
+                return isTrainRouteLengthOkay(buildReport, car, rLoc, rLocations, rldest); // done
             }
         }
         addLine(buildReport, Bundle.getMessage("trainCanNotDeliverToDestination",
@@ -2124,16 +2121,27 @@ public class Train extends PropertyChangeSupport implements Identifiable, Proper
         }
         return true;
     }
+    
+    private boolean isTrainRouteLengthOkay(PrintWriter buildReport, Car car, RouteLocation rLoc,
+            List<RouteLocation> rLocations, RouteLocation rldest) {
+        for (int k = rLocations.indexOf(rLoc); k < rLocations.indexOf(rldest); k++) {
+            RouteLocation rld = rLocations.get(k);
+            if (!isTrainLengthOkay(buildReport, car, rld)) {
+                return false;
+            }
+        }
+        return true;
+    }
 
-    private boolean isTrainLengthOkay(PrintWriter buildReport, Car car, RouteLocation rldest, int length) {
-        if (isBuilding() && rldest.getTrainLength() + length > rldest.getMaxTrainLength()) {
+    private boolean isTrainLengthOkay(PrintWriter buildReport, Car car, RouteLocation rld) {
+        if (isBuilding() && rld.getTrainLength() + car.getTotalKernelLength() > rld.getMaxTrainLength()) {
             setServiceStatus(Bundle.getMessage("trainExceedsMaximumLength",
-                    getName(), getRoute().getName(), rldest.getId(), rldest.getMaxTrainLength(),
-                    Setup.getLengthUnit().toLowerCase(), rldest.getName(), car.toString(),
-                    rldest.getTrainLength() + length - rldest.getMaxTrainLength()));
+                    getName(), getRoute().getName(), rld.getId(), rld.getMaxTrainLength(),
+                    Setup.getLengthUnit().toLowerCase(), rld.getName(), car.toString(),
+                    rld.getTrainLength() + car.getTotalKernelLength() - rld.getMaxTrainLength()));
             if (debugFlag) {
                 log.debug("Car ({}) exceeds maximum train length {} when departing ({})", car.toString(),
-                        rldest.getMaxTrainLength(), rldest.getName());
+                        rld.getMaxTrainLength(), rld.getName());
             }
             addLine(buildReport, getServiceStatus());
             return false;

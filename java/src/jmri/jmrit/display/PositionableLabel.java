@@ -216,6 +216,7 @@ public class PositionableLabel extends JLabel implements Positionable {
         if (_hidden != hide) {
             _hidden = hide;
             showHidden();
+            PositionablePopupUtil.notifyWebPanelObjectVisibilityChanged(this);
         }
     }
 

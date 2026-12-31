@@ -26,6 +26,7 @@ import javax.swing.event.DocumentListener;
 
 import jmri.*;
 import jmri.jmrit.logix.WarrantPreferences;
+import jmri.jmrit.roster.BrakingFit;
 import jmri.jmrit.roster.Roster;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.jmrit.roster.RosterSpeedProfile;
@@ -74,6 +75,16 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
     JButton cancelButton = new JButton(Bundle.getMessage("ButtonCancel"));
     JButton testButton = new JButton(Bundle.getMessage("ButtonTest"));
     JButton testCancelButton = new JButton(Bundle.getMessage("ButtonCancel"));
+    JButton brakingButton = new JButton(Bundle.getMessage("ButtonBrakingTest"));
+    JButton brakingCancelButton = new JButton(Bundle.getMessage("ButtonCancel"));
+    JTextField brakingSpeeds = new JTextField(10);
+    JTextField startDelayForward = new JTextField(5);
+    JTextField startDelayReverse = new JTextField(5);
+    JButton startDelayFromDecoderButton = new JButton(Bundle.getMessage("ButtonStartDelayFromDecoder"));
+    JButton startDelayKeepButton = new JButton(Bundle.getMessage("ButtonStartDelayKeep"));
+    JTextField decoderStopForward = new JTextField(5);
+    JTextField decoderStopReverse = new JTextField(5);
+    JButton decoderStopKeepButton = new JButton(Bundle.getMessage("ButtonStartDelayKeep"));
     JButton clearNewDataButton = new JButton(Bundle.getMessage("ButtonClearNewData"));
     JButton viewNewButton = new JButton(Bundle.getMessage("ButtonViewNew"));
     JButton viewMergedButton = new JButton(Bundle.getMessage("ButtonViewMerged"));
@@ -91,6 +102,7 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
     JRadioButton lengthUnitMm = new JRadioButton(Bundle.getMessage("mm"));
     ButtonGroup lengthUnit = new ButtonGroup();
     JTextField sensorDelay = new JTextField(5);
+    JTextField runTimeout = new JTextField(5);
     JTextField speedStepTest = new JTextField(5);
     JTextField speedStepTestFwd = new JTextField(10);
     JTextField speedStepTestRev = new JTextField(10);
@@ -117,6 +129,9 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
     SpeedProfileTable table = null;
     boolean profile = false;
     boolean test = false;
+    boolean braking = false;
+    private List<Float> brakingSettings = new ArrayList<>();
+    private BrakingTest brakingTest = null;
     float testSpeedFwd = 0.0f;
     float testSpeedRev = 0.0f;
     boolean save = false;
@@ -163,6 +178,9 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
         addRow(main, gb, c, gridRow++, label, lengthPanel);
         label = new JLabel(Bundle.getMessage("LabelSensorDelay"));
         addRow(main, gb, c, gridRow++, label, sensorDelay);
+        label = new JLabel(Bundle.getMessage("MakeLabel", Bundle.getMessage("LabelRunTimeout")));
+        runTimeout.setToolTipText(Bundle.getMessage("RunTimeoutToolTip"));
+        addRow(main, gb, c, gridRow++, label, runTimeout);
         label = new JLabel("");
         createSensorsCheckBox.setToolTipText(Bundle.getMessage("CreateSensorsIfNotDefinedHint"));
         addRow(main, gb, c, gridRow++, label, createSensorsCheckBox);
@@ -242,6 +260,55 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
 
         addRow(main, gb, c, gridRow++, left, right);
 
+        JPanel brakingDataPanel = new JPanel();
+        brakingDataPanel.setBorder(BorderFactory.createTitledBorder(Bundle.getMessage("TitleBrakingData")));
+        brakingDataPanel.setLayout(new BoxLayout(brakingDataPanel, BoxLayout.LINE_AXIS));
+        brakingDataPanel.add(new MakeLabelPanel("LabelBrakingSpeeds", brakingSpeeds));
+        brakingSpeeds.setToolTipText(Bundle.getMessage("BrakingSpeedsToolTip"));
+        left = makePadPanel(brakingDataPanel);
+        JPanel brakingControl = new JPanel();
+        brakingControl.setBorder(BorderFactory.createTitledBorder(Bundle.getMessage("TitleBrakingTest")));
+        brakingControl.setLayout(new BoxLayout(brakingControl, BoxLayout.LINE_AXIS));
+        brakingControl.add(brakingButton);
+        brakingButton.setToolTipText(Bundle.getMessage("BrakingTestToolTip"));
+        brakingControl.add(brakingCancelButton);
+        right = makePadPanel(brakingControl);
+        addRow(main, gb, c, gridRow++, left, right);
+
+        JPanel startDelayPanel = new JPanel();
+        startDelayPanel.setBorder(BorderFactory.createTitledBorder(Bundle.getMessage("TitleStartDelay")));
+        startDelayPanel.setLayout(new BoxLayout(startDelayPanel, BoxLayout.LINE_AXIS));
+        startDelayPanel.add(new MakeLabelPanel("LabelStartDelayForward", startDelayForward));
+        startDelayPanel.add(new MakeLabelPanel("LabelStartDelayReverse", startDelayReverse));
+        startDelayForward.setToolTipText(Bundle.getMessage("StartDelayToolTip"));
+        startDelayReverse.setToolTipText(Bundle.getMessage("StartDelayToolTip"));
+        left = makePadPanel(startDelayPanel);
+        JPanel startDelayControl = new JPanel();
+        startDelayControl.setBorder(BorderFactory.createTitledBorder(Bundle.getMessage("TitleStartDelay")));
+        startDelayControl.setLayout(new BoxLayout(startDelayControl, BoxLayout.LINE_AXIS));
+        startDelayControl.add(startDelayFromDecoderButton);
+        startDelayFromDecoderButton.setToolTipText(Bundle.getMessage("StartDelayFromDecoderToolTip"));
+        startDelayControl.add(startDelayKeepButton);
+        startDelayKeepButton.setToolTipText(Bundle.getMessage("StartDelayKeepToolTip"));
+        right = makePadPanel(startDelayControl);
+        addRow(main, gb, c, gridRow++, left, right);
+
+        JPanel decoderStopPanel = new JPanel();
+        decoderStopPanel.setBorder(BorderFactory.createTitledBorder(Bundle.getMessage("TitleDecoderStop")));
+        decoderStopPanel.setLayout(new BoxLayout(decoderStopPanel, BoxLayout.LINE_AXIS));
+        decoderStopPanel.add(new MakeLabelPanel("LabelDecoderStopForward", decoderStopForward));
+        decoderStopPanel.add(new MakeLabelPanel("LabelDecoderStopReverse", decoderStopReverse));
+        decoderStopForward.setToolTipText(Bundle.getMessage("DecoderStopToolTip"));
+        decoderStopReverse.setToolTipText(Bundle.getMessage("DecoderStopToolTip"));
+        left = makePadPanel(decoderStopPanel);
+        JPanel decoderStopControl = new JPanel();
+        decoderStopControl.setBorder(BorderFactory.createTitledBorder(Bundle.getMessage("TitleDecoderStop")));
+        decoderStopControl.setLayout(new BoxLayout(decoderStopControl, BoxLayout.LINE_AXIS));
+        decoderStopControl.add(decoderStopKeepButton);
+        decoderStopKeepButton.setToolTipText(Bundle.getMessage("DecoderStopKeepToolTip"));
+        right = makePadPanel(decoderStopControl);
+        addRow(main, gb, c, gridRow++, left, right);
+
         c.fill = GridBagConstraints.HORIZONTAL;
         c.gridx = 0;
         c.gridy = gridRow++;
@@ -317,6 +384,16 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
 
         reBox.addActionListener(e -> {
             getSpeedSteps();
+            showStartDelay();
+        });
+        startDelayFromDecoderButton.addActionListener((ActionEvent e) -> {
+            startDelayFromDecoder();
+        });
+        startDelayKeepButton.addActionListener((ActionEvent e) -> {
+            keepStartDelay();
+        });
+        decoderStopKeepButton.addActionListener((ActionEvent e) -> {
+            keepDecoderStopDistance();
         });
         profileButton.addActionListener((ActionEvent e) -> {
             profile = true;
@@ -330,6 +407,18 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
             testButton();
         });
         testCancelButton.addActionListener((ActionEvent e) -> {
+            cancelButton();
+        });
+        brakingButton.addActionListener((ActionEvent e) -> {
+            brakingSettings = parseBrakingSpeeds(brakingSpeeds.getText());
+            if (brakingSettings.isEmpty()) {
+                JmriJOptionPane.showMessageDialog(this, Bundle.getMessage("ErrorBrakingSpeeds"));
+                return;
+            }
+            braking = true;
+            setupProfile();
+        });
+        brakingCancelButton.addActionListener((ActionEvent e) -> {
             cancelButton();
         });
         viewButton.addActionListener((ActionEvent e) -> {
@@ -466,6 +555,15 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
                 return;
             }
         }
+        runTimeoutSeconds = 0;
+        text = runTimeout.getText();
+        if (text != null && text.trim().length() > 0) {
+            runTimeoutSeconds = parseRepeat(text, 1, MAX_RUN_TIMEOUT, "LabelRunTimeout");
+            if (runTimeoutSeconds < 0) {
+                runTimeoutSeconds = 0;
+                return;
+            }
+        }
         setButtonStates(false);
         if (sensorA == null) {
             try {
@@ -538,6 +636,12 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
         //if (reBox.getSelectedRosterEntries().length == 0) {
             JmriJOptionPane.showMessageDialog(this, Bundle.getMessage("ErrorNoRosterSelected"));
             log.warn("No Roster Entry selected.");
+            setButtonStates(true);
+            return;
+        }
+        if (braking && (re.getSpeedProfile() == null || !re.getSpeedProfile().hasForwardSpeeds()
+                || !re.getSpeedProfile().hasReverseSpeeds())) {
+            JmriJOptionPane.showMessageDialog(this, Bundle.getMessage("ErrorBrakingNoProfile"));
             setButtonStates(true);
             return;
         }
@@ -654,6 +758,10 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
                     if (throttleState != 1) {
                         log.warn("No Throttle, Aborting");
                         setButtonStates(true);
+                        return;
+                    }
+                    if (braking) {
+                        jmri.util.ThreadingUtil.runOnGUI(() -> runBrakingTest());
                         return;
                     }
                     runProfile();
@@ -839,6 +947,8 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
         profileButton.setEnabled(state);
         testButton.setEnabled(state);
         testCancelButton.setEnabled(!state);
+        brakingButton.setEnabled(state);
+        brakingCancelButton.setEnabled(!state);
         viewButton.setEnabled(state);
         deleteProfileButton.setEnabled(state);
         viewRepeatsButton.setEnabled(state && repeats.hasRepeats());
@@ -859,6 +969,7 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
             sourceLabel.setText("   ");
             profile = false;
             test = false;
+            braking = false;
         }
         if (sensorA != null) {
             sensorA.resetDetails();
@@ -935,12 +1046,14 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
                 profileSpeed, isForward, profileIncrement, profileStep, profileSpeedStepMode);
         t.setSpeedSetting(profileSpeed);
         sourceLabel.setText(Bundle.getMessage("StatusLabelBlockToGoActive"));
+        startRunTimer("TimedOutReaching", startSensor);
     }
 
     boolean isForward = true;
 
     void startTiming() {
         startTime = System.nanoTime();
+        startRunTimer("TimedOutReaching", finishSensor);
         if (repeatRuns != null) {
             sourceLabel.setText(Bundle.getMessage("StatusLabelRepeatRun",
                 (isForward ? Bundle.getMessage("LabelTestStepFwd") : Bundle.getMessage("LabelTestStepRev")),
@@ -973,6 +1086,7 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
 
         calculateSpeed();
         sourceLabel.setText(Bundle.getMessage("StatusLabelWaitingToClear"));
+        startRunTimer("TimedOutClearing", startSensor);
     }
 
     void stopLoco() {
@@ -980,6 +1094,7 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
         if (!stepCalculated) {
             return;
         }
+        stopRunTimer();
 
         startSensor.removePropertyChangeListener(startListener);
         finishSensor.removePropertyChangeListener(finishListener);
@@ -1049,7 +1164,9 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
      * Stop the loco and finish a profile or test.
      */
     private void finishProfile() {
+        stopRunTimer();
         t.setSpeedSetting(0.0f);
+        boolean profiled = profile;
         if (!profile) {
             // there are only the 2 fields on screen to be updated after a test
             speedStepTestFwd.setText(RosterSpeedProfile.convertMMSToScaleSpeedWithUnits(testSpeedFwd,true));
@@ -1058,6 +1175,109 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
         releaseThrottle();
         repeatRuns = null;
         setButtonStates(true);
+        if (profiled) {
+            notRising = speedsNotRising(speeds);
+            if (!notRising.isEmpty()) {
+                sourceLabel.setText(Bundle.getMessage("SpeedsNotRising", String.join(", ", notRising)));
+            }
+        }
+    }
+
+    /** The longest time-out for one sensor, in seconds. */
+    static final int MAX_RUN_TIMEOUT = 3600;
+
+    /** How long to wait for each sensor, in seconds; 0 waits for ever. */
+    int runTimeoutSeconds = 0;
+
+    /** The time-out of the sensor being waited for, if any. */
+    private javax.swing.Timer runTimer = null;
+
+    /** Why the last profile or test was stopped by its time-out, or null. */
+    String timedOut = null;
+
+    /** The speeds of the last profile that are no faster than a lower setting's. */
+    List<String> notRising = new ArrayList<>();
+
+    /**
+     * Wait for a sensor for no longer than the time-out, if one is set.
+     *
+     * @param key    the message to show if it times out
+     * @param sensor the sensor waited for
+     */
+    private void startRunTimer(String key, Sensor sensor) {
+        stopRunTimer();
+        timedOut = null;
+        if (runTimeoutSeconds <= 0) {
+            return;
+        }
+        int seconds = runTimeoutSeconds;
+        String name = sensor == null ? "" : sensor.getDisplayName();
+        runTimer = new javax.swing.Timer(seconds * 1000, e -> runTimedOut(Bundle.getMessage(key, name, seconds)));
+        runTimer.setRepeats(false);
+        runTimer.start();
+    }
+
+    private void stopRunTimer() {
+        if (runTimer != null) {
+            runTimer.stop();
+            runTimer = null;
+        }
+    }
+
+    /**
+     * The loco didn't reach or clear a sensor in time: stop it, and end the
+     * profile or test, keeping the speeds measured so far.
+     *
+     * @param why what was waited for
+     */
+    private void runTimedOut(String why) {
+        runTimer = null;
+        if (t == null) {
+            return;
+        }
+        log.info("Speed profiling of {} stopped: {}", re == null ? "" : re.getId(), why);
+        if (startSensor != null) {
+            startSensor.removePropertyChangeListener(startListener);
+        }
+        if (finishSensor != null) {
+            finishSensor.removePropertyChangeListener(finishListener);
+        }
+        t.setSpeedSetting(0.0f);
+        finishProfile();
+        timedOut = why;
+        sourceLabel.setText(why);
+    }
+
+    /**
+     * Find the speeds that are no faster than a lower throttle setting's in
+     * the same direction: a loco slipping, stalling or held back, a dirty
+     * stretch of track, or a sensor that changed late.
+     *
+     * @param measured the speeds measured, by throttle setting
+     * @return each such setting, as a percentage, with its direction
+     */
+    static List<String> speedsNotRising(java.util.SortedMap<Integer, SpeedStep> measured) {
+        List<String> found = new ArrayList<>();
+        float fastestForward = 0.0f;
+        float fastestReverse = 0.0f;
+        for (Map.Entry<Integer, SpeedStep> entry : measured.entrySet()) {
+            String setting = entry.getKey() / 10.0f + "%";
+            float forward = entry.getValue().getForwardSpeed();
+            float reverse = entry.getValue().getReverseSpeed();
+            if (forward > 0.0f) {
+                if (forward <= fastestForward) {
+                    found.add(Bundle.getMessage("SpeedNotRisingForward", setting));
+                }
+                fastestForward = Math.max(fastestForward, forward);
+            }
+            if (reverse > 0.0f) {
+                if (reverse <= fastestReverse) {
+                    found.add(Bundle.getMessage("SpeedNotRisingReverse", setting));
+                }
+                fastestReverse = Math.max(fastestReverse, reverse);
+            }
+        }
+        return found;
     }
 
     /**
@@ -1280,6 +1500,12 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
      */
 
     void cancelButton() {
+        stopRunTimer();
+        BrakingTest b = brakingTest;
+        brakingTest = null;
+        if (b != null) {
+            b.cancel();
+        }
         releaseThrottle();
         if (t != null) {
             t.removePropertyChangeListener(throttleListener);
@@ -1303,6 +1529,248 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
             middleBlockSensor.getSensor().removePropertyChangeListener(middleListener);
         }
         setButtonStates(true);
+    }
+
+    /**
+     * Show the selected roster entry's start delay, in seconds.
+     */
+    void showStartDelay() {
+        RosterEntry entry = selectedEntry();
+        RosterSpeedProfile sp = entry == null ? null : entry.getSpeedProfile();
+        startDelayForward.setText(sp == null ? "" : formatSeconds(sp.getStartDelay(true)));
+        startDelayReverse.setText(sp == null ? "" : formatSeconds(sp.getStartDelay(false)));
+        decoderStopForward.setText(sp == null ? "" : formatMm(sp.getDecoderStopDistance(true)));
+        decoderStopReverse.setText(sp == null ? "" : formatMm(sp.getDecoderStopDistance(false)));
+    }
+
+    /**
+     * Keep the decoder stopping distance typed in, in the selected roster
+     * entry's speed profile.
+     */
+    void keepDecoderStopDistance() {
+        RosterEntry entry = selectedEntry();
+        if (entry == null) {
+            return;
+        }
+        float forward = parseSeconds(decoderStopForward.getText());  // a plain number of 0 or more
+        float reverse = parseSeconds(decoderStopReverse.getText());
+        if (forward < 0.0f || reverse < 0.0f) {
+            JmriJOptionPane.showMessageDialog(this, Bundle.getMessage("ErrorDecoderStop"));
+            return;
+        }
+        RosterSpeedProfile sp = entry.getSpeedProfile();
+        if (sp == null) {
+            sp = new RosterSpeedProfile(entry);
+            entry.setSpeedProfile(sp);
+        }
+        sp.setDecoderStopDistance(true, forward);
+        sp.setDecoderStopDistance(false, reverse);
+        entry.updateFile();
+        Roster.getDefault().writeRoster();
+    }
+
+    private static String formatMm(float mm) {
+        return java.text.NumberFormat.getIntegerInstance().format(Math.round(mm));
+    }
+
+    /**
+     * Fill in the start delay from the selected roster entry's decoder
+     * settings, where they give one.
+     */
+    void startDelayFromDecoder() {
+        RosterEntry entry = selectedEntry();
+        if (entry == null) {
+            return;
+        }
+        float ms = jmri.jmrit.roster.DecoderStartDelay.fromRoster(entry);
+        if (ms < 0.0f) {
+            JmriJOptionPane.showMessageDialog(this, Bundle.getMessage("StartDelayNotInDecoder"));
+            return;
+        }
+        startDelayForward.setText(formatSeconds(ms));
+        startDelayReverse.setText(formatSeconds(ms));
+    }
+
+    /**
+     * Keep the start delay typed in, in the selected roster entry's speed
+     * profile.
+     */
+    void keepStartDelay() {
+        RosterEntry entry = selectedEntry();
+        if (entry == null) {
+            return;
+        }
+        float forward = parseSeconds(startDelayForward.getText());
+        float reverse = parseSeconds(startDelayReverse.getText());
+        if (forward < 0.0f || reverse < 0.0f) {
+            JmriJOptionPane.showMessageDialog(this, Bundle.getMessage("ErrorStartDelay"));
+            return;
+        }
+        RosterSpeedProfile sp = entry.getSpeedProfile();
+        if (sp == null) {
+            sp = new RosterSpeedProfile(entry);
+            entry.setSpeedProfile(sp);
+        }
+        sp.setStartDelay(true, forward * 1000.0f);
+        sp.setStartDelay(false, reverse * 1000.0f);
+        entry.updateFile();
+        Roster.getDefault().writeRoster();
+    }
+
+    private RosterEntry selectedEntry() {
+        RosterEntry[] entries = reBox.getSelectedRosterEntries();
+        return entries.length == 0 ? null : entries[0];
+    }
+
+    private static String formatSeconds(float ms) {
+        return java.text.NumberFormat.getNumberInstance().format(Math.round(ms / 100.0f) / 10.0f);
+    }
+
+    /**
+     * @param text seconds, such as "2.5"; empty means 0
+     * @return the seconds, or -1 if the text is not a number of 0 or more
+     */
+    static float parseSeconds(String text) {
+        if (text == null || text.trim().isEmpty()) {
+            return 0.0f;
+        }
+        try {
+            float s = java.text.NumberFormat.getNumberInstance().parse(text.trim()).floatValue();
+            return s >= 0.0f ? s : -1.0f;
+        } catch (java.text.ParseException e) {
+            return -1.0f;
+        }
+    }
+
+    /**
+     * Read the speeds to run the braking test at.
+     *
+     * @param text percentages of full throttle, separated by commas or spaces,
+     *             such as "40, 70"
+     * @return the throttle settings, 0 to 1; empty if the text is not a list
+     *         of percentages above 0 and up to 100
+     */
+    static List<Float> parseBrakingSpeeds(String text) {
+        List<Float> settings = new ArrayList<>();
+        if (text == null) {
+            return settings;
+        }
+        for (String part : text.trim().split("[,;\\s]+")) {
+            if (part.isEmpty()) {
+                continue;
+            }
+            float percent;
+            try {
+                percent = Float.parseFloat(part.replace("%", ""));
+            } catch (NumberFormatException e) {
+                return new ArrayList<>();
+            }
+            if (!(percent > 0.0f && percent <= 100.0f)) {
+                return new ArrayList<>();
+            }
+            settings.add(percent / 100.0f);
+        }
+        return settings;
+    }
+
+    /**
+     * Run the braking test, with the throttle and sensors set up.
+     */
+    void runBrakingTest() {
+        RosterSpeedProfile sp = re.getSpeedProfile();
+        Integer lowest = sp.getProfileSpeeds().isEmpty() ? null : sp.getProfileSpeeds().firstKey();
+        float slow = lowest == null ? 0.1f : Math.max(lowest / 1000.0f, t.getSpeedIncrement());
+        brakingTest = new BrakingTest(t, sp, sensorA.getSensor(), middleBlockSensor.getSensor(),
+                sensorB.getSensor(), profileBlockLength, brakingSettings, slow, new BrakingTest.Listener() {
+            @Override
+            public void status(String status) {
+                jmri.util.ThreadingUtil.runOnGUIEventually(() -> sourceLabel.setText(status));
+            }
+
+            @Override
+            public void finished(BrakingFit forward, BrakingFit reverse, int stoppedShort) {
+                jmri.util.ThreadingUtil.runOnGUIEventually(() -> brakingFinished(forward, reverse, stoppedShort));
+            }
+
+            @Override
+            public void failed(String reason) {
+                jmri.util.ThreadingUtil.runOnGUIEventually(() -> {
+                    if (brakingTest != null) {
+                        brakingTest = null;
+                        JmriJOptionPane.showMessageDialog(SpeedProfilePanel.this, reason);
+                    }
+                    releaseThrottle();
+                    setButtonStates(true);
+                });
+            }
+        }, System::nanoTime);
+        brakingTest.start();
+    }
+
+    /**
+     * Show what the braking test found, and keep it in the speed profile if
+     * the user wants.
+     */
+    private void brakingFinished(BrakingFit forward, BrakingFit reverse, int stoppedShort) {
+        brakingTest = null;
+        releaseThrottle();
+        String text = brakingResult(forward, reverse, stoppedShort);
+        if (forward == null && reverse == null) {
+            JmriJOptionPane.showMessageDialog(this, text);
+        } else if (JmriJOptionPane.showConfirmDialog(this, text, Bundle.getMessage("TitleBrakingTest"),
+                JmriJOptionPane.YES_NO_OPTION) == JmriJOptionPane.YES_OPTION) {
+            keepBraking(re.getSpeedProfile(), forward, reverse);
+            re.updateFile();
+            Roster.getDefault().writeRoster();
+        }
+        setButtonStates(true);
+    }
+
+    /**
+     * Keep what the braking test found in a speed profile: the deceleration,
+     * and the delay as the overrun time where it was found from the runs.
+     *
+     * @param sp      the speed profile
+     * @param forward the fit of the forward runs, or null
+     * @param reverse the fit of the reverse runs, or null
+     */
+    static void keepBraking(RosterSpeedProfile sp, BrakingFit forward, BrakingFit reverse) {
+        if (forward != null) {
+            sp.setBrakingDeceleration(true, forward.decelerationMms2);
+            sp.setBrakingBySpeed(true, forward.bySpeed);
+            if (forward.delayFitted) {
+                sp.setOverRunTimeForward(forward.delaySec * 1000.0f);
+            }
+        }
+        if (reverse != null) {
+            sp.setBrakingDeceleration(false, reverse.decelerationMms2);
+            sp.setBrakingBySpeed(false, reverse.bySpeed);
+            if (reverse.delayFitted) {
+                sp.setOverRunTimeReverse(reverse.delaySec * 1000.0f);
+            }
+        }
+    }
+
+    static String brakingResult(BrakingFit forward, BrakingFit reverse, int stoppedShort) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(brakingLine("LabelTestStepFwd", forward)).append('\n');
+        sb.append(brakingLine("LabelTestStepRev", reverse)).append('\n');
+        if (stoppedShort > 0) {
+            sb.append(Bundle.getMessage("BrakingStoppedShort", stoppedShort)).append('\n');
+        }
+        if (forward != null || reverse != null) {
+            sb.append(Bundle.getMessage("BrakingKeep"));
+        }
+        return sb.toString();
+    }
+
+    private static String brakingLine(String direction, BrakingFit fit) {
+        if (fit == null) {
+            return Bundle.getMessage("BrakingNone", Bundle.getMessage(direction));
+        }
+        return Bundle.getMessage(fit.delayFitted ? "BrakingFound" : "BrakingFoundGivenDelay",
+                Bundle.getMessage(direction), Math.round(fit.decelerationMms2), Math.round(fit.delaySec * 1000.0f),
+                fit.runsUsed, Math.round(fit.rmsErrorMm));
     }
 
     void testButton() {
@@ -1425,6 +1893,9 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
         if (sensorDelay.getText().length() > 0) {
             values.addContent(new Element("sensordelay").addContent(sensorDelay.getText()));
         }
+        if (runTimeout.getText().trim().length() > 0) {
+            values.addContent(new Element("runTimeout").addContent(runTimeout.getText().trim()));
+        }
         // Store values
         //if (sensorAPanel.getNamedBean(). > 0) {
         // Create sensors element
@@ -1511,6 +1982,9 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
                         break;
                     case "sensordelay":
                         sensorDelay.setText(e.getValue());
+                        break;
+                    case "runTimeout":
+                        runTimeout.setText(e.getValue());
                         break;
                     case "lengthUnit":
                         if ("IN".equals(e.getValue())) {

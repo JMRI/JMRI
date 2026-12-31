@@ -33,6 +33,7 @@ public class JsonUtilServiceFactory implements JsonServiceFactory<JsonUtilHttpSe
                 JSON.CONFIG_PROFILES,
                 JSON.SESSION_LOGIN,
                 JSON.SESSION_LOGOUT,
+                JSON.SESSION_CHANGE_PASSWORD,
                 JSON.VERSION
         };
     }

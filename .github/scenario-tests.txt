@@ -1,0 +1,2 @@
+# Tests that the Windows CI jobs leave out, as "Run Scenario Tests" runs them: see scripts/run_scenario_tests
+**/*ScenarioTest.java

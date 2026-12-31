@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/block/block-server.json",
     "title": "jmri-json-block-server-message",
     "type": "object",
     "description": "Data portion of message from JMRI to client for type \"block\"",
@@ -23,39 +24,20 @@
             "description": "Comment for the block"
         },
         "properties": {
-            "type": "array",
-            "description": "NamedBean properties of the block; each item has a single key, the property name, with the value as a string or null",
-            "items": {
-                "type": "object",
-                "minProperties": 1,
-                "maxProperties": 1,
-                "additionalProperties": {
-                    "type": [
-                        "string",
-                        "null"
-                    ]
-                }
-            }
+            "description": "NamedBean properties of the block",
+            "$ref": "../schema/namedBean-common.json#/$defs/namedBeanProperties"
         },
         "state": {
             "type": "integer",
             "description": "The state of the block: 0 if unknown, 2 if occupied, 4 if unoccupied, 8 if inconsistent"
         },
         "value": {
-            "type": [
-                "string",
-                "object",
-                "null"
-            ],
-            "description": "The block's value, usually the train in it: text, or an object if the value is an idTag, reporter or roster entry"
+            "description": "The block's value, usually the train in it: text, or an object if the value is an idTag, reporter or roster entry",
+            "$ref": "../schema/namedBean-common.json#/$defs/namedBeanValue"
         },
         "allocatedValue": {
-            "type": [
-                "string",
-                "object",
-                "null"
-            ],
-            "description": "The train the block is allocated to, for example by Dispatcher, which may not have reached it yet or may have left it: a roster entry, idTag or Reporter as an object, other values as text, or null if the block is not allocated or no value was given"
+            "description": "The train the block is allocated to, for example by Dispatcher, which may not have reached it yet or may have left it: a roster entry, idTag or Reporter as an object, other values as text, or null if the block is not allocated or no value was given",
+            "$ref": "../schema/namedBean-common.json#/$defs/namedBeanValue"
         },
         "sensor": {
             "type": [

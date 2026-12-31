@@ -465,7 +465,7 @@ public class DefaultRouteManagerXml extends jmri.managers.configurexml.AbstractN
                         if ( t == null ) {
                             log.error("could not find output Turnout {}", tSysName);
                         } else if (r.getLocked()) {
-                            t.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
+                            t.setLocked(r, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
                         }
                     }
                 }

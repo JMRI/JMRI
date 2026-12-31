@@ -3,6 +3,7 @@ package jmri.managers;
 import java.beans.*;
 import java.text.DecimalFormat;
 import java.util.*;
+import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -35,7 +36,10 @@ public abstract class AbstractManager<E extends NamedBean> extends VetoableChang
 
     // The data model consists of several components:
     // * The primary reference is _beans, a SortedSet of NamedBeans, sorted automatically on system name.
-    //      Currently that's implemented as a TreeSet; further performance work might change that
+    //      It can be read, as by a timer on the layout thread (Swing thread), while another thread adds
+    //      beans, as when a panel file is loaded at start-up: a reader sees each bean there throughout,
+    //      and may or may not see one added or removed meanwhile. Counting it takes time in proportion
+    //      to its size, so the number of beans is taken from _tsys as each is added.
     //      Live access is available as an unmodifiableSortedSet via getNamedBeanSet()
     // * The manager also maintains synchronized maps from SystemName -> NamedBean (_tsys) and UserName -> NamedBean (_tuser)
     //      These are not made available: get access through the manager calls
@@ -43,7 +47,7 @@ public abstract class AbstractManager<E extends NamedBean> extends VetoableChang
     // * Caches for the List<String> getSystemNameList() and List<E> getNamedBeanList() calls
 
     protected final SystemConnectionMemo memo;
-    protected final TreeSet<E> _beans;
+    protected final NavigableSet<E> _beans;
     protected final Hashtable<String, E> _tsys = new Hashtable<>();   // stores known E (NamedBean, i.e. Turnout) instances by system name
     protected final Hashtable<String, E> _tuser = new Hashtable<>();  // stores known E (NamedBean, i.e. Turnout) instances by user name
     protected final Map<String, Boolean> silencedProperties = new HashMap<>();
@@ -56,7 +60,7 @@ public abstract class AbstractManager<E extends NamedBean> extends VetoableChang
 
     public AbstractManager(SystemConnectionMemo memo) {
         this.memo = memo;
-        this._beans = new TreeSet<>(memo.getNamedBeanComparator(getNamedBeanClass()));
+        this._beans = new ConcurrentSkipListSet<>(memo.getNamedBeanComparator(getNamedBeanClass()));
         silenceableProperties.add(PROPERTY_BEANS);
         setRegisterSelf();
     }
@@ -221,7 +225,7 @@ public abstract class AbstractManager<E extends NamedBean> extends VetoableChang
         if (!silencedProperties.getOrDefault(PROPERTY_BEANS, false)) {
             fireIndexedPropertyChange(PROPERTY_BEANS, position, null, s);
         }
-        firePropertyChange(PROPERTY_LENGTH, null, _beans.size());
+        firePropertyChange(PROPERTY_LENGTH, null, _tsys.size());
         // listen for name and state changes to forward
         s.addPropertyChangeListener(this);
     }
@@ -231,7 +235,7 @@ public abstract class AbstractManager<E extends NamedBean> extends VetoableChang
         if (_beans.contains(s)) {
             // beans are often added in order, check the ends before counting
             if (_beans.last() == s) {
-                return _beans.size() - 1;
+                return _tsys.size() - 1;
             }
             if (_beans.first() == s) {
                 return 0;
@@ -306,7 +310,7 @@ public abstract class AbstractManager<E extends NamedBean> extends VetoableChang
         if (!silencedProperties.getOrDefault(PROPERTY_BEANS, false)) {
             fireIndexedPropertyChange(PROPERTY_BEANS, position, s, null);
         }
-        firePropertyChange(PROPERTY_LENGTH, null, _beans.size());
+        firePropertyChange(PROPERTY_LENGTH, null, _tsys.size());
     }
 
     /**

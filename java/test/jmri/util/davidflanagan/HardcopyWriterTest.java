@@ -324,7 +324,9 @@ public class HardcopyWriterTest {
                     false, HardcopyWriter.NO_PRINTING_PRINTER,
                     null, false, null, pagesize);
 
-            hcw = new HardcopyWriter(null, null, 10, .5 * 72, .5 * 72, .5 * 72, .5 * 7, null, null);
+            // the same page size as the others: without one, it would take the
+            // default printer's paper, eg. A4, whose lines are shorter than US Letter's
+            hcw = new HardcopyWriter(null, null, 10, .5 * 72, .5 * 72, .5 * 72, .5 * 7, null, pagesize);
 
             Assertions.assertEquals(hcwPreview.getCharactersPerLine(), hcwPrint.getCharactersPerLine(),
                     "Characters per line should match");

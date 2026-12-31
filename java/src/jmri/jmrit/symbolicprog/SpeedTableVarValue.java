@@ -91,6 +91,10 @@ public class SpeedTableVarValue extends VariableValue implements ChangeListener 
 
     List<JCheckBox> stepCheckBoxes;
 
+    // The parts of each representation made by getNewRep that listen to the CVs; dispose() disconnects them.
+    private final List<DecVariableValue> repValues = new ArrayList<>();
+    private final List<VarSlider> repSliders = new ArrayList<>();
+
     /**
      * Create the object with a "standard format ctor".
      * @param name name.
@@ -429,6 +433,7 @@ public class SpeedTableVarValue extends VariableValue implements ChangeListener 
             JSlider s = new VarSlider(models[i], cv, i + 1);
             s.setOrientation(JSlider.VERTICAL);
             s.addChangeListener(this);
+            repSliders.add((VarSlider) s);
 
             ValueState currentState = cv.getState();
             int currentValue = cv.getValue();
@@ -438,6 +443,7 @@ public class SpeedTableVarValue extends VariableValue implements ChangeListener 
                     _cvMap, _status, "");
             decVal.setValue(currentValue);
             decVal.setState(currentState);
+            repValues.add(decVal);
 
             Component v = decVal.getCommonRep();
             String start = ResourceBundle.getBundle("jmri.jmrit.symbolicprog.SymbolicProgBundle").getString("TextStep")
@@ -950,15 +956,18 @@ public class SpeedTableVarValue extends VariableValue implements ChangeListener 
                     + " " + step;
             setToolTipText(CvUtil.addCvDescription(start, "CV " + var.number(), null));
             // listen for changes to original state
-            _var.addPropertyChangeListener(new java.beans.PropertyChangeListener() {
-                @Override
-                public void propertyChange(java.beans.PropertyChangeEvent e) {
-                    originalPropertyChanged(e);
-                }
-            });
+            _var.addPropertyChangeListener(cvListener);
         }
 
         CvValue _var;
+        private final java.beans.PropertyChangeListener cvListener = this::originalPropertyChanged;
+
+        /**
+         * Stop listening to the CV.
+         */
+        void dispose() {
+            _var.removePropertyChangeListener(cvListener);
+        }
 
         void originalPropertyChanged(java.beans.PropertyChangeEvent e) {
             if (log.isDebugEnabled()) {
@@ -988,7 +997,16 @@ public class SpeedTableVarValue extends VariableValue implements ChangeListener 
             _cvMap.get(cvList[i]).removePropertyChangeListener(this);
         }
 
-        // do something about the VarSlider objects
+        // the sliders and values of each representation listen to the CVs too
+        for (VarSlider s : repSliders) {
+            s.removeChangeListener(this);
+            s.dispose();
+        }
+        repSliders.clear();
+        for (DecVariableValue v : repValues) {
+            v.dispose();
+        }
+        repValues.clear();
     }
 
     // initialize logging

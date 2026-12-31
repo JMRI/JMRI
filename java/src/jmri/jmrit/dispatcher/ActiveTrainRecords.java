@@ -40,10 +40,11 @@ final class ActiveTrainRecords {
     @Nonnull
     @InvokeOnLayoutThread
     static TrainRecord link(@Nonnull ActiveTrain at) {
-        InstanceManager.getDefault(jmri.jmrit.trainrecord.TrainTrackingMeasurements.class); // measure trains as they run
+        InstanceManager.getDefault(jmri.jmrit.trainrecord.TrainTrackingAdvice.class); // measure trains, and advise
         TrainRecord record = find(at);
         at.setTrainRecord(record);
         jmri.jmrit.trainrecord.swing.WarningDialog.start(); // show train tracking's warnings
+        jmri.jmrit.trainrecord.TrainHolds.startIfChosen(); // hold Blocks a train may still be in, if chosen
         Block start = at.getStartBlock();
         if (start != null && start.getState() == Block.OCCUPIED && !record.getBlocks().contains(start)) {
             record.place(List.of(start), false, TrainRecord.Reason.Rule.PLACED_BY_DISPATCHER);

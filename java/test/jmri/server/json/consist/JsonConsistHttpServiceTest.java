@@ -76,6 +76,33 @@ public class JsonConsistHttpServiceTest {
         JUnitAppender.assertWarnMessageStartingWith("JSON Validation Error");
     }
 
+    /**
+     * What the server sends for a consist is a valid message from a client. The
+     * sizeLimit is read only and is ignored, whatever its value.
+     *
+     * @throws JsonException if unexpected exception occurs
+     */
+    @Test
+    public void testReadOnlyPropertiesAreIgnored() throws JsonException {
+        JsonSchemaServiceCache cache = InstanceManager.getDefault(JsonSchemaServiceCache.class);
+        InstanceManager.getDefault(ConsistManager.class).getConsist(new DccLocoAddress(3, false))
+                .add(new DccLocoAddress(1234, true), true);
+        JsonConsistHttpService service = new JsonConsistHttpService(mapper);
+        ObjectNode before = service.doGet(JsonConsist.CONSIST, "3", mapper.createObjectNode(), request)
+                .path(JSON.DATA).deepCopy();
+
+        assertDoesNotThrow(() -> cache.validateData(JsonConsist.CONSIST, before, false, request));
+        service.doPost(JsonConsist.CONSIST, "3", before, request);
+        assertEquals(before, service.doGet(JsonConsist.CONSIST, "3", mapper.createObjectNode(), request)
+                .path(JSON.DATA));
+
+        ObjectNode sizeLimit = before.deepCopy().put(JSON.SIZE_LIMIT, 1);
+        assertDoesNotThrow(() -> cache.validateData(JsonConsist.CONSIST, sizeLimit, false, request));
+        service.doPost(JsonConsist.CONSIST, "3", sizeLimit, request);
+        assertEquals(before, service.doGet(JsonConsist.CONSIST, "3", mapper.createObjectNode(), request)
+                .path(JSON.DATA), "sizeLimit is read only");
+    }
+
     @BeforeEach
     public void setUp(@TempDir File folder) throws IOException {
         JUnitUtil.setUp();

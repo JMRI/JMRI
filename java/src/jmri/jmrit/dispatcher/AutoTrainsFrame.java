@@ -286,6 +286,19 @@ public class AutoTrainsFrame extends jmri.util.JmriJFrame {
         private JSlider speedSlider;
         private JButton manualButton;
 
+        /*
+         * Listens to the train's throttle, once: a listener left on it keeps
+         * the throttle in use after the train has ended.
+         */
+        private void listenToThrottle() {
+            if (throttleListener != null && throttle == autoActiveTrain.getThrottle()) {
+                return;
+            }
+            throttle = autoActiveTrain.getThrottle();
+            throttleListener = this::handleThrottleListen;
+            jmri.InstanceManager.throttleManagerInstance().attachListener(throttle.getLocoAddress(), throttleListener);
+        }
+
         private void handleThrottleListen(java.beans.PropertyChangeEvent e) {
             if (!e.getPropertyName().equals(Throttle.SPEEDSETTING) && !e.getPropertyName().equals(Throttle.ISFORWARD)) {
                 return; // ignore if not speed or direction
@@ -384,19 +397,13 @@ public class AutoTrainsFrame extends jmri.util.JmriJFrame {
                     throttleStatus.setVisible(false);
                     jmri.InstanceManager.throttleManagerInstance().removeListener(throttle.getLocoAddress(),
                             throttleListener);
+                    throttleListener = null;
                 } else if (newValue == ActiveTrain.AUTOMATIC) {
                     log.trace("[{}]:Set auto", autoActiveTrain.getActiveTrain().getActiveTrainName());
                     if (throttle == null && autoActiveTrain.getThrottle() != null
                             || oldValue == ActiveTrain.DISPATCHED) {
                         log.trace("[{}]:Set new throttle", autoActiveTrain.getActiveTrain().getActiveTrainName());
-                        throttle = autoActiveTrain.getThrottle();
-                        throttleListener = new java.beans.PropertyChangeListener() {
-                            @Override
-                            public void propertyChange(java.beans.PropertyChangeEvent e) {
-                                handleThrottleListen(e);
-                            }
-                        };
-                        jmri.InstanceManager.throttleManagerInstance().attachListener(throttle.getLocoAddress(), throttleListener);
+                        listenToThrottle();
                         rosterEntry = autoActiveTrain.getRosterEntry();
                         setStatusLabelWidth();
                         stopButton.setText(Bundle.getMessage("StopButton"));
@@ -433,14 +440,7 @@ public class AutoTrainsFrame extends jmri.util.JmriJFrame {
                     log.trace("[{}]:Set auto STATUS RUNNING", autoActiveTrain.getActiveTrain().getActiveTrainName());
                     if (throttle == null && autoActiveTrain.getThrottle() != null) {
                         log.debug("[{}]:Set new throttle", autoActiveTrain.getActiveTrain().getActiveTrainName());
-                        throttle = autoActiveTrain.getThrottle();
-                        throttleListener = new java.beans.PropertyChangeListener() {
-                            @Override
-                            public void propertyChange(java.beans.PropertyChangeEvent e) {
-                                handleThrottleListen(e);
-                            }
-                        };
-                        jmri.InstanceManager.throttleManagerInstance().attachListener(throttle.getLocoAddress(), throttleListener);
+                        listenToThrottle();
                         rosterEntry = autoActiveTrain.getRosterEntry();
                         setStatusLabelWidth();
                     }
@@ -496,7 +496,10 @@ public class AutoTrainsFrame extends jmri.util.JmriJFrame {
                 forwardButton.setVisible(false);
                 reverseButton.setVisible(false);
                 speedSlider.setVisible(false);
-                autoActiveTrain.restoreSavedSpeedAndDirection();
+                // it goes on from a stand at the speed for where it is now, not the one it had when it was taken
+                // over, which could take it past where it has to stop
+                autoActiveTrain.getAutoEngineer().setHalt(true);
+                autoActiveTrain.setForward(autoActiveTrain.getSavedDirection());
                 // autoActiveTrain.setForward(!autoActiveTrain.getRunInReverse());
                 if ((activeTrain.getStatus() == ActiveTrain.RUNNING) ||
                         (activeTrain.getStatus() == ActiveTrain.WAITING)) {
@@ -504,6 +507,19 @@ public class AutoTrainsFrame extends jmri.util.JmriJFrame {
                 }
             }
             pack();
+        }
+
+        // run automatically again only once the turnouts of its Sections, which may have been changed, are set for it
+        private void toManualOrAuto() {
+            if (activeTrain.getMode() != ActiveTrain.MANUAL) {
+                manualAutoTrain();
+                return;
+            }
+            autoActiveTrain.setTurnoutsAgain(() -> {
+                if (activeTrain.getMode() == ActiveTrain.MANUAL) {
+                    manualAutoTrain();
+                }
+            });
         }
 
         private JToolBar componentJPanel;
@@ -521,7 +537,7 @@ public class AutoTrainsFrame extends jmri.util.JmriJFrame {
             stopButton.addActionListener(e -> stopResume());
             manualButton = new JButton(Bundle.getMessage("ToManualButton"));
             componentJPanel.add(manualButton);
-            manualButton.addActionListener(e -> manualAutoTrain());
+            manualButton.addActionListener(e -> toManualOrAuto());
             resumeAutoRunningButton = new JButton(Bundle.getMessage("ResumeAutoButton"));
             componentJPanel.add(resumeAutoRunningButton);
             resumeAutoRunningButton.addActionListener(e -> resumeAutoOperation());
@@ -597,6 +613,14 @@ public class AutoTrainsFrame extends jmri.util.JmriJFrame {
                             );
                         return;
                     }
+                    Block tooSoon = autoActiveTrain.getBlockAheadOccupiedTooSoon();
+                    if (tooSoon != null && JmriJOptionPane.showConfirmDialog(this,
+                            Bundle.getMessage("AutoTrainsFrameBlockAheadTooSoon", tooSoon.getDisplayName()),
+                            Bundle.getMessage("ResumeAutoButton"), JmriJOptionPane.YES_NO_OPTION)
+                            != JmriJOptionPane.YES_OPTION) {
+                        // something else is in it: the train goes on by itself when it clears
+                        return;
+                    }
 
                     boolean tmpIsForward = true;
                     if ( autoActiveTrain.getRunInReverse() !=  at.isTransitReversed()) {
@@ -627,11 +651,19 @@ public class AutoTrainsFrame extends jmri.util.JmriJFrame {
                                 log.info("rturneded[{}]",retval);
                         }
                     }
+                    Block another = autoActiveTrain.getBlockHeldByAnother();
+                    if (another != null && JmriJOptionPane.showConfirmDialog(this,
+                            Bundle.getMessage("AutoTrainsFrameOnlyThisTrain", another.getDisplayName(), at.getTrainName()),
+                            Bundle.getMessage("ResumeAutoButton"),
+                            JmriJOptionPane.YES_NO_OPTION) == JmriJOptionPane.YES_OPTION) {
+                        autoActiveTrain.setInNextBlock(another);
+                    }
                     autoActiveTrain.getAutoEngineer().setHalt(false);
                     at.setStatus(autoActiveTrain.getSavedStatus());
                     if (at.getStatus() == ActiveTrain.STOPPED) {
                         at.setStatus(ActiveTrain.WAITING);
                     }
+                    autoActiveTrain.resumedByOperator();
                     if ((at.getStatus() == ActiveTrain.RUNNING) || (at.getStatus() == ActiveTrain.WAITING)) {
                         autoActiveTrain.setSpeedBySignal();
                     }

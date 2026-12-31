@@ -37,6 +37,15 @@ public class TreePanelTest {
         TreeModel.instance().terminateThreads();
     }
 
+    private static final java.util.List<String> EXPECTED = java.util.List.of(
+            "Found unknown Windows version",
+            "Attempting to use default windows plug-in.",
+            "unable to show help page package.jmri.jmrix.jinput.treemodel.TreeFrame",
+            "loading of HID System failed",
+            "No controllers found",
+            "Failed to find expected library",
+            "TreeModelTest caught");
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();
@@ -44,10 +53,11 @@ public class TreePanelTest {
 
     @AfterEach
     public void tearDown() {
-        JUnitAppender.suppressWarnMessageStartsWith("Found unknown Windows version: Windows 1");
-        JUnitAppender.suppressWarnMessage("Attempting to use default windows plug-in.");
-        JUnitAppender.suppressWarnMessage("unable to show help page package.jmri.jmrix.jinput.treemodel.TreeFrame due to:");
-        JUnitAppender.suppressWarnMessage("loading of HID System failed");
+        // What JInput and the help system log depends on the computer: which
+        // messages, at which level (the help page error is an ERROR on
+        // Windows, a WARN elsewhere) and in which order. Accept any of these
+        // in any order; JUnitUtil.tearDown() fails on anything else.
+        JUnitAppender.suppressMessagesContaining(EXPECTED.toArray(new String[0]));
         JUnitUtil.tearDown();
     }
 

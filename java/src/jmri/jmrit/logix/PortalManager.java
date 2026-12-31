@@ -136,7 +136,18 @@ public class PortalManager implements jmri.InstanceManagerAutoDefault, PropertyC
         log.debug("property = {}", propertyName);
         if (Portal.PROPERTY_PORTAL_DELETE.equals(propertyName)) {
             deletePortal(portal);
+        } else if (Portal.PROPERTY_NAME_CHANGE.equals(propertyName)) {
+            renamePortal(portal, e.getOldValue());
         }
+    }
+
+    /**
+     * A Portal has a new name: it is found by that name from now on, and its
+     * old name is free for another Portal.
+     */
+    private synchronized void renamePortal(Portal portal, Object oldName) {
+        _portalMap.remove(oldName, portal);
+        _portalMap.put(portal.getName(), portal);
     }
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(PortalManager.class);

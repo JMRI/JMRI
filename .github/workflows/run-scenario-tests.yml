@@ -1,0 +1,57 @@
+# This workflow will build a Java project with Maven-Ant then run individually-flagged tests
+# For more information see: https://help.github.com/actions/language-and-framework-guides/building-and-testing-java-with-maven
+
+name: Run Scenario Tests
+
+on: [ push, pull_request ]
+#  push:
+#    branches: [ master ]
+#  pull_request:
+#    branches: [ master ]
+
+# Pull requests: one run per PR. A new push to a PR cancels that PR's older run, so a superseded
+# run doesn't hold a runner.
+# Branch pushes, master included: one run per branch, and at most one waiting. A run that has
+# started always finishes. While it runs, a newer push to the same branch waits, and a later push
+# replaces the waiting one (GitHub's default for a concurrency group without cancel-in-progress).
+# So a burst of merges runs at most twice (on its first commit and its newest), not once per
+# commit, leaving more of the runners, which all JMRI workflows share, for pull requests. The
+# cost: a commit whose waiting run was replaced has no result of its own; the next run tests it
+# together with the commits after it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+
+    # Linux: GitHub's macOS (Apple-silicon) runners are often short of capacity, and jobs then fail without
+    # running. None of these tests is macOS-specific; the GUI tests get a virtual screen from xvfb-run below.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+    - uses: actions/checkout@v7
+    - name: Set up JDK 11
+      uses: actions/setup-java@v6
+      with:
+        distribution: 'zulu'
+        java-version: 11
+        # problem-matcher=false disable annotations viewing PRs
+        problem-matcher: false
+    - name: Cache Maven packages
+      uses: actions/cache@v6
+      with:
+        path: ~/.m2
+        key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}
+        restore-keys: ${{ runner.os }}-m2
+    - name: Build and Run
+      run: |
+        # compile code and tests
+        mvn antrun:run -Danttarget=tests
+        # run individual tests on a virtual screen; without one, the GUI tests skip themselves and still pass
+        ./scripts/run_scenario_tests
+    - name: Show how to rerun intermittent failures
+      if: ${{ failure() && github.event_name == 'pull_request' }}
+      shell: bash
+      run: tee -a "$GITHUB_STEP_SUMMARY" < .github/scripts/rerun-failed-hint.md

@@ -58,6 +58,20 @@ public class DeadlockCheck {
     /** The default number of arrangements searched before giving up. */
     public static final int DEFAULT_BUDGET = 200000;
 
+    /**
+     * The waiting train can't go within the number of moves asked about.
+     *
+     * @since 5.19.4
+     */
+    public static final int NO_WAY = -1;
+
+    /**
+     * Whether the waiting train can go wasn't found out within the limits.
+     *
+     * @since 5.19.4
+     */
+    public static final int NOT_KNOWN = -2;
+
     /** One Section a train may use at a step of its route. */
     public static final class Option {
 
@@ -414,6 +428,95 @@ public class DeadlockCheck {
         return false;
     }
 
+    /**
+     * How many moves of the other trains it takes, at the least, until a
+     * train that is waiting can make its next move with every train still able
+     * to keep running. Only moves that leave the trains able to keep running
+     * are counted, as no others are given.
+     *
+     * @param waiting the route of the train that is waiting
+     * @param start   where each train is
+     * @param cache   what earlier checks of the same routes, with no obstacles, found
+     * @param most    the most moves of interest
+     * @param limit   the most arrangements to look at
+     * @param limitMs the longest to look, in milliseconds
+     * @return the number of moves, 0 if it can move with the trains as they
+     *         are; {@link #NO_WAY} if it can't within that many moves; or
+     *         {@link #NOT_KNOWN} if the limits were reached before that was known
+     * @since 5.19.4
+     */
+    public int movesUntilItCanGo(@Nonnull Route waiting, @Nonnull Map<Route, Position> start,
+            @Nonnull ArrangementCache cache, int most, int limit, long limitMs) {
+        long end = System.nanoTime() + limitMs * 1000000;
+        List<Route> routes = new ArrayList<>(start.keySet());
+        Set<List<Object>> seen = new HashSet<>();
+        List<Map<Route, Position>> level = new ArrayList<>();
+        Map<Route, Position> first = normalised(routes, start);
+        seen.add(key(routes, first));
+        level.add(first);
+        for (int moved = 0; !level.isEmpty(); moved++) {
+            for (Map<Route, Position> state : level) {
+                List<Map<Route, Position>> its = movesKeepingAllRunning(waiting, state, cache);
+                if (its == null || System.nanoTime() - end > 0) {
+                    return NOT_KNOWN;
+                }
+                if (!its.isEmpty()) {
+                    return moved;
+                }
+            }
+            if (moved >= most) {
+                break;
+            }
+            List<Map<Route, Position>> next = new ArrayList<>();
+            for (Map<Route, Position> state : level) {
+                for (Route r : routes) {
+                    if (r == waiting) {
+                        continue;
+                    }
+                    List<Map<Route, Position>> others = movesKeepingAllRunning(r, state, cache);
+                    if (others == null || System.nanoTime() - end > 0) {
+                        return NOT_KNOWN;
+                    }
+                    for (Map<Route, Position> s : others) {
+                        Map<Route, Position> n = normalised(routes, s);
+                        if (seen.add(key(routes, n))) {
+                            if (seen.size() > limit) {
+                                return NOT_KNOWN;
+                            }
+                            next.add(n);
+                        }
+                    }
+                }
+            }
+            level = next;
+        }
+        return NO_WAY;
+    }
+
+    /*
+     * The arrangements one move of a train leads to from which every train can
+     * keep running, or null if a check gave up before it knew.
+     */
+    private List<Map<Route, Position>> movesKeepingAllRunning(Route r, Map<Route, Position> state,
+            ArrangementCache cache) {
+        List<Map<Route, Position>> found = new ArrayList<>();
+        Position p = state.get(r);
+        if (!r.isEnd(p.getProgress())) {
+            for (Move m : moves(r, p, state)) {
+                Map<Route, Position> s = new LinkedHashMap<>(state);
+                s.put(r, m.getTo());
+                Result result = check(s, cache);
+                if (result == Result.GAVE_UP) {
+                    return null;
+                }
+                if (result == Result.SAFE) {
+                    found.add(s);
+                }
+            }
+        }
+        return found;
+    }
+
     private Result checkGroup(Map<Route, Position> start, ArrangementCache cache, Object group) {
         List<Route> routes = new ArrayList<>(start.keySet());
         Map<Route, Position> first = normalised(routes, start);
@@ -422,7 +525,7 @@ public class DeadlockCheck {
         if (answer != null) {
             return answer ? Result.SAFE : Result.UNSAFE;
         }
-        if (keepsRunningInTurn(routes, start)) {
+        if (keepsRunningInTurn(routes, start) || findsRound(routes, start, cache, group)) {
             cache.put(firstKey, true);
             return Result.SAFE;
         }
@@ -504,6 +607,167 @@ public class DeadlockCheck {
     }
 
     private static final int QUICK_TRIES = 6;
+
+    /*
+     * A search for the same kind of cycle as the quick try, but one that goes
+     * back when it is stuck: depth first, from the trains as they are, trying
+     * first the moves of a train that ends, which is then out of the way, then
+     * those of the looping train furthest behind as a part of its lap. It
+     * shows the trains can keep running when it comes back to an
+     * arrangement on the way it has taken with every looping train having moved
+     * since and every other train at its end, or reaches an arrangement where
+     * every train has ended. Each arrangement is entered once, and at most as
+     * many as the full search may list. Not finding a cycle shows nothing: the
+     * full search decides, as before. So no answer changes; only "safe" can come
+     * sooner, which is the answer that lets a train go.
+     */
+    private boolean findsRound(List<Route> routes, Map<Route, Position> start, ArrangementCache cache, Object group) {
+        int n = routes.size();
+        Map<List<Object>, Frame> onPath = new HashMap<>();
+        Set<List<Object>> entered = new HashSet<>();
+        Deque<Frame> path = new ArrayDeque<>();
+        Map<Route, Position> first = normalised(routes, start);
+        Frame root = new Frame(first, key(routes, first, group), new int[n]);
+        onPath.put(root.key, root);
+        entered.add(root.key);
+        path.push(root);
+        while (!path.isEmpty()) {
+            Frame f = path.peek();
+            if (f.next == null) {
+                f.next = nextMoves(routes, f);
+                if (f.next.isEmpty() && allEnded(routes, f.state)) {
+                    return found(path, cache);
+                }
+            }
+            if (f.tried >= f.next.size()) {
+                path.pop();
+                onPath.remove(f.key);
+                f.next = null;
+                continue;
+            }
+            Frame g = f.after(routes, f.next.get(f.tried++), group);
+            Frame before = onPath.get(g.key);
+            if (before != null) {
+                if (everyTrainMoved(routes, g.state, before.moved, g.moved)) {
+                    return found(path, cache);
+                }
+                continue;
+            }
+            Boolean known = cache.get(g.key);
+            if (known != null) {
+                if (known) {
+                    return found(path, cache);  // from there the trains are known to keep running
+                }
+                continue;   // known not to
+            }
+            if (!entered.add(g.key)) {
+                continue;
+            }
+            if (entered.size() >= budget) {
+                return false;
+            }
+            onPath.put(g.key, g);
+            path.push(g);
+        }
+        return false;
+    }
+
+    /*
+     * The trains can keep running from every arrangement on the way found, the
+     * same way: note them all, so that a later check, after the trains have
+     * moved along it, finds the answer at once.
+     */
+    private static boolean found(Deque<Frame> path, ArrangementCache cache) {
+        for (Frame f : path) {
+            cache.put(f.key, true);
+        }
+        return true;
+    }
+
+    /* One arrangement on the way the search has taken: how far each train has moved to reach it, and the moves on from it. */
+    private static final class Frame {
+        final Map<Route, Position> state;
+        final List<Object> key;
+        final int[] moved;
+        List<TrainMove> next;
+        int tried;
+
+        Frame(Map<Route, Position> state, List<Object> key, int[] moved) {
+            this.state = state;
+            this.key = key;
+            this.moved = moved;
+        }
+
+        /* The arrangement after one of the moves on from this one, made only when it is tried. */
+        Frame after(List<Route> routes, TrainMove tm, Object group) {
+            Route r = routes.get(tm.train);
+            Position p = state.get(r);
+            Map<Route, Position> s = new LinkedHashMap<>(state);
+            s.put(r, normalised(r, tm.move.getTo()));
+            int[] m = moved.clone();
+            m[tm.train] += tm.move.getTo().getProgress() - p.getProgress();   // steps along the route
+            return new Frame(s, key(routes, s, group), m);
+        }
+    }
+
+    /* A move of one train. */
+    private static final class TrainMove {
+        final int train;
+        final Move move;
+
+        TrainMove(int train, Move move) {
+            this.train = train;
+            this.move = move;
+        }
+    }
+
+    /* The moves on from an arrangement: those of trains that end first, then of the train furthest behind as a part of its lap. */
+    private List<TrainMove> nextMoves(List<Route> routes, Frame f) {
+        List<Integer> order = new ArrayList<>();
+        for (int t = 0; t < routes.size(); t++) {
+            order.add(t);
+        }
+        order.sort((a, b) -> {
+            boolean la = routes.get(a).isLooping();
+            boolean lb = routes.get(b).isLooping();
+            if (la != lb) {
+                return la ? 1 : -1;   // a train that ends first: once at its end it is out of the way
+            }
+            return Long.compare((long) f.moved[a] * routes.get(b).size(),
+                (long) f.moved[b] * routes.get(a).size());
+        });
+        List<TrainMove> next = new ArrayList<>();
+        for (int t : order) {
+            Route r = routes.get(t);
+            Position p = f.state.get(r);
+            if (r.isEnd(p.getProgress())) {
+                continue;
+            }
+            for (Move m : moves(r, p, f.state)) {
+                next.add(new TrainMove(t, m));
+            }
+        }
+        return next;
+    }
+
+    private static boolean allEnded(List<Route> routes, Map<Route, Position> state) {
+        for (Route r : routes) {
+            if (r.isLooping() || !r.isEnd(state.get(r).getProgress())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean everyTrainMoved(List<Route> routes, Map<Route, Position> state, int[] before, int[] now) {
+        for (int t = 0; t < routes.size(); t++) {
+            Route r = routes.get(t);
+            if (r.isLooping() ? now[t] <= before[t] : !r.isEnd(state.get(r).getProgress())) {
+                return false;
+            }
+        }
+        return true;
+    }
 
     private boolean runInTurn(List<Route> routes, Map<Route, Position> start, Random random) {
         Map<Route, Position> state = normalised(routes, start);

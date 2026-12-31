@@ -1,6 +1,7 @@
 package jmri.jmrit.display.layoutEditor;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 import javax.annotation.CheckForNull;
@@ -188,6 +189,10 @@ public final class ConnectivityUtil {
         }
 
         List<LayoutConnectivity> cList = auxTools.getConnectivityList(currLayoutBlock);
+        if (cList.stream().filter(lc -> lc.getBlock1() == prevLayoutBlock || lc.getBlock2() == prevLayoutBlock).count() > 1) {
+            // the two Blocks meet in more than one place: first, any from which the track leads to the next Block
+            cList.sort(Comparator.comparing(lc -> !TrackThroughBlock.leads(lc, currLayoutBlock, nextLayoutBlock)));
+        }
         HitPointType cType;
         // initialize the connectivity search, processing a turnout in this block if it is present
         boolean notFound = true;
@@ -395,7 +400,8 @@ public final class ConnectivityUtil {
                                 // exits Block at C, either Double or RH
                                 result.add(new LayoutTrackExpectedState<>((LayoutTurnout) cObject, Turnout.THROWN));
                                 trackSegment = null;
-                            } else if (lt.getLayoutBlockB() == currLayoutBlock) {
+                            } else if (lt.getLayoutBlockB() == currLayoutBlock
+                                    && !TrackThroughBlock.mustCrossOver(lt, cType, currLayoutBlock, nextLayoutBlock)) {
                                 // block continues at B
                                 result.add(new LayoutTrackExpectedState<>((LayoutTurnout) cObject, Turnout.CLOSED));
                                 trackSegment = (TrackSegment) lt.getConnectB();
@@ -430,7 +436,8 @@ public final class ConnectivityUtil {
                                 // exits Block at D, either Double or LH
                                 result.add(new LayoutTrackExpectedState<>((LayoutTurnout) cObject, Turnout.THROWN));
                                 trackSegment = null;
-                            } else if (lt.getLayoutBlock() == currLayoutBlock) {
+                            } else if (lt.getLayoutBlock() == currLayoutBlock
+                                    && !TrackThroughBlock.mustCrossOver(lt, cType, currLayoutBlock, nextLayoutBlock)) {
                                 // block continues at A
                                 result.add(new LayoutTrackExpectedState<>((LayoutTurnout) cObject, Turnout.CLOSED));
                                 trackSegment = (TrackSegment) lt.getConnectA();
@@ -465,7 +472,8 @@ public final class ConnectivityUtil {
                                 // exits Block at A, either Double or RH
                                 result.add(new LayoutTrackExpectedState<>((LayoutTurnout) cObject, Turnout.THROWN));
                                 trackSegment = null;
-                            } else if (lt.getLayoutBlockD() == currLayoutBlock) {
+                            } else if (lt.getLayoutBlockD() == currLayoutBlock
+                                    && !TrackThroughBlock.mustCrossOver(lt, cType, currLayoutBlock, nextLayoutBlock)) {
                                 // block continues at D
                                 result.add(new LayoutTrackExpectedState<>((LayoutTurnout) cObject, Turnout.CLOSED));
                                 trackSegment = (TrackSegment) lt.getConnectD();
@@ -500,7 +508,8 @@ public final class ConnectivityUtil {
                                 // exits Block at B, either Double or LH
                                 result.add(new LayoutTrackExpectedState<>((LayoutTurnout) cObject, Turnout.THROWN));
                                 trackSegment = null;
-                            } else if (lt.getLayoutBlockC() == currLayoutBlock) {
+                            } else if (lt.getLayoutBlockC() == currLayoutBlock
+                                    && !TrackThroughBlock.mustCrossOver(lt, cType, currLayoutBlock, nextLayoutBlock)) {
                                 // block continues at C
                                 result.add(new LayoutTrackExpectedState<>((LayoutTurnout) cObject, Turnout.CLOSED));
                                 trackSegment = (TrackSegment) lt.getConnectC();

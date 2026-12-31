@@ -3,7 +3,6 @@ package jmri.server.json.message;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
-import java.io.IOException;
 import javax.servlet.http.HttpServletResponse;
 import jmri.server.json.JSON;
 import jmri.server.json.JsonException;
@@ -46,12 +45,8 @@ public class JsonMessageHttpService extends JsonHttpService {
                         request.id);
             case JsonMessage.MESSAGE:
                 if (server) {
-                    try {
-                        return doSchema(type, server,
-                                this.mapper.readTree(this.getClass().getClassLoader().getResourceAsStream("jmri/server/json/message/message-server.json")), request.id);
-                    } catch (IOException ex) {
-                        throw new JsonException(500, ex, request.id);
-                    }
+                    return doSchema(type, server,
+                            readSchema("jmri/server/json/message/message-server.json", request.id), request.id);
                 } else {
                     throw new JsonException(HttpServletResponse.SC_BAD_REQUEST, Bundle.getMessage(request.locale, "NotAClientType", type), request.id);
                 }

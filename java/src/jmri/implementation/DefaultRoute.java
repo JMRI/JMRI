@@ -788,7 +788,7 @@ public class DefaultRoute extends AbstractNamedBean implements Route, java.beans
     private void lockTurnouts(boolean lock) {
         // determine if turnout should be locked
         for (int i = 0; i < _outputTurnoutList.size(); i++) {
-            _outputTurnoutList.get(i).getTurnout().setLocked(
+            _outputTurnoutList.get(i).getTurnout().setLocked(this,
                 Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, lock);
         }
     }

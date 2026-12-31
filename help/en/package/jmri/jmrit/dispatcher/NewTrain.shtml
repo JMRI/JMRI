@@ -236,7 +236,12 @@
 
                 <li><a id="trainDetectionHeadOnly"></a><strong>Head Only</strong> Only the head of the
                 train can be detected. The same as <strong>Head and Tail</strong> with the addition
-                that section or any part of the section may not be reused if occupied.</li>
+                that section or any part of the section may not be reused if occupied.<br>
+                <span class="since">since 5.19.4</span>Such a train is stopped as it enters the last
+                Section of its Transit, or stopped part way along it, so it can come to rest with its
+                tail still in the Sections behind. When its trip ends, the Sections it may still be standing in, going by its
+                <a href="#trainlength">length</a>, stay allocated to it until it is terminated or sets
+                off again, so that no other train is sent into them.</li>
               </ul>
               <p>See <strong><a href="#trainlength">Train Length</a></strong> for more AutoTrain
               stopping information.</p>
@@ -298,10 +303,20 @@
           <p>Check <strong>Reverse at End</strong> to set up the Active Train for back and forth
           running. With <strong>Reverse at End</strong> selected, when an Active Train is has
           reached the end of its Transit, the Transit direction is reversed, and the Train backs up
-          through the Transit to its starting point. For back and forth running, the Transit should
+          through the Transit to its starting point: the Section it was started in, also where that
+          isn't the first of the Transit. For back and forth running, the Transit should
           have at least three Sections, one at each end and at least one in the middle, and the
           Active Train should fit into each of the end Sections. Continuous back and forth running
           is accomplished by also checking <strong>Reset when Done</strong>.</p>
+        </li>
+
+        <li>
+          <p>Check <strong>Terminate when Done</strong> to have the Active Train terminated once it
+          has reached the end of its Transit and stopped: its Sections are released, and any of its
+          Transit actions not yet run are cancelled. Enter a <strong>Next train info file</strong>
+          to have Dispatcher load that train info file 2 seconds after the train is terminated, with
+          the same roster entry or DCC address, for example for the return trip. Leave it blank for
+          none.</p>
         </li>
 
         <li>Enter a <strong>Priority</strong> for the Active Train relative to other Active Trains.
@@ -332,6 +347,11 @@
           automatically start at the specified fast clock time. This option allows the dispatcher
           to set up a number of Active Trains which will start at various times during a
           session.</p>
+
+          <p>Choose <strong>Sensor Delay</strong> instead to have the train wait until a sensor is
+          active. With <strong>Reset after?</strong> checked, Dispatcher sets the sensor back to
+          inactive as the train starts. <span class="since">since 5.19.3</span>A train whose
+          sensor is already active when it is loaded starts at once; before, it never started.</p>
         </li>
 
         <li>Check <strong>Load this Train at Startup</strong> to have Dispatcher automatically load
@@ -448,12 +468,37 @@
           <p><strong>Stop By Speed Profile</strong> The loco will begin to stop when it enters the
           Section and -if the profile is accurate and the block lengths are accurate- stop at the
           far end.</p>
+          <p><span class="since">since 5.19.3</span>A train that has moved off from a stand, such as at
+          a signal, and is told to stop before it enters another Block, stops at once: where it stood in
+          its Block is not known, so it may be at the far end. With <a href="#reckoninblock"><strong>Reckon Position
+          in Block</strong></a> it stops over the distance reckoned to be left.</p>
+          <p><span class="since">since 5.19.4</span>A train told to stop part way along a Block, as when the
+          signal ahead goes to stop, stops over what is left of the Block from where <a href=
+          "../trainrecord/TrainTracking.shtml">train tracking</a> has its front. Where that isn't
+          known, as when it has moved off from a stand in the Block, it stops in the Blocks of its Section
+          beyond that one, or at once if there are none. The same goes for a stop by distance and at a
+          Section's <strong>Stop Point</strong>.</p>
         </li>
 
         <li>
           <p><strong>Adjust</strong> Set the percentage of the final Block length to be used for
           stopping when stopping By Speed Profiles is set. Small values in small Blocks tend to
           cause the loco to just stop.</p>
+          <p><span class="since">since 5.19.4</span>With <a href="#reckoninblock"><strong>Reckon
+          Position in Block</strong></a> checked, and no stopping sensor in use, a stop by speed
+          profile is planned as a stop by distance to the same place: the far end of the Section,
+          or this percentage of the length left from the start of the Block the train's front is
+          in, less the distance the train runs in Dispatcher's
+          <a href="Options.shtml#StopResponseTime">Stop by Speed Profile: Response Time</a> at
+          the speed it has when the stop is planned, as before. Each Block the front enters, and
+          each Block the tail leaves where the tail is detected, then plans the rest of the stop
+          again from where the train is, so a loco that runs faster or slower than its profile, or
+          a sensor that reports late, doesn't move the stop as far.</p>
+          <p>The train still ends a little beyond the place planned: as far as it runs while the
+          last report is on its way to JMRI and the commands on their way to the loco. At 100%
+          with a Response Time of 0 the place planned is the end of the Section, so the train
+          ends just into the next Block. Allow for it with the Response Time, or a lower
+          percentage.</p>
         </li>
 
         <li>
@@ -481,6 +526,196 @@
           when, by reckoning from its speed profile, it reaches the end of the section, or as soon as
           it enters a free block beyond it. See
           <a href="Dispatcher.shtml#automatic">Running trains automatically</a>.</p>
+          <p>A train whose tail is detected (<strong>Entire Train</strong> or <strong>Head and
+          Tail</strong>) also places its front when its tail leaves a Block: the front is then the
+          train's <strong>Max Train Length</strong> beyond that Block. A length set longer than the
+          train stops it short, and one set shorter stops it past its point, by the difference.
+          <span class="since">since 5.19.3</span>Where <a href="../trainrecord/TrainTracking.shtml">train
+          tracking</a> has an estimate for the front, from when it entered its Block, the tail
+          leaving a Block is not used if it puts the front further from that estimate than an error
+          in the train's speed can explain, and a warning in the log says that the train looks
+          shorter or longer than its length. <span class="since">since 5.19.4</span>It is used where
+          the front was seen late to enter its Block, as when a detector misses a train's first
+          wheels: when it entered the Block before, and the speed the train has been measured to run
+          at, tell that from a length set too long. A stop measured to the <strong>Tail</strong> still uses it,
+          as the tail leaving a Block places the tail whatever the length. Set the length to the
+          train's own.</p>
+        </li>
+
+        <li id="moreoptions">
+          <p><span class="since">since 5.19.2</span><strong>More Starting and Stopping Options</strong>: check it to show the five
+          options that follow, one per line, and uncheck it to hide them again. It is checked
+          when a train is loaded that uses any of them, so a setting in use is never hidden. The
+          first three need a speed profile; Functions Off at Start and Apply Brake Function at
+          Each Stop do not.</p>
+        </li>
+
+        <li id="momentumbraking">
+          <p><span class="since">since 5.19.2</span><strong>Brake with Decoder Momentum</strong>, off
+          unless checked: when stopping by distance, the train keeps its speed until it is its
+          stopping distance from where it is to stop or slow, then is told to stop (or to go at its
+          minimum reliable speed) all at once, and the decoder's own momentum slows it. Without it,
+          the speed is stepped down over the distance. The stopping distance comes from the
+          <a href="../roster/swing/speedprofile/SpeedProfileFrame.shtml#braking">Braking Test</a> of
+          the loco's speed profile; in a direction without one the train stops as without this
+          option. Use it for locos whose decoders have much momentum (CV4).
+          <span class="since">since 5.19.3</span>Without this option, the stepped speeds now allow
+          for the decoder lagging them: the steps start sooner, by the braking the Braking Test
+          measured or else by the CV4 in the roster entry, so the train stops where it should and
+          doesn't run on (see <a href="Options.shtml#StopByDistanceAsBefore">Stop by Distance as
+          in Earlier Versions</a>). The same allowance is made by
+          <strong>Stop By Speed Profile</strong> where the Section has no stop distance, and when a
+          train slows for a signal by its speed profile: its speed steps start sooner, so a loco with
+          momentum doesn't run on into the next Block.</p>
+
+          <p>For a loco whose decoder stops in a set distance whatever its speed (ESU's constant
+          brake distance, CV27 bit 7; Zimo's distance controlled stopping, CV140 2 or 3), enter that
+          distance as <a href="../roster/swing/speedprofile/SpeedProfileFrame.shtml#decoderstop">Decoder
+          Stops In</a> in the Speed Profile tool. The train then keeps its speed until it is that
+          distance from where it is to stop, and is told to stop there; the decoder does the
+          rest.</p>
+        </li>
+
+        <li id="reckoninblock">
+          <p><span class="since">since 5.19.2</span><strong>Reckon Position in Block</strong>, off
+          unless checked: the train reckons how far its front is into its Block from its speed
+          profile, from when it entered the Block. When it stops by distance, it starts from there.
+          Without it, a stop planned as the front enters a Block is planned from the start of the
+          Block, and a train that stopped part way along a Block and then has to stop again before
+          it leaves it stops in the Blocks of its Section beyond that one, or at once if there are none,
+          short of its place. The reckoning starts again each time the front enters a Block, and is not
+          used after the train reverses, until it enters the next Block.</p>
+
+          <p><span class="since">since 5.19.3</span>Where <a href=
+          "../trainrecord/TrainTracking.shtml">train tracking</a> has an estimate for the train, the
+          reckoning is train tracking's. It counts from the moment the Block's sensor first
+          reported, not from when Dispatcher came to hear of it, so a sensor's debounce delay no
+          longer makes the train stop late. It follows the decoder's momentum. And once the train
+          has crossed <a href="../trainrecord/TrainTracking.shtml#measurements">Blocks at a steady
+          speed</a>, it runs the train at the speed those crossings measured, as far as they agree,
+          so a loco that runs faster or slower than its speed profile still stops where it
+          should. Each fix while the train is stopping by distance (its front entering a Block, or
+          its tail leaving one) then plans the rest of the stop from where train tracking has the
+          front, unless the fix itself puts it further on. <span class="since">since 5.19.4</span>A
+          fix from the tail allows for the distance the train has run on since its tail left the
+          Block, where train tracking knows how late that Block is reported empty: from its
+          detector's own delay, entered on the <a href=
+          "../trainrecord/TrainTracking.shtml#detectorDelays">Detectors tab of Measurements</a>, or
+          measured there. Train tracking has no estimate for a
+          train whose lead loco has no speed profile, or before its front has been seen to enter a
+          Block; the train then reckons for itself, as above.</p>
+
+          <p>A <a href="../beantable/BlockTable.shtml">ghost Block</a>'s sensor is set by
+          Dispatcher as the front enters the Block before it, so a stop measured into a ghost Block
+          was made a whole Block early. With this option and train tracking's estimate, the front
+          is taken to be where it is, in the Block before, and the train stops in the ghost
+          Block.</p>
+        </li>
+
+        <li id="approachstops">
+          <p><span class="since">since 5.19.4</span><strong>Approach Stops at Stopping Speed, then a
+          Crawl</strong>, off unless checked, and used only with <a href="#reckoninblock"><strong>
+          Reckon Position in Block</strong></a>: the train comes up to each stop by distance in two
+          steps, so that it is going slowly when the last reports of where it is come in. A train
+          is told where it is each time its front enters a Block and, where its tail is detected,
+          each time its tail leaves one. Each report reaches JMRI a little late, and the train has
+          run on meanwhile: at 200 mm/s, a tenth of a second is 20 mm. The slower the train is at
+          its last report before the stop, the nearer its stopping point it stops.</p>
+
+          <p>The train slows to Dispatcher's <a href="Options.shtml">Stopping Speed</a> and holds
+          it, then slows to its <strong>Minimum Reliable Operating Speed</strong>, or to the lowest
+          step of its speed profile where that is 0, and holds that crawl to the stop. Where each
+          is reached depends on the reports expected on the way. The train is at its crawl a
+          second before the last of them, if that is no more than 10 seconds of crawl from the
+          stop; otherwise it crawls only for the last 2 seconds. It is at the Stopping Speed a
+          second before the report before that, the last one that leaves it room to slow to the
+          crawl, if it then runs no more than 15 seconds at that speed. Where that report is
+          further from the stop, the train is brought down for it to the lowest speed that takes
+          it on from there in 15 seconds: above the Stopping Speed, but slower than it would
+          otherwise be as the report comes in. With no such report it runs at the Stopping Speed
+          for 2 seconds. It slows at its <strong>Ramp Rate</strong>, with Dispatcher's Full Ramp
+          Time taken for the whole range of its speed profile at Fast, and as Fast where the Ramp
+          Rate isn't a time; its decoder's momentum is allowed for as in any stop by
+          distance, and each plan starts from the speed its decoder is taken to have it at, which
+          with momentum is not the speed last sent.</p>
+
+          <p>A report can reach JMRI late, never early. So a train that has begun to slow for its
+          stop goes on slowing: where a report shows it to have more room than it was taken to
+          have, it runs that room at the Stopping Speed, not at the speed it was at. And where a
+          report shows it to be further on, without the room to slow at its Ramp Rate and be at
+          the Stopping Speed before the report it is to take at that speed, it slows harder, as
+          far as its decoder's momentum allows.</p>
+
+          <p>A speed set by a Transit action while the train comes up to a stop is a limit: it can
+          slow the train, but not speed it up again. Once the train is stopping in the Section it
+          stops in, such a speed is not set.</p>
+
+          <p>The train starts to slow as soon as it must, whatever Section its front is in: it no
+          longer waits for its front to enter the Section it stops in. It knows where it stops as
+          soon as that Section is allocated to it: at the end of its trip, its <strong>Stop by
+          Distance</strong> if it has one, and otherwise, as wherever it stops for want of the
+          next Section, the Section's <a href="../beantable/SectionAddEdit.shtml">Stop
+          Point</a>. Its reports on the way can be in any Block of any Section allocated to it,
+          and each plans the rest from where it puts the train.</p>
+
+          <p>Until it must slow, the train runs at the speed its signals or its allocations give
+          it. Where it would have to slow from that speed at once, as when it starts close to its
+          stop, it runs meanwhile at the highest speed it can keep for 2 seconds. A speed it is
+          given while it slows is a limit it keeps to, and a train that is moving is never taken
+          faster than it is going. When more Sections are allocated to it, so that it stops
+          further on, it runs on. It is not stopped before its front has been seen in the Section
+          it stops in: it holds its crawl until then, and a stopping sensor, where one is used,
+          still makes the stop. A train that has been stopped is never started by this: only its
+          signals, its allocations or an action start it.</p>
+
+          <p>Not used by a train that brakes with its decoder's momentum, with Dispatcher's
+          <a href="Options.shtml#StopByDistanceAsBefore">Stop by Distance as in Earlier
+          Versions</a>, nor before the Section the train stops in where a Block on the way has no
+          length: such a train stops as before.</p>
+        </li>
+
+        <li id="allowstartdelay">
+          <p><span class="since">since 5.19.2</span><strong>Allow for Start Delay</strong>, off
+          unless checked: many sound decoders wait before moving after they are told to, for their
+          engine or blow-off sound. Without this, the train's speed is raised step by step while the
+          decoder waits, and the loco then surges. With it, after a start from rest, the train holds
+          its first speed step for the start delay kept in its speed profile (set in the Speed
+          Profile tool), and its reckoning counts no distance until then. A train without a start
+          delay in its profile is unchanged.</p>
+        </li>
+
+        <li id="functionsoffatstart">
+          <p><span class="since">since 5.19.2</span><strong>Functions Off at Start</strong>, empty
+          unless filled in: function numbers, such as <code>9, 10</code>, that Dispatcher turns off
+          when the train is set running. Sound decoders have functions that stop the loco moving
+          while they are on, such as ESU's drive hold and independent brake, and a train left with
+          one on doesn't move when Dispatcher starts it. Empty, no functions are changed.</p>
+
+          <p><span class="since">since 5.19.3</span> When a loco is chosen from the roster and
+          this is empty, it is filled in with the functions that the loco's
+          <a href="../../../../manual/DecoderPro3/Adv_FunctionLabel.shtml">Function Labels</a> give
+          the Momentum off, Brake or Drive hold role, and the options are shown so you see them.
+          Choosing another loco replaces them; numbers you typed are kept, and a saved train keeps
+          its own.</p>
+        </li>
+
+        <li id="brakefunctionatstops">
+          <p><span class="since">since 5.19.3</span><strong>Apply Brake Function at Each
+          Stop</strong>, off unless checked: for decoders set up to coast when the throttle is
+          closed, and to slow only when a brake function is on (ESU's independent brake, Zimo's
+          brake key, SoundTraxx's brake function). With speed 0 alone such a loco runs on, well past
+          where Dispatcher stops it. Checked, each time the train is sent speed 0 (or an emergency
+          stop) Dispatcher also turns on the functions that the loco's
+          <a href="../../../../manual/DecoderPro3/Adv_FunctionLabel.shtml">Function Labels</a> give
+          the Brake role, and turns them off when it next sends the train a speed. A loco with no
+          Brake role function is run as without the option, with a warning in the log when it
+          starts. The brake is left on when the train ends, and turned off when the train is handed
+          to you for manual working. It suits a brake that is a function left on; a brake worked by
+          repeated presses of a key (TCS WOWSound's train brake) is not worked by this. Stops by
+          distance don't yet count on the brake: where the train comes to rest after speed 0 depends
+          on the decoder's brake rate. Nor does Brake with Decoder Momentum: its Braking Test
+          measured the loco without the brake, so with both checked the train stops shorter than
+          planned.</p>
         </li>
 
         <li>
@@ -505,6 +740,13 @@
           <p>Check <strong>Loco has sound decoder.</strong> if the locomotive has a sound decoder.
           If this item is not checked, <strong>Actions</strong> that require a sound decoder, such
           as ringing the bell or sounding the horn will be skipped.</p>
+        </li>
+
+        <li id="fnumbers">
+          <p><strong>F-Numbers</strong> are the throttle functions that <strong>Actions</strong> use
+          for the train's light, bell and horn: 0, 1 and 2 unless you change them.
+          <span class="since">since 5.19.4</span>The bell and horn use the train's numbers; before,
+          only the light did, and the bell was always 1 and the horn 2.</p>
         </li>
 
         <li>
@@ -545,7 +787,20 @@
           if it doesn't need the whole section, the Block in this section just before the part it
           needs. Otherwise the train will stop on entry to the section.  Note: This uses
           <em>debounce timings</em>,
-          which -if large- can result in the train over running the block if it only just fits.</p>
+          which -if large- can result in the train over running the block if it only just fits.
+          <span class="since">since 5.19.4</span>If the Block behind never becomes UNOCCUPIED, as
+          when its detector sticks or a wagon is left in it, the train is stopped before it leaves
+          the section, or as it enters a free Block beyond it, and a warning in the System Console
+          names the Block.</p>
+
+          <p id="momentumOverrun">A loco whose decoder has deceleration momentum (CV4) keeps moving
+          for a time after it is told to stop, so a train stopped in this way can run on past the
+          end of the section. When an automatic train starts, Dispatcher writes a warning to the
+          System Console for each section where the train ends a trip and nothing allows for its
+          momentum: no stopping sensor that the train uses, and no stop from the loco's speed profile
+          (<strong>Stop By Speed Profile</strong>, <strong>Stop by distance into destination
+          section</strong>, or a stop point on the section). The momentum is the CV4 value stored
+          in the loco's roster entry. <span class="since">since 5.19.3</span></p>
 
           <p>See also <strong><a href="#trainDetectionOptions">Train Detection</a></strong></p>
         </li>

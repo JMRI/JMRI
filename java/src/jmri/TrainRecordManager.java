@@ -50,6 +50,14 @@ public interface TrainRecordManager extends PropertyChangeProvider {
     String PROPERTY_FOLLOWED_VALUES_USED = "followedValuesUsed"; // NOI18N
 
     /**
+     * Property name for a change in the trains a Block may hold (see
+     * {@link #getPossibleTrains(Block)}); the new value is the Block.
+     *
+     * @since 5.19.4
+     */
+    String PROPERTY_POSSIBLE_TRAINS = "possibleTrains"; // NOI18N
+
+    /**
      * Whether a Block value the Block passed along itself (see
      * {@link jmri.Block#isValueFollowed()}) places a train's record, or says
      * which of several trains entered a Block. Off unless turned on: where
@@ -174,6 +182,36 @@ public interface TrainRecordManager extends PropertyChangeProvider {
     List<Block> getUnexplained();
 
     /**
+     * The trains a Block may hold, when it is occupied by one of several and
+     * isn't yet known which. They are {@link TrainRecord.Confidence#AMBIGUOUS},
+     * and none has the Block among its {@link TrainRecord#getBlocks() Blocks}
+     * until something shows which it is. Any thread may ask.
+     *
+     * @param block the Block
+     * @return the trains; empty if there is no such doubt; unmodifiable
+     * @since 5.19.4
+     */
+    @Nonnull
+    default List<TrainRecord> getPossibleTrains(@Nonnull Block block) {
+        return List.of();
+    }
+
+    /**
+     * The Blocks a train may be in as one of several, when it isn't yet known
+     * which: those that have it among their possible trains. Any thread may
+     * ask.
+     *
+     * @param record the train's record
+     * @return the Blocks; empty if there is no such doubt
+     * @see #getPossibleTrains(Block)
+     * @since 5.19.4
+     */
+    @Nonnull
+    default java.util.Set<Block> getPossibleBlocks(@Nonnull TrainRecord record) {
+        return java.util.Set.of();
+    }
+
+    /**
      * @param block a Block
      * @return true if its detector is marked untrusted
      */
@@ -211,6 +249,24 @@ public interface TrainRecordManager extends PropertyChangeProvider {
      */
     @InvokeOnLayoutThread
     void reportOverdue(@Nonnull TrainRecord record, @Nonnull Block block, boolean commanded);
+
+    /**
+     * Report that a train in one Block, whose leading end had surely passed
+     * the end of it towards an exit onto track that isn't a Block, has left
+     * detected track there: the Block has gone empty. It is no longer
+     * placed, and its history says where it went. A train that is not placed
+     * is only noted as having left there, as when where it left is kept from
+     * one session to the next.
+     *
+     * @param record the train's record, placed in that Block alone, or not
+     *               placed
+     * @param block  the Block it left
+     * @since 5.19.3
+     */
+    @InvokeOnLayoutThread
+    default void reportLeftDetectedTrack(@Nonnull TrainRecord record, @Nonnull Block block) {
+        // a manager that keeps no records has nothing to do
+    }
 
     /** How many entries each Block's history keeps. */
     int BLOCK_HISTORY_LENGTH = 20;

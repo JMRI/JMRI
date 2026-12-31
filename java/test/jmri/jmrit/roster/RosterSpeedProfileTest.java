@@ -416,6 +416,52 @@ public class RosterSpeedProfileTest {
         Assertions.assertEquals(6.27119f, rsp.mmsToScaleSpeed(10, true), 0.001);
     }
 
+    /**
+     * Time a stop over 400 mm from half speed, from the first speed command to
+     * the throttle reaching 0, optionally holding up the GUI thread, which
+     * runs the step timers, for a while early in the stop.
+     */
+    private long timeStop(boolean holdUpGuiThread) {
+        RosterSpeedProfile sp = new RosterSpeedProfile(new RosterEntry());
+        for (int i = 1; i <= 10; i++) {
+            sp.setForwardSpeed(i / 10.0f, i * 20.0f); // 20 mm/s per tenth
+            sp.setReverseSpeed(i / 10.0f, i * 20.0f);
+        }
+        jmri.jmrix.debugthrottle.DebugThrottle t = new jmri.jmrix.debugthrottle.DebugThrottle(
+                new jmri.DccLocoAddress(3, false), InstanceManager.getDefault(jmri.jmrix.internal.InternalSystemConnectionMemo.class));
+        t.setIsForward(true);
+        t.setSpeedSetting(0.5f);
+        long start = System.nanoTime();
+        jmri.util.ThreadingUtil.runOnGUI(() -> sp.planStopToZeroOverDistance(t, 400.0f));
+        if (holdUpGuiThread) {
+            JUnitUtil.waitFor(200);
+            jmri.util.ThreadingUtil.runOnGUI(() -> {
+                try {
+                    Thread.sleep(2000); // the GUI thread busy with something else
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+        }
+        JUnitUtil.waitFor(() -> t.getSpeedSetting() == 0.0f, "stopped");
+        return (System.nanoTime() - start) / 1_000_000L;
+    }
+
+    /**
+     * A stop's speed steps are timed on the GUI thread. When that thread is
+     * busy and a step runs late, the later steps are cut short, so the stop
+     * still ends when it was planned to.
+     */
+    @Test
+    @jmri.util.junit.annotations.DisabledIfHeadless
+    public void testStopKeepsToItsTimeWhenStepsRunLate() {
+        long normal = timeStop(false);
+        long heldUp = timeStop(true);
+        Assertions.assertTrue(normal > 1500, "a stop long enough to hold up part way: " + normal + " ms");
+        Assertions.assertTrue(heldUp - normal < 600,
+                "held up 2 s but ends near its planned time: " + normal + " ms, then " + heldUp + " ms");
+    }
+
     @Test
     public void testSetMinMaxLimitsKmhScaleCapReplacesPercentFallback() {
         org.jdom2.Element f1 = getLocoElement100();
@@ -557,6 +603,63 @@ public class RosterSpeedProfileTest {
         trace = sp.getSpeedStepTrace();
         assertTrue(trace.get(trace.size() - 1).getSpeedStep() > minimumSetting, "held above the minimum");
         sp.cancelSpeedChange();
+    }
+
+    /**
+     * A ramp is planned in the speed steps the loco is sent. 0.30 isn't one
+     * of the 28 steps, so a plan made from it counted distance at speeds the
+     * loco never ran at, and the loco stopped short.
+     */
+    @Test
+    public void testRampPlannedInStepsSent() {
+        RosterEntry re = new RosterEntry(getLocoElement100()) {
+            @Override
+            protected void warnShortLong(String s) {
+            }
+        };
+        RosterSpeedProfile sp = re.getSpeedProfile();
+        sp.clearCurrentProfile();
+        for (int i = 1; i <= 20; i++) {
+            sp.setSpeed(i * 50, i * 25.0f, i * 25.0f); // 500 mm/s at full throttle
+        }
+        ThrottleListen throtListen = new ThrottleListen();
+        assertTrue( InstanceManager.getDefault(ThrottleManager.class).requestThrottle(re, throtListen, false),
+                "Throttle request denied");
+        JUnitUtil.waitFor(()-> ( throtListen.throttle != null), "Got No throttle");
+        DccThrottle t = throtListen.throttle;
+        t.setIsForward(true);
+
+        for (SpeedStepMode mode : new SpeedStepMode[]{SpeedStepMode.NMRA_DCC_28, SpeedStepMode.NMRA_DCC_128}) {
+            t.setSpeedStepMode(mode);
+            for (float start : new float[]{0.30f, 0.47f, 0.75f}) {
+                sp.setOverRunTimeForward(0.0f);
+                assertEquals(1000.0f, stopOver1000(sp, t, start), 3.0f,
+                        "stop from " + start + " in " + mode.name + " step mode, at the steps sent");
+                // a loco that runs on for half a second at first has that much less to ramp over
+                sp.setOverRunTimeForward(500.0f);
+                float runOn = 0.5f * sp.getSpeed(mode.quantise(start), true);
+                assertEquals(1000.0f - runOn, stopOver1000(sp, t, start), 3.0f,
+                        "with overrun, from " + start + " in " + mode.name + " step mode");
+            }
+        }
+    }
+
+    /**
+     * Plan a ramp to a stop over 1000 mm.
+     *
+     * @return the distance its commands cover at the speed steps sent
+     */
+    private static float stopOver1000(RosterSpeedProfile sp, DccThrottle t, float start) {
+        t.setSpeedSetting(start);
+        sp.setTestMode(true);
+        sp.setMinMaxLimits(0.05f, 1.0f);
+        sp.changeLocoSpeed(t, 1000.0f, 0.0f);
+        float distance = 0.0f;
+        for (SpeedSetting ss : sp.getSpeedStepTrace()) {
+            distance += ss.getDuration() / 1000.0f * sp.getSpeed(t.getSpeedStepMode().quantise(ss.getSpeedStep()), true);
+        }
+        sp.cancelSpeedChange();
+        return distance;
     }
 
     private void setSpeedInterpretation(SignalSpeedMap map, int interpretation) {

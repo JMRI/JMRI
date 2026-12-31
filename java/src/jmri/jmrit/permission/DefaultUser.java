@@ -197,8 +197,20 @@ public class DefaultUser implements User {
                         jmri.Application.getApplicationName(),
                         JmriJOptionPane.ERROR_MESSAGE);
             }
+            return;
         }
 
+        replacePassword(newPassword);
+    }
+
+    /**
+     * Replace the password without a permission check.
+     * The caller must do the permission checks and must check the old
+     * password.
+     *
+     * @param newPassword the new password
+     */
+    void replacePassword(String newPassword) {
         try {
             this._passwordSHA256 = getPasswordSHA256(newPassword);
         } catch (NoSuchAlgorithmException e) {
@@ -269,7 +281,10 @@ public class DefaultUser implements User {
 
     public boolean checkPassword(String password) {
         try {
-            return _passwordSHA256.equals(getPasswordSHA256(password));
+            // MessageDigest.isEqual() takes the same time wherever the first difference is
+            return MessageDigest.isEqual(
+                    _passwordSHA256.getBytes(StandardCharsets.UTF_8),
+                    getPasswordSHA256(password).getBytes(StandardCharsets.UTF_8));
         } catch (NoSuchAlgorithmException e) {
             String msg = "SHA-256 algoritm doesn't exists";
             log.error(msg);

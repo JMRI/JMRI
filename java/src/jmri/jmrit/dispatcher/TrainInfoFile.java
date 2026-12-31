@@ -385,6 +385,12 @@ public class TrainInfoFile extends jmri.jmrit.XmlFile {
                             tInfo.setUseSpeedProfile(true);
                         }
                     }
+                    tInfo.setMomentumBraking("yes".equals(traininfo.getAttributeValue("momentumbraking")));
+                    tInfo.setReckonInBlock("yes".equals(traininfo.getAttributeValue("reckoninblock")));
+                    tInfo.setApproachStops("yes".equals(traininfo.getAttributeValue("approachstops")));
+                    tInfo.setAllowStartDelay("yes".equals(traininfo.getAttributeValue("allowstartdelay")));
+                    tInfo.setFunctionsOffAtStart(traininfo.getAttributeValue("functionsoffatstart"));
+                    tInfo.setBrakeFunctionAtStops("yes".equals(traininfo.getAttributeValue("brakefunctionatstops")));
                     if (traininfo.getAttribute("stopbyspeedprofile") != null) {
                         tInfo.setStopBySpeedProfile(false);
                         if (traininfo.getAttribute("stopbyspeedprofile").getValue().equals("yes")) {
@@ -726,6 +732,25 @@ public class TrainInfoFile extends jmri.jmrit.XmlFile {
         traininfo.setAttribute("trainlengthunits", trainlengthFromEnumMap.outputFromEnum(tf.getTrainLengthUnits()));
         traininfo.setAttribute("usespeedprofile", "" + (tf.getUseSpeedProfile() ? "yes" : "no"));
         traininfo.setAttribute("stopbyspeedprofile", "" + (tf.getStopBySpeedProfile() ? "yes" : "no"));
+        if (tf.getMomentumBraking()) {
+            // only when chosen, so that other trains are written as before
+            traininfo.setAttribute("momentumbraking", "yes");
+        }
+        if (tf.getReckonInBlock()) {
+            traininfo.setAttribute("reckoninblock", "yes");
+        }
+        if (tf.getApproachStops()) {
+            traininfo.setAttribute("approachstops", "yes");
+        }
+        if (tf.getAllowStartDelay()) {
+            traininfo.setAttribute("allowstartdelay", "yes");
+        }
+        if (!tf.getFunctionsOffAtStart().isEmpty()) {
+            traininfo.setAttribute("functionsoffatstart", tf.getFunctionsOffAtStart());
+        }
+        if (tf.getBrakeFunctionAtStops()) {
+            traininfo.setAttribute("brakefunctionatstops", "yes");
+        }
         traininfo.setAttribute("stopbyspeedprofileadjust", Float.toString(tf.getStopBySpeedProfileAdjust()));
         traininfo.setAttribute("usestopsensor", (tf.getUseStopSensor() ? "yes" : "no"));
         traininfo.setAttribute("overridestopsensor", (tf.getUseStopSensor() ? "no" : "yes"));

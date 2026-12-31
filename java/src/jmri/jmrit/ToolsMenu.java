@@ -207,9 +207,17 @@ public class ToolsMenu extends JMenu {
         JMenu trainTrackingMenu = new JMenu(jmri.jmrit.trainrecord.swing.SetUpChecksFrame.menuText());
         trainTrackingMenu.add(new jmri.jmrit.trainrecord.swing.WarningsFrame.Action());
         trainTrackingMenu.add(new jmri.jmrit.trainrecord.swing.FollowedValuesMenuItem());
+        trainTrackingMenu.add(new jmri.jmrit.trainrecord.swing.HoldBlocksMenuItem());
         trainTrackingMenu.add(new jmri.jmrit.trainrecord.swing.SetUpChecksFrame.Action());
+        trainTrackingMenu.add(new jmri.jmrit.trainrecord.swing.TrainPositionsFrame.Action());
+        trainTrackingMenu.add(new jmri.jmrit.trainrecord.swing.HeldTrackFrame.Action());
         trainTrackingMenu.add(new jmri.jmrit.trainrecord.swing.MeasurementsFrame.Action());
+        trainTrackingMenu.add(new jmri.jmrit.trainrecord.swing.AdviceFrame.Action());
+        trainTrackingMenu.add(new jmri.jmrit.trainrecord.swing.DiagnosticsFrame.Action());
         add(trainTrackingMenu);
+        // by name: nothing outside the simulator depends on its classes
+        add(new jmri.util.swing.JmriNamedPaneAction(Bundle.getMessage("MenuItemSimulatedLayoutFaults"),
+                "jmri.jmrit.simulation.swing.SimulatedFaultsPane"));
         add(new jmri.jmrit.timetable.swing.TimeTableAction(Bundle.getMessage("MenuItemTimeTable")));
         add(new jmri.jmrit.whereused.WhereUsedAction(Bundle.getMessage("MenuItemWhereUsed")));
         // CTC menu item with submenus

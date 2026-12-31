@@ -20,6 +20,7 @@ import jmri.jmrit.operations.locations.Location;
 import jmri.jmrit.operations.locations.LocationManager;
 import jmri.jmrit.operations.rollingstock.cars.*;
 import jmri.jmrit.operations.rollingstock.engines.EngineManager;
+import jmri.jmrit.operations.routes.RouteLocation;
 import jmri.jmrit.operations.trains.Train;
 import jmri.jmrit.operations.trains.TrainManager;
 import jmri.server.json.*;
@@ -424,6 +425,33 @@ public class JsonOperationsSocketServiceTest {
         assertEquals( 405, ex.getCode());
         assertEquals( "Deleting train is not allowed.", ex.getMessage());
         assertNotNull(manager.getTrainById(train.getId()));
+    }
+
+    /**
+     * What the server sends for a train can be sent back to it, and does not
+     * move the train, even if the route visits the current location again.
+     */
+    @Test
+    public void testPostUnchangedTrain() throws IOException, JmriException, JsonException {
+        JUnitOperationsUtil.loadTrains();
+        JsonRequest request = new JsonRequest(locale, JSON.V5, JSON.POST, 42);
+        Train train = InstanceManager.getDefault(TrainManager.class).getTrainById("1");
+        JsonUtil utilities = new JsonUtil(mapper);
+        // not built, so no current location
+        assertNull(train.getCurrentRouteLocation());
+        service.onMessage(JsonOperations.TRAIN, utilities.getTrain(train, locale), request);
+        assertNull(train.getCurrentRouteLocation());
+
+        assertTrue(train.build());
+        RouteLocation current = train.getCurrentRouteLocation();
+        RouteLocation again = train.getRoute().addLocation(current.getLocation());
+        service.onMessage(JsonOperations.TRAIN, utilities.getTrain(train, locale), request);
+        assertEquals(current, train.getCurrentRouteLocation());
+
+        // the name alone moves the train to the next visit
+        service.onMessage(JsonOperations.TRAIN, mapper.createObjectNode().put(JSON.NAME, train.getId())
+                .put(JSON.LOCATION, current.getName()), request);
+        assertEquals(again, train.getCurrentRouteLocation());
     }
 
     @Test

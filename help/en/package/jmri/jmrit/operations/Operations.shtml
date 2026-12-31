@@ -2179,7 +2179,9 @@ Command sequences should also be enclose in "strong" formatting.    jerryg2003 2
         order they will be set out as determined by the train's <a href="#RouteBlockingOrder">route</a>,
         and then by the location's <a href="#TrackBlockingOrder">Track Blocking Order</a>. If you
         would rather have the cars listed by the track name rather than blocking order, select the
-        option "Sort by Track".
+        option "Sort by Track". If "Print Headers" is also selected, all of the pick ups at a location
+        are listed first, followed by the set outs and local moves. If "Group Local Moves" is selected
+        as well, local moves and set outs are listed separately. Each group is sorted by track name.
       </p>
 
       <p>The option "No Page Breaks" when selected, prevents page breaks in a location's work
@@ -4611,13 +4613,15 @@ Command sequences should also be enclose in "strong" formatting.    jerryg2003 2
       <h4 id="Kernel">Kernel (Group of Cars)</h4>
       A "Kernel" is a group of cars that move as a single unit. If you want this car to be part of a
       kernel press "Edit" across from "Kernel" and create a kernel name. Then select the kernel name
-      from the menu box in the <a href="#CarsEdit">Edit Car</a> window. The first car you assign to
-      the kernel becomes the lead car. The lead car in a kernel will have an asterisk appended to
-      the kernel name in the <a href="#Cars">Cars</a> window. The program when searching for a track
-      to set out the kernel will only use the lead car's attributes when determining if the track
-      can accept the kernel. However, the program does use the entire length of the kernel to
-      determine if the group of cars will fit on the destination track. Picking up or dropping off a
-      kernel is regarded as one "move" when defining the number of moves in a train's route.
+      from the menu box in the
+      <a href="#CarsEdit">Edit Car</a> window. The first car you assign to the kernel becomes the
+      lead car. The lead car in a kernel will have an asterisk appended to the kernel name in the
+      <a href="#Cars">Cars</a> window. The program when searching for a track to set out the kernel
+      will only use the lead car's attributes when determining if the track can accept the kernel.
+      However, the program does use the entire length of the kernel to determine if the group of
+      cars will fit on the destination track. Picking up or dropping off a kernel is regarded as one
+      "move" when defining the number of moves in a train's route. Since all cars in a kernel move
+      as one unit; the switch time for the kernel is the same as a single car.
 
       <p>
         Kernels are shown on Manifests and switch lists in the order they are entered, with the lead
@@ -6528,6 +6532,13 @@ Command sequences should also be enclose in "strong" formatting.    jerryg2003 2
       selected for the train in the <a href="#Trains">Trains</a> window or if the train fails to
       build.
 
+      <h5>Build Selected Trains</h5>
+      This acton is the same as the "Build" button found at the bottom row of the Trains window. It
+      always builds the trains in chronological order based on the train's departure time. This
+      acton will only build a train if it's selected in the build column of the Trains window. This
+      acton will never fail, however a message pop up will occur if a train fails to build and the
+      Trains window "Messages" checkbox is selected.
+
       <h5>Preview or Print Train Manifest</h5>
       This action's name and function depends on the "Preview" checkbox in the <a href="#Trains">Trains</a>
       window. If the "Preview" checkbox is selected, then the action becomes "Preview Train
@@ -6558,6 +6569,14 @@ Command sequences should also be enclose in "strong" formatting.    jerryg2003 2
       You must choose a train using the "Train" menu. This action will fail if a train isn't
       selected from the "Train" menu, of if there isn't an Excel program configured and enabled.
       Failure info messages are sent to the system console.
+
+      <h5>Run Excel for Selected Trains</h5>
+      This acton is the same as the "Run" button found at the bottom row of the Trains window. It
+      will always run the excel program for trains in chronological order based on the train's
+      departure time. This acton will only run excel for a train if it's selected in the build
+      column of the Trains window. This acton will fail if the excel program isn't properly
+      configured. Error message pop ups will occur if the Trains window "Messages" checkbox is
+      selected and a train wasn't built.
 
       <h5>Move Train</h5>
       This action will move the selected train to the next location in a train's route, or terminate

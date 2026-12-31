@@ -2,6 +2,7 @@ package jmri.jmrit.dispatcher;
 
 import java.io.File;
 import java.util.Set;
+import java.util.function.IntConsumer;
 
 import jmri.InstanceManager;
 import jmri.InstanceManagerAutoDefault;
@@ -180,6 +181,21 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
                             dispatcher.setUseOccupiedTrackSpeed(true);
                         }
                     }
+                    if (options.getAttribute("keepoffentryexitroutes") != null) {
+                        dispatcher.setKeepOffEntryExitRoutes(
+                                options.getAttribute("keepoffentryexitroutes").getValue().equals("yes"));
+                    }
+                    // written only when on
+                    dispatcher.setStopForBlockAheadTooSoon(options.getAttribute("stopforblockaheadtoosoon") != null
+                            && options.getAttribute("stopforblockaheadtoosoon").getValue().equals("yes"));
+                    if (options.getAttribute("keepofftrackaheadoftrains") != null) {
+                        dispatcher.setKeepOffTrackAheadOfTrains(
+                                options.getAttribute("keepofftrackaheadoftrains").getValue().equals("yes"));
+                    }
+                    if (options.getAttribute("keepoffwarranttrack") != null) {
+                        dispatcher.setKeepOffWarrantTrack(
+                                options.getAttribute("keepoffwarranttrack").getValue().equals("yes"));
+                    }
                     if (options.getAttribute("usestricttraintracking") != null) {
                         dispatcher.setUseStrictTrainTracking(true);
                         if (options.getAttribute("usestricttraintracking").getValue().equals("no")) {
@@ -194,22 +210,32 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
                         dispatcher.setStopByDistanceAsBefore(
                                 options.getAttribute("stopbydistanceasbefore").getValue().equals("yes"));
                     }
-                    if (options.getAttribute("minthrottleinterval") != null) {
-                        String s = (options.getAttribute("minthrottleinterval")).getValue();
-                        dispatcher.setMinThrottleInterval(Integer.parseInt(s));
+                    if (options.getAttribute("stopsensorsatfirstreport") != null) {
+                        dispatcher.setStopSensorsAtFirstReport(
+                                options.getAttribute("stopsensorsatfirstreport").getValue().equals("yes"));
                     }
-                    if (options.getAttribute("fullramptime") != null) {
-                        String s = (options.getAttribute("fullramptime")).getValue();
-                        dispatcher.setFullRampTime(Integer.parseInt(s));
+                    if (options.getAttribute("emergencystoppaststoppingsensor") != null) {
+                        dispatcher.setEmergencyStopPastStoppingSensor(
+                                options.getAttribute("emergencystoppaststoppingsensor").getValue().equals("yes"));
+                    }
+                    if (options.getAttribute("stopresponsetime") != null) {
+                        String s = options.getAttribute("stopresponsetime").getValue();
+                        try {
+                            dispatcher.setStopResponseTime(Integer.parseInt(s));
+                        } catch (IllegalArgumentException e) {
+                            log.warn("Dispatcher options: stop response time \"{}\" not used: {}", s, e.getMessage());
+                        }
+                    }
+                    readNumber(options, "minthrottleinterval", dispatcher::setMinThrottleInterval);
+                    readNumber(options, "fullramptime", dispatcher::setFullRampTime);
+                    if (options.getAttribute("holdturnouts") != null) {
+                        dispatcher.setHoldTurnouts(options.getAttribute("holdturnouts").getValue().equals("yes"));
                     }
                     if (options.getAttribute("holdtrainswhilepoweroff") != null) {
                         dispatcher.setHoldTrainsWhilePowerOff(
                                 options.getAttribute("holdtrainswhilepoweroff").getValue().equals("yes"));
                     }
-                    if (options.getAttribute("powerresumedelay") != null) {
-                        dispatcher.setPowerResumeDelay(
-                                Integer.parseInt(options.getAttribute("powerresumedelay").getValue()));
-                    }
+                    readNumber(options, "powerresumedelay", dispatcher::setPowerResumeDelay);
                     if (options.getAttribute("hasoccupancydetection") != null) {
                         dispatcher.setHasOccupancyDetection(true);
                         if (options.getAttribute("hasoccupancydetection").getValue().equals("no")) {
@@ -285,6 +311,25 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
     }
 
     /**
+     * Read an option that is a whole number. One that can't be read is left
+     * as it is, with a warning, so that Dispatcher still opens.
+     */
+    private static void readNumber(Element options, String name, IntConsumer option) {
+        String s = options.getAttributeValue(name);
+        if (s == null) {
+            return;
+        }
+        int number;
+        try {
+            number = Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            log.warn("Dispatcher options: {} \"{}\" not used: {}", name, s, e.getMessage());
+            return;
+        }
+        option.accept(number);
+    }
+
+    /**
      * Select a file location.
      * @return which location to use or null if none.
      */
@@ -342,17 +387,34 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
         options.setAttribute("trustknownturnouts", "" + (dispatcher.getTrustKnownTurnouts() ? "yes" : "no"));
         options.setAttribute("useturnoutconnectiondelay", "" + (dispatcher.getUseTurnoutConnectionDelay() ? "yes" : "no"));
         options.setAttribute("useoccupiedtrackspeed", "" + (dispatcher.getUseOccupiedTrackSpeed() ? "yes" : "no"));
+        if (dispatcher.getKeepOffWarrantTrack()) {
+            options.setAttribute("keepoffwarranttrack", "yes");
+        }
+        if (dispatcher.getKeepOffTrackAheadOfTrains()) {
+            options.setAttribute("keepofftrackaheadoftrains", "yes");
+        }
+        if (dispatcher.getKeepOffEntryExitRoutes()) {
+            options.setAttribute("keepoffentryexitroutes", "yes");
+        }
+        if (dispatcher.getStopForBlockAheadTooSoon()) {
+            options.setAttribute("stopforblockaheadtoosoon", "yes");
+        }
         options.setAttribute("waitwheretrainscanstop", "" + (dispatcher.getWaitWhereTrainsCanStop() ? "yes" : "no"));
         options.setAttribute("preventdeadlock", "" + (dispatcher.getPreventDeadlock() ? "yes" : "no"));
         options.setAttribute("usestricttraintracking", "" + (dispatcher.getUseStrictTrainTracking() ? "yes" : "no"));
         options.setAttribute("stopbydistanceasbefore", "" + (dispatcher.getStopByDistanceAsBefore() ? "yes" : "no"));
+        options.setAttribute("stopsensorsatfirstreport", "" + (dispatcher.getStopSensorsAtFirstReport() ? "yes" : "no"));
+        options.setAttribute("emergencystoppaststoppingsensor",
+                "" + (dispatcher.getEmergencyStopPastStoppingSensor() ? "yes" : "no"));
         options.setAttribute("usedarkblocks", "" + (dispatcher.getUseDarkBlocks() ? "yes" : "no"));
         options.setAttribute("minthrottleinterval", "" + (dispatcher.getMinThrottleInterval()));
+        options.setAttribute("stopresponsetime", "" + dispatcher.getStopResponseTime());
         options.setAttribute("fullramptime", "" + (dispatcher.getFullRampTime()));
+        options.setAttribute("holdturnouts", "" + (dispatcher.getHoldTurnouts() ? "yes" : "no"));
         if (dispatcher.getHoldTrainsWhilePowerOff()) {
             options.setAttribute("holdtrainswhilepoweroff", "yes");
-            options.setAttribute("powerresumedelay", "" + dispatcher.getPowerResumeDelay());
         }
+        options.setAttribute("powerresumedelay", "" + dispatcher.getPowerResumeDelay());
         options.setAttribute("hasoccupancydetection", "" + (dispatcher.getHasOccupancyDetection() ? "yes" : "no"));
         options.setAttribute("sslcheckdirectionsensors", "" + (dispatcher.getSetSSLDirectionalSensors() ? "yes" : "no"));
         options.setAttribute("shortactivetrainnames", "" + (dispatcher.getShortActiveTrainNames() ? "yes" : "no"));
@@ -381,6 +443,9 @@ public class OptionsFile extends jmri.jmrit.XmlFile implements InstanceManagerAu
             if (!checkFile(defaultFileName)) {
                 // file does not exist, create it
                 File file = new File(defaultFileName);
+                if (file.getParentFile() != null) {
+                    FileUtil.createDirectory(file.getParentFile()); // a new profile hasn't the folder yet
+                }
                 if (!file.createNewFile()) // create new file and check result
                 {
                     log.error("createNewFile failed");

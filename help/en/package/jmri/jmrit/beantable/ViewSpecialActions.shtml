@@ -53,7 +53,8 @@
       performed and <strong><em>what</em></strong> action to be performed. Any
       <strong><em>When</em></strong> event may be combined with any <strong><em>What</em></strong>
       action. This flexibility provides for a wide variety of Special Actions. An Action is
-      initiated when the Train enters the Section with the Action request. To decide <em>when</em>
+      initiated when the Train enters the Section with the Action request, or, in the Section where
+      the Train starts, as the Train is activated. To decide <em>when</em>
       to perform the Action after the Section is entered, the program looks at the
       <strong><em>When</em></strong> event.</p>
       <img src="images/AddEditAction.png" width="322" height="247" alt="Add action">
@@ -75,21 +76,28 @@
         <li><strong>On Block Exit</strong>
         </li>
 
-        <li><strong>On Train Stop</strong>
+        <li><strong>On Train Stop</strong> - <span class="since">since 5.19.4</span> When the Train
+        has stopped, all the Actions for it are run, in the order they are listed, each at once or
+        after its own delay. It has stopped when an Action or its operator stops it, when it pauses,
+        when its trip ends, or when it has stood for a second. A Train whose speed is 0 only for the
+        moment it takes Dispatcher to allocate it the next Section, or a signal to clear, has not.
         </li>
 
-        <li><strong>On Train Start</strong>
+        <li><strong>On Train Start</strong> - When the Train starts for the first time, or after such
+        a stop.
         </li>
 
-        <li><strong>On Sensor ACTIVE</strong>
+        <li><strong>On Sensor ACTIVE</strong> - When the specified Sensor goes active while the
+        Train is in the Section, or at once if it is active as the Train enters.
         </li>
 
-        <li><strong>On Sensor INACTIVE</strong>
+        <li><strong>On Sensor INACTIVE</strong> - The same for the Sensor going, or being, inactive.
         </li>
 
         <li><strong>Delay Start</strong> - The delay is the time between the time the engine
         is commanded to start and when it will start. <strong>Delay Start Action</strong> are
-        executed during this period.
+        executed during this period. If the signal ahead goes to stop during it, the Train stays
+        when the time is up, and starts when it is next told to.
         </li>
 
         <li><strong>Delay Start Action</strong> - The delay is measured from when <strong>Delay Start</strong>
@@ -108,14 +116,17 @@
       <ul>
         <li><strong>Pause Train</strong> - Stop the Train for a specified number of fast clock
         minutes. This item may be used to request a station stop. Set the duration in fast clock
-        minutes using the spinner.</li>
+        minutes using the spinner. The Train goes on when they are up, also where it ran on into the
+        next Section as it stopped. If you stop it meanwhile, it goes on when you resume it. A
+        <strong>Pause Train</strong> in the last Section of the Transit is ignored.</li>
 
         <li><strong>Set Maximum Speed</strong> - Set the maximum speed to a specified percentage of
         the maximum hardware speed.<br>
         When a Train is run in automatic mode, the program will never exceed this maximum speed.
         For example, this item may be used to force an automatic train to run slower through a
         town. Setting maximum speed does not affect the current speed of the Train if it is less
-        than the specified maximum speed (percentage).<br>
+        than the specified maximum speed (percentage). If it is more, the Train slows to the
+        maximum speed.<br>
         <img src="images/AddEditWhatMaxSpeed.png" height="169" width="461" alt=
         "max speed action"></li>
 
@@ -124,13 +135,23 @@
         under When.<br>
         How long it takes the Train to reach the new speed after that depends upon the locomotive
         decoder. The new speed may be either lower or higher than the previous value, but will not
-        be allowed to exceed the maximum speed.</li>
+        be allowed to exceed the maximum speed.<br>
+        The speed holds until Dispatcher next sets the Train's speed itself: as the Train enters
+        the next Block, as the signals or the track allocated ahead of it change and, with
+        <strong>Apply Lowest Occupied Track Speed</strong> chosen in Dispatcher's options, as the
+        Train leaves a Block.<br>
+        A speed above zero is not applied while Dispatcher has the Train stopping or stopped, as
+        when it waits for the Section ahead or at a signal, nor while you have stopped it: an
+        Action can stop a Train then, but not set it going. On its way to a stopping sensor, or to
+        where it stops as the Block behind it empties, an Action can slow the Train but not speed
+        it up. A Train that only an Action has stopped can be set going by a later one.</li>
 
         <li><strong>Ramp Train Speed</strong> - Set the current train speed to the target
         percentage by ramping to the target value using the default ramp rate of the automatically
         running Train. If the default ramp rate of the Train is RAMP_NONE, this action is
         equivalent to <strong>Set Train Speed</strong>. The new speed may be either lower or higher
-        than the previous value, but will not be allowed to exceed the maximum speed.</li>
+        than the previous value, but will not be allowed to exceed the maximum speed. It is applied
+        when <strong>Set Train Speed</strong> would be.</li>
 
         <li><strong>Go to Manual Mode</strong> - Drop out of automatic mode to allow a human
         engineer to perform work with a manual throttle. This action supports the scenario where a
@@ -140,7 +161,8 @@
         <strong>Done Sensor</strong> allows an operator remote from the dispatcher to notify the
         dispatcher that work has been completed and automatic running can be resumed. When the
         <strong>Done Sensor</strong> goes active, the status of the Train is changed from WORKING
-        to READY. For more information on this action, see <strong><a href=
+        to READY. It then goes on at the speed Dispatcher has for it where it is, or waits if it may
+        not go on yet. For more information on this action, see <strong><a href=
         "../dispatcher/Dispatcher.shtml">Dispatcher</a></strong>. <strong>Note:</strong> When the
         Train is in manual mode, the computer does not have a throttle for the train available, so
         delayed actions that happen then and require a throttle are ignored.<br>
@@ -153,22 +175,23 @@
         "set light action"></li>
 
         <li><strong>Start Bell</strong> - Start bell ringing on a sound decoder. This item will
-        turn throttle function 1 on.</li>
+        turn on the Train's <a href="../dispatcher/NewTrain.shtml#fnumbers">F-Number</a> for the
+        bell, throttle function 1 unless you change it.</li>
 
         <li><strong>Stop Bell</strong> - Stop bell ringing on a sound decoder. This item will turn
-        throttle function 1 off.</li>
+        the same function off.</li>
 
         <li><strong>Sound Horn</strong> - Sound the horn (whistle) of a sound decoder for a
-        specified time. This item is equivalent to holding down throttle function 2 for the
-        specified time.</li>
+        specified time. This item is equivalent to holding down the Train's F-Number for the horn,
+        throttle function 2 unless you change it, for the specified time.</li>
 
         <li><strong>Pattern Sound Horn</strong> - Sound the horn (whistle) in a manner specified by
         a user-entered pattern. The pattern consists of short and long blasts, specified as "s" and
         "l" in the pattern. For example, a pattern of "lsl" specifies long-short-long. Sets the
         duration of the short and long blasts using the two spinners (milliseconds). The short
         blast duration is also used as the wait time between blasts. Actual times realized will
-        depend on the sound decoder and how busy the computer is. The horn/whistle is assumed to be
-        throttle function 2.<br>
+        depend on the sound decoder and how busy the computer is. The horn/whistle is the Train's
+        F-Number for the horn, as for <strong>Sound Horn</strong>.<br>
         <img src="images/AddEditWhatPattern.png" height="171" width="460" alt=
         "horn pattern action"></li>
 
@@ -194,7 +217,10 @@
         <li><strong>Hold Signal</strong> - Set a specified Signal Mast or Signal Head to HELD.
         Select either a Signal Mast or Head from one of the drop downs.<br>
         <img src="images/AddEditWhatHold.png" height="151" width="424" alt=
-        "signal hold action"></li>
+        "signal hold action"><br>
+        <span class="since">since 5.19.4</span>A train waits at a held Signal Head whatever it
+        shows, as at a held Signal Mast. Before, it waited only if the head's logic set it to
+        stop.</li>
 
         <li><strong>Release Signal</strong> - Set a specified Signal Mast or Signal Head to NOT
         HELD. Select either a Signal Mast or Head from one of the drop downs.</li>
@@ -208,7 +234,11 @@
         the locomotive to use can be: Default (the locomotive specified in the file); Current (the locomotive running his train);
         Roster (A Roster Entry) or Address (A numeric locomotive address).
         If running a Traininfo which uses the current locomotive or starting in the this section, the action <strong>must</strong>
-        be executed less than 2 seconds before a <strong>terminate</strong>. </li>
+        be executed less than 2 seconds before a <strong>terminate</strong>.
+        <span class="since">since 5.19.3</span> When Dispatcher creates an automatic train, it warns in the JMRI
+        system console and log of each Load TrainInfo action in the train's Transit that names a TrainInfo file which
+        is not in the TrainInfo folder, or whose TrainInfo file names a Transit that no longer exists. Such an action
+        loads no train when it runs.</li>
 
       </ul>
 

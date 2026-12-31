@@ -38,6 +38,7 @@ public class BlockEditAction extends BeanEditAction<Block> {
         sensor();
         reporterDetails();
         physicalDetails();
+        track();
     }
 
     @Override
@@ -52,6 +53,8 @@ public class BlockEditAction extends BeanEditAction<Block> {
     private final BlockCurvatureJComboBox curvatureField = new BlockCurvatureJComboBox();
     private final JCheckBox permissiveField = new JCheckBox();
     private final JCheckBox ghostField = new JCheckBox();
+    /** Trains can leave onto track that isn't a Block: as the panels show, yes, or no. */
+    final javax.swing.JComboBox<String> exitField = new javax.swing.JComboBox<>();
     private JComboBox<String> speedField;
 
     private final JRadioButton inch = new JRadioButton(Bundle.getMessage("LengthInches"));
@@ -152,6 +155,7 @@ public class BlockEditAction extends BeanEditAction<Block> {
         basic.addItem(new BeanEditItem(ghostField,
             Bundle.getMessage("BlockGhostColName"), Bundle.getMessage("BlockGhostText")));
         ghostField.setSelected(bean.getIsGhost());
+        addExit(basic);
         addBraking(basic);
 
         basic.setSaveItem(new AbstractAction() {
@@ -172,6 +176,9 @@ public class BlockEditAction extends BeanEditAction<Block> {
                 bean.setLength( metricUi ? len * 10.0f : len * 25.4f);
                 bean.setPermissiveWorking(permissiveField.isSelected());
                 bean.setIsGhost(ghostField.isSelected());
+                int exit = exitField.getSelectedIndex();
+                jmri.jmrit.trainrecord.BlockExits.setSetting(bean, exit == 1 ? Boolean.TRUE
+                        : exit == 2 ? Boolean.FALSE : null);
                 saveRoutes();
             }
         });
@@ -188,11 +195,32 @@ public class BlockEditAction extends BeanEditAction<Block> {
                 updateLength();
                 permissiveField.setSelected(bean.getPermissiveWorking());
                 ghostField.setSelected(bean.getIsGhost());
+                resetExit();
                 resetRoutes();
             }
         });
         bei.add(basic);
         return basic;
+    }
+
+    /**
+     * Whether trains can leave the Block onto track that isn't a Block, on
+     * the Physical Details tab: as the panels show unless corrected.
+     *
+     * @param panel the Physical Details tab
+     */
+    private void addExit(BeanItemPanel panel) {
+        boolean found = !jmri.jmrit.trainrecord.BlockExits.found(bean).isEmpty();
+        exitField.addItem(Bundle.getMessage(found ? "BlockExitAsPanelYes" : "BlockExitAsPanelNo"));
+        exitField.addItem(Bundle.getMessage("ButtonYes"));
+        exitField.addItem(Bundle.getMessage("ButtonNo"));
+        resetExit();
+        panel.addItem(new BeanEditItem(exitField, Bundle.getMessage("BlockExit"), Bundle.getMessage("BlockExitText")));
+    }
+
+    private void resetExit() {
+        Boolean setting = jmri.jmrit.trainrecord.BlockExits.getSetting(bean);
+        exitField.setSelectedIndex(setting == null ? 0 : setting ? 1 : 2);
     }
 
     private void updateLength() {
@@ -205,6 +233,7 @@ public class BlockEditAction extends BeanEditAction<Block> {
     final JTable routesTable = new JTable(routesModel);
     private final JPanel brakingPanel = new JPanel();
     final java.util.Map<Block, JCheckBox> brakingBoxes = new java.util.LinkedHashMap<>();
+    final java.util.Map<Block, NamedBeanComboBox<SignalMast>> brakingMasts = new java.util.LinkedHashMap<>();
 
     /**
      * The length of each way through the Block, where it differs from the
@@ -241,14 +270,32 @@ public class BlockEditAction extends BeanEditAction<Block> {
         }
         routesModel.load(bean);
         brakingBoxes.clear();
+        brakingMasts.clear();
         brakingPanel.removeAll();
         for (Path p : bean.getPaths()) {
             Block towards = p.getBlock();
             if (towards != null && towards != bean && !brakingBoxes.containsKey(towards)) {
                 JCheckBox box = new JCheckBox(Bundle.getMessage("BlockBrakingTowards", towards.getDisplayName()));
                 box.setSelected(bean.isBrakingTowards(towards));
+                String clearedBy = bean.getBrakingClearedBy(towards);
+                NamedBeanComboBox<SignalMast> mast = new NamedBeanComboBox<>(
+                    InstanceManager.getDefault(SignalMastManager.class),
+                    clearedBy == null ? null : InstanceManager.getDefault(SignalMastManager.class).getSignalMast(clearedBy),
+                    DisplayOptions.DISPLAYNAME);
+                mast.setAllowNull(true);
+                mast.setToolTipText(Bundle.getMessage("BlockBrakingClearedByText"));
+                mast.setEnabled(box.isSelected());
+                box.addActionListener(e -> mast.setEnabled(box.isSelected()));
+                JComboBoxUtil.setupComboBoxMaxRows(mast);
+                JPanel row = new JPanel();
+                row.setLayout(new BoxLayout(row, BoxLayout.X_AXIS));
+                row.add(box);
+                row.add(new JLabel(Bundle.getMessage("BlockBrakingClearedBy")));
+                row.add(mast);
+                row.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
                 brakingBoxes.put(towards, box);
-                brakingPanel.add(box);
+                brakingMasts.put(towards, mast);
+                brakingPanel.add(row);
             }
         }
         if (brakingBoxes.isEmpty()) {
@@ -271,6 +318,12 @@ public class BlockEditAction extends BeanEditAction<Block> {
             }
         }
         brakingBoxes.forEach((towards, box) -> bean.setBrakingTowards(towards, box.isSelected()));
+        brakingMasts.forEach((towards, mast) -> {
+            SignalMast m = mast.getSelectedItem();
+            if (bean.isBrakingTowards(towards)) {
+                bean.setBrakingClearedBy(towards, m == null ? null : m.getSystemName());
+            }
+        });
     }
 
     /**
@@ -444,6 +497,61 @@ public class BlockEditAction extends BeanEditAction<Block> {
 
         bei.add(basic);
         return basic;
+    }
+
+    NamedBeanComboBox<Sensor> powerSensorComboBox;
+    final JCheckBox powerSensorInverted = new JCheckBox();
+    NamedBeanComboBox<Sensor> errorSensorComboBox;
+
+    /**
+     * The Track tab: sensors that say whether this Block's track has power,
+     * and whether it has an error.
+     *
+     * @return the tab
+     */
+    BeanItemPanel track() {
+        BlockPower blockPower = InstanceManager.getDefault(BlockPower.class);
+        BlockTrackError trackError = InstanceManager.getDefault(BlockTrackError.class);
+        BeanItemPanel panel = new BeanItemPanel();
+        panel.setName(Bundle.getMessage("BlockTrackTab"));
+        panel.addItem(new BeanEditItem(null, null, Bundle.getMessage("BlockPowerTabText")));
+
+        powerSensorComboBox = new NamedBeanComboBox<>(
+            InstanceManager.sensorManagerInstance(), blockPower.getPowerSensor(bean), DisplayOptions.DISPLAYNAME);
+        powerSensorComboBox.setAllowNull(true);
+        JComboBoxUtil.setupComboBoxMaxRows(powerSensorComboBox);
+        panel.addItem(new BeanEditItem(powerSensorComboBox,
+            Bundle.getMessage("BlockPowerSensor"), Bundle.getMessage("BlockPowerSensorText")));
+        powerSensorInverted.setSelected(blockPower.isPowerSensorInverted(bean));
+        panel.addItem(new BeanEditItem(powerSensorInverted,
+            Bundle.getMessage("Inverted"), Bundle.getMessage("BlockPowerInvertedText")));
+
+        errorSensorComboBox = new NamedBeanComboBox<>(
+            InstanceManager.sensorManagerInstance(), trackError.getErrorSensor(bean), DisplayOptions.DISPLAYNAME);
+        errorSensorComboBox.setAllowNull(true);
+        JComboBoxUtil.setupComboBoxMaxRows(errorSensorComboBox);
+        panel.addItem(new BeanEditItem(errorSensorComboBox,
+            Bundle.getMessage("BlockErrorSensor"), Bundle.getMessage("BlockErrorSensorText")));
+
+        panel.setSaveItem(new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                Sensor s = powerSensorComboBox.getSelectedItem();
+                blockPower.setPowerSensor(bean, s == null ? null : s.getSystemName(), powerSensorInverted.isSelected());
+                Sensor err = errorSensorComboBox.getSelectedItem();
+                trackError.setErrorSensor(bean, err == null ? null : err.getSystemName());
+            }
+        });
+        panel.setResetItem(new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                powerSensorComboBox.setSelectedItem(blockPower.getPowerSensor(bean));
+                powerSensorInverted.setSelected(blockPower.isPowerSensorInverted(bean));
+                errorSensorComboBox.setSelectedItem(trackError.getErrorSensor(bean));
+            }
+        });
+        bei.add(panel);
+        return panel;
     }
 
     // private static final Logger log = LoggerFactory.getLogger(BlockEditAction.class);

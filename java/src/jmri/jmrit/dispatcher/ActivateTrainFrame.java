@@ -13,6 +13,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.StringJoiner;
+import java.util.TreeSet;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -50,6 +52,7 @@ import jmri.jmrit.dispatcher.ActiveTrain.TrainLengthUnits;
 import jmri.jmrit.dispatcher.DispatcherFrame.TrainsFrom;
 import jmri.jmrit.operations.trains.Train;
 import jmri.jmrit.operations.trains.TrainManager;
+import jmri.jmrit.roster.FunctionRole;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.jmrit.roster.RosterSpeedProfile;
 import jmri.jmrit.roster.swing.RosterEntryComboBox;
@@ -1029,6 +1032,7 @@ public class ActivateTrainFrame extends JmriJFrame {
             if (r.getAttribute("DispatcherTrainType") != null && !r.getAttribute("DispatcherTrainType").equals("")) {
                 trainTypeBox.setSelectedItem(r.getAttribute("DispatcherTrainType"));
             }
+            offerFunctionsOffAtStart(r);
         } else {
             setSpeedProfileOptions(trainInfo,false);
         }
@@ -1036,6 +1040,39 @@ public class ActivateTrainFrame extends JmriJFrame {
         enforcePhysicsRampSelectionAllowed();
         rampRateBox.repaint();
         handleMinReliableOperatingSpeedUpdate(); // update the min-speed label to reflect current units
+    }
+
+    /*
+     * The functions last offered from a roster entry's roles, so that choosing
+     * another locomotive replaces them but not what the user typed.
+     */
+    private String functionsOffFromRoles = "";
+
+    /**
+     * Offer the functions the roster entry gives the Momentum off, Drive Hold
+     * and Brake roles as the functions to turn off at start, unless the user
+     * has typed others. A saved train sets its own list after this, so it
+     * keeps it.
+     *
+     * @param r the chosen roster entry
+     */
+    private void offerFunctionsOffAtStart(RosterEntry r) {
+        String current = functionsOffAtStartField.getText().trim();
+        if (!current.isEmpty() && !current.equals(functionsOffFromRoles)) {
+            return;
+        }
+        TreeSet<Integer> fns = new TreeSet<>();
+        for (FunctionRole role : new FunctionRole[]{FunctionRole.MOMENTUM_OFF, FunctionRole.DRIVE_HOLD, FunctionRole.BRAKE}) {
+            fns.addAll(r.getFunctionsWithRole(role));
+        }
+        StringJoiner text = new StringJoiner(", ");
+        fns.forEach(fn -> text.add(Integer.toString(fn)));
+        functionsOffFromRoles = text.toString();
+        functionsOffAtStartField.setText(functionsOffFromRoles);
+        if (!functionsOffFromRoles.isEmpty() && !moreOptionsBox.isSelected()) {
+            moreOptionsBox.setSelected(true); // the user sees what was offered
+            handleAutoRunClick();
+        }
     }
 
     private void handleDelayStartClick(ActionEvent e) {
@@ -1340,12 +1377,18 @@ public class ActivateTrainFrame extends JmriJFrame {
         stopBySpeedProfileCheckBox.setEnabled(b);
         stopBySpeedProfileAdjustLabel.setEnabled(b);
         stopBySpeedProfileAdjustSpinner.setEnabled(b);
+        momentumBrakingCheckBox.setEnabled(b);
+        reckonInBlockCheckBox.setEnabled(b);
+        allowStartDelayCheckBox.setEnabled(b);
         minReliableOperatingScaleSpeedLabel.setVisible(b);
         if (!b) {
             useSpeedProfileCheckBox.setSelected(false);
             stopBySpeedProfileCheckBox.setSelected(false);
-
+            momentumBrakingCheckBox.setSelected(false);
+            reckonInBlockCheckBox.setSelected(false);
+            allowStartDelayCheckBox.setSelected(false);
         }
+        updateApproachStopsEnable();
         updateStopByDistanceEnable();
         // Physics option is available iff speed profile UI is enabled (availability only)
         updateRampPhysicsAvailability(b);
@@ -1449,6 +1492,20 @@ public class ActivateTrainFrame extends JmriJFrame {
             setStopByDistanceUnitsSelection(target);
         } finally {
             suppressDistanceAndTrainLengthUnitSync = false;
+        }
+    }
+
+    /*
+     * A train approaches its stops at the Stopping Speed, then at a crawl,
+     * only where it reckons its position in its Block and doesn't brake with
+     * its decoder's momentum.
+     */
+    private void updateApproachStopsEnable() {
+        boolean can = reckonInBlockCheckBox.isEnabled() && reckonInBlockCheckBox.isSelected()
+                && !momentumBrakingCheckBox.isSelected();
+        approachStopsCheckBox.setEnabled(can);
+        if (!can) {
+            approachStopsCheckBox.setSelected(false);
         }
     }
 
@@ -2238,6 +2295,16 @@ public class ActivateTrainFrame extends JmriJFrame {
     private final JCheckBox useSpeedProfileCheckBox = new JCheckBox( );
     private final JLabel stopBySpeedProfileLabel = new JLabel(Bundle.getMessage("StopBySpeedProfileLabel"));
     private final JCheckBox stopBySpeedProfileCheckBox = new JCheckBox( );
+    private final JCheckBox momentumBrakingCheckBox = new JCheckBox(Bundle.getMessage("MomentumBrakingLabel"));
+    private final JCheckBox reckonInBlockCheckBox = new JCheckBox(Bundle.getMessage("ReckonInBlockLabel"));
+    private final JCheckBox approachStopsCheckBox = new JCheckBox(Bundle.getMessage("ApproachStopsLabel"));
+    private final JCheckBox allowStartDelayCheckBox = new JCheckBox(Bundle.getMessage("AllowStartDelayLabel"));
+    private final JTextField functionsOffAtStartField = new JTextField(6);
+    private final JCheckBox brakeFunctionAtStopsCheckBox = new JCheckBox(Bundle.getMessage("BrakeFunctionAtStopsLabel"));
+    // the options above are shown only when asked for, in a column of their own
+    private final JCheckBox moreOptionsBox = new JCheckBox(Bundle.getMessage("MoreOptionsLabel"));
+    private final JPanel pa2c = new JPanel();
+    private final JPanel pa2d = new JPanel();
     private final JLabel stopBySpeedProfileAdjustLabel = new JLabel(Bundle.getMessage("StopBySpeedProfileAdjustLabel"));
     // Explicit override: ignore hardware Stop Sensors in Sections (default OFF = use sensors)
     private final JCheckBox overrideStopSensorCheckBox = new JCheckBox(Bundle.getMessage("OverrideStopSensorLabel"));
@@ -2819,6 +2886,7 @@ public class ActivateTrainFrame extends JmriJFrame {
         pa2b.add(stopByDistanceTail);
         
         initiatePane.add(pa2b);
+        initializeMoreOptions();
 
         // Event wiring:
         // - Toggle mutually-exclusive mode (adjust% vs. distance) and availability
@@ -3114,10 +3182,65 @@ public class ActivateTrainFrame extends JmriJFrame {
         return 0;
     }
 
+    /*
+     * The less used options for starting and stopping, one per line, shown
+     * only when More Starting and Stopping Options is ticked.
+     */
+    private void initializeMoreOptions() {
+        pa2c.add(moreOptionsBox);
+        moreOptionsBox.setToolTipText(Bundle.getMessage("MoreOptionsHint"));
+        moreOptionsBox.addActionListener(ev -> handleAutoRunClick());
+        initiatePane.add(pa2c);
+
+        JPanel column = new JPanel();
+        column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
+        momentumBrakingCheckBox.setToolTipText(Bundle.getMessage("MomentumBrakingHint"));
+        reckonInBlockCheckBox.setToolTipText(Bundle.getMessage("ReckonInBlockHint"));
+        approachStopsCheckBox.setToolTipText(Bundle.getMessage("ApproachStopsHint"));
+        reckonInBlockCheckBox.addActionListener(ev -> updateApproachStopsEnable());
+        momentumBrakingCheckBox.addActionListener(ev -> updateApproachStopsEnable());
+        allowStartDelayCheckBox.setToolTipText(Bundle.getMessage("AllowStartDelayHint"));
+        for (JCheckBox box : new JCheckBox[]{momentumBrakingCheckBox, reckonInBlockCheckBox, approachStopsCheckBox,
+                allowStartDelayCheckBox}) {
+            box.setAlignmentX(Component.LEFT_ALIGNMENT);
+            column.add(box);
+        }
+        JPanel functionsOff = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        functionsOff.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JLabel functionsOffLabel = new JLabel(Bundle.getMessage("FunctionsOffAtStartLabel"));
+        functionsOffLabel.setLabelFor(functionsOffAtStartField);
+        functionsOffLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 5)); // a gap before the field
+        functionsOff.add(functionsOffLabel);
+        functionsOff.add(functionsOffAtStartField);
+        functionsOffAtStartField.setToolTipText(Bundle.getMessage("FunctionsOffAtStartHint"));
+        column.add(functionsOff);
+        brakeFunctionAtStopsCheckBox.setToolTipText(Bundle.getMessage("BrakeFunctionAtStopsHint"));
+        brakeFunctionAtStopsCheckBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        column.add(brakeFunctionAtStopsCheckBox);
+        pa2d.add(column); // the column is centred in the window, its lines aligned left
+        initiatePane.add(pa2d);
+    }
+
+    /*
+     * Whether any of the options under More Starting and Stopping Options is
+     * in use, so that a train using one is never shown with it hidden.
+     */
+    private boolean moreOptionsInUse() {
+        return momentumBrakingCheckBox.isSelected()
+                || reckonInBlockCheckBox.isSelected()
+                || approachStopsCheckBox.isSelected()
+                || allowStartDelayCheckBox.isSelected()
+                || !functionsOffAtStartField.getText().isBlank()
+                || brakeFunctionAtStopsCheckBox.isSelected();
+    }
+
     private void showHideAutoRunItems(boolean value) {
         pa1.setVisible(value);
         pa2.setVisible(value);
         pa2a.setVisible(value);
+        pa2b.setVisible(value);
+        pa2c.setVisible(value);
+        pa2d.setVisible(value && moreOptionsBox.isSelected());
         pa3.setVisible(value);
         pa4.setVisible(value || detectionNeedsLength());
         pa5_FNumbers.setVisible(value);
@@ -3204,6 +3327,14 @@ public class ActivateTrainFrame extends JmriJFrame {
         useSpeedProfileCheckBox.setSelected(info.getUseSpeedProfile());
         stopBySpeedProfileCheckBox.setSelected(info.getStopBySpeedProfile());
         stopBySpeedProfileAdjustSpinner.setValue(info.getStopBySpeedProfileAdjust());
+        momentumBrakingCheckBox.setSelected(info.getMomentumBraking());
+        reckonInBlockCheckBox.setSelected(info.getReckonInBlock());
+        updateApproachStopsEnable();
+        approachStopsCheckBox.setSelected(approachStopsCheckBox.isEnabled() && info.getApproachStops());
+        allowStartDelayCheckBox.setSelected(info.getAllowStartDelay());
+        functionsOffAtStartField.setText(info.getFunctionsOffAtStart());
+        brakeFunctionAtStopsCheckBox.setSelected(info.getBrakeFunctionAtStops());
+        moreOptionsBox.setSelected(moreOptionsInUse());
         overrideStopSensorCheckBox.setSelected(!info.getUseStopSensor());
         updateStopByDistanceEnable();
         stopByDistanceEnableCheckBox.setSelected(info.getStopByDistanceMm() > 0.0f);
@@ -3275,11 +3406,21 @@ public class ActivateTrainFrame extends JmriJFrame {
             info.setUseSpeedProfile(useSpeedProfileCheckBox.isSelected());
             info.setStopBySpeedProfile(stopBySpeedProfileCheckBox.isSelected());
             info.setStopBySpeedProfileAdjust((float) stopBySpeedProfileAdjustSpinner.getValue());
+            info.setMomentumBraking(momentumBrakingCheckBox.isSelected());
+            info.setReckonInBlock(reckonInBlockCheckBox.isSelected());
+            info.setApproachStops(approachStopsCheckBox.isSelected());
+            info.setAllowStartDelay(allowStartDelayCheckBox.isSelected());
         } else {
             info.setUseSpeedProfile(false);
             info.setStopBySpeedProfile(false);
             info.setStopBySpeedProfileAdjust(1.0f);
+            info.setMomentumBraking(false);
+            info.setReckonInBlock(false);
+            info.setApproachStops(false);
+            info.setAllowStartDelay(false);
         }       
+        info.setFunctionsOffAtStart(functionsOffAtStartField.getText());
+        info.setBrakeFunctionAtStops(brakeFunctionAtStopsCheckBox.isSelected());
 
          // Persist inverse of “Override stop sensor” (unchecked = use sensors)
          info.setUseStopSensor(!overrideStopSensorCheckBox.isSelected());

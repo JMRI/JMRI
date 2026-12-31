@@ -129,6 +129,42 @@ public class SimulatedFaultsTest {
         assertFalse(truthOf(t).isDerailed());
     }
 
+    /**
+     * Track power off: the train stops dead, its momentum not used, and the
+     * detectors show empty if asked; on again, it starts from rest.
+     */
+    @Test
+    public void testTrackPower() {
+        Block[] b = line();
+        VirtualTrain t = train("T", 3, 200, Detection.entireTrain());
+        layout.place(t, b[1], b[0], 100.0);
+        speed(3, 100, true);
+        layout.runFor(1.0);
+        assertEquals(200, truthOf(t).getFrontPositionMm(), 1.0);
+
+        t0 = layout.now();
+        layout.getFaults().setTrackPower(false, true);
+        layout.runFor(5.0);
+        assertEquals(200, truthOf(t).getFrontPositionMm(), 1.0, "stands where it was");
+        assertEquals(0, truthOf(t).getSpeedMmPerSecond());
+        assertTimes(List.of(0.0), times(b[1], Sensor.INACTIVE), "B's detector shows empty");
+        assertEquals(List.of("No track power; every detector shows empty"), layout.getTruth().getFaults());
+
+        layout.getFaults().setTrackPower(true, false);
+        assertTimes(List.of(5.0), times(b[1], Sensor.ACTIVE).subList(1, 2), "and occupied again");
+        layout.runFor(1.0);
+        assertEquals(300, truthOf(t).getFrontPositionMm(), 1.0, "it goes on to the speed it was last told");
+
+        layout.getFaults().setTrackPower(false, false);
+        assertEquals(List.of("No track power"), layout.getTruth().getFaults());
+        layout.runFor(1.0);
+        assertEquals(1, times(b[1], Sensor.INACTIVE).size(), "the detectors stay as they were");
+        layout.getFaults().clearAll();
+        layout.runFor(1.0);
+        assertEquals(400, truthOf(t).getFrontPositionMm(), 1.0, "power is on again");
+        assertTrue(layout.getTruth().getFaults().isEmpty());
+    }
+
     @Test
     public void testDropOutWhileTheFrontIsInTheStretch() {
         Block[] b = line();
@@ -149,7 +185,7 @@ public class SimulatedFaultsTest {
         assertEquals(t, d.get(0).getTrain());
         assertEquals(1.0, (d.get(0).getStartNanos() - t0) / 1e9, TIME_MARGIN);
         assertEquals(2.0, (d.get(0).getEndNanos() - t0) / 1e9, TIME_MARGIN);
-        assertEquals(List.of("drop-out in B from 100.0 to 200.0 mm from A"), layout.getTruth().getFaults());
+        assertEquals(List.of("Drop-out in \"B\" from 100 to 200 mm from A"), layout.getTruth().getFaults());
     }
 
     @Test
@@ -222,7 +258,7 @@ public class SimulatedFaultsTest {
         t0 = layout.now();
         layout.getFaults().phantom(b[3]);
         assertTimes(List.of(0.0), times(b[3], Sensor.ACTIVE), "D shows occupied with no train");
-        assertEquals(List.of("phantom occupancy in D"), layout.getTruth().getFaults());
+        assertEquals(List.of("Phantom occupancy in \"D\""), layout.getTruth().getFaults());
         layout.getFaults().clearPhantom(b[3]);
         assertTimes(List.of(0.0), times(b[3], Sensor.INACTIVE), "and empty again");
         layout.getFaults().phantom(b[3]);
@@ -285,7 +321,7 @@ public class SimulatedFaultsTest {
         layout.runFor(1.0);
         assertFalse(truthOf(t).isStalled());
         assertEquals(200.0, truthOf(t).getFrontPositionMm(), 1e-6, "obeys its loco again");
-        assertEquals(List.of("train T stalled"), layout.getTruth().getFaults());
+        assertEquals(List.of("Train \"T\" stalled"), layout.getTruth().getFaults());
     }
 
     @Test

@@ -181,7 +181,7 @@ public class ActionTurnoutLockTest extends AbstractDigitalActionTestBase {
     @Test
     public void testAction() throws SocketAlreadyConnectedException, JmriException {
         // Set the light
-        turnout.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        turnout.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
         // The turnout should be closed
         assertFalse( turnout.getLocked(Turnout.CABLOCKOUT));
         // Execute the conditional
@@ -209,6 +209,24 @@ public class ActionTurnoutLockTest extends AbstractDigitalActionTestBase {
         conditionalNG.execute();
         // The action should now be executed so the turnout should be thrown
         assertFalse( turnout.getLocked(Turnout.CABLOCKOUT));
+    }
+
+    @Test
+    public void testLogixNGUnlockLeavesOtherLocks() throws JmriException {
+        Turnout internal = InstanceManager.getDefault(TurnoutManager.class).provide("IT202");
+        internal.setCommandedState(Turnout.CLOSED);
+        internal.setLocked("a Route", Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
+        actionTurnoutLock.getSelectNamedBean().setNamedBean(internal);
+        actionTurnoutLock.getSelectEnum().setEnum(ActionTurnoutLock.TurnoutLock.Toggle);
+
+        conditionalNG.execute();
+        assertEquals( java.util.List.of("a Route", ActionTurnoutLock.LOGIXNG_LOCK_HOLDER),
+                new java.util.ArrayList<>(internal.getLockHolders()), "toggle locks for LogixNG though already locked");
+
+        conditionalNG.execute();
+        assertEquals( java.util.List.of("a Route"), new java.util.ArrayList<>(internal.getLockHolders()),
+                "LogixNG releases only its own lock");
+        assertTrue( internal.isLocked(), "still locked by the Route");
     }
 
     @Test
@@ -252,11 +270,11 @@ public class ActionTurnoutLockTest extends AbstractDigitalActionTestBase {
 
         // Test direct addressing
         actionTurnoutLock.getSelectNamedBean().setAddressing(NamedBeanAddressing.Direct);
-        t1.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
-        t2.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
-        t3.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
-        t4.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
-        t5.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t1.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t2.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t3.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t4.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t5.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
         // Execute the conditional
         conditionalNG.execute();
         // The action should now be executed so the correct turnout should be thrown
@@ -268,11 +286,11 @@ public class ActionTurnoutLockTest extends AbstractDigitalActionTestBase {
 
         // Test reference by memory addressing
         actionTurnoutLock.getSelectNamedBean().setAddressing(NamedBeanAddressing.Reference);
-        t1.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
-        t2.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
-        t3.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
-        t4.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
-        t5.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t1.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t2.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t3.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t4.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t5.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
         // Execute the conditional
         conditionalNG.execute();
         // The action should now be executed so the correct turnout should be thrown
@@ -285,11 +303,11 @@ public class ActionTurnoutLockTest extends AbstractDigitalActionTestBase {
         // Test reference by local variable addressing
         actionTurnoutLock.getSelectNamedBean().setReference("{refTurnout}");    // Points to "IT103"
         actionTurnoutLock.getSelectNamedBean().setAddressing(NamedBeanAddressing.Reference);
-        t1.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
-        t2.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
-        t3.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
-        t4.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
-        t5.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t1.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t2.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t3.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t4.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t5.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
         // Execute the conditional
         conditionalNG.execute();
         // The action should now be executed so the correct turnout should be thrown
@@ -301,11 +319,11 @@ public class ActionTurnoutLockTest extends AbstractDigitalActionTestBase {
 
         // Test local variable addressing
         actionTurnoutLock.getSelectNamedBean().setAddressing(NamedBeanAddressing.LocalVariable);
-        t1.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
-        t2.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
-        t3.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
-        t4.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
-        t5.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t1.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t2.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t3.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t4.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t5.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
         // Execute the conditional
         conditionalNG.execute();
         // The action should now be executed so the correct turnout should be thrown
@@ -317,11 +335,11 @@ public class ActionTurnoutLockTest extends AbstractDigitalActionTestBase {
 
         // Test formula addressing
         actionTurnoutLock.getSelectNamedBean().setAddressing(NamedBeanAddressing.Formula);
-        t1.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
-        t2.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
-        t3.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
-        t4.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
-        t5.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t1.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t2.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t3.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t4.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        t5.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
         // Execute the conditional
         conditionalNG.execute();
         // The action should now be executed so the correct turnout should be thrown
@@ -344,14 +362,14 @@ public class ActionTurnoutLockTest extends AbstractDigitalActionTestBase {
         // Test direct addressing
         actionTurnoutLock.getSelectEnum().setAddressing(NamedBeanAddressing.Direct);
         // Test Unlock
-        turnout.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
+        turnout.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
         actionTurnoutLock.getSelectEnum().setEnum(ActionTurnoutLock.TurnoutLock.Unlock);
         // Execute the conditional
         conditionalNG.execute();
         // The action should now be executed so the correct turnout should be thrown
         assertFalse(turnout.getLocked(Turnout.CABLOCKOUT));
         // Test Lock
-        turnout.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        turnout.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
         actionTurnoutLock.getSelectEnum().setEnum(ActionTurnoutLock.TurnoutLock.Lock);
         // Execute the conditional
         conditionalNG.execute();
@@ -363,14 +381,14 @@ public class ActionTurnoutLockTest extends AbstractDigitalActionTestBase {
         actionTurnoutLock.getSelectEnum().setReference("{IM1}");
         // Test Unlock
         m1.setValue("Unlock");
-        turnout.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
+        turnout.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
         // Execute the conditional
         conditionalNG.execute();
         // The action should now be executed so the correct turnout should be thrown
         assertFalse(turnout.getLocked(Turnout.CABLOCKOUT));
         // Test Lock
         m1.setValue("Lock");
-        turnout.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        turnout.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
         // Execute the conditional
         conditionalNG.execute();
         // The action should now be executed so the correct turnout should be thrown
@@ -383,7 +401,7 @@ public class ActionTurnoutLockTest extends AbstractDigitalActionTestBase {
         // Test Unlock
         _baseMaleSocket.clearLocalVariables();
         _baseMaleSocket.addLocalVariable("refVariable", SymbolTable.InitialValueType.String, "Unlock");
-        turnout.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
+        turnout.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
         // Execute the conditional
         conditionalNG.execute();
         // The action should now be executed so the correct turnout should be thrown
@@ -391,7 +409,7 @@ public class ActionTurnoutLockTest extends AbstractDigitalActionTestBase {
         // Test Lock
         _baseMaleSocket.clearLocalVariables();
         _baseMaleSocket.addLocalVariable("refVariable", SymbolTable.InitialValueType.String, "Lock");
-        turnout.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        turnout.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
         // Execute the conditional
         conditionalNG.execute();
         // The action should now be executed so the correct turnout should be thrown
@@ -404,7 +422,7 @@ public class ActionTurnoutLockTest extends AbstractDigitalActionTestBase {
         // Test Unlock
         _baseMaleSocket.clearLocalVariables();
         _baseMaleSocket.addLocalVariable("refVariable", SymbolTable.InitialValueType.String, "Unlock");
-        turnout.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
+        turnout.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
         // Execute the conditional
         conditionalNG.execute();
         // The action should now be executed so the correct turnout should be thrown
@@ -412,7 +430,7 @@ public class ActionTurnoutLockTest extends AbstractDigitalActionTestBase {
         // Test Lock
         _baseMaleSocket.clearLocalVariables();
         _baseMaleSocket.addLocalVariable("refVariable", SymbolTable.InitialValueType.String, "Lock");
-        turnout.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        turnout.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
         // Execute the conditional
         conditionalNG.execute();
         // The action should now be executed so the correct turnout should be thrown
@@ -426,7 +444,7 @@ public class ActionTurnoutLockTest extends AbstractDigitalActionTestBase {
         _baseMaleSocket.clearLocalVariables();
         _baseMaleSocket.addLocalVariable("refVariable", SymbolTable.InitialValueType.String, "Unlo");
         _baseMaleSocket.addLocalVariable("myVariable", SymbolTable.InitialValueType.String, "ck");
-        turnout.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
+        turnout.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, true);
         // Execute the conditional
         conditionalNG.execute();
         // The action should now be executed so the correct turnout should be thrown
@@ -435,7 +453,7 @@ public class ActionTurnoutLockTest extends AbstractDigitalActionTestBase {
         _baseMaleSocket.clearLocalVariables();
         _baseMaleSocket.addLocalVariable("refVariable", SymbolTable.InitialValueType.String, "Lo");
         _baseMaleSocket.addLocalVariable("myVariable", SymbolTable.InitialValueType.String, "ck");
-        turnout.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
+        turnout.setLocked(ActionTurnoutLock.LOGIXNG_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, false);
         // Execute the conditional
         conditionalNG.execute();
         // The action should now be executed so the correct turnout should be thrown

@@ -355,6 +355,30 @@ public class JUnitAppender extends AbstractAppender {
     }
 
     /**
+     * Remove from the backlog every message that contains one of the given
+     * texts, whatever its level and its place in the backlog. For a test whose
+     * expected messages, their levels or their order depend on the computer.
+     * Any other message is left, so JUnitUtil.tearDown() still fails on it.
+     *
+     * @param texts the texts the expected messages contain
+     * @return how many messages were removed
+     * @since 5.19.2
+     */
+    public static int suppressMessagesContaining(String... texts) {
+        int before = list.size();
+        list.removeIf(event -> {
+            String m = event.getMessage().getFormattedMessage();
+            for (String text : texts) {
+                if (m.contains(text)) {
+                    return true;
+                }
+            }
+            return false;
+        });
+        return before - list.size();
+    }
+
+    /**
      * Returns the backlog.
      * @return the backlog, unmodifiable.
      */

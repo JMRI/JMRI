@@ -4,6 +4,7 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.text.MessageFormat;
 import java.util.*;
+import java.util.function.ToIntFunction;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
@@ -74,6 +75,7 @@ public class LayoutTurntable extends LayoutTrack {
 
     // persistent instance variables (saved between sessions)
     private boolean mainline = false;
+    private BridgeTurn bridgeTurn = BridgeTurn.LONG_END_TO_RAY;
 
     // temporary: this is referenced directly from LayoutTurntable, which
     // should be using _functional_ accessors here.
@@ -609,6 +611,70 @@ public class LayoutTurntable extends LayoutTrack {
         }
     }
 
+    /**
+     * Which end of a turntable's bridge goes to the ray it is lined up with.
+     * JMRI commands only which ray the bridge lines up with, not which end of
+     * the bridge goes to it; this says which end the real turntable brings
+     * there. The panel draws the bridge's long end pointing at the selected
+     * ray either way. Simulated trains use it to know which end of the bridge
+     * they face after it turns.
+     *
+     * @since 5.19.3
+     */
+    public enum BridgeTurn {
+        /**
+         * The end drawn long goes to the selected ray, so the bridge may turn
+         * half way round to a ray already lined up with its other end.
+         */
+        LONG_END_TO_RAY("TurntableBridgeLongEnd"),
+        /**
+         * Whichever end of the bridge is nearer the selected ray goes to it,
+         * so the bridge turns no more than a quarter of the way round.
+         */
+        SHORTER_WAY("TurntableBridgeShorterWay");
+
+        private final String key;
+
+        BridgeTurn(String key) {
+            this.key = key;
+        }
+
+        /**
+         * @return the name shown to users
+         */
+        @Override
+        public String toString() {
+            return Bundle.getMessage(key);
+        }
+    }
+
+    /**
+     * Get which end of the bridge goes to the ray the turntable is lined up
+     * with.
+     *
+     * @return how the bridge turns; {@link BridgeTurn#LONG_END_TO_RAY} unless
+     *         set
+     * @since 5.19.3
+     */
+    @Nonnull
+    public BridgeTurn getBridgeTurn() {
+        return bridgeTurn;
+    }
+
+    /**
+     * Set which end of the bridge goes to the ray the turntable is lined up
+     * with.
+     *
+     * @param turn how the bridge turns
+     * @since 5.19.3
+     */
+    public void setBridgeTurn(@Nonnull BridgeTurn turn) {
+        if (bridgeTurn != Objects.requireNonNull(turn)) {
+            bridgeTurn = turn;
+            models.setDirty();
+        }
+    }
+
 
     public String tLayoutBlockName = "";
     public String tExitSignalMastName = "";
@@ -674,8 +740,12 @@ public class LayoutTurntable extends LayoutTrack {
             boolean found = false; // assume failure (pessimist!)
             for (RayTrack rt : rayTrackList) {
                 if (rt.getConnectionIndex() == index) {
+                    int was = commandedIndex;
                     commandedIndex = index;
                     rt.setPosition();
+                    if (rt.isRefused()) {
+                        commandedIndex = was; // held where it is, as for a train, or the ray is occupied
+                    }
                     models.redrawLayoutTrack(this);
                     models.setDirty();
                     found = true;
@@ -700,6 +770,21 @@ public class LayoutTurntable extends LayoutTrack {
 
     public int getCommandedPosition() {
         return commandedIndex;
+    }
+
+    /**
+     * @param state the state of a turnout to look at: known or commanded
+     * @return the connection index of the ray whose turnout is thrown, or -1
+     *         if there is none
+     */
+    private int thrownRay(ToIntFunction<Turnout> state) {
+        for (RayTrack rt : rayTrackList) {
+            Turnout t = rt.getTurnout();
+            if (t != null && state.applyAsInt(t) == Turnout.THROWN) {
+                return rt.getConnectionIndex();
+            }
+        }
+        return -1;
     }
 
     /**
@@ -980,9 +1065,10 @@ public class LayoutTurntable extends LayoutTrack {
                             // This ray is now the active one. Update the turntable's known position.
                             knownIndex = connectionIndex;
                         } else if (turnoutState == Turnout.CLOSED) {
-                            // If the currently known active ray is now closed, turntable is un-aligned.
+                            // If the currently known active ray is now closed, turntable is un-aligned,
+                            // unless it was held at another ray and has been sent back there.
                             if (knownIndex == connectionIndex) {
-                                knownIndex = -1;
+                                knownIndex = thrownRay(Turnout::getKnownState);
                             }
                         }
                         models.redrawLayoutTrack(LayoutTurntable.this);
@@ -1006,6 +1092,14 @@ public class LayoutTurntable extends LayoutTrack {
                                         }
                                     }
                                 }
+                            }
+                        } else if ((Integer) e.getNewValue() == Turnout.CLOSED && commandedIndex == connectionIndex) {
+                            // put back closed, as the turntable is held at another ray
+                            int held = thrownRay(Turnout::getCommandedState);
+                            if (held != -1) {
+                                commandedIndex = held;
+                                models.redrawLayoutTrack(LayoutTurntable.this);
+                                models.setDirty();
                             }
                         }
                     }
@@ -1045,6 +1139,15 @@ public class LayoutTurntable extends LayoutTrack {
                     getTurnout().setCommandedState(Turnout.THROWN);
                 }
             }
+        }
+
+        /**
+         * @return true if the ray has a turnout that has not taken the command
+         *         to throw: another holds it closed, or the ray is occupied
+         */
+        private boolean isRefused() {
+            Turnout t = getTurnout();
+            return t != null && t.getCommandedState() != Turnout.THROWN;
         }
 
         /**

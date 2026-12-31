@@ -12,6 +12,31 @@ import org.junit.Assert;
 public class DefaultRouteTest {
 
     @Test
+    public void testUnlockingARouteLeavesOtherLocks() {
+        JUnitUtil.initInternalTurnoutManager();
+        jmri.Turnout turnout = jmri.InstanceManager.getDefault(jmri.TurnoutManager.class).provideTurnout("IT1");
+        turnout.setCommandedState(jmri.Turnout.CLOSED);
+        DefaultRoute r1 = new DefaultRoute("IO1");
+        r1.addOutputTurnout("IT1", jmri.Turnout.CLOSED);
+        DefaultRoute r2 = new DefaultRoute("IO2");
+        r2.addOutputTurnout("IT1", jmri.Turnout.CLOSED);
+
+        r1.setLocked(true);
+        r2.setLocked(true);
+        Assertions.assertEquals( java.util.List.of(r1, r2), new java.util.ArrayList<>(turnout.getLockHolders()),
+            "each Route holds the turnout's lock");
+
+        r1.setLocked(false);
+        Assertions.assertTrue( turnout.isLocked(), "still locked by the other Route");
+        turnout.setCommandedState(jmri.Turnout.THROWN);
+        Assertions.assertEquals( jmri.Turnout.CLOSED, turnout.getCommandedState(), "throw refused");
+        jmri.util.JUnitAppender.assertWarnMessageStartsWith("Turnout IT1 not set");
+
+        r2.setLocked(false);
+        Assertions.assertFalse( turnout.isLocked(), "unlocked when both Routes are");
+    }
+
+    @Test
     public void testLockingTheRouteLocksItsTurnouts() {
         JUnitUtil.initInternalTurnoutManager();
         jmri.Turnout turnout = jmri.InstanceManager.getDefault(jmri.TurnoutManager.class).provideTurnout("IT1");

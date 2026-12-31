@@ -132,8 +132,11 @@ public class Apps extends JPanel implements PropertyChangeListener, WindowListen
 
         // Install configuration manager and Swing error handler
         // Constructing the AppsConfigurationManager also loads various configuration services
-        ConfigureManager cm = InstanceManager.setDefault(ConfigureManager.class, new AppsConfigurationManager());
-
+        jmri.util.ThreadingUtil.runOnGUI(() -> {
+            InstanceManager.setDefault(ConfigureManager.class, new AppsConfigurationManager());
+        });
+        ConfigureManager cm = InstanceManager.getDefault(ConfigureManager.class);
+        
         // record startup
         String appString = String.format("%s (v%s)", jmri.Application.getApplicationName(), Version.getCanonicalVersion());
         InstanceManager.getDefault(FileHistory.class).addOperation("app", appString, null);
@@ -353,15 +356,17 @@ public class Apps extends JPanel implements PropertyChangeListener, WindowListen
         }, eventMask);
 
         // do final activation
-        InstanceManager.getDefault(jmri.LogixManager.class).activateAllLogixs();
-        InstanceManager.getDefault(jmri.jmrit.display.layoutEditor.LayoutBlockManager.class).initializeLayoutBlockPaths();
-
-        LogixNG_Manager logixNG_Manager = InstanceManager.getDefault(LogixNG_Manager.class);
-        logixNG_Manager.setupAllLogixNGs();
-        if (InstanceManager.getDefault(LogixNGPreferences.class).getStartLogixNGOnStartup()
-                && InstanceManager.getDefault(jmri.jmrit.logixng.LogixNG_Manager.class).isStartLogixNGsOnLoad()) {
-            logixNG_Manager.activateAllLogixNGs();
-        }
+        jmri.util.ThreadingUtil.runOnGUI(() -> {
+            InstanceManager.getDefault(jmri.LogixManager.class).activateAllLogixs();
+            InstanceManager.getDefault(jmri.jmrit.display.layoutEditor.LayoutBlockManager.class).initializeLayoutBlockPaths();
+    
+            LogixNG_Manager logixNG_Manager = InstanceManager.getDefault(LogixNG_Manager.class);
+            logixNG_Manager.setupAllLogixNGs();
+            if (InstanceManager.getDefault(LogixNGPreferences.class).getStartLogixNGOnStartup()
+                    && InstanceManager.getDefault(jmri.jmrit.logixng.LogixNG_Manager.class).isStartLogixNGsOnLoad()) {
+                logixNG_Manager.activateAllLogixNGs();
+            }
+        });
 
         log.debug("End constructor");
     }
@@ -805,19 +810,27 @@ public class Apps extends JPanel implements PropertyChangeListener, WindowListen
      * This name will be used for reading and writing the preferences. It need
      * not exist when the program first starts up. This name may be proceeded
      * with <em>config=</em> and may not contain the equals sign (=).
+     * <p>
+     * This application ignores the arguments <code>/enable_permissions</code>
+     * and <code>/disable_permissions</code>, in any case, and logs a warning.
+     * The file name is the first argument after them.
      *
      * @param def  Default value if no other is provided
      * @param args Argument array from the main routine
      */
     protected static void setConfigFilename(String def, String[] args) {
+        // this application does not accept the arguments that turn the permission system on or off
+        PermissionArguments.warnIgnored(args);
         // skip if org.jmri.Apps.configFilename is set
         if (System.getProperty("org.jmri.Apps.configFilename") != null) {
             return;
         }
         // save the configuration filename if present on the command line
-        if (args.length >= 1 && args[0] != null && !args[0].contains("=")) {
-            def = args[0];
-            log.debug("Config file was specified as: {}", args[0]);
+        // A permission argument is not a configuration file name
+        String first = PermissionArguments.firstNonPermissionArgument(args);
+        if (first != null && !first.contains("=")) {
+            def = first;
+            log.debug("Config file was specified as: {}", first);
         }
         for (String arg : args) {
             String[] split = arg.split("=", 2);

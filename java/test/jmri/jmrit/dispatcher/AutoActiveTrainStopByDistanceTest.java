@@ -5,6 +5,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import jmri.Block;
 import jmri.BlockManager;
@@ -44,6 +46,7 @@ public class AutoActiveTrainStopByDistanceTest {
 
     private static final double TOLERANCE = 0.0001;
     private static final float MIN_RELIABLE = 0.2f;
+    private static final long SHORT_TRAIN_MM = 20;
 
     private DispatcherFrame dispatcher;
     private JFrameOperator dispatcherWindow;
@@ -200,6 +203,11 @@ public class AutoActiveTrainStopByDistanceTest {
         aat.setSpeedFactor(speedFactor);
         aat.setMinReliableOperatingSpeed(MIN_RELIABLE); // also gives the engineer the speed factor
         aat.setStopByDistanceMm(stopDistanceMm);
+        // The test sets each Block's sensor without the train moving, so its tail leaves a Block as soon as its
+        // head enters the next: a train of 20 mm, so that train tracking, which places the head from when it
+        // entered its Block, agrees with where a tail leaving a Block puts it.
+        at.setMaxTrainLengthMM(SHORT_TRAIN_MM);
+        aat.setMaxTrainLength(SHORT_TRAIN_MM / 1000.0, 1.0);
 
         int sections = block5Occupied ? 2 : 3;
         JUnitUtil.waitFor(() -> dispatcher.getAllocatedSectionsList().size() == sections,
@@ -287,6 +295,35 @@ public class AutoActiveTrainStopByDistanceTest {
     }
 
     /**
+     * With Dispatcher's option, the train stops when its stopping sensor
+     * first reports, not when the sensor's debounce delay going active has
+     * passed: here a delay of 2 s.
+     */
+    @Test
+    public void testStopsAsTheStoppingSensorFirstReports() {
+        startTrain();
+        jmri.util.ThreadingUtil.runOnGUI(() -> dispatcher.setStopSensorsAtFirstReport(true));
+        stopSensor.setUseDefaultTimerSettings(false);
+        stopSensor.setSensorDebounceGoingActiveTimer(2000);
+        runToFinalSection();
+        JUnitUtil.waitFor(() -> Math.abs(speed() - MIN_RELIABLE) < 0.01f,
+                () -> "did not slow to the minimum reliable speed, speed " + speed());
+        jmri.util.ThreadingUtil.runOnLayout(() -> {
+            try {
+                stopSensor.setKnownState(Sensor.ACTIVE);
+            } catch (jmri.JmriException ex) {
+                throw new IllegalStateException(ex);
+            }
+        });
+        // the sensor goes active 2 s after it first reports, so 300 ms tells the two apart
+        JUnitUtil.waitFor(300);
+        assertEquals(Sensor.INACTIVE, stopSensor.getKnownState(), "the sensor's delay has not passed");
+        assertEquals(0.0f, speed(), TOLERANCE, "stopped at the sensor's first report");
+        JUnitUtil.waitFor(() -> stopSensor.getKnownState() == Sensor.ACTIVE, "the sensor went active");
+        finish();
+    }
+
+    /**
      * While the train approaches its stop, it keeps following its own Blocks:
      * each Block its head enters in the final Section is registered.
      */
@@ -310,6 +347,7 @@ public class AutoActiveTrainStopByDistanceTest {
     @Test
     public void testStopsWhenItEntersAFreeBlockBeyondItsSection() {
         startTrain();
+        java.util.List<Float> speeds = speedsGiven();
         runToFinalSection();
         JUnitUtil.waitFor(() -> Math.abs(speed() - MIN_RELIABLE) < 0.01f,
                 () -> "did not slow to the minimum reliable speed, speed " + speed());
@@ -321,7 +359,44 @@ public class AutoActiveTrainStopByDistanceTest {
         JUnitUtil.waitFor(() -> speed() < TOLERANCE,
                 () -> "did not stop on entering the Block beyond its Section, speed " + speed());
         jmri.util.JUnitAppender.assertWarnMessageStartsWith("AAA: stopping sensor IS_STOP_B7 has not stopped the train");
+        Assertions.assertFalse(speeds.stream().anyMatch(s -> s < 0), "no emergency stop without the option: " + speeds);
         finish();
+    }
+
+    /**
+     * As above with Dispatcher's option for an emergency stop: the train is
+     * given an emergency stop, then speed zero. Without the option (above) it
+     * is given no emergency stop.
+     */
+    @Test
+    public void testEmergencyStopWhenItEntersAFreeBlockBeyondItsSection() {
+        startTrain();
+        jmri.util.ThreadingUtil.runOnGUI(() -> dispatcher.setEmergencyStopPastStoppingSensor(true));
+        java.util.List<Float> speeds = speedsGiven();
+        runToFinalSection();
+        JUnitUtil.waitFor(() -> Math.abs(speed() - MIN_RELIABLE) < 0.01f,
+                () -> "did not slow to the minimum reliable speed, speed " + speed());
+        headInto(6);
+        set(5, Sensor.INACTIVE);
+        headInto(7);
+        set(6, Sensor.INACTIVE);
+        Assertions.assertFalse(speeds.stream().anyMatch(s -> s < 0), "no emergency stop on the way: " + speeds);
+        JUnitUtil.setBeanStateAndWait(block8Sensor, Sensor.ACTIVE);  // stopping sensor never fired
+        JUnitUtil.waitFor(() -> speeds.stream().anyMatch(s -> s < 0),
+                () -> "no emergency stop on entering the Block beyond its Section, speeds " + speeds);
+        jmri.util.JUnitAppender.assertWarnMessageStartsWith("AAA: stopping sensor IS_STOP_B7 has not stopped the train");
+        finish();
+    }
+
+    /** The speed settings the train's throttle is given from now on, in order. */
+    private java.util.List<Float> speedsGiven() {
+        java.util.List<Float> speeds = new java.util.concurrent.CopyOnWriteArrayList<>();
+        aat.getThrottle().addPropertyChangeListener(e -> {
+            if (jmri.Throttle.SPEEDSETTING.equals(e.getPropertyName())) {
+                speeds.add(((Number) e.getNewValue()).floatValue());
+            }
+        });
+        return speeds;
     }
 
     /**
@@ -439,14 +514,143 @@ public class AutoActiveTrainStopByDistanceTest {
     @Test
     public void testHeadEnteringABlockIsAFix() {
         startTrain(0.0f, "", 500.0f);
+        // The train stops, then at once sets off back the way it came (the train reverses at the end), so its
+        // speed and its Block are not looked at after the event: a listener counts the steps of slowing the
+        // train is given from its head entering Block 7 until it is first told to stop. The listener is there
+        // from the start, as the train slows in real time and a slow computer could miss the stop.
+        AtomicBoolean inBlock7 = new AtomicBoolean();
+        AtomicBoolean stoppedBefore = new AtomicBoolean();
+        AtomicInteger slowingSteps = new AtomicInteger();
+        AtomicBoolean stopped = new AtomicBoolean();
+        aat.getThrottle().addPropertyChangeListener(e -> {
+            if (jmri.Throttle.SPEEDSETTING.equals(e.getPropertyName())) {
+                if (((Number) e.getNewValue()).floatValue() < TOLERANCE) {
+                    (inBlock7.get() ? stopped : stoppedBefore).set(true);
+                } else if (inBlock7.get() && !stopped.get()) {
+                    slowingSteps.incrementAndGet();
+                }
+            }
+        });
         runToFinalSection();
-        Assertions.assertTrue(speed() > TOLERANCE, "slowing, not stopped");
         // the tail stays in Block 5, so that only the head gives fixes
         headInto(6);
+        jmri.util.ThreadingUtil.runOnLayout(() -> inBlock7.set(true));
+        // it takes about 2.5 s to stop by itself: with the head not in Block 7 by then, there is nothing to see
+        Assumptions.assumeFalse(stoppedBefore.get(), "this computer was too slow to put the head in Block 7 in time");
+        set(7, Sensor.ACTIVE);
+        JUnitUtil.waitFor(stopped::get, "train did not stop with its head in Block 7");
+        // Finishing the slowing it planned takes 5 more steps, one each half second, before the stop. Stopping
+        // at once takes none; one is allowed, for a step already on its way as the head entered Block 7.
+        Assertions.assertTrue(slowingSteps.get() <= 1, "stops at once on passing the stop point; slowed "
+                + slowingSteps.get() + " more steps first");
+        finish();
+    }
+
+    /**
+     * With Reckon Position in Block, the head is where train tracking puts
+     * it: counted from when the Block's sensor first reported, which a
+     * debounced sensor does well before Dispatcher hears of it. Block 5's
+     * sensor takes 2 s to report, so by the loco's speed profile the head is
+     * past the stop point 100 mm in when Dispatcher is told, and the train
+     * stops at once. Reckoned from when Dispatcher is told, the head would
+     * be at the start of the Block, and the train would slow over the 100 mm.
+     */
+    @Test
+    public void testReckoningIsTrainTrackings() {
+        startTrain(0.0f, "", 100.0f);
+        aat.setReckonInBlock(true);
+        headInto(2);
+        set(1, Sensor.INACTIVE);
+        headInto(3);
+        set(2, Sensor.INACTIVE);
+        headInto(4);
+        set(3, Sensor.INACTIVE);
+        Assertions.assertTrue(speed() > 0.4f, "running at speed, setting " + speed());
+        blockSensor[5].setUseDefaultTimerSettings(false);
+        blockSensor[5].setSensorDebounceGoingActiveTimer(2000);
+        // The train stops, then at once sets off back the way it came (the train reverses at the end), so its
+        // speed and its Block are not looked at after the event: listeners time when Dispatcher is told of
+        // Block 5 and when the train is first told to stop.
+        java.util.concurrent.atomic.AtomicLong toldNanos = new java.util.concurrent.atomic.AtomicLong();
+        java.util.concurrent.atomic.AtomicLong stoppedNanos = new java.util.concurrent.atomic.AtomicLong();
+        blockSensor[5].addPropertyChangeListener(e -> {
+            if ("KnownState".equals(e.getPropertyName()) && Integer.valueOf(Sensor.ACTIVE).equals(e.getNewValue())) {
+                toldNanos.compareAndSet(0, System.nanoTime());
+            }
+        });
+        aat.getThrottle().addPropertyChangeListener(e -> {
+            if (jmri.Throttle.SPEEDSETTING.equals(e.getPropertyName())
+                    && ((Number) e.getNewValue()).floatValue() < TOLERANCE) {
+                stoppedNanos.compareAndSet(0, System.nanoTime());
+            }
+        });
+        set(5, Sensor.ACTIVE);
+        JUnitUtil.waitFor(() -> toldNanos.get() != 0 && stoppedNanos.get() != 0, "train did not stop in Block 5");
+        long afterMs = (stoppedNanos.get() - toldNanos.get()) / 1_000_000L;
+        // Slowing over the 100 mm takes 2 s; stopping at once took under 100 ms in 20 runs on a loaded machine.
+        // Half way between, at 1 s, tells the two apart with a wide margin either side.
+        Assertions.assertTrue(afterMs < 1000, "stops at once: train tracking has the head past the stop point; took "
+                + afterMs + " ms");
+        finish();
+    }
+
+    /**
+     * Use the train's speed profile, and stop by speed profile with the given
+     * percentage of the Section.
+     */
+    private void stopBySpeedProfile(float adjust) throws IOException {
+        String x = new String(Files.readAllBytes(outPathTrainInfo), java.nio.charset.StandardCharsets.UTF_8);
+        String y = x.replace("usespeedprofile=\"no\"", "usespeedprofile=\"yes\"")
+                .replace("stopbyspeedprofile=\"no\"", "stopbyspeedprofile=\"yes\"")
+                .replace("stopbyspeedprofileadjust=\"1.0\"", "stopbyspeedprofileadjust=\"" + adjust + "\"");
+        Assertions.assertNotEquals(x, y, "train info changed");
+        Files.write(outPathTrainInfo, y.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /**
+     * With Reckon Position in Block, a stop by speed profile to the end of the
+     * Section is planned as a stop by distance to the same place, so each
+     * Block the head enters is a fix. Half the Section, 419 mm, is in Block 6
+     * (with a Response Time of 0), so the head entering Block 7 is past it and
+     * the train stops at once.
+     */
+    @Test
+    public void testReckoningStopBySpeedProfileHeadEnteringABlockIsAFix() throws IOException {
+        stopBySpeedProfile(0.5f);
+        startTrain(0.0f, "", 0.0f);
+        Assertions.assertTrue(aat.getStopBySpeedProfile(), "stops by speed profile");
+        dispatcher.setStopResponseTime(0); // so the place is half the Section, not 1.5 s of running short of it
+        aat.setReckonInBlock(true);
+        runToFinalSection();
+        Assertions.assertTrue(speed() > TOLERANCE, "slowing, not stopped");
+        headInto(6);
         Assertions.assertTrue(speed() > TOLERANCE, "still slowing in Block 6");
+        // not headInto(): the train stops at once, then turns round, and its head is in Block 5 from then on
+        long entered = System.nanoTime();
+        set(7, Sensor.ACTIVE);
+        JUnitUtil.waitFor(() -> speed() < TOLERANCE, () -> "did not stop, speed " + speed());
+        long ms = (System.nanoTime() - entered) / 1_000_000L;
+        // left to itself, it slows for about 3 s from Block 6
+        Assertions.assertTrue(ms < 1500, "stops at once on passing where it was to stop, not after " + ms + " ms");
+        finish();
+    }
+
+    /**
+     * Without Reckon Position in Block, a stop by speed profile is planned once,
+     * as the head enters the Section, as in earlier versions: the head entering
+     * Block 7 doesn't change it.
+     */
+    @Test
+    public void testStopBySpeedProfileWithoutReckoningIsPlannedOnce() throws IOException {
+        stopBySpeedProfile(0.5f);
+        startTrain(0.0f, "", 0.0f);
+        dispatcher.setStopResponseTime(0);
+        runToFinalSection();
+        Assertions.assertTrue(speed() > TOLERANCE, "slowing, not stopped");
+        headInto(6);
         headInto(7);
         JUnitUtil.waitFor(200);
-        assertEquals(0.0f, speed(), TOLERANCE, "stops at once on passing the stop point");
+        Assertions.assertTrue(speed() > TOLERANCE, "still slowing as planned, speed " + speed());
         finish();
     }
 
@@ -469,6 +673,45 @@ public class AutoActiveTrainStopByDistanceTest {
         Assertions.assertTrue(speed() > TOLERANCE, "slowing, not stopped");
         set(5, Sensor.INACTIVE);
         JUnitUtil.waitFor(() -> speed() < TOLERANCE, () -> "did not stop 5 mm after the tail fix, speed " + speed());
+        finish();
+    }
+
+    /**
+     * The tail leaving the Section behind is a fix too, and still is when
+     * Dispatcher has released that Section before the train deals with its
+     * Block going unoccupied: both follow from the Block emptying, on
+     * different threads, in either order. Here the release always comes
+     * first. The fix puts the head 5 mm past the stop point, so the train
+     * stops at once; without the fix it goes on slowing to the stop point.
+     */
+    @Test
+    public void testTailLeavingASectionReleasedSinceIsAFix() {
+        startTrain(0.0f, "", 0.0f);
+        ActiveTrain at = aat.getActiveTrain();
+        float trainMm = aat.getMaxTrainLengthMM();
+        Assertions.assertTrue(trainMm > 10.0f && trainMm < 270.0f, "train fits in Block 5, length " + trainMm);
+        finalSection.setStopPointMm(Section.FORWARD, trainMm - 5.0f);
+        headInto(2);
+        set(1, Sensor.INACTIVE);
+        headInto(3);
+        set(2, Sensor.INACTIVE);
+        headInto(4);
+        set(3, Sensor.INACTIVE);
+        JUnitUtil.waitFor(() -> at.getAllocatedSectionList().size() == 2, "Section B1-3 released");
+        headInto(5);
+        Assertions.assertTrue(speed() > TOLERANCE, "slowing, not stopped");
+
+        AllocatedSection behind = at.getAllocatedSectionList().get(0);
+        assertEquals("Section B4", behind.getSection().getUserName());
+        Block block4 = InstanceManager.getDefault(BlockManager.class).getBlock("Block4");
+        assertNotNull(block4);
+        dispatcher.releaseAllocatedSection(behind, true);
+        JUnitUtil.waitFor(() -> !at.getAllocatedSectionList().contains(behind), "Section B4 released");
+        set(4, Sensor.INACTIVE);
+        aat.handleBlockStateChange(behind, block4, Block.UNOCCUPIED); // as the train's queue of Block changes does
+        // without the fix the train slows for about 4.5 s more, so 200 ms tells the two apart
+        JUnitUtil.waitFor(200);
+        assertEquals(0.0f, speed(), TOLERANCE, "stops at once on the tail fix");
         finish();
     }
 

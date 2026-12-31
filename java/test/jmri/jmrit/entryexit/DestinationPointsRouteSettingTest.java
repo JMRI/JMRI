@@ -302,6 +302,85 @@ public class DestinationPointsRouteSettingTest {
         JUnitAppender.assertErrorMessage("An error occurred while setting the route");
     }
 
+    /**
+     * A route that needs a turnout something else has locked the other way is
+     * refused: no signal is let go, nothing is moved, and it holds no track.
+     * It can be set once the turnout is unlocked.
+     */
+    @Test
+    public void testRefusedOverALockedTurnout() {
+        Object another = "another train";
+        eep.setQuietFail(true);
+        leftTO.setCommandedState(Turnout.THROWN);
+        assertTrue(leftTO.lock(another, Turnout.THROWN));
+        ThreadingUtil.runOnLayout(() -> sourceMast.setHeld(true));
+
+        requestRoute();
+        JUnitUtil.waitFor(() -> requestReturned.get() && !eep.isSettingRoutes(), "route setting finished");
+        ThreadingUtil.runOnLayout(() -> { });
+        assertFalse(dp.isActive(), "route not set");
+        assertTrue(dp.getHeldBlocks().isEmpty(), "holds no track");
+        assertTrue(sourceMast.getHeld(), "its signal still held");
+        assertEquals(Turnout.THROWN, leftTO.getCommandedState());
+        assertNull(JUnitAppender.checkForMessageStartingWith("Turnout " + leftTO.getDisplayName()),
+                "no command to be refused was sent");
+
+        leftTO.unlock(another);
+        requestRoute();
+        JUnitUtil.waitFor(this::isRouteSet, "route set");
+        assertEquals(Turnout.CLOSED, leftTO.getCommandedState());
+        JUnitUtil.waitFor(() -> !eep.isSettingRoutes(), "route setting finished");
+        assertTrue(dp.isActive(), "route active");
+    }
+
+    /**
+     * A turnout locked the other way after the route was accepted, and before
+     * its turn to be set, has the route cancelled.
+     */
+    @Test
+    public void testCancelledWhenATurnoutIsLockedAsItIsSet() {
+        Object another = "another train";
+        leftTO.setCommandedState(Turnout.THROWN);
+        ThreadingUtil.runOnLayout(() -> {
+            eep.setSingleSegmentRoute(dp.getSystemName());
+            assertTrue(dp.isActive(), "accepted");
+            assertTrue(leftTO.lock(another, Turnout.THROWN)); // the route is set later on this thread
+        });
+        JUnitUtil.waitFor(() -> !eep.isSettingRoutes(), "route setting finished");
+        assertFalse(dp.isActive(), "route cancelled");
+        assertTrue(dp.getHeldBlocks().isEmpty(), "holds no track");
+        assertFalse(isRouteSet());
+        assertEquals(Turnout.THROWN, leftTO.getCommandedState());
+        assertNull(JUnitAppender.checkForMessageStartingWith("Turnout " + leftTO.getDisplayName()),
+                "no command to be refused was sent");
+        leftTO.unlock(another);
+    }
+
+    /**
+     * A second turnout that Layout Editor has inverted is set the other way
+     * to the first, and may be locked that way.
+     */
+    @Test
+    public void testInvertedSecondTurnout() {
+        jmri.jmrit.display.layoutEditor.LayoutTurnout track = panel.getLayoutTurnouts().stream()
+                .filter(lt -> lt.getTurnout() == leftTO).findFirst().orElseThrow();
+        Turnout second = InstanceManager.getDefault(TurnoutManager.class).provideTurnout("IT999");
+        second.setCommandedState(Turnout.THROWN);
+        ThreadingUtil.runOnLayout(() -> {
+            track.setSecondTurnout(second.getSystemName());
+            track.setSecondTurnoutInverted(true);
+        });
+        assertTrue(second.lock("another train", Turnout.THROWN), "as this route needs it");
+        requestRoute();
+        JUnitUtil.waitFor(this::isRouteSet, "route set");
+        assertEquals(Turnout.CLOSED, leftTO.getCommandedState());
+        assertEquals(Turnout.THROWN, second.getCommandedState());
+        JUnitUtil.waitFor(() -> !eep.isSettingRoutes(), "route setting finished");
+        assertTrue(dp.isActive(), "route active");
+        assertNull(JUnitAppender.checkForMessageStartingWith("Turnout IT999"), "nothing refused");
+        second.unlock("another train");
+    }
+
     @Test
     public void testDoubleClickCancelsRoute() {
         // Without the old GUI behavior a second click on the destination while the route is set

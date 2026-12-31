@@ -5,6 +5,7 @@ import javax.annotation.Nonnull;
 
 import jmri.InstanceManagerAutoDefault;
 import jmri.ProvidingManager;
+import jmri.jmrit.display.layoutEditor.LayoutCrossings;
 import jmri.managers.AbstractManager;
 
 /**
@@ -25,6 +26,84 @@ public class OBlockManager extends AbstractManager<OBlock>
 
     public OBlockManager() {
         super(new jmri.jmrix.CaptiveSystemConnectionMemo("O", "OBlocks")); // NOI18N
+        jmri.InstanceManager.getDefault(jmri.BlockHolders.class).addSource(holdingsSource);
+        follow.start();
+    }
+
+    /** Keeps each OBlock's sensor and length in step with the Block it was imported from. */
+    private final OBlocksFollowBlocks follow = new OBlocksFollowBlocks(this);
+
+    /**
+     * Says which warrant holds the track of a Block: each OBlock on the same
+     * track that is allocated to a warrant. When another system lets go of
+     * track, a warrant waiting at an OBlock on it looks again.
+     */
+    private final jmri.BlockHolders.Source holdingsSource = new jmri.BlockHolders.Source() {
+        @Override
+        public java.util.List<jmri.BlockHolders.Holding> getHoldings(jmri.Block track) {
+            java.util.List<jmri.BlockHolders.Holding> list = new java.util.ArrayList<>();
+            for (OBlock ob : getNamedBeanSet()) {
+                Warrant w = ob.getWarrant();
+                if (w != null && jmri.BlockHolders.isSameTrack(track, ob)) {
+                    list.add(new jmri.BlockHolders.Holding(w, jmri.BlockHolders.Kind.WARRANT,
+                            Bundle.getMessage("HeldByWarrant", w.getDisplayName(), w.getTrainName()),
+                            r -> OBlock.isWarrantsTrain(r, w)));
+                }
+            }
+            return list;
+        }
+
+        @Override
+        public boolean isRunning(jmri.TrainRecord train) {
+            // by the OBlocks it holds, as an NX Warrant isn't in the Warrant manager
+            for (OBlock ob : getNamedBeanSet()) {
+                Warrant w = ob.getWarrant();
+                if (w != null && w.isRunningTrain() && OBlock.isWarrantsTrain(train, w)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        @Override
+        public void released(jmri.Block track) {
+            if (track instanceof OBlock) {
+                return; // a warrant's own release: warrants watch their blocks
+            }
+            // a warrant may wait for track that crosses its own on the level
+            java.util.Set<jmri.Block> tracks = new java.util.LinkedHashSet<>(LayoutCrossings.getBlocksCrossing(track));
+            tracks.add(track);
+            WarrantManager wm = jmri.InstanceManager.getNullableDefault(WarrantManager.class);
+            for (OBlock ob : getNamedBeanSet()) {
+                if (tracks.stream().anyMatch(t -> jmri.BlockHolders.isSameTrack(t, ob))) {
+                    java.util.List<Warrant> warrants = new java.util.ArrayList<>();
+                    if (wm != null) {
+                        warrants.addAll(wm.getNamedBeanSet());
+                    }
+                    // and any waiting at it that isn't in the manager, as an NX Warrant isn't
+                    for (java.beans.PropertyChangeListener l : ob.getPropertyChangeListeners()) {
+                        if (l instanceof Warrant && warrants.stream().noneMatch(w -> w == l)) {
+                            warrants.add((Warrant) l);
+                        }
+                    }
+                    warrants.forEach(w -> w.trackReleasedElsewhere(ob));
+                }
+            }
+        }
+    };
+
+    /** {@inheritDoc} Also starts keeping OBlocks in step with their Blocks, if not started yet. */
+    @Override
+    public void register(@Nonnull OBlock s) {
+        super.register(s);
+        follow.start();
+    }
+
+    @Override
+    public void dispose() {
+        jmri.InstanceManager.getDefault(jmri.BlockHolders.class).removeSource(holdingsSource);
+        follow.stop();
+        super.dispose();
     }
 
     @Override

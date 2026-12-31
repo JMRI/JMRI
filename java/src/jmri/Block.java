@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiPredicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -568,6 +569,7 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
             log.debug("Block {} value changed from '{}' to '{}'", getDisplayName(), _value, value);
             _previousValue = _value;
             _value = value;
+            _cameFrom = null; // another train, or none
             firePropertyChange(PROPERTY_VALUE, _previousValue, _value); // NOI18N
         }
     }
@@ -1060,7 +1062,9 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
      * The ways through this Block, from its paths: each pair of neighbouring
      * Blocks whose paths can be set at once. Two neighbours reached only by
      * setting one turnout both ways, as the two legs of a turnout are, are
-     * not a way through.
+     * not a way through; nor are two whose tracks don't meet in this Block, as
+     * where it holds both tracks of a level crossing (see
+     * {@link #setTracksJoined}).
      *
      * @return the ways, in system name order of their ends; empty if the
      *         Block has fewer than two neighbours
@@ -1068,6 +1072,7 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
      */
     @Nonnull
     public List<WayThrough> getWaysThrough() {
+        BiPredicate<Block, Block> joined = _joined;
         List<Path> list = getPaths();
         java.util.Set<WayThrough> ways = new java.util.TreeSet<>(
                 java.util.Comparator.comparing((WayThrough w) -> w.getOneEnd().getSystemName())
@@ -1077,12 +1082,79 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
                 Block a = list.get(i).getBlock();
                 Block b = list.get(j).getBlock();
                 if (a != null && b != null && a != b && a != this && b != this
-                        && settable(list.get(i), list.get(j))) {
+                        && settable(list.get(i), list.get(j)) && (joined == null || joined.test(a, b))) {
                     ways.add(new WayThrough(a, b));
                 }
             }
         }
         return new ArrayList<>(ways);
+    }
+
+    private BiPredicate<Block, Block> _joined = null;
+
+    /**
+     * Set how to tell whether the track in this Block leads from one of its
+     * neighbours to another. A path leads to one neighbour, so the paths can't
+     * tell it where this Block holds more than one track: at a level crossing,
+     * or where a crossover joins some of its tracks and not others. A panel that
+     * draws this Block sets it as it makes the paths, so it isn't stored.
+     *
+     * @param joined given two neighbours, false if no setting of the turnouts
+     *               lets a train go through from one to the other; true if one
+     *               does, or it can't be told. Null if nothing is known
+     * @since 5.19.4
+     */
+    public void setTracksJoined(@CheckForNull BiPredicate<Block, Block> joined) {
+        _joined = joined;
+    }
+
+    /**
+     * Whether a train can go through this Block from one neighbour to another
+     * with its turnouts set some way, not necessarily as they are now: a train
+     * may already be past the turnouts that moved.
+     *
+     * @param from the neighbour it came from
+     * @param to   the other neighbour
+     * @return false if no setting of the turnouts makes a way; true if one
+     *         does, if the two are the same, or if either isn't a neighbour
+     * @since 5.19.4
+     */
+    public boolean isWayThrough(@Nonnull Block from, @Nonnull Block to) {
+        return from == to || getPaths().stream().noneMatch(p -> p.getBlock() == from)
+                || getPaths().stream().noneMatch(p -> p.getBlock() == to)
+                || getWaysThrough().contains(new WayThrough(from, to));
+    }
+
+    private BiPredicate<Block, Block> _connected = null;
+
+    /**
+     * Set how to tell whether a train that came into this Block from one of its
+     * neighbours can leave it for another, turning back on the way if need be,
+     * as from one leg of a turnout to the other. Set and used as
+     * {@link #setTracksJoined}.
+     *
+     * @param connected given two neighbours, false if it can't, as from one
+     *                  road of a level crossing to the other; true if it can,
+     *                  or it can't be told. Null if nothing is known
+     * @since 5.19.4
+     */
+    public void setTracksConnected(@CheckForNull BiPredicate<Block, Block> connected) {
+        _connected = connected;
+    }
+
+    /**
+     * Whether a train that came into this Block from one neighbour can leave it
+     * for another, by way of turning back here if need be. For a train that
+     * goes on the way it was going, see {@link #isWayThrough}.
+     *
+     * @param from the neighbour it came from
+     * @param to   the other neighbour
+     * @return false if the tracks to the two don't join here; true if they do,
+     *         or it can't be told
+     * @since 5.19.4
+     */
+    public boolean isTrackJoined(@Nonnull Block from, @Nonnull Block to) {
+        return from == to || _connected == null || _connected.test(from, to);
     }
 
     /**
@@ -1104,13 +1176,15 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
      * Get the length of a way through this Block.
      *
      * @param from the neighbour at one end
-     * @param to   the neighbour at the other end
+     * @param to   the neighbour at the other end; the same one where both
+     *             ends join it, as they do in a reversing loop that is one
+     *             Block
      * @return the length set for the way, mm, or this Block's length if none
-     *         has been set
+     *         has been set, as none can be between a neighbour and itself
      * @since 5.19.1
      */
     public float getRouteLengthMm(@Nonnull Block from, @Nonnull Block to) {
-        Float set = routeLengthSet(new WayThrough(from, to));
+        Float set = from == to ? null : routeLengthSet(new WayThrough(from, to));
         return set == null ? getLengthMm() : set;
     }
 
@@ -1122,7 +1196,7 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
      * @since 5.19.1
      */
     public boolean hasRouteLength(@Nonnull Block from, @Nonnull Block to) {
-        return routeLengthSet(new WayThrough(from, to)) != null;
+        return from != to && routeLengthSet(new WayThrough(from, to)) != null;
     }
 
     /**
@@ -1226,6 +1300,7 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
             setProperty(BRAKING_KEY + keyName(towards), Boolean.TRUE);
         } else {
             removeProperty(BRAKING_KEY + keyName(towards));
+            removeProperty(BRAKING_CLEARED_BY_KEY + keyName(towards));
         }
         firePropertyChange(PROPERTY_BRAKING, towards, braking);
     }
@@ -1245,6 +1320,53 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
             }
         }
         return list;
+    }
+
+    /**
+     * The property key prefix for the signal mast that clears a braking
+     * section, followed by the neighbour's system name, as
+     * {@link #BRAKING_KEY}.
+     * @since 5.19.3
+     */
+    public static final String BRAKING_CLEARED_BY_KEY = "BrakingClearedBy:"; // NOI18N
+
+    /**
+     * The signal mast whose aspect lets trains through this Block's braking
+     * section towards a neighbour: while it shows its stop aspect, the track
+     * stops trains that obey braking sections, and while it shows another,
+     * it lets them through.
+     *
+     * @param towards the neighbour trains leave towards
+     * @return the mast's system name, or null if none is set
+     * @since 5.19.3
+     */
+    @CheckForNull
+    public String getBrakingClearedBy(@Nonnull Block towards) {
+        Object name = getProperty(BRAKING_CLEARED_BY_KEY + keyName(towards));
+        return name instanceof String && !((String) name).isEmpty() ? (String) name : null;
+    }
+
+    /**
+     * Set or clear the signal mast that clears this Block's braking section
+     * towards a neighbour. Fires a property change named
+     * {@link #PROPERTY_BRAKING}, with the neighbour as its old value, when it
+     * changes.
+     *
+     * @param towards  the neighbour trains leave towards
+     * @param mastName the mast's system name, or null or empty for none
+     * @since 5.19.3
+     */
+    public void setBrakingClearedBy(@Nonnull Block towards, @CheckForNull String mastName) {
+        String now = mastName == null || mastName.isEmpty() ? null : mastName;
+        if (Objects.equals(getBrakingClearedBy(towards), now)) {
+            return;
+        }
+        if (now == null) {
+            removeProperty(BRAKING_CLEARED_BY_KEY + keyName(towards));
+        } else {
+            setProperty(BRAKING_CLEARED_BY_KEY + keyName(towards), now);
+        }
+        firePropertyChange(PROPERTY_BRAKING, towards, isBrakingTowards(towards));
     }
 
     /**
@@ -1292,6 +1414,8 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
     private boolean _valueFollowed = false;
     private boolean _following = false;
     private int _direction;
+    // the neighbour whose value was taken as the train here entered, while that is known
+    private Block _cameFrom = null;
     private int _curvature = NONE;
     private float _length = 0.0f;  // always stored in millimeters
     private Reporter _reporter = null;
@@ -1399,6 +1523,7 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
 
     private void takeValueFrom(Path from) {
         followValue(from.getBlock().getValue());
+        _cameFrom = from.getBlock();
         setDirection(from.getFromBlockDirection());
         log.debug("Block {} gets new value '{}' from {}, direction {}",
                 getDisplayName(), getValue(), from.getBlock().getDisplayName(), Path.decodeDirection(getDirection()));
@@ -1499,6 +1624,7 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
                 Path.decodeDirection(entrant.getFromBlockDirection()));
         }
         followValue(entrant.getBlock().getValue());
+        _cameFrom = entrant.getBlock();
         setDirection(entrant.getFromBlockDirection());
     }
 
@@ -1538,12 +1664,49 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
     }
 
     /**
+     * Which of this Block's paths a train entering it may have come by, as
+     * the turnouts lie now. Where no occupied neighbour has its own points
+     * set for this Block (see {@link #isPathSet(Path)}), those points tell
+     * nothing: they may have been changed behind the train while it was still
+     * in the neighbour, as the first points of a yard ladder can be, or been
+     * moved by hand. Then only the turnouts in this Block count.
+     * <p>
+     * Not where this Block is occupied again after a moment: that is its own
+     * train, lost by its detector, and not one of a neighbour whose points
+     * are set away.
+     *
+     * @param pList this Block's paths
+     * @return for each, true if a train may have come by it
+     */
+    private boolean[] pathsATrainMayComeBy(Path[] pList) {
+        boolean[] isSet = new boolean[pList.length];
+        boolean anyOccupied = false;
+        for (int i = 0; i < pList.length; i++) {
+            isSet[i] = isPathSet(pList[i]);
+            Block b = pList[i].getBlock();
+            anyOccupied |= isSet[i] && b != null && b.getState() == OCCUPIED;
+        }
+        if (getState() != OCCUPIED) { // once occupied, as it was decided then
+            _seenAgain = !anyOccupied && mayBeSeenAgain();
+        }
+        if (!anyOccupied && !_seenAgain) {
+            for (int i = 0; i < pList.length; i++) {
+                isSet[i] = pList[i].checkPathSet();
+            }
+        }
+        return isSet;
+    }
+
+    /**
      * @param p a path
      * @return false if any of its turnouts (or other beans) is known to be in
      *         another state than the path needs; true otherwise, so a path
      *         whose turnouts' states aren't known may be set
      */
     private static boolean mayBeSet(Path p) {
+        if (!p.mayConditionBeMet(NamedBean::getState)) {
+            return false;
+        }
         for (BeanSetting s : p.getSettings()) {
             int state = s.getBean().getState();
             if (state != NamedBean.UNKNOWN && state != NamedBean.INCONSISTENT && state != s.getSetting()) {
@@ -1551,6 +1714,25 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
             }
         }
         return true;
+    }
+
+    /**
+     * As {@link #isPathSet(Path)}, but turnouts in this Block whose state isn't
+     * known, or is changing, may be set for the path too.
+     *
+     * @param p one of this Block's paths
+     * @return false if a turnout is known to be set against it, here or in the
+     *         neighbour
+     * @since 5.19.4
+     */
+    public boolean mayPathBeSet(@Nonnull Path p) {
+        if (!mayBeSet(p)) {
+            return false;
+        }
+        Block other = p.getBlock();
+        return other == null || other == this
+                || other.getPaths().stream().noneMatch(back -> back.getBlock() == this)
+                || other.getPaths().stream().anyMatch(back -> back.getBlock() == this && mayBeSet(back));
     }
 
     /**
@@ -1658,6 +1840,21 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
     }
 
     private Instant _timeLastInactive;
+    // this Block became occupied, with no train to come from a neighbour, so soon after it had a value
+    // that it is taken to be its own train, seen again
+    private boolean _seenAgain = false;
+
+    /**
+     * @return true if this Block had a value, and has been unoccupied only
+     *         very briefly or power has just come back on: the value is
+     *         restored if no train can have come from a neighbour
+     */
+    private boolean mayBeSeenAgain() {
+        return _previousValue != null
+            && ((_timeLastInactive != null
+                    && Instant.now().toEpochMilli() - _timeLastInactive.toEpochMilli() < 2000)
+                || InstanceManager.getDefault(BlockManager.class).timeSinceLastLayoutPowerOn() < 5000);
+    }
 
     /**
      * Handles Block sensor going INACTIVE: this block is empty
@@ -1682,6 +1879,39 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
     private int infoMessageCount = 0;
 
     /**
+     * @return true if this Block had a value a moment ago, or power has just
+     *         come back on: with no train to come from a neighbour it is taken
+     *         to be occupied by its own again, and its value is restored
+     */
+    private boolean mayBeOwnTrainAgain() {
+        return _previousValue != null && (InstanceManager.getDefault(BlockManager.class).timeSinceLastLayoutPowerOn() < 5000
+                || (_timeLastInactive != null && Instant.now().toEpochMilli() - _timeLastInactive.toEpochMilli() < 2000));
+    }
+
+    /**
+     * Of several occupied neighbours with a way set to here, leave out those
+     * whose train is on a track there that doesn't lead here, as on the other
+     * road of a level crossing, unless that leaves none.
+     */
+    private void leaveOutThoseOnOtherTracks(Path[] pList, boolean[] isSet, boolean[] isActive) {
+        List<Integer> elsewhere = new ArrayList<>();
+        int left = 0;
+        for (int i = 0; i < pList.length; i++) {
+            if (isSet[i] && isActive[i]) {
+                Block b = pList[i].getBlock();
+                if (b._cameFrom != null && !b.isTrackJoined(b._cameFrom, this)) {
+                    elsewhere.add(i);
+                } else {
+                    left++;
+                }
+            }
+        }
+        if (left > 0) {
+            elsewhere.forEach(i -> isSet[i] = false);
+        }
+    }
+
+    /**
      * Handles Block sensor going ACTIVE: this block is now occupied, figure out
      * from who and copy their value.
      */
@@ -1696,15 +1926,13 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
         int count = 0;
         Path next = null;
         // get statuses of everything once
-        int currPathCnt = paths.size();
-        Path[] pList = new Path[currPathCnt];
-        boolean[] isSet = new boolean[currPathCnt];
+        Path[] pList = paths.toArray(new Path[0]);
+        int currPathCnt = pList.length;
+        boolean[] isSet = pathsATrainMayComeBy(pList);
         boolean[] isActive = new boolean[currPathCnt];
         int[] pDir = new int[currPathCnt];
         int[] pFromDir = new int[currPathCnt];
         for (int i = 0; i < currPathCnt; i++) {
-            pList[i] = paths.get(i);
-            isSet[i] = isPathSet(pList[i]);
             Block b = pList[i].getBlock();
             if (b != null) {
                 isActive[i] = b.getState() == OCCUPIED;
@@ -1719,6 +1947,18 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
                 next = pList[i];
             }
         }
+        if (count == 0 && !mayBeOwnTrainAgain()) {
+            // no neighbour has a way set to here, but one may have over turnouts whose state isn't known
+            for (int i = 0; i < currPathCnt; i++) {
+                isSet[i] = mayPathBeSet(pList[i]);
+                if (isSet[i] && isActive[i]) {
+                    count++;
+                    next = pList[i];
+                }
+            }
+        } else if (count > 1) {
+            leaveOutThoseOnOtherTracks(pList, isSet, isActive);
+        }
         // sort on number of neighbors
         switch (count) {
             case 0:
@@ -1728,8 +1968,7 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
                     // 2. power has just come back on
                     Instant tn = Instant.now();
                     BlockManager bm = InstanceManager.getDefault(BlockManager.class);
-                    if ( bm.timeSinceLastLayoutPowerOn() < 5000 ||
-                        (_timeLastInactive != null && tn.toEpochMilli() - _timeLastInactive.toEpochMilli() < 2000)) {
+                    if (_seenAgain) {
                         followValue(_previousValue);
                         if (infoMessageCount < MAXINFOMESSAGES) {
                             log.debug("Sensor ACTIVE came out of nowhere, no neighbors active for block {}."
@@ -1761,6 +2000,7 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
                 if ((next != null) && (next.getBlock() != null)) {
                     // normal case, transfer value object
                     followValue(next.getBlock().getValue());
+                    _cameFrom = next.getBlock();
                     setDirection(next.getFromBlockDirection());
                     log.debug("Block {} gets new value '{}' from {}, direction={}",
                             getDisplayName(),
@@ -1797,15 +2037,13 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
         int count = 0;
         Path next = null;
         // get statuses of everything once
-        int currPathCnt = paths.size();
-        Path[] pList = new Path[currPathCnt];
-        boolean[] isSet = new boolean[currPathCnt];
+        Path[] pList = paths.toArray(new Path[0]);
+        int currPathCnt = pList.length;
+        boolean[] isSet = pathsATrainMayComeBy(pList);
         boolean[] isActive = new boolean[currPathCnt];
         int[] pDir = new int[currPathCnt];
         int[] pFromDir = new int[currPathCnt];
         for (int i = 0; i < currPathCnt; i++) {
-            pList[i] = paths.get(i);
-            isSet[i] = isPathSet(pList[i]);
             Block b = pList[i].getBlock();
             if (b != null) {
                 isActive[i] = b.getState() == OCCUPIED;
@@ -1818,6 +2056,16 @@ public class Block extends AbstractNamedBean implements PhysicalLocationReporter
             if (isSet[i] && isActive[i]) {
                 count++;
                 next = pList[i];
+            }
+        }
+        if (count == 0 && !mayBeOwnTrainAgain()) {
+            // as in goingActive
+            for (int i = 0; i < currPathCnt; i++) {
+                isSet[i] = mayPathBeSet(pList[i]);
+                if (isSet[i] && isActive[i]) {
+                    count++;
+                    next = pList[i];
+                }
             }
         }
         // sort on number of neighbors

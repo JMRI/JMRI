@@ -2,11 +2,15 @@ package jmri.jmrit.display;
 
 import java.awt.Component;
 
+import java.util.function.Consumer;
+
+import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
 import javax.swing.JPopupMenu;
 
 import jmri.Block;
 import jmri.InvokeOnGuiThread;
+import jmri.TrainRecord;
 
 /**
  * Something that takes a loco marker dropped on a Block's track in operating
@@ -34,6 +38,44 @@ public interface TrackMarkerDropHandler {
     }
 
     /**
+     * What a handler was told of the train whose marker was dropped.
+     *
+     * @since 5.19.3
+     */
+    final class TrainDetails {
+
+        private final Double lengthMm;
+        private final TrainRecord.Detection detection;
+
+        /**
+         * @param lengthMm  its length, or null if not told
+         * @param detection how it is detected, not
+         *                  {@link jmri.TrainRecord.Detection#CUSTOM}, or null
+         *                  if not told
+         */
+        public TrainDetails(@CheckForNull Double lengthMm, @CheckForNull TrainRecord.Detection detection) {
+            this.lengthMm = lengthMm;
+            this.detection = detection;
+        }
+
+        /**
+         * @return its length in millimetres, or null if not told
+         */
+        @CheckForNull
+        public Double getLengthMm() {
+            return lengthMm;
+        }
+
+        /**
+         * @return how it is detected, or null if not told
+         */
+        @CheckForNull
+        public TrainRecord.Detection getDetection() {
+            return detection;
+        }
+    }
+
+    /**
      * @return true if this handler takes dropped markers now
      */
     @InvokeOnGuiThread
@@ -47,11 +89,12 @@ public interface TrackMarkerDropHandler {
      * @param block   the Block of the track it was dropped on
      * @param parent  the panel, for the handler's own windows
      * @param usual   what the drop does with no handler
-     * @param doUsual run this to do it as well; not run, it isn't done
+     * @param doUsual call this to do it as well, with what is known of the
+     *                train; not called, it isn't done
      */
     @InvokeOnGuiThread
     void markerDropped(@Nonnull LocoIcon marker, @Nonnull Block block, @Nonnull Component parent,
-            @Nonnull Usual usual, @Nonnull Runnable doUsual);
+            @Nonnull Usual usual, @Nonnull Consumer<TrainDetails> doUsual);
 
     /**
      * Add this handler's items for a Block to the menu the Block's track

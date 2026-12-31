@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/sensor/sensor-server.json",
     "title": "jmri-json-sensor-server-message",
     "type": "object",
     "description": "Data portion of message from JMRI to client for type \"sensor\"",
@@ -23,19 +24,8 @@
             "description": "Comment for the sensor"
         },
         "properties": {
-            "type": "array",
-            "description": "NamedBean properties of the sensor; each item has a single key, the property name, with the value as a string or null",
-            "items": {
-                "type": "object",
-                "minProperties": 1,
-                "maxProperties": 1,
-                "additionalProperties": {
-                    "type": [
-                        "string",
-                        "null"
-                    ]
-                }
-            }
+            "description": "NamedBean properties of the sensor",
+            "$ref": "../schema/namedBean-common.json#/$defs/namedBeanProperties"
         },
         "inverted": {
             "type": "boolean",

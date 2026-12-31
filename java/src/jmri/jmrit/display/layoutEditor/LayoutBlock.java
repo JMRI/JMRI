@@ -5,6 +5,7 @@ import java.awt.Component;
 import java.awt.event.ActionEvent;
 import java.beans.*;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
@@ -182,15 +183,15 @@ public class LayoutBlock extends AbstractNamedBean implements PropertyChangeList
      */
     public void initializeLayoutBlock() {
         // get/create a Block object corresponding to this LayoutBlock
-        block = null;   // assume failure (pessimist!)
+        BlockManager bm = InstanceManager.getDefault(BlockManager.class);
+        Block candidate = null;
         String userName = getUserName();
         if ((userName != null) && !userName.isEmpty()) {
-            block = InstanceManager.getDefault(BlockManager.class).getByUserName(userName);
+            candidate = bm.getByUserName(userName);
         }
 
-        if (block == null) {
+        if (candidate == null) {
             // Not found, create a new Block
-            BlockManager bm = InstanceManager.getDefault(BlockManager.class);
             String s;
             while (true) {
                 if (jmriblknum > 50000) {
@@ -200,15 +201,14 @@ public class LayoutBlock extends AbstractNamedBean implements PropertyChangeList
                 jmriblknum++;
 
                 // Find an unused system name
-                block = bm.getBySystemName(s);
-                if (block != null) {
+                if (bm.getBySystemName(s) != null) {
                     log.debug("System name is already used: {}", s);
                     continue;
                 }
 
                 // Create a new block.  User name is null to prevent user name checking.
-                block = bm.createNewBlock(s, null);
-                if (block == null) {
+                candidate = bm.createNewBlock(s, null);
+                if (candidate == null) {
                     log.debug("Null block returned: {}", s);
                     continue;
                 }
@@ -221,13 +221,20 @@ public class LayoutBlock extends AbstractNamedBean implements PropertyChangeList
                 }
                 log.debug("Registration failed: {}", s);
             }
-            block.setUserName(getUserName());
+
+            if (candidate != null) {
+                candidate.setUserName(userName);
+            } else {
+                throw new IllegalStateException("candidate is null which shouldn't be possible here");
+            }
         }
 
-        // attach a listener for changes in the Block
-        mBlockListener = this::handleBlockChange;
-        block.addPropertyChangeListener(mBlockListener,
-                getUserName(), "Layout Block:" + getUserName());
+        if (block != candidate || mBlockListener == null) {
+            deactivateBlock();
+            block = candidate;
+            mBlockListener = this::handleBlockChange;
+            block.addPropertyChangeListener(mBlockListener, userName, "Layout Block:" + userName);
+        }
         if (occupancyNamedSensor != null) {
             block.setNamedSensor(occupancyNamedSensor);
         }
@@ -842,6 +849,13 @@ public class LayoutBlock extends AbstractNamedBean implements PropertyChangeList
     private void updateBlockPaths(List<LayoutConnectivity> c, LayoutEditor panel) {
         addRouteLog.debug("From {} updateBlockPaths Called", getDisplayName());
         auxTools = panel.getLEAuxTools();
+        // worked out when first asked, and again once the track has changed
+        Map<List<Block>, Boolean> joined = new ConcurrentHashMap<>();
+        block.setTracksJoined((from, to) -> joined.computeIfAbsent(List.of(from, to),
+                ends -> TrackThroughBlock.isWay(panels, this, from, to)));
+        Map<List<Block>, Boolean> connected = new ConcurrentHashMap<>();
+        block.setTracksConnected((from, to) -> connected.computeIfAbsent(List.of(from, to),
+                ends -> TrackThroughBlock.isJoined(panels, this, from, to)));
         List<Path> paths = block.getPaths();
         boolean[] used = new boolean[c.size()];
         int[] need = new int[paths.size()];

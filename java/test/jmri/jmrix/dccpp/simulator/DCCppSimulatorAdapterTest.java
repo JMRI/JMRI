@@ -86,7 +86,43 @@ public class DCCppSimulatorAdapterTest {
         Assertions.assertFalse(r2.getAutomationDescString().isEmpty(), "description should not be empty");
     }
 
+    @Test
+    public void testHeartbeatRestartsAndStopsOnDispose() {
+        a.keepAliveTimer();
+        Assertions.assertTrue(a.isKeepAliveRunning());
+        // the simulator's thread started again: a new heartbeat, not the cancelled one scheduled again
+        a.keepAliveTimer();
+        Assertions.assertTrue(a.isKeepAliveRunning());
+        a.dispose();
+        Assertions.assertFalse(a.isKeepAliveRunning());
+        // the thread reaching its heartbeat after the connection was closed, as a test's tear down can make it
+        a.keepAliveTimer();
+        Assertions.assertFalse(a.isKeepAliveRunning(), "no heartbeat once disposed");
+    }
+
     // setup and teardown
+    /** With the thread that sent to it gone, as when a connection is closed, the simulator's own ends quietly. */
+    @Test
+    public void testSimulatorThreadEndsWithItsConnection() throws InterruptedException {
+        Thread sender = new Thread(() -> {
+            try {
+                a.getOutputStream().write("<s>".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                a.getOutputStream().flush();
+            } catch (java.io.IOException ex) {
+                throw new IllegalStateException(ex);
+            }
+        }, "sender");
+        java.util.concurrent.atomic.AtomicReference<Throwable> thrown = new java.util.concurrent.atomic.AtomicReference<>();
+        Thread simulator = new Thread(a, "simulator");
+        simulator.setUncaughtExceptionHandler((t, ex) -> thrown.set(ex));
+        simulator.setDaemon(true);
+        sender.start();
+        sender.join();
+        simulator.start();
+        JUnitUtil.waitFor(() -> !simulator.isAlive(), "simulator's thread ends");
+        Assertions.assertNull(thrown.get());
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

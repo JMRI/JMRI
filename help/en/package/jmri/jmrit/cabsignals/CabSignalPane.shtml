@@ -196,6 +196,48 @@
         </tbody>
       </table>
 
+      <h2 id="cbus">CBUS Cab Signals</h2>
+
+      <p>CBUS cab signals are sent with the CABDAT message. The aspect is sent for the BR-2003
+      aspect names (Danger, Caution, Preliminary Caution, Proceed, Off, and the flashing
+      cautions), and for the aspects a signal system marks as permissive, danger, held or dark.
+      Any other aspect is sent as unknown.</p>
+
+      <p>To send an aspect for any signal system, select <b>Cab Signals: Send Aspects of Any
+      Signal System</b> in the CBUS connection's menu. It is off unless switched on, and is set
+      for each CBUS connection. When on, an aspect without a BR-2003 name is sent from its
+      <a href="../../../../html/tools/signaling/DefineNewAspects.shtml">speed</a>, placed against
+      the Normal and Slow speeds in the signal speeds table (<code>signalSpeeds.xml</code>):</p>
+
+      <table>
+        <tbody>
+          <tr>
+            <th>Aspect's speed</th>
+            <th>Sent as</th>
+          </tr>
+          <tr>
+            <td>Normal or faster</td>
+            <td>Proceed</td>
+          </tr>
+          <tr>
+            <td>Slow or faster, below Normal</td>
+            <td>Caution</td>
+          </tr>
+          <tr>
+            <td>Below Slow, above 0</td>
+            <td>Call-on (main aspect at danger)</td>
+          </tr>
+          <tr>
+            <td>0 (Stop)</td>
+            <td>Danger</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>An aspect's speed is the speed allowed past the signal, and says nothing about the
+      signals beyond. So no aspect is sent as Preliminary Caution this way, and an aspect that
+      warns of a signal further on while allowing Normal speed is sent as Proceed.</p>
+
       <h2>JMRI Help</h2>
 
       <p>You can view this help page within JMRI by selecting Help &gt; Window Help in the top bar

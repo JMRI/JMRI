@@ -15,12 +15,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
 
 import jmri.BasicRosterEntry;
 import jmri.Block;
+import jmri.DccLocoAddress;
 import jmri.IdTag;
 import jmri.InvokeOnLayoutThread;
 import jmri.LocoAddress;
@@ -83,6 +86,19 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         }
 
         /**
+         * Is the loco with an address already in another train that is on
+         * the layout, by its roster entry?
+         *
+         * @param record  the record asking
+         * @param address the loco's address
+         * @return true if another placed record has a roster entry with it
+         * @since 5.19.4
+         */
+        default boolean isRosterLocoOfAnother(@Nonnull TrainRecord record, @Nonnull LocoAddress address) {
+            return false;
+        }
+
+        /**
          * Told after the record is renamed.
          *
          * @param record the record
@@ -91,12 +107,18 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         }
     }
 
+    /** A DCC address in full: its number, then S for a short one or L for a long one. */
+    private static final Pattern ADDRESS_NAME = Pattern.compile("([1-9][0-9]{0,4})\\(([SL])\\)"); // NOI18N
+    private static final int HIGHEST_SHORT_ADDRESS = 127;
+    private static final int HIGHEST_LONG_ADDRESS = 10239;
+
     private final Registry registry;
     private String name;
     private List<BasicRosterEntry> rosterEntries = Collections.emptyList();
     private final Set<IdTag> idTags = new LinkedHashSet<>();
     private List<TrainComponent> components = Collections.singletonList(new TrainComponent(null, null));
     private Detection detection = Detection.ENTIRE_TRAIN;
+    private boolean detectionSet = false;
     private List<DetectionMarker> customMarkers = null;
     private final Map<LengthSource, Double> lengths = new EnumMap<>(LengthSource.class);
     private boolean measuredConsistent = false;
@@ -109,6 +131,7 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
     private final Deque<TrailEntry> trail = new ArrayDeque<>();
     private Confidence confidence = null;
     private final Deque<SpeedCommand> commands = new ArrayDeque<>();
+    private final Deque<FunctionChange> functionChanges = new ArrayDeque<>();
 
     /**
      * Make a record: one component with no length, no locos, detected as
@@ -322,6 +345,12 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
 
     /** {@inheritDoc} */
     @Override
+    public boolean isDetectionSet() {
+        return detectionSet;
+    }
+
+    /** {@inheritDoc} */
+    @Override
     @InvokeOnLayoutThread
     public void setDetection(@Nonnull Detection detection) {
         Objects.requireNonNull(detection, "detection");
@@ -329,6 +358,7 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         if (detection == Detection.CUSTOM) {
             throw new IllegalArgumentException("set a custom list of markers with setCustomMarkers");
         }
+        detectionSet = true;
         if (detection == this.detection) {
             return;
         }
@@ -353,6 +383,7 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
                 throw new IllegalArgumentException("a whole-train marker is only for Entire Train");
             }
         }
+        detectionSet = true;
         List<DetectionMarker> list = Collections.unmodifiableList(new ArrayList<>(markers));
         if (detection == Detection.CUSTOM && list.equals(customMarkers)) {
             return;
@@ -476,7 +507,8 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         Objects.requireNonNull(blocks, "blocks");
         Objects.requireNonNull(rule, "rule");
         if (rule != Reason.Rule.PLACED && rule != Reason.Rule.PLACED_BY_VALUE
-                && rule != Reason.Rule.PLACED_BY_DISPATCHER && rule != Reason.Rule.PLACED_BY_OPERATOR) {
+                && rule != Reason.Rule.PLACED_BY_DISPATCHER && rule != Reason.Rule.PLACED_BY_OPERATOR
+                && rule != Reason.Rule.RESTORED) {
             throw new IllegalArgumentException("not a rule that places: " + rule);
         }
         checkNotDisposed();
@@ -509,7 +541,7 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
             }
         }
         setDirection(frontKnown, null);
-        setConfidence(Confidence.CONFIRMED, reason);
+        setConfidence(rule == Reason.Rule.RESTORED ? Confidence.ESTIMATED : Confidence.CONFIRMED, reason);
         firePropertyChange(PROPERTY_BLOCKS, old, getBlocks());
         addToHistory(reason);
         registry.placementChanged(this);
@@ -570,8 +602,13 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
     @Override
     @InvokeOnLayoutThread
     public void setReservedBlocks(@Nonnull Set<Block> blocks, boolean keptToThem) {
+        Set<Block> old = reservedBlocks;
+        boolean wasKept = keptToReservedBlocks;
         reservedBlocks = Set.copyOf(blocks);
         keptToReservedBlocks = keptToThem && !reservedBlocks.isEmpty();
+        if (wasKept != keptToReservedBlocks || !old.equals(reservedBlocks)) {
+            firePropertyChange(PROPERTY_RESERVED_BLOCKS, null, getReservedBlocks());
+        }
     }
 
     /** {@inheritDoc} */
@@ -600,6 +637,12 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
     @Nonnull
     public List<LocoAddress> getLocoAddresses() {
         List<LocoAddress> addresses = new ArrayList<>();
+        if (rosterEntries.isEmpty()) {
+            LocoAddress named = addressInName(name);
+            if (named != null && !registry.isRosterLocoOfAnother(this, named)) {
+                addresses.add(named);
+            }
+        }
         for (BasicRosterEntry e : rosterEntries) {
             LocoAddress a = e.getDccLocoAddress();
             if (a != null) {
@@ -607,6 +650,25 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
             }
         }
         return addresses;
+    }
+
+    /**
+     * @param name a train's name
+     * @return the DCC address it is, written in full as
+     *         {@link DccLocoAddress#toString()} writes it, such as 42(S) or
+     *         1234(L); null for any other name, a number alone included: that
+     *         doesn't say whether it is an address, nor a short or a long one
+     */
+    @CheckForNull
+    private static LocoAddress addressInName(@Nonnull String name) {
+        Matcher m = ADDRESS_NAME.matcher(name);
+        if (!m.matches()) {
+            return null;
+        }
+        int number = Integer.parseInt(m.group(1));
+        boolean isLong = "L".equals(m.group(2)); // NOI18N
+        return number > (isLong ? HIGHEST_LONG_ADDRESS : HIGHEST_SHORT_ADDRESS) ? null
+                : new DccLocoAddress(number, isLong);
     }
 
     /** {@inheritDoc} */
@@ -647,6 +709,48 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
             }
         }
         return null;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    @Nonnull
+    public List<FunctionChange> getFunctionChanges(@Nonnull LocoAddress address) {
+        List<FunctionChange> list = new ArrayList<>();
+        for (FunctionChange f : functionChanges) {
+            if (f.isFor(address)) {
+                list.add(f);
+            }
+        }
+        return list;
+    }
+
+    /**
+     * A function of one of the train's locos turned on or off. A change to
+     * the state the function already has, as last heard, is not kept. Called
+     * by the {@link TrainRecordSpeedWatcher}.
+     *
+     * @param change the change
+     * @since 5.19.3
+     */
+    @InvokeOnLayoutThread
+    void functionChanged(@Nonnull FunctionChange change) {
+        if (disposed) {
+            return;
+        }
+        for (Iterator<FunctionChange> i = functionChanges.descendingIterator(); i.hasNext();) {
+            FunctionChange f = i.next();
+            if (f.isFor(change.getAddress()) && f.getFunction() == change.getFunction()) {
+                if (f.isOn() == change.isOn()) {
+                    return;
+                }
+                break;
+            }
+        }
+        functionChanges.addLast(change);
+        while (functionChanges.size() > FUNCTION_CHANGES_LENGTH) {
+            functionChanges.removeFirst();
+        }
+        firePropertyChange(PROPERTY_FUNCTION, null, change);
     }
 
     /**
@@ -781,6 +885,7 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         }
         TrailEntry entry = new TrailEntry(block, trailFrom, end, timeNanos, time);
         addToTrail(entry);
+        jmri.InstanceManager.getOptionalDefault(jmri.BlockPower.class).ifPresent(p -> p.trainEntered(block, timeNanos));
         if (settled) {
             identifiedByValue = true;
         }
@@ -795,6 +900,39 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
         firePropertyChange(PROPERTY_BLOCKS, old, getBlocks());
         firePropertyChange(PROPERTY_TRAIL, null, entry);
         addToHistory(reason);
+    }
+
+    /**
+     * The train was not what showed the Block it was last taken to have
+     * entered occupied: it is as it was before. Called by the
+     * {@link TrainRecordWatcher}. Nothing happens if it has entered or left a
+     * Block since.
+     *
+     * @param block      the Block
+     * @param before     the Blocks it was in before, front first
+     * @param frontKnown true if its front was known then
+     * @param leading    the end that led then, or null
+     * @param reason     why
+     */
+    @InvokeOnLayoutThread
+    void notEntered(@Nonnull Block block, @Nonnull List<Block> before, boolean frontKnown, @CheckForNull End leading,
+            @Nonnull Reason reason) {
+        if (disposed || trail.isEmpty() || trail.getLast().getBlock() != block || !blocks.contains(block)
+                || !blocks.containsAll(before)) {
+            return;
+        }
+        List<Block> old = getBlocks();
+        blocks.clear();
+        blocks.addAll(before);
+        blockReasons.keySet().retainAll(before);
+        trail.removeLast();
+        setDirection(frontKnown, leading);
+        if (confidence == Confidence.AMBIGUOUS) {
+            addToHistory(reason); // still in doubt at another Block
+        } else {
+            setConfidence(Confidence.CONFIRMED, reason);
+        }
+        firePropertyChange(PROPERTY_BLOCKS, old, getBlocks());
     }
 
     /**
@@ -875,9 +1013,75 @@ public class DefaultTrainRecord extends PropertyChangeSupport implements TrainRe
                 new Reason(rule, block, null, block.getSensor(), List.of(), Instant.now()));
     }
 
+    /**
+     * The train has left its only Block onto track that isn't a Block: it is
+     * no longer placed. A train not placed is only noted as having left
+     * there. Called by its manager.
+     *
+     * @param block the Block it left; nothing happens if the train is placed
+     *              anywhere but in that Block alone
+     */
+    @InvokeOnLayoutThread
+    public void leftDetectedTrack(@Nonnull Block block) {
+        if (disposed) {
+            return;
+        }
+        if (blocks.isEmpty()) {
+            if (getLeftDetectedTrackAt() != block) {
+                addToHistory(new Reason(Reason.Rule.LEFT_ONTO_UNDETECTED, block, null, block.getSensor(),
+                        List.of(), Instant.now()));
+            }
+            return;
+        }
+        if (blocks.size() != 1 || blocks.get(0) != block) {
+            return;
+        }
+        List<Block> old = getBlocks();
+        blocks.clear();
+        blockReasons.clear();
+        setDirection(false, null);
+        setConfidence(null, null);
+        firePropertyChange(PROPERTY_BLOCKS, old, getBlocks());
+        addToHistory(new Reason(Reason.Rule.LEFT_ONTO_UNDETECTED, block, null, block.getSensor(), List.of(),
+                Instant.now()));
+        registry.placementChanged(this);
+    }
+
+    /**
+     * The train, taken to have left a Block onto track that isn't a Block,
+     * has been seen soon after in a Block joined to it by a set way, with no
+     * other train to explain it: the detector there was slow. It is placed
+     * there, its front first. Called by the {@link TrainRecordWatcher}.
+     *
+     * @param left  the Block it was taken to have left; nothing happens if
+     *              the train is placed, or last left somewhere else
+     * @param block the Block it was seen in
+     * @since 5.19.3
+     */
+    @InvokeOnLayoutThread
+    void backFromUndetected(@Nonnull Block left, @Nonnull Block block) {
+        if (disposed || !blocks.isEmpty() || getLeftDetectedTrackAt() != left) {
+            return;
+        }
+        long now = System.nanoTime();
+        Instant time = Instant.now();
+        Reason reason = new Reason(Reason.Rule.BACK_FROM_UNDETECTED, block, left, block.getSensor(), List.of(), time);
+        List<Block> old = getBlocks();
+        blocks.add(block);
+        identifiedByValue = false;
+        trail.clear();
+        addToTrail(new TrailEntry(block, left, null, now, time));
+        blockReasons.clear();
+        blockReasons.put(block, reason);
+        setDirection(true, null);
+        setConfidence(Confidence.CONFIRMED, reason);   // kept in the history there
+        firePropertyChange(PROPERTY_BLOCKS, old, getBlocks());
+        registry.placementChanged(this);
+    }
+
     private static final Set<Reason.Rule> PLACING_OR_MOVING = EnumSet.of(Reason.Rule.PLACED,
             Reason.Rule.PLACED_BY_VALUE, Reason.Rule.PLACED_BY_DISPATCHER, Reason.Rule.PLACED_BY_OPERATOR,
-            Reason.Rule.UNPLACED,
+            Reason.Rule.RESTORED, Reason.Rule.UNPLACED,
             Reason.Rule.ENTERED, Reason.Rule.ENTERED_THROUGH_DARK, Reason.Rule.SETTLED_BY_VALUE);
 
     /**

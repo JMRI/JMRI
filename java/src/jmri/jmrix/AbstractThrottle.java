@@ -119,6 +119,132 @@ abstract public class AbstractThrottle extends PropertyChangeSupport implements 
         adapterMemo = memo;
         FUNCTION_BOOLEAN_ARRAY = new boolean[totalFunctions];
         FUNCTION_MOMENTARY_BOOLEAN_ARRAY = new boolean[totalFunctions];
+        synchronized (LIVE) {
+            LIVE.add(this);
+        }
+    }
+
+    /**
+     * Every throttle made, held weakly, so that a speed limit set or lifted for
+     * a locomotive can be applied at once to its throttles.
+     */
+    private static final java.util.Set<AbstractThrottle> LIVE =
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    /**
+     * Send again the speed last requested of every throttle of a locomotive,
+     * limited as the {@link jmri.ThrottleSpeedLimiter} now says: called when
+     * its limit has been set or lifted, so a locomotive already running above
+     * a new limit is slowed to it at once, and one whose limit is lifted, or
+     * raised, is taken back up to the speed requested in steps
+     * ({@link #reapplySpeedLimit()}). A throttle stopped, or not active, is left
+     * alone.
+     *
+     * @param address the locomotive's address
+     * @since 5.19.3
+     */
+    public static void reapplySpeedLimits(@Nonnull LocoAddress address) {
+        java.util.List<AbstractThrottle> throttles = new java.util.ArrayList<>();
+        synchronized (LIVE) {
+            for (AbstractThrottle t : LIVE) {
+                if (t.active && address.equals(t.getLocoAddress())) {
+                    throttles.add(t);
+                }
+            }
+        }
+        for (AbstractThrottle t : throttles) {
+            t.reapplySpeedLimit();
+        }
+    }
+
+    /**
+     * How fast a locomotive is taken back up to the speed requested when its
+     * limit is lifted or raised: speed setting gained per step.
+     */
+    static final float RAMP_STEP = 0.025f;
+
+    /**
+     * Time between the steps of that ramp, in milliseconds: with
+     * {@link #RAMP_STEP}, full speed in 10 seconds.
+     */
+    static final int RAMP_STEP_MS = 250;
+
+    // counts speed requests and limit changes; a ramp step made for an older count is not sent
+    private final java.util.concurrent.atomic.AtomicInteger rampCount = new java.util.concurrent.atomic.AtomicInteger();
+
+    // the speed the ramp last sent
+    private volatile float rampSpeed;
+
+    /**
+     * Send again the speed last requested, limited as the
+     * {@link jmri.ThrottleSpeedLimiter} now says, if it was a speed above 0.
+     * Down to a lower limit at once; the decoder's own momentum applies. Up,
+     * when the limit has been lifted or raised, in steps of
+     * {@link #RAMP_STEP} every {@link #RAMP_STEP_MS} ms, not in one jump. A new
+     * speed request, or another change of limit, ends the ramp and starts from
+     * there.
+     *
+     * @since 5.19.3
+     */
+    protected final void reapplySpeedLimit() {
+        reapplySpeedLimit(isForward);
+    }
+
+    /**
+     * As {@link #reapplySpeedLimit()}, for the direction given.
+     *
+     * @param forward the direction to apply the limits for
+     */
+    private void reapplySpeedLimit(boolean forward) {
+        int count;
+        synchronized (this) {
+            count = rampCount.incrementAndGet(); // a ramp step for an older count is not sent (see rampStep)
+        }
+        float requested = requestedSpeed;
+        if (!(requested > 0)) {
+            return;
+        }
+        float target = applySpeedLimit(requested, forward);
+        float sent = getSpeedSetting();
+        if (Math.abs(target - sent) < 0.0001f) {
+            return; // already there
+        }
+        if (!(sent >= 0) || target < sent) {
+            sendSpeedSetting(target, false, false);
+            return;
+        }
+        rampSpeed = sent;
+        rampStep(count);
+    }
+
+    /**
+     * One step of the ramp back up to the speed requested, then the next
+     * after {@link #RAMP_STEP_MS}, until the speed requested (or the limit
+     * now in force) is reached.
+     *
+     * @param count the count the ramp was started for
+     */
+    private void rampStep(int count) {
+        float next;
+        float target;
+        // checked and sent under the throttle's lock, which setSpeedSetting takes to end a ramp, so a step can't
+        // be sent after a newer speed request
+        synchronized (this) {
+            if (count != rampCount.get() || !active) {
+                return; // a new request or limit since, or the throttle is gone
+            }
+            float requested = requestedSpeed;
+            if (!(requested > 0)) {
+                return;
+            }
+            target = applySpeedLimit(requested);
+            next = Math.min(target, rampSpeed + RAMP_STEP);
+            rampSpeed = next;
+            sendSpeedSetting(next, false, false);
+        }
+        if (next < target) {
+            jmri.util.ThreadingUtil.runOnLayoutDelayed(() -> rampStep(count), RAMP_STEP_MS);
+        }
     }
 
     /**
@@ -149,11 +275,21 @@ abstract public class AbstractThrottle extends PropertyChangeSupport implements 
          */
         void speedOrDirectionChanged(@Nonnull AbstractThrottle throttle, @Nonnull String propertyName,
                 @CheckForNull Object newValue);
+
+        /**
+         * One of the throttle's functions has been turned on or off.
+         *
+         * @param throttle the throttle
+         * @param function the function number
+         * @param on       true if it is now on
+         */
+        default void functionChanged(@Nonnull AbstractThrottle throttle, int function, boolean on) {
+        }
     }
 
     /**
      * Set by the throttle manager that made this throttle, so that it can
-     * report the throttle's speed and direction as a
+     * report the throttle's speed, direction and functions as a
      * {@link jmri.LocoSpeedSource}. It is not a property change listener, so
      * it does not keep the throttle from being disposed.
      */
@@ -179,10 +315,41 @@ abstract public class AbstractThrottle extends PropertyChangeSupport implements 
      */
     private void observeSpeed(@CheckForNull String propertyName, @CheckForNull Object newValue) {
         SpeedObserver observer = speedObserver;
-        if (observer != null && propertyName != null
-                && (SPEEDSETTING.equals(propertyName) || ISFORWARD.equals(propertyName))) {
-            observer.speedOrDirectionChanged(this, propertyName, newValue);
+        if (observer == null || propertyName == null) {
+            return;
         }
+        if (SPEEDSETTING.equals(propertyName) || ISFORWARD.equals(propertyName)) {
+            observer.speedOrDirectionChanged(this, propertyName, newValue);
+        } else if (newValue instanceof Boolean) {
+            int function = functionNumber(propertyName);
+            if (function >= 0) {
+                observer.functionChanged(this, function, (Boolean) newValue);
+            }
+        }
+    }
+
+    /**
+     * The function a property name is for, as
+     * {@link Throttle#getFunctionString(int)} makes it ("F0" to "F68"), or -1
+     * if it is not a function's name (a momentary function's, for example).
+     *
+     * @param propertyName the property name
+     * @return the function number, or -1
+     */
+    static int functionNumber(@Nonnull String propertyName) {
+        int n = propertyName.length();
+        if (n < 2 || n > 3 || propertyName.charAt(0) != 'F') {
+            return -1;
+        }
+        int f = 0;
+        for (int i = 1; i < n; i++) {
+            char c = propertyName.charAt(i);
+            if (c < '0' || c > '9') {
+                return -1;
+            }
+            f = f * 10 + (c - '0');
+        }
+        return f;
     }
 
     /**
@@ -197,6 +364,9 @@ abstract public class AbstractThrottle extends PropertyChangeSupport implements 
             observeSpeed(propertyName, newValue);
         }
         super.firePropertyChange(propertyName, oldValue, newValue);
+        if (!java.util.Objects.equals(oldValue, newValue)) {
+            directionChanged(propertyName, newValue);
+        }
     }
 
     /**
@@ -211,6 +381,9 @@ abstract public class AbstractThrottle extends PropertyChangeSupport implements 
             observeSpeed(propertyName, newValue);
         }
         super.firePropertyChange(propertyName, oldValue, newValue);
+        if (oldValue != newValue) {
+            directionChanged(propertyName, newValue);
+        }
     }
 
     /**
@@ -225,6 +398,27 @@ abstract public class AbstractThrottle extends PropertyChangeSupport implements 
             observeSpeed(event.getPropertyName(), event.getNewValue());
         }
         super.firePropertyChange(event);
+        if (!java.util.Objects.equals(event.getOldValue(), event.getNewValue())) {
+            directionChanged(event.getPropertyName(), event.getNewValue());
+        }
+    }
+
+    /**
+     * When the direction changes, apply the speed limits again for the new
+     * direction, as a limit may apply to one direction only. Every throttle
+     * reports a change of direction through firePropertyChange, whether or not
+     * it calls {@link #setIsForward(boolean)} here, and some before setting
+     * their own field, so the direction is taken from the event. Nothing is
+     * done unless a {@link jmri.ThrottleSpeedLimiter} is registered.
+     *
+     * @param propertyName the property changed
+     * @param newValue     its new value
+     */
+    private void directionChanged(@CheckForNull String propertyName, @CheckForNull Object newValue) {
+        if (ISFORWARD.equals(propertyName) && newValue instanceof Boolean
+                && InstanceManager.getNullableDefault(jmri.ThrottleSpeedLimiter.class) != null) {
+            reapplySpeedLimit((Boolean) newValue);
+        }
     }
 
     /**
@@ -276,7 +470,10 @@ abstract public class AbstractThrottle extends PropertyChangeSupport implements 
      */
     @Override
     public final void setSpeedSetting(float speed, boolean allowDuplicates, boolean allowDuplicatesOnStop) {
-        requestedSpeed = speed;
+        synchronized (this) {
+            rampCount.incrementAndGet(); // a ramp back up from a limit ends here (see rampStep)
+            requestedSpeed = speed;
+        }
         sendSpeedSetting(applySpeedLimit(speed), allowDuplicates, allowDuplicatesOnStop);
     }
 
@@ -321,7 +518,7 @@ abstract public class AbstractThrottle extends PropertyChangeSupport implements 
      * @return the speed requested, from -1 to 1
      * @since 5.19.2
      */
-    protected final float getRequestedSpeed() {
+    public final float getRequestedSpeed() {
         return requestedSpeed;
     }
 
@@ -337,6 +534,17 @@ abstract public class AbstractThrottle extends PropertyChangeSupport implements 
      * @since 5.19.2
      */
     protected final float applySpeedLimit(float speed) {
+        return applySpeedLimit(speed, isForward);
+    }
+
+    /**
+     * As {@link #applySpeedLimit(float)}, for the direction given.
+     *
+     * @param speed   the speed asked for
+     * @param forward the direction the limits are taken for
+     * @return the speed to send
+     */
+    private float applySpeedLimit(float speed, boolean forward) {
         if (!(speed > 0)) {
             return speed; // stop, emergency stop, or NaN: unchanged
         }
@@ -348,7 +556,7 @@ abstract public class AbstractThrottle extends PropertyChangeSupport implements 
         if (address == null) {
             return speed;
         }
-        float limit = limiter.getSpeedLimit(address);
+        float limit = limiter.getSpeedLimit(address, forward);
         if (Float.isNaN(limit) || limit >= speed) {
             return speed;
         }

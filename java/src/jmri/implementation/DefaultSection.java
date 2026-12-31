@@ -158,6 +158,9 @@ public class DefaultSection extends AbstractNamedBean implements Section {
             firePropertyChange(PROPERTY_STATE, old, mState);
             if (state == Section.FREE) {
                 setAllocatedTo(null);
+                if (old != Section.FREE && InstanceManager.containsDefault(jmri.BlockHolders.class)) {
+                    InstanceManager.getDefault(jmri.BlockHolders.class).released(getBlockList());
+                }
             }
             // update the forward/reverse blocking sensors as needed
             Sensor fbSensor = getForwardBlockingSensor();
@@ -524,33 +527,48 @@ public class DefaultSection extends AbstractNamedBean implements Section {
         mBlockListeners.add(listener);
         return true;
     }
-    private boolean initializationNeeded = false;
+    private boolean initializationNeeded = false; // guarded by blockInitializationLock
     private final List<String> blockNameList = new ArrayList<>();
+    private final Object blockInitializationLock = new Object();
 
     @Override
     public void delayedAddBlock(String blockName) {
-        initializationNeeded = true;
-        blockNameList.add(blockName);
+        synchronized (blockInitializationLock) {
+            initializationNeeded = true;
+            blockNameList.add(blockName);
+        }
     }
 
+    /**
+     * Fill the list of Blocks from the names given when the Section was
+     * loaded. The first thread to ask for the Blocks does this; a thread that
+     * asks meanwhile waits, and finds it done. Without that, two threads each
+     * added the Blocks, and a Section of one Block listed it twice. Every
+     * method that reads the Blocks calls this first.
+     */
     private void initializeBlocks() {
-        for (int i = 0; i < blockNameList.size(); i++) {
-            Block b = InstanceManager.getDefault(BlockManager.class).getBlock(blockNameList.get(i));
-            if (b == null) {
-                log.error("Missing Block - {} - when initializing Section - {}",
-                        blockNameList.get(i), getDisplayName(USERSYS));
-            } else {
-                if (mBlockEntries.isEmpty()) {
-                    mFirstBlock = b;
-                }
-                mBlockEntries.add(b);
-                mLastBlock = b;
-                PropertyChangeListener listener = e ->  handleBlockChange();
-                b.addPropertyChangeListener(listener);
-                mBlockListeners.add(listener);
+        synchronized (blockInitializationLock) {
+            if (!initializationNeeded) {
+                return;
             }
+            for (int i = 0; i < blockNameList.size(); i++) {
+                Block b = InstanceManager.getDefault(BlockManager.class).getBlock(blockNameList.get(i));
+                if (b == null) {
+                    log.error("Missing Block - {} - when initializing Section - {}",
+                            blockNameList.get(i), getDisplayName(USERSYS));
+                } else {
+                    if (mBlockEntries.isEmpty()) {
+                        mFirstBlock = b;
+                    }
+                    mBlockEntries.add(b);
+                    mLastBlock = b;
+                    PropertyChangeListener listener = e ->  handleBlockChange();
+                    b.addPropertyChangeListener(listener);
+                    mBlockListeners.add(listener);
+                }
+            }
+            initializationNeeded = false;
         }
-        initializationNeeded = false;
     }
 
     /**
@@ -577,9 +595,7 @@ public class DefaultSection extends AbstractNamedBean implements Section {
     @Override
     @Nonnull
     public List<Block> getBlockList() {
-        if (initializationNeeded) {
-            initializeBlocks();
-        }
+        initializeBlocks();
         return new ArrayList<>(mBlockEntries);
     }
 
@@ -590,9 +606,7 @@ public class DefaultSection extends AbstractNamedBean implements Section {
      */
     @Override
     public int getNumBlocks() {
-        if (initializationNeeded) {
-            initializeBlocks();
-        }
+        initializeBlocks();
         return mBlockEntries.size();
     }
 
@@ -607,9 +621,7 @@ public class DefaultSection extends AbstractNamedBean implements Section {
      */
     @Override
     public float getLengthF(boolean meters, Scale scale) {
-        if (initializationNeeded) {
-            initializeBlocks();
-        }
+        initializeBlocks();
         float length = 0.0f;
         for (Block block : mBlockEntries) {
             length = length + block.getLengthMm();
@@ -633,9 +645,7 @@ public class DefaultSection extends AbstractNamedBean implements Section {
      */
     @Override
     public int getActualLength() {
-        if (initializationNeeded) {
-            initializeBlocks();
-        }
+        initializeBlocks();
         int len = 0;
         for (Block b : mBlockEntries) {
             len = len + ((int) b.getLengthMm());
@@ -652,9 +662,7 @@ public class DefaultSection extends AbstractNamedBean implements Section {
     @Override
     @CheckForNull
     public Block getBlockBySequenceNumber(int seqNumber) {
-        if (initializationNeeded) {
-            initializeBlocks();
-        }
+        initializeBlocks();
         if ((seqNumber < mBlockEntries.size()) && (seqNumber >= 0)) {
             return mBlockEntries.get(seqNumber);
         }
@@ -694,7 +702,9 @@ public class DefaultSection extends AbstractNamedBean implements Section {
         for (int i = mReverseEntryPoints.size(); i > 0; i--) {
             mReverseEntryPoints.remove(i - 1);
         }
-        initializationNeeded = false;
+        synchronized (blockInitializationLock) {
+            initializationNeeded = false;
+        }
         // the occupancy and end Blocks belonged to the old Blocks; work the
         // occupancy out again from whatever Blocks are added next
         mFirstBlock = null;
@@ -720,9 +730,7 @@ public class DefaultSection extends AbstractNamedBean implements Section {
     @Override
     @CheckForNull
     public Block getEntryBlock() {
-        if (initializationNeeded) {
-            initializeBlocks();
-        }
+        initializeBlocks();
         if (mBlockEntries.size() <= 0) {
             return null;
         }
@@ -737,9 +745,7 @@ public class DefaultSection extends AbstractNamedBean implements Section {
     @Override
     @CheckForNull
     public Block getNextBlock() {
-        if (initializationNeeded) {
-            initializeBlocks();
-        }
+        initializeBlocks();
         if (mState == REVERSE) {
             blockIndex--;
         } else {
@@ -754,9 +760,7 @@ public class DefaultSection extends AbstractNamedBean implements Section {
     @Override
     @CheckForNull
     public Block getExitBlock() {
-        if (initializationNeeded) {
-            initializeBlocks();
-        }
+        initializeBlocks();
         if (mBlockEntries.size() <= 0) {
             return null;
         }
@@ -788,9 +792,7 @@ public class DefaultSection extends AbstractNamedBean implements Section {
 
     @Override
     public String getBeginBlockName() {
-        if (initializationNeeded) {
-            initializeBlocks();
-        }
+        initializeBlocks();
         if (mFirstBlock == null) {
             return "unknown";
         }
@@ -799,9 +801,7 @@ public class DefaultSection extends AbstractNamedBean implements Section {
 
     @Override
     public String getEndBlockName() {
-        if (initializationNeeded) {
-            initializeBlocks();
-        }
+        initializeBlocks();
         if (mLastBlock == null) {
             return "unknown";
         }
@@ -1721,9 +1721,7 @@ public class DefaultSection extends AbstractNamedBean implements Section {
             return 1;
         }
 
-        if (initializationNeeded) {
-            initializeBlocks();
-        }
+        initializeBlocks();
         if ((mForwardBlockingSensorName == null) || (mForwardBlockingSensorName.isEmpty())
                 || (mReverseBlockingSensorName == null) || (mReverseBlockingSensorName.isEmpty())) {
             log.error("Missing direction sensor in Section {}", getDisplayName(USERSYS));
@@ -2421,9 +2419,7 @@ public class DefaultSection extends AbstractNamedBean implements Section {
 
     @SuppressFBWarnings(value = "UPM_UNCALLED_PRIVATE_METHOD", justification = "was previously marked with @SuppressWarnings, reason unknown")
     private List<EntryPoint> getListOfForwardBlockEntryPoints(Block b) {
-        if (initializationNeeded) {
-            initializeBlocks();
-        }
+        initializeBlocks();
         List<EntryPoint> a = new ArrayList<>();
         for (int i = 0; i < mForwardEntryPoints.size(); i++) {
             if (b == (mForwardEntryPoints.get(i)).getBlock()) {
@@ -2443,9 +2439,7 @@ public class DefaultSection extends AbstractNamedBean implements Section {
      */
     @Override
     public String validate() {
-        if (initializationNeeded) {
-            initializeBlocks();
-        }
+        initializeBlocks();
 
         // validate Paths and Bean Settings if a Layout Editor panel is available
         for (int i = 0; i < (mBlockEntries.size() - 1); i++) {

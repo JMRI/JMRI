@@ -74,10 +74,9 @@ public class StopPointFixCheckTest {
         assertEquals(Kind.STOP_POINT_FAR_FROM_FIX, found.get(0).getKind());
         assertSame(s, found.get(0).getSubject());
         assertEquals(List.of(road), found.get(0).getRelated());
-        assertEquals("Section \"Platform 1\"'s forward stop point is 900 mm past the last place before it where a"
-                + " train is seen, the start of Block \"Road\". A train stopping there by distance is placed only by"
-                + " reckoning its speed over that distance, so it may stop about 18 mm out. A detector boundary or a"
-                + " stopping sensor within 100 mm before the stop point would place it to a few mm.",
+        assertEquals("Section \"Platform 1\"'s forward stop point is 900 mm past the start of Block \"Road\", the"
+                + " last place a train is seen before it, so a train stopping there by distance may stop up to 18 mm"
+                + " either side of it.",
                 found.get(0).getMessage());
 
         // the dark Block beyond doesn't help a stop point before it
@@ -117,8 +116,91 @@ public class StopPointFixCheckTest {
         List<Finding> found = check(s, Section.REVERSE);
         assertEquals(1, found.size());
         assertTrue(found.get(0).getMessage().startsWith(
-                "Section \"Platform 1\"'s reverse stop point is 400 mm past the last place before it where a train is"
-                + " seen, the start of Block \"Road\"."), found.get(0).getMessage());
+                "Section \"Platform 1\"'s reverse stop point is 400 mm past the start of Block \"Road\","),
+                found.get(0).getMessage());
+    }
+
+    @Test
+    public void testStopPointOnABoundary() {
+        // the stop point is where Block "Stop" starts: a train may stop either side of its detector
+        Block stop = block("Stop", 300, true);
+        Section s = section("Platform 1", block("Road", 1000, true), stop);
+        s.setStopPointMm(Section.FORWARD, 1000);
+        List<Finding> found = check(s, Section.FORWARD);
+        assertEquals(1, found.size(), found.toString());
+        assertEquals(Kind.STOP_POINT_SHORT_OF_BLOCK, found.get(0).getKind());
+        assertSame(s, found.get(0).getSubject());
+        assertEquals(List.of(stop), found.get(0).getRelated());
+        assertEquals("Section \"Platform 1\"'s forward stop point is at the start of Block \"Stop\", which has a"
+                + " detector. A train stopping there by distance may stop either side of it, so Block \"Stop\" may show"
+                + " occupied, or not, from one stop to the next. Move the stop point a little into Block \"Stop\", or"
+                + " back from it.", found.get(0).getMessage());
+
+        s.setStopPointMm(Section.FORWARD, 1010); // 10 mm into it: the train is seen there, and stops just after
+        assertTrue(check(s, Section.FORWARD).isEmpty());
+    }
+
+    @Test
+    public void testStopPointJustShortOfADetectedBlock() {
+        // 97 mm past the start of Stop, the stop may be about 2 mm out: Beyond starts 1 mm further on
+        Block beyond = block("Beyond", 500, true);
+        Section s = section("Platform 1", block("Road", 1000, true), block("Stop", 98, true), beyond);
+        s.setStopPointMm(Section.FORWARD, 1097);
+        List<Finding> found = check(s, Section.FORWARD);
+        assertEquals(1, found.size(), found.toString());
+        assertEquals(Kind.STOP_POINT_SHORT_OF_BLOCK, found.get(0).getKind());
+        assertEquals(List.of(beyond), found.get(0).getRelated());
+        assertEquals("Section \"Platform 1\"'s forward stop point is 1 mm short of Block \"Beyond\", which has a"
+                + " detector. A train stopping there by distance may stop up to about 2 mm short of it or past it, so"
+                + " it may run into Block \"Beyond\" and show it occupied. Move the stop point back from Block"
+                + " \"Beyond\" by more than that.",
+                found.get(0).getMessage());
+
+        s.setStopPointMm(Section.FORWARD, 1090); // 8 mm short, more than it may be out
+        assertTrue(check(s, Section.FORWARD).isEmpty());
+    }
+
+    @Test
+    public void testDetectedBlockPastADarkOne() {
+        // the next detected Block beyond the stop point starts after a dark one
+        Block next = block("Next", 500, true);
+        Section s = section("Platform 1", block("Road", 1000, true), block("Dark", 300, false), next);
+        s.setStopPointMm(Section.FORWARD, 1290); // 1290 mm from the fix, may be about 26 mm out, 10 mm short of Next
+        List<Finding> found = check(s, Section.FORWARD);
+        assertEquals(2, found.size(), found.toString());
+        assertEquals(Kind.STOP_POINT_FAR_FROM_FIX, found.get(0).getKind());
+        assertEquals(Kind.STOP_POINT_SHORT_OF_BLOCK, found.get(1).getKind());
+        assertEquals(List.of(next), found.get(1).getRelated());
+        assertTrue(found.get(1).getMessage().contains(" is 10 mm short of Block \"Next\""), found.get(1).getMessage());
+    }
+
+    @Test
+    public void testNoDetectedBlockAheadToRunInto() {
+        // a ghost Block's sensor is Dispatcher's; a dark Block with no length hides where any Block beyond starts
+        Block ghost = block("Ghost", 300, true);
+        ghost.setIsGhost(true);
+        Section s = section("Platform 1", block("Road", 1000, true), block("Stop", 98, true), ghost);
+        s.setStopPointMm(Section.FORWARD, 1097);
+        assertTrue(check(s, Section.FORWARD).isEmpty(), "a ghost Block is not run into");
+
+        Section t = section("Platform 2", block("Road2", 1000, true), block("Stop2", 98, true),
+                block("NoLength", 0, false), block("Far", 300, true));
+        t.setStopPointMm(Section.FORWARD, 1097);
+        assertTrue(check(t, Section.FORWARD).isEmpty(), "where Far starts can't be told");
+    }
+
+    @Test
+    public void testShortOfABlockInReverse() {
+        // reverse trains enter at Beyond's end and run towards Road
+        Block road = block("Road", 1000, true);
+        Section s = section("Platform 1", road, block("Stop", 98, true), block("Beyond", 500, true));
+        s.setStopPointMm(Section.REVERSE, 597); // 97 mm past the start of Stop running in reverse, 1 mm short of Road
+        List<Finding> found = check(s, Section.REVERSE);
+        assertEquals(1, found.size(), found.toString());
+        assertEquals(List.of(road), found.get(0).getRelated());
+        assertTrue(found.get(0).getMessage().startsWith(
+                "Section \"Platform 1\"'s reverse stop point is 1 mm short of Block \"Road\""),
+                found.get(0).getMessage());
     }
 
     @Test
@@ -141,7 +223,8 @@ public class StopPointFixCheckTest {
 
     /**
      * How far is too far is a scale distance: 100 mm in HO, twice that in O
-     * (1:43.5), and about 55 mm in N (1:160).
+     * (1:43.5), but never less than 100 mm on the layout, so in N (1:160)
+     * too a stop point 76 mm (3 inches) past the last detector isn't reported.
      */
     @Test
     public void testNearEnoughDependsOnTheLayoutScale() {
@@ -155,14 +238,17 @@ public class StopPointFixCheckTest {
         assertEquals(200, StopPointFixCheck.nearEnoughMm(), 0.5);
         assertTrue(check(s, Section.FORWARD).isEmpty(), "150 mm is near enough in O");
         s.setStopPointMm(Section.FORWARD, 250);
-        assertTrue(check(s, Section.FORWARD).get(0).getMessage().endsWith(
-                "within 200 mm before the stop point would place it to a few mm."),
+        assertEquals("Section \"Platform 1\"'s forward stop point is 250 mm past the start of Block \"Road\", the "
+                + "last place a train is seen before it, so a train stopping there by distance may stop up to 5 mm "
+                + "either side of it.",
                 check(s, Section.FORWARD).get(0).getMessage());
 
         map.setLayoutScale(160f);
-        assertEquals(54.4, StopPointFixCheck.nearEnoughMm(), 0.1);
-        s.setStopPointMm(Section.FORWARD, 60);
-        assertEquals(1, check(s, Section.FORWARD).size(), "60 mm is too far in N");
+        assertEquals(100, StopPointFixCheck.nearEnoughMm(), 0.1, "100 mm at least: 54 mm in N would be");
+        s.setStopPointMm(Section.FORWARD, 76.2f);
+        assertTrue(check(s, Section.FORWARD).isEmpty(), "3 inches is near enough in N");
+        s.setStopPointMm(Section.FORWARD, 508);
+        assertEquals(1, check(s, Section.FORWARD).size(), "20 inches is too far in any scale");
     }
 
     @Test

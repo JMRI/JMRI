@@ -554,6 +554,118 @@ public class RosterEntryTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> r.setWheelOverhangMm(true, -1.0));
     }
 
+    private static RosterEntry entry(org.jdom2.Element e) {
+        return new RosterEntry(e) {
+            @Override
+            protected void warnShortLong(String s) {
+            }
+        };
+    }
+
+    private static org.jdom2.Element locomotive(String id) {
+        return new org.jdom2.Element("locomotive")
+                .setAttribute("id", id)
+                .setAttribute("fileName", id + ".xml")
+                .setAttribute("dccAddress", "3")
+                .addContent(new org.jdom2.Element("decoder").setAttribute("family", "f").setAttribute("model", "m"));
+    }
+
+    @Test
+    public void testFunctionRoles() {
+        RosterEntry r = entry(locomotive("roles"));
+        Assertions.assertTrue(r.getFunctionRoles(4).isEmpty(), "none until given");
+
+        r.setFunctionRoles(4, EnumSet.of(FunctionRole.MOMENTUM_OFF, FunctionRole.BRAKE));
+        Assertions.assertEquals(EnumSet.of(FunctionRole.MOMENTUM_OFF, FunctionRole.BRAKE), r.getFunctionRoles(4));
+        Assertions.assertEquals(List.of(4), r.getFunctionsWithRole(FunctionRole.BRAKE));
+        Assertions.assertTrue(r.getFunctionsWithRole(FunctionRole.LOAD).isEmpty());
+
+        // the shunting role is the shunting function, on one function only
+        r.setFunctionRoles(3, EnumSet.of(FunctionRole.SHUNTING, FunctionRole.MOMENTUM_OFF));
+        Assertions.assertEquals("F3", r.getShuntingFunction());
+        Assertions.assertEquals(List.of(3, 4), r.getFunctionsWithRole(FunctionRole.MOMENTUM_OFF));
+        r.setFunctionRoles(6, EnumSet.of(FunctionRole.SHUNTING));
+        Assertions.assertEquals("F6", r.getShuntingFunction(), "moved to F6");
+        Assertions.assertEquals(EnumSet.of(FunctionRole.MOMENTUM_OFF), r.getFunctionRoles(3), "F3 keeps its other role");
+        r.setFunctionRoles(6, EnumSet.noneOf(FunctionRole.class));
+        Assertions.assertEquals("", r.getShuntingFunction(), "taken away");
+
+        // an entry made the old way, with a shunting function, has the shunting role
+        r.setShuntingFunction("F2");
+        Assertions.assertEquals(EnumSet.of(FunctionRole.SHUNTING), r.getFunctionRoles(2));
+    }
+
+    @Test
+    public void testFunctionRolesStoredAndRead() {
+        RosterEntry r = entry(locomotive("roles"));
+        r.setFunctionLabel(4, "Brake");
+        r.setFunctionRoles(4, EnumSet.of(FunctionRole.BRAKE));
+        r.setFunctionRoles(9, EnumSet.of(FunctionRole.DRIVE_HOLD, FunctionRole.MOMENTUM_OFF)); // no label
+        r.setFunctionLabel(1, "Bell"); // no roles
+
+        org.jdom2.Element stored = r.store();
+        Map<String, org.jdom2.Element> labels = new HashMap<>();
+        for (org.jdom2.Element fn : stored.getChild("functionlabels").getChildren(RosterEntry.FUNCTION_LABEL)) {
+            labels.put(fn.getAttributeValue("num"), fn);
+        }
+        Assertions.assertEquals("BRAKE", labels.get("4").getAttributeValue("roles"));
+        Assertions.assertEquals("MOMENTUM_OFF DRIVE_HOLD", labels.get("9").getAttributeValue("roles"),
+                "a function with roles and no label is kept too");
+        Assertions.assertNull(labels.get("1").getAttributeValue("roles"), "no attribute without roles");
+
+        RosterEntry read = entry(stored);
+        Assertions.assertEquals(EnumSet.of(FunctionRole.BRAKE), read.getFunctionRoles(4));
+        Assertions.assertEquals(EnumSet.of(FunctionRole.DRIVE_HOLD, FunctionRole.MOMENTUM_OFF), read.getFunctionRoles(9));
+        Assertions.assertEquals("Brake", read.getFunctionLabel(4));
+        Assertions.assertTrue(read.getFunctionRoles(1).isEmpty());
+    }
+
+    @Test
+    public void testFunctionRoleNotKnownIsLeftOut() {
+        org.jdom2.Element e = locomotive("newer");
+        e.addContent(new org.jdom2.Element("functionlabels").addContent(new org.jdom2.Element(RosterEntry.FUNCTION_LABEL)
+                .setAttribute("num", "5").setAttribute("lockable", "true").setAttribute("roles", "BRAKE COUPLING")
+                .addContent("Brake")));
+        RosterEntry r = entry(e);
+        Assertions.assertEquals(EnumSet.of(FunctionRole.BRAKE), r.getFunctionRoles(5), "the role not known isn't taken for another");
+        JUnitAppender.assertWarnMessage("Function role COUPLING is not known to this version of JMRI, so it is left out");
+    }
+
+    @Test
+    public void testFunctionRolesMatchTheSchema(@org.junit.jupiter.api.io.TempDir File dir)
+            throws IOException, JDOMException {
+        RosterEntry r = entry(locomotive("schema"));
+        r.setFunctionLabel(4, "Brake");
+        r.setFunctionRoles(4, EnumSet.of(FunctionRole.BRAKE, FunctionRole.MOMENTUM_OFF, FunctionRole.SHUNTING));
+        r.setFunctionRoles(9, EnumSet.of(FunctionRole.DRIVE_HOLD, FunctionRole.LOAD, FunctionRole.SOUND_ON));
+        // as LocoFile.writeFile writes a roster file
+        org.jdom2.Element root = new org.jdom2.Element("locomotive-config");
+        root.setAttribute("noNamespaceSchemaLocation",
+                "http://jmri.org/xml/schema/locomotive-config" + Roster.schemaVersion + ".xsd",
+                org.jdom2.Namespace.getNamespace("xsi", "http://www.w3.org/2001/XMLSchema-instance"));
+        org.jdom2.Document doc = jmri.jmrit.XmlFile.newDocument(root);
+        root.addContent(r.store());
+        File file = new File(dir, "schema.xml");
+        jmri.jmrit.XmlFile xf = new jmri.jmrit.XmlFile() {};
+        xf.writeXML(file, doc);
+        jmri.jmrit.XmlFile.Validate was = jmri.jmrit.XmlFile.getDefaultValidate();
+        jmri.jmrit.XmlFile.setDefaultValidate(jmri.jmrit.XmlFile.Validate.CheckDtdThenSchema);
+        try {
+            Assertions.assertNotNull(new jmri.jmrit.XmlFile() {}.rootFromFile(file), "valid against locomotive-config.xsd");
+
+            // and the schema does check the roles
+            java.nio.file.Path path = file.toPath();
+            String text = new String(java.nio.file.Files.readAllBytes(path), java.nio.charset.StandardCharsets.UTF_8);
+            Assertions.assertTrue(text.contains("roles=\"MOMENTUM_OFF BRAKE\""), text);
+            java.nio.file.Files.write(path, text.replace("roles=\"MOMENTUM_OFF BRAKE\"", "roles=\"COUPLING BRAKE\"")
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            Assertions.assertThrows(JDOMException.class, () -> new jmri.jmrit.XmlFile() {}.rootFromFile(file),
+                    "a role not in the schema is refused");
+        } finally {
+            jmri.jmrit.XmlFile.setDefaultValidate(was);
+        }
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/operations/engine-server.json",
     "title": "jmri-json-engine-server-message",
     "type": "object",
     "description": "Data portion of message from JMRI to client for type \"engine\"",
@@ -68,22 +69,30 @@
             "description": "icon name of train engine is assigned to, null if not assigned"
         },
         "destination": {
-            "type": [
-                "object",
-                "null"
-            ],
-            "description": "the current destination of the engine"
+            "description": "the current destination of the engine",
+            "oneOf": [
+                {
+                    "$ref": "rollingStock-common.json#/$defs/rollingStockLocation"
+                },
+                {
+                    "type": "null"
+                }
+            ]
         },
         "length": {
             "type": "integer",
             "description": "Current engine length for available siding calculations"
         },
         "location": {
-            "type": [
-                "object",
-                "null"
-            ],
-            "description": "The current location of the engine"
+            "description": "The current location of the engine",
+            "oneOf": [
+                {
+                    "$ref": "rollingStock-common.json#/$defs/rollingStockLocation"
+                },
+                {
+                    "type": "null"
+                }
+            ]
         },
         "model": {
             "type": "string",

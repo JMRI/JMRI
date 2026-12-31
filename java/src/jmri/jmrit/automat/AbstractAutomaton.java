@@ -118,9 +118,9 @@ public class AbstractAutomaton implements Runnable {
             log.error("This causes an additional thread to be started.");
         }
         currentThread = jmri.util.ThreadingUtil.newThread(this, name);
-        currentThread.start();
         summary.register(this);
         count = 0;
+        currentThread.start();
         log.trace("start() ends");
     }
 

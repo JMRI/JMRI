@@ -12,6 +12,7 @@ import org.jdom2.Element;
 
 import jmri.BasicRosterEntry;
 import jmri.jmrit.XmlFile;
+import jmri.jmrit.roster.DecoderMomentumUnits;
 import jmri.jmrit.roster.Roster;
 import jmri.jmrit.roster.RosterEntry;
 
@@ -22,7 +23,8 @@ import jmri.jmrit.roster.RosterEntry;
  * <p>
  * By NMRA S-9.2.2, CV4 times 0.896 seconds, divided by the number of speed
  * steps in use, is the time per step, so from full speed to a stop takes
- * CV4 times 0.896 seconds whatever the speed step mode.
+ * CV4 times 0.896 seconds whatever the speed step mode. Some makers' decoders
+ * take a different time for each unit; {@link DecoderMomentumUnits} gives it.
  * <p>
  * Each roster entry's file is read once, the first time it is asked about;
  * a CV changed later is used once JMRI is restarted.
@@ -30,9 +32,6 @@ import jmri.jmrit.roster.RosterEntry;
  * @author Keith Bruce Copyright (C) 2026
  */
 final class DecoderMomentum {
-
-    /** Seconds per unit of CV4, from full speed to a stop. */
-    static final double SECONDS_PER_UNIT = 0.896;
 
     /** What is known of each roster entry: its time, or NaN if none is stored. */
     private static final Map<BasicRosterEntry, Double> KNOWN = Collections.synchronizedMap(new WeakHashMap<>());
@@ -48,8 +47,11 @@ final class DecoderMomentum {
     @CheckForNull
     static Double stoppingSeconds(@Nonnull BasicRosterEntry entry) {
         double seconds = KNOWN.computeIfAbsent(entry, e -> {
-            Integer cv4 = e instanceof RosterEntry ? readCv4((RosterEntry) e) : null;
-            return cv4 == null ? Double.NaN : cv4 * SECONDS_PER_UNIT;
+            if (!(e instanceof RosterEntry)) {
+                return Double.NaN;
+            }
+            Integer cv4 = readCv4((RosterEntry) e);
+            return cv4 == null ? Double.NaN : cv4 * DecoderMomentumUnits.secondsPerUnitAsDouble((RosterEntry) e);
         });
         return Double.isNaN(seconds) ? null : seconds;
     }

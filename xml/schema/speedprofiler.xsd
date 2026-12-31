@@ -57,6 +57,12 @@
       <xs:element name="createMissingSensors" type="trueFalseType" minOccurs="0" maxOccurs="1"/>
       <xs:element name="lengthUnit" type="lengthUnitType" minOccurs="0" maxOccurs="1"/>
       <xs:element name="sensordelay" type="xs:float" minOccurs="0" maxOccurs="1"/>
+      <xs:element name="runTimeout" type="xs:positiveInteger" minOccurs="0" maxOccurs="1">
+        <xs:annotation><xs:documentation>
+          How many seconds to wait for the loco to reach or clear each sensor before stopping it
+          and ending the profile. Since 5.19.3.
+        </xs:documentation></xs:annotation>
+      </xs:element>
     </xs:sequence>
   </xs:complexType>
 

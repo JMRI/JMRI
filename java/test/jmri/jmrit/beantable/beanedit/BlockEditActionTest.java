@@ -101,6 +101,31 @@ public class BlockEditActionTest {
     }
 
     @Test
+    public void testBrakingClearedByShownAndSaved() {
+        line();
+        jmri.SignalMast mast = InstanceManager.getDefault(jmri.SignalMastManager.class)
+                .provideSignalMast("IF$vsm:basic:one-searchlight($0001)");
+        b.setBrakingTowards(c, true);
+        b.setBrakingClearedBy(c, mast.getSystemName());
+        BlockEditAction t = new BlockEditAction();
+        t.setBean(b);
+        BeanItemPanel routes = t.physicalDetails();
+        routes.resetField();
+        Assertions.assertSame(mast, t.brakingMasts.get(c).getSelectedItem(), "shown");
+        Assertions.assertTrue(t.brakingMasts.get(c).isEnabled());
+        Assertions.assertFalse(t.brakingMasts.get(a).isEnabled(), "not a braking section that way");
+
+        t.brakingMasts.get(c).setSelectedItem(null);
+        routes.saveItem();
+        Assertions.assertNull(b.getBrakingClearedBy(c), "cleared");
+        t.brakingMasts.get(c).setSelectedItem(mast);
+        t.brakingBoxes.get(c).setSelected(false);
+        routes.saveItem();
+        Assertions.assertFalse(b.isBrakingTowards(c));
+        Assertions.assertNull(b.getBrakingClearedBy(c), "no longer a braking section: no mast either");
+    }
+
+    @Test
     public void testRouteLengthInInches() {
         line();
         b.setRouteLengthMm(a, c, 254f);
@@ -137,6 +162,32 @@ public class BlockEditActionTest {
         routes.saveItem();
         Assertions.assertFalse(t.routesTable.isEditing(), "the refused entry is dropped on saving");
         Assertions.assertEquals(600f, b.getRouteLengthMm(a, c), "and the length before it kept");
+    }
+
+    @Test
+    public void testPowerAndErrorSensorsShownAndSaved() {
+        Block blk = InstanceManager.getDefault(BlockManager.class).provideBlock("IB7");
+        jmri.Sensor s = InstanceManager.getDefault(jmri.SensorManager.class).provideSensor("IS7");
+        jmri.BlockPower power = InstanceManager.getDefault(jmri.BlockPower.class);
+        BlockEditAction t = new BlockEditAction();
+        t.setBean(blk);
+        BeanItemPanel tab = t.track();
+        tab.resetField();
+        Assertions.assertNull(power.getPowerSensor(blk), "none to start with");
+
+        t.powerSensorComboBox.setSelectedItem(s);
+        t.powerSensorInverted.setSelected(true);
+        jmri.Sensor err = InstanceManager.getDefault(jmri.SensorManager.class).provideSensor("IS8");
+        t.errorSensorComboBox.setSelectedItem(err);
+        tab.saveItem();
+        Assertions.assertSame(s, power.getPowerSensor(blk));
+        Assertions.assertTrue(power.isPowerSensorInverted(blk));
+        Assertions.assertSame(err, InstanceManager.getDefault(jmri.BlockTrackError.class).getErrorSensor(blk));
+
+        t.powerSensorComboBox.setSelectedItem(null);
+        tab.saveItem();
+        Assertions.assertNull(power.getPowerSensor(blk), "cleared");
+        Assertions.assertFalse(power.isPowerSensorInverted(blk));
     }
 
     @Test

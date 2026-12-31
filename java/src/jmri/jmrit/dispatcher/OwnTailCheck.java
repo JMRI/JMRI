@@ -28,6 +28,12 @@ import jmri.TrainRecordManager;
  * never allocates it, since it never allocates an occupied Section: the train
  * waits for itself, and every train behind it waits too. This finds that case,
  * so that it can be reported with its cause.
+ * <p>
+ * The same holds for a train that runs past the end of its Section, as a
+ * train stopping by speed profile can: its front then occupies the next
+ * Section, which it can never have. Where train tracking is sure that the
+ * train, and no other, is in every occupied Block of the Section, Dispatcher
+ * allocates the Section to it ({@link #onlyThisTrain}).
  * <ul>
  * <li>With train tracking, the train's own record shows it in every occupied
  * Block of the Section: that is certain.</li>
@@ -78,6 +84,49 @@ final class OwnTailCheck {
                     + " the train's own Blocks with no gap, so it is probably the train's own tail";
         }
         return null;
+    }
+
+    /**
+     * Say why a Section is occupied only by the train itself, where train
+     * tracking is sure of it: the train's record is confirmed where it is, it
+     * is in every occupied Block of the Section, and no other train's record
+     * is in any of them. Without train tracking, or where it is less sure,
+     * this says nothing.
+     *
+     * @param trainName   the train's name
+     * @param rosterEntry the train's roster entry, or null
+     * @param section     the Section
+     * @param records     the train records, or null if train tracking is not
+     *                    in use
+     * @return how it is known, or null if the Section is not occupied, or not
+     *         known to be occupied only by the train
+     */
+    @CheckForNull
+    static String onlyThisTrain(@Nonnull String trainName, @CheckForNull BasicRosterEntry rosterEntry,
+            @Nonnull Section section, @CheckForNull TrainRecordManager records) {
+        if (records == null) {
+            return null;
+        }
+        List<Block> occupied = occupiedBlocks(section);
+        if (occupied.isEmpty()) {
+            return null;
+        }
+        TrainRecord record = rosterEntry != null ? records.getByRosterEntry(rosterEntry) : null;
+        if (record == null) {
+            record = records.getByName(trainName);
+        }
+        if (record == null || record.isDisposed() || record.getConfidence() != TrainRecord.Confidence.CONFIRMED
+                || !record.getBlocks().containsAll(occupied)) {
+            return null;
+        }
+        for (Block b : occupied) {
+            for (TrainRecord other : records.getRecordsIn(b)) {
+                if (other != record) {
+                    return null;
+                }
+            }
+        }
+        return "train tracking has " + record.getName() + ", and no other train, in " + names(occupied);
     }
 
     /**

@@ -69,6 +69,13 @@ public interface TrainRecord extends PropertyChangeProvider {
      * them.
      */
     String PROPERTY_BLOCKS = "blocks"; // NOI18N
+    /**
+     * The Blocks reserved for the train, or whether it is kept to them, has
+     * changed.
+     *
+     * @since 5.19.4
+     */
+    String PROPERTY_RESERVED_BLOCKS = "reservedBlocks"; // NOI18N
     /** Property name for a new entry in the trail; the new value is the entry. */
     String PROPERTY_TRAIL = "trail"; // NOI18N
     /** Property name for a change of confidence. */
@@ -81,6 +88,14 @@ public interface TrainRecord extends PropertyChangeProvider {
      * command for the same loco, or null.
      */
     String PROPERTY_COMMAND = "command"; // NOI18N
+
+    /**
+     * The name of the property for a function turned on or off for one of
+     * the train's locos: the new value is the {@link FunctionChange}.
+     *
+     * @since 5.19.3
+     */
+    String PROPERTY_FUNCTION = "function"; // NOI18N
 
     /**
      * @return the train's name, unique among the records
@@ -212,6 +227,18 @@ public interface TrainRecord extends PropertyChangeProvider {
      */
     @Nonnull
     Detection getDetection();
+
+    /**
+     * Has anything said how this train is detected? A train Dispatcher has
+     * never run, such as one driven only from a throttle, has Entire Train
+     * until something does, which then says nothing about the train.
+     *
+     * @return true if its detection or detection markers have been set
+     * @since 5.19.3
+     */
+    default boolean isDetectionSet() {
+        return true;
+    }
 
     /**
      * Set how the train is detected, as one of the three standard settings.
@@ -374,8 +401,10 @@ public interface TrainRecord extends PropertyChangeProvider {
      *                   the train
      * @param rule       {@link Reason.Rule#PLACED},
      *                   {@link Reason.Rule#PLACED_BY_VALUE},
-     *                   {@link Reason.Rule#PLACED_BY_DISPATCHER} or
-     *                   {@link Reason.Rule#PLACED_BY_OPERATOR}
+     *                   {@link Reason.Rule#PLACED_BY_DISPATCHER},
+     *                   {@link Reason.Rule#PLACED_BY_OPERATOR} or
+     *                   {@link Reason.Rule#RESTORED}, which leaves it
+     *                   {@link Confidence#ESTIMATED}
      * @throws IllegalArgumentException if the list is empty or holds a
      *                                  Block twice
      * @throws IllegalStateException    if the record has been disposed
@@ -468,7 +497,10 @@ public interface TrainRecord extends PropertyChangeProvider {
 
     /**
      * The addresses of the train's locos, from their roster entries, lead
-     * loco first. Speed commands for each of these addresses, from any
+     * loco first. A train with no roster entry whose name is a DCC address in
+     * full, 42(S) for a short one or 1234(L) for a long one, has that
+     * address, unless a loco with it is in another placed train by its
+     * roster entry. A number alone is only a name. Speed commands for each of these addresses, from any
      * {@link LocoSpeedSource}, are kept with the record.
      *
      * @return the addresses, lead loco first, possibly empty; a copy
@@ -514,6 +546,99 @@ public interface TrainRecord extends PropertyChangeProvider {
      */
     @CheckForNull
     SpeedCommand getLastCommand(@Nonnull LocoAddress address);
+
+    /**
+     * The function changes heard for one of the train's locos, oldest first:
+     * the most recent {@value #FUNCTION_CHANGES_LENGTH}, for all of its locos
+     * together. A change to the state a function already has is not kept.
+     *
+     * @param address the loco's address
+     * @return the changes for that address; a copy, empty if there are none
+     * @since 5.19.3
+     */
+    @Nonnull
+    default List<FunctionChange> getFunctionChanges(@Nonnull LocoAddress address) {
+        return Collections.emptyList();
+    }
+
+    /**
+     * How many function changes a record keeps, for all of its locos.
+     *
+     * @since 5.19.3
+     */
+    int FUNCTION_CHANGES_LENGTH = 128;
+
+    /**
+     * A function of one of a train's locos turned on or off.
+     *
+     * @since 5.19.3
+     */
+    @Immutable
+    final class FunctionChange {
+
+        private final LocoAddress address;
+        private final int function;
+        private final boolean on;
+        private final long timeNanos;
+
+        /**
+         * @param address   the loco's address
+         * @param function  the function number, 0 or more
+         * @param on        true if it was turned on
+         * @param timeNanos when, on the {@link System#nanoTime()} scale
+         */
+        public FunctionChange(@Nonnull LocoAddress address, int function, boolean on, long timeNanos) {
+            this.address = Objects.requireNonNull(address, "address");
+            this.function = function;
+            this.on = on;
+            this.timeNanos = timeNanos;
+        }
+
+        /**
+         * @return the address of the loco
+         */
+        @Nonnull
+        public LocoAddress getAddress() {
+            return address;
+        }
+
+        /**
+         * Loco addresses are the same if their numbers and protocols are.
+         *
+         * @param other a loco address
+         * @return true if this was for that address
+         */
+        public boolean isFor(@Nonnull LocoAddress other) {
+            return address.getNumber() == other.getNumber() && address.getProtocol() == other.getProtocol();
+        }
+
+        /**
+         * @return the function number
+         */
+        public int getFunction() {
+            return function;
+        }
+
+        /**
+         * @return true if it was turned on
+         */
+        public boolean isOn() {
+            return on;
+        }
+
+        /**
+         * @return when, on the {@link System#nanoTime()} scale
+         */
+        public long getTimeNanos() {
+            return timeNanos;
+        }
+
+        /** {@inheritDoc} */
+        @Override
+        public String toString() {
+            return "F" + function + (on ? " on" : " off") + " for " + address; // NOI18N
+        }
+    }
 
     /**
      * A speed and direction commanded for one of a train's locos, or the
@@ -707,6 +832,26 @@ public interface TrainRecord extends PropertyChangeProvider {
     int HISTORY_LENGTH = 20;
 
     /**
+     * Where the train was last seen leaving detected track: the Block it left
+     * onto track that isn't a Block, while it has not been placed since.
+     *
+     * @return the Block, or null if the train is placed or the last thing in
+     *         its history is not leaving that way
+     * @since 5.19.3
+     */
+    @CheckForNull
+    default Block getLeftDetectedTrackAt() {
+        if (isPlaced()) {
+            return null;
+        }
+        List<Reason> history = getHistory();
+        if (history.isEmpty() || history.get(0).getRule() != Reason.Rule.LEFT_ONTO_UNDETECTED) {
+            return null;
+        }
+        return history.get(0).getBlock();
+    }
+
+    /**
      * Why the train is in a Block.
      *
      * @param block one of {@link #getBlocks()}
@@ -824,6 +969,13 @@ public interface TrainRecord extends PropertyChangeProvider {
             PLACED_BY_DISPATCHER,
             /** Placed by the operator: "train is here". */
             PLACED_BY_OPERATOR,
+            /**
+             * Placed where it was at the end of the last session, not yet
+             * confirmed: its confidence is {@link Confidence#ESTIMATED}.
+             *
+             * @since 5.19.2
+             */
+            RESTORED,
             /** No longer placed anywhere. */
             UNPLACED,
             /** Entered a Block next to one of its ends: its sensor went occupied. */
@@ -903,6 +1055,25 @@ public interface TrainRecord extends PropertyChangeProvider {
              * @since 5.19.2
              */
             LEFT_STUCK_BEHIND,
+            /**
+             * Left its only Block onto track that isn't a Block, where the
+             * Block has an exit (see BlockExits in
+             * jmri.jmrit.trainrecord): its leading end had
+             * surely passed the end of the Block towards the exit, and the
+             * Block then went empty. It is no longer placed.
+             *
+             * @since 5.19.3
+             */
+            LEFT_ONTO_UNDETECTED,
+            /**
+             * Taken to have left onto track that isn't a Block, then seen
+             * soon after in a Block joined by a set way to the Block it left,
+             * with no other train to explain it: the detector there was
+             * slow, and the train is placed there.
+             *
+             * @since 5.19.3
+             */
+            BACK_FROM_UNDETECTED,
             /** A Block it is in went unoccupied, but it can't have left it. */
             KEPT_AFTER_DROPOUT,
             /** None of its Blocks with a detector shows it. */

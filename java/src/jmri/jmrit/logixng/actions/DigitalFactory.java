@@ -51,6 +51,7 @@ public class DigitalFactory implements DigitalActionFactory {
                         new AbstractMap.SimpleEntry<>(LogixNG_Category.ITEM, ActionThrottle.class),
                         new AbstractMap.SimpleEntry<>(LogixNG_Category.ITEM, ActionThrottleFunction.class),
                         new AbstractMap.SimpleEntry<>(LogixNG_Category.COMMON, ActionTimer.class),
+                        new AbstractMap.SimpleEntry<>(LogixNG_Category.ITEM, ActionTrainTracking.class),
                         new AbstractMap.SimpleEntry<>(LogixNG_Category.ITEM, ActionTurnout.class),
                         new AbstractMap.SimpleEntry<>(LogixNG_Category.ITEM, ActionTurnoutLock.class),
                         new AbstractMap.SimpleEntry<>(LogixNG_Category.ITEM, ActionWarrant.class),

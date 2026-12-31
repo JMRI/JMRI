@@ -49,6 +49,11 @@
                 <li></li>
             </ul>
 
+        <h4>EasyDCC</h4>
+            <ul>
+                <li></li>
+            </ul>
+
         <h4>ESU</h4>
             <ul>
                 <li></li>
@@ -229,6 +234,11 @@
                 <li></li>
             </ul>
 
+        <h4>Dietz Modellbahntechnik</h4>
+            <ul>
+                <li></li>
+            </ul>
+
         <h4>Digikeijs (Digirails)</h4>
             <ul>
                 <li></li>
@@ -255,6 +265,11 @@
             </ul>
 
         <h4>Hornby</h4>
+            <ul>
+                <li></li>
+            </ul>
+
+        <h4>KRES GmbH</h4>
             <ul>
                 <li></li>
             </ul>
@@ -578,6 +593,12 @@
                 <li></li>
             </ul>
 
+   <h3>Simulated Trains</h3>
+        <a id="SimT" name="SimT"></a>
+        <ul>
+            <li></li>
+        </ul>
+
    <h3>Switchboard Editor</h3>
         <a id="SW" name="SW"></a>
         <ul>
@@ -596,8 +617,8 @@
             <li></li>
         </ul>
 
-   <h3>Tracker</h3>
-        <a id="Tr" name="Tr"></a>
+    <h3>Train Tracking</h3>
+        <a id="tracking" name="tracking"></a>
         <ul>
             <li></li>
         </ul>
@@ -652,6 +673,12 @@
 
     <h3>Miscellaneous</h3>
         <a id="Misc" name="Misc"></a>
+        <ul>
+            <li></li>
+        </ul>
+
+    <h3>Developer Notes</h3>
+        <a id="Dev" name="Dev"></a>
         <ul>
             <li></li>
         </ul>

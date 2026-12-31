@@ -1,6 +1,7 @@
 package jmri.jmrit.dispatcher;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -24,6 +25,8 @@ import jmri.util.junit.annotations.DisabledIfHeadless;
 
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * Scenarios for ghost Blocks, as the Block Table help describes them: a Block
@@ -107,6 +110,31 @@ public class GhostBlockScenarioTest {
     }
 
     /**
+     * A train shorter than the ghost Block has left the Block before the ghost
+     * by the time its front reaches the Section it stops in. It is stopped
+     * there, not run on past the end of it. Before, it waited for the Block
+     * before the ghost to empty, which it already had, and ran off the end of
+     * its Transit (#16179, Dave Sand's ghost Block before B-Right-1).
+     */
+    @Test
+    public void testTrainShorterThanTheGhostStopsInItsDestination() throws IOException, NamedBean.BadNameException {
+        s.block("West").setIsGhost(true); // 250 mm
+        Transit t = roundToMain();
+        VirtualTrain train = s.place("Short", SimulationTestLayouts.Loco.DIESEL, 150, "Line1", "East", 400);
+        ActiveTrain at = s.run(s.trainInfo(t, SimulationTestLayouts.Loco.DIESEL, 150, "Line1", "Main"));
+
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Main"), "train into Main");
+        s.waitForStop(at, train);
+        List<String> events = s.events();
+        int left = indexOf(events, "Line4 unoccupied");
+        int reached = indexOf(events, "Main occupied");
+        assertTrue(left >= 0 && reached > left,
+                "the train had left the Block before the ghost when it reached Main: " + events);
+        assertEquals(s.block("Main"), SimulationTestUtil.truth(train).getFrontBlock(),
+                "stopped in its destination, not run on past it: " + where());
+    }
+
+    /**
      * A ghost Block of no length, a join between two turnouts as ghost Blocks
      * were designed for, is cleared when the Block before it empties, as
      * before: the train is past it then.
@@ -132,6 +160,85 @@ public class GhostBlockScenarioTest {
         assertEquals(Block.UNOCCUPIED, s.block("West").getState(), "the ghost Block shows empty");
         // the simulated train still needs track to move through
         jmri.util.JUnitAppender.assertWarnMessage("Block \"West\" has no length; simulated trains take it as 300 mm.");
+    }
+
+    /**
+     * Dispatcher sets a ghost Block's sensor as the train's front enters the
+     * Block before it, and takes the front to be at the start of the ghost
+     * Block from then: a stop measured into the ghost Block is made a whole
+     * Block early, in Line4. With Reckon Position in Block, the front is
+     * where train tracking has it, still in Line4, and the train goes on to
+     * stop in the ghost Block.
+     */
+    @Test
+    public void testStopsInAGhostBlockWhenReckoning() throws IOException, NamedBean.BadNameException {
+        s.block("West").setIsGhost(true);
+        Section line12 = s.section("Line1-2", null, "Line1", "Line2");
+        Section line34 = s.section("Line3-4", null, "Line3", "Line4");
+        Section west = s.section("West", "Line4", "West");
+        Transit t = s.transit("Round to West", line12, line34, west);
+        VirtualTrain train = s.place("Goods", SimulationTestLayouts.Loco.DIESEL, 300, "Line1", "East", 400);
+        TrainInfo info = s.trainInfo(t, SimulationTestLayouts.Loco.DIESEL, 300, "Line1", "West");
+        info.setUseSpeedProfile(true);
+        info.setStopBySpeedProfile(true);
+        info.setMaxSpeed(0.6f);
+        info.setStopByDistanceMm(150.0f); // West is 250 mm
+        info.setReckonInBlock(true);
+        ActiveTrain at = s.run(info);
+
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("West"), "train into West");
+        s.waitForStop(at, train);
+        assertEquals(s.block("West"), SimulationTestUtil.truth(train).getFrontBlock(),
+                "stopped in the ghost Block: " + where());
+    }
+
+    /**
+     * A stop by distance into a ghost Block in the middle of the Section: Line2,
+     * second of Line1-2, entered from East, stopping 400 mm into Line2. The
+     * train is stopping by the time it reaches Line1, and Dispatcher didn't
+     * hold the ghost for a stopping train; once its tail left Line1 it was in
+     * no Block Dispatcher could see, taken to have disappeared, and given an
+     * emergency stop 100 mm short. Now the ghost is held for it, and it stops
+     * where it was to.
+     */
+    @Test
+    public void testStopsInAGhostBlockInTheMiddleOfItsSection() throws IOException, NamedBean.BadNameException {
+        stopsInAGhostBlockInTheMiddleOfItsSection(false);
+    }
+
+    /**
+     * The same, reckoning: train tracking's figure for the head, from the
+     * Block before the ghost.
+     */
+    @Test
+    public void testStopsInAGhostBlockInTheMiddleOfItsSectionWhenReckoning() throws IOException,
+            NamedBean.BadNameException {
+        stopsInAGhostBlockInTheMiddleOfItsSection(true);
+    }
+
+    private void stopsInAGhostBlockInTheMiddleOfItsSection(boolean reckon) throws IOException,
+            NamedBean.BadNameException {
+        s.block("Line2").setIsGhost(true);
+        Section main = s.section("Main", "West", "Main");
+        Section east = s.section("East", "Main|Loop", "East");
+        Section line12 = s.section("Line1-2", null, "Line1", "Line2");
+        Transit t = s.transit("Main to Line2", main, east, line12);
+        VirtualTrain train = s.place("Goods", SimulationTestLayouts.Loco.DIESEL, 300, "Main", "West", 600);
+        TrainInfo info = s.trainInfo(t, SimulationTestLayouts.Loco.DIESEL, 300, "Main", "Line2");
+        info.setUseSpeedProfile(true);
+        info.setStopBySpeedProfile(true);
+        info.setMaxSpeed(0.6f);
+        info.setStopByDistanceMm(1300.0f); // Line1 is 900 mm
+        info.setReckonInBlock(reckon);
+        ActiveTrain at = s.run(info);
+
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Line2"), "train into Line2");
+        s.waitForStop(at, train);
+        assertEquals(s.block("Line2"), SimulationTestUtil.truth(train).getFrontBlock(),
+                "stopped in the ghost Block: " + where());
+        assertEquals(400.0, SimulationTestUtil.truth(train).getFrontPositionMm(), 30.0,
+                "stopped 400 mm into it: " + where());
+        assertTrue(at.getStatus() != ActiveTrain.STOPPED, "not stopped as lost: " + s.events());
     }
 
     /**
@@ -239,7 +346,7 @@ public class GhostBlockScenarioTest {
 
         s.waitFor(() -> SimulationTestUtil.truth(goods).getFrontBlock() == s.block("Main"), "Goods into Main");
         s.waitForStop(goodsAt, goods);
-        JUnitUtil.waitFor(5000);
+        SimulationTestUtil.letRun(5000);
         assertTrue(where().contains("[Goods Main West]"), "Goods stands with its end on the ghost: " + where());
         turnoutSet.forEach(x -> assertTrue(!x.startsWith("thrown"),
                 "the ghost's turnout never set for Local: " + turnoutSet));
@@ -247,7 +354,7 @@ public class GhostBlockScenarioTest {
         assertEquals(SimulationTestUtil.truth(local).getFrontBlock(), s.block("Loop"), "Local waits in Loop");
         // Goods ended with its end still on the ghost: the ghost stays held
         s.dispatcher().terminateActiveTrain(goodsAt, true, false);
-        JUnitUtil.waitFor(3000);
+        SimulationTestUtil.letRun(3000);
         assertEquals(Block.OCCUPIED, s.block("West").getState(), "the ghost still held once Goods has ended");
         ActiveTrain localAt = s.dispatcher().getActiveTrainsList().get(0);
         assertEquals(1, localAt.getAllocatedSectionList().size(), "Local still not given the ghost's Section");
@@ -440,6 +547,176 @@ public class GhostBlockScenarioTest {
     }
 
     /**
+     * A train goes through the ghost Block into Main, stops there clear of
+     * it, reverses at the end of its Transit and comes back through the
+     * ghost, as to and from a turntable road. The ghost stays occupied while
+     * the train is on it going back: before, it was cleared as the train left
+     * Main for it, so the train seemed to disappear and was stopped.
+     */
+    @Test
+    public void testTrainTurnsBackThroughTheGhost() throws IOException, NamedBean.BadNameException {
+        s.block("West").setIsGhost(true);
+        Section approach = s.section("Line3", "Line2", "Line3");
+        Section line4 = s.section("Line4", "Line3", "Line4");
+        Section west = s.section("West", "Line4", "West");
+        Section main = s.section("Main", "West", "Main");
+        Transit t = s.transit("Into Main and back", approach, line4, west, main);
+        VirtualTrain train = s.place("Short", SimulationTestLayouts.Loco.DIESEL, 150, "Line3", "Line2", 850);
+        TrainInfo info = s.trainInfo(t, SimulationTestLayouts.Loco.DIESEL, 150, "Line3", "Main");
+        info.setReverseAtEnd(true);
+        // it stops in Main by its speed profile, clear of the ghost, as at a turntable road
+        info.setUseSpeedProfile(true);
+        info.setStopBySpeedProfile(true);
+        info.setStopBySpeedProfileAdjust(0.8f);
+        ActiveTrain at = s.run(info);
+
+        s.waitFor(() -> at.isTransitReversed(), "reversed at the end of its Transit");
+        s.waitFor(() -> SimulationTestUtil.truth(train).getBlocks().contains(s.block("Line4")),
+                "back through the ghost into Line4");
+        s.waitFor(() -> at.getAutoActiveTrain().getCurrentAllocatedSection() != null
+                && at.getAutoActiveTrain().getCurrentAllocatedSection().getSection() == line4,
+                "Dispatcher follows the train into Line4's Section");
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Line3"),
+                "on to the start of its Transit");
+        s.waitForStop(at, train);
+        assertTrue(indexOf(s.events(), "Main unoccupied") >= 0, "it left Main: " + s.events());
+        assertTrue(at.getStatus() != ActiveTrain.STOPPED, "not stopped by Dispatcher as lost: " + s.events());
+        assertTrue(approach.containsBlock(SimulationTestUtil.truth(train).getFrontBlock()),
+                "stopped back in the Transit's first Section: " + where());
+    }
+
+    /**
+     * As {@link #testTrainTurnsBackThroughTheGhost}, but the train waits
+     * before it goes back, as at a turntable road: its restart after reversing
+     * is held by a sensor.
+     */
+    @Test
+    public void testTrainWaitsThenTurnsBackThroughTheGhost() throws IOException, NamedBean.BadNameException,
+            jmri.JmriException {
+        s.block("West").setIsGhost(true);
+        Section approach = s.section("Line3", "Line2", "Line3");
+        Section line4 = s.section("Line4", "Line3", "Line4");
+        Section west = s.section("West", "Line4", "West");
+        Section main = s.section("Main", "West", "Main");
+        Transit t = s.transit("Into Main and back", approach, line4, west, main);
+        VirtualTrain train = s.place("Short", SimulationTestLayouts.Loco.DIESEL, 150, "Line3", "Line2", 850);
+        TrainInfo info = s.trainInfo(t, SimulationTestLayouts.Loco.DIESEL, 150, "Line3", "Main");
+        info.setReverseAtEnd(true);
+        info.setUseSpeedProfile(true);
+        info.setStopBySpeedProfile(true);
+        info.setStopBySpeedProfileAdjust(0.8f);
+        jmri.Sensor go = jmri.InstanceManager.sensorManagerInstance().provideSensor("IS_GO_BACK");
+        go.setKnownState(jmri.Sensor.INACTIVE);
+        info.setReverseDelayedRestart(ActiveTrain.SENSORDELAY);
+        info.setReverseRestartSensorName("IS_GO_BACK");
+        info.setReverseResetRestartSensor(false);
+        ActiveTrain at = s.run(info);
+
+        s.waitFor(() -> at.isTransitReversed(), "reversed at the end of its Transit");
+        s.waitForStop(at, train);
+        assertEquals(Block.OCCUPIED, s.block("West").getState(), "the ghost is held while the train waits");
+        // Its restart is set up once it has stopped, on the layout thread, and it is READY part way through
+        // that. So wait for READY, then set the sensor on the layout thread, as a layout's sensors are: that
+        // comes after the setting up, and the sensor going active is seen.
+        s.waitFor(() -> at.getStatus() == ActiveTrain.READY, "waiting to restart");
+        JUnitUtil.setBeanState(go, jmri.Sensor.ACTIVE);
+        s.waitFor(() -> SimulationTestUtil.truth(train).getBlocks().contains(s.block("Line4")),
+                "back through the ghost into Line4");
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Line3"),
+                "on to the start of its Transit");
+        s.waitForStop(at, train);
+        assertTrue(at.getStatus() != ActiveTrain.STOPPED, "not stopped by Dispatcher as lost: " + s.events());
+    }
+
+    /**
+     * A back-and-forth train whose Transit starts just past a ghost Block, as
+     * a turntable road: it goes out through the ghost, reverses at the end,
+     * comes back through the ghost to the start, waits there, and goes out
+     * through the ghost again. The ghost, held for it coming back, stays
+     * occupied while it goes out: before, it was cleared as the train left
+     * the start for it, so the train seemed to disappear and was stopped.
+     */
+    @Test
+    public void testTrainGoesOutAgainThroughTheGhostFromTheStart() throws IOException, NamedBean.BadNameException,
+            jmri.JmriException {
+        s.block("East").setIsGhost(true);
+        Section main = s.section("Main", "West", "Main");
+        Section east = s.section("East", "Main", "East");
+        Section line1 = s.section("Line1", "East", "Line1");
+        Transit t = s.transit("Out of Main and back", main, east, line1);
+        VirtualTrain train = s.place("Short", SimulationTestLayouts.Loco.DIESEL, 150, "Main", "West", 1100);
+        TrainInfo info = s.trainInfo(t, SimulationTestLayouts.Loco.DIESEL, 150, "Main", "Line1");
+        info.setReverseAtEnd(true);
+        info.setResetWhenDone(true);
+        info.setUseSpeedProfile(true);
+        info.setStopBySpeedProfile(true);
+        info.setStopBySpeedProfileAdjust(0.8f);
+        jmri.Sensor go = jmri.InstanceManager.sensorManagerInstance().provideSensor("IS_GO_AGAIN");
+        go.setKnownState(jmri.Sensor.INACTIVE);
+        info.setDelayedRestart(ActiveTrain.SENSORDELAY);
+        info.setRestartSensorName("IS_GO_AGAIN");
+        info.setResetRestartSensor(false);
+        ActiveTrain at = s.run(info);
+
+        s.waitFor(() -> at.isTransitReversed(), "reversed at the end of its Transit");
+        s.waitFor(() -> !at.isTransitReversed(), "back at the start of its Transit");
+        s.waitForStop(at, train);
+        assertEquals(Block.OCCUPIED, s.block("East").getState(), "the ghost is held while the train waits");
+        // Its restart is set up once it has stopped, on the layout thread, and it is READY part way through
+        // that. So wait for READY, then set the sensor on the layout thread, as a layout's sensors are: that
+        // comes after the setting up, and the sensor going active is seen.
+        s.waitFor(() -> at.getStatus() == ActiveTrain.READY, "waiting to restart");
+        JUnitUtil.setBeanState(go, jmri.Sensor.ACTIVE);
+        s.waitFor(() -> SimulationTestUtil.truth(train).getBlocks().contains(s.block("Line1")),
+                "out through the ghost into Line1 again");
+        assertTrue(at.getStatus() != ActiveTrain.STOPPED, "not stopped by Dispatcher as lost: " + s.events());
+    }
+
+    /**
+     * A train that goes round and round stops at the end of its Transit, just
+     * past a ghost Block it is still held on, and sets off round again. The
+     * ghost is behind it, and is let go of as it goes, so the train can come
+     * round through it again. It was watched as for a train coming back
+     * through it, so it stayed occupied for the next lap.
+     */
+    @Test
+    public void testTrainGoesRoundAgainWithTheGhostBehindIt() throws IOException, NamedBean.BadNameException,
+            jmri.JmriException {
+        s.block("West").setIsGhost(true);
+        Section main = s.section("Main", "West", "Main");
+        Section line1 = s.section("Line1", "East", "Line1");
+        Section east = s.section("East", "Main", "East");
+        Section line23 = s.section("Line2-3", "Line1", "Line2", "Line3");
+        Section line4 = s.section("Line4", "Line3", "Line4");
+        Section west = s.section("West", "Line4", "West");
+        Transit t = s.transit("Round", main, east, line1, line23, line4, west, main);
+        VirtualTrain train = s.place("Short", SimulationTestLayouts.Loco.DIESEL, 150, "Main", "West", 600);
+        TrainInfo info = s.trainInfo(t, SimulationTestLayouts.Loco.DIESEL, 150, "Main", "Main");
+        info.setResetWhenDone(true);
+        jmri.Sensor go = jmri.InstanceManager.sensorManagerInstance().provideSensor("IS_GO_AGAIN");
+        go.setKnownState(jmri.Sensor.INACTIVE);
+        info.setDelayedRestart(ActiveTrain.SENSORDELAY);
+        info.setRestartSensorName("IS_GO_AGAIN");
+        info.setResetRestartSensor(false);
+        info.setUseSpeedProfile(true);
+        info.setStopBySpeedProfile(true);
+        ActiveTrain at = s.run(info);
+
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Line2"), "in Line2");
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Main"), "round to Main");
+        s.waitForStop(at, train);
+        s.waitFor(() -> at.getStatus() == ActiveTrain.READY, "waiting to restart");
+        int held = s.block("West").getState();
+        JUnitUtil.setBeanState(go, jmri.Sensor.ACTIVE);
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Line2"), "in Line2 again");
+        assertEquals(Block.OCCUPIED, held, "the ghost was held while the train waited");
+        s.waitFor(() -> s.block("West").getState() == Block.UNOCCUPIED
+                || SimulationTestUtil.truth(train).getFrontBlock() == s.block("Line3"), "on to Line3");
+        assertEquals(Block.UNOCCUPIED, s.block("West").getState(), "the ghost let go of as the train went on");
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Main"), "round to Main again");
+    }
+
+    /**
      * A dark Block (no sensor at all) where the ghost would be, without the
      * Dark Blocks option: as before, the Block is undetected, so its
      * Section's occupancy is not known, and the train is stopped.
@@ -461,7 +738,7 @@ public class GhostBlockScenarioTest {
                 "the train seen in Main without passing West");
         assertEquals(ActiveTrain.STOPPED, at.getStatus(), "the train stopped by Dispatcher: " + s.events());
         s.dispatcher().terminateActiveTrain(at, true, false);
-        JUnitUtil.waitFor(3000);
+        SimulationTestUtil.letRun(3000);
         while (JUnitAppender.checkForMessageStartingWith(
                 "Occupancy of block West (IBWest) is not OCCUPIED or UNOCCUPIED") != null) {
             // reported each time the Section's occupancy is read
@@ -591,6 +868,85 @@ public class GhostBlockScenarioTest {
         jmri.util.JUnitAppender.assertWarnMessage("Block \"West\" has no length; simulated trains take it as 300 mm.");
     }
 
+    /**
+     * A train that fits in its last Section and stops when the Block behind it
+     * empties, where that Block is a ghost: West, a turnout Block 250 mm long,
+     * before Main. Dispatcher watches Line4, the Block before the ghost, and
+     * stopped the train as Line4 emptied, with its tail only at the start of
+     * West: the 300 mm train stood 85 mm onto the turnout. With a speed
+     * profile it now runs on the ghost's length, and stands clear of it.
+     */
+    @Test
+    public void testStopsClearOfAGhostBlockBehind() throws IOException, NamedBean.BadNameException {
+        s.block("West").setIsGhost(true);
+        Transit t = roundToMain();
+        VirtualTrain train = s.place("Goods", SimulationTestLayouts.Loco.DIESEL, 300, "Line1", "East", 400);
+        TrainInfo info = s.trainInfo(t, SimulationTestLayouts.Loco.DIESEL, 300, "Line1", "Main");
+        info.setUseSpeedProfile(true);
+        info.setStopBySpeedProfile(false);
+        info.setMaxSpeed(0.6f);
+        ActiveTrain at = s.run(info);
+
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Main"), "train into Main");
+        s.waitForStop(at, train);
+        assertEquals(s.block("Main"), SimulationTestUtil.truth(train).getFrontBlock(), "stopped in Main: " + where());
+        assertTrue(SimulationTestUtil.truth(train).getFrontPositionMm() >= 295.0,
+                "its 300 mm all in Main, clear of the ghost: " + where() + " at "
+                + SimulationTestUtil.truth(train).getFrontPositionMm() + " mm");
+        s.waitFor(() -> s.block("West").getState() == Block.UNOCCUPIED
+                || SimulationTestUtil.truth(train).getFrontBlock() == s.block("Line3"), "on to Line3");
+        assertEquals(Block.UNOCCUPIED, s.block("West").getState(), "the ghost let go of as the train went on");
+    }
+
+    /**
+     * A train that stops by its speed profile well into its last Section has
+     * left the ghost behind it, which is let go of once the train stands.
+     * Before, the ghost showed occupied for as long as the train stood there.
+     * A train too long to have left it still holds it.
+     *
+     * @param length the train's length, mm; Main is 1200 mm, and the train
+     *               stops with its front near the end of it
+     * @param clear  whether it is then clear of the ghost
+     */
+    @ParameterizedTest(name = "{index}: {0} mm, clear of the ghost: {1}")
+    @CsvSource({"300, true", "600, true", "1400, false"})
+    public void testGhostLetGoOfOnceTheTrainStandsBeyondIt(int length, boolean clear)
+            throws IOException, NamedBean.BadNameException {
+        s.block("West").setIsGhost(true);
+        Transit t = s.transit("Into Main", s.section("Line2-3-4", null, "Line2", "Line3", "Line4"),
+                s.section("West", "Line4", "West"), s.section("Main", "West", "Main"));
+        VirtualTrain train = s.place("Goods", SimulationTestLayouts.Loco.DIESEL, length, "Line2", "Line1", 600);
+        TrainInfo info = s.trainInfo(t, SimulationTestLayouts.Loco.DIESEL, length, "Line2", "Main");
+        info.setUseSpeedProfile(true);
+        info.setStopBySpeedProfile(true);
+        info.setStopBySpeedProfileAdjust(0.95f);
+        info.setMaxSpeed(0.6f);
+        info.setTerminateWhenDone(false);
+        List<String> ghost = new ArrayList<>();
+        s.block("West").addPropertyChangeListener(e -> {
+            if ("state".equals(e.getPropertyName()) && s.block("West").getState() == Block.UNOCCUPIED) {
+                ghost.add(where());
+            }
+        });
+        ActiveTrain at = s.run(info);
+
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Main"), "train into Main");
+        s.waitForStop(at, train);
+        s.waitFor(() -> at.getStatus() == ActiveTrain.DONE, "its trip ended");
+        assertEquals(!clear, SimulationTestUtil.truth(train).getBlocks().contains(s.block("West")),
+                "on the ghost: " + where() + " at "
+                + SimulationTestUtil.truth(train).getFrontPositionMm() + " mm");
+        if (clear) {
+            s.waitFor(() -> s.block("West").getState() == Block.UNOCCUPIED
+                || SimulationTestUtil.truth(train).getFrontBlock() == s.block("Line3"), "on to Line3");
+        assertEquals(Block.UNOCCUPIED, s.block("West").getState(), "the ghost let go of as the train went on");
+            assertFalse(ghost.get(0).contains(" West"), "with the train off it: " + ghost);
+        } else {
+            JUnitUtil.waitFor(500);
+            assertEquals(Block.OCCUPIED, s.block("West").getState(), "the ghost still held: " + where());
+        }
+    }
+
     private static String where() {
         StringBuilder sb = new StringBuilder();
         for (jmri.jmrit.simulation.SimulationTruth.TrainTruth t : SimulationTestUtil.truth().getTrains()) {
@@ -604,6 +960,8 @@ public class GhostBlockScenarioTest {
     @BeforeEach
     public void setUp(@TempDir File folder) throws IOException {
         JUnitUtil.setUp();
+        // no options left by another test
+        OptionsFile.setDefaultFileName(new File(folder, "dispatcheroptions.xml").getPath());
         s = new DispatcherScenario(folder, SimulationTestLayouts::loopWithPassingLoop);
     }
 

@@ -98,6 +98,9 @@ public class ConfigToolPaneTest extends jmri.util.swing.JmriPanelTest {
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();
+        // the instance count is static: start each test as the first tool,
+        // whatever ran before, so the title doesn't depend on test order
+        ConfigToolPane.configtool_instance_num = 0;
         title = Bundle.getMessage("CapConfigTitle");
         helpTarget = "package.jmri.jmrix.can.cbus.swing.configtool.ConfigToolFrame";
         memo = new CanSystemConnectionMemo();

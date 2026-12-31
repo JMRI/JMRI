@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/turnout/turnout-server.json",
     "title": "jmri-json-turnout-server-message",
     "type": "object",
     "description": "Data portion of message from JMRI to client for type \"turnout\"",
@@ -23,19 +24,8 @@
             "description": "Comment for the turnout"
         },
         "properties": {
-            "type": "array",
-            "description": "NamedBean properties of the turnout; each item has a single key, the property name, with the value as a string or null",
-            "items": {
-                "type": "object",
-                "minProperties": 1,
-                "maxProperties": 1,
-                "additionalProperties": {
-                    "type": [
-                        "string",
-                        "null"
-                    ]
-                }
-            }
+            "description": "NamedBean properties of the turnout",
+            "$ref": "../schema/namedBean-common.json#/$defs/namedBeanProperties"
         },
         "inverted": {
             "type": "boolean",

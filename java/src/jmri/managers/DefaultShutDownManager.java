@@ -61,6 +61,11 @@ public class DefaultShutDownManager extends Bean implements ShutDownManager {
     // package private for testing
     int tasksTimeOutMilliSec = 30000;
 
+    // For the Early and for the Main tasks when the program is being ended from
+    // outside: an operating system that is logging off doesn't wait long.
+    // package private for testing
+    int endedTimeOutMilliSec = 2000;
+
     private static final String NO_NULL_TASK = "Shutdown task cannot be null."; // NOI18N
     private static final String PROP_SHUTTING_DOWN = "shuttingDown"; // NOI18N
 
@@ -75,10 +80,11 @@ public class DefaultShutDownManager extends Bean implements ShutDownManager {
         // running in headless mode and SIGINT (Ctrl-C) or SIGTERM. It
         // executes the shutdown tasks without calling System.exit() since
         // calling System.exit() within a shutdown hook will cause the
-        // application to hang.
+        // application to hang. It runs them itself: the program ends as soon
+        // as the hook returns, whatever other threads are doing.
         // This shutdown hook also allows OS X Application->Quit to trigger our
         // shutdown tasks, since that simply calls System.exit()
-        this.shutdownHook = ThreadingUtil.newThread(() -> DefaultShutDownManager.this.shutdown(0, false));
+        this.shutdownHook = ThreadingUtil.newThread(this::runTasksAsProgramEnds, "JMRI ShutDown - Program ending");
         try {
             Runtime.getRuntime().addShutdownHook(this.shutdownHook);
         } catch (IllegalStateException ex) {
@@ -278,10 +284,10 @@ public class DefaultShutDownManager extends Bean implements ShutDownManager {
             closeFrames(start);
 
             // wait for parallel tasks to complete
-            runShutDownTasks(new HashSet<>(earlyRunnables), "JMRI ShutDown - Early Tasks");
+            runShutDownTasks(new HashSet<>(earlyRunnables), "JMRI ShutDown - Early Tasks", tasksTimeOutMilliSec);
 
             // wait for parallel tasks to complete
-            runShutDownTasks(runnables, "JMRI ShutDown - Main Tasks");
+            runShutDownTasks(runnables, "JMRI ShutDown - Main Tasks", tasksTimeOutMilliSec);
 
             // We must wait for the GUI thread before we continue. If we don't,
             // the user-interface.xml might end up with being empty.
@@ -296,6 +302,27 @@ public class DefaultShutDownManager extends Bean implements ShutDownManager {
             }
             shutDownComplete = true;
         }
+    }
+
+    /**
+     * Run the shut down tasks as the program ends without having been shut
+     * down: something called System.exit(), or the user logged off. Does
+     * nothing in a normal shut down, which has run them.
+     * <p>
+     * The program ends whatever is done here, so nobody is asked anything:
+     * neither the shut down checks nor whether to store changes. Windows aren't
+     * closed either, as the GUI thread may be the one waiting for this. A task
+     * that needs that thread is given up when its time is out.
+     */
+    // package private for testing
+    void runTasksAsProgramEnds() {
+        if (!claimShuttingDown()) {
+            return;
+        }
+        log.info("The program is being ended from outside; running the shut down tasks");
+        runShutDownTasks(new HashSet<>(earlyRunnables), "JMRI ShutDown - Early Tasks", endedTimeOutMilliSec);
+        runShutDownTasks(runnables, "JMRI ShutDown - Main Tasks", endedTimeOutMilliSec);
+        shutDownComplete = true;
     }
 
     /**
@@ -367,7 +394,7 @@ public class DefaultShutDownManager extends Bean implements ShutDownManager {
     }
 
     // blocks the main Thread until tasks complete or timed out
-    private void runShutDownTasks(Set<Runnable> toRun, String threadName ) {
+    private void runShutDownTasks(Set<Runnable> toRun, String threadName, int timeOutMilliSec) {
         Set<Runnable> sDrunnables = new HashSet<>(toRun); // copy list so cannot be modified
         if ( sDrunnables.isEmpty() ) {
             return;
@@ -375,7 +402,7 @@ public class DefaultShutDownManager extends Bean implements ShutDownManager {
         // use a custom Executor which checks the Task output for Exceptions.
         JmriThreadPoolExecutor executor = new JmriThreadPoolExecutor(sDrunnables.size(), threadName);
         List<Future<?>> complete = new ArrayList<>();
-        long timeoutEnd = System.currentTimeMillis() + tasksTimeOutMilliSec;
+        long timeoutEnd = System.currentTimeMillis() + timeOutMilliSec;
 
         sDrunnables.forEach( runnable -> complete.add(executor.submit(runnable)));
 

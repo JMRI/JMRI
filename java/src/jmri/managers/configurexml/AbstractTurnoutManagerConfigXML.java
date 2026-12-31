@@ -286,7 +286,8 @@ public abstract class AbstractTurnoutManagerConfigXML extends AbstractNamedBeanM
             // check for turnout locked
             a = elem.getAttribute("locked");
             if (a != null) {
-                t.setLocked(Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT, a.getValue().equals("true"));
+                t.setLocked(Turnout.TABLE_LOCK_HOLDER, Turnout.CABLOCKOUT + Turnout.PUSHBUTTONLOCKOUT,
+                        a.getValue().equals("true"));
             }
 
             // number of bits, if present - if not, defaults to 1

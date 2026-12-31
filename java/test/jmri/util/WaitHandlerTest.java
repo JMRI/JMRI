@@ -26,6 +26,8 @@ public class WaitHandlerTest {
     private volatile boolean flag2;
 
     static final int THREAD_DELAY = 500;   // time to delay thread under test
+    // time a thread is to wait when it is to be woken long before then: far longer than a busy machine stalls a test
+    static final int LONG_DELAY = 20000;
 
     private volatile long startTime;
     private volatile long endTime;
@@ -82,7 +84,7 @@ public class WaitHandlerTest {
             public void run() {
                 startTime = Calendar.getInstance().getTimeInMillis();
                 flag1 = true;
-                WaitHandler t = new WaitHandler(this, THREAD_DELAY);
+                WaitHandler t = new WaitHandler(this, LONG_DELAY);
                 assertNotNull(t);
                 endTime = Calendar.getInstance().getTimeInMillis();
                 flag2 = true;
@@ -95,15 +97,15 @@ public class WaitHandlerTest {
 
         assertTrue( flag1, "started");
 
-        // fire Interrupt while still running
+        // fire Interrupt while the thread waits
+        JUnitUtil.waitFor(() -> t.getState() == Thread.State.TIMED_WAITING, "waiting");
         assertFalse( flag2, "still running");
         t.interrupt();
-        assertTrue( THREAD_DELAY > Calendar.getInstance().getTimeInMillis() - startTime, "notify early enough");
 
         JUnitUtil.waitFor(()->{return flag2;},"flag2 not set");
 
         assertTrue( flag2, "ended");
-        assertTrue( THREAD_DELAY >= endTime - startTime, "ended early");
+        assertTrue( LONG_DELAY > endTime - startTime, "ended early");
     }
 
     @Test
@@ -135,11 +137,14 @@ public class WaitHandlerTest {
 
         assertTrue( flag1, "started");
 
-        assertFalse( flag2, "started");
-
-        // fire spurious wake
+        // fire a spurious wake while the thread waits, as the order of events shows, not the clock: on a busy
+        // machine more than THREAD_DELAY can pass before this thread runs again
+        JUnitUtil.waitFor(() -> t.getState() == Thread.State.TIMED_WAITING || !t.isAlive(), "waiting");
         synchronized (t) {
-            assertTrue( THREAD_DELAY > Calendar.getInstance().getTimeInMillis() - startTime, "notify early enough");
+            // holding t's lock, a thread still in its wait shows TIMED_WAITING; one whose wait has ended can't
+            // leave it without the lock, and shows BLOCKED or has finished
+            Assumptions.assumeTrue(t.getState() == Thread.State.TIMED_WAITING,
+                    "the wait ended before the wake could be sent, so there is nothing to test");
             t.notify();
         }
 

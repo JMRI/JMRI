@@ -7,6 +7,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import jmri.InstanceManager;
+import jmri.JmriException;
 import jmri.Sensor;
 import jmri.Section;
 import jmri.TransitSection;
@@ -16,6 +17,8 @@ import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
 
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import org.mockito.Mockito;
 
@@ -73,6 +76,26 @@ public class AutoTrainActionTest {
                 "the delayed action set the sensor on the layout thread");
     }
 
+    // Each delay is counted down by a thread of its own, and threads given the same delay wake in any order.
+    @Test
+    public void testActionsWithTheSameDelayRunInTheOrderListed() {
+        TransitSection ts = new TransitSection(new DefaultSection("TS1"), 1, Section.FORWARD);
+        List<String> listed = new ArrayList<>();
+        List<String> ran = Collections.synchronizedList(new ArrayList<>());
+        for (int i = 1; i <= 20; i++) {
+            Sensor sensor = InstanceManager.sensorManagerInstance().provideSensor("IS" + i);
+            sensor.addPropertyChangeListener("KnownState", e -> ran.add(sensor.getSystemName()));
+            listed.add(sensor.getSystemName());
+            ts.addAction(new TransitSectionAction(TransitSectionAction.ENTRY,
+                    TransitSectionAction.SETSENSORACTIVE, 50, 0, 0, "", sensor.getSystemName()));
+        }
+
+        newAction().addTransitSection(ts);
+
+        JUnitUtil.waitFor(() -> ran.size() >= listed.size(), "all the actions run");
+        Assertions.assertEquals(listed, new ArrayList<>(ran), "in the order the Transit lists them");
+    }
+
     @Test
     public void testActionClearedWhileWaitingToContinueDoesNotRun() throws InterruptedException {
         Sensor sensor = InstanceManager.sensorManagerInstance().provideSensor("IS1");
@@ -107,6 +130,54 @@ public class AutoTrainActionTest {
 
     // A pre-start action with no delay runs at once and removes itself from the train's
     // list of actions while isDelayedStart is still walking that list.
+    // An action that sets sensor IS1 active when sensor IS2 goes active, or when it goes inactive.
+    private TransitSection sectionWithSensorAction(boolean whenActive) {
+        TransitSection ts = new TransitSection(new DefaultSection("TS1"), 1, Section.FORWARD);
+        ts.addAction(new TransitSectionAction(
+                whenActive ? TransitSectionAction.SENSORACTIVE : TransitSectionAction.SENSORINACTIVE,
+                TransitSectionAction.SETSENSORACTIVE, 0, 0, 0, "IS2", "IS1"));
+        return ts;
+    }
+
+    /**
+     * An action for a sensor's state, waiting because that state wasn't known
+     * as the train entered the Section, doesn't run when the sensor comes to
+     * its other state. It waits on, and runs at its own.
+     */
+    @ParameterizedTest(name = "from UNKNOWN: {0}, action for ACTIVE: {1}")
+    @CsvSource({"true, true", "true, false", "false, true", "false, false"})
+    public void testSensorActionRunsOnlyAtItsState(boolean unknown, boolean whenActive) throws JmriException {
+        Sensor trigger = InstanceManager.sensorManagerInstance().provideSensor("IS2");
+        trigger.setKnownState(unknown ? Sensor.UNKNOWN : Sensor.INCONSISTENT);
+        Sensor run = InstanceManager.sensorManagerInstance().provideSensor("IS1");
+        run.setKnownState(Sensor.INACTIVE);
+
+        newAction().addTransitSection(sectionWithSensorAction(whenActive));
+        Assertions.assertEquals(Sensor.INACTIVE, run.getKnownState(), "waits for the sensor");
+        trigger.setKnownState(whenActive ? Sensor.INACTIVE : Sensor.ACTIVE);
+        Assertions.assertEquals(Sensor.INACTIVE, run.getKnownState(), "not run at the other state");
+        trigger.setKnownState(whenActive ? Sensor.ACTIVE : Sensor.INACTIVE);
+        Assertions.assertEquals(Sensor.ACTIVE, run.getKnownState(), "run at its state");
+    }
+
+    /**
+     * A train that leaves a Section with an action still waiting for a sensor
+     * stops listening to the sensor.
+     */
+    @Test
+    public void testLeavingTheSectionStopsListeningToTheSensor() throws JmriException {
+        Sensor trigger = InstanceManager.sensorManagerInstance().provideSensor("IS2");
+        trigger.setKnownState(Sensor.INACTIVE);
+        int listeners = trigger.getNumPropertyChangeListeners();
+        TransitSection ts = sectionWithSensorAction(true);
+        AutoTrainAction action = newAction();
+
+        action.addTransitSection(ts);
+        Assertions.assertEquals(listeners + 1, trigger.getNumPropertyChangeListeners(), "listens");
+        action.removeTransitSection(ts);
+        Assertions.assertEquals(listeners, trigger.getNumPropertyChangeListeners(), "no longer listens");
+    }
+
     @Test
     public void testPrestartActionsWithNoDelay() {
         DispatcherFrame df = Mockito.mock(DispatcherFrame.class);

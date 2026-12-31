@@ -133,6 +133,11 @@
         <li>The hide speed selector checkbox allows to hide the speed step setting in the UI</li>
         <li>The switch to continuous speed slider on function: allows to enter a function id (F4 for instance)
         that when activated will automatically switch the speed slider display to continuous (and vice versa when deactivated)</li>
+        <li id="momentum">Momentum: the number of seconds this window takes to go from stop to full speed, and from
+        full speed to stop. With these above 0, the speed set with the slider or spinner is reached gradually, like a
+        heavy train, while the slider stays where it was set. The emergency stop and the Stop button still act at once,
+        and a speed set from anywhere else (another throttle, Dispatcher, a Warrant) ends the change at once. Both are 0
+        by default, for none. <span class="since">since 5.19.2</span></li>
       </ul>
       <br>
 

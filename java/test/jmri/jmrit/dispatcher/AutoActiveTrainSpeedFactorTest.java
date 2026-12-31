@@ -79,6 +79,21 @@ public class AutoActiveTrainSpeedFactorTest {
         Assertions.assertEquals(0.4f, engineer.getTargetSpeed(), 0.0001f, "target speed as for any other change");
     }
 
+    @Test
+    public void testStopBySpeedProfileUsesTheResponseTime() {
+        Mockito.when(dispatcher.getStopResponseTime()).thenReturn(0);
+        engineer.setTargetSpeed(320.0f, 0.0f);
+        Mockito.verify(profile).setExtraInitialDelay(0.0f);
+        Mockito.verify(profile).changeLocoSpeed(throttle, 320.0f, 0.0f);
+    }
+
+    @Test
+    public void testStopBySpeedProfileAsBeforeByDefault() {
+        Mockito.when(dispatcher.getStopResponseTime()).thenReturn(DispatcherFrame.DEFAULT_STOP_RESPONSE_TIME);
+        engineer.setTargetSpeed(320.0f, 0.0f);
+        Mockito.verify(profile).setExtraInitialDelay(1500.0f);
+    }
+
     @BeforeEach
     public void setUp() throws ReflectiveOperationException {
         JUnitUtil.setUp();

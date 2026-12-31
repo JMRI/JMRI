@@ -219,6 +219,20 @@
   </xs:complexType>
 
 
+  <xs:simpleType name="FunctionRolesType">
+    <xs:list>
+      <xs:simpleType>
+        <xs:restriction base="xs:token">
+          <xs:enumeration value="MOMENTUM_OFF"/>
+          <xs:enumeration value="BRAKE"/>
+          <xs:enumeration value="DRIVE_HOLD"/>
+          <xs:enumeration value="LOAD"/>
+          <xs:enumeration value="SOUND_ON"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:list>
+  </xs:simpleType>
+
   <xs:complexType name="FunctionLabelType">
     <xs:sequence>
       <xs:element name="functionlabel" minOccurs="0" maxOccurs="unbounded">
@@ -236,6 +250,12 @@
               <xs:attribute name="visible" type="trueFalseType"/>
               <xs:attribute name="functionImage" type="xs:string"/>
               <xs:attribute name="functionImageSelected" type="xs:string"/>
+              <xs:attribute name="roles" type="FunctionRolesType">
+                <xs:annotation><xs:documentation>
+                  What the function does to how the locomotive moves or is run, since 5.19.3.
+                  The shunting role is kept in the IsShuntingOn attribute of the locomotive instead.
+                </xs:documentation></xs:annotation>
+              </xs:attribute>
             </xs:extension>
           </xs:simpleContent>
         </xs:complexType>
@@ -281,6 +301,70 @@
               </xs:element>
             </xs:sequence>
           </xs:complexType>
+      </xs:element>
+        <xs:element name="braking" minOccurs="0" maxOccurs="1" >
+          <xs:annotation>
+            <xs:documentation>
+              Deceleration measured by the speed profile tool's braking test, in mm/s/s; 0 if not measured.
+            </xs:documentation>
+          </xs:annotation>
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="forward" type='xs:decimal'/>
+              <xs:element name="reverse" type='xs:decimal'/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="brakingBySpeed" minOccurs="0" maxOccurs="1" >
+          <xs:annotation>
+            <xs:documentation>
+              Deceleration measured by the braking test at each speed it ran at, mm/s/s by speed in mm/s.
+            </xs:documentation>
+          </xs:annotation>
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="forward" type="BrakingPointsType"/>
+              <xs:element name="reverse" type="BrakingPointsType"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="startDelay" minOccurs="0" maxOccurs="1" >
+          <xs:annotation>
+            <xs:documentation>
+              Time the loco takes to start moving after it is told to move from rest, in ms; 0 if not set.
+            </xs:documentation>
+          </xs:annotation>
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="forward" type='xs:decimal'/>
+              <xs:element name="reverse" type='xs:decimal'/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="decoderStopDistance" minOccurs="0" maxOccurs="1" >
+          <xs:annotation>
+            <xs:documentation>
+              Distance the decoder stops the loco in when told speed step 0, with its constant braking
+              distance on, in mm; 0 if not set.
+            </xs:documentation>
+          </xs:annotation>
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="forward" type='xs:decimal'/>
+              <xs:element name="reverse" type='xs:decimal'/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="BrakingPointsType">
+    <xs:sequence>
+      <xs:element name="point" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="speed" type="xs:decimal" use="required"/>
+          <xs:attribute name="deceleration" type="xs:decimal" use="required"/>
+        </xs:complexType>
       </xs:element>
     </xs:sequence>
   </xs:complexType>

@@ -85,9 +85,9 @@ public class CheckForUpdateAction extends jmri.util.swing.JmriAbstractAction {
                 }
             }
         } catch (FileNotFoundException e) {
-            log.debug("Unable to get version info from web", e);
+            log.warn("Unable to get version info from web");
         } catch (IOException e) {
-            log.debug("Unexpected failure during reading", e);
+            log.warn("Unexpected failure during reading version info from web", e);
         }
 
         // add content

@@ -142,6 +142,86 @@ public class TrainRecordSpeedWatcherTest {
     }
 
     @Test
+    public void testALocoAlreadyRunningWhenItsRecordIsMade() {
+        User user = new User();
+        assertTrue(InstanceManager.getDefault(ThrottleManager.class)
+                .requestThrottle(new DccLocoAddress(3, false), user, false));
+        DccThrottle t = Objects.requireNonNull(user.throttle);
+        t.setSpeedSetting(0.5f);
+
+        TrainRecord r = record("Up goods", loco("Class 37", 3, false));
+        TrainRecord other = record("Down goods", loco("Class 47", 47, false));
+        JUnitUtil.waitFor(() -> r.getLastCommand() != null, "the speed it runs at reached the record");
+        SpeedCommand c = Objects.requireNonNull(r.getLastCommand());
+        assertEquals(0.5f, c.getSpeedSetting());
+        assertEquals(t.getIsForward(), c.isForward());
+        assertTrue(other.getCommands().isEmpty(), "no throttle has that loco");
+        assertEquals(1, r.getCommands().size(), "asked for once, not again as another record is made");
+        InstanceManager.getDefault(ThrottleManager.class).releaseThrottle(t, user);
+    }
+
+    /** A train with no roster entry, named after its loco's address, is tied to the throttle that drives it. */
+    @Test
+    public void testATrainNamedAfterItsLocosAddress() {
+        HandSource source = handSource();
+        TrainRecord shortOne = record("42(S)", null);
+        TrainRecord longOne = record("42(L)", null);
+        TrainRecord number = record("42", null);
+        assertEquals(List.of(new DccLocoAddress(42, false)), shortOne.getLocoAddresses());
+        assertEquals(List.of(new DccLocoAddress(42, true)), longOne.getLocoAddresses());
+        assertEquals(List.of(), number.getLocoAddresses(), "a number alone may be any loco's");
+        ThreadingUtil.runOnLayout(() -> {
+            source.speed(new DccLocoAddress(42, false), 0.25f, true, 10);
+            source.speed(new DccLocoAddress(42, true), 0.75f, true, 11);
+        });
+        assertEquals(1, shortOne.getCommands().size());
+        assertEquals(0.25f, Objects.requireNonNull(shortOne.getLastCommand()).getSpeedSetting());
+        assertEquals(1, longOne.getCommands().size());
+        assertEquals(0.75f, Objects.requireNonNull(longOne.getLastCommand()).getSpeedSetting());
+        assertTrue(number.getCommands().isEmpty());
+    }
+
+    @Test
+    public void testNamesThatAreNotAnAddress() {
+        for (String name : List.of("51", "Mail 42(S)", "42(S) Mail", "042(S)", "0(S)", "128(S)", "10240(L)",
+                "99999(L)", "42(s)", "42 (S)", "42(D)", "(S)")) {
+            assertEquals(List.of(), record(name, null).getLocoAddresses(), name);
+        }
+        assertEquals(List.of(new DccLocoAddress(127, false)), record("127(S)", null).getLocoAddresses());
+        assertEquals(List.of(new DccLocoAddress(10239, true)), record("10239(L)", null).getLocoAddresses());
+    }
+
+    /** Listening starts and stops as a train is named after an address, and no longer. */
+    @Test
+    public void testATrainRenamedToAndFromAnAddress() {
+        HandSource source = handSource();
+        TrainRecord r = record("Mail", null);
+        assertTrue(source.listeners.isEmpty());
+        ThreadingUtil.runOnLayout(() -> r.setName("42(S)"));
+        assertEquals(1, source.listeners.size());
+        ThreadingUtil.runOnLayout(() -> r.setName("Mail"));
+        assertTrue(source.listeners.isEmpty());
+        assertEquals(List.of(), r.getLocoAddresses());
+    }
+
+    /** What the roster says of a loco comes before what a train is called. */
+    @Test
+    public void testRosterEntriesComeBeforeTheName() {
+        TrainRecord r = record("42(S)", loco("Class 37", 3, false));
+        assertEquals(List.of(new DccLocoAddress(3, false)), r.getLocoAddresses());
+
+        TrainRecord named = record("51(S)", null);
+        TrainRecord other = record("Up goods", loco("Class 51", 51, false));
+        assertEquals(List.of(new DccLocoAddress(51, false)), named.getLocoAddresses(), "the other train isn't out");
+        jmri.Block b = new jmri.Block("IB1", "A");
+        ThreadingUtil.runOnLayout(() -> other.place(List.of(b), true));
+        assertEquals(List.of(), named.getLocoAddresses(), "that loco is in the other train");
+        assertEquals(List.of(new DccLocoAddress(51, false)), other.getLocoAddresses());
+        ThreadingUtil.runOnLayout(() -> manager.remove(other));
+        assertEquals(List.of(new DccLocoAddress(51, false)), named.getLocoAddresses());
+    }
+
+    @Test
     public void testCommandsFromAnotherSourceByAddress() {
         HandSource source = handSource();
         TrainRecord shortThree = record("Short", loco("Short three", 3, false));

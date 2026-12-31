@@ -9,9 +9,13 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -44,6 +48,7 @@ import jmri.Section;
 import jmri.SectionManager;
 import jmri.Sensor;
 import jmri.SignalMast;
+import jmri.SignalMastManager;
 import jmri.Timebase;
 import jmri.Transit;
 import jmri.TransitManager;
@@ -51,12 +56,14 @@ import jmri.TransitSection;
 import jmri.Turnout;
 import jmri.NamedBean.DisplayOptions;
 import jmri.Transit.TransitType;
+import jmri.implementation.SignalSpeedMap;
 import jmri.jmrit.dispatcher.TaskAllocateRelease.TaskAction;
 import jmri.jmrit.dispatcher.ActiveTrain.TrainDetection;
 import jmri.jmrit.display.EditorManager;
 import jmri.jmrit.display.layoutEditor.LayoutBlock;
 import jmri.jmrit.display.layoutEditor.LayoutBlockConnectivityTools;
 import jmri.jmrit.display.layoutEditor.LayoutBlockManager;
+import jmri.jmrit.display.layoutEditor.LayoutCrossings;
 import jmri.jmrit.display.layoutEditor.LayoutDoubleXOver;
 import jmri.jmrit.display.layoutEditor.LayoutEditor;
 import jmri.jmrit.display.layoutEditor.LayoutTrackExpectedState;
@@ -120,11 +127,13 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         setDefaultCloseOperation(javax.swing.WindowConstants.HIDE_ON_CLOSE);
 
         editorManager = InstanceManager.getDefault(EditorManager.class);
+        autoTurnouts = new AutoTurnouts(this);
         initializeOptions();
         openDispatcherWindow();
-        autoTurnouts = new AutoTurnouts(this);
         InstanceManager.getDefault(jmri.SectionManager.class).initializeBlockingSensors();
         getActiveTrainFrame();
+        // told when other systems let go of track; it looks again only as its options, or manual trains, need
+        InstanceManager.getDefault(jmri.BlockHolders.class).addSource(_holdersSource);
 
         if (fastClock == null) {
             log.error("Failed to instantiate a fast clock when constructing Dispatcher");
@@ -192,6 +201,9 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             autoAllocate.setAbort();
         }
         _powerOffHold.dispose();
+        autoTurnouts.close();
+        autoTurnouts.getHolds().releaseAll();
+        InstanceManager.getDefault(jmri.BlockHolders.class).removeSource(_holdersSource);
     }
 
     // set when disposed: a task the allocation thread was already running then
@@ -244,6 +256,12 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             } catch (org.jdom2.JDOMException jde) {
                 log.error("JDOM Exception when reading train info file {}", traininfoFileName, jde);
                 return -3;
+            }
+            if (info == null) {
+                // readTrainInfo returns null, with no exception, when there is no such file
+                log.error("Train info file \"{}\" is not in the train info folder: no train loaded",
+                        traininfoFileName);
+                return -2;
             }
             return loadTrainFromTrainInfo(info, overRideType, overRideValue);
         } catch (RuntimeException ex) {
@@ -429,10 +447,19 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                 aat.setUseSpeedProfile(info.getUseSpeedProfile());
                 aat.setStopByDistanceMm(info.getStopByDistanceMm());
                 aat.setStopByDistanceRefTail(info.getStopByDistanceRef() == TrainInfo.StopReference.TAIL);
+                aat.setMomentumBraking(info.getMomentumBraking());
+                aat.setReckonInBlock(info.getReckonInBlock());
+                aat.setApproachStops(info.getApproachStops());
+                aat.setAllowStartDelay(info.getAllowStartDelay());
+                aat.setFunctionsOffAtStart(info.getFunctionsOffAtStart());
+                aat.setBrakeFunctionAtStops(info.getBrakeFunctionAtStops());
                 // Physics: runtime parameters from TrainInfo
                 aat.setAdditionalTrainWeightMetricTonnes(info.getAdditionalTrainWeightMetricTonnes());
                 aat.setRollingResistanceCoeff(info.getRollingResistanceCoeff());
+                aat.setDriverPowerPercent(info.getDriverPowerPercent());
                 aat.setFunctionLight(info.getFNumberLight());
+                aat.setFunctionBell(info.getFNumberBell());
+                aat.setFunctionHorn(info.getFNumberHorn());
                 getAutoTrainsFrame().addAutoActiveTrain(aat);
                 if (!aat.initialize()) {
                     log.error("ERROR initializing autorunning for train {}", at.getTrainName());
@@ -445,8 +472,8 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             newTrainDone(at);
 
         } else {
-            log.warn("failed to create Active Train '{}'", info.getTrainName());
-            throw new IllegalArgumentException(Bundle.getMessage("Error48",info.getTrainName()));
+            log.warn("failed to create Active Train '{}'", trainNameToUse);
+            throw new IllegalArgumentException(Bundle.getMessage("Error48", trainNameToUse));
         }
     }
 
@@ -565,6 +592,8 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
     private boolean _useStrictTrainTracking = true;
     private boolean _WaitWhereTrainsCanStop = false;
     private boolean _StopByDistanceAsBefore = false;
+    private boolean _stopSensorsAtFirstReport = false;
+    private boolean _emergencyStopPastStoppingSensor = false;
     private boolean _useDarkBlocks = false;
     private boolean _useTurnoutConnectionDelay = false;
     private boolean _ShortActiveTrainNames = false;
@@ -576,6 +605,11 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
     private Scale _LayoutScale = ScaleManager.getScale("HO");
     private boolean _SupportVSDecoder = false;
     private int _MinThrottleInterval = 100; //default time (in ms) between consecutive throttle commands
+    /** The default of {@link #getStopResponseTime()}, as in earlier versions. */
+    public static final int DEFAULT_STOP_RESPONSE_TIME = 1500;
+    /** The largest stop response time, in ms. */
+    public static final int MAX_STOP_RESPONSE_TIME = 5000;
+    private int _StopResponseTime = DEFAULT_STOP_RESPONSE_TIME;
     private int _FullRampTime = 10000; //default time (in ms) for RAMP_FAST to go from 0% to 100%
     private boolean _HoldTrainsWhilePowerOff = false;
     private int _PowerResumeDelay = 5; // seconds after track power returns before held trains resume
@@ -585,7 +619,9 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
     // operational instance variables
     private Thread autoAllocateThread ;
     private static final jmri.NamedBean.DisplayOptions USERSYS = jmri.NamedBean.DisplayOptions.USERNAME_SYSTEMNAME;
-    private final List<ActiveTrain> activeTrainsList = new ArrayList<>();  // list of ActiveTrain objects
+    // changed and read on several threads, such as the layout thread's and the Auto Allocator's, as are the
+    // allocated Sections: each reader works on the list as it was at one moment
+    private final List<ActiveTrain> activeTrainsList = new CopyOnWriteArrayList<>();  // list of ActiveTrain objects
     private final List<java.beans.PropertyChangeListener> _atListeners
             = new ArrayList<>();
     private final List<ActiveTrain> delayedTrains = new ArrayList<>();  // list of delayed Active Trains
@@ -596,10 +632,20 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
     // Allocator and the requests table, so each change is made whole and each
     // reader works on a copy taken at one moment.
     private final List<AllocationRequest> allocationRequests = new CopyOnWriteArrayList<>();
-    protected final List<AllocatedSection> allocatedSections = new ArrayList<>();  // List of AllocatedSection objects
+    protected final List<AllocatedSection> allocatedSections = new CopyOnWriteArrayList<>();  // List of AllocatedSection objects
     private boolean optionsRead = false;
     private AutoTurnouts autoTurnouts = null;
     private AutoAllocate autoAllocate = null;
+
+    /**
+     * For tests: automated allocation.
+     *
+     * @return the allocator, or null with no Layout Editor panel
+     */
+    AutoAllocate getAllocator() {
+        return autoAllocate;
+    }
+
     private OptionsMenu optionsMenu = null;
     private ActivateTrainFrame atFrame = null;
     private EditorManager editorManager = null;
@@ -1083,7 +1129,8 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
      * Queue a scan
      */
     protected void queueScanOfAllocationRequests() {
-        if (_AutoAllocate) {
+        // there is none while the message that Auto Allocate needs a panel waits to be answered
+        if (_AutoAllocate && autoAllocate != null) {
             autoAllocate.scanAllocationRequests(new TaskAllocateRelease(TaskAction.SCAN_REQUESTS));
         }
     }
@@ -1148,7 +1195,8 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
      * Queue a general release of completed sections
      */
     protected void queueReleaseOfCompletedAllocations() {
-        if (_AutoRelease) {
+        // there is none while the message that Auto Release needs a panel waits to be answered
+        if (_AutoRelease && autoAllocate != null) {
             autoAllocate.scanAllocationRequests(new TaskAllocateRelease(TaskAction.AUTO_RELEASE));
         }
     }
@@ -1169,8 +1217,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
     /* Check trainName not in use */
     protected boolean isTrainFree(String rName) {
-        for (int j = 0; j < getActiveTrainsList().size(); j++) {
-            ActiveTrain at = getActiveTrainsList().get(j);
+        for (ActiveTrain at : activeTrainsList) {
             if (rName.equals(at.getTrainName())) {
                 return false;
             }
@@ -1184,8 +1231,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
      * @return true / false
      */
     public boolean isAddressFree(int addr) {
-        for (int j = 0; j < activeTrainsList.size(); j++) {
-            ActiveTrain at = activeTrainsList.get(j);
+        for (ActiveTrain at : activeTrainsList) {
             if (addr == Integer.parseInt(at.getDccAddress())) {
                 return false;
             }
@@ -1448,10 +1494,9 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         }
 
         //Need to find allocation and remove from list.
-        for (int k = allocatedSections.size(); k > 0; k--) {
-            if (at == allocatedSections.get(k - 1).getActiveTrain()
-                    && allocatedSections.get(k - 1).getSection() == s) {
-                releaseAllocatedSection(allocatedSections.get(k - 1), true);
+        for (AllocatedSection as : allocatedSections) {
+            if (at == as.getActiveTrain() && as.getSection() == s) {
+                releaseAllocatedSection(as, true);
             }
         }
         at.removeLastAllocatedSection();
@@ -1565,15 +1610,20 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
      * @return number of invalid sections
      */
     private int validateConnectivity(Transit t) {
-        int numErrors = 0;
-        for (int i = 0; i < t.getTransitSectionList().size(); i++) {
-            String s = t.getTransitSectionList().get(i).getSection().validate();
-            if (!s.isEmpty()) {
-                log.error(s);
-                numErrors++;
+        // A Section rewrites the Paths of its Blocks as it validates, which is safe on one thread at a
+        // time only: so on the layout thread, whichever thread is creating the train (a script's own, say).
+        // a one-element array, so that the count can be passed back from the code run on the layout thread
+        int[] numErrors = {0};
+        ThreadingUtil.runOnLayout(() -> {
+            for (int i = 0; i < t.getTransitSectionList().size(); i++) {
+                String s = t.getTransitSectionList().get(i).getSection().validate();
+                if (!s.isEmpty()) {
+                    log.error(s);
+                    numErrors[0]++;
+                }
             }
-        }
-        return numErrors;
+        });
+        return numErrors[0];
     }
 
     // allocate the next section for an ActiveTrain at dispatcher's request
@@ -1669,66 +1719,69 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         // validate input
         Transit t = transitManager.getTransit(transitID);
         if (t == null) {
+            log.error("Bad Transit name '{}' when attempting to create an Active Train for '{}'", transitID, trainID);
             if (showErrorMessages) {
                 JmriJOptionPane.showMessageDialog(frame, java.text.MessageFormat.format(Bundle.getMessage(
                         "Error1"), new Object[]{transitID}), Bundle.getMessage("ErrorTitle"),
                         JmriJOptionPane.ERROR_MESSAGE);
             }
-            log.error("Bad Transit name '{}' when attempting to create an Active Train", transitID);
             return null;
         }
         if (t.getState() != Transit.IDLE) {
+            log.error("Transit '{}' not IDLE, cannot create an Active Train for '{}'", transitID, trainID);
             if (showErrorMessages) {
                 JmriJOptionPane.showMessageDialog(frame, java.text.MessageFormat.format(Bundle.getMessage(
                         "Error2"), new Object[]{transitID}), Bundle.getMessage("ErrorTitle"),
                         JmriJOptionPane.ERROR_MESSAGE);
             }
-            log.error("Transit '{}' not IDLE, cannot create an Active Train", transitID);
             return null;
         }
         if ((trainID == null) || trainID.equals("")) {
+            log.error("TrainID string not provided, cannot create an Active Train");
             if (showErrorMessages) {
                 JmriJOptionPane.showMessageDialog(frame, Bundle.getMessage("Error3"),
                         Bundle.getMessage("ErrorTitle"), JmriJOptionPane.ERROR_MESSAGE);
             }
-            log.error("TrainID string not provided, cannot create an Active Train");
             return null;
         }
         if ((tSource != ActiveTrain.ROSTER) && (tSource != ActiveTrain.OPERATIONS)
                 && (tSource != ActiveTrain.USER)) {
+            log.error("Train source is invalid - {} - cannot create an Active Train for '{}'", tSource, trainID);
             if (showErrorMessages) {
                 JmriJOptionPane.showMessageDialog(frame, Bundle.getMessage("Error21"),
                         Bundle.getMessage("ErrorTitle"), JmriJOptionPane.ERROR_MESSAGE);
             }
-            log.error("Train source is invalid - {} - cannot create an Active Train", tSource);
             return null;
         }
         Block startBlock = InstanceManager.getDefault(jmri.BlockManager.class).getBlock(startBlockName);
         if (startBlock == null) {
+            log.error("Bad startBlockName '{}' when attempting to create an Active Train for '{}'",
+                    startBlockName, trainID);
             if (showErrorMessages) {
                 JmriJOptionPane.showMessageDialog(frame, java.text.MessageFormat.format(Bundle.getMessage(
                         "Error4"), new Object[]{startBlockName}), Bundle.getMessage("ErrorTitle"),
                         JmriJOptionPane.ERROR_MESSAGE);
             }
-            log.error("Bad startBlockName '{}' when attempting to create an Active Train", startBlockName);
             return null;
         }
         if (isInAllocatedSection(startBlock)) {
+            log.error("Start block '{}' in allocated Section, cannot create an Active Train for '{}'",
+                    startBlock.getDisplayName(USERSYS), trainID);
             if (showErrorMessages && !DispatcherFrame.dispatcherSystemSchedulingInOperation) {
                 JmriJOptionPane.showMessageDialog(frame, java.text.MessageFormat.format(Bundle.getMessage(
                         "Error5"), new Object[]{startBlock.getDisplayName()}), Bundle.getMessage("ErrorTitle"),
                         JmriJOptionPane.ERROR_MESSAGE);
             }
-            log.error("Start block '{}' in allocated Section, cannot create an Active Train", startBlock.getDisplayName(USERSYS));
             return null;
         }
         if (_HasOccupancyDetection && (!(startBlock.getState() == Block.OCCUPIED))) {
+            log.error("No train in start block '{}', cannot create an Active Train for '{}'",
+                    startBlock.getDisplayName(USERSYS), trainID);
             if (showErrorMessages && !DispatcherFrame.dispatcherSystemSchedulingInOperation) {
                 JmriJOptionPane.showMessageDialog(frame, java.text.MessageFormat.format(Bundle.getMessage(
                         "Error6"), new Object[]{startBlock.getDisplayName()}), Bundle.getMessage("ErrorTitle"),
                         JmriJOptionPane.ERROR_MESSAGE);
             }
-            log.error("No train in start block '{}', cannot create an Active Train", startBlock.getDisplayName(USERSYS));
             return null;
         }
         if (startBlockSectionSequenceNumber <= 0) {
@@ -1737,51 +1790,56 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                         Bundle.getMessage("ErrorTitle"), JmriJOptionPane.ERROR_MESSAGE);
             }
         } else if (startBlockSectionSequenceNumber > t.getMaxSequence()) {
+            log.error("Invalid sequence number '{}' when attempting to create an Active Train for '{}'",
+                    startBlockSectionSequenceNumber, trainID);
             if (showErrorMessages) {
                 JmriJOptionPane.showMessageDialog(frame, java.text.MessageFormat.format(Bundle.getMessage(
                         "Error13"), new Object[]{"" + startBlockSectionSequenceNumber}),
                         Bundle.getMessage("ErrorTitle"), JmriJOptionPane.ERROR_MESSAGE);
             }
-            log.error("Invalid sequence number '{}' when attempting to create an Active Train", startBlockSectionSequenceNumber);
             return null;
         }
         Block endBlock = InstanceManager.getDefault(jmri.BlockManager.class).getBlock(endBlockName);
         if ((endBlock == null) || (!t.containsBlock(endBlock))) {
+            log.error("Bad endBlockName '{}' when attempting to create an Active Train for '{}'",
+                    endBlockName, trainID);
             if (showErrorMessages) {
                 JmriJOptionPane.showMessageDialog(frame, java.text.MessageFormat.format(Bundle.getMessage(
                         "Error7"), new Object[]{endBlockName}), Bundle.getMessage("ErrorTitle"),
                         JmriJOptionPane.ERROR_MESSAGE);
             }
-            log.error("Bad endBlockName '{}' when attempting to create an Active Train", endBlockName);
             return null;
         }
         if ((endBlockSectionSequenceNumber <= 0) && (t.getBlockCount(endBlock) > 1)) {
             JmriJOptionPane.showMessageDialog(frame, Bundle.getMessage("Error8"),
                     Bundle.getMessage("ErrorTitle"), JmriJOptionPane.ERROR_MESSAGE);
         } else if (endBlockSectionSequenceNumber > t.getMaxSequence()) {
+            log.error("Invalid sequence number '{}' when attempting to create an Active Train for '{}'",
+                    endBlockSectionSequenceNumber, trainID);
             if (showErrorMessages) {
                 JmriJOptionPane.showMessageDialog(frame, java.text.MessageFormat.format(Bundle.getMessage(
                         "Error9"), new Object[]{"" + endBlockSectionSequenceNumber}),
                         Bundle.getMessage("ErrorTitle"), JmriJOptionPane.ERROR_MESSAGE);
             }
-            log.error("Invalid sequence number '{}' when attempting to create an Active Train", endBlockSectionSequenceNumber);
             return null;
         }
         if ((!reverseAtEnd) && resetWhenDone && (!t.canBeResetWhenDone())) {
+            log.error("Incompatible Transit set up and request to Reset When Done when attempting to create an Active Train for '{}'",
+                    trainID);
             if (showErrorMessages) {
                 JmriJOptionPane.showMessageDialog(frame, java.text.MessageFormat.format(Bundle.getMessage(
                         "Error26"), new Object[]{(t.getDisplayName())}),
                         Bundle.getMessage("ErrorTitle"), JmriJOptionPane.ERROR_MESSAGE);
             }
-            log.error("Incompatible Transit set up and request to Reset When Done when attempting to create an Active Train");
             return null;
         }
         if (autoRun && ((dccAddress == null) || dccAddress.equals(""))) {
+            log.error("AutoRun requested without a dccAddress when attempting to create an Active Train for '{}'",
+                    trainID);
             if (showErrorMessages) {
                 JmriJOptionPane.showMessageDialog(frame, Bundle.getMessage("Error10"),
                         Bundle.getMessage("ErrorTitle"), JmriJOptionPane.ERROR_MESSAGE);
             }
-            log.error("AutoRun requested without a dccAddress when attempting to create an Active Train");
             return null;
         }
         if (autoRun) {
@@ -1790,17 +1848,17 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                 //   for automatic running.  First check for layout editor panel
                 if (!_UseConnectivity || (editorManager.getAll(LayoutEditor.class).size() == 0)) {
                     if (showErrorMessages) {
+                        log.error("AutoRun requested without a LayoutEditor panel for connectivity.");
                         JmriJOptionPane.showMessageDialog(frame, Bundle.getMessage("Error33"),
                                 Bundle.getMessage("ErrorTitle"), JmriJOptionPane.ERROR_MESSAGE);
-                        log.error("AutoRun requested without a LayoutEditor panel for connectivity.");
                         return null;
                     }
                 }
                 if (!_HasOccupancyDetection) {
                     if (showErrorMessages) {
+                        log.error("AutoRun requested without occupancy detection.");
                         JmriJOptionPane.showMessageDialog(frame, Bundle.getMessage("Error35"),
                                 Bundle.getMessage("ErrorTitle"), JmriJOptionPane.ERROR_MESSAGE);
-                        log.error("AutoRun requested without occupancy detection.");
                         return null;
                     }
                 }
@@ -1904,10 +1962,9 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
     }
 
     public void allocateNewActiveTrain(ActiveTrain at) {
-        if (at.getDelayedStart() == ActiveTrain.SENSORDELAY && at.getDelaySensor() != null) {
-            if (at.getDelaySensor().getState() != jmri.Sensor.ACTIVE) {
-                at.initializeDelaySensor();
-            }
+        if (at.getDelayedStart() == ActiveTrain.SENSORDELAY && at.getDelaySensor() != null && !at.getStarted()) {
+            // starts the train at once if the sensor is active already
+            at.initializeDelaySensor();
         }
         AllocationRequest ar = at.initializeFirstAllocation();
         if (ar == null) {
@@ -1931,12 +1988,15 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
     private void handleActiveTrainChange(java.beans.PropertyChangeEvent e) {
         activeTrainsTableModel.fireTableDataChanged();
+        if (e.getSource() instanceof ActiveTrain && (ActiveTrain.PROPERTY_MODE.equals(e.getPropertyName())
+                || ActiveTrain.PROPERTY_STATUS.equals(e.getPropertyName()))) {
+            autoTurnouts.getHolds().driverMayHaveChanged((ActiveTrain) e.getSource());
+        }
     }
 
     private boolean isInAllocatedSection(jmri.Block b) {
-        for (int i = 0; i < allocatedSections.size(); i++) {
-            Section s = allocatedSections.get(i).getSection();
-            if (s.containsBlock(b)) {
+        for (AllocatedSection as : allocatedSections) {
+            if (as.getSection().containsBlock(b)) {
                 return true;
             }
         }
@@ -1969,20 +2029,21 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             removeAllocationRequests(at);
         }
         // remove any allocated sections
-        // except occupied if not a full termination
-        for (int k = allocatedSections.size(); k > 0; k--) {
+        // except, if not a full termination, those occupied and those the train may still stand in
+        // from a copy: they can be released on another thread meanwhile
+        List<AllocatedSection> sections = new ArrayList<>(allocatedSections);
+        List<AllocatedSection> stoodIn = terminateNow ? List.of() : sectionsTrainMayStandIn(at);
+        for (int k = sections.size(); k > 0; k--) {
+            AllocatedSection as = sections.get(k - 1);
             try {
-                if (at == allocatedSections.get(k - 1).getActiveTrain()) {
-                    if ( !terminateNow ) {
-                        if (allocatedSections.get(k - 1).getSection().getOccupancy()!=Section.OCCUPIED) {
-                            releaseAllocatedSection(allocatedSections.get(k - 1), terminateNow);
-                        } else {
-                            // allocatedSections.get(k - 1).getSection().setState(Section.FREE);
-                            log.debug("Section[{}] State [{}]",allocatedSections.get(k - 1).getSection().getUserName(),
-                                    allocatedSections.get(k - 1).getSection().getState());
-                        }
+                if (at == as.getActiveTrain()) {
+                    if (stoodIn.contains(as)) {
+                        log.debug("{}: Section [{}] kept, the train may still be in it", at.getTrainName(),
+                                as.getSectionName());
+                    } else if (terminateNow || as.getSection().getOccupancy() != Section.OCCUPIED) {
+                        releaseAsTripEnds(as, terminateNow);
                     } else {
-                        releaseAllocatedSection(allocatedSections.get(k - 1), terminateNow);
+                        log.debug("Section[{}] State [{}]", as.getSection().getUserName(), as.getSection().getState());
                     }
                 }
             } catch (RuntimeException e) {
@@ -2041,6 +2102,21 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             allocatedSectionTableModel.fireTableDataChanged();
         }
         allocationRequestTableModel.fireTableDataChanged();
+    }
+
+    /*
+     * Release a Section of a train that ends its trip. With automatic allocation
+     * the allocation thread does it, later. Without, it is done here, on the
+     * layout thread (Swing thread): but a trip can end on the thread that handles
+     * the train's Block changes, holding a lock of the train that the layout
+     * thread may be waiting for, so this doesn't wait for it.
+     */
+    private void releaseAsTripEnds(AllocatedSection as, boolean terminateNow) {
+        if (_AutoAllocate) {
+            releaseAllocatedSection(as, terminateNow);
+        } else {
+            onLayoutThreadWithoutWaiting(() -> releaseAllocatedSection(as, terminateNow));
+        }
     }
 
     private void removeAllocationRequests(ActiveTrain at) {
@@ -2257,6 +2333,22 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
      * @return the allocated section or null if not successful
      */
     public AllocatedSection allocateSection(@Nonnull AllocationRequest ar, Section ns) {
+        List<Section> taken = new ArrayList<>();
+        try {
+            return allocateSection(ar, ns, taken);
+        } finally {
+            taken.forEach(beingAllocated::remove);
+            if (!taken.isEmpty() && refusedMeanwhile.getAndSet(false) && _AutoAllocate) {
+                queueScanOfAllocationRequests(); // for the train that asked for one of them meanwhile
+            }
+        }
+    }
+
+    /*
+     * As allocateSection(AllocationRequest, Section), adding to taken the
+     * Sections it takes for the train while it allocates them.
+     */
+    private AllocatedSection allocateSection(AllocationRequest ar, Section ns, List<Section> taken) {
         if (ar.getActiveTrain() == null || ar.getSection() == null) {
             // already allocated, or cancelled, and disposed of: for example
             // an extra Section allocated by a scan queued before this request
@@ -2290,8 +2382,31 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             }
             return null;
         }
+        // A train that reverses, or goes back to the start of its Transit, may
+        // still hold the next Section of its Transit, as it stands in it: the
+        // Section it came through, kept while its tail is in it. It goes on
+        // through the allocation it holds.
+        AllocatedSection held = at.getAllocationToGoBackThrough(s, ar.getSectionSeqNumber());
+        if (held != null) {
+            return goBackThrough(ar, held);
+        }
+
+        jmri.BlockHolders.Holding other = heldFrom(at, s);
+        if (other != null) {
+            sayHeld(at, s, other);
+        } else {
+            sayNotHeld(at);
+        }
         if (s.getState() != Section.FREE) {
             log.debug("{}: section [{}] is not free", at.getTrainName(), s.getDisplayName(USERSYS));
+            return null;
+        }
+        if (other != null) {
+            if (!_AutoAllocate) {
+                JmriJOptionPane.showMessageDialog(dispatcherFrame,
+                        Bundle.getMessage("SectionHeldElsewhere", s.getDisplayName(USERSYS), other.getDescription()),
+                        Bundle.getMessage("WarningTitle"), JmriJOptionPane.WARNING_MESSAGE);
+            }
             return null;
         }
         // skip occupancy check if this is the first allocation and the train is occupying the Section
@@ -2299,8 +2414,9 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         if ((at.getLastAllocatedSection() == null) && (s.containsBlock(at.getStartBlock()))) {
             checkOccupancy = false;
         }
-        // check if section is occupied
-        if (checkOccupancy && (s.getOccupancy() == Section.OCCUPIED)) {
+        // check if section is occupied, other than by this train alone
+        String onlyThisTrain = checkOccupancy && s.getOccupancy() == Section.OCCUPIED ? onlyThisTrain(at, s) : null;
+        if (onlyThisTrain == null && checkOccupancy && (s.getOccupancy() == Section.OCCUPIED)) {
             reportIfOwnTail(at, s);
             if (_AutoAllocate) {
                 return null;  // autoAllocate never overrides occupancy
@@ -2346,7 +2462,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             nextSection = ns;
         } else if ((ar.getSectionSeqNumber() != -99) && (at.getNextSectionSeqNumber() == ar.getSectionSeqNumber())
                 && (!((s == at.getEndBlockSection()) && (ar.getSectionSeqNumber() == at.getEndBlockSectionSequenceNumber())))
-                && (!(at.isAllocationReversed() && (ar.getSectionSeqNumber() == 1)))) {
+                && (!(at.isAllocationReversed() && (ar.getSectionSeqNumber() == at.getSequenceNumberComesBackTo())))) {
             // not at either end - determine the next section
             int seqNum = ar.getSectionSeqNumber();
             if (at.isAllocationReversed()) {
@@ -2384,20 +2500,22 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             }
         } else if (((!at.isAllocationReversed()) && (s == at.getEndBlockSection())
                 && (ar.getSectionSeqNumber() == at.getEndBlockSectionSequenceNumber()))
-                || (at.isAllocationReversed() && (ar.getSectionSeqNumber() == 1))) {
-            // request to allocate the last block in the Transit, or the Transit is reversed and
-            //      has reached the beginning of the Transit--check for automatic restart
+                || (at.isAllocationReversed()
+                        && (ar.getSectionSeqNumber() == at.getSequenceNumberComesBackTo()))) {
+            // request to allocate the last block in the Transit, or the Transit is reversed and has reached
+            //      where the train started in it--check for automatic restart
             if (at.getResetWhenDone()) {
                 if (at.getDelayedRestart() != ActiveTrain.NODELAY) {
                     log.debug("{}: setting allocation to held", at.getTrainName());
                     at.holdAllocation(true);
                 }
-                nextSection = at.getSecondAllocatedSection();
+                nextSectionSeqNo = at.isAllocationReversed() ? at.getSequenceNumberComesBackTo() + 1 : 2;
+                nextSection = nextSectionSeqNo == 2 ? at.getSecondAllocatedSection() : null;
                 if (nextSection == null) {
                     // a train started part way along its Transit has not been given sequence 2 yet
-                    nextSection = chooseSectionAtSequence(at.getTransit().getSectionListBySeq(2), ar, 2);
+                    nextSection = chooseSectionAtSequence(at.getTransit().getSectionListBySeq(nextSectionSeqNo), ar,
+                            nextSectionSeqNo);
                 }
-                nextSectionSeqNo = 2;
                 at.setAllocationReversed(false);
             }
         }
@@ -2469,6 +2587,11 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             for (int i = 0; i < intermediateSections.size() - 1; i++) {  // ie do not check last section which is not an intermediate section
                 Section se = intermediateSections.get(i);
                 if (se.getState() == Section.FREE  && se.getOccupancy() == Section.UNOCCUPIED) {
+                    jmri.BlockHolders.Holding elsewhere = heldFrom(at, se);
+                    if (elsewhere != null) {
+                        sayHeld(at, se, elsewhere);
+                        return null;
+                    }
                     //If the section state is free, we need to look to see if any of the blocks are used else where
                     Section conflict = checkBlocksNotInAllocatedSection(se, null);
                     if (conflict != null) {
@@ -2500,6 +2623,16 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             if (intermediatesOccupied) {
                 intermediateSections = new ArrayList<>();
             }
+        }
+
+        // the track to be allocated is the train's from here on, for anything else that holds track, as setting
+        // its turnouts takes time: the last of the intermediate Sections isn't one, and isn't allocated with them
+        List<Section> wanted = new ArrayList<>(List.of(s));
+        if (!intermediateSections.isEmpty()) {
+            wanted.addAll(intermediateSections.subList(0, intermediateSections.size() - 1));
+        }
+        if (!take(at, wanted, taken)) {
+            return null;
         }
 
         // check/set turnouts if requested or if autorun
@@ -2538,6 +2671,11 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         }
 
         as = allocateSection(at, s, ar.getSectionSeqNumber(), nextSection, nextSectionSeqNo, ar.getSectionDirection(), expectedTurnOutStates);
+        if (onlyThisTrain != null) {
+            log.info("{}: Section {} is allocated, though occupied, as the train itself is all that occupies it ({})",
+                    at.getTrainName(), s.getDisplayName(USERSYS), onlyThisTrain);
+        }
+        autoTurnouts.getHolds().hold(as, expectedTurnOutStates);
 
         if (intermediateSections.size() > 1 && mastHeldAtSection != s) {
             Section tmpcur = nextSection;
@@ -2624,6 +2762,62 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         }
     }
 
+    /**
+     * Make a change to the layout on the layout thread (Swing thread): now if
+     * this is that thread, and otherwise later, without waiting for it. For a
+     * change made by a thread that may hold a lock the layout thread takes.
+     *
+     * @param change the change
+     */
+    static void onLayoutThreadWithoutWaiting(ThreadingUtil.ThreadAction change) {
+        if (ThreadingUtil.isLayoutThread()) {
+            change.run();
+        } else {
+            ThreadingUtil.runOnLayoutEventually(change);
+        }
+    }
+
+    /*
+     * A train goes on through a Section it holds already, as the next Section
+     * of its Transit: after it reverses, or goes back to its start, with its
+     * tail still in the Section it came through. The allocation it holds is
+     * given the direction and the next Section of the way it now goes, as a
+     * new allocation would be. Its turnouts are left as they lie: the train
+     * came through them, and stands on them. A Section held at either end of
+     * the Transit is not gone back through: what follows there is decided
+     * when the Section is free.
+     */
+    private AllocatedSection goBackThrough(AllocationRequest ar, AllocatedSection held) {
+        ActiveTrain at = ar.getActiveTrain();
+        Section s = held.getSection();
+        int nextSectionSeqNo = at.isAllocationReversed() ? ar.getSectionSeqNumber() - 1 : ar.getSectionSeqNumber() + 1;
+        if (nextSectionSeqNo < 1 || nextSectionSeqNo > at.getTransit().getMaxSequence()) {
+            log.debug("{}: section [{}] is not free", at.getTrainName(), s.getDisplayName(USERSYS));
+            return null;
+        }
+        Section nextSection = chooseSectionAtSequence(
+                SectionTrainTypes.openTo(at.getTransit().getSectionListBySeq(nextSectionSeqNo), at), ar,
+                nextSectionSeqNo);
+        held.setNextSection(null, 0);
+        held.setNextSection(nextSection, nextSectionSeqNo);
+        held.setNextSectionSequence(nextSectionSeqNo);
+        setDirectionAndMasts(at, s, ar.getSectionDirection());
+        at.goBackThrough(held);
+        log.debug("{}: goes back through section [{}], which it holds", at.getTrainName(), s.getDisplayName(USERSYS));
+        allocationRequests.remove(ar);
+        ar.dispose();
+        allocationRequestTableModel.fireTableDataChanged();
+        activeTrainsTableModel.fireTableDataChanged();
+        if (allocatedSectionTableModel != null) {
+            allocatedSectionTableModel.fireTableDataChanged();
+        }
+        if (_AutoAllocate) {
+            requestNextAllocation(at);
+            queueScanOfAllocationRequests();
+        }
+        return held;
+    }
+
     private AllocatedSection allocateSection(ActiveTrain at, Section s, int seqNum, Section nextSection,
             int nextSectionSeqNo, int direction, List<LayoutTrackExpectedState<LayoutTurnout>> expectedTurnOutStates) {
         AllocatedSection as = null;
@@ -2632,7 +2826,20 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         if (_SupportVSDecoder) {
             as.addPropertyChangeListener(InstanceManager.getDefault(jmri.jmrit.vsdecoder.VSDecoderManager.class));
         }
+        setDirectionAndMasts(at, s, direction);
+        as.setAutoTurnoutsResponse(expectedTurnOutStates);
+        at.addAllocatedSection(as);
+        allocatedSections.add(as);
+        log.debug("{}: Allocated section [{}]", at.getTrainName(), as.getSection().getDisplayName(USERSYS));
+        return as;
+    }
 
+    /*
+     * Set a Section's direction for the train it is allocated to, holding the
+     * Signal Mast at its end and releasing the one at the end of the train's
+     * last allocated Section.
+     */
+    private void setDirectionAndMasts(ActiveTrain at, Section s, int direction) {
         // Setting the Section's direction and holding or releasing Signal Masts runs
         // their listeners, so it is done on the layout thread (Swing thread), also
         // when the auto allocator's thread allocates the Section.
@@ -2671,11 +2878,6 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                 }
             }
         });
-        as.setAutoTurnoutsResponse(expectedTurnOutStates);
-        at.addAllocatedSection(as);
-        allocatedSections.add(as);
-        log.debug("{}: Allocated section [{}]", at.getTrainName(), as.getSection().getDisplayName(USERSYS));
-        return as;
     }
 
     /**
@@ -2835,6 +3037,22 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                 if (as.getSection().getBlockList().contains(b)) {
                     return true;
                 }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether a Block is in a Section allocated to another train.
+     *
+     * @param b  the Block
+     * @param at the train asking; its own Sections don't count
+     * @return true if another train has a Section with the Block allocated
+     */
+    protected boolean blockAllocatedToAnotherTrain(Block b, ActiveTrain at) {
+        for (AllocatedSection as : allocatedSections) {
+            if (as.getActiveTrain() != at && as.getSection().getBlockList().contains(b)) {
+                return true;
             }
         }
         return false;
@@ -3085,15 +3303,19 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                     for (AllocatedSection as : sectionsToCheck) {
                         foundOne = false;
                         if (as.getExited() && (as.getSection().getOccupancy() != Section.OCCUPIED)
-                                && (as.getAllocationNumber() != -1)) {
-                            // possible candidate for deallocation - check order
+                                && (as.getAllocationNumber() != -1) && !as.getActiveTrain().isTerminating()) {
+                            // possible candidate for deallocation (terminating a train releases its Sections
+                            // itself, its occupied Section perhaps first) - check order
                             foundOne = (as.getAllocationNumber() == firstAllocationNumber.get(as.getActiveTrain()));
 
                             // The train must have one occupied section.
                             // The train may be sitting in one of its allocated section undetected.
                             if ( foundOne && !hasTrainAnOccupiedSection(as.getActiveTrain())) {
-                                log.warn("[{}]:CheckAutoRelease release section [{}] failed, train has no occupied section",
-                                        as.getActiveTrain().getActiveTrainName(),as.getSectionName());
+                                // an automatic train says so itself, with strict tracking, once it is lost for good
+                                if (as.getActiveTrain().getAutoActiveTrain() == null || !getUseStrictTrainTracking()) {
+                                    log.warn("[{}]:CheckAutoRelease release section [{}] failed, train has no occupied section",
+                                            as.getActiveTrain().getActiveTrainName(),as.getSectionName());
+                                }
                                 foundOne = false;
                             }
 
@@ -3108,9 +3330,10 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                                 ActiveTrain at = as.getActiveTrain();
                                 Section ns = as.getNextSection();
                                 AllocatedSection nas = null;
-                                for (int k = 0; (k < allocatedSections.size()) && (nas == null); k++) {
-                                    if (allocatedSections.get(k).getSection() == ns) {
-                                        nas = allocatedSections.get(k);
+                                for (AllocatedSection next : allocatedSections) {
+                                    if (next.getSection() == ns) {
+                                        nas = next;
+                                        break;
                                     }
                                 }
                                 if ((nas == null) || (at.getStatus() == ActiveTrain.WORKING)
@@ -3257,15 +3480,71 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
     /*
      * Whether an automatic train has stopped in a Section and is no longer
-     * than the Section, so that the whole train is in it. Where in the Section
-     * it stopped is not known, so how it was stopped doesn't matter.
+     * than the Section, so that the whole train is in it. That is not so for a
+     * train stopped as soon as it entered the Section, as a "Head Only" train
+     * is, or one that won't fit: its tail may still be in the Sections behind.
+     * Nor for one that train tracking has part way along it, with its head less
+     * than the train's length in.
      */
     private static boolean isStoppedAndFitsIn(ActiveTrain at, AllocatedSection tas, long trainLengthMM) {
         AutoActiveTrain aat = at.getAutoActiveTrain();
-        if (aat == null || aat.getAutoEngineer() == null || !aat.getAutoEngineer().isStopped()) {
+        if (aat == null || aat.getAutoEngineer() == null || !aat.getAutoEngineer().isStopped()
+                || aat.isStoppedShortIn(tas)) {
             return false;
         }
-        return trainLengthMM <= tas.getSection().getActualLength();
+        if (trainLengthMM > tas.getSection().getActualLength()) {
+            return false;
+        }
+        // one that stopped part way along may have its tail in the Sections behind, though it would fit
+        float headMM = aat.getHeadAtLeastInto(tas);
+        return headMM < 0.0f || headMM >= trainLengthMM;
+    }
+
+    /**
+     * The Sections behind its head that a train may still stand in when its
+     * trip ends, though they are not occupied: only part of the train is
+     * detected.
+     * <p>
+     * A "Head and Tail" train is in every Section between the rearmost one it
+     * occupies and its head. A "Head Only" train's head is taken to be at the
+     * start of the Section it is in, unless the train has stopped wholly in
+     * that Section: the Sections behind are then the train's, back to where
+     * their lengths cover its length. With no length known there are none.
+     *
+     * @param at the train
+     * @return the Allocated Sections; empty for an "Entire Train" train
+     */
+    static List<AllocatedSection> sectionsTrainMayStandIn(ActiveTrain at) {
+        List<AllocatedSection> stoodIn = new ArrayList<>();
+        TrainDetection detection = at.getTrainDetection();
+        if (detection == TrainDetection.TRAINDETECTION_WHOLETRAIN) {
+            return stoodIn;
+        }
+        List<AllocatedSection> sections = at.getAllocatedSectionList();
+        int head = sections.size() - 1;
+        while (head >= 0 && !sections.get(head).getEntered()) {
+            head--;
+        }
+        if (detection == TrainDetection.TRAINDETECTION_HEADANDTAIL) {
+            int tail = 0;
+            while (tail < head && sections.get(tail).getSection().getOccupancy() != Section.OCCUPIED) {
+                tail++;
+            }
+            for (int i = tail + 1; i < head; i++) {
+                stoodIn.add(sections.get(i));
+            }
+            return stoodIn;
+        }
+        long trainLengthMM = getTrainLengthMM(at);
+        if (head < 0 || trainLengthMM <= 0 || isStoppedAndFitsIn(at, sections.get(head), trainLengthMM)) {
+            return stoodIn;
+        }
+        long behindMM = 0;
+        for (int i = head - 1; i >= 0 && behindMM < trainLengthMM; i--) {
+            stoodIn.add(sections.get(i));
+            behindMM += sections.get(i).getSection().getActualLength();
+        }
+        return stoodIn;
     }
 
     /**
@@ -3309,14 +3588,14 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             }
         }
         // release the Allocated Section
-        for (int i = allocatedSections.size(); i > 0; i--) {
-            if (as == allocatedSections.get(i - 1)) {
-                allocatedSections.remove(i - 1);
-            }
+        if (!allocatedSections.remove(as)) {
+            log.debug("Section [{}] released meanwhile", as.getSectionName());
+            return;
         }
         // setting the Section free runs its listeners, so do it on the layout thread
         onLayoutThread(() -> {
             as.getActiveTrain().releaseAllocatedSection(as);
+            autoTurnouts.getHolds().release(as);
             as.dispose();
         });
         if (allocatedSectionTableModel != null) {
@@ -3324,6 +3603,12 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         }
         allocationRequestTableModel.fireTableDataChanged();
         activeTrainsTableModel.fireTableDataChanged();
+        if (_AutoAllocate && !terminatingTrain && !as.getEntered() && as.getActiveTrain().holdAllocation()
+                && as.getActiveTrain().getNextSectionToAllocate() == as.getSection()) {
+            // a Section ahead of the train is released, and the train held so that it isn't allocated it again yet:
+            // ask for it again, for when the train is held no longer
+            requestNextAllocation(as.getActiveTrain());
+        }
         if (_AutoAllocate) {
             queueScanOfAllocationRequests();
         }
@@ -3475,7 +3760,23 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         return _StoppingSpeedName;
     }
 
+    /**
+     * Get the speed that is full throttle where a train run by Signal Masts
+     * has no mast ahead of it: the highest any aspect of their signal systems
+     * gives. From the masts with an icon on a panel; where no mast has one, as
+     * a mast put at a Block boundary needn't, from every mast.
+     *
+     * @return the speed, above 0
+     */
     protected float getMaximumLineSpeed() {
+        if (maximumLineSpeed <= 0.0f) {
+            for (SignalMast mast : InstanceManager.getDefault(SignalMastManager.class).getNamedBeanSet()) {
+                maximumLineSpeed = Math.max(maximumLineSpeed, mast.getSignalSystem().getMaximumLineSpeed());
+            }
+        }
+        if (maximumLineSpeed <= 0.0f) {
+            maximumLineSpeed = InstanceManager.getDefault(SignalSpeedMap.class).getSpeed("Maximum");
+        }
         return maximumLineSpeed;
     }
 
@@ -3521,9 +3822,14 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                     JmriJOptionPane.showMessageDialog(dispatcherFrame, Bundle.getMessage("Error39"),
                             Bundle.getMessage("MessageTitle"), JmriJOptionPane.INFORMATION_MESSAGE);
                 }
+                // neither can work, and what would do so isn't there
                 _AutoAllocate = false;
+                _AutoRelease = false;
                 if (autoAllocateBox != null) {
                     autoAllocateBox.setSelected(_AutoAllocate);
+                }
+                if (autoReleaseBox != null) {
+                    autoReleaseBox.setSelected(_AutoRelease);
                 }
                 return;
             }
@@ -3548,7 +3854,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         _AutoRelease = set;
         stopStartAutoAllocateRelease();
         if (autoReleaseBox != null) {
-            autoReleaseBox.setSelected(_AutoAllocate);
+            autoReleaseBox.setSelected(_AutoRelease);
         }
     }
 
@@ -3629,6 +3935,78 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
     }
 
     /**
+     * Whether an automatic train waiting for its stopping sensor stops when
+     * the sensor first reports active, before any debounce delay the sensor
+     * has going active.
+     *
+     * @return true to stop at the sensor's first report; false, the default,
+     *         to stop when the sensor goes active after its delay, as before
+     * @since 5.19.3
+     */
+    protected boolean getStopSensorsAtFirstReport() {
+        return _stopSensorsAtFirstReport;
+    }
+
+    /**
+     * Set whether an automatic train stops at its stopping sensor's first
+     * report. It applies to stops begun after it is set.
+     *
+     * @param set true to stop at the sensor's first report
+     * @since 5.19.3
+     */
+    protected void setStopSensorsAtFirstReport(boolean set) {
+        _stopSensorsAtFirstReport = set;
+    }
+
+    /**
+     * Whether an automatic train that its stopping sensor has not stopped,
+     * and that is leaving the Section it should have stopped in, is given an
+     * emergency stop.
+     *
+     * @return true for an emergency stop; false, the default, to set its
+     *         speed to zero, as before
+     * @since 5.19.3
+     */
+    protected boolean getEmergencyStopPastStoppingSensor() {
+        return _emergencyStopPastStoppingSensor;
+    }
+
+    /**
+     * Set whether an automatic train that runs on past its stopping sensor is
+     * given an emergency stop.
+     *
+     * @param set true for an emergency stop
+     * @since 5.19.3
+     */
+    protected void setEmergencyStopPastStoppingSensor(boolean set) {
+        _emergencyStopPastStoppingSensor = set;
+    }
+
+    /**
+     * How long a stop by speed profile assumes a train runs on, at the speed
+     * it had, after the stop is ordered: the stop is planned that much
+     * sooner. {@value #DEFAULT_STOP_RESPONSE_TIME} ms unless set.
+     *
+     * @return the time in ms
+     */
+    public int getStopResponseTime() {
+        return _StopResponseTime;
+    }
+
+    /**
+     * @param ms the time in ms, from 0 to 5,000, that a stop by speed profile
+     *           assumes a train runs on after the stop is ordered
+     * @throws IllegalArgumentException if outside 0 to 5,000
+     */
+    public void setStopResponseTime(int ms) {
+        if (ms < 0 || ms > MAX_STOP_RESPONSE_TIME) {
+            throw new IllegalArgumentException("stop response time " + ms + " ms is outside 0 to "
+                    + MAX_STOP_RESPONSE_TIME);
+        }
+        _StopResponseTime = ms;
+    }
+
+    /**
      * Whether Dispatcher tracks automatic trains through dark Blocks, Blocks
      * in Sections with no occupancy sensor, as it does through ghost Blocks.
      *
@@ -3667,6 +4045,28 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         return _useStrictTrainTracking;
     }
 
+    private boolean _stopForBlockAheadTooSoon = false;
+
+    /**
+     * @return true if a train that reckons its position is stopped when the
+     *         Block ahead of it shows occupied before the train can have
+     *         reached it
+     * @since 5.19.4
+     */
+    protected boolean getStopForBlockAheadTooSoon() {
+        return _stopForBlockAheadTooSoon;
+    }
+
+    /**
+     * @param set true to stop a train that reckons its position when the
+     *            Block ahead of it shows occupied before the train can have
+     *            reached it
+     * @since 5.19.4
+     */
+    protected void setStopForBlockAheadTooSoon(boolean set) {
+        _stopForBlockAheadTooSoon = set;
+    }
+
     protected void setUseStrictTrainTracking(boolean set) {
         _useStrictTrainTracking = set;
     }
@@ -3677,6 +4077,289 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
     protected void setUseTurnoutConnectionDelay(boolean set) {
         _useTurnoutConnectionDelay = set;
+    }
+
+    private boolean _KeepOffWarrantTrack = false;
+    private boolean _KeepOffTrackAheadOfTrains = false;
+    private boolean _KeepOffEntryExitRoutes = false;
+    // the Sections being allocated, each with its train, until their own state says so
+    private final Map<Section, ActiveTrain> beingAllocated = new ConcurrentHashMap<>();
+    // set when a train is refused a Section as another thread was allocating it
+    private final java.util.concurrent.atomic.AtomicBoolean refusedMeanwhile =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
+    // looks again at waiting requests when another system lets go of track
+    private final jmri.BlockHolders.Source _holdersSource = new jmri.BlockHolders.Source() {
+        @Override
+        public List<jmri.BlockHolders.Holding> getHoldings(Block track) {
+            // the Sections allocated are read by BlockHolders itself: these are the ones about to be
+            List<jmri.BlockHolders.Holding> list = new ArrayList<>();
+            Map<Section, ActiveTrain> soon = new HashMap<>(beingAllocated);
+            if (autoAllocate != null) {
+                soon.putAll(autoAllocate.getReservations());
+            }
+            soon.forEach((s, at) -> {
+                if (s.getState() == Section.FREE
+                        && s.getBlockList().stream().anyMatch(b -> jmri.BlockHolders.isSameTrack(track, b))) {
+                    jmri.TrainRecord record = at.getTrainRecord();
+                    list.add(new jmri.BlockHolders.Holding(record != null ? record : at,
+                            jmri.BlockHolders.Kind.DISPATCHER, Bundle.getMessage("HeldForTrain", s.getDisplayName(),
+                                    at.getTrainName())));
+                }
+            });
+            return list;
+        }
+
+        @Override
+        public Map<String, String> getWaiting() {
+            Map<String, String> waiting = new HashMap<>();
+            for (ActiveTrain at : new ArrayList<>(activeTrainsList)) {
+                String what = at.getWaitingFor();
+                if (what != null) {
+                    waiting.put(at.getTrainName(), what);
+                }
+            }
+            return waiting;
+        }
+
+        @Override
+        public void released(Block track) {
+            if (_AutoAllocate && keepsOffTrack()) {
+                queueScanOfAllocationRequests();
+            }
+        }
+    };
+
+    /**
+     * @return true if a Section is not allocated while another system, such as
+     *         a Warrant, holds the track of one of its Blocks
+     */
+    protected boolean getKeepOffWarrantTrack() {
+        return _KeepOffWarrantTrack;
+    }
+
+    protected void setKeepOffWarrantTrack(boolean set) {
+        _KeepOffWarrantTrack = set;
+    }
+
+    /**
+     * The first holding, by something other than Dispatcher, of the track of
+     * a Block in a Section, or of the other Block of a level crossing in it.
+     *
+     * @param s the Section
+     * @return the holding, or null if none of its Blocks' track is held
+     *         elsewhere
+     */
+    @CheckForNull
+    protected jmri.BlockHolders.Holding getOtherHolding(@Nonnull Section s) {
+        return getOtherHolding(s, null);
+    }
+
+    /**
+     * What keeps a train out of a Section, held by something other than
+     * Dispatcher's Sections: see {@link #getOtherHolding(Section, ActiveTrain)}.
+     * Quick where there is nothing to keep off.
+     *
+     * @param at the train
+     * @param s  the Section
+     * @return the holding, or null if there is none
+     */
+    @CheckForNull
+    jmri.BlockHolders.Holding heldFrom(@Nonnull ActiveTrain at, @Nonnull Section s) {
+        return keepsOffTrack() ? getOtherHolding(s, at) : null;
+    }
+
+    /**
+     * @return true if there is any track to keep off but Dispatcher's own
+     *         Sections: an option to is on, or trains hold track
+     */
+    private boolean keepsOffTrack() {
+        return _KeepOffWarrantTrack || _KeepOffTrackAheadOfTrains || _KeepOffEntryExitRoutes || manualTrainsHold()
+                || jmri.jmrit.trainrecord.TrainHolds.isHolding();
+    }
+
+    /**
+     * Take the track of Sections for a train that is to be allocated them, or
+     * leave them if something else holds track in one.
+     * <p>
+     * Marked as the train's first and only then looked at, on the layout
+     * thread (Swing thread), where a manual train looks for what others hold
+     * and takes its own in one go: so the two never both have a Block.
+     * <p>
+     * A Section can also be asked for on two threads at once, as when a train
+     * is started while the Auto Allocator runs: only the first to mark it gets
+     * it.
+     *
+     * @param at       the train
+     * @param sections the Sections
+     * @param taken    the Sections taken, added to
+     * @return true if they are the train's
+     */
+    private boolean take(ActiveTrain at, List<Section> sections, List<Section> taken) {
+        for (Section s : sections) {
+            if (taken.contains(s)) {
+                continue;
+            }
+            if (beingAllocated.putIfAbsent(s, at) != null) {
+                log.debug("{}: section [{}] is being allocated already", at.getTrainName(), s.getDisplayName(USERSYS));
+                refusedMeanwhile.set(true);
+                return false;
+            }
+            taken.add(s);
+        }
+        if (sections.get(0).getState() != Section.FREE) { // allocated since it was found free
+            log.debug("{}: section [{}] is no longer free", at.getTrainName(), sections.get(0).getDisplayName(USERSYS));
+            return false;
+        }
+        return !isHeldNow(at, sections);
+    }
+
+    /**
+     * Whether something else holds track in Sections already marked as a
+     * train's: being allocated, or reserved for it. See {@link #take}.
+     *
+     * @param at       the train
+     * @param sections the Sections
+     * @return true if it does, which is said to be what the train waits for
+     */
+    boolean isHeldNow(@Nonnull ActiveTrain at, @Nonnull List<Section> sections) {
+        if (!keepsOffTrack()) {
+            return false;
+        }
+        boolean[] held = {false};
+        onLayoutThread(() -> {
+            for (Section s : sections) {
+                jmri.BlockHolders.Holding other = getOtherHolding(s, at);
+                if (other != null) {
+                    sayHeld(at, s, other);
+                    held[0] = true;
+                    return;
+                }
+            }
+        });
+        return held[0];
+    }
+
+    // what each train has been said to wait for, as another holds it, so that it is said once
+    private final Map<ActiveTrain, String> saidHeld = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /**
+     * Say what a train waits for, with its status and once in the log, when
+     * something else holds track in a Section it asks for.
+     *
+     * @param at    the train
+     * @param s     the Section
+     * @param other what holds track in it
+     */
+    void sayHeld(@Nonnull ActiveTrain at, @Nonnull Section s, @Nonnull jmri.BlockHolders.Holding other) {
+        String now = Bundle.getMessage("WaitingForHeldTrack", s.getDisplayName(), other.getDescription());
+        at.setWaitingFor(now);
+        if (!now.equals(saidHeld.put(at, now))) {
+            log.info("{}: waits for {}", at.getTrainName(), now);
+        }
+    }
+
+    /**
+     * No longer say that a train waits for track something else holds.
+     *
+     * @param at the train
+     */
+    void sayNotHeld(@Nonnull ActiveTrain at) {
+        String before = saidHeld.remove(at);
+        if (before != null && before.equals(at.getWaitingFor())) {
+            at.setWaitingFor(null);
+        }
+    }
+
+    /**
+     * The first holding, by something other than Dispatcher, of the track of
+     * a Block in a Section, or of one that crosses it on the level, that a
+     * train must keep off.
+     *
+     * @param s  the Section
+     * @param at the train that asks for it, which a Block a part of it may
+     *           still be in doesn't keep back; null for any train
+     * @return the holding, or null if none of its Blocks' track is held
+     *         elsewhere
+     * @since 5.19.4
+     */
+    @CheckForNull
+    protected jmri.BlockHolders.Holding getOtherHolding(@Nonnull Section s, @CheckForNull ActiveTrain at) {
+        jmri.BlockHolders holders = InstanceManager.getDefault(jmri.BlockHolders.class);
+        // and the Blocks that cross its own on the level
+        java.util.Set<Block> blocks = new java.util.LinkedHashSet<>(s.getBlockList());
+        for (Block b : s.getBlockList()) {
+            blocks.addAll(LayoutCrossings.getBlocksCrossing(b));
+        }
+        for (Block b : blocks) {
+            jmri.BlockHolders.Holding h = holders.getHolding(b, x -> keepsOff(x, at));
+            if (h != null) {
+                return h;
+            }
+        }
+        return null;
+    }
+
+    private boolean keepsOff(jmri.BlockHolders.Holding h, @CheckForNull ActiveTrain at) {
+        switch (h.getKind()) {
+            case WARRANT:
+                return _KeepOffWarrantTrack;
+            case ENTRY_EXIT:
+                // not off a route that is set for the train itself
+                return _KeepOffEntryExitRoutes && !(at != null && at.getTrainRecord() != null
+                        && h.isFor(at.getTrainRecord()));
+            case MOVING_TRAIN:
+                return _KeepOffTrackAheadOfTrains && !(h.getHolder() instanceof jmri.TrainRecord
+                        && isOwnTrain((jmri.TrainRecord) h.getHolder()));
+            case MANUAL_TRAIN:    // there is none unless manual trains hold track
+            case TRAIN_MAY_BE_IN: // there is none unless Hold Blocks a Train May Still Be In is on
+                // always, and another of Dispatcher's trains too: one driven by hand holds track Dispatcher hasn't
+                // allocated to it, and one it has let go of track for may still have some of itself there
+                return at == null || h.getHolder() != at.getTrainRecord();
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * @return true if a Section is not allocated while an Entry/Exit route
+     *         holds the track of one of its Blocks
+     */
+    protected boolean getKeepOffEntryExitRoutes() {
+        return _KeepOffEntryExitRoutes;
+    }
+
+    protected void setKeepOffEntryExitRoutes(boolean set) {
+        _KeepOffEntryExitRoutes = set;
+    }
+
+    private static boolean manualTrainsHold() {
+        // asked without making one, as there is none unless the preference has been on
+        return InstanceManager.containsDefault(jmri.implementation.ManualTrainHolds.class)
+                && InstanceManager.getDefault(jmri.implementation.ManualTrainHolds.class).isActive();
+    }
+
+    private boolean isOwnTrain(jmri.TrainRecord r) {
+        for (ActiveTrain at : getActiveTrainsList()) {
+            if (at.getTrainRecord() == r) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @return true if a Section is not allocated while a moving train that
+     *         Dispatcher isn't running is about to enter one of its Blocks
+     */
+    protected boolean getKeepOffTrackAheadOfTrains() {
+        return _KeepOffTrackAheadOfTrains;
+    }
+
+    protected void setKeepOffTrackAheadOfTrains(boolean set) {
+        _KeepOffTrackAheadOfTrains = set;
+        if (set) {
+            InstanceManager.getDefault(jmri.implementation.TrainHoldsBlockAhead.class).start();
+        }
     }
 
     protected int getMinThrottleInterval() {
@@ -3693,6 +4376,18 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
     protected void setFullRampTime(int set) {
         _FullRampTime = set;
+    }
+
+    /**
+     * @return true if the turnouts of allocated Sections are locked for their
+     *         trains until the Sections are released
+     */
+    protected boolean getHoldTurnouts() {
+        return autoTurnouts.getHolds().isEnabled();
+    }
+
+    protected void setHoldTurnouts(boolean set) {
+        autoTurnouts.getHolds().setEnabled(set);
     }
 
     /**
@@ -4059,11 +4754,11 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
         @Override
         public Object getValueAt(int r, int c) {
-            int rx = r;
-            if (rx >= activeTrainsList.size()) {
+            Object[] trains = activeTrainsList.toArray(); // as it is now: another thread may take one out
+            if (r >= trains.length) {
                 return null;
             }
-            ActiveTrain at = activeTrainsList.get(rx);
+            ActiveTrain at = (ActiveTrain) trains[r];
             switch (c) {
                 case TRANSIT_COLUMN:
                     return (at.getTransit().getSystemName());
@@ -4153,6 +4848,9 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
         @Override
         public void setValueAt(Object value, int row, int col) {
+            if (row >= activeTrainsList.size()) {
+                return; // it has gone since it was clicked
+            }
             if (col == ALLOCATEBUTTON_COLUMN) {
                 // open an allocate window
                 allocateNextRequested(row);
@@ -4188,6 +4886,8 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                         return;
                     }
                     at.holdAllocation(false);
+                    // the request it was held from is looked at now, not when something else changes
+                    queueScanOfAllocationRequests();
                 }
             }
         }
@@ -4326,35 +5026,39 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             if (ar == null) {
                 return null;
             }
+            // the auto allocator may dispose the request on its own thread as its row is drawn, which clears its train
+            // and Section: read each once, and draw a disposed request's row empty until it is taken out
+            ActiveTrain at = ar.getActiveTrain();
+            Section section = ar.getSection();
+            if (at == null || section == null) {
+                return null;
+            }
+            Transit transit = at.getTransit();
             switch (c) {
                 case TRANSIT_COLUMN:
-                    return (ar.getActiveTrain().getTransit().getSystemName());
+                    return transit != null ? transit.getSystemName() : "";
                 case TRANSIT_COLUMN_U:
-                    if (ar.getActiveTrain().getTransit() != null && ar.getActiveTrain().getTransit().getUserName() != null) {
-                        return (ar.getActiveTrain().getTransit().getUserName());
+                    if (transit != null && transit.getUserName() != null) {
+                        return (transit.getUserName());
                     } else {
                         return "";
                     }
                 case TRAIN_COLUMN:
-                    return (ar.getActiveTrain().getTrainName());
+                    return (at.getTrainName());
                 case PRIORITY_COLUMN:
-                    return ("   " + ar.getActiveTrain().getPriority());
+                    return ("   " + at.getPriority());
                 case TRAINTYPE_COLUMN:
-                    return (ar.getActiveTrain().getTrainTypeText());
+                    return (at.getTrainTypeText());
                 case SECTION_COLUMN:
-                    if (ar.getSection() != null) {
-                        return (ar.getSection().getSystemName());
-                    } else {
-                        return "<none>";
-                    }
+                    return (section.getSystemName());
                 case SECTION_COLUMN_U:
-                    if (ar.getSection() != null && ar.getSection().getUserName() != null) {
-                        return (ar.getSection().getUserName());
+                    if (section.getUserName() != null) {
+                        return (section.getUserName());
                     } else {
                         return "<none>";
                     }
                 case STATUS_COLUMN:
-                    if (ar.getSection().getState() == Section.FREE) {
+                    if (section.getState() == Section.FREE) {
                         return Bundle.getMessage("FREE");
                     }
                     return Bundle.getMessage("ALLOCATED");
@@ -4362,12 +5066,12 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                     if (!_HasOccupancyDetection) {
                         return Bundle.getMessage("UNKNOWN");
                     }
-                    if (ar.getSection().getOccupancy() == Section.OCCUPIED) {
+                    if (section.getOccupancy() == Section.OCCUPIED) {
                         return Bundle.getMessage("OCCUPIED");
                     }
                     return Bundle.getMessage("UNOCCUPIED");
                 case SECTIONLENGTH_COLUMN:
-                    return ("  " + ar.getSection().getLengthI(_UseScaleMeters, _LayoutScale));
+                    return ("  " + section.getLengthI(_UseScaleMeters, _LayoutScale));
                 case ALLOCATEBUTTON_COLUMN:
                     return Bundle.getMessage("AllocateButton");
                 case CANCELBUTTON_COLUMN:
@@ -4491,11 +5195,11 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
         @Override
         public Object getValueAt(int r, int c) {
-            int rx = r;
-            if (rx >= allocatedSections.size()) {
+            Object[] sections = allocatedSections.toArray(); // as it is now: another thread may take one out
+            if (r >= sections.length) {
                 return null;
             }
-            AllocatedSection as = allocatedSections.get(rx);
+            AllocatedSection as = (AllocatedSection) sections[r];
             switch (c) {
                 case TRANSIT_COLUMN:
                     return (as.getActiveTrain().getTransit().getSystemName());
@@ -4660,6 +5364,22 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
      * @param at the train
      * @param s  the occupied Section
      */
+    /**
+     * Say why a Section is occupied only by the given train, where train
+     * tracking is sure of it. Such a Section can be allocated to the train: it
+     * is in it already, as when it ran past the end of the Section before.
+     *
+     * @param at the train
+     * @param s  the Section
+     * @return how it is known, or null if the Section is not known to be
+     *         occupied only by the train
+     */
+    @CheckForNull
+    String onlyThisTrain(@Nonnull ActiveTrain at, @Nonnull Section s) {
+        return OwnTailCheck.onlyThisTrain(at.getTrainName(), at.getRosterEntry(), s,
+                InstanceManager.getNullableDefault(jmri.TrainRecordManager.class));
+    }
+
     private void reportIfOwnTail(ActiveTrain at, Section s) {
         synchronized (reportedOwnTail) {
             if (reportedOwnTail.containsKey(at) && reportedOwnTail.get(at).contains(s)) {

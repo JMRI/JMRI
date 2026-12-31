@@ -19,6 +19,8 @@
     <!-- Version 5 - Add CVs and pane for decorder informationen, set highVersionID="15"            -->
     <version author="Ulrich Gerlach" version="6" lastUpdated="2026-04-04"/>
     <!-- Version 6 - Set highVersionID="16"                                                         -->
+    <version author="Ulrich Gerlach" version="7" lastUpdated="2026-12-26"/>
+    <!-- Version 7 - Description and Tooltip CV 11                                                              -->
     <decoder>
         <family name="PIKO SmartDecoder XP5.1 (version 1.8+)" mfg="PIKO" lowVersionID="8" highVersionID="16" comment="Decoders not sorted (necessarily) in numerical order">
             <model model="PIKO56627-22 KM ML4000-US V1.8" numOuts="9" numFns="68" maxMotorCurrent="1.2A" formFactor="H0" connector="PluX22" productID="PIKO56627-22" comment="Piko SmartDecoder XP5.1 Sound KM ML4000 (FW 1.8.0 - 1.16.0) US Version">
@@ -222,7 +224,9 @@
             <variable item="Time Digitalprotocol" CV="11" default="0">
                 <decVal/>
                 <label>Time without digital protocol</label>
-                <label xml:lang="de">Zeit ohne Digitalprotokoll</label>
+                <label xml:lang="de">Zeit ohne Digitalprotokoll (CV 11)</label>
+                <tooltip>time = CV value * 0,1 sec</tooltip>
+                <tooltip xml:lang="de">Dauer = CV-Wert * 0,1 Sek</tooltip>
             </variable>
             <!-- CV 12 -->
             <xi:include href="http://jmri.org/xml/decoders/piko/cv12_v5.1.xml"/>

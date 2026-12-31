@@ -438,6 +438,7 @@ final class LayoutEditorEditStates {
                     Property.ofBoolean(v -> v.getTurntable().isMainline(), (v, b) -> v.getTurntable().setMainline(b)),
                     Property.ofBoolean(v -> v.getTurntable().isTurnoutControlled(),
                             (v, b) -> v.getTurntable().setTurnoutControlled(b)),
+                    Property.of(v -> v.getTurntable().getBridgeTurn(), (v, t) -> v.getTurntable().setBridgeTurn(t)),
                     Property.ofInt(v -> v.getTurntable().getSignalIconPlacement(),
                             (v, p) -> v.getTurntable().setSignalIconPlacement(p)),
                     Property.of(v -> v.getTurntable().getBufferSignalMastName(),

@@ -20,6 +20,7 @@ public class SensorEditAction extends BeanEditAction<Sensor> {
 
     SensorDebounceEditAction debounce;
     SensorPullUpEditAction pullup;
+    SensorTrackPositionEditAction position;
 
     @Override
     protected void initPanels() {
@@ -30,6 +31,9 @@ public class SensorEditAction extends BeanEditAction<Sensor> {
         pullup = new SensorPullUpEditAction();
         pullup.setBean(bean);
         bei.add(pullup.sensorPullUp(null));
+        position = new SensorTrackPositionEditAction();
+        position.setBean(bean);
+        bei.add(position.sensorTrackPosition(null));
     }
 
     @Override

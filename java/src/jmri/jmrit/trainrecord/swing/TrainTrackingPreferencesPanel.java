@@ -1,6 +1,9 @@
 package jmri.jmrit.trainrecord.swing;
 
+import java.awt.BorderLayout;
+
 import javax.swing.BoxLayout;
+import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -24,41 +27,65 @@ import org.openide.util.lookup.ServiceProvider;
 @ServiceProvider(service = PreferencesPanel.class)
 public class TrainTrackingPreferencesPanel extends JPanel implements PreferencesPanel {
 
+    /** The width the text above a value wraps at, in pixels. */
+    private static final int TEXT_WIDTH = 450;
+
     private final JSpinner stoppingTime = new JSpinner(new SpinnerNumberModel(
             TrainTrackingPreferences.DEFAULT_STOPPING_TIME, TrainTrackingPreferences.MIN_STOPPING_TIME,
             TrainTrackingPreferences.MAX_STOPPING_TIME, 1));
     private final JSpinner arrivalAllowance = new JSpinner(new SpinnerNumberModel(
             TrainTrackingPreferences.DEFAULT_ARRIVAL_ALLOWANCE, TrainTrackingPreferences.MIN_ARRIVAL_ALLOWANCE,
             TrainTrackingPreferences.MAX_ARRIVAL_ALLOWANCE, 0.1));
+    private final JCheckBox manualTrainsHoldTrack = new JCheckBox(Bundle.getMessage("PreferencesManualTrainsHoldTrack"));
+
+    private final JCheckBox recordSessions = new JCheckBox(Bundle.getMessage("PreferencesRecordSessions"));
 
     /** Make the tab, showing the preferences as they are. */
     public TrainTrackingPreferencesPanel() {
-        setLayout(new BoxLayout(this, BoxLayout.PAGE_AXIS));
-        JPanel row = new JPanel(new WrapLayout(WrapLayout.LEFT));
-        JLabel label = new JLabel(Bundle.getMessage("PreferencesStoppingTime"));
-        label.setLabelFor(stoppingTime);
-        row.add(label);
-        row.add(stoppingTime);
-        row.add(new JLabel(Bundle.getMessage("PreferencesSeconds")));
-        String tip = Bundle.getMessage("PreferencesStoppingTimeToolTip");
-        label.setToolTipText(tip);
-        stoppingTime.setToolTipText(tip);
-        add(row);
-
+        super(new BorderLayout());
         arrivalAllowance.setEditor(new JSpinner.NumberEditor(arrivalAllowance, "0.0#"));
-        JPanel row2 = new JPanel(new WrapLayout(WrapLayout.LEFT));
-        JLabel label2 = new JLabel(Bundle.getMessage("PreferencesArrivalAllowance"));
-        label2.setLabelFor(arrivalAllowance);
-        row2.add(label2);
-        row2.add(arrivalAllowance);
-        row2.add(new JLabel(Bundle.getMessage("PreferencesArrivalAllowanceAfter")));
-        String tip2 = Bundle.getMessage("PreferencesArrivalAllowanceToolTip");
-        label2.setToolTipText(tip2);
-        arrivalAllowance.setToolTipText(tip2);
-        add(row2);
+        recordSessions.setToolTipText(Bundle.getMessage("PreferencesRecordSessionsToolTip"));
+        JPanel record = new JPanel(new WrapLayout(WrapLayout.LEFT));
+        record.add(recordSessions);
+
+        JPanel settings = new JPanel();
+        settings.setLayout(new BoxLayout(settings, BoxLayout.PAGE_AXIS));
+        settings.add(setting(Bundle.getMessage("PreferencesTimeToStop"), stoppingTime,
+                Bundle.getMessage("PreferencesSeconds"), Bundle.getMessage("PreferencesStoppingTimeToolTip")));
+        settings.add(setting(Bundle.getMessage("PreferencesTimeToNextBlock"), arrivalAllowance,
+                Bundle.getMessage("PreferencesTimesAsLong"), Bundle.getMessage("PreferencesArrivalAllowanceToolTip")));
+        settings.add(record);
+        add(settings, BorderLayout.NORTH); // at the top, not spread down the window
 
         stoppingTime.setValue(preferences().getStoppingTime());
+        recordSessions.setSelected(preferences().isRecordSessions());
         arrivalAllowance.setValue(preferences().getArrivalAllowance());
+        manualTrainsHoldTrack.setSelected(preferences().isManualTrainsHoldTrack());
+        manualTrainsHoldTrack.setToolTipText(Bundle.getMessage("PreferencesManualTrainsHoldTrackToolTip"));
+        JPanel manual = new JPanel(new WrapLayout(WrapLayout.LEFT));
+        manual.add(manualTrainsHoldTrack);
+        add(manual);
+    }
+
+    /**
+     * A line saying what a value is for, above the value and its units. The
+     * line wraps, so that a translation can be as long as it needs to be.
+     */
+    static JPanel setting(String text, JSpinner value, String units, String toolTip) {
+        JLabel label = new JLabel("<html><body width='" + TEXT_WIDTH + "'>" + text + "</body></html>"); // NOI18N
+        label.setLabelFor(value);
+        label.setToolTipText(toolTip);
+        value.setToolTipText(toolTip);
+
+        JPanel above = new JPanel(new WrapLayout(WrapLayout.LEFT));
+        above.add(label);
+        JPanel below = new JPanel(new WrapLayout(WrapLayout.LEFT));
+        below.add(value);
+        below.add(new JLabel(units));
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.add(above, BorderLayout.NORTH);
+        panel.add(below, BorderLayout.CENTER);
+        return panel;
     }
 
     private static TrainTrackingPreferences preferences() {
@@ -91,6 +118,34 @@ public class TrainTrackingPreferencesPanel extends JPanel implements Preferences
      */
     void setArrivalAllowance(double allowance) {
         arrivalAllowance.setValue(allowance);
+    }
+
+    /**
+     * @return true if manual trains holding track as they go is ticked
+     */
+    boolean isManualTrainsHoldTrack() {
+        return manualTrainsHoldTrack.isSelected();
+    }
+
+    /**
+     * @param hold true to tick manual trains holding track as they go
+     */
+    void setManualTrainsHoldTrack(boolean hold) {
+        manualTrainsHoldTrack.setSelected(hold);
+    }
+
+    /**
+     * @return true if recording every session is shown chosen
+     */
+    boolean isRecordSessions() {
+        return recordSessions.isSelected();
+    }
+
+    /**
+     * @param record true to show recording every session chosen
+     */
+    void setRecordSessions(boolean record) {
+        recordSessions.setSelected(record);
     }
 
     /** {@inheritDoc} */
@@ -141,6 +196,8 @@ public class TrainTrackingPreferencesPanel extends JPanel implements Preferences
         TrainTrackingPreferences p = preferences();
         p.setStoppingTime(getStoppingTime());
         p.setArrivalAllowance(getArrivalAllowance());
+        p.setManualTrainsHoldTrack(isManualTrainsHoldTrack());
+        p.setRecordSessions(isRecordSessions());
         p.savePreferences(ProfileManager.getDefault().getActiveProfile());
     }
 
@@ -149,7 +206,9 @@ public class TrainTrackingPreferencesPanel extends JPanel implements Preferences
     public boolean isDirty() {
         TrainTrackingPreferences p = preferences();
         return getStoppingTime() != p.getStoppingTime()
-                || Double.compare(getArrivalAllowance(), p.getArrivalAllowance()) != 0;
+                || Double.compare(getArrivalAllowance(), p.getArrivalAllowance()) != 0
+                || isManualTrainsHoldTrack() != p.isManualTrainsHoldTrack()
+                || isRecordSessions() != p.isRecordSessions();
     }
 
     /** {@inheritDoc} */
@@ -161,6 +220,6 @@ public class TrainTrackingPreferencesPanel extends JPanel implements Preferences
     /** {@inheritDoc} */
     @Override
     public boolean isPreferencesValid() {
-        return true; // the spinner allows only valid times
+        return true; // the spinners allow only valid values
     }
 }

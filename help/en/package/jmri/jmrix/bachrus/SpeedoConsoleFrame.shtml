@@ -81,11 +81,14 @@
 	  
 	  <p><strong>Momentum:</strong> This section provides a way to read and set the momentum for 
 	  your locomotive.</p>
+	  <p>It shows the values in the locomotive's roster entry when you select one that has 
+	  them. With the locomotive on the programming track, Read Momentum reads them from the 
+	  locomotive. You can also enter them.</p>
 	  <p>For best results when speed profiling, the momentum CVs should be set to zero 
-	  so that speed commands take immediate effect. Speed matching will automatically set the 
-	  locomotive's momentum CVs to 0. For both speed profiling and matching, you should read the 
-	  locomotive's momentum before starting so that you can restore the momementum CVs afterword.</p>
-	  <a href="../../../../html/hardware/bachrus/images/MomentumSection.png"><img src="../../../../html/hardware/bachrus/images/MomentumSection.png"></a>
+	  so that speed commands take immediate effect. Read the locomotive's momentum before you do 
+	  that, so that you can set it again afterwards. For speed matching there is no need: it sets 
+	  momentum to 0, and afterwards puts back the values shown here.</p>
+	  <a href="../../../../html/hardware/bachrus/images/MomentumSection.PNG"><img src="../../../../html/hardware/bachrus/images/MomentumSection.PNG" alt="Momentum panel"></a>
 
       <p><strong>Speed Profile Chart:</strong> The radio buttons to the right of the chart allow
       you to select whether you want a profile for the locomotive running forward, or backwards, or
@@ -145,9 +148,13 @@
 	  Profile tab. The first is for the Basic Speed Matcher. The second is for the Speed Step 
 	  Scale Speed Matcher.</p>
 	  
-	  <p>Both speed matchers will set your locomotive's momentum CVs to 0, so be sure to read the 
-	  momentum CVs with the Momentum panel before speed matching so you can easily restore them 
-	  afterword. Both speed matchers also provide configuration for if and how long the locomotive 
+	  <p>Both speed matchers set your locomotive's momentum CVs (CV 3 and CV 4) to 0 while they 
+	  run. When the matching finishes, is stopped or fails, they put back the values shown in the 
+	  Momentum section, and say so in the status line. If JMRI doesn't know this locomotive's 
+	  momentum, it asks for the values before it starts. If they can't be put back, for example 
+	  because track power has been turned off, the status line gives the values to set yourself.</p>
+
+	  <p>Both speed matchers also provide configuration for if and how long the locomotive 
 	  is warmed up and whether reverse is trimmed to match forward. Your locomotive should be 
 	  warmed up to ensure accurate results. Reverse should also be trimmed for accurate results, 
 	  but it should be disabled if your decoder doesn't support reverse trim (CV 95) or if it 
@@ -156,13 +163,13 @@
 	  
 	  <p>The Basic Speed Matcher allows you to speed match your locomotive's start and top speed 
 	  to your desired value with a straight-line speed curve between them. You can use the basic 
-	  motor control CVs (Vstart [3], Vhigh [4], and Vmid [6]), the speed table (CVs 67-94), or 
+	  motor control CVs (Vstart [2], Vhigh [5], and Vmid [6]), the speed table (CVs 67-94), or 
 	  ESU's speed table (a combination of the basic motor control CVs and speed table). When using 
 	  the basic motor control CVs, Vmid will be speed matched to the speed half way between your 
 	  desired start and top speeds. When using one of the speed table modes, speed table steps 10 
 	  and 19 will be matched to the speeds 1/3 and 2/3 of the way between your desired start and top 
 	  speeds, respectively.</p>
-	  <a href="../../../../html/hardware/bachrus/images/BasicSpeedMatcher.png"><img src="../../../../html/hardware/bachrus/images/BasicSpeedMatcher.png"></a>
+	  <a href="../../../../html/hardware/bachrus/images/BasicSpeedMatcher.PNG"><img src="../../../../html/hardware/bachrus/images/BasicSpeedMatcher.PNG" alt="Basic Speed Matcher tab"></a>
       
 	  <p> The Speed Step Scale Speed Matcher allows you to speed match your locomotive such that 
 	  its speed is equal to the speed step when running in 128 speed step mode. For example, when 
@@ -178,7 +185,7 @@
 	  the target max speed table step will be speed matched to the corresponding speed. Every 
 	  speed table step above the target max speed table step will be set to maintain the target 
 	  max speed.</p>
-	  <a href="../../../../html/hardware/bachrus/images/SpeedStepScaleSpeedMatcher.png"><img src="../../../../html/hardware/bachrus/images/SpeedStepScaleSpeedMatcher.png"></a>
+	  <a href="../../../../html/hardware/bachrus/images/SpeedStepScaleSpeedMatcher.PNG"><img src="../../../../html/hardware/bachrus/images/SpeedStepScaleSpeedMatcher.PNG" alt="Speed Step Scale Speed Matcher tab"></a>
       
 	  <p>Note that after these CVs have been set by running the matching, you should go to the 
 	  DecoderPro roster entry for this decoder and do a "Read Full Sheet" of the corresponding 

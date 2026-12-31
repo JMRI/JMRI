@@ -596,6 +596,7 @@ public class TransitTableAction extends AbstractTableAction<Transit> {
             if (duplicateMode) {
                 // setup with information from previous Transit
                 initializeEditInformation();
+                giveTheCopyItsOwnActions();
                 sysName.setText(curTransit.getSystemName());
                 curTransit = null;
             } else {
@@ -607,6 +608,22 @@ public class TransitTableAction extends AbstractTableAction<Transit> {
         addFrame.setEscapeKeyClosesWindow(true);
         addFrame.pack();
         addFrame.setVisible(true);
+    }
+
+    /**
+     * Replace the actions taken from the Transit being duplicated with copies.
+     * Left as the same objects, they would belong to both Transits: a change
+     * to an action of one would change the other's, and two trains running the
+     * two Transits would share each action's state.
+     */
+    private void giveTheCopyItsOwnActions() {
+        for (int i = 0; i < action.size(); i++) {
+            List<TransitSectionAction> copies = new ArrayList<>();
+            for (TransitSectionAction tsa : action.get(i)) {
+                copies.add(new TransitSectionAction(tsa));
+            }
+            action.set(i, copies);
+        }
     }
 
     private void initializeEditInformation() {
@@ -1434,6 +1451,20 @@ public class TransitTableAction extends AbstractTableAction<Transit> {
             actionTableFrame = new JmriJFrame(rbx.getString("TitleViewActions"));
             actionTableFrame.addHelpMenu(
                     "package.jmri.jmrit.beantable.ViewSpecialActions", true);
+            // once for the frame: added at each opening, the second listener found the frame already gone
+            actionTableFrame.addWindowListener(new java.awt.event.WindowAdapter() {
+                @Override
+                public void windowClosing(java.awt.event.WindowEvent e) {
+                    actionTableFrame.setVisible(false);
+                    actionTableFrame.dispose();
+                    actionTableFrame = null;
+                    if (addEditActionFrame != null) {
+                        addEditActionFrame.setVisible(false);
+                        addEditActionFrame.dispose();
+                        addEditActionFrame = null;
+                    }
+                }
+            });
             Container contentPane = actionTableFrame.getContentPane();
             contentPane.setLayout(new BoxLayout(contentPane, BoxLayout.Y_AXIS));
             JPanel panel1 = new JPanel();
@@ -1497,19 +1528,6 @@ public class TransitTableAction extends AbstractTableAction<Transit> {
         }
         fixedSectionLabel.setText(getSectionNameByRow(r) + "    "
                 + rbx.getString("SequenceAbbrev") + ": " + sequence.get(r));
-        actionTableFrame.addWindowListener(new java.awt.event.WindowAdapter() {
-            @Override
-            public void windowClosing(java.awt.event.WindowEvent e) {
-                actionTableFrame.setVisible(false);
-                actionTableFrame.dispose();
-                actionTableFrame = null;
-                if (addEditActionFrame != null) {
-                    addEditActionFrame.setVisible(false);
-                    addEditActionFrame.dispose();
-                    addEditActionFrame = null;
-                }
-            }
-        });
         actionTableFrame.pack();
         actionTableFrame.setVisible(true);
     }

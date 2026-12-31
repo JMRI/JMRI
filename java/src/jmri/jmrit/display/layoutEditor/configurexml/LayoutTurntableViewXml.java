@@ -24,6 +24,9 @@ public class LayoutTurntableViewXml extends LayoutTrackViewXml {
     public LayoutTurntableViewXml() {
     }
 
+    static final EnumIoNames<LayoutTurntable.BridgeTurn> bridgeTurnEnumMap
+            = new EnumIoNames<>(LayoutTurntable.BridgeTurn.class);
+
     /**
      * Default implementation for storing the contents of a LayoutTurntable
      *
@@ -48,6 +51,10 @@ public class LayoutTurntableViewXml extends LayoutTrackViewXml {
         element.setAttribute("xcen", "" + coords.getX());
         element.setAttribute("ycen", "" + coords.getY());
         element.setAttribute("turnoutControlled", "" + (turnoutControl ? "yes" : "no"));
+        if (p.getBridgeTurn() != LayoutTurntable.BridgeTurn.LONG_END_TO_RAY) {
+            // only when not the default, so files of turntables that don't use it are unchanged
+            element.setAttribute("bridgeTurn", bridgeTurnEnumMap.outputFromEnum(p.getBridgeTurn()));
+        }
         boolean dispatcherManaged = p.isDispatcherManaged();
         if (dispatcherManaged) {
             String exitMastName = p.getExitSignalMastName();
@@ -146,6 +153,11 @@ public class LayoutTurntableViewXml extends LayoutTrackViewXml {
         a = element.getAttribute("turnoutControlled");
         if (a != null) {
             lt.setTurnoutControlled("yes".equalsIgnoreCase(a.getValue()));
+        }
+
+        a = element.getAttribute("bridgeTurn");
+        if (a != null) {
+            lt.setBridgeTurn(bridgeTurnEnumMap.inputFromString(a.getValue()));
         }
 
         a = element.getAttribute("dispatcherManaged");

@@ -201,9 +201,15 @@ public class OBlockTableAction extends AbstractTableAction<OBlock> implements Pr
         }
     }
 
+    /**
+     * Add the Options and Tables menus of the tabbed tables to the frame showing them. The Tables window calls this
+     * without actionPerformed, so it goes by whether the tabbed panel exists, not by the preference.
+     *
+     * @param f the frame showing the tabbed tables
+     */
     @Override
     public void setMenuBar(BeanTableFrame<OBlock> f) {
-        if (_tabbed) {
+        if (otp != null) {
             //final JmriJFrame finalF = f;   // needed for anonymous ActionListener class on dialogs, see TurnoutTableAction ?
             JMenuBar menuBar = f.getJMenuBar();
             if (menuBar == null) {

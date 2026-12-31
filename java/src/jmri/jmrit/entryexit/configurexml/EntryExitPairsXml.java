@@ -95,6 +95,10 @@ public class EntryExitPairsXml extends AbstractXmlAdapter {
             element.addContent(new Element("enabledoubleclick").addContent("yes"));  // NOI18N
         }
 
+        if (p.isKeepOffHeldTrack()) {
+            element.addContent(new Element("keepoffheldtrack").addContent("yes"));  // NOI18N
+        }
+
         for (int k = 0; k < editors.size(); k++) {
             LayoutEditor panel = editors.get(k);
             List<Object> nxpair = p.getSourceList(panel);
@@ -259,6 +263,10 @@ public class EntryExitPairsXml extends AbstractXmlAdapter {
 
         if (shared.getChild("enabledoubleclick") != null && shared.getChild("enabledoubleclick").getText().equals("yes")) {  // NOI18N
             eep.setEnableDoubleClick(true);
+        }
+
+        if (shared.getChild("keepoffheldtrack") != null && shared.getChild("keepoffheldtrack").getText().equals("yes")) {  // NOI18N
+            eep.setKeepOffHeldTrack(true);
         }
 
         List<Element> panelList = shared.getChildren("layoutPanel");  // NOI18N

@@ -119,6 +119,7 @@ public abstract class AbstractTurnout extends AbstractNamedBean implements
             int oldState = _commandedState;
             _commandedState = s;
             firePropertyChange(PROPERTY_COMMANDED_STATE, oldState, _commandedState);
+            putBackIfHeld(s);
         }
     }
 
@@ -455,7 +456,9 @@ public abstract class AbstractTurnout extends AbstractNamedBean implements
         _activeFeedbackType = mode;
         // release the hardware cab lockout if feedback is changed; locks
         // held by holders don't depend on the feedback mode
-        if (setHardwareLocked(CABLOCKOUT, false)) {
+        boolean cabWasLocked = _cabLockout;
+        releaseCabLockouts();
+        if (cabWasLocked) {
             firePropertyChange(PROPERTY_LOCKED, true, false);
         }
         if (oldMode != _activeFeedbackType) {
@@ -554,10 +557,10 @@ public abstract class AbstractTurnout extends AbstractNamedBean implements
      * Turnouts that have local buttons can also be locked if their
      * decoder supports it.
      * <p>
-     * Locking also locks the turnout against commands sent through JMRI, on
-     * every system, as {@link #lock(Object, int)} does, in the position it
-     * is commanded to, or else the position it is known to be in. Every caller
-     * of this method shares one holder.
+     * Where the turnout has none of the lockouts asked for, JMRI refuses its
+     * own commands to move it instead, as {@link #lock(Object, int)} does,
+     * from the position it is commanded to, or else the position it is known
+     * to be in. Every caller of this method shares one holder.
      * <p>
      * On change, fires Property Change "locked".
      *
@@ -568,20 +571,57 @@ public abstract class AbstractTurnout extends AbstractNamedBean implements
      */
     @Override
     public void setLocked(int turnoutLockout, boolean locked) {
+        setLockedFor(SHARED_LOCK_HOLDER, turnoutLockout, locked);
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * On change, fires Property Change "locked".
+     */
+    @Override
+    public void setLocked(@Nonnull Object holder, int turnoutLockout, boolean locked) {
+        setLockedFor(Objects.requireNonNull(holder, "holder"), turnoutLockout, locked);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void setLockout(@Nonnull Object holder, int turnoutLockout, boolean on) {
+        boolean wasLocked = isLocked();
+        setHardwareLocked(Objects.requireNonNull(holder, "holder"), turnoutLockout, on);
+        boolean isLocked = isLocked();
+        if (wasLocked != isLocked) {
+            firePropertyChange(PROPERTY_LOCKED, wasLocked, isLocked);
+        }
+    }
+
+    /**
+     * Lock or unlock for a holder: with the cab and push button lockouts it
+     * asks for, where the turnout has any of them, so that only JMRI can move
+     * it; and otherwise against JMRI's own commands.
+     *
+     * @param holder         the holder; {@link #SHARED_LOCK_HOLDER} for
+     *                       {@link #setLocked(int, boolean)}
+     * @param turnoutLockout the lockouts asked for or released
+     * @param locked         true to lock
+     */
+    private void setLockedFor(@Nonnull Object holder, int turnoutLockout, boolean locked) {
         boolean wasLocked = isLocked();
         boolean hardwareChanged;
         if (locked) {
             int position = lockPositionNow();
-            if (position == CLOSED || position == THROWN) {
-                lockHolder(SHARED_LOCK_HOLDER, position);
+            if (canLock(turnoutLockout)) {
+                unlockHolder(holder); // if it locked the turnout before it could be locked in this way
+            } else if (position == CLOSED || position == THROWN) {
+                lockHolder(holder, position);
             } else {
-                log.debug("turnout {} not locked by JMRI: neither commanded nor known to be closed or thrown",
-                        getDisplayName());
+                log.debug("turnout {} not locked by JMRI for {}: neither commanded nor known to be closed or thrown",
+                        getDisplayName(), describeHolder(holder));
             }
         } else {
-            unlockHolder(SHARED_LOCK_HOLDER);
+            unlockHolder(holder);
         }
-        hardwareChanged = setHardwareLocked(turnoutLockout, locked);
+        hardwareChanged = setHardwareLocked(holder, turnoutLockout, locked);
         boolean isLocked = isLocked();
         if (wasLocked != isLocked) {
             firePropertyChange(PROPERTY_LOCKED, wasLocked, isLocked);
@@ -592,34 +632,89 @@ public abstract class AbstractTurnout extends AbstractNamedBean implements
     }
 
     /**
-     * Set the cab and push button lockouts, where the hardware supports
-     * them, as {@link #setLocked(int, boolean)} did before turnouts could be
-     * locked by JMRI.
+     * The cab and push button lockouts each holder has asked for, as bits of
+     * {@link #CABLOCKOUT} and {@link #PUSHBUTTONLOCKOUT}. A lockout is on
+     * while any holder asks for it, where the hardware supports it.
+     */
+    private final Map<Object, Integer> lockoutRequests = new LinkedHashMap<>();
+
+    /**
+     * Ask for, or release, a holder's cab and push button lockouts, and set
+     * the hardware to what all the holders together ask for, where it
+     * supports them. With one holder this is what
+     * {@link #setLocked(int, boolean)} did before turnouts could be locked by
+     * JMRI.
      *
-     * @param turnoutLockout {@link #CABLOCKOUT}, {@link #PUSHBUTTONLOCKOUT} or
-     *                       both
-     * @param locked         true to lock
+     * @param holder         the holder
+     * @param turnoutLockout {@link #CABLOCKOUT}, {@link #PUSHBUTTONLOCKOUT},
+     *                       both or neither
+     * @param locked         true to ask for them, false to release them
      * @return true if a lockout was asked to change, so that
      *         {@link #setLocked(int, boolean)} fires its change as it did
      */
-    private boolean setHardwareLocked(int turnoutLockout, boolean locked) {
-        boolean changed = false;
-        if ((turnoutLockout & CABLOCKOUT) != 0 && _cabLockout != locked) {
-            changed = true;
-            _cabLockout = locked && canLock(CABLOCKOUT);
+    private boolean setHardwareLocked(@Nonnull Object holder, int turnoutLockout, boolean locked) {
+        int asked = turnoutLockout & (CABLOCKOUT | PUSHBUTTONLOCKOUT);
+        boolean changed = ((asked & CABLOCKOUT) != 0 && _cabLockout != locked)
+                || ((asked & PUSHBUTTONLOCKOUT) != 0 && _pushButtonLockout != locked);
+        int all;
+        synchronized (this) {
+            int mine = lockoutRequests.getOrDefault(holder, 0);
+            mine = locked ? (mine | asked) : (mine & ~asked);
+            if (mine == 0) {
+                lockoutRequests.remove(holder);
+            } else {
+                lockoutRequests.put(holder, mine);
+            }
+            all = 0;
+            for (int r : lockoutRequests.values()) {
+                all |= r;
+            }
         }
-        if ((turnoutLockout & PUSHBUTTONLOCKOUT) != 0
-                && _pushButtonLockout != locked) {
-            changed = true;
+        applyHardwareLockouts(all);
+        return changed;
+    }
+
+    /**
+     * Release the cab lockout every holder asked for, as a change of feedback
+     * mode does.
+     */
+    private void releaseCabLockouts() {
+        int all = 0;
+        synchronized (this) {
+            Iterator<Map.Entry<Object, Integer>> it = lockoutRequests.entrySet().iterator();
+            while (it.hasNext()) {
+                Map.Entry<Object, Integer> e = it.next();
+                int r = e.getValue() & ~CABLOCKOUT;
+                if (r == 0) {
+                    it.remove();
+                } else {
+                    e.setValue(r);
+                    all |= r;
+                }
+            }
+        }
+        applyHardwareLockouts(all);
+    }
+
+    /**
+     * Set the cab and push button lockouts to those asked for, where the
+     * hardware supports them; a change of push button lockout is sent to the
+     * layout.
+     *
+     * @param asked the lockouts asked for, as bits
+     */
+    private void applyHardwareLockouts(int asked) {
+        _cabLockout = (asked & CABLOCKOUT) != 0 && canLock(CABLOCKOUT);
+        boolean pushButton = (asked & PUSHBUTTONLOCKOUT) != 0;
+        if (pushButton != _pushButtonLockout) {
             if (canLock(PUSHBUTTONLOCKOUT)) {
-                _pushButtonLockout = locked;
+                _pushButtonLockout = pushButton;
                 // now change pushbutton lockout state on layout
                 turnoutPushbuttonLockout();
             } else {
                 _pushButtonLockout = false;
             }
         }
-        return changed;
     }
 
     /**
@@ -666,7 +761,7 @@ public abstract class AbstractTurnout extends AbstractNamedBean implements
     private static final Object SHARED_LOCK_HOLDER = new Object() {
         @Override
         public String toString() {
-            return "a lock set without its own holder (Turnout table, Route, Signal Mast Logic, Logix or LogixNG)";
+            return Bundle.getMessage("LockHolderShared");
         }
     };
 
@@ -690,9 +785,99 @@ public abstract class AbstractTurnout extends AbstractNamedBean implements
 
     /** {@inheritDoc} */
     @Override
+    public boolean lock(@Nonnull Object holder, int position, boolean putBack) {
+        boolean result = lock(holder, position);
+        synchronized (this) {
+            if (result && putBack) {
+                putBackHolders.add(holder);
+            } else if (result) {
+                putBackHolders.remove(holder);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * The holders that asked for the turnout to be put back when it is
+     * changed from outside JMRI.
+     */
+    private final Set<Object> putBackHolders = new HashSet<>();
+
+    /**
+     * A change of the commanded position that reaches the turnout while it is
+     * locked the other way can only have come from outside JMRI, since JMRI
+     * refuses its own: from the bus, or from its feedback. If a holder asked
+     * for it to be put back, command it back, once the change has been
+     * handled.
+     *
+     * @param s the commanded position it has just changed to
+     */
+    private void putBackIfHeld(int s) {
+        int locked;
+        String holders;
+        synchronized (this) {
+            locked = getLockedPosition();
+            if ((s != CLOSED && s != THROWN) || locked == UNKNOWN || s == locked
+                    || java.util.Collections.disjoint(putBackHolders, lockHolders.keySet())) {
+                return;
+            }
+            holders = describeHolders();
+        }
+        log.warn("Turnout {} was set {} from outside JMRI while held {} by {}: put back {}", getDisplayName(),
+                stateText(s), stateText(locked), holders, stateText(locked));
+        jmri.util.ThreadingUtil.runOnLayoutEventually(() -> {
+            // still held that way, and not already back
+            if (getLockedPosition() == locked && _commandedState != locked) {
+                setCommandedState(locked);
+            }
+        });
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public void unlock(@Nonnull Object holder) {
         boolean wasLocked = isLocked();
+        synchronized (this) {
+            putBackHolders.remove(holder);
+        }
         unlockHolder(holder);
+        boolean askedForLockouts;
+        synchronized (this) {
+            askedForLockouts = lockoutRequests.containsKey(holder);
+        }
+        if (askedForLockouts) {
+            setHardwareLocked(holder, CABLOCKOUT | PUSHBUTTONLOCKOUT, false);
+        }
+        if (wasLocked && !isLocked()) {
+            firePropertyChange(PROPERTY_LOCKED, true, false);
+        }
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void unlockAll() {
+        boolean wasLocked = isLocked();
+        Set<Object> oldHolders;
+        Set<Object> lockouts;
+        synchronized (this) {
+            oldHolders = new LinkedHashSet<>(lockHolders.keySet());
+            lockouts = getLockoutHolders();
+            lockHolders.clear();
+            lockoutRequests.clear();
+            putBackHolders.clear();
+        }
+        applyHardwareLockouts(0);
+        if (wasLocked) {
+            StringJoiner held = new StringJoiner(", ");
+            Set<Object> all = new LinkedHashSet<>(oldHolders);
+            all.addAll(lockouts);
+            all.forEach(h -> held.add(describeHolder(h)));
+            log.info("Turnout {} unlocked: every lock released, held by {}", getDisplayName(),
+                    all.isEmpty() ? "a cab or push button lockout" : held.toString());
+        }
+        if (!oldHolders.isEmpty()) {
+            firePropertyChange(PROPERTY_LOCK_HOLDERS, oldHolders, new LinkedHashSet<>());
+        }
         if (wasLocked && !isLocked()) {
             firePropertyChange(PROPERTY_LOCKED, true, false);
         }
@@ -758,6 +943,27 @@ public abstract class AbstractTurnout extends AbstractNamedBean implements
     @Nonnull
     public synchronized Set<Object> getLockHolders() {
         return Collections.unmodifiableSet(new LinkedHashSet<>(lockHolders.keySet()));
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    @Nonnull
+    public synchronized Set<Object> getLockoutHolders() {
+        Set<Object> holders = new LinkedHashSet<>(lockoutRequests.keySet());
+        holders.removeIf(h -> !hasLockout(h));
+        return Collections.unmodifiableSet(holders);
+    }
+
+    // whether a lockout the holder asked for is on; call it holding this turnout's lock
+    private boolean hasLockout(Object holder) {
+        int asked = lockoutRequests.getOrDefault(holder, 0);
+        return ((asked & CABLOCKOUT) != 0 && _cabLockout) || ((asked & PUSHBUTTONLOCKOUT) != 0 && _pushButtonLockout);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public synchronized boolean isLockedBy(@Nonnull Object holder) {
+        return lockHolders.containsKey(holder) || hasLockout(holder);
     }
 
     /** {@inheritDoc} */

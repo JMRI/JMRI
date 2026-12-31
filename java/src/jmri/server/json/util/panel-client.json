@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/util/panel-client.json",
     "title": "jmri-json-panel-client-message",
     "type": "object",
     "description": "Schema data object in message from client to JMRI for type \"panel\"",
@@ -7,6 +8,27 @@
         "name": {
             "type": "string",
             "description": "Name of panel for reference"
+        },
+        "userName": {
+            "type": "string",
+            "description": "Name of panel for display",
+            "readOnly": true
+        },
+        "URL": {
+            "type": "string",
+            "description": "URL to access the panel from the JMRI application web server",
+            "readOnly": true
+        },
+        "type": {
+            "type": "string",
+            "description": "Type of panel being requested",
+            "enum": [
+                "Switchboard",
+                "Panel",
+                "Control Panel",
+                "Layout"
+            ],
+            "readOnly": true
         }
     },
     "additionalProperties": false,

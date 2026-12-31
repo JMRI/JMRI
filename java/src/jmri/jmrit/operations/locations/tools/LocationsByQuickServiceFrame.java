@@ -55,10 +55,6 @@ public class LocationsByQuickServiceFrame extends OperationsFrame implements jav
         getContentPane().setLayout(new BoxLayout(getContentPane(), BoxLayout.Y_AXIS));
 
         // Set up the panels
-        JPanel pCarType = new JPanel();
-        pCarType.setLayout(new GridBagLayout());
-        pCarType.setBorder(BorderFactory.createTitledBorder(Bundle.getMessage("Type")));
-
         pLocations = new JPanel();
         pLocations.setLayout(new GridBagLayout());
         JScrollPane locationPane = new JScrollPane(pLocations);
@@ -74,7 +70,6 @@ public class LocationsByQuickServiceFrame extends OperationsFrame implements jav
         addItem(pButtons, setButton, 1, 0);
         addItem(pButtons, saveButton, 2, 0);
 
-        getContentPane().add(pCarType);
         getContentPane().add(locationPane);
         getContentPane().add(pButtons);
 
@@ -111,6 +106,14 @@ public class LocationsByQuickServiceFrame extends OperationsFrame implements jav
                     String[] id = cbt.getName().split(Location.LOC_TRACK_REGIX);
                     if (locId.equals(id[0])) {
                         cbt.setSelected(cb.isSelected());
+                }
+            }
+        } else if (cb.isSelected() && trackCheckBoxList.contains(cb)) {
+            log.debug("Checkbox track {}", cb.getText());
+            String[] id = cb.getName().split(Location.LOC_TRACK_REGIX);
+            for (JCheckBox cbl : new ArrayList<>(locationCheckBoxList)) {
+                if (cbl.getName().equals(id[0])) {
+                    cbl.setSelected(true);
                 }
             }
         }
@@ -184,6 +187,7 @@ public class LocationsByQuickServiceFrame extends OperationsFrame implements jav
                 track.addPropertyChangeListener(this);
                 JCheckBox cbt = new JCheckBox(track.getName());
                 cbt.setName(track.getId());
+                addCheckBoxAction(cbt);
                 trackCheckBoxList.add(cbt);
                 cbt.setSelected(track.isQuickServiceEnabled());
                 addItemLeft(pLocations, cbt, 1, x++);

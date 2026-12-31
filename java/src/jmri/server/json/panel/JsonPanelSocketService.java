@@ -13,6 +13,7 @@ import jmri.InstanceManager;
 import jmri.JmriException;
 import jmri.jmrit.display.Editor;
 import jmri.jmrit.display.EditorManager;
+import jmri.jmrit.display.Positionable;
 import jmri.jmrit.display.controlPanelEditor.ControlPanelEditor;
 import jmri.jmrit.display.panelEditor.PanelEditor;
 import jmri.server.json.JsonConnection;
@@ -57,6 +58,7 @@ public class JsonPanelSocketService extends JsonSocketService<JsonPanelHttpServi
             editor = requested;
             if (editor != null) {
                 editor.addPropertyChangeListener("webPanelDisplayOptions", listener);
+                editor.addPropertyChangeListener("webPanelObjectVisibility", listener);
             }
         }
         panelName = name;
@@ -64,7 +66,14 @@ public class JsonPanelSocketService extends JsonSocketService<JsonPanelHttpServi
 
     private synchronized void propertyChange(PropertyChangeEvent event) {
         String property = event.getPropertyName();
-        if (closed || editor == null || !"webPanelDisplayOptions".equals(property)) {
+        if (closed || editor == null) {
+            return;
+        }
+        if ("webPanelObjectVisibility".equals(property)) {
+            sendObjectVisibilityChanged((Positionable) event.getNewValue());
+            return;
+        }
+        if (!"webPanelDisplayOptions".equals(property)) {
             return;
         }
         if (pendingUpdate != null) {
@@ -72,6 +81,28 @@ public class JsonPanelSocketService extends JsonSocketService<JsonPanelHttpServi
         }
         pendingUpdate = UPDATE_SCHEDULER.schedule(this::sendDisplayOptionsChanged,
                 DISPLAY_UPDATE_DELAY_MS, TimeUnit.MILLISECONDS);
+    }
+
+    private void sendObjectVisibilityChanged(Positionable positionable) {
+        synchronized (this) {
+            if (closed || editor == null || panelName == null) {
+                return;
+            }
+        }
+        try {
+            boolean hidden = positionable.isHidden();
+            com.fasterxml.jackson.databind.node.ObjectNode data = connection.getObjectMapper().createObjectNode()
+                    .put("name", panelName)
+                    .put("value", "visibilityChanged")
+                    .put("objectId", Integer.toHexString(System.identityHashCode(positionable)))
+                    .put("hidden", hidden);
+            com.fasterxml.jackson.databind.node.ObjectNode message = connection.getObjectMapper().createObjectNode()
+                    .put("type", JsonPanelServiceFactory.PANEL_DISPLAY_OPTIONS);
+            message.set("data", data);
+            connection.sendMessage(message, 0);
+        } catch (IOException ignored) {
+            // The connection is closing; no further update can be delivered.
+        }
     }
 
     private void sendDisplayOptionsChanged() {
@@ -110,6 +141,7 @@ public class JsonPanelSocketService extends JsonSocketService<JsonPanelHttpServi
     private void removeEditorListeners() {
         if (editor != null) {
             editor.removePropertyChangeListener("webPanelDisplayOptions", listener);
+            editor.removePropertyChangeListener("webPanelObjectVisibility", listener);
             editor = null;
         }
     }

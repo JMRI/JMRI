@@ -19,11 +19,13 @@ if [ -r $macfile ] && [ -r $linfile ] && [ -r $winfile ]; then
     echo "found files, skipping curl"
 else
     # Download release from Jenkins and unpack
-    if ! curl -o release.zip "https://builds.jmri.org/jenkins/job/testreleases/job/$1/lastSuccessfulBuild/artifact/*zip*/archive.zip"; then
+    #if !curl -o release.zip "https://builds.jmri.org/jenkins/job/testreleases/job/$1/lastSuccessfulBuild/artifact/*zip*/archive.zip"; then
+
+    if ! wget -r -np -nH --cut-dirs=2 -R "index.html*" -P release https://www.jmri.org/packages-github/release-$1/; then
         exit
     fi
-    rm -f release/JMRI.${1}*
-    unzip -j -d release release.zip
+    #rm -f release/JMRI.${1}*
+    #unzip -j -d release release.zip
 fi
 
 cd release

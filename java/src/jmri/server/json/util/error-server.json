@@ -1,5 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://jmri.org/json/schema/v5/util/error-server.json",
     "title": "jmri-json-error-server-message",
     "type": "object",
     "description": "Data in an error message from JMRI",

@@ -7,7 +7,7 @@
 <xsl:output method="xml" encoding="utf-8"/>
 
 <!-- for QUAD-LN_S -->
-<!-- v3.02.3  -->
+<!-- v3.06.0  -->
 
 <!--  Variables ............................................................................. -->
 <!--                  ............................................................................ -->
@@ -357,6 +357,7 @@
     <xsl:param name="CV3"/>
     <xsl:param name="CV4"/>
     <xsl:param name="CV5"/>
+    <xsl:param name="CV6"/>
     <xsl:param name="TURN_ADDR"/>
     <xsl:param name="LOCK_ADDR"/>
     <xsl:param name="index"/>
@@ -416,6 +417,16 @@
                 <enumChoice choice="" />
             </enumVal>
         </variable>
+        <variable item="One Choice Enum Servo{$index} Qual 35" CV="1" mask="XXXXXXXX">
+            <qualifier>
+                <variableref>Version</variableref>
+                <relation>ge</relation>
+                <value>53</value>
+            </qualifier>
+            <enumVal>
+                <enumChoice choice="" />
+            </enumVal>
+        </variable>
         <variable item="Servo{$index} JumpStart" CV="{$CV1}" mask="XVXXXXXX" default="0" include="Quad-LN_S_v3">
             <xi:include href="http://jmri.org/xml/decoders/tvd/JumpStart.xml"/>
         </variable>
@@ -430,22 +441,44 @@
                 <relation>eq</relation>
                 <value>0</value>
             </qualifier>
-            <variable item="Servo{$index} Speed" CV="{$CV1}" mask="XXVVVVVV" default="4">
-                <decVal max="63" />
-            </variable>
+            <variables>
+                <variable item="Servo{$index} Speed" CV="{$CV1}" mask="XXVVVVVV" default="4">
+                    <decVal max="63" />
+                </variable>
+            </variables>
         </variables>
         <variable item="Servo{$index} DriveOff" CV="{$CV2}" mask="VXXXXXXX" default="0" include="Quad-LN_S_v3">
             <xi:include href="http://jmri.org/xml/decoders/tvd/DriveOff.xml"/>
         </variable>
 
-        <variable item="Servo{$index} Closed" CV="{$CV3},{$CV3 +1}" mask="VVVVVVVV XXXXVVVV" default="1260" comment="range 0-2400">
-            <splitVal max="2400" />
-        </variable>
+        <variables>
+            <qualifier>
+                <variableref>Version</variableref>
+                <relation>ge</relation>
+                <value>54</value>
+            </qualifier>
+            <variable item="Servo{$index} Closed36" CV="{$CV3},{$CV3 +1}" mask="VVVVVVVV XXXXVVVV" default="1460" comment="range 0-2800">
+                <splitVal max="2800" />
+            </variable>
+            <variable item="Servo{$index} Thrown36" CV="{$CV4},{$CV4 +1}" mask="VVVVVVVV XXXXVVVV" default="1340" comment="range 0-2800">
+                <splitVal max="2800" />
+            </variable>
+        </variables>
+        <variables>
+            <qualifier>
+                <variableref>Version</variableref>
+                <relation>lt</relation>
+                <value>54</value>
+            </qualifier>
+            <variable item="Servo{$index} Closed" CV="{$CV3},{$CV3 +1}" mask="VVVVVVVV XXXXVVVV" default="1260" comment="range 0-2400">
+                <splitVal max="2400" />
+            </variable>
+            <variable item="Servo{$index} Thrown" CV="{$CV4},{$CV4 +1}" mask="VVVVVVVV XXXXVVVV" default="1140" comment="range 0-2400">
+                <splitVal max="2400" />
+            </variable>
+        </variables>
         <variable item="Servo{$index} Directional Speed" CV="{$CV3 +1}" mask="VXXXXXXX" default="0">
             <xi:include href="http://jmri.org/xml/decoders/tvd/DirectionalSpeed.xml"/>
-        </variable>
-        <variable item="Servo{$index} Thrown" CV="{$CV4},{$CV4 +1}" mask="VVVVVVVV XXXXVVVV" default="1140" comment="range 0-2400">
-            <splitVal max="2400" />
         </variable>
         <variables>
             <qualifier>
@@ -470,10 +503,31 @@
                     <relation>eq</relation>
                     <value>0</value>
                 </qualifier>
-                <variable item="Servo{$index} Thrown Speed" CV="{$CV2}" mask="XXVVVVVV" default="4">
-                    <decVal max="63" />
-                </variable>
+                <variables>
+                    <variable item="Servo{$index} Thrown Speed" CV="{$CV2}" mask="XXVVVVVV" default="4">
+                        <decVal max="63" />
+                    </variable>
+                </variables>
             </variables>
+        </variables>
+        <variables>
+            <qualifier>
+                <variableref>Version</variableref>
+                <relation>ge</relation>
+                <value>53</value>
+            </qualifier>
+            <variable item="Servo{$index} Closed Semaphore" CV="{$CV6}" mask="XXXXXXXV" default="0" >
+                <enumVal>
+                    <enumChoice choice="Disable"/>
+                    <enumChoice choice="Enable"/>
+                </enumVal>
+            </variable>
+            <variable item="Servo{$index} Thrown Semaphore" CV="{$CV6}" mask="XXXXXXVX" default="0" >
+                <enumVal>
+                    <enumChoice choice="Disable"/>
+                    <enumChoice choice="Enable"/>
+                </enumVal>
+            </variable>
         </variables>
     </variables>
     <variables>
@@ -514,6 +568,7 @@
   <xsl:param name="CV3" select="273"/>
   <xsl:param name="CV4" select="289"/>
   <xsl:param name="CV5" select="305"/>
+  <xsl:param name="CV6" select="445"/>
   <xsl:param name="SERVO_TURN_ADDR" select="33"/>
   <xsl:param name="SERVO_LOCK_ADDR" select="41"/>
   <xsl:param name="index" select="1"/>
@@ -526,6 +581,7 @@
       <xsl:with-param name="CV3" select="$CV3"/>
       <xsl:with-param name="CV4" select="$CV4"/>
       <xsl:with-param name="CV5" select="$CV5"/>
+      <xsl:with-param name="CV6" select="$CV6"/>
       <xsl:with-param name="TURN_ADDR" select="$SERVO_TURN_ADDR"/>
       <xsl:with-param name="LOCK_ADDR" select="$SERVO_LOCK_ADDR"/>
       <xsl:with-param name="index" select="$index"/>
@@ -538,6 +594,7 @@
       <xsl:with-param name="CV3" select="$CV3+2"/>
       <xsl:with-param name="CV4" select="$CV4+2"/>
       <xsl:with-param name="CV5" select="$CV5+2"/>
+      <xsl:with-param name="CV6" select="$CV6+1"/>
       <xsl:with-param name="index" select="$index+1"/>
       <xsl:with-param name="pin" select="$pin+1"/>
     </xsl:call-template>
@@ -550,6 +607,7 @@
   <xsl:param name="CV3" select="281"/>
   <xsl:param name="CV4" select="297"/>
   <xsl:param name="CV5" select="313"/>
+  <xsl:param name="CV6" select="449"/>
   <xsl:param name="MAIN_TURN_ADDR" select="35"/>
   <xsl:param name="MAIN_LOCK_ADDR" select="43"/>
   <xsl:param name="index" select="5"/>
@@ -562,6 +620,7 @@
       <xsl:with-param name="CV3" select="$CV3"/>
       <xsl:with-param name="CV4" select="$CV4"/>
       <xsl:with-param name="CV5" select="$CV5"/>
+      <xsl:with-param name="CV6" select="$CV6"/>
       <xsl:with-param name="TURN_ADDR" select="$MAIN_TURN_ADDR"/>
       <xsl:with-param name="LOCK_ADDR" select="$MAIN_LOCK_ADDR"/>
       <xsl:with-param name="index" select="$index"/>
@@ -574,6 +633,7 @@
       <xsl:with-param name="CV3" select="$CV3+2"/>
       <xsl:with-param name="CV4" select="$CV4+2"/>
       <xsl:with-param name="CV5" select="$CV5+2"/>
+      <xsl:with-param name="CV6" select="$CV6+1"/>
       <xsl:with-param name="index" select="$index+1"/>
       <xsl:with-param name="pin" select="$pin+1"/>
     </xsl:call-template>
@@ -586,6 +646,7 @@
   <xsl:param name="CV3" select="397"/>
   <xsl:param name="CV4" select="413"/>
   <xsl:param name="CV5" select="429"/>
+  <xsl:param name="CV6" select="453"/>
   <xsl:param name="AUX_TURN_ADDR" select="37"/>
   <xsl:param name="AUX_LOCK_ADDR" select="45"/>
   <xsl:param name="index" select="9"/>
@@ -598,6 +659,7 @@
       <xsl:with-param name="CV3" select="$CV3"/>
       <xsl:with-param name="CV4" select="$CV4"/>
       <xsl:with-param name="CV5" select="$CV5"/>
+      <xsl:with-param name="CV6" select="$CV6"/>
       <xsl:with-param name="TURN_ADDR" select="$AUX_TURN_ADDR"/>
       <xsl:with-param name="LOCK_ADDR" select="$AUX_LOCK_ADDR"/>
       <xsl:with-param name="index" select="$index"/>
@@ -610,6 +672,7 @@
       <xsl:with-param name="CV3" select="$CV3+2"/>
       <xsl:with-param name="CV4" select="$CV4+2"/>
       <xsl:with-param name="CV5" select="$CV5+2"/>
+      <xsl:with-param name="CV6" select="$CV6+1"/>
       <xsl:with-param name="index" select="$index+1"/>
       <xsl:with-param name="pin" select="$pin+1"/>
     </xsl:call-template>
@@ -622,6 +685,7 @@
   <xsl:param name="CV3" select="405"/>
   <xsl:param name="CV4" select="421"/>
   <xsl:param name="CV5" select="437"/>
+  <xsl:param name="CV6" select="457"/>
   <xsl:param name="EXP_TURN_ADDR" select="39"/>
   <xsl:param name="EXP_LOCK_ADDR" select="47"/>
   <xsl:param name="index" select="13"/>
@@ -634,6 +698,7 @@
       <xsl:with-param name="CV3" select="$CV3"/>
       <xsl:with-param name="CV4" select="$CV4"/>
       <xsl:with-param name="CV5" select="$CV5"/>
+      <xsl:with-param name="CV6" select="$CV6"/>
       <xsl:with-param name="TURN_ADDR" select="$EXP_TURN_ADDR"/>
       <xsl:with-param name="LOCK_ADDR" select="$EXP_LOCK_ADDR"/>
       <xsl:with-param name="index" select="$index"/>
@@ -646,6 +711,7 @@
       <xsl:with-param name="CV3" select="$CV3+2"/>
       <xsl:with-param name="CV4" select="$CV4+2"/>
       <xsl:with-param name="CV5" select="$CV5+2"/>
+      <xsl:with-param name="CV6" select="$CV6+1"/>
       <xsl:with-param name="index" select="$index+1"/>
       <xsl:with-param name="pin" select="$pin+1"/>
     </xsl:call-template>
@@ -1248,8 +1314,16 @@
       <tooltip>0=full CCW, 2400=full CW</tooltip>
       <label>Closed Position</label>
    </display>
+   <display item="Servo{$index} Closed36">
+      <tooltip>0=full CCW, 2800=full CW</tooltip>
+      <label>Closed Position</label>
+   </display>
    <display item="Servo{$index} Thrown">
       <tooltip>0=full CCW, 2400=full CW</tooltip>
+      <label>Thrown Position</label>
+   </display>
+   <display item="Servo{$index} Thrown36">
+      <tooltip>0=full CCW, 2800=full CW</tooltip>
       <label>Thrown Position</label>
    </display>
    <display item="Servo{$index} JumpStart">
@@ -1279,6 +1353,18 @@
    <display item="Servo{$index} Thrown RapidStart">
       <tooltip>increases speed during initial movement</tooltip>
       <label>Thrown RapidStart</label>
+   </display>
+   <label label=" "/>   
+   <display item="One Choice Enum Servo{$index} Qual 35" format="onradiobutton" layout="right">
+      <label>SEMAPHORE EFFECT</label>
+   </display>
+    <display item="Servo{$index} Closed Semaphore" format="checkbox">
+      <tooltip>Special semaphore effect when Closed</tooltip>
+      <label>Closed Effect</label>
+   </display>
+  <display item="Servo{$index} Thrown Semaphore" format="checkbox">
+      <tooltip>Special semaphore effect when Thrown</tooltip>
+      <label>Thrown Effect</label>
    </display>
    <label label=" "/>   
    <display item="One Choice Enum" format="onradiobutton" layout="right">
@@ -2123,7 +2209,7 @@
  <!--install panes -->
  <xsl:template match="label[text='Decoder Transform File Version: x.xx.x']">
     <label>
-        <text>Decoder Transform File Version: 3.03.2</text>
+        <text>Decoder Transform File Version: 3.06.0</text>
     </label>
  </xsl:template>
 

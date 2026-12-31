@@ -14,7 +14,9 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
+import javax.swing.JSpinner;
 import javax.swing.JTextField;
+import javax.swing.SpinnerNumberModel;
 
 /**
  * A very specific dialog for editing the properties of a ControlPanel object.
@@ -42,6 +44,8 @@ public class ControlPanelPropertyEditor extends JDialog {
     private JCheckBox trackBox;
     private JCheckBox speedStepBoxVisibleBox;
     private JTextField functionSwitchSlider;
+    private JSpinner momentumAccel;
+    private JSpinner momentumDecel;
 
     private int _displaySlider;
 
@@ -117,6 +121,21 @@ public class ControlPanelPropertyEditor extends JDialog {
         constraints.gridx = 1;
         propertyPanel.add(functionSwitchSlider, constraints);
 
+        momentumAccel = new JSpinner(new SpinnerNumberModel(0.0, 0.0, ControlPanel.MOMENTUM_MAX_SECONDS, 0.5));
+        momentumDecel = new JSpinner(new SpinnerNumberModel(0.0, 0.0, ControlPanel.MOMENTUM_MAX_SECONDS, 0.5));
+        momentumAccel.setToolTipText(Bundle.getMessage("MomentumToolTip"));
+        momentumDecel.setToolTipText(Bundle.getMessage("MomentumToolTip"));
+        constraints.gridy = 7;
+        constraints.gridx = 0;
+        propertyPanel.add(new JLabel(Bundle.getMessage("MomentumAccel")), constraints);
+        constraints.gridx = 1;
+        propertyPanel.add(momentumAccel, constraints);
+        constraints.gridy = 8;
+        constraints.gridx = 0;
+        propertyPanel.add(new JLabel(Bundle.getMessage("MomentumDecel")), constraints);
+        constraints.gridx = 1;
+        propertyPanel.add(momentumDecel, constraints);
+
         displaySlider.addActionListener((ActionEvent e) -> {
             displaySlider.setSelected(true);
             displaySteps.setSelected(false);
@@ -175,6 +194,8 @@ public class ControlPanelPropertyEditor extends JDialog {
             control.setSwitchSliderFunction(functionSwitchSlider.getText());
             control.setSpeedController(_displaySlider);
             control.setHideSpeedStep(speedStepBoxVisibleBox.isSelected());
+            control.setMomentum(((Number) momentumAccel.getValue()).floatValue(),
+                    ((Number) momentumDecel.getValue()).floatValue());
         }
     }
 
@@ -202,6 +223,8 @@ public class ControlPanelPropertyEditor extends JDialog {
         trackBox.setSelected(control.getTrackSlider());
         speedStepBoxVisibleBox.setSelected(control.getHideSpeedStep() );
         functionSwitchSlider.setText(control.getSwitchSliderFunction());
+        momentumAccel.setValue((double) control.getMomentumAccel());
+        momentumDecel.setValue((double) control.getMomentumDecel());
     }
         
     /**

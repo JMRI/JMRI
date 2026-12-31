@@ -170,7 +170,11 @@ public class PositionableJComponent extends JComponent implements Positionable {
 
     @Override
     public void setHidden(boolean hide) {
-        _hidden = hide;
+        if (_hidden != hide) {
+            _hidden = hide;
+            showHidden();
+            PositionablePopupUtil.notifyWebPanelObjectVisibilityChanged(this);
+        }
     }
 
     @Override

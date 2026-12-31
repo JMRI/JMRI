@@ -21,6 +21,7 @@ import jmri.jmrit.roster.RosterEntry;
 import jmri.jmrit.throttle.ThrottleFrameManager;
 import jmri.jmrit.throttle.interfaces.AddressListener;
 import jmri.jmrit.throttle.preferences.ThrottlesPreferences;
+import jmri.jmrix.ThrottleSpeedLimits;
 import jmri.util.FileUtil;
 import jmri.util.MouseInputAdapterInstaller;
 import jmri.util.swing.JmriMouseAdapter;
@@ -173,7 +174,65 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
         throttleManager = tm;
         initGUI(withPopupMenu);
         InstanceManager.getDefault(ThrottlesPreferences.class).addPropertyChangeListener(this);
+        InstanceManager.getDefault(ThrottleSpeedLimits.class).addPropertyChangeListener(
+                ThrottleSpeedLimits.PROPERTY_LIMIT, limitListener);
         applyPreferences();
+    }
+
+    /**
+     * Shows why the loco is limited, while it is: the speed it is limited to
+     * and the reason. Hidden when it is not limited.
+     */
+    private final JLabel limitLabel = new JLabel();
+
+    private final PropertyChangeListener limitListener = e -> {
+        DccThrottle t = throttle;
+        if (t != null && t.getLocoAddress().equals(e.getNewValue())) {
+            ThreadingUtil.runOnGUIEventually(this::showLimit);
+        }
+    };
+
+    /**
+     * Show or hide the loco's speed limit and its reason.
+     */
+    void showLimit() {
+        DccThrottle t = throttle;
+        showLimit(t != null && t.getIsForward());
+    }
+
+    /**
+     * Show or hide the loco's speed limit and its reason, for a direction:
+     * a limit may apply one way only, such as towards track another train
+     * holds.
+     *
+     * @param forward the direction the throttle is set to
+     */
+    private void showLimit(boolean forward) {
+        DccThrottle t = throttle;
+        ThrottleSpeedLimits limits = InstanceManager.getDefault(ThrottleSpeedLimits.class);
+        float limit = t == null ? Float.NaN : limits.getSpeedLimit(t.getLocoAddress(), forward);
+        String reason = t == null ? null : limits.getReason(t.getLocoAddress(), forward);
+        if (Float.isNaN(limit) || reason == null) {
+            limitLabel.setText("");
+            limitLabel.setToolTipText(null);
+            limitLabel.setVisible(false);
+            return;
+        }
+        String text = limit <= 0.0f
+                ? Bundle.getMessage("SpeedLimitStop", reason)
+                : Bundle.getMessage("SpeedLimitTo", Math.round(limit * 100), reason);
+        limitLabel.setText(text);
+        limitLabel.setToolTipText(text);
+        limitLabel.setVisible(true);
+    }
+
+    /**
+     * @return the text shown for the loco's speed limit, or empty if it is
+     *         not limited
+     * @since 5.19.4
+     */
+    public String getLimitText() {
+        return limitLabel.isVisible() ? limitLabel.getText() : "";
     }
 
     /*
@@ -195,7 +254,10 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
     }
 
     public void dispose() {
+        cancelMomentum();
         InstanceManager.getDefault(ThrottlesPreferences.class).removePropertyChangeListener(this);
+        InstanceManager.getDefault(ThrottleSpeedLimits.class).removePropertyChangeListener(
+                ThrottleSpeedLimits.PROPERTY_LIMIT, limitListener);
         if (addressPanel != null) {
             addressPanel.removeAddressListener(this);
             addressPanel = null;
@@ -679,6 +741,10 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
         speedControlPanel.setOpaque(false);
         speedPanel.add(speedControlPanel, BorderLayout.CENTER);
 
+        limitLabel.setVisible(false);
+        limitLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        speedPanel.add(limitLabel, BorderLayout.SOUTH);
+
         sliderPanel = new JPanel();
         sliderPanel.setOpaque(false);
 
@@ -798,7 +864,7 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
                         log.debug("stateChanged: slider pos: {} speed: {}", speedSlider.getValue(), newSpeed);
                     }
                     if (sliderPanel.isVisible() && throttle != null) {
-                        throttle.setSpeedSetting(newSpeed);
+                        sendSpeed(newSpeed);
                     }
                     speedSpinnerModel.setValue(speedSlider.getValue());
                     if (forwardButton.isSelected()) {
@@ -835,7 +901,7 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
                         log.debug("stateChanged: slider pos: {} speed: {} dir: {}", speedSliderContinuous.getValue(), newSpeed, newDir);
                     }
                     if (speedSliderContinuousPanel.isVisible() && throttle != null) {
-                        throttle.setSpeedSetting(newSpeed);
+                        sendSpeed(newSpeed);
                         if ((newSpeed > 0) && (newDir != forwardButton.isSelected())) {
                             throttle.setIsForward(newDir);
                         }
@@ -862,7 +928,7 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
                 }
                 if (throttle != null) {
                     if (spinnerPanel.isVisible()) {
-                        throttle.setSpeedSetting(newSpeed);
+                        sendSpeed(newSpeed);
                     }
                     speedSlider.setValue(((Integer) speedSpinner.getValue()));
                     if (forwardButton.isSelected()) {
@@ -1010,6 +1076,7 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
         if (this.throttle == null) {
             return;
         }
+        cancelMomentum(); // an emergency stop is at once
         internalAdjust = true;
         throttle.setSpeedSetting(-1);
         speedSlider.setValue(0);
@@ -1022,6 +1089,7 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
         if (this.throttle == null) {
             return;
         }
+        cancelMomentum(); // the Stop button is at once too
         internalAdjust = true;
         throttle.setSpeedSetting(0);
         speedSlider.setValue(0);
@@ -1152,19 +1220,32 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
             return;
         }
         log.debug("Property change event received {} / {}", e.getPropertyName(), e.getNewValue());
+        if (e.getPropertyName().equals(Throttle.SPEEDSETTING) && momentumTimer != null
+                && momentumSent((Float) e.getNewValue())) {
+            // the speed this panel's momentum is sending on the way to the
+            // speed set: the controls keep showing the speed set
+            throttleFrameManager.getThrottlesListPanel().getTableModel().fireTableDataChanged();
+            return;
+        }
+        if (e.getPropertyName().equals(Throttle.SPEEDSETTING) && momentumTimer != null) {
+            // something else set the speed, such as an emergency stop from
+            // another throttle or from automation: that wins
+            cancelMomentum();
+        }
         if (e.getPropertyName().equals(Throttle.SPEEDSETTING)) {
             float speed = ((Float) e.getNewValue());
             log.debug("Throttle panel speed updated to {} increment {}", speed,
                     throttle.getSpeedIncrement());
             setSpeedValues( throttle.getSpeedIncrement(), speed);
-            throttleFrameManager.getThrottlesListPanel().getTableModel().fireTableDataChanged();
+            throttleFrameManager.getThrottlesListPanel().getTableModel().fireThrottleChanged(throttle);
         } else if (e.getPropertyName().equals(Throttle.SPEEDSTEPS)) {
             SpeedStepMode steps = (SpeedStepMode)e.getNewValue();
             setSpeedStepsMode(steps);
         } else if (e.getPropertyName().equals(Throttle.ISFORWARD)) {
             boolean Forward = ((Boolean) e.getNewValue());
             setIsForward(Forward);
-            throttleFrameManager.getThrottlesListPanel().getTableModel().fireTableDataChanged();
+            showLimit(Forward); // a limit may apply one way only
+            throttleFrameManager.getThrottlesListPanel().getTableModel().fireThrottleChanged(throttle);
         } else if (e.getPropertyName().equals(switchSliderFunction)) {
             if ((Boolean) e.getNewValue()) { // switch only if displaying sliders
                 updateSlidersLabelDisplay();
@@ -1272,6 +1353,154 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
     }
 
     /**
+     * Seconds this window's momentum takes to go from stop to full speed;
+     * 0 (the default) for none, so the speed set is sent at once.
+     */
+    private float momentumAccelSeconds = 0.0f;
+
+    /**
+     * Seconds this window's momentum takes to go from full speed to stop; 0
+     * (the default) for none.
+     */
+    private float momentumDecelSeconds = 0.0f;
+
+    /**
+     * The longest momentum offered, in seconds.
+     *
+     * @since 5.19.2
+     */
+    public static final float MOMENTUM_MAX_SECONDS = 120.0f;
+
+    /** How often momentum sends the next speed, in milliseconds. */
+    static final int MOMENTUM_STEP_MS = 100;
+
+    private javax.swing.Timer momentumTimer = null;
+    private float momentumTarget = 0.0f;
+    private float momentumSpeed = 0.0f;
+    // the last few speeds momentum sent, to tell its own changes, which a
+    // throttle may report a little later, from anyone else's
+    private final java.util.ArrayDeque<Float> momentumSentSpeeds = new java.util.ArrayDeque<>();
+
+    private boolean momentumSent(float speed) {
+        for (float sent : momentumSentSpeeds) {
+            if (Math.abs(speed - sent) <= throttle.getSpeedIncrement()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Set this window's momentum, as a model of a train's weight: the speed
+     * set with the slider or spinner is reached gradually, at these rates.
+     * The emergency stop and the Stop button still act at once.
+     *
+     * @param accelSeconds seconds from stop to full speed, 0 for none
+     * @param decelSeconds seconds from full speed to stop, 0 for none
+     * @since 5.19.2
+     */
+    public void setMomentum(float accelSeconds, float decelSeconds) {
+        momentumAccelSeconds = Math.max(0.0f, Math.min(MOMENTUM_MAX_SECONDS, accelSeconds));
+        momentumDecelSeconds = Math.max(0.0f, Math.min(MOMENTUM_MAX_SECONDS, decelSeconds));
+        if (momentumAccelSeconds == 0 && momentumDecelSeconds == 0 && momentumTimer != null) {
+            // finish at once at the speed set
+            float target = momentumTarget;
+            cancelMomentum();
+            if (throttle != null) {
+                throttle.setSpeedSetting(target);
+            }
+        }
+    }
+
+    /**
+     * @return seconds from stop to full speed; 0 for no momentum
+     * @since 5.19.2
+     */
+    public float getMomentumAccel() {
+        return momentumAccelSeconds;
+    }
+
+    /**
+     * @return seconds from full speed to stop; 0 for no momentum
+     * @since 5.19.2
+     */
+    public float getMomentumDecel() {
+        return momentumDecelSeconds;
+    }
+
+    private static float readSeconds(Attribute a) {
+        if (a == null) {
+            return 0.0f;
+        }
+        try {
+            return Math.max(0.0f, Math.min(MOMENTUM_MAX_SECONDS, a.getFloatValue()));
+        } catch (org.jdom2.DataConversionException ex) {
+            return 0.0f;
+        }
+    }
+
+    /**
+     * Send a speed set with this window's controls: at once, or gradually
+     * with momentum.
+     */
+    private void sendSpeed(float newSpeed) {
+        if (throttle == null) {
+            return;
+        }
+        if (momentumAccelSeconds == 0 && momentumDecelSeconds == 0) {
+            throttle.setSpeedSetting(newSpeed);
+            return;
+        }
+        momentumTarget = newSpeed;
+        if (momentumTimer == null) {
+            momentumSpeed = Math.max(0.0f, throttle.getSpeedSetting());
+            momentumTimer = new javax.swing.Timer(MOMENTUM_STEP_MS, e -> momentumStep());
+            momentumTimer.start();
+        }
+        momentumStep(); // the first change straight away
+    }
+
+    /** Send the next speed on the way to the speed set. On the GUI thread. */
+    private void momentumStep() {
+        if (throttle == null) {
+            cancelMomentum();
+            return;
+        }
+        float seconds = momentumTarget > momentumSpeed ? momentumAccelSeconds : momentumDecelSeconds;
+        float next = momentumTarget;
+        boolean reached = true;
+        if (seconds > 0) {
+            float change = MOMENTUM_STEP_MS / 1000.0f / seconds; // a fraction of full speed
+            if (momentumTarget > momentumSpeed + change) {
+                next = momentumSpeed + change;
+                reached = false;
+            } else if (momentumTarget < momentumSpeed - change) {
+                next = momentumSpeed - change;
+                reached = false;
+            }
+        }
+        if (reached) {
+            // the controls show the speed set already; the last change can
+            // update them as usual
+            cancelMomentum();
+        }
+        momentumSpeed = next;
+        momentumSentSpeeds.addLast(next);
+        if (momentumSentSpeeds.size() > 5) {
+            momentumSentSpeeds.removeFirst();
+        }
+        throttle.setSpeedSetting(next);
+    }
+
+    private void cancelMomentum() {
+        if (momentumTimer != null) {
+            momentumTimer.stop();
+            momentumTimer = null;
+        }
+        momentumSentSpeeds.clear();
+    }
+
+    /**
      * Collect the prefs of this object into XML Element
      * <ul>
      * <li> Window prefs
@@ -1287,6 +1516,12 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
         me.setAttribute("trackSliderMinInterval", String.valueOf(this.trackSliderMinInterval));
         me.setAttribute("switchSliderOnFunction", switchSliderFunction != null ? switchSliderFunction : "Fxx");
         me.setAttribute("hideSpeedStep", String.valueOf(this.hideSpeedStep));
+        if (momentumAccelSeconds > 0) { // saved only when used
+            me.setAttribute("momentumAccel", String.valueOf(momentumAccelSeconds));
+        }
+        if (momentumDecelSeconds > 0) {
+            me.setAttribute("momentumDecel", String.valueOf(momentumDecelSeconds));
+        }
         return me;
     }
 
@@ -1310,6 +1545,8 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
             // in this case, recover by displaying the speed slider.
             this.setSpeedController(SLIDERDISPLAY);
         }
+        momentumAccelSeconds = readSeconds(e.getAttribute("momentumAccel"));
+        momentumDecelSeconds = readSeconds(e.getAttribute("momentumDecel"));
         Attribute tsAtt = e.getAttribute("trackSlider");
         if (tsAtt != null) {
             try {
@@ -1381,6 +1618,7 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
             prevShuntingFn = null;
         }
         setEnabled(false);
+        showLimit();
     }
 
     private void addressThrottleFound() {
@@ -1389,6 +1627,7 @@ public class ControlPanel extends JPanel implements PropertyChangeListener, Addr
         setSpeedStepsMode(throttle.getSpeedStepMode());
         setSpeedValues(throttle.getSpeedIncrement(), throttle.getSpeedSetting());
         throttle.addPropertyChangeListener(this);
+        showLimit();
     }
 
     @Override

@@ -311,6 +311,7 @@ public abstract class AbstractPanelServlet extends HttpServlet {
     protected Element positionableElement(@Nonnull Positionable sub) {
         Element e = ConfigXmlManager.elementFromObject(sub);
         if (e != null) {
+            e.setAttribute("webObjectId", Integer.toHexString(System.identityHashCode(sub)));
             switch (e.getName()) {
                 case "signalmasticon":
                     e.addContent(getSignalMastIconsElement(e.getAttributeValue("signalmast"),

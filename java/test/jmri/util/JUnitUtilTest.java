@@ -3,9 +3,11 @@ package jmri.util;
 import jmri.*;
 
 import org.junit.jupiter.api.*;
+import org.opentest4j.AssertionFailedError;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -53,6 +55,19 @@ public class JUnitUtilTest {
     @Test
     public void testWaitForTextNotInvoked() {
         JUnitUtil.waitFor( () -> true, () -> "Should not call failure method " + failTest());
+    }
+
+    @Test
+    public void testLeftShutDownTaskNamesWhatItHolds() {
+        StringBuilder held = new StringBuilder();
+        Runnable task = () -> held.append("shut down");
+        ShutDownManager sdm = InstanceManager.getDefault(ShutDownManager.class);
+        sdm.register(task);
+
+        AssertionFailedError e = assertThrows(AssertionFailedError.class, JUnitUtil::checkShutDownManager);
+        assertTrue(e.getMessage().contains("left registered shutdown runnable"), e.getMessage());
+        assertTrue(e.getMessage().endsWith(", holding java.lang.StringBuilder"), e.getMessage());
+        sdm.deregister(task);
     }
 
     private String failTest() {
