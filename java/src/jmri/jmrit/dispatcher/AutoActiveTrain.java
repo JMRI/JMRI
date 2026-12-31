@@ -4167,8 +4167,9 @@ public class AutoActiveTrain implements ThrottleListener {
      * (the head entering a Block, the tail leaving one) then plans the rest of
      * the stop again from where the train is, as for a Section's stop point.
      * The place is the one the stop by speed profile slows to: the length
-     * left from the start of the Block the head is in, times the Stop by
-     * Speed Profile percentage, less the distance the train runs at its speed
+     * left from the start of the Block the head is in, times the train's Stop
+     * by Speed Profile percentage and the one its Transit has for the Section,
+     * less the distance the train runs at its speed
      * in the Stop by Speed Profile Response Time and the speed profile's
      * overrun time, as a stop by speed profile allows for them.
      *
@@ -4187,7 +4188,7 @@ public class AutoActiveTrain implements ThrottleListener {
         if (sectionLength <= 0.0f || remaining <= 0.0f) {
             return -1.0f;
         }
-        float distanceMm = sectionLength - remaining + remaining * _stopBySpeedProfileAdjust;
+        float distanceMm = sectionLength - remaining + remaining * stopBySpeedProfilePart();
         DccThrottle throttle = _throttle;
         if (throttle != null && re != null && re.getSpeedProfile() != null) {
             RosterSpeedProfile profile = re.getSpeedProfile();
@@ -4199,6 +4200,20 @@ public class AutoActiveTrain implements ThrottleListener {
         log.debug("{}: stop by speed profile {}mm into Section {}, planned as a stop by distance",
                 _activeTrain.getTrainName(), distanceMm, _currentAllocatedSection.getSection().getDisplayName(USERSYS));
         return distanceMm;
+    }
+
+    /**
+     * The part of the length left in the Section over which a stop, or a
+     * change of speed, by speed profile is made: the train's Stop by Speed
+     * Profile percentage, times the one its Transit has for the Section, for
+     * the way the train goes through the Transit.
+     *
+     * @return the part, 1 for all of it
+     */
+    private float stopBySpeedProfilePart() {
+        TransitSection ts = _currentAllocatedSection.getTransitSection();
+        return _stopBySpeedProfileAdjust
+                * (_activeTrain.isTransitReversed() ? ts.getRevStopPerCent() : ts.getFwdStopPerCent());
     }
 
     /**
@@ -6789,10 +6804,7 @@ public class AutoActiveTrain implements ThrottleListener {
         }
         _autoEngineer.slowToStop(false);
 
-        float stoppingDistanceAdjust =  _stopBySpeedProfileAdjust *
-                ( _activeTrain.isTransitReversed() ?
-                        _currentAllocatedSection.getTransitSection().getRevStopPerCent() :
-                            _currentAllocatedSection.getTransitSection().getFwdStopPerCent());
+        float stoppingDistanceAdjust = stopBySpeedProfilePart();
         log.debug("stoppingDistanceAdjust[{}] isReversed[{}] stopBySpeedProfileAdjust[{}]",stoppingDistanceAdjust,
                 _activeTrain.isTransitReversed(),_stopBySpeedProfileAdjust );
         float stopOver = stopBySpeedProfile ? lengthToStopIn(stoppingDistanceAdjust) : 0.0f;

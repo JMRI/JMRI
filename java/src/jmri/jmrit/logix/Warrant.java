@@ -131,7 +131,8 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
     private boolean _runBlind; // Unable to use block detection, must run on et only
     private boolean _shareRoute;// only allocate one block at a time for sharing route.
     private boolean _addTracker;    // start tracker when warrant ends normally.
-    private boolean _haltStart;     // Hold train in Origin block until Resume command
+    private boolean _haltStart;     // Hold train in Origin block until Resume command: the user's choice
+    private boolean _darkStart;     // the same for this run, as nothing shows the train in its dark Origin block
     private boolean _noRamp; // do not ramp speed changes. make immediate speed change when entering approach block.
     private boolean _nxWarrant = false;
 
@@ -198,7 +199,7 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
             "RunningLate", "WaitingForStart", "RecordingScript", "StopPending"};
 
     static final float BUFFER_DISTANCE = 50*12*25.4F / WarrantPreferences.getDefault().getLayoutScale(); // 50 scale feet for safety distance
-    protected static boolean _trace = WarrantPreferences.getDefault().getTrace();
+    protected static volatile boolean _trace = WarrantPreferences.getDefault().getTrace();
 
     // Speed states: steady, increasing, decreasing
     static final int AT_SPEED = 1;
@@ -504,6 +505,16 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
 
     public void setAddTracker (boolean set) {
         _addTracker = set;
+    }
+
+    /**
+     * Start or stop tracing what warrants do in the log, those running
+     * included.
+     *
+     * @param trace true to trace
+     */
+    static void setTrace(boolean trace) {
+        _trace = trace;
     }
 
     public void setHaltStart (boolean set) {
@@ -1041,6 +1052,7 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
             return _message;
         }
         _delayStart = false;
+        _darkStart = false;
         _lost = false;
         _overrun = false;
         clearWaitFlags(true);
@@ -1076,7 +1088,7 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
             _runMode = mode;
             OBlock b = getBlockAt(0);
             if (b.isDark()) {
-                _haltStart = true;
+                _darkStart = true;
             } else if (!b.isOccupied()) {
                 // continuing with no occupation of starting block
                 _idxCurrentOrder = -1;
@@ -1528,7 +1540,7 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
             if (_tempRunBlind) {
                 _engineer.setRunOnET(true);
             }
-            if (_delayStart || _haltStart) {
+            if (_delayStart || _haltStart || _darkStart) {
                 _engineer.setHalt(true);    // throttle already at 0
                 // user must explicitly start train (resume) in a dark block
                 fireRunStatus(PROPERTY_READY_TO_RUN, -1, 0);   // ready to start msg
