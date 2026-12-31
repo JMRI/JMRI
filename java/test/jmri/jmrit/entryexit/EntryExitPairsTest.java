@@ -13,6 +13,7 @@ import jmri.jmrit.display.layoutEditor.LayoutBlock;
 import jmri.jmrit.display.layoutEditor.LayoutBlockManager;
 import jmri.jmrit.display.layoutEditor.LayoutEditor;
 import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
 
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
@@ -72,6 +73,20 @@ public class EntryExitPairsTest {
         // Check the results
         JUnitUtil.waitFor(()->{return lb.getUseExtraColor();}, "Route active");  // NOI18N
         JUnitUtil.waitFor(()->{return to.getKnownState() == Turnout.CLOSED;}, "Turnout closed");  // NOI18N
+    }
+
+    @Test
+    public void testNoStackedRouteIsLookedAtOnceDisposed() {
+        DestinationPoints dp = tools.getDestinationPoint(sm.getSensor("NX-AE"),  // NOI18N
+                sm.getSensor("NX-AW-Main"), panels.get("Alpha"), eep);  // NOI18N
+        ThreadingUtil.runOnGUI(() -> eep.stackNXRoute(dp, false));
+        Assertions.assertTrue(eep.checkTimer.isRunning(), "it is looked at every 10 s");
+        ThreadingUtil.runOnGUI(() -> {
+            eep.dispose();
+            eep.stackDialog.dispose();
+        });
+        Assertions.assertFalse(eep.checkTimer.isRunning(), "no more");
+        Assertions.assertTrue(eep.getStackedInterlocks().isEmpty());
     }
 
     @Test

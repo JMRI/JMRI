@@ -17,6 +17,7 @@ import javax.swing.JPanel;
 
 import jmri.*;
 import jmri.beans.VetoableChangeSupport;
+import jmri.jmrit.dispatcher.DispatcherFrame;
 import jmri.jmrit.display.EditorManager;
 import jmri.jmrit.display.layoutEditor.LayoutBlock;
 import jmri.jmrit.display.layoutEditor.LayoutBlockConnectivityTools;
@@ -259,7 +260,7 @@ public class EntryExitPairs extends VetoableChangeSupport implements Manager<Des
         }
         for (LayoutBlock lb : blocks) {
             jmri.Block b = lb.getBlock();
-            if (b == null) {
+            if (b == null || (b == start.getBlock() && isEndOfATrainsTrip(b))) {
                 continue;
             }
             jmri.BlockHolders.Holding h = LayoutCrossings.getHoldingOnOrAcross(b,
@@ -283,6 +284,22 @@ public class EntryExitPairs extends VetoableChangeSupport implements Manager<Des
             default:
                 return false;
         }
+    }
+
+    /**
+     * Whether, with Dispatcher integration, a route from a Block is added to
+     * the way of a train Dispatcher runs, as the train's trip ends there. The
+     * Block is then held for the train the route is for.
+     *
+     * @param b the Block the route starts in
+     * @return true if a train's trip ends in it, and can be extended
+     */
+    private boolean isEndOfATrainsTrip(jmri.Block b) {
+        return getDispatcherIntegration() && InstanceManager.getOptionalDefault(DispatcherFrame.class)
+                .map(df -> df.getActiveTrainsList().stream().anyMatch(at -> at.getEndBlock() == b
+                        && at.getLastAllocatedSection() == at.getEndBlockSection()
+                        && !at.getReverseAtEnd() && !at.getResetWhenDone()))
+                .orElse(false);
     }
 
     /**
@@ -482,7 +499,10 @@ public class EntryExitPairs extends VetoableChangeSupport implements Manager<Des
 
     /** {@inheritDoc} */
     @Override
-    public void dispose() {
+    public synchronized void dispose() {
+        // or it would look for stacked routes to set for good
+        checkTimer.stop();
+        stackList.clear();
         InstanceManager.getDefault(LayoutBlockManager.class).removePropertyChangeListener(propertyBlockManagerListener);
     }
 
@@ -609,6 +629,7 @@ public class EntryExitPairs extends VetoableChangeSupport implements Manager<Des
         if (fromPd.isRouteFromPointSet() && toPd.isRouteToPointSet()) {
             cleardown = true;
         }
+        boolean blocked = false;
         for (LayoutBlock pro : fromPd.getProtecting()) {
             try {
                 jmri.jmrit.display.layoutEditor.LayoutBlockManager lbm = InstanceManager.getDefault(
@@ -668,7 +689,9 @@ public class EntryExitPairs extends VetoableChangeSupport implements Manager<Des
             } catch (jmri.JmriException e) {
                 log.debug("setMultiPointRoute catches exception", e);
                 // Can be considered normal if route is blocked
-                if (!isQuietFail()) {
+                if (canStackBlocked(fromPd, toPd)) {
+                    blocked = true;
+                } else if (!isQuietFail()) {
                     JmriJOptionPane.showMessageDialog(null,
                             Bundle.getMessage("MultiPointBlocked"),  // NOI18N
                             Bundle.getMessage("WarningTitle"),  // NOI18N
@@ -676,9 +699,34 @@ public class EntryExitPairs extends VetoableChangeSupport implements Manager<Des
                 }
             }
         }
+        if (blocked) {
+            // the pair finds it blocked again, and stacks it or asks, as Route Overlap Result says
+            Source s = nxpair.get(fromPd);
+            int ref = nextRef();
+            addRoutesToSet(List.of(new SourceToDest(s, s.getDestForPoint(toPd), false, ref)));
+            processRoutesToSet(ref);
+            return;
+        }
         fromPd.setNXButtonState(NXBUTTONINACTIVE);
         toPd.setNXButtonState(NXBUTTONINACTIVE);
         log.debug("[setMultiPointRoute] Done, from = {}, to = {}", fromPd.getSensor().getDisplayName(), toPd.getSensor().getDisplayName());
+    }
+
+    /**
+     * Whether a route found to be blocked can wait in the list of stacked
+     * routes: it is a pair, that isn't in the list yet, and Route Overlap
+     * Result says that routes are stacked, or that the user is asked and there
+     * is one to ask.
+     *
+     * @param fromPd where the route starts
+     * @param toPd   where it ends
+     * @return true if it is stacked or asked about; false if it is only refused
+     */
+    private boolean canStackBlocked(PointDetails fromPd, PointDetails toPd) {
+        Source s = nxpair.get(fromPd);
+        DestinationPoints dp = s == null ? null : s.getDestForPoint(toPd);
+        return dp != null && dp.isEnabled() && !isRouteStacked(dp, false)
+                && (routeOverlapOption == OVERLAP_STACK || (routeOverlapOption == PROMPTUSER && !isQuietFail()));
     }
 
     int refCounter = 0;

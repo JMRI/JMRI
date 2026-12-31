@@ -1489,6 +1489,14 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             log.error("Active trains end section {} is not the same as the requested section to remove {}", at.getEndBlockSection().getDisplayName(USERSYS), s.getDisplayName(USERSYS));
             return false;
         }
+        // what the train is letting go of may still wait for the Auto Allocator
+        queueWaitForEmpty();
+        if (at.getAllocatedSectionList().stream().allMatch(as -> as.getSection() == s)) {
+            // the train has come into it, and let go of all behind it: it has nowhere else to end
+            log.debug("{}: section [{}] not taken off its route, it is all the train has", at.getTrainName(),
+                    s.getDisplayName(USERSYS));
+            return false;
+        }
         if (!at.getTransit().removeLastTemporarySection(s)) {
             return false;
         }
@@ -1499,8 +1507,21 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                 releaseAllocatedSection(as, true);
             }
         }
+        // the Section may be released by the Auto Allocator: until it is, it is still the train's last one
+        queueWaitForEmpty();
         at.removeLastAllocatedSection();
         return true;
+    }
+
+    /**
+     * Whether a holding is that of the Entry/Exit route a Section was added to
+     * the end of a train's Transit for, by {@link #extendActiveTrainsPath}: it
+     * is set for the train, though the train may not have come to it yet.
+     */
+    private static boolean isRouteAddedTo(@CheckForNull ActiveTrain at, Section s, Block b, jmri.BlockHolders.Holding h) {
+        return at != null && h.getKind() == jmri.BlockHolders.Kind.ENTRY_EXIT && s == at.getEndBlockSection()
+                && s.containsBlock(b) && at.getTransit().getTransitSectionList().stream()
+                        .anyMatch(ts -> ts.getSection() == s && ts.isTemporary());
     }
 
     // cancel the automatic restart request of an Active Train from the button in the Dispatcher window
@@ -4291,7 +4312,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
             blocks.addAll(LayoutCrossings.getBlocksCrossing(b));
         }
         for (Block b : blocks) {
-            jmri.BlockHolders.Holding h = holders.getHolding(b, x -> keepsOff(x, at));
+            jmri.BlockHolders.Holding h = holders.getHolding(b, x -> keepsOff(x, at) && !isRouteAddedTo(at, s, b, x));
             if (h != null) {
                 return h;
             }
