@@ -432,6 +432,26 @@ public class InternalThrottleSpeedSourceTest {
         assertTrue(south.isOccupied(), "JMRI sees the train in South");
     }
 
+    /**
+     * A train of Dispatcher's ended before it had its throttle lets it go
+     * later, when a simulated train may have been placed with that address.
+     */
+    @Test
+    public void testOldThrottleReleasedAsTrainWaitsToBeDriven() {
+        DccThrottle old = new jmri.jmrix.debugthrottle.DebugThrottle(THREE,
+                InstanceManager.getDefault(jmri.jmrix.internal.InternalSystemConnectionMemo.class));
+        source.watch(Set.of(THREE));
+
+        manager().releaseThrottle(old, org.mockito.Mockito.mock(jmri.ThrottleListener.class));
+
+        DccThrottle t = SimulationTestUtil.throttle(3);
+        assertTrue(watched(t));
+        t.setSpeedSetting(1.0f);
+        SimulatedSpeedSource.Command c = source.getCommand(THREE);
+        assertEquals(1.0, c == null ? 0.0 : c.getSetting(), "the simulated train is told the speed");
+        manager().releaseThrottle(t, null);
+    }
+
     @Test
     public void testOpsModeWritesToldWhileWatching() throws jmri.ProgrammerException {
         jmri.progdebugger.DebugProgrammerManager pm = new jmri.progdebugger.DebugProgrammerManager();

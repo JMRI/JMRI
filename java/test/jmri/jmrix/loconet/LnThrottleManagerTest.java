@@ -147,6 +147,28 @@ public class LnThrottleManagerTest extends jmri.managers.AbstractThrottleManager
         assertEquals( 26, memo.getSlotManager()._slots[17].speed(), "slot speed not zeroed");
     }
 
+    /** An old throttle let go of leaves the loco with the one in use. */
+    @Test
+    public void testOldThrottleReleasedLeavesTheOneInUse() throws LocoNetException {
+        jmri.DccLocoAddress addr = new jmri.DccLocoAddress(1203, true);
+        LocoNetSlot slot = memo.getSlotManager().slot(17);
+        slot.setSlot(new LocoNetMessage(new int[] {
+                0xe7, 0x0e, 0x11, 0x30, 0x33, 0x0, 0x0, 0x7, 0x0, 0x09, 0x0, 0x0, 0x0, 0x00}));
+        LocoNetThrottle old = new LocoNetThrottle(memo, slot);
+        LocoNetThrottle inUse = new LocoNetThrottle(memo, slot);
+        assertEquals(LnConstants.LOCO_IN_USE, slot.slotStatus());
+        jmri.jmrix.AbstractThrottleManager manager = (jmri.jmrix.AbstractThrottleManager) tm;
+        manager.notifyThrottleKnown(old, addr);
+        manager.notifyThrottleKnown(inUse, addr);
+        inUse.addPropertyChangeListener(e -> { });
+        lnis.outbound.clear();
+        tm.releaseThrottle(old, org.mockito.Mockito.mock(jmri.ThrottleListener.class));
+        assertEquals(0, lnis.outbound.size(), "the slot isn't let go of");
+        Assertions.assertNull(old.getLocoNetSlot(), "the old one is done with it");
+        Assertions.assertSame(slot, inUse.getLocoNetSlot());
+        Assertions.assertNotNull(tm.getThrottleInfo(addr, jmri.Throttle.SPEEDSETTING), "still held");
+    }
+
     @Test
     public void testCreateLnThrottleRunAndDispose() {
         ThrottleListen throtListen = new ThrottleListen();

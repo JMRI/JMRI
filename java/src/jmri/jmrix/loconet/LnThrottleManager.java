@@ -3,6 +3,8 @@ package jmri.jmrix.loconet;
 import java.util.EnumSet;
 import java.util.Hashtable;
 import java.util.concurrent.LinkedBlockingQueue;
+import javax.annotation.Nonnull;
+
 import jmri.DccLocoAddress;
 import jmri.DccThrottle;
 import jmri.LocoAddress;
@@ -481,6 +483,19 @@ public class LnThrottleManager extends AbstractThrottleManager implements SlotLi
             }
         }
         return false;
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * The two usually have the same slot, which is then left in use.
+     */
+    @Override
+    protected void disposeReplacedThrottle(@Nonnull DccThrottle t, @Nonnull DccThrottle inUse) {
+        if (t instanceof LocoNetThrottle) {
+            ((LocoNetThrottle) t).throttleDisposeReplaced(inUse instanceof LocoNetThrottle
+                    ? ((LocoNetThrottle) inUse).getLocoNetSlot() : null);
+        }
     }
 
     /**

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
@@ -928,6 +929,98 @@ public class CbusThrottleManagerTest extends jmri.managers.AbstractThrottleManag
         JUnitUtil.waitFor(() -> listen.found != null, "throttle not created for " + addr);
         assertTrue( listen.found instanceof CbusThrottle);
         return (CbusThrottle) listen.found;
+    }
+
+    private long klocsFor(int session) {
+        return tc.outbound.stream().filter(m -> m.getElement(0) == CbusConstants.CBUS_KLOC && m.getElement(1) == session)
+            .count();
+    }
+
+    /** An old throttle for a loco, and the one in use, listened to, each with a session. */
+    private CbusThrottle[] oldAndInUse(DccLocoAddress addr, CaptureThrottleListen oldUser, int oldSession,
+            CaptureThrottleListen user, int session) {
+        CbusThrottle old = acquireThrottle(addr, oldSession, oldUser);
+        ((CbusThrottleManager) tm).forceDisposeThrottle(addr);
+        return new CbusThrottle[]{old, acquireThrottle(addr, session, user)};
+    }
+
+    @Test
+    public void testOldThrottleReleasedEndsOnlyItsOwnSession() {
+        CbusThrottleManager cbtm = (CbusThrottleManager) tm;
+        DccLocoAddress addr = new DccLocoAddress(1234, true);
+        CaptureThrottleListen oldUser = new CaptureThrottleListen();
+        CaptureThrottleListen user = new CaptureThrottleListen();
+        CbusThrottle[] both = oldAndInUse(addr, oldUser, 1, user, 2);
+        CbusThrottle old = both[0];
+        CbusThrottle inUse = both[1];
+
+        tm.releaseThrottle(old, oldUser); // the other has a user
+        tm.releaseThrottle(old, oldUser);
+        old.dispose(oldUser);
+        assertEquals( 1, klocsFor(1), "the old session is ended, once");
+        assertEquals( 0, klocsFor(2), "not the one in use");
+        assertEquals( -1, old.getHandle(), "the old one sends no more");
+        assertFalse( old.isKeptAlive(), "nor keeps its session alive");
+        assertEquals( 1, cbtm.getManagedThrottleCount());
+        // as the traffic controller echoes it
+        cbtm.message(new CanMessage( new int[]{CbusConstants.CBUS_KLOC, 1 }, 0x12 ));
+
+        assertEquals( 2, inUse.getHandle());
+        assertTrue( inUse.isKeptAlive(), "kept alive");
+        assertEquals( 1, tm.getThrottleUsageCount(addr));
+        CaptureThrottleListen next = new CaptureThrottleListen();
+        assertTrue( tm.requestThrottle(addr, next, true));
+        JUnitUtil.waitFor(() -> next.found != null, "throttle given");
+        assertSame( inUse, next.found, "the next user shares it");
+        inUse.setSpeedSetting(0.5f);
+        assertEquals( CbusConstants.CBUS_DSPD, tc.outbound.lastElement().getElement(0), "speed sent");
+        assertEquals( 2, tc.outbound.lastElement().getElement(1), "for the session in use");
+
+        tm.releaseThrottle(inUse, next);
+        assertEquals( 0, klocsFor(2), "still one user");
+        tm.releaseThrottle(inUse, user);
+        assertEquals( 1, klocsFor(2), "ended with its last user");
+        assertEquals( 1, klocsFor(1));
+        assertEquals( 0, cbtm.getManagedThrottleCount());
+    }
+
+    /** The one in use may be only listened to, as by a simulated train or a script. */
+    @Test
+    public void testOldThrottleReleasedLeavesTheSessionListenedTo() {
+        DccLocoAddress addr = new DccLocoAddress(1234, true);
+        CaptureThrottleListen oldUser = new CaptureThrottleListen();
+        CaptureThrottleListen user = new CaptureThrottleListen();
+        CbusThrottle[] both = oldAndInUse(addr, oldUser, 1, user, 2);
+        java.beans.PropertyChangeListener listener = e -> { };
+        both[1].addPropertyChangeListener(listener);
+        tm.releaseThrottle(both[1], user);
+
+        tm.releaseThrottle(both[0], oldUser);
+        assertEquals( 1, klocsFor(1));
+        assertEquals( 0, klocsFor(2));
+        assertEquals( 2, both[1].getHandle());
+        both[1].removePropertyChangeListener(listener);
+        assertEquals( 1, klocsFor(2), "ended with its last listener");
+    }
+
+    /** A command station may give the session it has for the loco again: letting go of the old one mustn't end it. */
+    @Test
+    public void testOldThrottleReleasedWithTheSameSession() {
+        DccLocoAddress addr = new DccLocoAddress(1234, true);
+        CaptureThrottleListen oldUser = new CaptureThrottleListen();
+        CaptureThrottleListen user = new CaptureThrottleListen();
+        CbusThrottle[] both = oldAndInUse(addr, oldUser, 1, user, 1);
+
+        tm.releaseThrottle(both[0], oldUser);
+        assertEquals( 0, klocsFor(1), "the session is in use");
+        assertFalse( both[0].isKeptAlive(), "one of them keeps it alive");
+        assertEquals( 1, both[1].getHandle());
+        assertTrue( both[1].isKeptAlive());
+        both[1].setSpeedSetting(0.5f);
+        assertEquals( CbusConstants.CBUS_DSPD, tc.outbound.lastElement().getElement(0), "speed sent");
+
+        tm.releaseThrottle(both[1], user);
+        assertEquals( 1, klocsFor(1), "ended once");
     }
 
     // A KLOC for one session must remove that Throttle from the managed list,

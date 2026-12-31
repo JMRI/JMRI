@@ -3,6 +3,8 @@ package jmri.jmrix.lenz;
 import java.util.EnumSet;
 import java.util.HashMap;
 
+import javax.annotation.Nonnull;
+
 import jmri.LocoAddress;
 import jmri.SpeedStepMode;
 import jmri.jmrix.AbstractThrottleManager;
@@ -171,6 +173,18 @@ public class XNetThrottleManager extends AbstractThrottleManager implements XNet
             return true;
         }
         return false;
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * It stops asking for the loco's state; nothing is sent.
+     */
+    @Override
+    protected void disposeReplacedThrottle(@Nonnull jmri.DccThrottle t, @Nonnull jmri.DccThrottle inUse) {
+        if (t instanceof XNetThrottle) {
+            ((XNetThrottle) t).throttleDispose();
+        }
     }
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(XNetThrottleManager.class);

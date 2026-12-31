@@ -67,6 +67,24 @@ public class DCCppThrottleManagerTest extends jmri.managers.AbstractThrottleMana
         assertEquals(-1, cs.getRegisterNum(1203)); //now you dont
     }
 
+    /** An old throttle let go of leaves the loco with the one in use. */
+    @Test
+    public void testOldThrottleReleasedLeavesTheOneInUse() {
+        jmri.DccLocoAddress addr = new jmri.DccLocoAddress(1203, true);
+        cs.requestNewRegister(1203);
+        DCCppThrottle old = new DCCppThrottle(memo, addr, tc);
+        DCCppThrottle inUse = new DCCppThrottle(memo, addr, tc);
+        jmri.jmrix.AbstractThrottleManager manager = (jmri.jmrix.AbstractThrottleManager) tm;
+        manager.notifyThrottleKnown(old, addr);
+        manager.notifyThrottleKnown(inUse, addr);
+        inUse.addPropertyChangeListener(e -> { });
+        tc.outbound.clear();
+        tm.releaseThrottle(old, org.mockito.Mockito.mock(jmri.ThrottleListener.class));
+        assertEquals(0, tc.outbound.size(), "the command station isn't told to forget the loco");
+        assertEquals(1, cs.getRegisterNum(1203), "it keeps its register");
+        Assertions.assertNotNull(tm.getThrottleInfo(addr, jmri.Throttle.SPEEDSETTING), "still held");
+    }
+
     private DCCppSystemConnectionMemo memo;
     private DCCppInterfaceScaffold tc;
     private DccThrottle throttle;
