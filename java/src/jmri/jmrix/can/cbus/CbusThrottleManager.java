@@ -4,6 +4,8 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.awt.GraphicsEnvironment;
 
+import javax.annotation.Nonnull;
+
 import jmri.*;
 import jmri.jmrit.throttle.preferences.ThrottlesPreferences;
 import jmri.jmrix.AbstractThrottleManager;
@@ -284,9 +286,9 @@ public class CbusThrottleManager extends AbstractThrottleManager implements CanL
 
                     // Initialise new throttle from PLOC data to allow taking over moving trains
                     CbusThrottle throttle = new CbusThrottle((CanSystemConnectionMemo) adapterMemo, rcvdDccAddr, handle);
+                    softThrottles.put(handle, throttle); // first, as it may be let go of as soon as it is known
                     notifyThrottleKnown(throttle, rcvdDccAddr);
                     throttle.throttleInit(m.getElement(4), m.getElement(5), m.getElement(6), m.getElement(7));
-                    softThrottles.put(handle, throttle);
                 }
                 break;
             case CbusConstants.CBUS_ERR:
@@ -787,20 +789,38 @@ public class CbusThrottleManager extends AbstractThrottleManager implements CanL
             log.debug("Cbus Dispose calling abstract Throttle manager dispose");
             if (super.disposeThrottle(t, l)) {
 
-                CbusThrottle lnt = (CbusThrottle) t;
-                lnt.releaseFromCommandStation();
-                lnt.throttleDispose();
-                // forceDisposeThrottle( (DccLocoAddress) lnt.getLocoAddress() );
-                log.debug("called throttleDispose");
-                // The KLOC sent by releaseFromCommandStation is echoed back to message()
-                // after the handle has been set to -1, so it will not match there;
-                // remove the Throttle from the managed list here.
-                removeSoftThrottle(lnt);
+                endSession((CbusThrottle) t);
                 _singleThrottleInUse = false;
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * The throttle's own session is ended: another that a command station
+     * has given for the same loco is not.
+     */
+    @Override
+    protected void disposeReplacedThrottle(@Nonnull DccThrottle t, @Nonnull DccThrottle inUse) {
+        if (t instanceof CbusThrottle && (softThrottles.containsValue(t) || ((CbusThrottle) t).isKeptAlive())) {
+            endSession((CbusThrottle) t);
+        }
+    }
+
+    private void endSession(CbusThrottle throttle) {
+        // one no longer managed has lost its session, or another throttle has been given the same one
+        if (softThrottles.containsValue(throttle)) {
+            throttle.releaseFromCommandStation();
+        }
+        throttle.throttleDispose();
+        log.debug("called throttleDispose");
+        // The KLOC sent by releaseFromCommandStation is echoed back to message()
+        // after the handle has been set to -1, so it will not match there;
+        // remove the Throttle from the managed list here.
+        removeSoftThrottle(throttle);
     }
 
     /**

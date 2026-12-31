@@ -58,6 +58,51 @@ public class AbstractThrottleManagerTest extends jmri.managers.AbstractThrottleM
         };
     }
 
+    /** A listener attached to an address still hears its throttle after an old throttle for it is let go. */
+    @Test
+    public void testOldThrottleReleasedLeavesTheOneListenedTo() {
+        DccLocoAddress address = new DccLocoAddress(4321, true);
+        Mockito.when(memo.get(jmri.ThrottleManager.class)).thenReturn(tm);
+        DebugThrottle old = new DebugThrottle(address, memo);
+        ThrottleListener oldUser = Mockito.mock(ThrottleListener.class);
+        PropertyChangeListener listener = Mockito.mock(PropertyChangeListener.class);
+        tm.attachListener(address, listener);
+        DebugThrottle listenedTo = throttle;
+
+        tm.releaseThrottle(old, oldUser);
+
+        ThrottleListener user = Mockito.mock(ThrottleListener.class);
+        Assertions.assertTrue(tm.requestThrottle(address, user, false));
+        Mockito.verify(user).notifyThrottleFound(listenedTo);
+
+        // and it goes once it has neither users nor listeners
+        tm.releaseThrottle(listenedTo, user);
+        Assertions.assertEquals(true, tm.getThrottleInfo(address, jmri.Throttle.ISFORWARD), "still listened to");
+        tm.removeListener(address, listener);
+        Assertions.assertNull(tm.getThrottleInfo(address, jmri.Throttle.ISFORWARD), "gone");
+    }
+
+    /** Two users share an address: an old throttle let go, by neither, leaves both, and it goes with the last. */
+    @Test
+    public void testOldThrottleReleasedLeavesTheOneShared() {
+        DccLocoAddress address = new DccLocoAddress(4321, true);
+        DebugThrottle old = new DebugThrottle(address, memo);
+        ThrottleListener first = Mockito.mock(ThrottleListener.class);
+        ThrottleListener second = Mockito.mock(ThrottleListener.class);
+        Assertions.assertTrue(tm.requestThrottle(address, first, false));
+        DebugThrottle shared = throttle;
+        Assertions.assertTrue(tm.requestThrottle(address, second, false));
+        Mockito.verify(second).notifyThrottleFound(shared);
+
+        tm.releaseThrottle(old, Mockito.mock(ThrottleListener.class));
+        Assertions.assertEquals(2, tm.getThrottleUsageCount(address));
+
+        tm.releaseThrottle(shared, first);
+        Assertions.assertEquals(1, tm.getThrottleUsageCount(address));
+        tm.releaseThrottle(shared, second);
+        Assertions.assertNull(tm.getThrottleInfo(address, jmri.Throttle.ISFORWARD), "gone");
+    }
+
     /**
      * A throttle window answers a failed request with a dialog: the thread
      * that reported the failure waits until the GUI thread has shown it and

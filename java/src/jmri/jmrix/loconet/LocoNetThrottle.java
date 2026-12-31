@@ -664,13 +664,27 @@ public class LocoNetThrottle extends AbstractThrottle implements SlotListener {
      */
     @Override
     public void throttleDispose() {
+        endUseOfSlot(true);
+    }
+
+    /**
+     * Dispose of this throttle, with another in use for its loco: its slot is
+     * let go of only if the other has a different one.
+     *
+     * @param inUse the other throttle's slot, or null if it has none
+     */
+    void throttleDisposeReplaced(@CheckForNull LocoNetSlot inUse) {
+        endUseOfSlot(slot != inUse);
+    }
+
+    private void endUseOfSlot(boolean releaseSlot) {
         if (isDisposing) return;
         log.debug("throttleDispose - disposing of throttle (and setting slot = null)");
         isDisposing = true;
 
         // Release throttle connections
         if (slot != null) {
-            if (slot.slotStatus() == LnConstants.LOCO_IN_USE  ) {
+            if (releaseSlot && slot.slotStatus() == LnConstants.LOCO_IN_USE) {
                 // Digitrax throttles do not set the slot speed to zero, so do
                 // not do so here.
 

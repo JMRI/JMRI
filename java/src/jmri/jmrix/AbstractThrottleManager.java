@@ -717,9 +717,13 @@ abstract public class AbstractThrottleManager implements ThrottleManager, LocoSp
 //        if (!active) log.error("Dispose called when not active");  <-- might need to control this in the sub class
         LocoAddress la = t.getLocoAddress();
         boolean removed = false;
+        DccThrottle inUse = null; // another, in this one's place
         // one step, so that the throttle isn't given to someone else between finding it unused and removing it
         synchronized (this) {
-            if (addressReleased(la, l)) {
+            boolean hasUsers = addressReleased(la, l);
+            Addresses held = addressThrottles.get(la);
+            boolean replaced = held != null && held.getThrottle() != t;
+            if (hasUsers && !replaced) {
                 log.debug("Address {} still has active users", t.getLocoAddress());
                 return false;
             }
@@ -727,7 +731,12 @@ abstract public class AbstractThrottleManager implements ThrottleManager, LocoSp
                 log.debug("Throttle {} still has {} active propertyChangeListeners registered to the throttle", t.getLocoAddress(), t.getPropertyChangeListeners().length);
                 return false;
             }
-            if (addressThrottles.containsKey(la)) {
+            if (held != null && replaced
+                    && (hasUsers || held.getThrottle().getPropertyChangeListeners().length > 0)) {
+                // removed, the next to ask for the address would be given one that its listeners don't hear
+                log.debug("Another throttle for {} is in its place, and in use, so is kept", la);
+                inUse = held.getThrottle();
+            } else if (addressThrottles.containsKey(la)) {
                 addressThrottles.remove(la);
                 removed = true;
                 log.debug("Loco Address {} removed from the stack ", la);
@@ -735,10 +744,34 @@ abstract public class AbstractThrottleManager implements ThrottleManager, LocoSp
                 log.debug("Loco Address {} not found in the stack ", la);
             }
         }
+        if (inUse != null) {
+            if (t instanceof AbstractThrottle) {
+                ((AbstractThrottle) t).setSpeedObserver(null);
+            }
+            disposeReplacedThrottle(t, inUse);
+            return false; // the address is not to be let go of
+        }
         if (removed) {
             throttleDisposed(la, t);
         }
         return true;
+    }
+
+    /**
+     * End a throttle that has been let go of, where another throttle for the
+     * same address has taken its place and is in use.
+     * <p>
+     * A connection whose throttles have something of their own, such as a
+     * session or a timer, ends that here. It must not let go of anything that
+     * goes by the address, which the other throttle needs. May be called more
+     * than once for a throttle. This does nothing.
+     *
+     * @param t     the throttle let go of
+     * @param inUse the one in use for its address
+     * @since 5.19.4
+     */
+    protected void disposeReplacedThrottle(@Nonnull DccThrottle t, @Nonnull DccThrottle inUse) {
+        // nothing of its own to end
     }
     
     /**

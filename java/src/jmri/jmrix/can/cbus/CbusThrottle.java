@@ -506,6 +506,13 @@ public class CbusThrottle extends AbstractThrottle {
     }
 
     /**
+     * @return true while it sends keep-alives for its session
+     */
+    boolean isKeptAlive() {
+        return mRefreshTimer != null;
+    }
+
+    /**
      * Release session from a command station
      * ie. throttle with clean full dispose called from releaseThrottle
      */

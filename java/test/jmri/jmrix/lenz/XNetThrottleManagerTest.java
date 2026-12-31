@@ -27,6 +27,33 @@ public class XNetThrottleManagerTest extends jmri.managers.AbstractThrottleManag
         tm = new XNetThrottleManager(memo);
     }
 
+    private class WatchedThrottle extends XNetThrottle {
+        WatchedThrottle(jmri.LocoAddress address) {
+            super(memo, address, XNetThrottleManagerTest.this.tc);
+        }
+
+        boolean isActive() {
+            return active;
+        }
+    }
+
+    /** An old throttle let go of leaves the loco with the one in use. */
+    @Test
+    public void testOldThrottleReleasedLeavesTheOneInUse() {
+        jmri.DccLocoAddress addr = new jmri.DccLocoAddress(1203, true);
+        WatchedThrottle old = new WatchedThrottle(addr);
+        WatchedThrottle inUse = new WatchedThrottle(addr);
+        jmri.jmrix.AbstractThrottleManager manager = (jmri.jmrix.AbstractThrottleManager) tm;
+        manager.notifyThrottleKnown(old, addr);
+        manager.notifyThrottleKnown(inUse, addr);
+        inUse.addPropertyChangeListener(e -> { });
+        
+        tm.releaseThrottle(old, org.mockito.Mockito.mock(jmri.ThrottleListener.class));
+        Assertions.assertFalse(old.isActive(), "it asks for no more");
+        Assertions.assertTrue(inUse.isActive());
+        Assertions.assertNotNull(tm.getThrottleInfo(addr, jmri.Throttle.SPEEDSETTING), "still held");
+    }
+
     @AfterEach
     public  void tearDown() {
         tm.dispose(); // no listeners in XNetThrottleManager
