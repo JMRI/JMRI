@@ -277,6 +277,28 @@ public class DispatcherFrameAutoReleaseTest {
     }
 
     /**
+     * It may turn round before Section A is looked at. Its Sections are then
+     * in the order it goes back through them, with A the last. Kept, A was
+     * never free for it to go back into, and it stood for good.
+     */
+    @Test
+    public void testTurnedRoundIsStillClearByLength() {
+        buildTransit(500);
+        when(at.getTrainDetection()).thenReturn(TrainDetection.TRAINDETECTION_HEADONLY);
+        stopped(autoTrain(800));
+        headIn(3);
+        AllocatedSection a = allocated.get(0);
+        AllocatedSection b = allocated.get(1);
+        java.util.Collections.reverse(allocated);
+        assertTrue(DispatcherFrame.sectionNotRequiredByTrainLength(true, at, a),
+                "the train (800) is in D, C and B (500 each)");
+        assertFalse(DispatcherFrame.sectionNotRequiredByTrainLength(true, at, b), "it may be in B");
+        when(sections.get(2).getOccupancy()).thenReturn(Section.OCCUPIED);
+        assertTrue(DispatcherFrame.sectionNotRequiredByTrainLength(true, at, a), "its loco is partly in C still");
+        assertFalse(DispatcherFrame.sectionNotRequiredByTrainLength(true, at, b), "it may be in B");
+    }
+
+    /**
      * The head is in a Section at the end of the trip: that one and all
      * before it have been entered.
      * @param index Section index (0 = A)
