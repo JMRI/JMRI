@@ -130,6 +130,8 @@ public class OptionsMenu extends JMenu {
     JComboBox<Scale> layoutScaleBox = new JComboBox<>();
     // the CUSTOM scale's ratio, N in 1:N, shown and editable only while CUSTOM is chosen
     JSpinner customRatioSpinner = new JSpinner(new SpinnerNumberModel(87.1, 1.0, 1000.0, 0.1));
+    // puts the scale that Preferences > Warrants has in the box and spinner above
+    JButton preferencesScaleButton = new JButton();
     JRadioButton scaleFeet = new JRadioButton(Bundle.getMessage("ScaleFeet"));
     JRadioButton scaleMeters = new JRadioButton(Bundle.getMessage("ScaleMeters"));
     JCheckBox openDispatcherWithPanel = new JCheckBox(Bundle.getMessage("OpenDispatcherWithPanelBox"));
@@ -335,6 +337,14 @@ public class OptionsMenu extends JMenu {
             layoutScaleBox.addActionListener(ev -> showCustomRatio());
             showCustomRatio();
             optionsPane.add(p8);
+            JPanel p8w = new JPanel();
+            showPreferencesScale();
+            p8w.add(preferencesScaleButton);
+            preferencesScaleButton.setToolTipText(Bundle.getMessage("UsePreferencesScaleHint"));
+            preferencesScaleButton.addActionListener(ev -> choosePreferencesScale());
+            layoutScaleBox.addActionListener(ev -> showPreferencesScale());
+            customRatioSpinner.addChangeListener(ev -> showPreferencesScale());
+            optionsPane.add(p8w);
             JPanel p12 = new JPanel();
             p12.setLayout(new FlowLayout());
             p12.add(new JLabel(Bundle.getMessage("Units") + "  "));
@@ -629,6 +639,43 @@ public class OptionsMenu extends JMenu {
             customRatioSpinner.setValue(scale.getScaleRatio());
         } else {
             customRatioSpinner.setEnabled(false);
+        }
+    }
+
+    /** @return the layout's scale in Preferences &gt; Warrants, N in 1:N, which the rest of JMRI uses */
+    private static float preferencesRatio() {
+        return InstanceManager.getDefault(SignalSpeedMap.class).getLayoutScale();
+    }
+
+    /**
+     * Offer the scale in Preferences, by name if it is one of JMRI's, unless
+     * it is the one chosen here already.
+     */
+    private void showPreferencesScale() {
+        float ratio = preferencesRatio();
+        Scale named = DispatcherScaleCheck.namedScale(ratio);
+        String number = java.text.NumberFormat.getNumberInstance().format(ratio);
+        preferencesScaleButton.setText(named == null || isCustom(named)
+                ? Bundle.getMessage("UsePreferencesRatio", number)
+                : Bundle.getMessage("UsePreferencesScale", named.getUserName(), number));
+        Scale chosen = (Scale) layoutScaleBox.getSelectedItem();
+        double here = chosen == null ? 0.0 : isCustom(chosen) ? ((Number) customRatioSpinner.getValue()).doubleValue()
+                : chosen.getScaleRatio();
+        preferencesScaleButton.setEnabled(ratio > 0 && !DispatcherScaleCheck.same(here, ratio));
+    }
+
+    /** Choose the scale in Preferences here; as with any other, nothing changes until OK or Apply. */
+    private void choosePreferencesScale() {
+        float ratio = preferencesRatio();
+        Scale named = DispatcherScaleCheck.namedScale(ratio);
+        if (named == null) {
+            named = ScaleManager.getScale("CUSTOM"); // NOI18N
+        }
+        if (named != null) {
+            layoutScaleBox.setSelectedItem(named);
+            if (isCustom(named)) {
+                customRatioSpinner.setValue((double) ratio);
+            }
         }
     }
 

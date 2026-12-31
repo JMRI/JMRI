@@ -377,6 +377,11 @@
           scale is used to convert Block length as used in automatic running of trains.
           For a scale not in the list, choose <strong>CUSTOM</strong> and enter its ratio, N in
           1:N, in the box beside it. There is one CUSTOM scale, shared with the Timetable.</p>
+
+          <p><span class="since">since 5.19.4</span>The rest of JMRI, such as speed profiles and
+          train tracking, uses the Layout Scale in <strong>Preferences &gt; Warrants</strong>.
+          <strong>Use the Scale in Preferences</strong> shows that scale while another is chosen
+          here, and chooses it when pressed.</p>
         </li>
 
         <li>
