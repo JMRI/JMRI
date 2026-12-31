@@ -42,6 +42,9 @@ import jmri.Sensor;
  * covers a Block beyond that is occupied or allocated to another train, where
  * its going occupied cannot be seen.</li>
  * </ul>
+ * Before that, a train coming to its stopping sensor too fast to stop inside
+ * the Section is slowed ({@link #slowInTime}).
+ * <p>
  * Every such stop is reported, since the stopping sensor has failed or is in
  * the wrong place, or the Block behind has a detector that sticks or something
  * left in it.
@@ -72,6 +75,13 @@ final class StopBackstop {
     private final ToDoubleFunction<Block> lengthRemainingFrom;
     private final DoubleSupplier speedMmPerSecond;
     private final Consumer<String> stop;
+    /** While the train is to be slowed if it comes too fast to stop inside the Section: its speed, else null. */
+    private DoubleSupplier approachSpeed = null;
+    private DoubleSupplier toldSpeed = () -> 0.0;
+    /** Told to slow, and its momentum may still be bringing it down to that speed. */
+    private boolean slowing = false;
+    private DoubleUnaryOperator needsMm = v -> 0.0;
+    private Runnable slow = () -> { };
     private TimerTask reckoner = null;
     private Block anchor;
     private double travelledMm = 0.0;
@@ -121,13 +131,46 @@ final class StopBackstop {
             b.addPropertyChangeListener(l);
         }
         if (speedMmPerSecond != null) {
-            reckoner = new TimerTask() {
-                @Override
-                public void run() {
-                    reckon();
-                }
-            };
-            jmri.util.TimerUtil.scheduleAtFixedRate(reckoner, RECKON_INTERVAL_MS, RECKON_INTERVAL_MS);
+            startReckoning();
+        }
+    }
+
+    private void startReckoning() {
+        reckoner = new TimerTask() {
+            @Override
+            public void run() {
+                reckon();
+            }
+        };
+        jmri.util.TimerUtil.scheduleAtFixedRate(reckoner, RECKON_INTERVAL_MS, RECKON_INTERVAL_MS);
+    }
+
+    /**
+     * Slow the train where the stopping sensor hasn't stopped it yet and it
+     * has only just the room left to stop inside the Section: a sensor near
+     * the end would stop it too late. The train is not stopped, so that it
+     * still comes to its sensor. Once it is down to the speed it was told, it
+     * is slowed again when that leaves it only just the room.
+     *
+     * @param speed   the most speed the train may be going at, in mm per second
+     * @param told    the speed it was last told to go at, in mm per second
+     * @param needsMm the distance it needs to stop in from a speed, in mm
+     * @param slow    slows the train
+     */
+    void slowInTime(@Nonnull DoubleSupplier speed, @Nonnull DoubleSupplier told, @Nonnull DoubleUnaryOperator needsMm,
+            @Nonnull Runnable slow) {
+        synchronized (this) {
+            if (finished) {
+                return;
+            }
+            approachSpeed = speed;
+            toldSpeed = told;
+            this.needsMm = needsMm;
+            this.slow = slow;
+            if (reckoner == null) {
+                lastReckonNanos = System.nanoTime();
+                startReckoning();
+            }
         }
     }
 
@@ -316,26 +359,38 @@ final class StopBackstop {
 
     /**
      * Add the distance travelled since the last reckoning, and stop the train
-     * if it has reached the end of the Section.
+     * if it has reached the end of the Section, or slow it if it is time to.
      */
     void reckon() {
         String reason = null;
+        Runnable slowNow = null;
         synchronized (this) {
-            if (finished || speedMmPerSecond == null || afterSensor != null) {
+            DoubleSupplier speed = speedMmPerSecond != null ? speedMmPerSecond : approachSpeed;
+            if (finished || speed == null || afterSensor != null) {
                 return;
             }
             long now = System.nanoTime();
             double seconds = (now - lastReckonNanos) / 1.0e9;
             lastReckonNanos = now;
-            travelledMm += Math.max(0.0, speedMmPerSecond.getAsDouble()) * seconds;
+            travelledMm += Math.max(0.0, speed.getAsDouble()) * seconds;
             double remaining = lengthRemainingFrom.applyAsDouble(anchor);
-            if (travelledMm >= remaining) {
+            if (approachSpeed != null) {
+                double v = approachSpeed.getAsDouble();
+                slowing = slowing && v > toldSpeed.getAsDouble() * 1.1;
+                if (v > 0.0 && !slowing && remaining - travelledMm <= needsMm.applyAsDouble(v)) {
+                    slowNow = slow;
+                    slowing = true;
+                }
+            }
+            if (speedMmPerSecond != null && travelledMm >= remaining) {
                 reason = String.format("by reckoning it has reached the end of the stopping Section, %.0f mm after"
                         + " entering Block %s", travelledMm, anchor.getDisplayName());
             }
         }
         if (reason != null) {
             fire(reason);
+        } else if (slowNow != null) {
+            slowNow.run();
         }
     }
 

@@ -116,6 +116,39 @@ public class StopBackstopTest {
     }
 
     /**
+     * At 1000 mm/s, needing 600 mm to stop in, a train with 1000 mm to go is
+     * slowed once, after about 400 mm, and not stopped at the end where only
+     * the Blocks beyond are watched.
+     */
+    @Test
+    public void testSlowedOnceInTimeToStop() {
+        java.util.concurrent.atomic.AtomicInteger slowed = new java.util.concurrent.atomic.AtomicInteger();
+        backstop = new StopBackstop(section, List.of(), a, block -> 1000.0, null, stops::add);
+        long start = System.nanoTime();
+        backstop.slowInTime(() -> 1000.0, () -> 500.0, v -> 0.6 * v, slowed::incrementAndGet);
+        JUnitUtil.waitFor(() -> slowed.get() > 0, "slowed");
+        assertTrue(System.nanoTime() - start > 300_000_000L, "not until it had to be");
+        JUnitUtil.waitFor(1000);
+        assertEquals(1, slowed.get(), "once, as it hasn't come down to the 500 mm/s it was told");
+        assertEquals(List.of(), stops);
+    }
+
+    /** Down to the speed it was told, and still short of its sensor, it is slowed again when it has to be. */
+    @Test
+    public void testSlowedAgainWhereThatIsNotEnough() {
+        java.util.concurrent.atomic.AtomicReference<Double> speed = new java.util.concurrent.atomic.AtomicReference<>(1000.0);
+        java.util.List<Double> slowedFrom = new java.util.concurrent.CopyOnWriteArrayList<>();
+        backstop = new StopBackstop(section, List.of(), a, block -> 1000.0, null, stops::add);
+        backstop.slowInTime(speed::get, speed::get, v -> 0.6 * v, () -> {
+            slowedFrom.add(speed.get());
+            speed.updateAndGet(v -> Math.max(250.0, v / 2.0));
+        });
+        JUnitUtil.waitFor(() -> slowedFrom.size() > 1, "slowed twice");
+        assertEquals(List.of(1000.0, 500.0), slowedFrom.subList(0, 2));
+        assertEquals(List.of(), stops);
+    }
+
+    /**
      * Each Block entered starts the reckoning again from its start: the length
      * still to go is that from the Block entered.
      */

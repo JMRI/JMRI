@@ -5645,8 +5645,38 @@ public class AutoActiveTrain implements ThrottleListener {
             DccThrottle throttle = _throttle;
             speed = () -> profile.getSpeed(throttle.getSpeedSetting(), forward);
         }
-        guard(new StopBackstop(section, beyond, _currentBlock, stopping::getLengthRemaining, speed,
-                this::stopByBackstop));
+        StopBackstop backstop = new StopBackstop(section, beyond, _currentBlock, stopping::getLengthRemaining, speed,
+                this::stopByBackstop);
+        guard(backstop);
+        if (!reckon && !sensorIsBeyond && hasSpeedsFor(forward)
+                && section.getBlockList().stream().allMatch(b -> b.getLengthMm() > 0.0f)) {
+            RosterSpeedProfile profile = re.getSpeedProfile();
+            DccThrottle throttle = _throttle;
+            // with a second for the sensor to report and the train to be told
+            DoubleSupplier told = () -> profile.getSpeed(throttle.getSpeedSetting(), forward);
+            backstop.slowInTime(() -> mostSpeedNow(told.getAsDouble()), told,
+                    v -> v + profile.getDecoderSlowingDistance(throttle, (float) v, 0.0f),
+                    () -> slowForStoppingSensor(backstop));
+        }
+    }
+
+    /**
+     * The train hasn't come to its stopping sensor yet, and has only just the
+     * room left to stop in its Section. A sensor near the end of the Section
+     * would leave it too little, and it would run on into the next, where
+     * another train may stand: have it come on at half its speed, and at half
+     * of that if it gets so near the end that it has to.
+     *
+     * @param backstop the guard of the stop this is for
+     */
+    private synchronized void slowForStoppingSensor(StopBackstop backstop) {
+        if (backstop != _backstop || !_stoppingBySensor || isHeld() || _autoEngineer == null) {
+            return;
+        }
+        if (_autoEngineer.slowToHalf()) {
+            log.debug("{}: not at its stopping sensor yet, with only the room to stop left in Section {}: slowed",
+                    _activeTrain.getTrainName(), backstop.getSection().getDisplayName(USERSYS));
+        }
     }
 
     /**
@@ -8700,6 +8730,26 @@ public class AutoActiveTrain implements ThrottleListener {
             targetSpeed = applyMaxThrottleAndFactor(speed);
             log.debug("{}: setSpeedImmediate -> {}", _activeTrain.getTrainName(), speed);
             throttle.setSpeedSetting(targetSpeed);
+        }
+
+        /**
+         * Run at half the speed told, but no slower than the minimum reliable
+         * operating speed, or the lowest step of the speed profile where that
+         * isn't set. Does nothing for a train told to stop.
+         *
+         * @return true if it is slowed
+         */
+        synchronized boolean slowToHalf() {
+            float lowest = minReliableOperatingSpeed;
+            if (lowest <= 0.0f && !rosterEntry.getSpeedProfile().getProfileSpeeds().isEmpty()) {
+                lowest = rosterEntry.getSpeedProfile().getProfileSpeeds().firstKey() / 1000.0f;
+            }
+            float half = Math.max(toldSpeed / 2.0f, lowest);
+            if (toldSpeed > 0.0f && applyMaxThrottleAndFactor(half) < throttle.getSpeedSetting()) {
+                setSpeedImmediate(half);
+                return true;
+            }
+            return false;
         }
 
         // the highest speed setting that is taken to be stopped
