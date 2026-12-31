@@ -60,7 +60,7 @@ public class TimeProviderStateFile extends XmlFile {
         root.setAttribute("noNamespaceSchemaLocation", "http://jmri.org/xml/schema/timeproviderstates.xsd", // NOI18N
                 Namespace.getNamespace("xsi", "http://www.w3.org/2001/XMLSchema-instance")); // NOI18N
         for (TimeProvider tp : InstanceManager.getDefault(TimeProviderManager.class).getNamedBeanSet()) {
-            if (isFollowing(tp)) {
+            if (isAFollower(tp)) {
                 continue;
             }
             Element element = new Element("timeProvider");
@@ -92,7 +92,7 @@ public class TimeProviderStateFile extends XmlFile {
     }
 
     // its state is the state of the time provider that it follows
-    private static boolean isFollowing(TimeProvider tp) {
+    private static boolean isAFollower(TimeProvider tp) {
         return tp instanceof TimeConsumer && ((TimeConsumer) tp).getFollowedTimeProvider() != null;
     }
 
@@ -141,7 +141,7 @@ public class TimeProviderStateFile extends XmlFile {
                 log.debug("No time provider {}, its state is skipped", name);
                 continue;
             }
-            if (isFollowing(tp)) {
+            if (isAFollower(tp)) {
                 continue;
             }
             // the same order as the start options in InternalTimeProviderXml
