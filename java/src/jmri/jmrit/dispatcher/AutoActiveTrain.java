@@ -374,6 +374,7 @@ public class AutoActiveTrain implements ThrottleListener {
      * Dispatcher's word to it is now to run. The caller sets its speed.
      */
     private synchronized void tellToRun() {
+        _taskDone = NO_TASK;
         _stoppingForMast = null;
         stopWatchingMastRanPast();
         cancelStopInCurrentSection();
@@ -4020,6 +4021,10 @@ public class AutoActiveTrain implements ThrottleListener {
 
     float prevSpeed = -1.0f;
 
+    // what was done as the train last stopped, until it is told to run: it isn't done again where it stands, as
+    // when it is seen in the next Block of the Section its route ends in
+    private int _taskDone = NO_TASK;
+
     // called to cancel a stopping action that is in progress
     private synchronized void cancelStopInCurrentSection() {
         log.trace("[{}]:Cancel Stopping", _activeTrain.getTrainName());
@@ -5201,7 +5206,7 @@ public class AutoActiveTrain implements ThrottleListener {
             if (_pausingActive && task != NO_TASK) {
                 // it has run on, as it stopped for a pause, to where its trip ends: do this when the pause is up
                 _taskAfterPause = task;
-            } else if (task != NO_TASK) {
+            } else if (task != NO_TASK && task != _taskDone) {
                 // it was told to stop just before, as for a signal, and has run on to where its route ends: this is
                 // still to be done once it has stopped
                 startWaitForTrainToStop(task);
@@ -5366,6 +5371,7 @@ public class AutoActiveTrain implements ThrottleListener {
     }
 
     protected synchronized void executeStopTasks(int task) {
+        _taskDone = task;
         Block stoodClearOf = _ghostStoodClearOf;
         // clean up stopping
         cancelStopInCurrentSection();
