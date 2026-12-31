@@ -39,6 +39,10 @@ import jmri.util.ThreadingUtil;
  * off, no Block is given any train, and nothing changes. Turning it off
  * clears every Block.
  * <p>
+ * A Block that one of several trains is in, when it isn't known which (see
+ * {@link TrainRecordManager#getPossibleTrains(Block)}), is held for each of
+ * them until it is.
+ * <p>
  * Each placed record is worked out again whenever its Blocks, trail,
  * detection, lengths or direction change, and every {@link #UPDATE_MS}
  * milliseconds while any train is held, as its position estimate moves on.
@@ -79,6 +83,7 @@ public class TrainHolds extends PropertyChangeSupport
     /** The trains each Block may still hold; read on any thread, so kept under its own lock. */
     private final Map<Block, Set<TrainRecord>> held = new HashMap<>();
     private final PropertyChangeListener managerListener = this::managerChanged;
+    private final PropertyChangeListener possibleListener = this::possibleTrainsChanged;
     private final PropertyChangeListener recordListener = this::recordChanged;
     /** Works trains out again as they move on within their Blocks, while any is held. */
     private final javax.swing.Timer timer = new javax.swing.Timer(UPDATE_MS, e -> updateAll());
@@ -105,6 +110,7 @@ public class TrainHolds extends PropertyChangeSupport
     public TrainHolds(@Nonnull TrainRecordManager manager, boolean enabled) {
         this.manager = Objects.requireNonNull(manager, "manager");
         manager.addPropertyChangeListener(TrainRecordManager.PROPERTY_RECORDS, managerListener);
+        manager.addPropertyChangeListener(TrainRecordManager.PROPERTY_POSSIBLE_TRAINS, possibleListener);
         for (TrainRecord r : manager.getRecords()) {
             r.addPropertyChangeListener(recordListener);
         }
@@ -232,6 +238,11 @@ public class TrainHolds extends PropertyChangeSupport
         }
     }
 
+    /** A Block one of several trains is in is held for each of them, while it isn't known which it is. */
+    private void possibleTrainsChanged(PropertyChangeEvent e) {
+        ThreadingUtil.runOnLayoutEventually(this::updateAll);
+    }
+
     private void recordChanged(PropertyChangeEvent e) {
         if (RECORD_PROPERTIES.contains(e.getPropertyName())) {
             TrainRecord r = (TrainRecord) e.getSource();
@@ -264,7 +275,7 @@ public class TrainHolds extends PropertyChangeSupport
             publish(r, withoutPower(r));
             return;
         }
-        Set<Block> now = new LinkedHashSet<>();
+        Set<Block> now = new LinkedHashSet<>(manager.getPossibleBlocks(r));
         try {
             for (TrainExtent.Entry e : TrainExtent.of(r)) {
                 now.add(e.getBlock());
@@ -376,6 +387,7 @@ public class TrainHolds extends PropertyChangeSupport
         timer.stop();
         power.removePropertyChangeListener(BlockPower.PROPERTY_POWER, powerListener);
         manager.removePropertyChangeListener(TrainRecordManager.PROPERTY_RECORDS, managerListener);
+        manager.removePropertyChangeListener(TrainRecordManager.PROPERTY_POSSIBLE_TRAINS, possibleListener);
         for (TrainRecord r : manager.getRecords()) {
             r.removePropertyChangeListener(recordListener);
         }

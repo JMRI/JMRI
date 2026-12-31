@@ -295,7 +295,8 @@ public class SignalsTrainMayBeInSimulatedTest {
     @AfterEach
     public void tearDown() {
         SimulationTestUtil.removeTrains();
-        logics.forEach(DefaultSignalMastLogic::dispose);
+        // on the layout thread, after any change of theirs that waits there
+        ThreadingUtil.runOnLayout(() -> logics.forEach(DefaultSignalMastLogic::dispose));
         if (InstanceManager.containsDefault(TrainHolds.class)) {
             InstanceManager.getDefault(TrainHolds.class).dispose();
         }

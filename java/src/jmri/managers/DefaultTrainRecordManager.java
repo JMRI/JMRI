@@ -92,6 +92,11 @@ public class DefaultTrainRecordManager extends PropertyChangeSupport implements 
             }
 
             @Override
+            public void possibleTrainsChanged(@Nonnull java.util.Set<Block> blocks) {
+                blocks.forEach(b -> firePropertyChange(PROPERTY_POSSIBLE_TRAINS, null, b));
+            }
+
+            @Override
             public boolean useFollowedValues() {
                 return isFollowedValuesUsed();
             }
@@ -283,6 +288,20 @@ public class DefaultTrainRecordManager extends PropertyChangeSupport implements 
     @Nonnull
     public List<Block> getUnexplained() {
         return new ArrayList<>(unexplained);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    @Nonnull
+    public List<TrainRecord> getPossibleTrains(@Nonnull Block block) {
+        return watcher.getPossibleTrains(block);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    @Nonnull
+    public java.util.Set<Block> getPossibleBlocks(@Nonnull TrainRecord record) {
+        return watcher.getPossibleBlocks(record);
     }
 
     private void setUnexplained(Block block, boolean is) {

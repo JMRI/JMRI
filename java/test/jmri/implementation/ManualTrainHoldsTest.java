@@ -84,6 +84,61 @@ public class ManualTrainHoldsTest {
         assertNull(holds.getRefusal(record));
     }
 
+    /**
+     * C has no detector, and another holds D beyond it. The train won't be
+     * seen to go into C, so it is stopped in B while D is held: from there
+     * it would run through C into D.
+     */
+    @Test
+    public void testStoppedBeforeABlockItIsNotSeenToGoThrough() {
+        c.setSensor(null);
+        checkStoppedBeforeC();
+    }
+
+    /** As above, with C a ghost: only JMRI sets its sensor. */
+    @Test
+    public void testStoppedBeforeAGhostBlock() {
+        c.setIsGhost(true);
+        checkStoppedBeforeC();
+    }
+
+    /** The Blocks it may have entered come in no set order: C, and D beyond it, are both found either way round. */
+    @Test
+    public void testPossibleBlocksInAnyOrder() {
+        for (List<Block> possible : List.of(List.of(c, d), List.of(d, c))) {
+            ManualTrainHolds.Sides sides = new ManualTrainHolds.Sides();
+            sides.in.add(b);
+            sides.front.add(c);
+            ManualTrainHolds.addPossible(possible, sides);
+            assertEquals(Set.of(b, c, d), sides.in);
+            assertEquals(Set.of(c, d), sides.mayBeInAtFront);
+            assertTrue(sides.front.isEmpty(), "nothing is only ahead of it");
+        }
+    }
+
+    private void checkStoppedBeforeC() {
+        c.setLength(250.0f);
+        Section s = InstanceManager.getDefault(SectionManager.class).createNewSection("IY1", "Section D");
+        s.addBlock(d);
+        s.setState(Section.FORWARD);
+        nanos = System.nanoTime() - 2_000_000_000L;
+        driven(true, 0.1f);
+        long moved = nanos + 100_000_000L;
+        ThreadingUtil.runOnLayout(() -> {
+            record.place(List.of(a), true);
+            ((DefaultTrainRecord) record).entered(List.of(), b, true, moved, java.time.Instant.now(), false);
+        });
+        holds.setActive(true);
+        ThrottleSpeedLimits limits = InstanceManager.getDefault(ThrottleSpeedLimits.class);
+        JUnitUtil.waitFor(() -> limits.getSpeedLimit(loco, true) == 0.0f,
+                () -> "stopped: " + limits.getSpeedLimit(loco, true) + " " + holds.getRefusal(record));
+        assertTrue(holds.getRefusal(record).startsWith("D is held by"), holds.getRefusal(record));
+        assertTrue(Float.isNaN(limits.getSpeedLimit(loco, false)), "it can go back");
+
+        s.setState(Section.FREE);
+        JUnitUtil.waitFor(() -> Float.isNaN(limits.getSpeedLimit(loco, true)), "D is let go of: it can go on");
+    }
+
     @Test
     public void testStandingItHoldsOnlyTheTrackItIsOn() {
         holds.setActive(true);
@@ -324,6 +379,53 @@ public class ManualTrainHoldsTest {
         JUnitUtil.waitFor(() -> limits.getSpeedLimit(loco) > 0.0f, "limited");
         assertTrue(holds.getRefusal(record).startsWith("D is held by"), holds.getRefusal(record));
         assertEquals(Set.of(a, b, c), holds.getHeld(record));
+    }
+
+    /** The Blocks are watched, so that trains are followed by what they show, with another train in D. */
+    private TrainRecord inD(boolean keptToD) {
+        List.of(a, b, c, d).forEach(InstanceManager.getDefault(BlockManager.class)::register);
+        TrainRecord other = InstanceManager.getDefault(TrainRecordManager.class).newRecord("Other");
+        ThreadingUtil.runOnLayout(() -> {
+            if (keptToD) {
+                other.setReservedBlocks(Set.of(d), true);
+            }
+            other.place(List.of(d), true);
+        });
+        set(d, Sensor.ACTIVE);
+        return other;
+    }
+
+    /**
+     * It is driven on from B to C, which it holds, with a train of
+     * Dispatcher's in D that is kept to D: it is the one that comes into C.
+     */
+    @Test
+    public void testItComesIntoTheBlockItHolds() {
+        TrainRecord other = inD(true);
+        holds.setActive(true);
+        driven(true, 0.5f);
+        JUnitUtil.waitFor(() -> holds.getHeld(record).contains(c), "C is held");
+        set(c, Sensor.ACTIVE);
+        assertEquals(c, record.getBlocks().get(0), "in C: " + record.getBlocks());
+        assertEquals(List.of(d), other.getBlocks());
+        assertEquals(TrainRecord.Confidence.CONFIRMED, record.getConfidence());
+    }
+
+    /**
+     * As above, but the train in D is driven by hand too, so either may be
+     * the one that came into C: it is stopped, as it may be next to it.
+     */
+    @Test
+    public void testItMayHaveComeIntoTheNextBlock() {
+        inD(false);
+        holds.setActive(true);
+        driven(true, 0.5f);
+        JUnitUtil.waitFor(() -> holds.getHeld(record).contains(c), "C is held");
+        set(c, Sensor.ACTIVE);
+        assertEquals(TrainRecord.Confidence.AMBIGUOUS, record.getConfidence(), "either");
+        ThrottleSpeedLimits limits = InstanceManager.getDefault(ThrottleSpeedLimits.class);
+        JUnitUtil.waitFor(() -> limits.getSpeedLimit(loco, true) == 0.0f, () -> "stopped: "
+                + limits.getSpeedLimit(loco, true) + " " + holds.getRefusal(record));
     }
 
     /**
