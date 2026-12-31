@@ -162,7 +162,10 @@ public class SpeedProfilePanelTest {
         });
         JUnitUtil.waitFor(() -> panel.t != null && panel.t.getSpeedSetting() > 0.0f, "run started");
         // the loco never reaches the timed Block
-        JUnitUtil.waitFor(() -> panel.t == null && panel.profileButton.isEnabled(), "profile stopped");
+        // the reason is the last thing to be set
+        JUnitUtil.waitFor(() -> panel.timedOut != null, "profile stopped");
+        assertNull(panel.t);
+        assertTrue(panel.profileButton.isEnabled());
         assertEquals("Stopped: the loco did not reach IS2 within 1 seconds.", panel.timedOut);
         assertTrue(panel.speeds.isEmpty());
     }

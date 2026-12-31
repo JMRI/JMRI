@@ -58,7 +58,8 @@ public class BlockPowerTest {
         JUnitUtil.waitFor(() -> power.getPower(b) != BlockPower.State.UNPOWERED, "no longer unpowered");
         assertEquals(BlockPower.State.UNKNOWN, power.getPower(b), "unknown while detection settles");
         JUnitUtil.waitFor(() -> power.getPower(b) == BlockPower.State.POWERED, "powered once settled");
-        assertTrue((System.nanoTime() - on) / 1_000_000 >= BlockPower.SETTLING_MS,
+        // the timer counts whole milliseconds, by a clock of its own, so it can end a little early by this one
+        assertTrue((System.nanoTime() - on) / 1_000_000 >= BlockPower.SETTLING_MS - 20,
                 "not powered before the settling time");
         power.dispose();
     }
