@@ -132,6 +132,12 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
     /** Random drop-out stretches decided for a train's way through a Block: {from, to} from its start, or none. */
     @GuardedBy("this")
     private final Map<List<Object>, double[]> randomStretches = new HashMap<>();
+    /** For each random stretch a train's front is in, when it went in, or was first found in it. */
+    @GuardedBy("this")
+    private final Map<List<Object>, Long> inRandomStretch = new HashMap<>();
+    /** When the step being worked out starts. */
+    @GuardedBy("this")
+    private long stepStart;
     private final List<SimulatedSpeedSource> sources = new CopyOnWriteArrayList<>();
     /**
      * Held while telling the speed sources which addresses to watch, so they
@@ -683,6 +689,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         apply(events, when);
         endDropOuts(t, when);
         endSpots(t, when);
+        inRandomStretch.keySet().removeIf(k -> k.get(0) == t);
         randomStretches.keySet().removeIf(k -> k.get(0) == t);
         if (trains.isEmpty()) {
             for (Block b : new ArrayList<>(faults.phantoms)) {
@@ -926,6 +933,9 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
     }
 
     private boolean idle() {
+        if (!inRandomStretch.isEmpty()) {
+            return false; // a train may stand, but the drop-out is still to end
+        }
         for (TrainState t : trains.values()) {
             if (!t.idle(this)) {
                 return false;
@@ -1069,6 +1079,7 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
      */
     private void step(long start) {
         double dt = STEP_SECONDS;
+        stepStart = start;
         List<TrainState> list = new ArrayList<>(trains.values());
         Map<TrainState, Motion> motions = new HashMap<>();
         Map<TrainState, Velocity> velocities = new HashMap<>();
@@ -1410,6 +1421,22 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         }
     }
 
+    /**
+     * The drop-outs have been cleared: every train is seen again now, though
+     * none may move for the next step to show it.
+     */
+    void dropOutsCleared() {
+        synchronized (this) {
+            long when = now();
+            for (TrainState t : trains.values()) {
+                endDropOuts(t, when);
+            }
+            randomStretches.clear();
+            inRandomStretch.clear();
+        }
+        deliver();
+    }
+
     /** A train removed or replaced: its front is in no drop-out stretch. */
     @GuardedBy("this")
     private void endDropOuts(TrainState t, long when) {
@@ -1476,6 +1503,17 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
                 }
                 randomStretches.put(key, r);
             }
+            if (r.length == 2 && t.position > s.start + r[0] && t.position < s.start + r[1]) {
+                Long since = inRandomStretch.putIfAbsent(key, stepStart);
+                if (since != null && stepStart - since >= SimulatedFaults.RANDOM_LONGEST_SECONDS * 1e9) {
+                    // it is only for a moment, though the train has slowed or stopped there
+                    r = new double[0];
+                    randomStretches.put(key, r);
+                    inRandomStretch.remove(key);
+                }
+            } else {
+                inRandomStretch.remove(key);
+            }
             if (r.length == 2) {
                 list.add(new double[]{s.start + r[0], s.start + r[1]});
             }
@@ -1489,7 +1527,9 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
         double r = t.rearPosition();
         for (TrainState.Span s : t.spans) {
             if (s.end <= r) {
-                randomStretches.remove(java.util.Arrays.asList(t, s.passage.entry));
+                List<Object> key = java.util.Arrays.asList(t, s.passage.entry);
+                randomStretches.remove(key);
+                inRandomStretch.remove(key);
             }
         }
     }
@@ -1857,7 +1897,8 @@ public class SimulatedLayout implements InstanceManagerAutoDefault, Disposable {
                     d.put(f, n);
                 }
             }
-            randomStretches.keySet().removeIf(k -> k.get(0) == t);
+            inRandomStretch.keySet().removeIf(k -> k.get(0) == t);
+        randomStretches.keySet().removeIf(k -> k.get(0) == t);
             apply(events, when);
             f.trim();
             r.trim();

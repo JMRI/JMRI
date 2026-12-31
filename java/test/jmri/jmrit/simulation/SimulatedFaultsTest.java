@@ -249,6 +249,26 @@ public class SimulatedFaultsTest {
         assertTimes(runs.get(0), runs.get(1), "the same seed, the same drop-outs");
     }
 
+    /** A train that stops in a random drop-out is seen again: contact is lost only for a moment. */
+    @Test
+    public void testRandomDropOutEndsWithTheTrainStandingInIt() {
+        Block[] b = line();
+        layout.getFaults().dropOutAtRandom(42L, 1.0, 450); // the whole of each Block
+        VirtualTrain t = train("T", 3, 200, Detection.entireTrain());
+        layout.place(t, b[1], b[0], 0.0);
+        t0 = layout.now();
+        speed(3, 100, true);
+        layout.runFor(1.0);
+        speed(3, 0, true);
+        layout.runFor(5.0);
+        assertEquals(100.0, layout.getTruth().getTrain(t).getFrontPositionMm(), 10.0, "standing in it");
+        assertEquals(1, times(b[1], Sensor.INACTIVE).size(), "lost once");
+        double lost = times(b[1], Sensor.INACTIVE).get(0);
+        List<Double> seen = times(b[1], Sensor.ACTIVE);
+        assertEquals(lost + SimulatedFaults.RANDOM_LONGEST_SECONDS, seen.get(seen.size() - 1), 0.15, "and seen again");
+        assertEquals(Sensor.ACTIVE, sensors.get(1).getKnownState());
+    }
+
     @Test
     public void testPhantom() {
         Block[] b = line();
@@ -563,6 +583,25 @@ public class SimulatedFaultsTest {
         layout.runFor(5.0);
         assertTimes(List.of(), times(b[1], Sensor.INACTIVE), "no drop-out");
         assertTimes(List.of(4.5), times(b[2], Sensor.ACTIVE), "C's own sensor, at C's own length");
+    }
+
+    /** Clear All shows a train standing in a drop-out at once, with nothing moving. */
+    @Test
+    public void testClearAllShowsATrainStandingInADropOut() {
+        Block[] b = line();
+        layout.getFaults().dropOut(b[1], b[0], 50, 300);
+        VirtualTrain t = train("T", 3, 200, Detection.entireTrain());
+        layout.place(t, b[1], b[0], 0.0);
+        speed(3, 100, true);
+        layout.runFor(1.0);
+        speed(3, 0, true);
+        layout.runFor(5.0);
+        flush();
+        assertEquals(Sensor.INACTIVE, sensors.get(1).getKnownState(), "a stretch set lasts as long as the train is there");
+        layout.getFaults().clearAll();
+        flush();
+        assertEquals(Sensor.ACTIVE, sensors.get(1).getKnownState(), "seen again");
+        assertTrue(layout.getTruth().getDropOuts().stream().allMatch(d -> d.getEndNanos() != 0), "and it has ended");
     }
 
     @BeforeEach

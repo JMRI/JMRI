@@ -130,10 +130,20 @@ public final class SimulatedFaults {
     }
 
     /**
+     * The longest a drop-out at random lasts, in seconds.
+     *
+     * @since 5.19.4
+     */
+    public static final double RANDOM_LONGEST_SECONDS = 2;
+
+    /**
      * Drop-outs at random: each time a train's front enters a Block, with a
      * given probability, the Block's detector doesn't see the train while its
-     * front is in a stretch of the given length at a random place. The same
-     * seed gives the same drop-outs for the same runs.
+     * front is in a stretch of the given length at a random place, for no
+     * longer than {@link #RANDOM_LONGEST_SECONDS} if it slows or stops there:
+     * they are contact lost for a moment, not a place where the detector never
+     * sees a train, which is {@link #dropOut}. The same seed gives the same
+     * drop-outs for the same runs.
      *
      * @param seed        the seed
      * @param probability the chance for each Block entered, 0 to 1
@@ -334,6 +344,7 @@ public final class SimulatedFaults {
             layout.models().clearTrueLengths();
             described.clear();
         }
+        layout.dropOutsCleared();
     }
 
     @GuardedBy("layout")
