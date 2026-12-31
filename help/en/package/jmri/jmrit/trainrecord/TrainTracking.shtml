@@ -666,6 +666,32 @@
       train tracking is less than sure of where it is, if it is, or else how it came to be there.
       The Block's <strong>Value</strong> column is unchanged.</p>
 
+      <h2 id="blockValues"><span class="since">since 5.19.4</span>Block values that follow train
+      tracking</h2>
+
+      <p>A Block passes its value along: going occupied, it takes the value of the neighbour the
+      train seems to have come from, which can be the wrong train's where trains run close
+      together. With Preferences &rArr; Train Tracking &rArr; Block Values &rArr; <strong>Block values name the train
+      that train tracking places there</strong> ticked (off unless ticked), the value of each Block
+      is put right from train tracking, so that Block contents on panels and web panels show the
+      trains where train tracking has them.</p>
+
+      <ul>
+        <li>This is done while train tracking is sure of the train: Confirmed or Position
+        estimated. Where a train is Ambiguous, Stalled or Lost, or there is none in the Block, the
+        value stays as the Block set it.</li>
+
+        <li>A Block that shows empty while train tracking still has a train in it, as when a
+        detector drops out, keeps the train's value until the train has gone.</li>
+
+        <li>A value you, Dispatcher, a script or a reporter set on a Block is left alone.</li>
+
+        <li>Where several trains are in a Block, its value names the one that came in first.</li>
+
+        <li>The values of OBlocks, which Warrants use, are not changed; nor is a Block's allocated
+        value.</li>
+      </ul>
+
       <h2>Operations</h2>
 
       <p>When a train has the same name as an Operations train that has been built, train
