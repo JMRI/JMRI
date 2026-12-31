@@ -177,6 +177,11 @@ public class BlockOrder {
                    w.getDisplayName(), block.getDisplayName(), w.getTrainName()));
         }
         jmri.BlockHolders.Holding other = OBlock.otherHolding(block, warrant);
+        if (warrant.hasTrainIn(bo)) {
+            other = null; // the track its train is on already, whoever else waits to come into it
+        } else if (other == null) {
+            other = OBlock.heldAcross(block, warrant);
+        }
         if (other != null) {
             return new TrainOrder(Warrant.Stop, Cause.OCCUPY, bo.getIndex(), bo.getIndex(),
                     Bundle.getMessage("TrackHeldElsewhere", block.getDisplayName(), other.getDescription()));
