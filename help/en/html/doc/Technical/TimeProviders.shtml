@@ -34,7 +34,7 @@
 
       <p>A time provider that follows another one is a
       <strong>TimeConsumer</strong>. The time provider that makes the
-      time is the generator. There are two types of consumers:</p>
+      time is the generator. There are currently two types of consumers:</p>
 
       <ul>
         <li><strong>SelectTimeProvider</strong> follows one time
