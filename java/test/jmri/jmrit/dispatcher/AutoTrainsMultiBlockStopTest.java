@@ -1930,6 +1930,63 @@ public class AutoTrainsMultiBlockStopTest {
         InstanceManager.getDefault(jmri.SignalMastLogicManager.class).dispose();
 
     }
+    /**
+     * A train that goes round and round, too long for its last Section, stops
+     * as it comes into Block 1. It is told to go on by a press of a button,
+     * and waits for Block 3. Then it shows in Block 2 too: it is ready to go
+     * already, and isn't made to wait for the button a second time.
+     */
+    @Test
+    public void testSeenInTheNextBlockOnceRestartedDoesNotWaitAgain() {
+        jmri.configurexml.ConfigXmlManager cm = new jmri.configurexml.ConfigXmlManager() {
+        };
+        WarrantPreferences.getDefault().setShutdown(WarrantPreferences.Shutdown.NO_MERGE);
+        Assertions.assertTrue(Assertions.assertDoesNotThrow(() ->
+            cm.load(new File("java/test/jmri/jmrit/dispatcher/MultiBlockStopRoundAndRound.xml"))));
+        InstanceManager.getDefault(jmri.jmrit.display.layoutEditor.LayoutBlockManager.class).initializeLayoutBlockPaths();
+        OptionsFile.setDefaultFileName("java/test/jmri/jmrit/dispatcher/MultiBlockStopdispatcheroptions.xml");
+        htDispatcher = InstanceManager.getDefault(DispatcherFrame.class);
+        htWindow = new JFrameOperator(Bundle.getMessage("TitleDispatcher"));
+        checkAndSetSpeedsSML();
+        SensorManager sm = InstanceManager.getDefault(SensorManager.class);
+        Sensor restart = sm.getSensor("TrainRestart");
+        assertNotNull(restart);
+        // Blocks 1 to 4, and 4-1 as the fifth
+        htSensor = new Sensor[] {null, sm.getSensor("Block 1"), sm.getSensor("Block 2"), sm.getSensor("Block 3"),
+            sm.getSensor("Block 4"), sm.getSensor("Block 4-1")};
+        setHt(2, Sensor.ACTIVE);
+        setHt(1, Sensor.ACTIVE);
+        htDispatcher.loadTrainFromTrainInfo("RNDRND2BLK120.xml");
+        ActiveTrain at = htDispatcher.getActiveTrainsList().get(0);
+        aat = at.getAutoActiveTrain();
+        JUnitUtil.waitFor(() -> aat.getThrottle() != null
+                && Math.abs(aat.getThrottle().getSpeedSetting() - speedNormal) < TOLERANCE, "started");
+        headInto(3);
+        setHt(1, Sensor.INACTIVE);
+        setHt(2, Sensor.INACTIVE);
+        headInto(4);
+        setHt(3, Sensor.INACTIVE);
+        headInto(5);
+        setHt(4, Sensor.INACTIVE);
+        JUnitUtil.waitFor(() -> at.getAllocatedSectionList().stream().noneMatch(
+                as -> as.getSection().getBlockList().stream().anyMatch(b -> b.getSensor() == htSensor[3])),
+                "Blocks 3 and 4 let go of");
+        setHt(3, Sensor.ACTIVE); // something else, in its way
+        headInto(1);
+        assertStops("stopped in Block 1");
+        JUnitUtil.waitFor(() -> at.getStatus() == ActiveTrain.READY, "waits for the button");
+        JUnitUtil.setBeanStateAndWait(restart, Sensor.ACTIVE);
+        JUnitUtil.waitFor(() -> at.getStatus() == ActiveTrain.WAITING, "told to go on, and waits for Block 3");
+        JUnitUtil.setBeanStateAndWait(restart, Sensor.INACTIVE);
+
+        headInto(2);
+        JUnitUtil.waitFor(1000);
+        assertEquals(ActiveTrain.WAITING, at.getStatus(), "for Block 3 still, not for the button");
+        setHt(3, Sensor.INACTIVE);
+        JUnitUtil.waitFor(() -> aat.getThrottle().getSpeedSetting() > 0.0f, "it goes on");
+        finishHeadAndTail();
+    }
+
     // reset to inactive all sensors except clock.
     private void resetSensors(SensorManager sm) {
         for (Sensor sensor:sm.getNamedBeanSet()) {
