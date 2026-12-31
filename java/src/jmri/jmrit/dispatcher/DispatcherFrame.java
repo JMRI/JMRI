@@ -2476,7 +2476,18 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
 
             } else if (secList.size() > 1) {
                 if (_AutoAllocate) {
-                    nextSection = autoChoice(secList, ar, seqNum);
+                    nextSection = autoAllocate.autoNextSectionChoice(secList, ar, seqNum);
+                    if (nextSection == null) {
+                        ar.setWaitingForAnyOf(secList);
+                        // one of them may have come free before it was listened to
+                        nextSection = autoAllocate.autoNextSectionChoice(secList, ar, seqNum);
+                    }
+                    if (nextSection == null) {
+                        // every one of them is taken: the request waits, and is looked at again as they come free
+                        log.debug("{}: [{}] not allocated yet, no Section to go on to is free", at.getTrainName(),
+                                s.getDisplayName());
+                        return null;
+                    }
                 } else {
                     nextSection = dispatcherChoice(secList, ar);
                 }
@@ -3231,8 +3242,9 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         if (tSection != null) {
             return tSection;
         }
-        // if automatic choice failed, ask the dispatcher
-        return dispatcherChoice(sList, ar);
+        // every one of them is taken: it waits for the first, the primary one. The dispatcher isn't asked, as nothing
+        // would be allocated to any train until the question was answered
+        return sList.get(0);
     }
 
     // manually make a choice of next section
@@ -3683,15 +3695,16 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
      * Departure and restart times are kept as an hour and minute with no
      * date, so the time is taken as its latest occurrence not after now: on
      * the fast clock's current day, or the day before if that is later than
-     * now.
+     * now. A time in the minute of the previous change counts as reached since:
+     * it can have been set in that minute, after the change was handled.
      *
      * @param hr       the hour to test against (0-23)
      * @param min      the minute to test against (0-59)
      * @param previous the fast clock time at the previous minute change, or
      *                 null if not known
      * @param now      the fast clock time now
-     * @return true if the time is in the current minute, or is after
-     *         previous and not after now
+     * @return true if the time is in the current minute, or is not before
+     *         the minute of previous and not after now
      */
     static boolean isFastClockTimeReached(int hr, int min, @CheckForNull java.util.Date previous,
             @Nonnull java.util.Date now) {
@@ -3711,7 +3724,7 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
         if (previous == null || !previous.before(now)) {
             return false;
         }
-        return time.after(previous);
+        return time.getTime() > previous.getTime() - 60000L;
     }
 
     // option access methods
