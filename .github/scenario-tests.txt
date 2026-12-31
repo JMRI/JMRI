@@ -1,2 +1,27 @@
-# Tests that the Windows CI jobs leave out, as "Run Scenario Tests" runs them: see scripts/run_scenario_tests
+# Tests that the Windows CI jobs leave out, as jobs on Linux run them.
+
+# Simulated trains that run in real time: "Run Scenario Tests" runs all in this part, several at
+# once. See scripts/run_scenario_tests
 **/*ScenarioTest.java
+**/dispatcher/AutoTrainsMultiBlockStopTest.java
+**/dispatcher/AutoTurnoutsStartBlockTest.java
+**/dispatcher/TurnoutPutBackMatrixTest.java
+**/entryexit/DestinationPointsBlockValueTest.java
+**/entryexit/DestinationPointsRouteSettingTest.java
+**/entryexit/EntryExitHoldsTrackTest.java
+**/entryexit/EntryExitMultiPointRouteTest.java
+**/logix/WarrantAtACrossingTest.java
+**/simulation/SimulationTestLayoutsTest.java
+**/trainrecord/SignalsTrainMayBeInSimulatedTest.java
+**/trainrecord/TrainHoldsSimulatedTest.java
+
+# Run by other jobs
+# Checks of JMRI's own files, which are the same on any system: "Headless CI Tests" runs them
+**/jmri/CheckNetscapeExtensionTest.java
+**/jmri/NonnullBeforeVoidTest.java
+**/decoderdefn/DuplicateTest.java
+**/decoderdefn/MissingTypeTest.java
+**/decoderdefn/SchemaTest.java
+**/implementation/SignalSystemFileCheckTest.java
+# "Run LinkedWarrantTest" runs it
+**/logix/LinkedWarrantTest.java
