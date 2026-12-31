@@ -10,6 +10,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 import jmri.Block;
 import jmri.BlockManager;
@@ -90,6 +91,43 @@ public class JsonTrainRecordSocketServiceTest {
         ThreadingUtil.runOnLayout(() -> record.place(List.of(b), true));
         assertEquals("IBB", firstBlock(connection.getMessage()), "a change to a listed record is sent");
         service.onClose();
+    }
+
+    // a client that has asked for the list is sent it again when a train is added or removed
+    @Test
+    public void testListSentAgainWhenATrainIsAddedOrRemoved() throws IOException, JsonException {
+        JsonMockConnection connection = new JsonMockConnection((DataOutputStream) null);
+        JsonTrainRecordSocketService service = new JsonTrainRecordSocketService(connection);
+        TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
+        service.onList(JsonTrainRecordServiceFactory.TRAIN_RECORDS, connection.getObjectMapper().createObjectNode(),
+                new JsonRequest(locale, JSON.V5, JSON.GET, 42));
+
+        TrainRecord goods = ThreadingUtil.runOnGUIwithReturn(() -> manager.newRecord("Goods"));
+        settle();
+        assertEquals(2, last(connection).size(), "both");
+        ThreadingUtil.runOnLayout(() -> goods.place(List.of(b), true));
+        assertEquals("Goods", last(connection).path(JSON.DATA).path(JSON.NAME).asText(), "sent as it changes");
+
+        ThreadingUtil.runOnLayout(() -> manager.remove(goods));
+        settle();
+        JsonNode last = last(connection);
+        assertEquals(1, last.size(), "one again: " + last);
+
+        service.onClose();
+        int sent = connection.getMessages().size();
+        ThreadingUtil.runOnLayout(() -> manager.newRecord("Local"));
+        settle();
+        assertEquals(sent, connection.getMessages().size(), "nothing sent after closing");
+    }
+
+    private static JsonNode last(JsonMockConnection connection) {
+        return Objects.requireNonNull(connection.getMessage());
+    }
+
+    /** What is queued on the layout thread (Swing thread) is done. */
+    private static void settle() {
+        ThreadingUtil.runOnGUI(() -> {
+        });
     }
 
     @BeforeEach

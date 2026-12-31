@@ -38,6 +38,24 @@ public class JsonTrainRecordServiceFactory
      */
     public static final String BLOCKS = "blocks"; // NOI18N
     /**
+     * The names of those Blocks, for display: {@value #BLOCK_NAMES}.
+     *
+     * @since 5.19.4
+     */
+    public static final String BLOCK_NAMES = "blockNames"; // NOI18N
+    /**
+     * How sure train tracking is of where the train is, in words: {@value #STATE}.
+     *
+     * @since 5.19.4
+     */
+    public static final String STATE = "state"; // NOI18N
+    /**
+     * Why the train is taken to be there, in words: {@value #WHY}.
+     *
+     * @since 5.19.4
+     */
+    public static final String WHY = "why"; // NOI18N
+    /**
      * Whether the first Block holds the train's front: {@value #FRONT_KNOWN}.
      */
     public static final String FRONT_KNOWN = "frontKnown"; // NOI18N

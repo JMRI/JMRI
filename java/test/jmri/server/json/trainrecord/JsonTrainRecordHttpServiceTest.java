@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.File;
 import java.util.List;
+import java.util.Objects;
 
 import javax.servlet.http.HttpServletResponse;
 
@@ -22,6 +23,7 @@ import jmri.InstanceManager;
 import jmri.PermissionManager;
 import jmri.TrainRecord;
 import jmri.TrainRecordManager;
+import jmri.jmrit.trainrecord.TrainRecordReasons;
 import jmri.server.json.JSON;
 import jmri.server.json.JsonException;
 import jmri.server.json.JsonHttpServiceTestBase;
@@ -61,6 +63,11 @@ public class JsonTrainRecordHttpServiceTest extends JsonHttpServiceTestBase<Json
         assertTrue(data.path(JsonTrainRecordServiceFactory.PLACED).asBoolean(), "placed");
         assertEquals("IBA", data.path(JsonTrainRecordServiceFactory.BLOCKS).path(0).asText(), "in Block A");
         assertEquals("CONFIRMED", data.path(JsonTrainRecordServiceFactory.CONFIDENCE).asText());
+        assertEquals("A", data.path(JsonTrainRecordServiceFactory.BLOCK_NAMES).path(0).asText(), "its user name");
+        assertEquals(TrainRecordReasons.describe(TrainRecord.Confidence.CONFIRMED),
+                data.path(JsonTrainRecordServiceFactory.STATE).asText(), "in words");
+        assertEquals(TrainRecordReasons.describe(Objects.requireNonNull(record.getConfidenceReason())),
+                data.path(JsonTrainRecordServiceFactory.WHY).asText());
         assertTrue(data.path(JsonTrainRecordServiceFactory.ROSTER_ENTRY).isNull(), "no roster entry");
         // what the server sends is a valid client message; the properties only the server sets are read only
         validateData(JsonTrainRecordServiceFactory.TRAIN_RECORD, data, false);
@@ -102,6 +109,8 @@ public class JsonTrainRecordHttpServiceTest extends JsonHttpServiceTestBase<Json
         assertFalse(record.isPlaced(), "taken off the layout");
         assertTrue(result.path(JSON.DATA).path(JsonTrainRecordServiceFactory.CONFIDENCE).isNull(),
                 "no confidence off the layout");
+        assertEquals("", result.path(JSON.DATA).path(JsonTrainRecordServiceFactory.STATE).asText("none"));
+        assertFalse(result.path(JSON.DATA).path(JsonTrainRecordServiceFactory.WHY).asText().isEmpty(), "why it left");
     }
 
     @Test

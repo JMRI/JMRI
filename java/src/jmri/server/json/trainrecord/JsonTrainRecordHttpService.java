@@ -3,14 +3,17 @@ package jmri.server.json.trainrecord;
 import static jmri.server.json.JSON.NAME;
 import static jmri.server.json.trainrecord.JsonTrainRecordServiceFactory.BLOCK;
 import static jmri.server.json.trainrecord.JsonTrainRecordServiceFactory.BLOCKS;
+import static jmri.server.json.trainrecord.JsonTrainRecordServiceFactory.BLOCK_NAMES;
 import static jmri.server.json.trainrecord.JsonTrainRecordServiceFactory.CONFIDENCE;
 import static jmri.server.json.trainrecord.JsonTrainRecordServiceFactory.EMPTY_BLOCK;
 import static jmri.server.json.trainrecord.JsonTrainRecordServiceFactory.FRONT_KNOWN;
 import static jmri.server.json.trainrecord.JsonTrainRecordServiceFactory.PLACED;
 import static jmri.server.json.trainrecord.JsonTrainRecordServiceFactory.ROSTER_ENTRY;
+import static jmri.server.json.trainrecord.JsonTrainRecordServiceFactory.STATE;
 import static jmri.server.json.trainrecord.JsonTrainRecordServiceFactory.TOKEN;
 import static jmri.server.json.trainrecord.JsonTrainRecordServiceFactory.TRAIN_RECORD;
 import static jmri.server.json.trainrecord.JsonTrainRecordServiceFactory.TRAIN_RECORDS;
+import static jmri.server.json.trainrecord.JsonTrainRecordServiceFactory.WHY;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -33,6 +36,7 @@ import jmri.TrainRecord;
 import jmri.TrainRecordManager;
 import jmri.jmrit.trainrecord.PermissionsTrainTracking;
 import jmri.jmrit.trainrecord.TrainCorrections;
+import jmri.jmrit.trainrecord.TrainRecordReasons;
 import jmri.server.json.JsonException;
 import jmri.server.json.JsonHttpService;
 import jmri.server.json.JsonRequest;
@@ -140,8 +144,10 @@ public class JsonTrainRecordHttpService extends JsonHttpService {
         }
         data.put(PLACED, record.isPlaced());
         ArrayNode blocks = data.putArray(BLOCKS);
+        ArrayNode names = data.putArray(BLOCK_NAMES);
         for (Block b : record.getBlocks()) {
             blocks.add(b.getSystemName());
+            names.add(b.getDisplayName());
         }
         data.put(FRONT_KNOWN, record.isFrontKnown());
         TrainRecord.Confidence confidence = record.getConfidence();
@@ -150,6 +156,10 @@ public class JsonTrainRecordHttpService extends JsonHttpService {
         } else {
             data.putNull(CONFIDENCE); // not placed
         }
+        data.put(STATE, TrainRecordReasons.describe(confidence));
+        TrainRecord.Reason reason = record.isPlaced() ? record.getConfidenceReason()
+                : record.getHistory().stream().findFirst().orElse(null);
+        data.put(WHY, reason == null ? "" : TrainRecordReasons.describe(reason));
         return data;
     }
 

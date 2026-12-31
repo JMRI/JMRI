@@ -324,6 +324,17 @@
       every second. Select a row and press <strong>Block...</strong> to open that Block's
       dialog.</p>
 
+      <h2 id="web">Train positions in a web browser</h2>
+
+      <p><span class="since">since 5.19.4</span>With JMRI's <a href=
+      "../../../../html/web/index.shtml">Web Server</a> running, any tablet, phone or computer on
+      the network can show where the trains are: open <strong>Tables &rArr; Train Positions</strong>
+      in the web pages' menu, or the address <code>/trainPositions</code>. It lists each train JMRI
+      follows, the Blocks it is in, the front first where that is known, how sure train tracking is,
+      and why. Trains that are stalled or lost are in red, and those not seen for certain in yellow.
+      Trains not on the layout come last. The page changes as the trains move. It only shows them:
+      correct a train's place in JMRI.</p>
+
       <h2 id="logixng">LogixNG</h2>
 
       <p><span class="since">since 5.19.2</span>LogixNG has a <strong>Train tracking</strong>
