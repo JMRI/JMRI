@@ -16,6 +16,7 @@ import jmri.jmrit.simulation.SimulationTestLayouts;
 import jmri.jmrit.simulation.VirtualTrain;
 import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
+import jmri.util.ThreadingUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
 
 import org.junit.jupiter.api.*;
@@ -140,6 +141,8 @@ public class RouteExtendsDispatchersTrainTest {
     @AfterEach
     public void tearDown() {
         a.keepOff(false);
+        // routes left stacked would be tried again every 10 s, in the tests after this one
+        ThreadingUtil.runOnGUI(() -> InstanceManager.getDefault(EntryExitPairs.class).dispose());
         a.dispose();
         JUnitUtil.tearDown();
     }

@@ -147,6 +147,8 @@ public class ThreeStackedRoutesTest {
 
     @AfterEach
     public void tearDown() {
+        // routes left stacked would be tried again every 10 s, in the tests after this one
+        ThreadingUtil.runOnGUI(() -> InstanceManager.getDefault(EntryExitPairs.class).dispose());
         a.dispose();
         JUnitUtil.tearDown();
     }

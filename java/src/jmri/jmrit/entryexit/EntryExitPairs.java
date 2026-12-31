@@ -499,7 +499,10 @@ public class EntryExitPairs extends VetoableChangeSupport implements Manager<Des
 
     /** {@inheritDoc} */
     @Override
-    public void dispose() {
+    public synchronized void dispose() {
+        // or it would look for stacked routes to set for good
+        checkTimer.stop();
+        stackList.clear();
         InstanceManager.getDefault(LayoutBlockManager.class).removePropertyChangeListener(propertyBlockManagerListener);
     }
 
