@@ -650,6 +650,17 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
         return _runMode;
     }
 
+    /**
+     * Whether this warrant runs its train automatically now. It doesn't while
+     * it waits for the train to be brought to its first block, nor when a
+     * person drives the train, in manual or learn mode.
+     *
+     * @return true if it does
+     */
+    boolean isRunningTrain() {
+        return _runMode == MODE_RUN && !_delayStart;
+    }
+
     protected String getRunModeMessage() {
         String modeDesc = null;
         switch (_runMode) {
