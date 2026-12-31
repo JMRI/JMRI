@@ -130,6 +130,10 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
     boolean profile = false;
     boolean test = false;
     boolean braking = false;
+    boolean matching = false;
+    final SpeedMatchPanel matchPanel = new SpeedMatchPanel();
+    SpeedMatch speedMatch = null;
+    private SpeedMatch.Options matchOptions = null;
     private List<Float> brakingSettings = new ArrayList<>();
     private BrakingTest brakingTest = null;
     float testSpeedFwd = 0.0f;
@@ -232,7 +236,7 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
         repeatLowestSteps.setToolTipText(Bundle.getMessage("RepeatLowestStepsToolTip"));
         left.add(new MakeLabelPanel("LabelRepeatTimes", repeatTimes));
         repeatTimes.setToolTipText(Bundle.getMessage("RepeatTimesToolTip"));
-        right = new JPanel();
+        right = matchPanel;
         addRow(main, gb, c, gridRow++, left, right);
 
 
@@ -419,6 +423,12 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
             setupProfile();
         });
         brakingCancelButton.addActionListener((ActionEvent e) -> {
+            cancelButton();
+        });
+        matchPanel.matchButton.addActionListener((ActionEvent e) -> {
+            matchButton();
+        });
+        matchPanel.stopButton.addActionListener((ActionEvent e) -> {
             cancelButton();
         });
         viewButton.addActionListener((ActionEvent e) -> {
@@ -737,6 +747,7 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
             setButtonStates(true);
             return;
         }
+        boolean match = matching;
         // Wait for throttle be correct and then run the profile
         jmri.util.ThreadingUtil.newThread(new Runnable() {
                 @Override
@@ -758,6 +769,10 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
                     if (throttleState != 1) {
                         log.warn("No Throttle, Aborting");
                         setButtonStates(true);
+                        return;
+                    }
+                    if (match) {
+                        jmri.util.ThreadingUtil.runOnGUI(() -> runSpeedMatch());
                         return;
                     }
                     if (braking) {
@@ -949,6 +964,7 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
         testCancelButton.setEnabled(!state);
         brakingButton.setEnabled(state);
         brakingCancelButton.setEnabled(!state);
+        matchPanel.setRunning(!state);
         viewButton.setEnabled(state);
         deleteProfileButton.setEnabled(state);
         viewRepeatsButton.setEnabled(state && repeats.hasRepeats());
@@ -970,6 +986,7 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
             profile = false;
             test = false;
             braking = false;
+            matching = false;
         }
         if (sensorA != null) {
             sensorA.resetDetails();
@@ -1501,6 +1518,9 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
 
     void cancelButton() {
         stopRunTimer();
+        if (speedMatch != null) {
+            speedMatch.stop();
+        }
         BrakingTest b = brakingTest;
         brakingTest = null;
         if (b != null) {
@@ -1529,6 +1549,121 @@ class SpeedProfilePanel extends jmri.util.swing.JmriPanel implements ThrottleLis
             middleBlockSensor.getSensor().removePropertyChangeListener(middleListener);
         }
         setButtonStates(true);
+        if (speedMatch != null) {
+            // it has the loco's momentum to put back first, and says when it has
+            setButtonStates(false);
+            matchPanel.stopButton.setEnabled(false);
+            sourceLabel.setText(Bundle.getMessage("MatchStopping"));
+        }
+    }
+
+    /**
+     * Match the selected loco's speed table to what the Match area says, once
+     * all it needs is known.
+     */
+    void matchButton() {
+        matchOptions = matchPanel.prepare(selectedEntry());
+        if (matchOptions == null) {
+            return;
+        }
+        matching = true;
+        setupProfile();
+        if (profileButton.isEnabled()) {
+            matching = false; // something was wrong with the settings, and has been said
+        }
+    }
+
+    /**
+     * Run the speed match, with the throttle and sensors set up.
+     */
+    void runSpeedMatch() {
+        if (t == null || !matching || speedMatch != null) { // cancelled while the throttle was found
+            if (profileButton.isEnabled()) { // nothing else has been started since
+                releaseThrottle();
+            }
+            return;
+        }
+        AddressedProgrammerManager apm = InstanceManager.getNullableDefault(AddressedProgrammerManager.class);
+        DccLocoAddress address = re.getDccLocoAddress();
+        AddressedProgrammer programmer = apm == null || !apm.isAddressedModePossible(address) ? null
+                : apm.getAddressedProgrammer(address);
+        String problem = programmer == null ? Bundle.getMessage("MatchNoProgrammer")
+                : !ThrottleSteps.isSupported(t.getSpeedStepMode().numSteps) ? Bundle.getMessage("MatchSpeedSteps") : null;
+        if (problem != null) {
+            if (apm != null && programmer != null) {
+                apm.releaseAddressedProgrammer(programmer);
+            }
+            releaseThrottle();
+            setButtonStates(true);
+            matchPanel.questions.refuse(problem);
+            return;
+        }
+        ThrottleSteps steps = new ThrottleSteps(t.getSpeedStepMode().numSteps, t.getSpeedIncrement());
+        TimedBlockRuns runs = new TimedBlockRuns(t, sensorA.getSensor(), middleBlockSensor.getSensor(),
+                sensorB.getSensor(), profileBlockLength, profileSensorDelay / 1000.0, steps.getSetting(MATCH_MOVE_STEP),
+                SpeedMatchPanel::getSpreadSeconds, System::nanoTime);
+        speedMatch = new SpeedMatch(programmer, runs, steps, profileBlockLength, runTimeoutSeconds, matchOptions,
+                new SpeedMatch.Listener() {
+            @Override
+            public void status(String status) {
+                sourceLabel.setText(status);
+            }
+
+            @Override
+            public void profiled(java.util.SortedMap<Integer, float[]> measured) {
+                keepMatchedProfile(re, measured);
+            }
+
+            @Override
+            public void finished(String outcome, String details) {
+                speedMatch = null;
+                if (apm != null) { // it was, or this wasn't started
+                    apm.releaseAddressedProgrammer(programmer);
+                }
+                releaseThrottle();
+                setButtonStates(true);
+                showStartDelay();
+                sourceLabel.setText(outcome);
+                if (isShowing()) {
+                    showMatchDetails(details);
+                }
+            }
+        });
+        speedMatch.start();
+    }
+
+    /** The speed table step a loco is moved at while it isn't timed. */
+    private static final int MATCH_MOVE_STEP = 10;
+
+    private void showMatchDetails(String details) {
+        javax.swing.JTextArea text = new javax.swing.JTextArea(details, 8, 50);
+        text.setEditable(false);
+        text.setLineWrap(true);
+        text.setWrapStyleWord(true);
+        JmriJOptionPane.showMessageDialog(this, new javax.swing.JScrollPane(text), Bundle.getMessage("TitleMatch"),
+                JmriJOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /**
+     * Give a loco the speeds measured once it was matched, in place of those
+     * of its speed profile; all else in the profile stays.
+     *
+     * @param entry    the loco's roster entry
+     * @param measured forward and reverse speeds, mm/s, by throttle setting in
+     *                 thousandths
+     */
+    static void keepMatchedProfile(RosterEntry entry, java.util.SortedMap<Integer, float[]> measured) {
+        RosterSpeedProfile sp = entry.getSpeedProfile();
+        if (sp == null) {
+            sp = new RosterSpeedProfile(entry);
+            entry.setSpeedProfile(sp);
+        }
+        sp.clearCurrentProfile();
+        for (Map.Entry<Integer, float[]> m : measured.entrySet()) {
+            sp.setSpeed(m.getKey(), m.getValue()[0], m.getValue()[1]);
+        }
+        entry.updateFile();
+        Roster.getDefault().writeRoster();
     }
 
     /**

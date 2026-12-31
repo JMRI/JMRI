@@ -241,6 +241,85 @@
       profile's overrun time; with one speed the overrun time already in the profile is used. A
       profile without a braking test is stored as before.</p>
 
+      <h3 id="match">Matching a loco's speed table<span class="since">since 5.19.4</span></h3>
+
+      <p>The <strong>Match</strong> area sets a loco's own speed table (CV67 to CV94), so that each
+      speed step gives the speed you choose: for locos to run together, or to run at scale speeds.
+      It measures the loco over the timed Block, as profiling does, so no speedometer is needed.
+      Every loco is matched to the speeds chosen, not to the last loco matched, so errors don't add
+      up.</p>
+
+      <p>Match to either:</p>
+
+      <ul>
+        <li><strong>Speed step = scale speed, up to</strong> a highest speed: in 128 speed steps,
+        step 30 gives 30 scale mph or km/h. The scale is the one shown at the bottom of the window.
+        Steps above the highest speed run only a little faster than it.</li>
+
+        <li><strong>Another loco's speed profile</strong>: the forward speeds in that loco's roster
+        entry. Profile it first. Choose a loco that isn't faster than the others.</li>
+      </ul>
+
+      <p>Before you start:</p>
+
+      <ul>
+        <li>Set the Block length and sensors as for profiling, and put the loco in the start Block
+        facing the timed one. The start and finish Blocks must have room for it to run on for some
+        seconds at a moderate speed.</li>
+
+        <li>The decoder must have a speed table and use it: CV29 bit 4 on. You are warned if the
+        roster entry says it is off; JMRI doesn't change it. A decoder with no speed table in its
+        definition is refused.</li>
+
+        <li>The connection must be able to program on the main (operations mode), and the throttle
+        must use 28 or 128 speed steps.</li>
+
+        <li>Untick <strong>Trim reverse</strong> if your decoder has no CV95, or it doesn't work
+        with it. NCE decoders have CV95, but use it differently.</li>
+
+        <li><strong>Warm up</strong> runs the loco to and fro first, for as long as you say. A cold
+        loco runs slower.</li>
+
+        <li>Leave load compensation (BEMF) as you will run the loco.</li>
+      </ul>
+
+      <p>Press <strong>Match</strong>. The status line shows the pass and the step. JMRI:</p>
+
+      <ol>
+        <li>sets momentum (CV3 and CV4) to 0, writes a straight-line speed table and measures every
+        step forward, from the fastest down;</li>
+
+        <li>works out the table from that and writes it;</li>
+
+        <li>measures again and corrects the steps that are more than 2% out, or more than the
+        sensors can tell if that is larger; it does this twice at most;</li>
+
+        <li>measures three steps in reverse and sets CV95;</li>
+
+        <li>measures every step both ways, and keeps that as the loco's speed profile in place of
+        the old one.</li>
+      </ol>
+
+      <p>With 28 steps measured several times over it can take an hour or more, longest at the
+      slowest steps. At the end the steps that are still out are listed, with how far. A loco can't
+      be made to run faster than its motor does, or slower than it starts to move; and at the
+      lowest steps one more in a CV can change the speed by more than 2%.</p>
+
+      <p>The loco's momentum is put back when the match finishes, when you press
+      <strong>Stop</strong>, when it fails and when you close the window, and the last message gives
+      the values. If they can't be put back, as when track power is off, it says so: set them
+      yourself. If the roster entry doesn't give the momentum, you are asked for it before anything
+      is written. Don't close JMRI before the message.</p>
+
+      <p>If a CV can't be written, or the loco doesn't move or doesn't come back, the match stops and
+      lists what it had written. A match that is stopped leaves those values in the decoder: match
+      again, or write the roster entry's values back from DecoderPro. After a match that finishes,
+      use <em>Read Full Sheet</em> on the Speed Table pane in DecoderPro to keep the new values in
+      the roster entry.</p>
+
+      <p>ESU decoders fix the first and last entries of the table; for them JMRI sets CV2 and CV5
+      instead.</p>
+
       <h3 id="startdelay">Start Delay<span class="since">since 5.19.2</span></h3>
 
       <p>Many sound decoders wait before moving after they are told to, for their engine or
