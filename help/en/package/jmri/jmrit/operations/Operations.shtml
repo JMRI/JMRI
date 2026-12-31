@@ -2179,7 +2179,9 @@ Command sequences should also be enclose in "strong" formatting.    jerryg2003 2
         order they will be set out as determined by the train's <a href="#RouteBlockingOrder">route</a>,
         and then by the location's <a href="#TrackBlockingOrder">Track Blocking Order</a>. If you
         would rather have the cars listed by the track name rather than blocking order, select the
-        option "Sort by Track".
+        option "Sort by Track". If "Print Headers" is also selected, all of the pick ups at a location
+        are listed first, followed by the set outs and local moves. If "Group Local Moves" is selected
+        as well, local moves and set outs are listed separately. Each group is sorted by track name.
       </p>
 
       <p>The option "No Page Breaks" when selected, prevents page breaks in a location's work
