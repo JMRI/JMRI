@@ -28,6 +28,10 @@ This file is created by jmri.jmrit.logixng.actions.WebRequestTest
       <setStartTime>no</setStartTime>
       <startTime>1970-01-01T00:00Z[UTC]</startTime>
     </InternalTimeProvider>
+    <SelectTimeProvider class="jmri.time.implementation.configurexml.SelectTimeProviderXml">
+      <systemName>IUMainTimeProvider</systemName>
+      <follows>IUInternalTimeProvider</follows>
+    </SelectTimeProvider>
     <ComputerTimeProvider class="jmri.time.implementation.configurexml.ComputerTimeProviderXml">
       <systemName>IUSystemClock</systemName>
     </ComputerTimeProvider>

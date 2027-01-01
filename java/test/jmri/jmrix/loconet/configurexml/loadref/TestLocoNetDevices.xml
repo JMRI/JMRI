@@ -19,6 +19,10 @@
       <setStartTime>no</setStartTime>
       <startTime>2016-12-31T01:24:03Z[Etc/GMT]</startTime>
     </InternalTimeProvider>
+    <SelectTimeProvider class="jmri.time.implementation.configurexml.SelectTimeProviderXml">
+      <systemName>IUMainTimeProvider</systemName>
+      <follows>IUInternalTimeProvider</follows>
+    </SelectTimeProvider>
     <ComputerTimeProvider class="jmri.time.implementation.configurexml.ComputerTimeProviderXml">
       <systemName>IUSystemClock</systemName>
     </ComputerTimeProvider>
