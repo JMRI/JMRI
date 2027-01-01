@@ -4,7 +4,11 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
 import jmri.Block;
@@ -73,6 +77,7 @@ public class AllocatedSection {
         // listen for changes in Section occupancy
         mSection.addPropertyChangeListener(mSectionListener = (PropertyChangeEvent e) -> {
             handleSectionChange(e);
+            tellOfSectionChange(e);
         });
         setStoppingSensors();
         if ((mActiveTrain.getAutoActiveTrain() == null) && !supportVSDecoder()) {
@@ -102,6 +107,8 @@ public class AllocatedSection {
     private volatile int mDirection;
     private boolean mEntered = false;
     private boolean mExited = false;
+    private volatile boolean mHasHadHead = false;
+    private volatile boolean mTrainMayBeIn = false;
     private int mAllocationNumber = 0;     // used to keep track of allocation order
     private Sensor mForwardStoppingSensor = null;
     private Sensor mReverseStoppingSensor = null;
@@ -228,6 +235,8 @@ public class AllocatedSection {
     private final List<PropertyChangeListener> mBlockListeners = new ArrayList<>();
     private List<Block> mBlockList = null;
     private final List<Block> mActiveBlockList = new ArrayList<>();
+    // the Blocks whose last change was to occupied, or that were occupied when this Section was allocated
+    private final List<Block> mSeenOccupied = new ArrayList<>();
 
     //
     // Access methods for automatic running instance variables
@@ -290,12 +299,46 @@ public class AllocatedSection {
         return mSection.getActualLength();
     }
 
+    /**
+     * Take the train to have entered this Section only if it is occupied now,
+     * and not to have left it.
+     */
     public void reset() {
         mExited = false;
         mEntered = false;
         if (mSection.getOccupancy() == Section.OCCUPIED) {
             mEntered = true;
         }
+    }
+
+    /**
+     * Note that Dispatcher has the head of the train in this Section.
+     */
+    void setHasHadHead() {
+        mHasHadHead = true;
+    }
+
+    /**
+     * A Section that shows occupied has been entered, by the train or by a
+     * false detection ahead of it. This tells the two apart.
+     *
+     * @return true once Dispatcher has had the head of the train in this
+     *         Section
+     */
+    boolean hasHadHead() {
+        return mHasHadHead;
+    }
+
+    /**
+     * Note whether the train can be in this Section, as it went occupied while
+     * the train was in the one before it.
+     */
+    void setTrainMayBeIn(boolean mayBeIn) {
+        mTrainMayBeIn = mayBeIn;
+    }
+
+    boolean trainMayBeIn() {
+        return mTrainMayBeIn;
     }
 
     private synchronized void handleSectionChange(PropertyChangeEvent e) {
@@ -314,12 +357,22 @@ public class AllocatedSection {
         } else if (mSection.getOccupancy() == Section.UNOCCUPIED) {
             if (mEntered) {
                 mExited = true;
-                // set colour to still allocated.
-                // release will reset the colour to unoccupied.
-                DispatcherFrame dispatcher = dispatcher();
-                if (dispatcher != null && dispatcher.getExtraColorForAllocated()) {
-                    mSection.setAlternateColorFromActiveBlock(true);
-                }
+            }
+        }
+    }
+
+    /**
+     * Tell the train and Dispatcher of a change of the Section, once it has
+     * been noted. This must not be locked then: the train takes its own lock,
+     * and asks its Allocated Sections about their Blocks holding that.
+     */
+    private void tellOfSectionChange(PropertyChangeEvent e) {
+        if (mExited && mSection.getOccupancy() == Section.UNOCCUPIED) {
+            // set colour to still allocated.
+            // release will reset the colour to unoccupied.
+            DispatcherFrame colouring = dispatcher();
+            if (colouring != null && colouring.getExtraColorForAllocated()) {
+                mSection.setAlternateColorFromActiveBlock(true);
             }
         }
         if (mActiveTrain.getAutoActiveTrain() != null) {
@@ -364,6 +417,11 @@ public class AllocatedSection {
             return;
         }
         mBlockList = mSection.getBlockList();
+        for (Block b : mBlockList) {
+            if (b != null && b.getState() == Block.OCCUPIED) {
+                mSeenOccupied.add(b);
+            }
+        }
         for (int i = 0; i < mBlockList.size(); i++) {
             Block b = mBlockList.get(i);
             if (b != null) {
@@ -373,8 +431,48 @@ public class AllocatedSection {
                 };
                 b.addPropertyChangeListener(listener);
                 mBlockListeners.add(listener);
+                watchSensor(b);
             }
         }
+    }
+
+    // when each Block's sensor last changed, on the System.nanoTime() scale
+    private final Map<Sensor, Long> sensorChangedNanos = new ConcurrentHashMap<>();
+    private final Sensor.RawStateListener sensorWatcher =
+            (sensor, was, now, timeNanos) -> sensorChangedNanos.put(sensor, timeNanos);
+
+    private final Set<Sensor> sensorsWatched = new HashSet<>();
+
+    private void watchSensor(Block b) {
+        Sensor sensor = b.getSensor();
+        if (sensor != null && !sensorsWatched.contains(sensor)) {
+            sensor.addRawStateListener(sensorWatcher);
+            sensorsWatched.add(sensor);
+        }
+    }
+
+    /**
+     * When a Block's change would have come here if JMRI had been in no way
+     * behind: when its sensor changed, with the sensor's own delay.
+     *
+     * @param b the Block
+     * @return the time, on the {@link System#nanoTime()} scale; now, if it
+     *         isn't known
+     */
+    private long changeDueNanos(Block b) {
+        long now = System.nanoTime();
+        Sensor sensor = b.getSensor();
+        if (sensor == null) {
+            return now;
+        }
+        Long changed = sensorChangedNanos.remove(sensor);
+        if (changed == null) {
+            return now;
+        }
+        long delayMs = sensor.getRawState() == Sensor.ACTIVE ? sensor.getSensorDebounceGoingActiveTimer()
+                : sensor.getSensorDebounceGoingInActiveTimer();
+        long due = changed + delayMs * 1_000_000L;
+        return due - now > 0 ? now : due;
     }
 
     private synchronized void handleBlockChange(int index, PropertyChangeEvent e) {
@@ -384,12 +482,16 @@ public class AllocatedSection {
             }
 
             Block b = mBlockList.get(index);
+            mSeenOccupied.remove(b);
+            if (Integer.valueOf(Block.OCCUPIED).equals(e.getNewValue())) {
+                mSeenOccupied.add(b);
+            }
             // Handle every change, with the state it changed to, in the order the
             // changes happen; all the train's Blocks share one queue. The Block is
             // in the active Block list until its change has been handled.
             int occ = (e.getNewValue() instanceof Integer) ? (Integer) e.getNewValue() : b.getState();
             addToActiveBlockList(b);
-            mActiveTrain.queueBlockStateChange(new RespondToBlockStateChange(b, occ, this));
+            mActiveTrain.queueBlockStateChange(new RespondToBlockStateChange(b, occ, this, changeDueNanos(b)));
             if (supportVSDecoder()) {
                 firePropertyChangeEvent("BlockStateChange", null, b.getSystemName()); // NOI18N
             }
@@ -449,6 +551,17 @@ public class AllocatedSection {
         return false;
     }
 
+    /**
+     * Whether a Block of this Section has just gone occupied, by its sensor,
+     * and this Section has still to be told.
+     *
+     * @param b a Block whose sensor shows occupied
+     * @return true if its change is still on its way
+     */
+    synchronized boolean isYetToSeeOccupied(Block b) {
+        return mBlockList != null && mBlockList.contains(b) && !mSeenOccupied.contains(b);
+    }
+
     public synchronized void dispose() {
         if ((mSectionListener != null) && (mSection != null)) {
             mSection.removePropertyChangeListener(mSectionListener);
@@ -458,6 +571,9 @@ public class AllocatedSection {
             Block b = mBlockList.get(i - 1);
             b.removePropertyChangeListener(mBlockListeners.get(i - 1));
         }
+        for (Sensor sensor : sensorsWatched) {
+            sensor.removeRawStateListener(sensorWatcher);
+        }
     }
 
 // _________________________________________________________________________________________
@@ -465,9 +581,14 @@ public class AllocatedSection {
     class RespondToBlockStateChange implements Runnable {
 
         public RespondToBlockStateChange(Block b, int occ, AllocatedSection as) {
+            this(b, occ, as, System.nanoTime());
+        }
+
+        RespondToBlockStateChange(Block b, int occ, AllocatedSection as, long dueNanos) {
             _block = b;
             _aSection = as;
             _occ = occ;
+            _dueNanos = dueNanos;
         }
 
         @Override
@@ -490,7 +611,7 @@ public class AllocatedSection {
             }
             if (mActiveTrain.getAutoActiveTrain() != null) {
                 // automatically running train
-                mActiveTrain.getAutoActiveTrain().handleBlockStateChange(_aSection, _block, _occ);
+                mActiveTrain.getAutoActiveTrain().handleBlockStateChange(_aSection, _block, _occ, _dueNanos);
             } else if (_occ == Block.OCCUPIED) {
                 // manual running train - block newly occupied
                 if (!mActiveTrain.getAutoRun()) {
@@ -514,6 +635,7 @@ public class AllocatedSection {
         private Block _block = null;
         private int _occ = 0;
         private AllocatedSection _aSection = null;
+        private final long _dueNanos;
     }
 
     public void addPropertyChangeListener(PropertyChangeListener listener) {

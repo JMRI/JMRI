@@ -25,9 +25,13 @@ import jmri.InstanceManager;
 import jmri.Path;
 import jmri.Sensor;
 import jmri.Turnout;
+import jmri.implementation.AbstractTurnout;
 import jmri.jmrit.XmlFile;
+import jmri.jmrit.display.layoutEditor.HitPointType;
 import jmri.jmrit.display.layoutEditor.LayoutBlock;
 import jmri.jmrit.display.layoutEditor.LayoutBlockManager;
+import jmri.jmrit.display.layoutEditor.LayoutTurnout;
+import jmri.jmrit.display.layoutEditor.PositionablePoint;
 import jmri.jmrit.roster.Roster;
 import jmri.jmrit.roster.RosterEntry;
 import jmri.jmrit.roster.RosterSpeedProfile;
@@ -183,6 +187,70 @@ public class SimulationTestLayoutsTest {
                 paths(layout.block("Junction")));
         assertEquals(expect("Junction", "ITJunction closed"), paths(layout.block("Up3")));
         assertEquals(expect("Junction", "ITJunction thrown"), paths(layout.block("Branch")));
+    }
+
+    /**
+     * A Block with a turnout in it, whose boundaries on both legs are at anchor
+     * points, one leg drawn towards the boundary and one away from it: both
+     * need the turnout, and the one drawn away, which earlier versions gave no
+     * setting, isn't closed by a turnout whose state isn't known.
+     */
+    @Test
+    public void testTurnoutBeyondAnAnchorPoint() {
+        SimulationLayoutBuilder b = new SimulationLayoutBuilder("Turnout beyond an anchor point");
+        for (String name : new String[]{"Yard", "One", "Two"}) {
+            b.block(name, 500);
+        }
+        LayoutTurnout t = b.turnout("Yard", "Yard", true, 200, 100, 0);
+        PositionablePoint one = b.anchor(300, 100);
+        PositionablePoint two = b.anchor(300, 150);
+        b.track(b.endBumper(100, 100), HitPointType.POS_POINT, t, HitPointType.TURNOUT_A, "Yard");
+        b.track(t, HitPointType.TURNOUT_B, one, HitPointType.POS_POINT, "Yard");
+        b.track(two, HitPointType.POS_POINT, t, HitPointType.TURNOUT_C, "Yard");
+        b.track(one, HitPointType.POS_POINT, b.endBumper(400, 100), HitPointType.POS_POINT, "One");
+        b.track(two, HitPointType.POS_POINT, b.endBumper(400, 150), HitPointType.POS_POINT, "Two");
+        layout = b.build();
+        Block yard = layout.block("Yard");
+        assertEquals(expect("One", "ITYard closed", "Two", "ITYard thrown"), paths(yard));
+        assertTrue(yard.isJoinedBySetPath(layout.block("One")));
+        assertFalse(yard.isJoinedBySetPath(layout.block("Two")), "set for the other leg");
+        AbstractTurnout turnout = (AbstractTurnout) layout.turnout("Yard");
+        turnout.newKnownState(Turnout.THROWN);
+        assertFalse(yard.isJoinedBySetPath(layout.block("One")), "set for the other leg");
+        assertTrue(yard.isJoinedBySetPath(layout.block("Two")));
+        turnout.newKnownState(Turnout.UNKNOWN);
+        assertTrue(yard.isJoinedBySetPath(layout.block("Two")), "nothing known against it");
+        turnout.newKnownState(Turnout.INCONSISTENT);
+        assertTrue(yard.isJoinedBySetPath(layout.block("Two")), "nothing known against it while it moves");
+    }
+
+    @Test
+    public void testLinesBetweenSlips() {
+        layout = SimulationTestLayouts.linesBetweenSlips();
+        checkBlocks(layout, new String[]{"West1", "West2", "SlipWest", "Up", "Down", "SlipEast", "East1", "East2"},
+                new double[]{900, 900, 240, 1500, 1400, 240, 900, 900});
+        // each way into a slip needs one of its turnouts set for it
+        assertEquals(expect("West1", "ITSlipWest closed", "West2", "ITSlipWest thrown", "Up", "ITSlipWestB closed",
+                "Down", "ITSlipWestB thrown"), paths(layout.block("SlipWest")));
+        assertEquals(expect("Up", "ITSlipEast closed", "Down", "ITSlipEast thrown", "East1", "ITSlipEastB closed",
+                "East2", "ITSlipEastB thrown"), paths(layout.block("SlipEast")));
+        assertEquals(expect("SlipWest", "ITSlipWestB closed", "SlipEast", "ITSlipEast closed"),
+                paths(layout.block("Up")));
+        // the slip is not next to Down there, so only SlipEast's own path to it needs the slip set
+        assertEquals(expect("SlipWest", "ITSlipWestB thrown", "SlipEast", ""), paths(layout.block("Down")));
+    }
+
+    @Test
+    public void testLevelCrossing() {
+        layout = SimulationTestLayouts.levelCrossing();
+        checkBlocks(layout, new String[]{"Approach", "West", "OverWE", "East", "North", "OverNS", "South"},
+                new double[]{700, 1500, 300, 1200, 1500, 300, 1200});
+        assertTrue(layout.getTurnouts().isEmpty());
+        // the two lines never meet
+        assertEquals(expect("West", "", "East", ""), paths(layout.block("OverWE")));
+        assertEquals(expect("North", "", "South", ""), paths(layout.block("OverNS")));
+        assertEquals(expect("Approach", "", "OverWE", ""), paths(layout.block("West")));
+        assertEquals(expect("OverNS", ""), paths(layout.block("South")));
     }
 
     @Test

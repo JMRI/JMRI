@@ -121,6 +121,9 @@
         <beansetting setting="4">
           <turnout systemName="IT3" />
         </beansetting>
+        <beansetting setting="4">
+          <turnout systemName="IT6" />
+        </beansetting>
       </path>
       <path todir="128" fromdir="64" block="IB5">
         <beansetting setting="2">

@@ -608,7 +608,11 @@
       <userName>B-Turntable</userName>
       <permissive>no</permissive>
       <occupancysensor>S-Turntable</occupancysensor>
-      <path todir="64" fromdir="128" block="IB:AUTO:0010" />
+      <path todir="64" fromdir="128" block="IB:AUTO:0010">
+        <beansetting setting="4">
+          <turnout systemName="T-Slip-A" />
+        </beansetting>
+      </path>
       <path todir="128" fromdir="64" block="IB:AUTO:0030" />
     </block>
     <block systemName="IB:AUTO:0010" length="0.0" curve="0">
@@ -620,17 +624,36 @@
         <beansetting setting="4">
           <turnout systemName="T-Alpha-Left" />
         </beansetting>
+        <beansetting setting="2">
+          <turnout systemName="T-Slip-A" />
+        </beansetting>
       </path>
-      <path todir="128" fromdir="64" block="IB:AUTO:0008" />
-      <path todir="64" fromdir="128" block="IB:AUTO:0011" />
-      <path todir="64" fromdir="128" block="IB:AUTO:0012" />
+      <path todir="128" fromdir="64" block="IB:AUTO:0008">
+        <beansetting setting="4">
+          <turnout systemName="T-Slip-A" />
+        </beansetting>
+      </path>
+      <path todir="64" fromdir="128" block="IB:AUTO:0011">
+        <beansetting setting="4">
+          <turnout systemName="T-Slip-B" />
+        </beansetting>
+      </path>
+      <path todir="64" fromdir="128" block="IB:AUTO:0012">
+        <beansetting setting="2">
+          <turnout systemName="T-Slip-B" />
+        </beansetting>
+      </path>
     </block>
     <block systemName="IB:AUTO:0011" length="0.0" curve="0">
       <systemName>IB:AUTO:0011</systemName>
       <userName>B-Alpha-Side</userName>
       <permissive>no</permissive>
       <occupancysensor>S-Alpha-Side</occupancysensor>
-      <path todir="128" fromdir="64" block="IB:AUTO:0010" />
+      <path todir="128" fromdir="64" block="IB:AUTO:0010">
+        <beansetting setting="4">
+          <turnout systemName="T-Slip-B" />
+        </beansetting>
+      </path>
       <path todir="64" fromdir="128" block="IB:AUTO:0014">
         <beansetting setting="4">
           <turnout systemName="T-Alpha-Side" />

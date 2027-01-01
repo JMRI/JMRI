@@ -3,6 +3,7 @@ package jmri.jmrit.dispatcher;
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -116,7 +117,7 @@ import jmri.util.LoggingUtil;
  *
  * @author Dave Duchamp Copyright (C) 2008-2011
  */
-public class ActiveTrain implements PropertyChangeProvider {
+public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.HolderForTrain {
 
     private static final jmri.NamedBean.DisplayOptions USERSYS = jmri.NamedBean.DisplayOptions.USERNAME_SYSTEMNAME;
 
@@ -539,6 +540,17 @@ public class ActiveTrain implements PropertyChangeProvider {
     }
 
     /**
+     * {@inheritDoc}
+     * <p>
+     * A Section stays allocated to its train for a while after the train is
+     * done or terminated, until it is released.
+     */
+    @Override
+    public boolean isHolderFor(@Nonnull TrainRecord train) {
+        return train == trainRecord;
+    }
+
+    /**
      * Give this Active Train its record, and record in it the Train Detection
      * and Max Train Length entered for this train. They are recorded again
      * whenever they are changed.
@@ -554,45 +566,48 @@ public class ActiveTrain implements PropertyChangeProvider {
     /**
      * Tell this train's record the Blocks of the Sections allocated to it,
      * and whether the train is kept to them: it is while Dispatcher runs it
-     * automatically, and not once it is done or terminated, or driven by a
-     * person.
+     * automatically, and not once it is done or being terminated, or driven
+     * by a person. Worked out on the layout thread (Swing thread), as things
+     * are when it is told, so that of two changes made on two threads the
+     * record isn't left with the earlier.
      */
     private void reserveInTrainRecord() {
         TrainRecord record = trainRecord;
         if (record == null) {
             return;
         }
+        if (jmri.util.ThreadingUtil.isLayoutThread()) {
+            reserveIn(record);
+        } else {
+            jmri.util.ThreadingUtil.runOnLayoutEventually(() -> reserveIn(record));
+        }
+    }
+
+    private void reserveIn(TrainRecord record) {
         java.util.Set<Block> blocks = new java.util.HashSet<>();
         if (mMode != TERMINATED && mStatus != DONE) {
             for (AllocatedSection as : mAllocatedSections) {
                 blocks.addAll(as.getSection().getBlockList());
             }
         }
-        boolean kept = mMode == AUTOMATIC && mStatus != DONE;
-        if (jmri.util.ThreadingUtil.isLayoutThread()) {
-            record.setReservedBlocks(blocks, kept);
-        } else {
-            jmri.util.ThreadingUtil.runOnLayoutEventually(() -> record.setReservedBlocks(blocks, kept));
-        }
+        record.setReservedBlocks(blocks, mMode == AUTOMATIC && mStatus != DONE && !mTerminating);
     }
 
     /**
      * Record this train's own detection markers, if it has any, or else its
-     * Train Detection, unless the record has a custom list of detection
-     * markers from elsewhere, which Train Detection can't express; and its
-     * Max Train Length as the entered length.
+     * Train Detection; and its Max Train Length as the entered length. Without
+     * markers of its own the train follows Train Detection even if the record
+     * has a custom list: the record keeps the list of an earlier run, and
+     * nothing says whose it is.
      */
     private void copyToTrainRecord() {
         if (trainRecord == null || trainRecord.isDisposed()) {
             return;
         }
-        if (!detectionMarkers.isEmpty()) {
-            if (!detectionMarkers.equals(trainRecord.getMarkers())
-                    || trainRecord.getDetection() != TrainRecord.Detection.CUSTOM) {
-                trainRecord.setCustomMarkers(detectionMarkers);
-            }
-        } else if (trainRecord.getDetection() != TrainRecord.Detection.CUSTOM) {
+        if (detectionMarkers.isEmpty()) {
             trainRecord.setDetection(toRecordDetection(trainDetection));
+        } else {
+            trainRecord.setCustomMarkers(detectionMarkers);
         }
         trainRecord.setLength(TrainRecord.LengthSource.ENTERED,
                 maxTrainLengthMM > 0 ? Double.valueOf(maxTrainLengthMM) : null);
@@ -902,7 +917,7 @@ public class ActiveTrain implements PropertyChangeProvider {
                         try {
                             restartSensor.setKnownState(Sensor.INACTIVE);
                             log.debug("Restart sensor {} set back to inActive",
-                                getRestartSensor().getDisplayName(USERSYS));
+                                restartSensor.getDisplayName(USERSYS));
                         } catch (jmri.JmriException ex) {
                             log.error("Error resetting restart sensor back to inActive");
                         }
@@ -1313,10 +1328,12 @@ public class ActiveTrain implements PropertyChangeProvider {
         if (as.getSection() == mLastAllocatedSection) {
             mLastAllocatedSection = null;
             mLastAllocOverrideSafe = null;
-            if (!mAllocatedSections.isEmpty()) {
+            // as they are now: another thread may release the rest meanwhile
+            List<AllocatedSection> left = new ArrayList<>(mAllocatedSections);
+            if (!left.isEmpty()) {
                 // the most recent allocation along the Transit, ignoring extra Sections
-                AllocatedSection lastAs = mAllocatedSections.get(mAllocatedSections.size() - 1);
-                for (AllocatedSection a : mAllocatedSections) {
+                AllocatedSection lastAs = left.get(left.size() - 1);
+                for (AllocatedSection a : left) {
                     if (a.getAllocationNumber() > lastAs.getAllocationNumber()) {
                         lastAs = a;
                     }
@@ -1566,6 +1583,19 @@ public class ActiveTrain implements PropertyChangeProvider {
         mStartBlockSectionSequenceNumber = sBlockSeqNum;
     }
 
+    /**
+     * The first sequence number of its Transit that a train with Reverse at
+     * End runs: the one it started at, where it comes back to. What comes
+     * before that in the Transit isn't part of its way.
+     *
+     * @return the sequence number; 1 for a train that started at, or beyond,
+     *         the end of its way
+     */
+    int getSequenceNumberComesBackTo() {
+        return mStartBlockSectionSequenceNumber < mEndBlockSectionSequenceNumber
+                ? Math.max(1, mStartBlockSectionSequenceNumber) : 1;
+    }
+
     public Block getEndBlock() {
         return mEndBlock;
     }
@@ -1736,6 +1766,26 @@ public class ActiveTrain implements PropertyChangeProvider {
     // Sections to release once the train has finished setting directions
     private final List<AllocatedSection> releaseAfterSettingDirections = new ArrayList<>();
 
+    /**
+     * How much of the train goes ahead of what detection sees of it. With only
+     * its head detected, a train that has reversed is seen at its rear: the
+     * rest of it is in front of that, unseen. Where train tracking knows which
+     * end leads, that counts: the loco of a train that has reversed may have run
+     * round it since.
+     *
+     * @return the train's length, mm, if it runs with its detected head behind;
+     *         otherwise 0
+     */
+    float getUnseenAheadMm() {
+        if (trainDetection != TrainDetection.TRAINDETECTION_HEADONLY || mAutoActiveTrain == null) {
+            return 0.0f;
+        }
+        TrainRecord record = getTrainRecord();
+        TrainRecord.End leading = record == null || !record.isFrontKnown() ? null : record.getLeadingEnd();
+        boolean headBehind = leading == null ? isTransitReversed() : leading == TrainRecord.End.REAR;
+        return headBehind ? mAutoActiveTrain.getMaxTrainLengthMM() : 0.0f;
+    }
+
     protected AllocatedSection reverseAllAllocatedSections() {
         return setDirectionOfAllAllocatedSections(true);
     }
@@ -1753,6 +1803,7 @@ public class ActiveTrain implements PropertyChangeProvider {
             sections.removeAll(releasing);
         }
         AllocatedSection aSec = null;
+        boolean turned = false;
         try {
             for (AllocatedSection as : sections) {
                 aSec = as;
@@ -1760,8 +1811,14 @@ public class ActiveTrain implements PropertyChangeProvider {
                 if (reverse) {
                     dir = (dir == Section.FORWARD) ? Section.REVERSE : Section.FORWARD;
                 }
+                turned |= as.getDirection() != dir;
                 aSec.getSection().setState(dir);
                 aSec.setStoppingSensors();
+            }
+            if (turned) {
+                // still in the order the train goes through them, the first behind it
+                List<AllocatedSection> was = new ArrayList<>(mAllocatedSections);
+                mAllocatedSections.sort(Comparator.comparingInt(as -> -was.indexOf(as)));
             }
         } finally {
             List<AllocatedSection> toRelease;
@@ -1852,10 +1909,13 @@ public class ActiveTrain implements PropertyChangeProvider {
     /**
      * Mark this train as being terminated. Block changes in its Sections that
      * are still waiting to be handled are dropped from now on, as its Sections
-     * are about to be released.
+     * are about to be released. Its record says at once that it isn't kept to
+     * them any more, so that it is taken for a manual train, holding the track
+     * it still needs, before any of them is released to another train.
      */
     protected void setTerminating() {
         mTerminating = true;
+        reserveInTrainRecord();
     }
 
     /**
@@ -1903,6 +1963,12 @@ public class ActiveTrain implements PropertyChangeProvider {
         deleteAdHocTransit(mTransit);
     }
 
+    /*
+     * Deleting tells the combo boxes that list Transits and Sections, on the
+     * layout thread (Swing thread), and waits for it. A trip can end on the
+     * thread that handles the train's Block changes, holding a lock of the train
+     * that the layout thread may be waiting for: so nothing waits here.
+     */
     private void deleteAdHocTransit(Transit sysname) {
         Transit adht = sysname;
         if (adht != null && adht.getTransitType() == TransitType.DYNAMICADHOC) {
@@ -1912,10 +1978,12 @@ public class ActiveTrain implements PropertyChangeProvider {
                     tmpSecs.add(ts.getSection());
                 }
             }
-            InstanceManager.getDefault(jmri.TransitManager.class).deleteTransit(adht);
-            for (Section ts : tmpSecs) {
-                InstanceManager.getDefault(jmri.SectionManager.class).deleteSection(ts);
-            }
+            DispatcherFrame.onLayoutThreadWithoutWaiting(() -> {
+                InstanceManager.getDefault(jmri.TransitManager.class).deleteTransit(adht);
+                for (Section ts : tmpSecs) {
+                    InstanceManager.getDefault(jmri.SectionManager.class).deleteSection(ts);
+                }
+            });
         }
     }
 

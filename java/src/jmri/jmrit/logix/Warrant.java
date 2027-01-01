@@ -2,9 +2,13 @@ package jmri.jmrit.logix;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
+import java.beans.PropertyChangeEvent;
+import java.beans.PropertyChangeListener;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ListIterator;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.annotation.concurrent.GuardedBy;
 import javax.annotation.CheckForNull;
@@ -127,7 +131,8 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
     private boolean _runBlind; // Unable to use block detection, must run on et only
     private boolean _shareRoute;// only allocate one block at a time for sharing route.
     private boolean _addTracker;    // start tracker when warrant ends normally.
-    private boolean _haltStart;     // Hold train in Origin block until Resume command
+    private boolean _haltStart;     // Hold train in Origin block until Resume command: the user's choice
+    private boolean _darkStart;     // the same for this run, as nothing shows the train in its dark Origin block
     private boolean _noRamp; // do not ramp speed changes. make immediate speed change when entering approach block.
     private boolean _nxWarrant = false;
 
@@ -194,7 +199,7 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
             "RunningLate", "WaitingForStart", "RecordingScript", "StopPending"};
 
     static final float BUFFER_DISTANCE = 50*12*25.4F / WarrantPreferences.getDefault().getLayoutScale(); // 50 scale feet for safety distance
-    protected static boolean _trace = WarrantPreferences.getDefault().getTrace();
+    protected static volatile boolean _trace = WarrantPreferences.getDefault().getTrace();
 
     // Speed states: steady, increasing, decreasing
     static final int AT_SPEED = 1;
@@ -502,6 +507,16 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
         _addTracker = set;
     }
 
+    /**
+     * Start or stop tracing what warrants do in the log, those running
+     * included.
+     *
+     * @param trace true to trace
+     */
+    static void setTrace(boolean trace) {
+        _trace = trace;
+    }
+
     public void setHaltStart (boolean set) {
         _haltStart = set;
     }
@@ -644,6 +659,17 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
      */
     public int getRunMode() {
         return _runMode;
+    }
+
+    /**
+     * Whether this warrant runs its train automatically now. It doesn't while
+     * it waits for the train to be brought to its first block, nor when a
+     * person drives the train, in manual or learn mode.
+     *
+     * @return true if it does
+     */
+    boolean isRunningTrain() {
+        return _runMode == MODE_RUN && !_delayStart;
     }
 
     protected String getRunModeMessage() {
@@ -857,6 +883,11 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
                 where = _stoppingBlock.getDisplayName();
             }
         } else if (_waitForBlock) {
+            BlockOrder order = getBlockOrderAt(_stoppingBlock != null ? _idxStoppingBlock : _idxCurrentOrder);
+            String locked = order == null ? null : order.getLockedMessage();
+            if (locked != null && !_engineer.isRamping()) {
+                return Bundle.getMessage("trainWaiting", getTrainName(), locked, blockName);
+            }
             which = Bundle.getMessage("Occupancy");
             if (_stoppingBlock != null) {
                 where = _stoppingBlock.getDisplayName();
@@ -1021,13 +1052,17 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
             return _message;
         }
         _delayStart = false;
+        _darkStart = false;
         _lost = false;
         _overrun = false;
         clearWaitFlags(true);
         if (address != null) {
             _speedUtil.setDccAddress(address);
         }
-        _message = setPathAt(0);
+        _message = getBlockOrderAt(0).getLockedMessage(); // a turnout JMRI would refuse to set
+        if (_message == null) {
+            _message = setPathAt(0);
+        }
         if (_message != null) {
             return _message;
         }
@@ -1053,7 +1088,7 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
             _runMode = mode;
             OBlock b = getBlockAt(0);
             if (b.isDark()) {
-                _haltStart = true;
+                _darkStart = true;
             } else if (!b.isOccupied()) {
                 // continuing with no occupation of starting block
                 _idxCurrentOrder = -1;
@@ -1505,7 +1540,7 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
             if (_tempRunBlind) {
                 _engineer.setRunOnET(true);
             }
-            if (_delayStart || _haltStart) {
+            if (_delayStart || _haltStart || _darkStart) {
                 _engineer.setHalt(true);    // throttle already at 0
                 // user must explicitly start train (resume) in a dark block
                 fireRunStatus(PROPERTY_READY_TO_RUN, -1, 0);   // ready to start msg
@@ -1958,6 +1993,65 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
         if (block.equals(_stoppingBlock) && !block.isOccupied() && block.getWarrant() == null) {
             log.debug("{}: track of block \"{}\" let go of elsewhere", getDisplayName(), block.getDisplayName());
             clearStoppingBlock();
+        }
+    }
+
+    /** The turnouts, locked the other way, that this warrant waits for, each with the order whose path needs it. */
+    private final Map<Turnout, BlockOrder> _lockedTurnouts = new ConcurrentHashMap<>();
+    private final PropertyChangeListener _lockListener = this::lockChanged;
+
+    /**
+     * Look again at a block this warrant can't be given yet, as a turnout on
+     * its path is locked the other way, once the turnout is unlocked.
+     *
+     * @param turnout the turnout
+     * @param order   the order whose path needs it
+     */
+    void lookAgainWhenUnlocked(@Nonnull Turnout turnout, @Nonnull BlockOrder order) {
+        if (_runMode == MODE_RUN && _lockedTurnouts.put(turnout, order) == null) {
+            turnout.addPropertyChangeListener(Turnout.PROPERTY_LOCK_HOLDERS, _lockListener);
+        }
+    }
+
+    private void lockChanged(PropertyChangeEvent e) {
+        Turnout turnout = (Turnout) e.getSource();
+        BlockOrder order = _lockedTurnouts.get(turnout);
+        if (order == null) {
+            return;
+        }
+        Turnout locked = order.getTurnoutLockedAgainst();
+        if (locked == null) {
+            stopWaitingForLock(turnout);
+            ThreadingUtil.runOnLayoutEventually(() -> pathUnlocked(order));
+        } else if (locked != turnout) {
+            // this one is free, and another on the same path isn't
+            stopWaitingForLock(turnout);
+            lookAgainWhenUnlocked(locked, order);
+        }
+    }
+
+    private void stopWaitingForLock(Turnout turnout) {
+        turnout.removePropertyChangeListener(Turnout.PROPERTY_LOCK_HOLDERS, _lockListener);
+        _lockedTurnouts.remove(turnout);
+    }
+
+    /**
+     * The turnouts on the path of an order aren't locked against it any more:
+     * go on, if that is what this warrant waits for.
+     */
+    private synchronized void pathUnlocked(BlockOrder order) {
+        if (_runMode != MODE_RUN || !_waitForBlock || _engineer == null) {
+            return;
+        }
+        OBlock block = order.getBlock();
+        if (block.equals(_stoppingBlock)) {
+            if (!block.isOccupied()) {
+                clearStoppingBlock();
+            }
+        } else if (_stoppingBlock == null && order == getBlockOrderAt(_idxCurrentOrder)) {
+            // it waits in the block that has the turnout
+            _waitForBlock = false;
+            restoreRunning(_curSignalAspect != null ? _curSignalAspect : _engineer.getSpeedType(false));
         }
     }
 
@@ -2717,6 +2811,7 @@ public class Warrant extends jmri.implementation.AbstractNamedBean implements Th
                 _stoppingBlock = null;
                 _idxStoppingBlock = -1;
             }
+            _lockedTurnouts.keySet().forEach(this::stopWaitingForLock);
         }
     }
 

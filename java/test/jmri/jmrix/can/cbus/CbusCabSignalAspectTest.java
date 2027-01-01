@@ -197,9 +197,13 @@ public class CbusCabSignalAspectTest {
         t.setCabSignalAspectFromSpeed("M2", true);
         Assertions.assertFalse(t.getCabSignalAspectFromSpeed("M"), "other connection unchanged");
         Assertions.assertTrue(t.getCabSignalAspectFromSpeed("M2"), "switched on");
-        Assertions.assertTrue(new CbusPreferences().getCabSignalAspectFromSpeed("M2"), "kept");
+        JUnitUtil.resetPreferencesProviders(); // so that they are read from the profile, as when JMRI starts
+        t = new CbusPreferences();
+        Assertions.assertTrue(t.getCabSignalAspectFromSpeed("M2"), "kept");
+        Assertions.assertFalse(t.getCabSignalAspectFromSpeed("M"), "other connection still off");
 
         t.setCabSignalAspectFromSpeed("M2", false);
+        JUnitUtil.resetPreferencesProviders();
         Assertions.assertFalse(new CbusPreferences().getCabSignalAspectFromSpeed("M2"), "switched off and kept");
     }
 

@@ -2,8 +2,11 @@ package jmri;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Predicate;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
@@ -51,6 +54,14 @@ public class BlockHolders implements InstanceManagerAutoDefault {
          * show it, while train tracking's option to hold such Blocks is on.
          */
         TRAIN_MAY_BE_IN,
+        /**
+         * Track a manual train holds as it goes: the Blocks it is in and the
+         * Block ahead. Dispatcher, Warrants and Entry/Exit always keep off it.
+         * There is none unless Manual Trains Hold Track as They Go is chosen.
+         *
+         * @since 5.19.4
+         */
+        MANUAL_TRAIN,
         /** Anything else. */
         OTHER
     }
@@ -63,6 +74,7 @@ public class BlockHolders implements InstanceManagerAutoDefault {
         private final Object holder;
         private final Kind kind;
         private final String description;
+        private final Predicate<TrainRecord> forTrain;
 
         /**
          * @param holder      the object that holds the track, such as an
@@ -72,9 +84,37 @@ public class BlockHolders implements InstanceManagerAutoDefault {
          *                    W1"
          */
         public Holding(@Nonnull Object holder, @Nonnull Kind kind, @Nonnull String description) {
+            this(holder, kind, description, train -> holder instanceof HolderForTrain
+                    && ((HolderForTrain) holder).isHolderFor(train));
+        }
+
+        /**
+         * @param holder      the object that holds the track, such as an
+         *                    Active Train or a Warrant
+         * @param kind        what kind of thing it is
+         * @param description how to name it in a message, such as "Warrant
+         *                    W1"
+         * @param forTrain    tells whether it holds the track for a train: a
+         *                    Warrant for the train it runs, a route for the
+         *                    train at its entry
+         * @since 5.19.4
+         */
+        public Holding(@Nonnull Object holder, @Nonnull Kind kind, @Nonnull String description,
+                @Nonnull Predicate<TrainRecord> forTrain) {
             this.holder = Objects.requireNonNull(holder);
             this.kind = Objects.requireNonNull(kind);
             this.description = Objects.requireNonNull(description);
+            this.forTrain = Objects.requireNonNull(forTrain);
+        }
+
+        /**
+         * @param train a train
+         * @return true if the track is held by this train, or for it, so that
+         *         it is the train's to use
+         * @since 5.19.4
+         */
+        public boolean isFor(@Nonnull TrainRecord train) {
+            return holder == train || forTrain.test(train);
         }
 
         @Nonnull
@@ -99,6 +139,22 @@ public class BlockHolders implements InstanceManagerAutoDefault {
     }
 
     /**
+     * A holder that holds track for a train, such as Dispatcher's Active
+     * Train, to which it allocates Sections: that track is the train's to use
+     * for as long as it is held, whatever else is known of the train then.
+     *
+     * @since 5.19.4
+     */
+    public interface HolderForTrain {
+
+        /**
+         * @param train a train
+         * @return true if this holds its track for that train
+         */
+        boolean isHolderFor(@Nonnull TrainRecord train);
+    }
+
+    /**
      * A system that holds track in its own way: it says who holds a Block, and
      * is told when another system lets go of track.
      */
@@ -120,6 +176,43 @@ public class BlockHolders implements InstanceManagerAutoDefault {
          * @param track the Block let go of
          */
         default void released(@Nonnull Block track) {
+        }
+
+        /**
+         * The trains this system has waiting now for track another holds.
+         * Called on the layout thread (Swing thread).
+         *
+         * @return what each waits for, by the train's name; empty, the
+         *         default, if none does
+         * @since 5.19.4
+         */
+        @Nonnull
+        default Map<String, String> getWaiting() {
+            return Map.of();
+        }
+
+        /**
+         * Told when a train that may still be in the track of a Block (a
+         * holding of kind {@link Kind#TRAIN_MAY_BE_IN}) has begun to hold it,
+         * or holds it and has moved on or turned round. Called on the layout
+         * thread (Swing thread).
+         *
+         * @param track the Block
+         * @since 5.19.4
+         */
+        default void mayStillBeIn(@Nonnull Block track) {
+        }
+
+        /**
+         * Whether this system is running a train automatically now, as a
+         * Warrant does, so that no one is driving it by hand.
+         *
+         * @param train the train
+         * @return true if it is; false, the default, if not
+         * @since 5.19.4
+         */
+        default boolean isRunning(@Nonnull TrainRecord train) {
+            return false;
         }
     }
 
@@ -146,6 +239,33 @@ public class BlockHolders implements InstanceManagerAutoDefault {
                 source.released(b);
             }
         }
+    }
+
+    /**
+     * Tell every source that a train may still be in the track of these
+     * Blocks, and has just begun to hold them, moved on or turned round.
+     *
+     * @param tracks the Blocks
+     * @since 5.19.4
+     */
+    public void mayStillBeIn(@Nonnull Iterable<? extends Block> tracks) {
+        for (Block b : tracks) {
+            for (Source source : sources) {
+                source.mayStillBeIn(b);
+            }
+        }
+    }
+
+    /**
+     * Whether any system that holds track is running a train automatically now.
+     *
+     * @param train the train
+     * @return true if one says it is
+     * @see Source#isRunning(TrainRecord)
+     * @since 5.19.4
+     */
+    public boolean isRunAutomatically(@Nonnull TrainRecord train) {
+        return sources.stream().anyMatch(source -> source.isRunning(train));
     }
 
     /**
@@ -218,13 +338,29 @@ public class BlockHolders implements InstanceManagerAutoDefault {
      * @return the first holding that counts, or null if there is none
      */
     @CheckForNull
-    public Holding getHolding(@Nonnull Block track, @Nonnull java.util.function.Predicate<Holding> keepOff) {
+    public Holding getHolding(@Nonnull Block track, @Nonnull Predicate<Holding> keepOff) {
         for (Holding h : getHoldings(track)) {
             if (keepOff.test(h)) {
                 return h;
             }
         }
         return null;
+    }
+
+    /**
+     * The trains waiting now for track another holds, as each system that
+     * holds track says.
+     *
+     * @return what each waits for, by the train's name
+     * @see Source#getWaiting()
+     * @since 5.19.4
+     */
+    @Nonnull
+    public Map<String, String> getWaiting() {
+        Map<String, String> all = new TreeMap<>();
+        sources.forEach(source -> source.getWaiting().forEach((train, what) -> all.merge(train, what,
+                (a, b) -> a.equals(b) ? a : a + "; " + b))); // NOI18N
+        return all;
     }
 
 }

@@ -216,6 +216,7 @@ public class BlockDialog extends JmriJFrame {
             m.addPropertyChangeListener(TrainRecordManager.PROPERTY_RECORDS, recordsChanged);
             m.addPropertyChangeListener(TrainRecordManager.PROPERTY_UNEXPLAINED, recordsChanged);
             m.addPropertyChangeListener(TrainRecordManager.PROPERTY_UNTRUSTED, recordsChanged);
+            m.addPropertyChangeListener(TrainRecordManager.PROPERTY_POSSIBLE_TRAINS, recordsChanged);
         }
         refresh();
     }
@@ -269,7 +270,13 @@ public class BlockDialog extends JmriJFrame {
 
         holds.removeAll();
         StringBuilder whyText = new StringBuilder();
-        if (trains.isEmpty()) {
+        List<TrainRecord> possible = manager.getPossibleTrains(block);
+        if (trains.isEmpty() && !possible.isEmpty()) {
+            List<String> names = new ArrayList<>();
+            possible.forEach(r -> names.add(r.getName()));
+            holds.add(new JLabel(Bundle.getMessage("BlockDialogPossible", String.join(", ", names))));
+            whyText.append(Bundle.getMessage("BlockDialogPossibleWhy", String.join(", ", names)));
+        } else if (trains.isEmpty()) {
             holds.add(new JLabel(Bundle.getMessage("BlockDialogNoTrain")));
             whyText.append(Bundle.getMessage(manager.getUnexplained().contains(block) ? "BlockDialogUnexplained"
                     : "BlockDialogNoTrainWhy"));
@@ -308,11 +315,20 @@ public class BlockDialog extends JmriJFrame {
                     if (whyText.length() > 0) {
                         whyText.append("\n");
                     }
-                    whyText.append(Bundle.getMessage(e.getEnd() == TrainRecord.End.REAR
-                            ? "BlockDialogMayStillHoldRear" : "BlockDialogMayStillHoldFront",
-                            r.getName(), Math.round(e.getLengthMm())));
+                    whyText.append(Bundle.getMessage(mayStillHold(r, e), r.getName(), Math.round(e.getLengthMm())));
                 }
             }
+        }
+        // whatever else holds the track: a train about to enter it, Dispatcher, a Warrant, Entry/Exit
+        java.util.Set<String> heldBy = new java.util.LinkedHashSet<>();
+        for (jmri.BlockHolders.Holding h : InstanceManager.getDefault(jmri.BlockHolders.class).getHoldings(block)) {
+            if (!trains.contains(h.getHolder()) // a train in the Block, or that may still be, is named above
+                    && !jmri.jmrit.trainrecord.TrainHolds.mayStillHold(block).contains(h.getHolder())) {
+                heldBy.add(h.getDescription());
+            }
+        }
+        for (String by : heldBy) {
+            holds.add(new JLabel(Bundle.getMessage("BlockDialogHeldBy", by)));
         }
         if (untrusted) {
             whyText.append("\n").append(Bundle.getMessage("BlockDialogUntrusted"));
@@ -356,6 +372,18 @@ public class BlockDialog extends JmriJFrame {
         }
         TrainMakeupSource.Work w = m.getWork().get(0);
         return Bundle.getMessage("BlockDialogNextStopWork", w.getLocation(), w.getSetOuts(), w.getPickUps());
+    }
+
+    /** @return the Bundle key of why a train may still be in this Block */
+    private String mayStillHold(TrainRecord r, jmri.jmrit.trainrecord.TrainExtent.Entry e) {
+        if (e.getLengthMm() > 0) {
+            return e.getEnd() == TrainRecord.End.REAR ? "BlockDialogMayStillHoldRear" : "BlockDialogMayStillHoldFront";
+        }
+        if (jmri.jmrit.trainrecord.TrainTrackingDetectors.detector(block) == null) {
+            return "BlockDialogMayBeHereUnseen";
+        }
+        return r.getTrail().stream().anyMatch(t -> t.getBlock() == block) ? "BlockDialogMayStillHoldEntered"
+                : "BlockDialogMayBeHereMissed";
     }
 
     private String position(TrainRecord r) {
@@ -419,6 +447,7 @@ public class BlockDialog extends JmriJFrame {
             m.removePropertyChangeListener(TrainRecordManager.PROPERTY_RECORDS, recordsChanged);
             m.removePropertyChangeListener(TrainRecordManager.PROPERTY_UNEXPLAINED, recordsChanged);
             m.removePropertyChangeListener(TrainRecordManager.PROPERTY_UNTRUSTED, recordsChanged);
+            m.removePropertyChangeListener(TrainRecordManager.PROPERTY_POSSIBLE_TRAINS, recordsChanged);
         }
         super.dispose();
     }

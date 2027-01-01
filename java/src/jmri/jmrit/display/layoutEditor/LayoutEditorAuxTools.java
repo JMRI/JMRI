@@ -242,6 +242,9 @@ public final class LayoutEditorAuxTools {
      */
     public void addBeanSettings(Path p, LayoutConnectivity lc, LayoutBlock layoutBlock) {
         p.clearSettings();
+        // a boundary with no track or crossover given is at the edge of a turntable or traverser
+        p.setCondition(lc.getTrackSegment() == null && lc.getXover() == null ? TrackThroughBlock.linedUp(models,
+                layoutBlock, lc.getBlock1() == layoutBlock ? lc.getBlock2() : lc.getBlock1()) : null);
         LayoutTrack curConnection = null;
         LayoutTrack prevConnection = null;
         HitPointType typeCurConnection = HitPointType.NONE;
@@ -307,58 +310,7 @@ public final class LayoutEditorAuxTools {
                     }
                 } // is this track section is connected to a slip?
                 else if (HitPointType.isSlipHitType(lc.getConnectedType())) {
-                    LayoutSlip lsz = (LayoutSlip) prevConnection;
-                    if (lsz.getSlipType() == LayoutSlip.TurnoutType.SINGLE_SLIP) {
-                        if (lc.getConnectedType() == HitPointType.SLIP_C) {
-                            Turnout lszto = lsz.getTurnout();
-                            if (lszto != null) {
-                                bs = new BeanSetting(lszto, lsz.getTurnoutName(), lsz.getTurnoutState(LayoutTurnout.STATE_AC));
-                                p.addSetting(bs);
-                            } else {
-                                log.error("No assigned turnout (D): LTO = {}, blk = {}", lsz.getName(), lsz.getLayoutBlock().getDisplayName());  // NOI18N
-                            }
-                            Turnout lsztob = lsz.getTurnoutB();
-                            if (lsztob != null) {
-                                bs = new BeanSetting(lsztob, lsz.getTurnoutBName(), lsz.getTurnoutBState(LayoutTurnout.STATE_AC));
-                                p.addSetting(bs);
-                            } else {
-                                log.error("No assigned turnoutB (E): LTO = {}, blk = {}", lsz.getName(), lsz.getLayoutBlock().getDisplayName());  // NOI18N
-                            }
-                        } else if (lc.getConnectedType() == HitPointType.SLIP_B) {
-                            Turnout lszto = lsz.getTurnout();
-                            if (lszto != null) {
-                                bs = new BeanSetting(lszto, lsz.getTurnoutName(), lsz.getTurnoutState(LayoutTurnout.STATE_BD));
-                                p.addSetting(bs);
-                            } else {
-                                log.error("No assigned turnout (F): LTO = {}, blk = {}", lsz.getName(), lsz.getLayoutBlock().getDisplayName());  // NOI18N
-                            }
-
-                            Turnout lsztob = lsz.getTurnoutB();
-                            if (lsztob != null) {
-                                bs = new BeanSetting(lsztob, lsz.getTurnoutBName(), lsz.getTurnoutBState(LayoutTurnout.STATE_BD));
-                                p.addSetting(bs);
-                            } else {
-                                log.error("No assigned turnoutB (G): LTO = {}, blk = {}", lsz.getName(), lsz.getLayoutBlock().getDisplayName());  // NOI18N
-                            }
-                        } else if (lc.getConnectedType() == HitPointType.SLIP_A) {
-                            log.debug("At connection A of a single slip which could go in two different directions");  // NOI18N
-                        } else if (lc.getConnectedType() == HitPointType.SLIP_D) {
-                            log.debug("At connection D of a single slip which could go in two different directions");  // NOI18N
-                        }
-                    } else {
-                        //note: I'm adding these logs as a prequel to adding the correct code for double slips
-                        if (lc.getConnectedType() == HitPointType.SLIP_A) {
-                            log.debug("At connection A of a double slip which could go in two different directions");  // NOI18N
-                        } else if (lc.getConnectedType() == HitPointType.SLIP_B) {
-                            log.debug("At connection B of a double slip which could go in two different directions");  // NOI18N
-                        } else if (lc.getConnectedType() == HitPointType.SLIP_C) {
-                            log.debug("At connection C of a double slip which could go in two different directions");  // NOI18N
-                        } else if (lc.getConnectedType() == HitPointType.SLIP_D) {
-                            log.debug("At connection D of a double slip which could go in two different directions");  // NOI18N
-                        } else {    // this should NEVER happen (it should always be SLIP_A, _B, _C or _D.
-                            log.info("At a double slip we could go in two different directions");  // NOI18N
-                        }
-                    }
+                    addSlipSettings(p, (LayoutSlip) prevConnection, lc.getConnectedType());
                 }
             } else {
                 // block boundary is internal to a crossover turnout
@@ -549,6 +501,16 @@ public final class LayoutEditorAuxTools {
                     }
                 }
             }
+        }
+        // whether earlier versions looked back out of this block from here, and so found none of its turnouts
+        boolean lookedBack = false;
+        if (typeCurConnection == HitPointType.TRACK && curConnection instanceof TrackSegment && lc.getAnchor() != null
+                && (((TrackSegment) curConnection).getConnect1() == lc.getAnchor()
+                        || ((TrackSegment) curConnection).getConnect2() == lc.getAnchor())) {
+            // the boundary is at an anchor point between two track segments: come from the point, so as to go on into
+            // this block whichever way round the segment was drawn
+            prevConnection = lc.getAnchor();
+            lookedBack = ((TrackSegment) curConnection).getConnect1() == prevConnection;
         }
         // follow path through this block - done when reaching another block, or a branching of Path
         while (curConnection != null) {
@@ -794,48 +756,18 @@ public final class LayoutEditorAuxTools {
                 LayoutSlip ls = (LayoutSlip) curConnection;
                 if (ls.getLayoutBlock() != layoutBlock) {
                     curConnection = null;
-                } else if (ls.getSlipType() == LayoutSlip.TurnoutType.SINGLE_SLIP) {
-                    if (typeCurConnection == HitPointType.SLIP_C) {
-                        if (ls.getTurnout() != null) {
-                            bs = new BeanSetting(ls.getTurnout(), ls.getTurnoutName(), ls.getTurnoutState(LayoutTurnout.STATE_AC));
-                            p.addSetting(bs);
-                        } else {
-                            log.error("No assigned turnout (X): LTO = {}, blk = {}", ls.getName(), ls.getLayoutBlock().getDisplayName());  // NOI18N
-                        }
-                        if (ls.getTurnoutB() != null) {
-                            bs = new BeanSetting(ls.getTurnoutB(), ls.getTurnoutBName(), ls.getTurnoutBState(LayoutTurnout.STATE_AC));
-                            p.addSetting(bs);
-                        } else {
-                            log.error("No assigned turnoutB (Y): LTO = {}, blk = {}", ls.getName(), ls.getLayoutBlock().getDisplayName());  // NOI18N
-                        }
-                        prevConnection = curConnection;
-                        curConnection = ((LayoutSlip) curConnection).getConnectC();
-                        typeCurConnection = HitPointType.TRACK;
-                    } else if (typeCurConnection == HitPointType.SLIP_B) {
-                        if (ls.getTurnout() != null) {
-                            bs = new BeanSetting(ls.getTurnout(), ls.getTurnoutName(), ls.getTurnoutState(LayoutTurnout.STATE_BD));
-                            p.addSetting(bs);
-                        } else {
-                            log.error("No assigned turnout (Z): LTO = {}, blk = {}", ls.getName(), ls.getLayoutBlock().getDisplayName());  // NOI18N
-                        }
-
-                        if (ls.getTurnoutB() != null) {
-                            bs = new BeanSetting(ls.getTurnoutB(), ls.getTurnoutBName(), ls.getTurnoutBState(LayoutTurnout.STATE_BD));
-                            p.addSetting(bs);
-                        } else {
-                            log.error("No assigned turnoutB (1): LTO = {}, blk = {}", ls.getName(), ls.getLayoutBlock().getDisplayName());  // NOI18N
-                        }
-                        prevConnection = curConnection;
-                        curConnection = ((LayoutSlip) curConnection).getConnectB();
+                } else {
+                    addSlipSettings(p, ls, typeCurConnection);
+                    prevConnection = curConnection;
+                    if (ls.getSlipType() == LayoutSlip.TurnoutType.SINGLE_SLIP
+                            && (typeCurConnection == HitPointType.SLIP_B || typeCurConnection == HitPointType.SLIP_C)) {
+                        // only one way on: to the other end of the straight road
+                        curConnection = typeCurConnection == HitPointType.SLIP_B ? ls.getConnectD() : ls.getConnectA();
                         typeCurConnection = HitPointType.TRACK;
                     } else {
-                        //Else could be going in the slip direction
+                        // two ways on, so it can't be followed any further
                         curConnection = null;
                     }
-
-                } else {
-                    //At double slip, can not follow any further
-                    curConnection = null;
                 }
             } else if (HitPointType.isTurntableRayHitType(typeCurConnection)) {
                 if (log.isDebugEnabled()) {
@@ -868,7 +800,84 @@ public final class LayoutEditorAuxTools {
                 break;
             }
         }
+        if (lookedBack) {
+            // this path was always taken to be set: only turnouts known to be set against it change that
+            List<BeanSetting> found = new ArrayList<>(p.getSettings());
+            p.clearSettings();
+            for (BeanSetting s : found) {
+                p.addSetting(unlessAgainst((Turnout) s.getBean(), s.getBeanName(), s.getSetting()));
+            }
+        }
     }   // addBeanSettings
+
+    /**
+     * Add to a path the settings of a slip's turnouts that a train must have to
+     * use one of the slip's connections: each turnout that is set the same way
+     * for every route from that connection. At a double slip each connection has
+     * two routes, and with the usual turnout settings one turnout decides which
+     * connection is used at each end.
+     *
+     * @param p    the path
+     * @param slip the slip
+     * @param type the connection: SLIP_A, SLIP_B, SLIP_C or SLIP_D
+     */
+    private static void addSlipSettings(Path p, LayoutSlip slip, HitPointType type) {
+        boolean both = slip.getSlipType() == LayoutSlip.TurnoutType.DOUBLE_SLIP;
+        int one;
+        int other;
+        switch (type) {
+            case SLIP_A:
+                one = LayoutTurnout.STATE_AC;
+                other = LayoutTurnout.STATE_AD;
+                break;
+            case SLIP_B:
+                one = LayoutTurnout.STATE_BD;
+                other = both ? LayoutTurnout.STATE_BC : one;
+                break;
+            case SLIP_C:
+                one = LayoutTurnout.STATE_AC;
+                other = both ? LayoutTurnout.STATE_BC : one;
+                break;
+            case SLIP_D:
+                one = LayoutTurnout.STATE_AD;
+                other = LayoutTurnout.STATE_BD;
+                break;
+            default:
+                return;
+        }
+        if (slip.getTurnout() == null || slip.getTurnoutB() == null) {
+            log.error("No assigned turnout: slip = {}, blk = {}", slip.getName(), // NOI18N
+                    slip.getLayoutBlock() == null ? null : slip.getLayoutBlock().getDisplayName());
+            return;
+        }
+        // a connection with one route needs the turnouts known to be set for it; one with two is ruled out only by a
+        // turnout known to be set against both: a slip nobody has moved since JMRI started, or worked by hand, joins
+        // every track at it as far as is known
+        if (slip.getTurnoutState(one) == slip.getTurnoutState(other)) {
+            int state = slip.getTurnoutState(one);
+            p.addSetting(one == other ? new BeanSetting(slip.getTurnout(), slip.getTurnoutName(), state)
+                    : unlessAgainst(slip.getTurnout(), slip.getTurnoutName(), state));
+        }
+        if (slip.getTurnoutBState(one) == slip.getTurnoutBState(other)) {
+            int state = slip.getTurnoutBState(one);
+            p.addSetting(one == other ? new BeanSetting(slip.getTurnoutB(), slip.getTurnoutBName(), state)
+                    : unlessAgainst(slip.getTurnoutB(), slip.getTurnoutBName(), state));
+        }
+    }
+
+    /**
+     * @return a setting that holds unless the turnout is known to be set the
+     *         other way: also while its state isn't known, or it is moving
+     */
+    private static BeanSetting unlessAgainst(Turnout turnout, String name, int state) {
+        return new BeanSetting(turnout, name, state) {
+            @Override
+            public boolean check() {
+                int now = getBean().getState();
+                return (now != Turnout.CLOSED && now != Turnout.THROWN) || super.check();
+            }
+        };
+    }
 
     // initialize logging
     private static final Logger log

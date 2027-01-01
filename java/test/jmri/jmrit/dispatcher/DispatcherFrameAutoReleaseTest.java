@@ -1,5 +1,6 @@
 package jmri.jmrit.dispatcher;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -69,6 +70,7 @@ public class DispatcherFrameAutoReleaseTest {
         AutoActiveTrain aat = mock(AutoActiveTrain.class);
         AutoActiveTrain.AutoEngineer engineer = mock(AutoActiveTrain.AutoEngineer.class);
         when(engineer.isStopped()).thenReturn(false);
+        when(aat.getHeadAtLeastInto(org.mockito.ArgumentMatchers.any())).thenReturn(-1.0f); // place not known
         when(aat.getAutoEngineer()).thenReturn(engineer);
         when(aat.getMaxTrainLengthMM()).thenReturn(trainLengthMM);
         when(at.getAutoActiveTrain()).thenReturn(aat);
@@ -246,6 +248,93 @@ public class DispatcherFrameAutoReleaseTest {
         stopped(autoTrain(800));
         headIn(1);
         assertTrue(releaseA(), "stopped in B, and fits in B (1000)");
+    }
+
+    @Test
+    public void testStoppedOnEntryDoesNotCount() {
+        // stopped as soon as it entered B, as a Head Only train is: its tail may still be in A
+        buildTransit(1000);
+        when(at.getTrainDetection()).thenReturn(TrainDetection.TRAINDETECTION_HEADONLY);
+        AutoActiveTrain aat = autoTrain(800);
+        stopped(aat);
+        when(aat.isStoppedShortIn(allocated.get(1))).thenReturn(true);
+        headIn(1);
+        assertFalse(releaseA(), "stopped on entering B: it need not be wholly in B");
+    }
+
+    /** Where its place in the Section is known, it counts once the train's length of it is behind the head. */
+    @Test
+    public void testStoppedPartWayAlongCountsOnceAllOfItIsIn() {
+        buildTransit(1000);
+        when(at.getTrainDetection()).thenReturn(TrainDetection.TRAINDETECTION_HEADONLY);
+        AutoActiveTrain aat = autoTrain(800);
+        stopped(aat);
+        headIn(1);
+        when(aat.getHeadAtLeastInto(allocated.get(1))).thenReturn(300.0f);
+        assertFalse(releaseA(), "300 mm into B: its tail is in A");
+        when(aat.getHeadAtLeastInto(allocated.get(1))).thenReturn(850.0f);
+        assertTrue(releaseA(), "850 mm into B: all of it is in B");
+    }
+
+    /**
+     * The head is in a Section at the end of the trip: that one and all
+     * before it have been entered.
+     * @param index Section index (0 = A)
+     */
+    private void tripEndsIn(int index) {
+        headIn(index);
+        for (int i = 0; i < allocated.size(); i++) {
+            when(allocated.get(i).getEntered()).thenReturn(i <= index);
+        }
+    }
+
+    @Test
+    public void testTripEndHeadOnlyKeepsSectionsByLength() {
+        buildTransit(500);
+        when(at.getTrainDetection()).thenReturn(TrainDetection.TRAINDETECTION_HEADONLY);
+        AutoActiveTrain aat = autoTrain(800);
+        stopped(aat);
+        when(aat.isStoppedShortIn(allocated.get(3))).thenReturn(true);
+        tripEndsIn(3);
+        assertEquals(List.of(allocated.get(2), allocated.get(1)), DispatcherFrame.sectionsTrainMayStandIn(at),
+                "the train (800) may reach back over C and B (500 each), not A");
+    }
+
+    @Test
+    public void testTripEndHeadOnlyStoppedWhollyInItsSectionKeepsNone() {
+        buildTransit(1000);
+        when(at.getTrainDetection()).thenReturn(TrainDetection.TRAINDETECTION_HEADONLY);
+        stopped(autoTrain(800));
+        tripEndsIn(3);
+        assertEquals(List.of(), DispatcherFrame.sectionsTrainMayStandIn(at));
+    }
+
+    @Test
+    public void testTripEndHeadOnlyWithoutLengthKeepsNone() {
+        buildTransit(500);
+        when(at.getTrainDetection()).thenReturn(TrainDetection.TRAINDETECTION_HEADONLY);
+        tripEndsIn(3);
+        assertEquals(List.of(), DispatcherFrame.sectionsTrainMayStandIn(at), "as before, with no length to go by");
+    }
+
+    @Test
+    public void testTripEndHeadAndTailKeepsSectionsBetweenThem() {
+        buildTransit(500);
+        when(at.getTrainDetection()).thenReturn(TrainDetection.TRAINDETECTION_HEADANDTAIL);
+        autoTrain(1200);
+        tripEndsIn(3);
+        tailIn(1);
+        assertEquals(List.of(allocated.get(2)), DispatcherFrame.sectionsTrainMayStandIn(at),
+                "C is between the tail in B and the head in D");
+    }
+
+    @Test
+    public void testTripEndEntireTrainKeepsNone() {
+        buildTransit(500);
+        when(at.getTrainDetection()).thenReturn(TrainDetection.TRAINDETECTION_WHOLETRAIN);
+        autoTrain(1200);
+        tripEndsIn(3);
+        assertEquals(List.of(), DispatcherFrame.sectionsTrainMayStandIn(at), "what it is in shows occupied");
     }
 
     @Test

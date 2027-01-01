@@ -108,7 +108,20 @@
           as each starts by itself; before one that waits for a start sensor or a start time, it is
           taken to stand where it ended.
           A train waiting for track gains one step of priority for each minute it waits, so that
-          trains of higher priority go first but no train waits for ever.</p>
+          trains of higher priority go first but no train waits for ever.
+          <span class="since">since 5.19.4</span>Track that something else holds, such as a train
+          driven by hand or a Warrant that Dispatcher keeps off, counts as not free: a train isn't
+          sent on its way to it.</p>
+
+          <p><span class="since">since 5.19.4</span>When a train has waited 30 seconds for track
+          while others run, the others make way for it: until it can go, or for two minutes at
+          most, they are given only track that doesn't make it wait longer. A train coming the
+          other way, for example, is held where the waiting train can get past it.</p>
+
+          <p><span class="since">since 5.19.4</span>A train whose allocation method is <strong>Safe
+          Sections</strong> is given track only from one Section marked safe to the next, or to the end
+          of its Transit, as without Prevent Deadlock: the other Sections it could stop in don't count
+          for it.</p>
 
           <p>When a train is started where the Active Trains can't all run their Transits, for
           example two trains booked head on over a single line with nowhere to pass, a warning
@@ -172,7 +185,8 @@
           Section while an Entry/Exit route set with full interlocking holds the track of one of
           its Blocks, as for a train driven by hand along a route set from a panel. With Auto
           Allocate the request is tried again as the route clears. Unchecked, the default,
-          Dispatcher doesn't look at Entry/Exit routes.</p>
+          Dispatcher doesn't look at Entry/Exit routes. <span class="since">since 5.19.4</span>A route
+          set for the train itself, from the Block it is in, doesn't keep it off.</p>
         </li>
 
         <li>
@@ -209,6 +223,17 @@
           the direction sensors of the Sections in its Transit in the signal logic of their signal
           heads where they are missing. If it can't, the train is not created. See
           <a href="../../../../html/tools/Sections.shtml">Sections</a>.</p>
+        </li>
+
+        <li>
+          <a id="StrictOccupancyChecking" name="StrictOccupancyChecking"></a>
+          <p><strong>Strict Occupancy Checking</strong>, checked by default, stops an automatic
+          train at once when a Block further ahead of it than the next one goes occupied, as from
+          something else on its route or a false detection, or when none of the Sections allocated
+          to it shows occupied. The session log says which Block. Unchecked, the train runs on.
+          <span class="since">since 5.19.4</span>If the Block ahead still shows occupied when the
+          train comes to it, the train is followed through it, with a warning in the log. Before, it
+          was taken to be in the Block before for good, and ran on through its destination.</p>
         </li>
 
         <li>
@@ -411,6 +436,10 @@
           Uncheck it if something else has to change turnouts in allocated Sections. Checked or not, a
           Section is not allocated while something else has one of its turnouts locked the other way;
           the train waits until it is unlocked.</p>
+          <p><span class="since">since 5.19.4</span>Only a train that Dispatcher drives holds its
+          turnouts. One run without <strong>Auto Run</strong> doesn't, nor does one a person has taken
+          over with <strong>To Manual</strong> or the <strong>Go to Manual Mode</strong> action, until
+          it is <a href="AutoTrains.shtml#TurnoutsSetAgain">run automatically again</a>.</p>
         </li>
 
         <li>

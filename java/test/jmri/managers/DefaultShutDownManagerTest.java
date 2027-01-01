@@ -264,6 +264,74 @@ public class DefaultShutDownManagerTest {
     }
 
     @Test
+    public void testTasksRunAsProgramEnds() {
+        java.util.List<String> done = new java.util.concurrent.CopyOnWriteArrayList<>();
+        dsdm.register(new AbstractShutDownTask("ending") {
+            @Override
+            public Boolean call() {
+                done.add("asked");
+                return false;
+            }
+
+            @Override
+            public void runEarly() {
+                done.add("early");
+            }
+
+            @Override
+            public void run() {
+                done.add("main");
+            }
+        });
+        dsdm.runTasksAsProgramEnds();
+        assertThat(done).containsExactly("early", "main");
+        assertThat(dsdm.isShutDownComplete()).isTrue();
+
+        dsdm.runTasksAsProgramEnds();
+        assertThat(done).as("once only, as after a normal shut down").hasSize(2);
+        JUnitAppender.suppressInfoMessageStartsWith("The program is being ended");
+    }
+
+    /*
+     * In a program of its own, as only its end shows whether they run.
+     */
+    @Test
+    public void testTasksRunWhenSystemExitIsCalled(@org.junit.jupiter.api.io.TempDir java.io.File folder)
+            throws java.io.IOException, InterruptedException {
+        for (String how : new String[]{"other", "gui"}) {
+            java.io.File ran = new java.io.File(folder, how);
+            Process p = new ProcessBuilder(
+                    new java.io.File(System.getProperty("java.home"), "bin/java").getPath(),
+                    "-Djava.awt.headless=true", "-cp", System.getProperty("java.class.path"),
+                    Ends.class.getName(), how, ran.getPath())
+                    .redirectErrorStream(true).redirectOutput(new java.io.File(folder, how + ".log")).start();
+            assertThat(p.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)).as("the program ended").isTrue();
+            assertThat(ran).as("its task ran: " + how).exists();
+            assertThat(p.exitValue()).isEqualTo(3);
+        }
+    }
+
+    /** A program that ends by System.exit(), called on the GUI thread or another one. */
+    public static class Ends {
+
+        public static void main(String[] args) {
+            new DefaultShutDownManager().register((Runnable) () -> {
+                try {
+                    Thread.sleep(200);  // long enough to be cut off if nothing waits for it
+                    java.nio.file.Files.createFile(java.nio.file.Path.of(args[1]));
+                } catch (java.io.IOException | InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+            if (args[0].equals("gui")) {
+                javax.swing.SwingUtilities.invokeLater(() -> System.exit(3));
+            } else {
+                System.exit(3);
+            }
+        }
+    }
+
+    @Test
     public void testInstanceManagerCreates() {
         assertThat(InstanceManager.getNullableDefault(ShutDownManager.class)).isNotNull();
     }

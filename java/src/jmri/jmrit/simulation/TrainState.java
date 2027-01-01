@@ -224,6 +224,14 @@ final class TrainState {
      * @return the train's velocity, positive front first
      */
     Velocity velocity(SimulatedLayout layout, long stepStart, double dt, double[] locoSpeeds) {
+        if (layout.getFaults().powerOff && !unpowered) {
+            for (int i = 0; i < decoders.length; i++) {
+                decoders[i].stopNow(); // it starts from rest when power is back, at the speed last commanded
+                latched[i] = layout.commandFor(locos[i].getRespondingAddress());
+            }
+            drivenSpeed = 0.0;
+            return Velocity.still(0.0, dt);
+        }
         List<Velocity> each = new ArrayList<>();
         for (int i = 0; i < decoders.length; i++) {
             SimulatedLoco loco = locos[i];
@@ -367,7 +375,8 @@ final class TrainState {
         }
         for (int i = 0; i < decoders.length; i++) {
             SimulatedSpeedSource.Command c = layout.commandFor(locos[i].getRespondingAddress());
-            if (decoders[i].getSetting() != 0.0 || (c != null && c.getSetting() > 0)) {
+            // a command not obeyed yet, though it is only to stand still, or the time since would be run at the last one
+            if (decoders[i].getSetting() != 0.0 || (c != null && (c.getSetting() > 0 || !c.equals(latched[i])))) {
                 return false;
             }
         }

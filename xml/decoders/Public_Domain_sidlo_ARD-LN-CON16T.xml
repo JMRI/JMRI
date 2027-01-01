@@ -1,0 +1,741 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="../XSLT/decoder.xsl"?>
+<!-- Copyright (C) JMRI 2002, 2004, 2007 All rights reserved -->
+<!--                                                                        -->
+<!-- JMRI is free software; you can redistribute it and/or modify it under  -->
+<!-- the terms of version 2 of the GNU General Public License as published  -->
+<!-- by the Free Software Foundation. See the "COPYING" file for a copy     -->
+<!-- of this license.                                                       -->
+<!--                                                                        -->
+<!-- JMRI is distributed in the hope that it will be useful, but WITHOUT    -->
+<!-- ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or  -->
+<!-- FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License  -->
+<!-- for more details.                                                      -->
+<decoder-config xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd">
+    <version author="Petr Šídlo sidlo64@hotmail.com" version="1" lastUpdated="20261217"/>
+    <!-- Arduino LocoNet Controller for 16 turnouts -->
+    <!-- Description of circuit diagram and program https://sites.google.com/site/sidloweb1/ -->
+
+    <decoder>
+        <family name="sidlo" mfg="Public-domain and DIY" >
+            <model model="ARD-LN-CON16T" lowVersionID="10" highVersionID="19" productID="2" developerID="21" />
+        </family>
+    
+        <programming direct="no" paged="no" register="no" ops="no">
+            <mode>LOCONETSV2MODE</mode>
+        </programming>
+        
+        <variables>
+        
+            <variable CV="3" comment="Device SV Address" item="Devide Address" default="0" mask="VVVVVVVV" >
+                <splitVal highCV="4" upperMask="VVVVVVVV" min="0" max="65535" />
+                <label>Device Address:</label>
+                <label xml:lang="cs">Adresa zařízení:</label>
+            </variable>
+
+            <variable CV="1" item="EEPROM size" readOnly="yes" default="2" >
+                <enumVal>
+                    <enumChoice value="0">
+                        <choice>256 bytes</choice>
+                    </enumChoice>
+                    <enumChoice value="1">
+                        <choice>512 bytes</choice>
+                    </enumChoice>
+                    <enumChoice value="2">
+                        <choice>1024 bytes</choice>
+                    </enumChoice>
+                    <enumChoice value="3">
+                        <choice>2048 bytes</choice>
+                    </enumChoice>
+                    <enumChoice value="4">
+                        <choice>4096 bytes</choice>
+                    </enumChoice>
+                </enumVal>
+                <label>EEPROM size:</label>
+                <label xml:lang="cs">Velikost EEPROM:</label>
+            </variable>
+
+            <variable CV="2" item="SW version" readOnly="yes" default="10" >
+                <decVal/>
+                <label>SW version:</label>
+                <label xml:lang="cs">Verze SW:</label>
+            </variable>
+
+            <variable CV="5" item="Serial Number" readOnly="yes" default="0" mask="VVVVVVVV" >
+                <splitVal highCV="6" upperMask="VVVVVVVV" min="0" max="65535" />
+                <label>Serial Number:</label>
+                <label xml:lang="cs">Sériové číslo:</label>
+            </variable>
+
+            <variable CV="8" item="Manufacturer ID" readOnly="yes" default="13" >
+                <decVal/>
+                <label>Manufacturer ID:</label>
+                <label xml:lang="cs">ID výrobce:</label>
+            </variable>
+
+            <variable CV="9" item="Developer ID" readOnly="yes" default="21" >
+                <decVal/>
+                <label>Developer ID:</label>
+                <label xml:lang="cs">ID vývojáře:</label>
+            </variable>
+
+            <variable CV="10" item="Product ID" default="2" readOnly="yes" mask="VVVVVVVV" >
+                <splitVal highCV="11" upperMask="VVVVVVVV" min="0" max="65535" />
+                <label>Product ID:</label>
+                <label xml:lang="cs">ID výrobku:</label>
+            </variable>
+
+            <variable CV="12" item="Number of repetitions" default="3" >
+                <decVal min="1" max="60" />
+                <label>Number of repetitions:</label>
+                <label xml:lang="cs">Počet opakování:</label>
+                <tooltip>Range 1 - 60</tooltip>
+                <tooltip xml:lang="cs">Meze 1 – 60</tooltip>
+            </variable>
+
+            <variable CV="13" item="Delay between repetitions" default="257" >
+                <decVal min="1" max="40" />
+                <label>Delay between repetitions:</label>
+                <label xml:lang="cs">Prodleva mezi opakováním:</label>
+                <tooltip>In multiples of 0.256 sec. Range 1 - 40</tooltip>
+                <tooltip xml:lang="cs">V násobcích 0,256 s. Meze 1 – 40</tooltip>
+            </variable>
+
+            <variable CV="14" item="Auxiliary Number" readOnly="yes" >
+                <decVal/>
+            </variable>
+
+            <variable CV="15" comment="Change SV Address" item="Long Address" default="0" mask="VVVVVVVV" >
+                <splitVal highCV="16" upperMask="VVVVVVVV" min="0" max="65535" />
+                <label>Change Address:</label>
+                <label xml:lang="cs">Změna adresy:</label>
+            </variable>
+
+            <!-- Buttons -->
+            <variable CV="17" item="Button 1 Turnout Address" default="1" mask="VVVVVVVV" >
+                <splitVal highCV="18" upperMask="XXXXXVVV" min="1" max="2040" />
+                <label>Turnout 1 Address:</label>
+                <label xml:lang="cs">Tlačítko 1 adresa výhybky:</label>
+                <tooltip>Range 1 - 2040</tooltip>
+                <tooltip xml:lang="cs">Meze 1 – 2040</tooltip>
+            </variable>
+
+            <variable CV="19" item="Button 1 Turnout Mode" default="2" mask="XXXXXXVV" >
+            	<xi:include href="http://jmri.org/xml/decoders/public_domain/sidlo_enum_turnout_mode.xml"/>
+                <label>Button 1 Turnout Mode:</label>
+                <label xml:lang="cs">Tlačítko 1 režim výhybky:</label>
+            </variable>
+
+            <variable CV="20" item="Button 1 Turnout State" default="0" mask="XXXXXXXV" readOnly="yes" >
+                <decVal min="0" max="1" />
+                <label>Button 1 Turnout State:</label>
+                <label xml:lang="cs">Tlačítko 1 stav výhybky:</label>
+            </variable>
+
+            <!-- -->
+            <variable CV="21" item="Button 2 Turnout Address" default="2" mask="VVVVVVVV" >
+                <splitVal highCV="22" upperMask="XXXXXVVV" min="1" max="2040" />
+                <label>Turnout 2 Address:</label>
+                <label xml:lang="cs">Tlačítko 2 adresa výhybky:</label>
+                <tooltip>Range 1 - 2040</tooltip>
+                <tooltip xml:lang="cs">Meze 1 – 2040</tooltip>
+            </variable>
+
+            <variable CV="23" item="Button 2 Turnout Mode" default="2" mask="XXXXXXVV" >
+            	<xi:include href="http://jmri.org/xml/decoders/public_domain/sidlo_enum_turnout_mode.xml"/>
+                <label>Button 2 Turnout Mode:</label>
+                <label xml:lang="cs">Tlačítko 2 režim výhybky:</label>
+            </variable>
+
+            <variable CV="24" item="Button 2 Turnout State" default="0" mask="XXXXXXXV" readOnly="yes" >
+                <decVal min="0" max="1" />
+                <label>Button 2 Turnout State:</label>
+                <label xml:lang="cs">Tlačítko 2 stav výhybky:</label>
+            </variable>
+
+            <!-- -->
+            <variable CV="25" item="Button 3 Turnout Address" default="3" mask="VVVVVVVV" >
+                <splitVal highCV="26" upperMask="XXXXXVVV" min="1" max="2040" />
+                <label>Turnout 3 Address:</label>
+                <label xml:lang="cs">Tlačítko 3 adresa výhybky:</label>
+                <tooltip>Range 1 - 2040</tooltip>
+                <tooltip xml:lang="cs">Meze 1 – 2040</tooltip>
+            </variable>
+
+            <variable CV="27" item="Button 3 Turnout Mode" default="2" mask="XXXXXXVV" >
+            	<xi:include href="http://jmri.org/xml/decoders/public_domain/sidlo_enum_turnout_mode.xml"/>
+                <label>Button 3 Turnout Mode:</label>
+                <label xml:lang="cs">Tlačítko 3 režim výhybky:</label>
+            </variable>
+
+            <variable CV="28" item="Button 3 Turnout State" default="0" mask="XXXXXXXV" readOnly="yes" >
+                <decVal min="0" max="1" />
+                <label>Button 3 Turnout State:</label>
+                <label xml:lang="cs">Tlačítko 3 stav výhybky:</label>
+            </variable>
+
+            <!-- -->
+            <variable CV="29" item="Button 4 Turnout Address" default="4" mask="VVVVVVVV" >
+                <splitVal highCV="30" upperMask="XXXXXVVV" min="1" max="2040" />
+                <label>Turnout 4 Address:</label>
+                <label xml:lang="cs">Tlačítko 4 adresa výhybky:</label>
+                <tooltip>Range 1 - 2040</tooltip>
+                <tooltip xml:lang="cs">Meze 1 – 2040</tooltip>
+            </variable>
+
+            <variable CV="31" item="Button 4 Turnout Mode" default="2" mask="XXXXXXVV" >
+            	<xi:include href="http://jmri.org/xml/decoders/public_domain/sidlo_enum_turnout_mode.xml"/>
+                <label>Button 4 Turnout Mode:</label>
+                <label xml:lang="cs">Tlačítko 4 režim výhybky:</label>
+            </variable>
+
+            <variable CV="32" item="Button 4 Turnout State" default="0" mask="XXXXXXXV" readOnly="yes" >
+                <decVal min="0" max="1" />
+                <label>Button 4 Turnout State:</label>
+                <label xml:lang="cs">Tlačítko 4 stav výhybky:</label>
+            </variable>
+
+            <!-- -->
+            <variable CV="33" item="Button 5 Turnout Address" default="5" mask="VVVVVVVV" >
+                <splitVal highCV="34" upperMask="XXXXXVVV" min="1" max="2040" />
+                <label>Turnout 5 Address:</label>
+                <label xml:lang="cs">Tlačítko 5 adresa výhybky:</label>
+                <tooltip>Range 1 - 2040</tooltip>
+                <tooltip xml:lang="cs">Meze 1 – 2040</tooltip>
+            </variable>
+
+            <variable CV="35" item="Button 5 Turnout Mode" default="2" mask="XXXXXXVV" >
+            	<xi:include href="http://jmri.org/xml/decoders/public_domain/sidlo_enum_turnout_mode.xml"/>
+                <label>Button 5 Turnout Mode:</label>
+                <label xml:lang="cs">Tlačítko 5 režim výhybky:</label>
+            </variable>
+
+            <variable CV="36" item="Button 5 Turnout State" default="0" mask="XXXXXXXV" readOnly="yes" >
+                <decVal min="0" max="1" />
+                <label>Button 5 Turnout State:</label>
+                <label xml:lang="cs">Tlačítko 5 stav výhybky:</label>
+            </variable>
+
+            <!-- -->
+            <variable CV="37" item="Button 6 Turnout Address" default="6" mask="VVVVVVVV" >
+                <splitVal highCV="38" upperMask="XXXXXVVV" min="1" max="2040" />
+                <label>Turnout 6 Address:</label>
+                <label xml:lang="cs">Tlačítko 6 adresa výhybky:</label>
+                <tooltip>Range 1 - 2040</tooltip>
+                <tooltip xml:lang="cs">Meze 1 – 2040</tooltip>
+            </variable>
+
+            <variable CV="39" item="Button 6 Turnout Mode" default="2" mask="XXXXXXVV" >
+            	<xi:include href="http://jmri.org/xml/decoders/public_domain/sidlo_enum_turnout_mode.xml"/>
+                <label>Button 6 Turnout Mode:</label>
+                <label xml:lang="cs">Tlačítko 6 režim výhybky:</label>
+            </variable>
+
+            <variable CV="40" item="Button 6 Turnout State" default="0" mask="XXXXXXXV" readOnly="yes" >
+                <decVal min="0" max="1" />
+                <label>Button 6 Turnout State:</label>
+                <label xml:lang="cs">Tlačítko 6 stav výhybky:</label>
+            </variable>
+
+            <!-- -->
+            <variable CV="41" item="Button 7 Turnout Address" default="7" mask="VVVVVVVV" >
+                <splitVal highCV="42" upperMask="XXXXXVVV" min="1" max="2040" />
+                <label>Turnout 7 Address:</label>
+                <label xml:lang="cs">Tlačítko 7 adresa výhybky:</label>
+                <tooltip>Range 1 - 2040</tooltip>
+                <tooltip xml:lang="cs">Meze 1 – 2040</tooltip>
+            </variable>
+
+            <variable CV="43" item="Button 7 Turnout Mode" default="2" mask="XXXXXXVV" >
+            	<xi:include href="http://jmri.org/xml/decoders/public_domain/sidlo_enum_turnout_mode.xml"/>
+                <label>Button 7 Turnout Mode:</label>
+                <label xml:lang="cs">Tlačítko 7 režim výhybky:</label>
+            </variable>
+
+            <variable CV="44" item="Button 7 Turnout State" default="0" mask="XXXXXXXV" readOnly="yes" >
+                <decVal min="0" max="1" />
+                <label>Button 7 Turnout State:</label>
+                <label xml:lang="cs">Tlačítko 7 stav výhybky:</label>
+            </variable>
+
+            <!-- -->
+            <variable CV="45" item="Button 8 Turnout Address" default="8" mask="VVVVVVVV" >
+                <splitVal highCV="46" upperMask="XXXXXVVV" min="1" max="2040" />
+                <label>Turnout 8 Address:</label>
+                <label xml:lang="cs">Tlačítko 8 adresa výhybky:</label>
+                <tooltip>Range 1 - 2040</tooltip>
+                <tooltip xml:lang="cs">Meze 1 – 2040</tooltip>
+            </variable>
+
+            <variable CV="47" item="Button 8 Turnout Mode" default="2" mask="XXXXXXVV" >
+            	<xi:include href="http://jmri.org/xml/decoders/public_domain/sidlo_enum_turnout_mode.xml"/>
+                <label>Button 8 Turnout Mode:</label>
+                <label xml:lang="cs">Tlačítko 8 režim výhybky:</label>
+            </variable>
+
+            <variable CV="48" item="Button 8 Turnout State" default="0" mask="XXXXXXXV" readOnly="yes" >
+                <decVal min="0" max="1" />
+                <label>Button 8 Turnout State:</label>
+                <label xml:lang="cs">Tlačítko 8 stav výhybky:</label>
+            </variable>
+
+            <!-- -->
+            <variable CV="49" item="Button 9 Turnout Address" default="9" mask="VVVVVVVV" >
+                <splitVal highCV="50" upperMask="XXXXXVVV" min="1" max="2040" />
+                <label>Turnout 9 Address:</label>
+                <label xml:lang="cs">Tlačítko 9 adresa výhybky:</label>
+                <tooltip>Range 1 - 2040</tooltip>
+                <tooltip xml:lang="cs">Meze 1 – 2040</tooltip>
+            </variable>
+
+            <variable CV="51" item="Button 9 Turnout Mode" default="2" mask="XXXXXXVV" >
+            	<xi:include href="http://jmri.org/xml/decoders/public_domain/sidlo_enum_turnout_mode.xml"/>
+                <label>Button 9 Turnout Mode:</label>
+                <label xml:lang="cs">Tlačítko 9 režim výhybky:</label>
+            </variable>
+
+            <variable CV="52" item="Button 9 Turnout State" default="0" mask="XXXXXXXV" readOnly="yes" >
+                <decVal min="0" max="1" />
+                <label>Button 9 Turnout State:</label>
+                <label xml:lang="cs">Tlačítko 9 stav výhybky:</label>
+            </variable>
+
+            <!-- -->
+            <variable CV="53" item="Button 10 Turnout Address" default="10" mask="VVVVVVVV" >
+                <splitVal highCV="54" upperMask="XXXXXVVV" min="1" max="2040" />
+                <label>Turnout 10 Address:</label>
+                <label xml:lang="cs">Tlačítko 10 adresa výhybky:</label>
+                <tooltip>Range 1 - 2040</tooltip>
+                <tooltip xml:lang="cs">Meze 1 – 2040</tooltip>
+            </variable>
+
+            <variable CV="55" item="Button 10 Turnout Mode" default="2" mask="XXXXXXVV" >
+            	<xi:include href="http://jmri.org/xml/decoders/public_domain/sidlo_enum_turnout_mode.xml"/>
+                <label>Button 10 Turnout Mode:</label>
+                <label xml:lang="cs">Tlačítko 10 režim výhybky:</label>
+            </variable>
+
+            <variable CV="56" item="Button 10 Turnout State" default="0" mask="XXXXXXXV" readOnly="yes" >
+                <decVal min="0" max="1" />
+                <label>Button 10 Turnout State:</label>
+                <label xml:lang="cs">Tlačítko 10 stav výhybky:</label>
+            </variable>
+
+            <!-- -->
+            <variable CV="57" item="Button 11 Turnout Address" default="11" mask="VVVVVVVV" >
+                <splitVal highCV="58" upperMask="XXXXXVVV" min="1" max="2040" />
+                <label>Turnout 11 Address:</label>
+                <label xml:lang="cs">Tlačítko 11 adresa výhybky:</label>
+                <tooltip>Range 1 - 2040</tooltip>
+                <tooltip xml:lang="cs">Meze 1 – 2040</tooltip>
+            </variable>
+
+            <variable CV="59" item="Button 11 Turnout Mode" default="2" mask="XXXXXXVV" >
+            	<xi:include href="http://jmri.org/xml/decoders/public_domain/sidlo_enum_turnout_mode.xml"/>
+                <label>Button 11 Turnout Mode:</label>
+                <label xml:lang="cs">Tlačítko 11 režim výhybky:</label>
+            </variable>
+
+            <variable CV="60" item="Button 11 Turnout State" default="0" mask="XXXXXXXV" readOnly="yes" >
+                <decVal min="0" max="1" />
+                <label>Button 11 Turnout State:</label>
+                <label xml:lang="cs">Tlačítko 11 stav výhybky:</label>
+            </variable>
+
+            <!-- -->
+            <variable CV="61" item="Button 12 Turnout Address" default="12" mask="VVVVVVVV" >
+                <splitVal highCV="62" upperMask="XXXXXVVV" min="1" max="2040" />
+                <label>Turnout 12 Address:</label>
+                <label xml:lang="cs">Tlačítko 12 adresa výhybky:</label>
+                <tooltip>Range 1 - 2040</tooltip>
+                <tooltip xml:lang="cs">Meze 1 – 2040</tooltip>
+            </variable>
+
+            <variable CV="63" item="Button 12 Turnout Mode" default="2" mask="XXXXXXVV" >
+            	<xi:include href="http://jmri.org/xml/decoders/public_domain/sidlo_enum_turnout_mode.xml"/>
+                <label>Button 12 Turnout Mode:</label>
+                <label xml:lang="cs">Tlačítko 12 režim výhybky:</label>
+            </variable>
+
+            <variable CV="64" item="Button 12 Turnout State" default="0" mask="XXXXXXXV" readOnly="yes" >
+                <decVal min="0" max="1" />
+                <label>Button 12 Turnout State:</label>
+                <label xml:lang="cs">Tlačítko 12 stav výhybky:</label>
+            </variable>
+
+            <!-- -->
+            <variable CV="65" item="Button 13 Turnout Address" default="13" mask="VVVVVVVV" >
+                <splitVal highCV="66" upperMask="XXXXXVVV" min="1" max="2040" />
+                <label>Turnout 13 Address:</label>
+                <label xml:lang="cs">Tlačítko 13 adresa výhybky:</label>
+                <tooltip>Range 1 - 2040</tooltip>
+                <tooltip xml:lang="cs">Meze 1 – 2040</tooltip>
+            </variable>
+
+            <variable CV="67" item="Button 13 Turnout Mode" default="2" mask="XXXXXXVV" >
+            	<xi:include href="http://jmri.org/xml/decoders/public_domain/sidlo_enum_turnout_mode.xml"/>
+                <label>Button 13 Turnout Mode:</label>
+                <label xml:lang="cs">Tlačítko 13 režim výhybky:</label>
+            </variable>
+
+            <variable CV="68" item="Button 13 Turnout State" default="0" mask="XXXXXXXV" readOnly="yes" >
+                <decVal min="0" max="1" />
+                <label>Button 13 Turnout State:</label>
+                <label xml:lang="cs">Tlačítko 13 stav výhybky:</label>
+            </variable>
+
+            <!-- -->
+            <variable CV="69" item="Button 14 Turnout Address" default="14" mask="VVVVVVVV" >
+                <splitVal highCV="70" upperMask="XXXXXVVV" min="1" max="2040" />
+                <label>Turnout 14 Address:</label>
+                <label xml:lang="cs">Tlačítko 14 adresa výhybky:</label>
+                <tooltip>Range 1 - 2040</tooltip>
+                <tooltip xml:lang="cs">Meze 1 – 2040</tooltip>
+            </variable>
+
+            <variable CV="71" item="Button 14 Turnout Mode" default="2" mask="XXXXXXVV" >
+            	<xi:include href="http://jmri.org/xml/decoders/public_domain/sidlo_enum_turnout_mode.xml"/>
+                <label>Button 14 Turnout Mode:</label>
+                <label xml:lang="cs">Tlačítko 14 režim výhybky:</label>
+            </variable>
+
+            <variable CV="72" item="Button 14 Turnout State" default="0" mask="XXXXXXXV" readOnly="yes" >
+                <decVal min="0" max="1" />
+                <label>Button 14 Turnout State:</label>
+                <label xml:lang="cs">Tlačítko 14 stav výhybky:</label>
+            </variable>
+
+            <!-- -->
+            <variable CV="73" item="Button 15 Turnout Address" default="15" mask="VVVVVVVV" >
+                <splitVal highCV="74" upperMask="XXXXXVVV" min="1" max="2040" />
+                <label>Turnout 15 Address:</label>
+                <label xml:lang="cs">Tlačítko 15 adresa výhybky:</label>
+                <tooltip>Range 1 - 2040</tooltip>
+                <tooltip xml:lang="cs">Meze 1 – 2040</tooltip>
+            </variable>
+
+            <variable CV="75" item="Button 15 Turnout Mode" default="2" mask="XXXXXXVV" >
+            	<xi:include href="http://jmri.org/xml/decoders/public_domain/sidlo_enum_turnout_mode.xml"/>
+                <label>Button 15 Turnout Mode:</label>
+                <label xml:lang="cs">Tlačítko 15 režim výhybky:</label>
+            </variable>
+
+            <variable CV="76" item="Button 15 Turnout State" default="0" mask="XXXXXXXV" readOnly="yes" >
+                <decVal min="0" max="1" />
+                <label>Button 15 Turnout State:</label>
+                <label xml:lang="cs">Tlačítko 15 stav výhybky:</label>
+            </variable>
+
+            <!-- -->
+            <variable CV="77" item="Button 16 Turnout Address" default="16" mask="VVVVVVVV" >
+                <splitVal highCV="78" upperMask="XXXXXVVV" min="1" max="2040" />
+                <label>Turnout 16 Address:</label>
+                <label xml:lang="cs">Tlačítko 16 adresa výhybky:</label>
+                <tooltip>Range 1 - 2040</tooltip>
+                <tooltip xml:lang="cs">Meze 1 – 2040</tooltip>
+            </variable>
+
+            <variable CV="79" item="Button 16 Turnout Mode" default="2" mask="XXXXXXVV" >
+            	<xi:include href="http://jmri.org/xml/decoders/public_domain/sidlo_enum_turnout_mode.xml"/>
+                <label>Button 16 Turnout Mode:</label>
+                <label xml:lang="cs">Tlačítko 16 režim výhybky:</label>
+            </variable>
+
+            <variable CV="80" item="Button 16 Turnout State" default="0" mask="XXXXXXXV" readOnly="yes" >
+                <decVal min="0" max="1" />
+                <label>Button 16 Turnout State:</label>
+                <label xml:lang="cs">Tlačítko 16 stav výhybky:</label>
+            </variable>
+
+            
+    </variables>
+  </decoder>
+  
+    <pane>
+    <!--  Pane Decoder ===================================================== -->      
+  	<name>Decoder</name>
+        <name xml:lang="cs">Dekodér</name>
+        <column>
+            <display item="Number of repetitions" />
+            <display item="Delay between repetitions" />
+        </column>
+        <column>
+            <display item="Manufacturer ID" />
+            <display item="Developer ID" />
+            <display item="Product ID" />
+            <display item="Serial Number" />
+            <display item="SW version" />
+            <display item="EEPROM size" />
+        </column>
+    </pane>
+            
+    <pane>
+    <!--  Pane Decoder ===================================================== -->      
+  	<name>Buttons</name>
+        <name xml:lang="cs">Tlačítka</name>
+        
+        <row>
+        
+        <column>
+        	<label>
+            	<text>&#x0020;&#x0020;&#x0020;&#x0020;&#x0020;</text>
+            </label>
+        </column>
+        
+        <column>
+        <grid>
+            <griditem gridx="0" gridy="0">
+            	<label>
+            	<text>Button</text>
+            	<text xml:lang="cs">Tlačítko</text>
+                </label>
+            </griditem>
+            <griditem gridx="1" gridy="0">
+            	<label>
+            	<text>Address</text>
+            	<text xml:lang="cs">Adresa</text>
+               	</label>
+            </griditem>
+            <griditem gridx="2" gridy="0">
+            	<label>
+            	<text>Mode</text>
+            	<text xml:lang="cs">Režim</text>
+               	</label>
+            </griditem>
+            
+            <griditem gridx="0" gridy="1">
+            	<label>
+            	<text>1</text>
+                </label>
+            </griditem>
+            <griditem gridx="1" gridy="1">
+                <display item="Button 1 Turnout Address" label="" />
+            </griditem>
+            <griditem gridx="2" gridy="1">
+                <display item="Button 1 Turnout Mode" label="" />
+            </griditem>
+            
+            <griditem gridx="0" gridy="2">
+            	<label>
+            	<text>2</text>
+                </label>
+            </griditem>
+            <griditem gridx="1" gridy="2">
+                <display item="Button 2 Turnout Address" label="" />
+            </griditem>
+            <griditem gridx="2" gridy="2">
+                <display item="Button 2 Turnout Mode" label="" />
+            </griditem>
+            
+            <griditem gridx="0" gridy="3">
+            	<label>
+            	<text>3</text>
+                </label>
+            </griditem>
+            <griditem gridx="1" gridy="3">
+                <display item="Button 3 Turnout Address" label="" />
+            </griditem>
+            <griditem gridx="2" gridy="3">
+                <display item="Button 3 Turnout Mode" label="" />
+            </griditem>
+            
+            <griditem gridx="0" gridy="4">
+            	<label>
+            	<text>4</text>
+                </label>
+            </griditem>
+            <griditem gridx="1" gridy="4">
+                <display item="Button 4 Turnout Address" label="" />
+            </griditem>
+            <griditem gridx="2" gridy="4">
+                <display item="Button 4 Turnout Mode" label="" />
+            </griditem>
+            
+            <griditem gridx="0" gridy="5">
+            	<label>
+            	<text>5</text>
+                </label>
+            </griditem>
+            <griditem gridx="1" gridy="5">
+                <display item="Button 5 Turnout Address" label="" />
+            </griditem>
+            <griditem gridx="2" gridy="5">
+                <display item="Button 5 Turnout Mode" label="" />
+            </griditem>
+            
+            <griditem gridx="0" gridy="6">
+            	<label>
+            	<text>6</text>
+                </label>
+            </griditem>
+            <griditem gridx="1" gridy="6">
+                <display item="Button 6 Turnout Address" label="" />
+            </griditem>
+            <griditem gridx="2" gridy="6">
+                <display item="Button 6 Turnout Mode" label="" />
+            </griditem>
+            
+            <griditem gridx="0" gridy="7">
+            	<label>
+            	<text>7</text>
+                </label>
+            </griditem>
+            <griditem gridx="1" gridy="7">
+                <display item="Button 7 Turnout Address" label="" />
+            </griditem>
+            <griditem gridx="2" gridy="7">
+                <display item="Button 7 Turnout Mode" label="" />
+            </griditem>
+            
+            <griditem gridx="0" gridy="8">
+            	<label>
+            	<text>8</text>
+                </label>
+            </griditem>
+            <griditem gridx="1" gridy="8">
+                <display item="Button 8 Turnout Address" label="" />
+            </griditem>
+            <griditem gridx="2" gridy="8">
+                <display item="Button 8 Turnout Mode" label="" />
+            </griditem>
+        </grid>
+        </column>        
+        <column>
+        	<label>
+            	<text>&#x0020;&#x0020;&#x0020;&#x0020;&#x0020;</text>
+            </label>
+        </column>
+        <separator />
+        <column>
+        	<label>
+            	<text>&#x0020;&#x0020;&#x0020;&#x0020;&#x0020;</text>
+            </label>
+        </column>
+        <column>        
+        <grid>
+            <griditem gridx="0" gridy="0">
+            	<label>
+            	<text>Button</text>
+            	<text xml:lang="cs">Tlačítko</text>
+                </label>
+            </griditem>
+            <griditem gridx="1" gridy="0">
+            	<label>
+            	<text>Address</text>
+            	<text xml:lang="cs">Adresa</text>
+               	</label>
+            </griditem>
+            <griditem gridx="2" gridy="0">
+            	<label>
+            	<text>Mode</text>
+            	<text xml:lang="cs">Režim</text>
+               	</label>
+            </griditem>
+            
+            <griditem gridx="0" gridy="1">
+            	<label>
+            	<text>9</text>
+                </label>
+            </griditem>
+            <griditem gridx="1" gridy="1">
+                <display item="Button 9 Turnout Address" label="" />
+            </griditem>
+            <griditem gridx="2" gridy="1">
+                <display item="Button 9 Turnout Mode" label="" />
+            </griditem>
+            
+            <griditem gridx="0" gridy="2">
+            	<label>
+            	<text>10</text>
+                </label>
+            </griditem>
+            <griditem gridx="1" gridy="2">
+                <display item="Button 10 Turnout Address" label="" />
+            </griditem>
+            <griditem gridx="2" gridy="2">
+                <display item="Button 10 Turnout Mode" label="" />
+            </griditem>
+            
+            <griditem gridx="0" gridy="3">
+            	<label>
+            	<text>11</text>
+                </label>
+            </griditem>
+            <griditem gridx="1" gridy="3">
+                <display item="Button 11 Turnout Address" label="" />
+            </griditem>
+            <griditem gridx="2" gridy="3">
+                <display item="Button 11 Turnout Mode" label="" />
+            </griditem>
+            
+            <griditem gridx="0" gridy="4">
+            	<label>
+            	<text>12</text>
+                </label>
+            </griditem>
+            <griditem gridx="1" gridy="4">
+                <display item="Button 12 Turnout Address" label="" />
+            </griditem>
+            <griditem gridx="2" gridy="4">
+                <display item="Button 12 Turnout Mode" label="" />
+            </griditem>
+            
+            <griditem gridx="0" gridy="5">
+            	<label>
+            	<text>13</text>
+                </label>
+            </griditem>
+            <griditem gridx="1" gridy="5">
+                <display item="Button 13 Turnout Address" label="" />
+            </griditem>
+            <griditem gridx="2" gridy="5">
+                <display item="Button 13 Turnout Mode" label="" />
+            </griditem>
+            
+            <griditem gridx="0" gridy="6">
+            	<label>
+            	<text>14</text>
+                </label>
+            </griditem>
+            <griditem gridx="1" gridy="6">
+                <display item="Button 14 Turnout Address" label="" />
+            </griditem>
+            <griditem gridx="2" gridy="6">
+                <display item="Button 14 Turnout Mode" label="" />
+            </griditem>
+            
+            <griditem gridx="0" gridy="7">
+            	<label>
+            	<text>15</text>
+                </label>
+            </griditem>
+            <griditem gridx="1" gridy="7">
+                <display item="Button 15 Turnout Address" label="" />
+            </griditem>
+            <griditem gridx="2" gridy="7">
+                <display item="Button 15 Turnout Mode" label="" />
+            </griditem>
+            
+            <griditem gridx="0" gridy="8">
+            	<label>
+            	<text>16</text>
+                </label>
+            </griditem>
+            <griditem gridx="1" gridy="8">
+                <display item="Button 16 Turnout Address" label="" />
+            </griditem>
+            <griditem gridx="2" gridy="8">
+                <display item="Button 16 Turnout Mode" label="" />
+            </griditem>
+        </grid>
+        </column>        
+        <column>
+        	<label>
+            	<text>&#x0020;&#x0020;&#x0020;&#x0020;&#x0020;</text>
+            </label>
+        </column>
+        </row>
+        
+    </pane>
+            
+</decoder-config>

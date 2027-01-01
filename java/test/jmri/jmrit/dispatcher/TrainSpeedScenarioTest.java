@@ -106,6 +106,26 @@ public class TrainSpeedScenarioTest {
     }
 
     /**
+     * A Signal Mast with no aspect to stop at, a junction indicator placed as a
+     * signal of its own: the train passes it, and stops at the next mast, which
+     * can stop it. It failed with an exception as it came to the first, and
+     * stood there.
+     */
+    @Test
+    public void testSignalMastThatCannotShowStop() throws Exception {
+        ScenarioSignals.masts(s, "Line2", "Line3", "Zero", "BR-2003:feather");
+        ScenarioSignals signal = ScenarioSignals.masts(s, "Line3", "Line4", "Stop");
+        s.dispatcher().setStoppingSpeedName("Medium");
+        run(place(300, 650));
+        waitForFrontIn("Line3");
+        s.waitForStop(at, train);
+        assertEquals(s.block("Line3"), front(), "stands at the mast at Stop");
+
+        signal.show("Clear");
+        waitForFrontIn("Line4");
+    }
+
+    /**
      * A Block's speed is kept to from the Block before it. With Apply Lowest
      * Occupied Track Speed it is kept to until the whole train has left the
      * Block, and otherwise only until its front has entered it.

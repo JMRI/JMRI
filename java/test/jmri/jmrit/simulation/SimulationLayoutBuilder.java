@@ -17,6 +17,8 @@ import jmri.TurnoutManager;
 import jmri.jmrit.display.layoutEditor.HitPointType;
 import jmri.jmrit.display.layoutEditor.LayoutBlock;
 import jmri.jmrit.display.layoutEditor.LayoutBlockManager;
+import jmri.jmrit.display.layoutEditor.LayoutDoubleSlip;
+import jmri.jmrit.display.layoutEditor.LayoutDoubleSlipView;
 import jmri.jmrit.display.layoutEditor.LayoutEditor;
 import jmri.jmrit.display.layoutEditor.LayoutLHTurnout;
 import jmri.jmrit.display.layoutEditor.LayoutLHTurnoutView;
@@ -26,6 +28,10 @@ import jmri.jmrit.display.layoutEditor.LayoutRHXOver;
 import jmri.jmrit.display.layoutEditor.LayoutRHXOverView;
 import jmri.jmrit.display.layoutEditor.LayoutTrack;
 import jmri.jmrit.display.layoutEditor.LayoutTurnout;
+import jmri.jmrit.display.layoutEditor.LayoutTurntable;
+import jmri.jmrit.display.layoutEditor.LayoutTurntableView;
+import jmri.jmrit.display.layoutEditor.LevelXing;
+import jmri.jmrit.display.layoutEditor.LevelXingView;
 import jmri.jmrit.display.layoutEditor.PositionablePoint;
 import jmri.jmrit.display.layoutEditor.PositionablePointView;
 import jmri.jmrit.display.layoutEditor.TrackSegment;
@@ -205,11 +211,102 @@ public final class SimulationLayoutBuilder {
     }
 
     /**
+     * A double slip, drawn as "SLName", in its own Block, worked by two
+     * internal turnouts: "ITName", closed for its connection A and thrown for
+     * B, and "ITNameB", closed for its connection C and thrown for D.
+     *
+     * @param name      the slip's name
+     * @param blockName the Block it is in, already added
+     * @param x         where on the panel
+     * @param y         where on the panel
+     * @return the slip as drawn
+     */
+    @Nonnull
+    public LayoutDoubleSlip doubleSlip(@Nonnull String name, @Nonnull String blockName, double x, double y) {
+        requireBlock(blocks, blockName);
+        String it = provideTurnout(name).getSystemName();
+        String itB = provideTurnout(name + "B").getSystemName();
+        return ThreadingUtil.runOnGUIwithReturn(() -> {
+            LayoutDoubleSlip s = new LayoutDoubleSlip("SL" + name, editor);
+            s.setTurnout(it);
+            s.setTurnoutB(itB);
+            s.setLayoutBlockByName(blockName);
+            editor.addLayoutTrack(s, new LayoutDoubleSlipView(s, new Point2D.Double(x, y), 0.0, editor));
+            return s;
+        });
+    }
+
+    /**
+     * A level crossing, drawn as "XName": the line A to C crosses the line B to
+     * D, each in a Block of its own.
+     *
+     * @param name    the crossing's name
+     * @param blockAC the Block its A-C line is in, already added
+     * @param blockBD the Block its B-D line is in, already added
+     * @param x       where on the panel
+     * @param y       where on the panel
+     * @return the crossing as drawn
+     */
+    @Nonnull
+    public LevelXing levelCrossing(@Nonnull String name, @Nonnull String blockAC, @Nonnull String blockBD, double x,
+            double y) {
+        requireBlock(blocks, blockAC);
+        requireBlock(blocks, blockBD);
+        return ThreadingUtil.runOnGUIwithReturn(() -> {
+            LevelXing c = new LevelXing("X" + name, editor);
+            // as LevelXing.setObjects does when a panel file is loaded
+            LayoutBlock ac = editor.provideLayoutBlock(blockAC);
+            LayoutBlock bd = editor.provideLayoutBlock(blockBD);
+            c.setLayoutBlockAC(ac);
+            c.setLayoutBlockBD(bd);
+            ac.incrementUse();
+            bd.incrementUse();
+            editor.addLayoutTrack(c, new LevelXingView(c, new Point2D.Double(x, y), editor));
+            return c;
+        });
+    }
+
+    /**
+     * A turntable, drawn as "TTName", with its bridge in its own Block, and a
+     * ray at each angle given. Ray n is worked by the internal turnout
+     * "ITNamen", thrown to line the bridge up with it; ray 0's starts thrown.
+     *
+     * @param name      the turntable's name
+     * @param blockName the Block the bridge is in, already added
+     * @param x         where on the panel
+     * @param y         where on the panel
+     * @param angles    the rays' angles, in degrees
+     * @return the turntable as drawn
+     */
+    @Nonnull
+    public LayoutTurntable turntable(@Nonnull String name, @Nonnull String blockName, double x, double y,
+            @Nonnull double... angles) {
+        requireBlock(blocks, blockName);
+        String[] its = new String[angles.length];
+        for (int i = 0; i < angles.length; i++) {
+            its[i] = provideTurnout(name + i).getSystemName();
+        }
+        LayoutTurntable made = ThreadingUtil.runOnGUIwithReturn(() -> {
+            LayoutTurntable t = new LayoutTurntable("TT" + name, editor);
+            t.setLayoutBlockByName(blockName);
+            editor.addLayoutTrack(t, new LayoutTurntableView(t, new Point2D.Double(x, y), editor));
+            t.setTurnoutControlled(true);
+            for (int i = 0; i < angles.length; i++) {
+                t.addRay(angles[i]);
+                t.setRayTurnout(i, its[i], Turnout.THROWN);
+            }
+            return t;
+        });
+        turnouts.get(name + 0).setCommandedState(Turnout.THROWN);
+        return made;
+    }
+
+    /**
      * A track segment between two pieces, connected at both ends.
      *
      * @param c1        the piece at one end
      * @param t1        where on it: {@link HitPointType#POS_POINT} for a
-     *                  point, or the turnout's connection point
+     *                  point, or the turnout's or crossing's connection point
      * @param c2        the piece at the other end
      * @param t2        where on it
      * @param blockName the Block the segment is in, already added
@@ -248,8 +345,16 @@ public final class SimulationLayoutBuilder {
             } catch (JmriException e) {
                 throw new IllegalStateException(e);
             }
+        } else if (end instanceof LevelXing) {
+            try {
+                ((LevelXing) end).setConnection(type, s, HitPointType.TRACK);
+            } catch (JmriException e) {
+                throw new IllegalStateException(e);
+            }
+        } else if (end instanceof LayoutTurntable) {
+            ((LayoutTurntable) end).setRayConnect(s, type.ordinal() - HitPointType.TURNTABLE_RAY_0.ordinal());
         } else {
-            throw new IllegalStateException("not a point or turnout: " + end.getName());
+            throw new IllegalStateException("not a point, turnout, level crossing or turntable: " + end.getName());
         }
     }
 

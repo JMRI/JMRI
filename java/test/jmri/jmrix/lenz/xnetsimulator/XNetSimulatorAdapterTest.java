@@ -410,6 +410,28 @@ public class XNetSimulatorAdapterTest {
     }
 
 
+    /** With the thread that sent to it gone, as when a connection is closed, the simulator's own ends quietly. */
+    @Test
+    public void testSimulatorThreadEndsWithItsConnection() throws InterruptedException {
+        Thread sender = new Thread(() -> {
+            try {
+                a.getOutputStream().write(new byte[]{0x21, 0x21, 0x00});
+                a.getOutputStream().flush();
+            } catch (java.io.IOException ex) {
+                throw new IllegalStateException(ex);
+            }
+        }, "sender");
+        java.util.concurrent.atomic.AtomicReference<Throwable> thrown = new java.util.concurrent.atomic.AtomicReference<>();
+        Thread simulator = new Thread(a, "simulator");
+        simulator.setUncaughtExceptionHandler((t, ex) -> thrown.set(ex));
+        simulator.setDaemon(true);
+        sender.start();
+        sender.join();
+        simulator.start();
+        JUnitUtil.waitFor(() -> !simulator.isAlive(), "simulator's thread ends");
+        Assertions.assertNull(thrown.get());
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

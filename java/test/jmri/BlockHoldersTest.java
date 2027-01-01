@@ -70,6 +70,21 @@ public class BlockHoldersTest {
     }
 
     @Test
+    public void testHeldForATrain() {
+        TrainRecordManager records = InstanceManager.getDefault(TrainRecordManager.class);
+        TrainRecord train = records.newRecord("Train");
+        TrainRecord other = records.newRecord("Other");
+        BlockHolders.Holding own = new BlockHolders.Holding(train, BlockHolders.Kind.MANUAL_TRAIN, "Train");
+        assertTrue(own.isFor(train), "held by the train itself");
+        assertFalse(own.isFor(other));
+        BlockHolders.Holding warrant = new BlockHolders.Holding("W1", BlockHolders.Kind.WARRANT, "Warrant W1");
+        assertFalse(warrant.isFor(train), "for no train, unless it says so");
+        warrant = new BlockHolders.Holding("W1", BlockHolders.Kind.WARRANT, "Warrant W1", r -> r == train);
+        assertTrue(warrant.isFor(train));
+        assertFalse(warrant.isFor(other));
+    }
+
+    @Test
     public void testSourcesAndReleases() {
         Block b = new Block("IB1", "Bravo");
         List<Block> released = new ArrayList<>();
@@ -100,6 +115,52 @@ public class BlockHoldersTest {
 
         holders.removeSource(source);
         assertTrue(holders.getHoldings(b).isEmpty());
+    }
+
+    /** A train is run automatically if any system says it is running it. */
+    @Test
+    public void testRunAutomatically() {
+        TrainRecordManager records = InstanceManager.getDefault(TrainRecordManager.class);
+        TrainRecord express = records.newRecord("Express");
+        TrainRecord shunter = records.newRecord("Shunter");
+        holders.addSource(track -> List.of());
+        assertFalse(holders.isRunAutomatically(express), "not unless a system says so");
+        holders.addSource(new BlockHolders.Source() {
+            @Override
+            public List<BlockHolders.Holding> getHoldings(Block track) {
+                return List.of();
+            }
+
+            @Override
+            public boolean isRunning(TrainRecord train) {
+                return train == express;
+            }
+        });
+        assertTrue(holders.isRunAutomatically(express));
+        assertFalse(holders.isRunAutomatically(shunter));
+    }
+
+    @Test
+    public void testMayStillBeIn() {
+        List<Block> told = new ArrayList<>();
+        BlockHolders.Source source = new BlockHolders.Source() {
+            @Override
+            public List<BlockHolders.Holding> getHoldings(Block track) {
+                return List.of();
+            }
+
+            @Override
+            public void mayStillBeIn(Block track) {
+                told.add(track);
+            }
+        };
+        List<Block> tracks = List.of(new Block("IB1"), new Block("IB2"));
+        holders.addSource(source);
+        holders.mayStillBeIn(tracks);
+        assertEquals(tracks, told);
+        holders.removeSource(source);
+        holders.mayStillBeIn(tracks);
+        assertEquals(2, told.size(), "no longer told");
     }
 
     @BeforeEach

@@ -13,6 +13,7 @@ import jmri.Disposable;
 import jmri.IdTag;
 import jmri.InstanceManager;
 import jmri.InvokeOnLayoutThread;
+import jmri.LocoAddress;
 import jmri.NamedBean;
 import jmri.TrainRecord;
 import jmri.TrainRecordManager;
@@ -88,6 +89,11 @@ public class DefaultTrainRecordManager extends PropertyChangeSupport implements 
             @Override
             public boolean isUntrusted(@Nonnull Block block) {
                 return untrusted.contains(block);
+            }
+
+            @Override
+            public void possibleTrainsChanged(@Nonnull java.util.Set<Block> blocks) {
+                blocks.forEach(b -> firePropertyChange(PROPERTY_POSSIBLE_TRAINS, null, b));
             }
 
             @Override
@@ -189,6 +195,9 @@ public class DefaultTrainRecordManager extends PropertyChangeSupport implements 
         @Override
         public void placementChanged(@Nonnull TrainRecord record) {
             watcher.placementChanged();
+            if (record.isPlaced() && record instanceof DefaultTrainRecord) {
+                watcher.placed((DefaultTrainRecord) record);
+            }
         }
 
         @Override
@@ -197,7 +206,19 @@ public class DefaultTrainRecordManager extends PropertyChangeSupport implements 
         }
 
         @Override
+        public boolean isRosterLocoOfAnother(@Nonnull TrainRecord record, @Nonnull LocoAddress address) {
+            for (TrainRecord r : records) {
+                if (r != record && r.isPlaced() && !r.getRosterEntries().isEmpty()
+                        && r.getLocoAddresses().contains(address)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        @Override
         public void nameChanged(@Nonnull TrainRecord record) {
+            speedWatcher.update(); // a name can be its loco's address
             makeupWatcher.update();
         }
 
@@ -224,6 +245,9 @@ public class DefaultTrainRecordManager extends PropertyChangeSupport implements 
         r.addPropertyChangeListener(TrainRecord.PROPERTY_HISTORY, historyListener);
         r.addPropertyChangeListener(TrainRecord.PROPERTY_BLOCKS, blocksListener);
         records.add(r);
+        if (!r.getLocoAddresses().isEmpty()) {
+            speedWatcher.update(); // named after its loco's address
+        }
         makeupWatcher.update();
         firePropertyChange(PROPERTY_RECORDS, null, r);
         return r;
@@ -264,6 +288,20 @@ public class DefaultTrainRecordManager extends PropertyChangeSupport implements 
     @Nonnull
     public List<Block> getUnexplained() {
         return new ArrayList<>(unexplained);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    @Nonnull
+    public List<TrainRecord> getPossibleTrains(@Nonnull Block block) {
+        return watcher.getPossibleTrains(block);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    @Nonnull
+    public java.util.Set<Block> getPossibleBlocks(@Nonnull TrainRecord record) {
+        return watcher.getPossibleBlocks(record);
     }
 
     private void setUnexplained(Block block, boolean is) {

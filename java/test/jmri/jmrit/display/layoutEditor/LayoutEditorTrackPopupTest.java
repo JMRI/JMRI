@@ -128,6 +128,56 @@ public class LayoutEditorTrackPopupTest {
         assertTrue(le.blockOfTrackAt(new Point2D.Double(200.0, 200.0)) == null, "off the track, none");
     }
 
+    /**
+     * A crossover has no pop-up menu of its own out of edit mode: its Blocks' menu is shown, as for a track
+     * segment, with the Block dialog of each.
+     */
+    @Test
+    public void testPopupOnATurnoutIsForItsBlocks() {
+        LayoutRHXOver turnout = new LayoutRHXOver("TO1", le);
+        le.addLayoutTrack(turnout, new LayoutRHXOverView(turnout, new Point2D.Double(200.0, 100.0), 0.0, 1.0, 1.0, le));
+        LayoutBlockManager lbm = InstanceManager.getDefault(LayoutBlockManager.class);
+        LayoutBlock main = java.util.Objects.requireNonNull(lbm.createNewLayoutBlock("ILB1", "Points"));
+        main.initializeLayoutBlock();
+        LayoutBlock diverging = java.util.Objects.requireNonNull(lbm.createNewLayoutBlock("ILB2", "Loop end"));
+        diverging.initializeLayoutBlock();
+        turnout.setLayoutBlock(main);
+        turnout.setLayoutBlockC(diverging);
+        Point2D centre = new Point2D.Double(200.0, 100.0);
+        assertTrue(le.blocksOfTrackAt(centre).equals(java.util.List.of(main.getBlock(), diverging.getBlock())),
+                "both Blocks of the turnout, each once: " + le.blocksOfTrackAt(centre));
+        assertTrue(le.blockOfTrackAt(centre) == main.getBlock(), "the first is the turnout's own");
+        assertTrue(le.blocksOfTrackAt(new Point2D.Double(200.0, 300.0)).isEmpty(), "off the track, none");
+
+        Component panel = le.getTargetPanel();
+        long t = System.currentTimeMillis();
+        int modifiers = InputEvent.BUTTON3_DOWN_MASK | InputEvent.META_DOWN_MASK;
+        MouseEvent press = new MouseEvent(panel, MouseEvent.MOUSE_PRESSED, t, modifiers,
+                200, 100, 1, true, MouseEvent.BUTTON3);
+        MouseEvent release = new MouseEvent(panel, MouseEvent.MOUSE_RELEASED, t + 50, InputEvent.META_DOWN_MASK,
+                200, 100, 1, false, MouseEvent.BUTTON3);
+        ThreadingUtil.runOnGUI(() -> {
+            le.setAllEditable(false);
+            le.setVisible(true);
+            panel.dispatchEvent(press);
+            panel.dispatchEvent(release);
+        });
+        JUnitUtil.waitFor(() -> showingPopup() != null, "the turnout's Blocks' popup menu is shown");
+        JPopupMenu popup = ThreadingUtil.runOnGUIwithReturn(LayoutEditorTrackPopupTest::showingPopup);
+        assertNotNull(popup);
+        java.util.List<String> items = new java.util.ArrayList<>();
+        for (Component c : popup.getComponents()) {
+            if (c instanceof JMenuItem) {
+                items.add(((JMenuItem) c).getText());
+            }
+        }
+        assertTrue(items.contains(jmri.jmrit.trainrecord.swing.BlockDialog.menuItemText(main.getBlock())),
+                "the Block dialog of its own Block: " + items);
+        assertTrue(items.contains(jmri.jmrit.trainrecord.swing.BlockDialog.menuItemText(diverging.getBlock())),
+                "and of its other Block: " + items);
+        ThreadingUtil.runOnGUI(() -> popup.setVisible(false));
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

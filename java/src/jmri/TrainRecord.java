@@ -69,6 +69,13 @@ public interface TrainRecord extends PropertyChangeProvider {
      * them.
      */
     String PROPERTY_BLOCKS = "blocks"; // NOI18N
+    /**
+     * The Blocks reserved for the train, or whether it is kept to them, has
+     * changed.
+     *
+     * @since 5.19.4
+     */
+    String PROPERTY_RESERVED_BLOCKS = "reservedBlocks"; // NOI18N
     /** Property name for a new entry in the trail; the new value is the entry. */
     String PROPERTY_TRAIL = "trail"; // NOI18N
     /** Property name for a change of confidence. */
@@ -490,7 +497,10 @@ public interface TrainRecord extends PropertyChangeProvider {
 
     /**
      * The addresses of the train's locos, from their roster entries, lead
-     * loco first. Speed commands for each of these addresses, from any
+     * loco first. A train with no roster entry whose name is a DCC address in
+     * full, 42(S) for a short one or 1234(L) for a long one, has that
+     * address, unless a loco with it is in another placed train by its
+     * roster entry. A number alone is only a name. Speed commands for each of these addresses, from any
      * {@link LocoSpeedSource}, are kept with the record.
      *
      * @return the addresses, lead loco first, possibly empty; a copy

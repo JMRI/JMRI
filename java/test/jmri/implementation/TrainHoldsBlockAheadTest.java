@@ -168,6 +168,18 @@ public class TrainHoldsBlockAheadTest {
         assertTrue(holders.getHoldings(c).isEmpty(), "stopped as a source");
     }
 
+    /** A train record removed, as when Dispatcher's train ends, is let go of. */
+    @Test
+    public void testRemovedRecordIsLetGoOf() {
+        TrainHoldsBlockAhead source = InstanceManager.getDefault(TrainHoldsBlockAhead.class);
+        ThreadingUtil.runOnLayout(source::start);
+        command(0.5f);
+        assertFalse(source.getHoldings(c).isEmpty(), "held");
+        ThreadingUtil.runOnLayout(() -> InstanceManager.getDefault(TrainRecordManager.class).remove(record));
+        assertTrue(source.getHoldings(c).isEmpty(), "no longer held");
+        assertEquals(0, record.getPropertyChangeListeners().length, "no longer listened to");
+    }
+
     @BeforeEach
     public void setUp() {
         JUnitUtil.setUp();

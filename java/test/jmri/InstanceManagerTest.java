@@ -4,6 +4,7 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 import java.beans.VetoableChangeListener;
 import java.util.List;
+import java.util.concurrent.atomic.*;
 
 import jmri.jmrit.display.layoutEditor.LayoutBlockManager;
 import jmri.jmrit.logix.OBlockManager;
@@ -330,6 +331,17 @@ public class InstanceManagerTest {
             "the instance is the current InstanceManager's default");
     }
 
+    @Test
+    public void testFirstLookupOfTypeWhileClearAllRunsUsesCurrentOne() {
+        // clearAll runs just as a lookup lists a type for the first time
+        InstanceManager old = InstanceManager.getDefault();
+        InstanceManager.addPropertyChangeListener(InstanceManager.getListPropertyName(OkAutoCreate.class),
+            e -> old.clearAll());
+        OkAutoCreate made = old.getInstance(OkAutoCreate.class);
+        assertSame(InstanceManager.getDefault(OkAutoCreate.class), made,
+            "the instance is the current InstanceManager's default");
+    }
+
     /**
      * Looks up another type, when disposed, through the InstanceManager it was
      * given, as a thread that fetched the InstanceManager before clearAll
@@ -562,6 +574,59 @@ public class InstanceManagerTest {
         // remote OkAutoCreate instance
         InstanceManager.reset(OkAutoCreate.class);
         assertFalse( InstanceManager.containsDefault(OkAutoCreate.class), "Should be empty");
+    }
+
+    /** Counts how many of it have been made. */
+    public static class CountedAutoCreate implements InstanceManagerAutoDefault {
+        private static final AtomicInteger MADE = new AtomicInteger();
+
+        public CountedAutoCreate() {
+            MADE.incrementAndGet();
+        }
+    }
+
+    @Test
+    public void testNoSecondInstanceMadeAsADefaultIsSetAgain() throws InterruptedException {
+        CountedAutoCreate first = InstanceManager.getDefault(CountedAutoCreate.class);
+        CountedAutoCreate.MADE.set(0);
+        AtomicBoolean done = new AtomicBoolean();
+        AtomicReference<Object> other = new AtomicReference<>();
+        Runnable ask = () -> {
+            while (!done.get()) {
+                CountedAutoCreate found = InstanceManager.getDefault(CountedAutoCreate.class);
+                if (found != first) {
+                    other.set(found);
+                }
+            }
+        };
+        List<Thread> asking = List.of(new Thread(ask, "asks 1"), new Thread(ask, "asks 2"), new Thread(ask, "asks 3"));
+        asking.forEach(Thread::start);
+        for (int i = 0; i < 500000 && CountedAutoCreate.MADE.get() == 0; i++) {
+            InstanceManager.setDefault(CountedAutoCreate.class, first);
+        }
+        done.set(true);
+        for (Thread t : asking) {
+            t.join();
+        }
+        JUnitAppender.suppressMessagesContaining("but initialization is marked as complete");
+        assertEquals(0, CountedAutoCreate.MADE.get(), "a second one was made");
+        assertNull(other.get(), "the default was always the one set");
+    }
+
+    @Test
+    public void testStoreWhileAListIsRead() {
+        PowerManager first = new PowerManagerScaffold();
+        InstanceManager.store(first, PowerManager.class);
+        InstanceManager.store(new PowerManagerScaffold(), PowerManager.class);
+        int read = 0;
+        for (PowerManager m : InstanceManager.getList(PowerManager.class)) {
+            assertNotNull(m);
+            read++;
+            // as another thread may do at start-up
+            InstanceManager.store(new PowerManagerScaffold(), PowerManager.class);
+        }
+        assertEquals(2, read, "those there when the reading began");
+        assertEquals(4, InstanceManager.getList(PowerManager.class).size());
     }
 
     @BeforeEach

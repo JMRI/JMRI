@@ -34,6 +34,10 @@ import jmri.util.ThreadingUtil;
  * one back if it is changed from outside JMRI, such as from a cab, a push
  * button or by hand.
  * <p>
+ * Only a train that Dispatcher drives holds its turnouts. While a person drives
+ * it, from the start or for some work on the way, they are that person's to
+ * change.
+ * <p>
  * The train holds the lock, not the Section: a turnout, such as a crossover,
  * can be needed by two of a train's Sections, and is unlocked when the last of
  * them is released. A train that needs a turnout of its own the other way moves
@@ -59,9 +63,13 @@ class TurnoutHolds {
     /** Holds a train's turnouts; its name is what messages and tables show. */
     private static final class Holder {
         private final String name;
+        // the turnouts the train needs, and their positions: locked unless it is driven by hand
+        private final Map<Turnout, Integer> needed = new LinkedHashMap<>();
+        private boolean drivenByHand;
 
         Holder(ActiveTrain at) {
             name = Bundle.getMessage("TurnoutHeldForTrain", at.getTrainName());
+            drivenByHand = isDrivenByHand(at);
         }
 
         @Override
@@ -356,7 +364,9 @@ class TurnoutHolds {
                 return;
             }
             moverHolds.forEach((at, held) -> held.values().forEach(mh -> {
-                if (mh.ray != t && mh.mover.turnouts.contains(t)) {
+                Holder h = holders.get(at);
+                boolean letGo = h != null && h.drivenByHand; // the turntable is its driver's to turn
+                if (!letGo && mh.ray != t && mh.mover.turnouts.contains(t)) {
                     back.putIfAbsent(mh.ray, mh);
                     trains.merge(mh.ray, Bundle.getMessage("TurnoutHeldForTrain", at.getTrainName()),
                             (a, b) -> a + ", " + b);
@@ -446,6 +456,13 @@ class TurnoutHolds {
 
     private synchronized void lock(ActiveTrain at, Turnout t, int position) {
         Holder h = holders.computeIfAbsent(at, Holder::new);
+        h.needed.put(t, position);
+        if (!h.drivenByHand) {
+            lock(at, h, t, position);
+        }
+    }
+
+    private static void lock(ActiveTrain at, Holder h, Turnout t, int position) {
         if (!t.lock(h, position, true)) { // put back if changed from outside JMRI: it's held for a train
             // locked by something else since it was set
             log.warn("{}: turnout {} is not held for it: {} has it locked the other way", at.getTrainName(),
@@ -456,8 +473,47 @@ class TurnoutHolds {
     private void unlock(ActiveTrain at, Turnout t) {
         Holder h = holders.get(at);
         if (h != null) {
+            h.needed.remove(t);
             t.unlock(h);
         }
+    }
+
+    /**
+     * A train's mode or status has changed: if a person has taken it over, let
+     * go of its turnouts; if Dispatcher drives it again, hold them.
+     *
+     * @param at the train
+     */
+    void driverMayHaveChanged(@Nonnull ActiveTrain at) {
+        // not waited for: the train may be changed by a thread that has its lock
+        ThreadingUtil.runOnLayoutEventually(() -> {
+            synchronized (this) {
+                Holder h = holders.get(at);
+                if (h == null || h.drivenByHand == isDrivenByHand(at)) {
+                    return;
+                }
+                h.drivenByHand = !h.drivenByHand;
+                h.needed.forEach((t, position) -> {
+                    if (h.drivenByHand) {
+                        t.unlock(h);
+                    } else {
+                        lock(at, h, t, position);
+                    }
+                });
+            }
+        });
+    }
+
+    /**
+     * Does a person drive a train: one run without Auto Run, one taken over
+     * with To Manual, or one whose engineer works with it on the way? An
+     * automatic train that has yet to get its throttle is Dispatcher's.
+     */
+    private static boolean isDrivenByHand(ActiveTrain at) {
+        int mode = at.getMode();
+        int status = at.getStatus();
+        return mode == ActiveTrain.MANUAL || (mode == ActiveTrain.DISPATCHED
+                && (!at.getAutoRun() || status == ActiveTrain.WORKING || status == ActiveTrain.READY));
     }
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(TurnoutHolds.class);
