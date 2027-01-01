@@ -14,16 +14,12 @@ import jmri.Manager;
 public interface TimeProviderManager extends Manager<TimeProvider> {
 
     /**
-     * Get the current time provider.
-     * @return the time provider
+     * Get the main time provider.
+     * It is always the same object. It follows the time provider that the user
+     * selects, so a listener does not need to know when the user selects another one.
+     * @return the main time provider
      */
     @Nonnull
-    TimeProvider getCurrentTimeProvider();
-
-    /**
-     * Get the current time provider handler.
-     * @return the current time provider handler.
-     */
-    CurrentTimeProviderHandler getCurrentTimeProviderHandler();
+    TimeProvider getTimeProvider();
 
 }

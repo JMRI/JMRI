@@ -43,6 +43,12 @@ public abstract class AbstractTimeProvider extends AbstractNamedBean implements 
         return NamedBean.UNKNOWN;
     }
 
+    /** {@inheritDoc} */
+    @Override
+    public String getMessage() {
+        return null;
+    }
+
     protected void timeIsUpdated(ZonedDateTime oldTime) {
         ZonedDateTime newTime = getTime();
         long oldSeconds = oldTime.toEpochSecond();

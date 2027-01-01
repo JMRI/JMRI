@@ -5,10 +5,9 @@ import java.beans.PropertyVetoException;
 
 import javax.annotation.Nonnull;
 
-import jmri.time.implementation.DefaultCurrentTimeProviderHandler;
 import jmri.time.implementation.InternalTimeProvider;
+import jmri.time.implementation.SelectTimeProvider;
 import jmri.managers.AbstractTimeProviderManager;
-import jmri.time.CurrentTimeProviderHandler;
 import jmri.time.TimeProvider;
 
 /**
@@ -18,22 +17,32 @@ import jmri.time.TimeProvider;
  */
 public class InternalTimeProviderManager extends AbstractTimeProviderManager {
 
-    private final CurrentTimeProviderHandler _currentTimeProviderHandler;
+    // kept, so that it is also available after dispose()
+    private volatile SelectTimeProvider _mainTimeProvider;
 
     public InternalTimeProviderManager(InternalSystemConnectionMemo memo) {
         super(memo);
-        _currentTimeProviderHandler = new DefaultCurrentTimeProviderHandler(this);
     }
 
+    /** {@inheritDoc} */
     @Override
-    public CurrentTimeProviderHandler getCurrentTimeProviderHandler() {
-        return _currentTimeProviderHandler;
+    @Nonnull
+    public SelectTimeProvider getTimeProvider() {
+        SelectTimeProvider main = _mainTimeProvider;
+        if (main == null) {
+            // ProxyTimeProviderManager registers it
+            main = (SelectTimeProvider) getBySystemName(makeSystemName(SelectTimeProvider.MAIN_NAME));
+            if (main == null) {
+                throw new IllegalStateException("There is no main time provider");
+            }
+            _mainTimeProvider = main;
+        }
+        return main;
     }
 
     /**
      * {@inheritDoc}
-     * The internal time provider can't be deleted. It is the fallback when the
-     * current time provider is lost.
+     * The internal time provider and the main time provider can't be deleted.
      */
     @Override
     public void deleteBean(@Nonnull TimeProvider bean, @Nonnull String property) throws PropertyVetoException {
@@ -41,20 +50,32 @@ public class InternalTimeProviderManager extends AbstractTimeProviderManager {
             throw new PropertyVetoException(Bundle.getMessage("InternalTimeProviderCantBeDeleted"),
                     new PropertyChangeEvent(this, PROPERTY_DO_NOT_DELETE, bean, null));
         }
+        if (isMainTimeProvider(bean)) {
+            throw new PropertyVetoException(Bundle.getMessage("MainTimeProviderCantBeDeleted"),
+                    new PropertyChangeEvent(this, PROPERTY_DO_NOT_DELETE, bean, null));
+        }
         super.deleteBean(bean, property);
     }
 
     /**
      * {@inheritDoc}
-     * The internal time provider can't be deregistered.
-     * @throws IllegalArgumentException if the bean is the internal time provider
+     * The internal time provider and the main time provider can't be deregistered.
+     * @throws IllegalArgumentException if the bean is one of them, or if another
+     *         time provider follows the bean or can change to it
      */
     @Override
     public void deregister(@Nonnull TimeProvider bean) {
         if (isInternalTimeProvider(bean)) {
             throw new IllegalArgumentException("The internal time provider can't be deregistered");
         }
+        if (isMainTimeProvider(bean)) {
+            throw new IllegalArgumentException("The main time provider can't be deregistered");
+        }
         super.deregister(bean);
+    }
+
+    private boolean isMainTimeProvider(@Nonnull TimeProvider bean) {
+        return bean.getSystemName().equals(makeSystemName(SelectTimeProvider.MAIN_NAME));
     }
 
     private boolean isInternalTimeProvider(@Nonnull TimeProvider bean) {

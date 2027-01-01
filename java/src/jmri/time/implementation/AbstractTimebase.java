@@ -34,7 +34,7 @@ public abstract class AbstractTimebase extends AbstractNamedBean implements Time
 
     protected void setTimeIfPossible(Date d) {
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
-                .getCurrentTimeProvider();
+                .getTimeProvider();
         if (tp instanceof TimeSetter && ((TimeSetter)tp).canSetTime()) {
             setTime(d);
         }
@@ -45,12 +45,12 @@ public abstract class AbstractTimebase extends AbstractNamedBean implements Time
         setTimeOnClock(d);
     }
 
-    // sets the current clock's time, or throws if it can't set its time now
+    // sets the main time provider's time, or throws if it can't set its time now
     protected void setTimeOnClock(Date d) {
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
-                .getCurrentTimeProvider();
+                .getTimeProvider();
         if (!(tp instanceof TimeSetter) || !((TimeSetter)tp).canSetTime()) {
-            throw new IllegalStateException(Bundle.getMessage("ClockCantSetTime", tp.getDisplayName()));
+            throw new IllegalStateException(AbstractTimeConsumer.getRefusedMessage("ClockCantSetTime", tp));
         }
         ((TimeSetter)tp).setDateTime(convertToZonedDateTime(d));
     }
@@ -68,18 +68,18 @@ public abstract class AbstractTimebase extends AbstractNamedBean implements Time
     @Override
     public Date getTime() {
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
-                .getCurrentTimeProvider();
+                .getTimeProvider();
         return convertToDate(tp.getTime());
     }
 
     @Override
     public void setRun(boolean y) {
         TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class)
-                .getCurrentTimeProvider();
+                .getTimeProvider();
         if (!(tp instanceof RunSetter) || !((RunSetter)tp).canSetRun()) {
             // only a real change is refused, not e.g. a panel file asking a running computer clock to run
             if (tp.isRunning() != y) {
-                throw new IllegalStateException(Bundle.getMessage("ClockCantStartStop", tp.getDisplayName()));
+                throw new IllegalStateException(AbstractTimeConsumer.getRefusedMessage("ClockCantStartStop", tp));
             }
             return;
         }
@@ -93,19 +93,19 @@ public abstract class AbstractTimebase extends AbstractNamedBean implements Time
     @Override
     public boolean getRun() {
         return InstanceManager.getDefault(TimeProviderManager.class)
-                .getCurrentTimeProvider().isRunning();
+                .getTimeProvider().isRunning();
     }
 
     @Override
     public double getRate() {
         return InstanceManager.getDefault(TimeProviderManager.class)
-                .getCurrentTimeProvider().getRate().getRate();
+                .getTimeProvider().getRate().getRate();
     }
 
     @Override
     public double userGetRate() {
         return InstanceManager.getDefault(TimeProviderManager.class)
-                .getCurrentTimeProvider().getRate().getRate();
+                .getTimeProvider().getRate().getRate();
     }
 
 

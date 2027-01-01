@@ -90,8 +90,7 @@ public class InternalTimeProviderXmlTest {
     public void setUp() {
         JUnitUtil.setUp();
         JUnitUtil.initTimeProviderManager();
-        TimeProvider tp = InstanceManager.getDefault(TimeProviderManager.class).getCurrentTimeProvider();
-        timeProvider = (InternalTimeProvider) tp;
+        timeProvider = JUnitUtil.getInternalTimeProvider();
     }
 
     @AfterEach
