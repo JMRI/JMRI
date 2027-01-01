@@ -211,12 +211,9 @@ public final class GuiLafConfigPane extends JPanel implements PreferencesPanel {
 
         // explicitly add the FlatLaf LaFs
         // Swing can load these by class name, so applyLookAndFeel(..) needs no special case
+        // FlatLaf also has IntelliJ, Darcula and macOS themes, not listed here
         installedLAFs.put("FlatLaf Light", "com.formdev.flatlaf.FlatLightLaf");
         installedLAFs.put("FlatLaf Dark", "com.formdev.flatlaf.FlatDarkLaf");
-        installedLAFs.put("FlatLaf IntelliJ", "com.formdev.flatlaf.FlatIntelliJLaf");
-        installedLAFs.put("FlatLaf Darcula", "com.formdev.flatlaf.FlatDarculaLaf");
-        installedLAFs.put("FlatLaf macOS Light", "com.formdev.flatlaf.themes.FlatMacLightLaf");
-        installedLAFs.put("FlatLaf macOS Dark", "com.formdev.flatlaf.themes.FlatMacDarkLaf");
 
         // make the radio buttons
         for (java.util.Map.Entry<String, String> entry : installedLAFs.entrySet()) {
