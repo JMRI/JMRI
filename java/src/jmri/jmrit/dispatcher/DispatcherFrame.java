@@ -3436,6 +3436,11 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
      * train. The first occupied Section counts too when the train has stopped
      * in it, however it was stopped, and fits in it: the whole train is then
      * in that Section. If the train length is not known the Section is kept.
+     * <p>
+     * Once a train has turned round, the Sections it came through are ahead of
+     * the one its detected head is in, the first occupied, and the rest of the
+     * train reaches that way: those between the two, occupied by the rear of
+     * its head or not, must be at least as long as the train.
      */
     private static boolean isClearByLength(ActiveTrain at, AllocatedSection as) {
         long trainLengthMM = getTrainLengthMM(at);
@@ -3453,6 +3458,16 @@ public class DispatcherFrame extends jmri.util.JmriJFrame implements InstanceMan
                 firstOccupied = i;
                 break;
             }
+        }
+        int releasing = trainSections.indexOf(as);
+        if (firstOccupied >= 0 && releasing > firstOccupied) {
+            long betweenMM = 0;
+            for (AllocatedSection tas : trainSections.subList(firstOccupied + 1, releasing)) {
+                betweenMM += tas.getSection().getActualLength();
+            }
+            log.debug("[{}]:Release Section [{}] by Length, turned round: between [{}] train [{}]",
+                    at.getTrainName(), as.getSectionName(), betweenMM, trainLengthMM);
+            return betweenMM >= trainLengthMM;
         }
         long allocatedLengthMM = 0;
         for (int i = 0; i < trainSections.size(); i++) {
