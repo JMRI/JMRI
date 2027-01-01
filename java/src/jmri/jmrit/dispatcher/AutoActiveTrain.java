@@ -3211,6 +3211,15 @@ public class AutoActiveTrain implements ThrottleListener {
             log.trace("[{}]:cannot set speed.",getActiveTrain().getActiveTrainName());
             return;
         }
+        if (isEndingTrip()) {
+            // Sections allocated beyond, for another round it was to make, don't send it on
+            if (_heldOnItsWay) {
+                stopInCurrentSection(END_TRAIN, StopContext.DESTINATION); // let go: on to its stop
+            } else if (!isStopping()) {
+                setStopNow();
+            }
+            return;
+        }
         if (_taskWhenGivenBack != NO_TASK) {
             // given back where it ends its trip, or turns: it does so where it stands
             int task = _taskWhenGivenBack;
@@ -4825,6 +4834,13 @@ public class AutoActiveTrain implements ThrottleListener {
         return as.getSequence() == _activeTrain.getEndBlockSectionSequenceNumber()
                 && (_activeTrain.getReverseAtEnd() || !_activeTrain.getResetWhenDone()
                         || _activeTrain.getDelayedRestart() != ActiveTrain.NODELAY);
+    }
+
+    /** @return true if the train is stopping to end its trip, in the Section where that is to end */
+    private boolean isEndingTrip() {
+        WaitForTrainToStop wait = _waitForTrainToStop;
+        AllocatedSection in = _currentAllocatedSection;
+        return wait != null && wait._task == END_TRAIN && in != null && endsTripIn(in);
     }
 
     /**
