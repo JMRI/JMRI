@@ -1,5 +1,7 @@
 package jmri.jmrit.roster.swing;
 
+import java.awt.Color;
+
 import jmri.*;
 import jmri.jmrit.roster.*;
 import jmri.progdebugger.ProgDebugger.ProgDebuggerConfigurator;
@@ -26,6 +28,14 @@ public class RosterFrameTest {
     @Test
     public void testCtor() {
         Assertions.assertNotNull( frame, "exists");
+    }
+
+    @Test
+    public void testGetOnlineColor() {
+        Color onLight = RosterFrame.getOnlineColor(Color.WHITE);
+        Color onDark = RosterFrame.getOnlineColor(Color.DARK_GRAY);
+        Assertions.assertEquals( new Color(0, 128, 0), onLight, "dark green on a light background");
+        Assertions.assertTrue( onDark.getGreen() > onLight.getGreen(), "lighter green on a dark background");
     }
 
     @Test
