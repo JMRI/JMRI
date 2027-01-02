@@ -17,6 +17,7 @@ import javax.swing.ImageIcon;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.UIManager;
 
 import jmri.InstanceManager;
 import jmri.jmrit.jython.Jynstrument;
@@ -171,7 +172,7 @@ public abstract class AppsLaunchPane extends JPanel implements PropertyChangeLis
             name = conn.getManufacturer();
         }
         if (ConnectionStatus.instance().isConnectionOk(conn.getAdapter().getSystemConnectionMemo())) {
-            cs.setForeground(Color.black);
+            cs.setForeground(UIManager.getColor("Label.foreground"));
             String cf = Bundle.getMessage("ConnectionSucceeded", name, conn.name(), conn.getInfo());
             cs.setText(cf);
         } else {

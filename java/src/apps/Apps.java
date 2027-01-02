@@ -544,7 +544,7 @@ public class Apps extends JPanel implements PropertyChangeListener, WindowListen
             name = conn.getManufacturer();
         }
         if (ConnectionStatus.instance().isConnectionOk(conn.getAdapter().getSystemConnectionMemo())) {
-            cs.setForeground(Color.black);
+            cs.setForeground(UIManager.getColor("Label.foreground"));
             String cf = Bundle.getMessage("ConnectionSucceeded", name, conn.name(), conn.getInfo());
             cs.setText(cf);
         } else {

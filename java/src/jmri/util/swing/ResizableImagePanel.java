@@ -15,6 +15,7 @@ import java.io.IOException;
 
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.UIManager;
 
 import org.apache.batik.anim.dom.SAXSVGDocumentFactory;
 import org.apache.batik.transcoder.*;
@@ -307,7 +308,9 @@ public class ResizableImagePanel extends JPanel implements ComponentListener {
         if (scaledImage != null) {
             g.drawImage(scaledImage, 0, 0, this);
         } else {
-            g.clearRect(0, 0, (int) getSize().getWidth(), (int) getSize().getHeight());
+            // clearRect would use the background color of the window, which can be white on a dark look and feel
+            g.setColor(UIManager.getColor("Panel.background"));
+            g.fillRect(0, 0, getWidth(), getHeight());
         }
     }
 

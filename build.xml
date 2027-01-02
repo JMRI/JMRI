@@ -248,6 +248,8 @@
         <pathelement location="${libdir}/darklaf-theme-spec-3.0.2.jar"/>
         <pathelement location="${libdir}/darklaf-utils-3.0.2.jar"/>
 
+        <pathelement location="${libdir}/flatlaf-3.8.jar"/>
+
         <pathelement location="${libdir}/swing-dsl-0.1.0.jar"/>
         <pathelement location="${libdir}/swing-dsl-core-0.1.0.jar"/>
         <pathelement location="${libdir}/swing-dsl-laf-support-0.1.0.jar"/>
