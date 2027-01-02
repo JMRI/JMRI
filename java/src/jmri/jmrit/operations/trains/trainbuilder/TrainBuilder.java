@@ -136,7 +136,7 @@ public class TrainBuilder extends TrainBuilderCars {
                 return; // done, train built
             } catch (BuildFailedException e) {
                 Track failedTrack = getDepartureStagingTrack();
-                if (isLastTry) {
+                if (isLastTry || restore == null) {
                     throw e;
                 }
                 if (isNextDepartureStagingTrackAvailable()) {
