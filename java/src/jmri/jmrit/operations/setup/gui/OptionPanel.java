@@ -52,6 +52,7 @@ public class OptionPanel extends OperationsPreferencesPanel {
     JCheckBox promptFromTrackStagingCheckBox = new JCheckBox(Bundle.getMessage("PromptFromStaging"));
     JCheckBox promptToTrackStagingCheckBox = new JCheckBox(Bundle.getMessage("PromptToStaging"));
     JCheckBox tryNormalStagingCheckBox = new JCheckBox(Bundle.getMessage("TryNormalStaging"));
+    JCheckBox tryNextStagingTrackCheckBox = new JCheckBox(Bundle.getMessage("TryNextStagingTrack"));
 
     JCheckBox generateCvsManifestCheckBox = new JCheckBox(Bundle.getMessage("GenerateCsvManifest"));
     JCheckBox generateCvsSwitchListCheckBox = new JCheckBox(Bundle.getMessage("GenerateCsvSwitchList"));
@@ -80,6 +81,7 @@ public class OptionPanel extends OperationsPreferencesPanel {
         promptToTrackStagingCheckBox.setSelected(Setup.isStagingPromptToEnabled());
         promptFromTrackStagingCheckBox.setSelected(Setup.isStagingPromptFromEnabled());
         tryNormalStagingCheckBox.setSelected(Setup.isStagingTryNormalBuildEnabled());
+        tryNextStagingTrackCheckBox.setSelected(Setup.isStagingTryNextTrackEnabled());
         // router
         routerCheckBox.setSelected(Setup.isCarRoutingEnabled());
         routerYardCheckBox.setSelected(Setup.isCarRoutingViaYardsEnabled());
@@ -169,6 +171,7 @@ public class OptionPanel extends OperationsPreferencesPanel {
         addItemLeft(pStaging, promptFromTrackStagingCheckBox, 1, 7);
         addItemLeft(pStaging, promptToTrackStagingCheckBox, 1, 8);
         addItemLeft(pStaging, tryNormalStagingCheckBox, 1, 9);
+        addItemLeft(pStaging, tryNextStagingTrackCheckBox, 1, 10);
 
         // Router panel
         JPanel pRouter = new JPanel();
@@ -341,6 +344,7 @@ public class OptionPanel extends OperationsPreferencesPanel {
         Setup.setStagingPromptFromEnabled(promptFromTrackStagingCheckBox.isSelected());
         Setup.setStagingPromptToEnabled(promptToTrackStagingCheckBox.isSelected());
         Setup.setStagingTryNormalBuildEnabled(tryNormalStagingCheckBox.isSelected());
+        Setup.setStagingTryNextTrackEnabled(tryNextStagingTrackCheckBox.isSelected());
         // Car routing enabled?
         Setup.setCarRoutingEnabled(routerCheckBox.isSelected());
         Setup.setCarRoutingViaYardsEnabled(routerYardCheckBox.isSelected());
@@ -390,7 +394,8 @@ public class OptionPanel extends OperationsPreferencesPanel {
                 Setup.isStagingAllowReturnEnabled() == stagingTurnCheckBox.isSelected() &&
                 Setup.isStagingPromptFromEnabled() == promptFromTrackStagingCheckBox.isSelected() &&
                 Setup.isStagingPromptToEnabled() == promptToTrackStagingCheckBox.isSelected() &&
-                Setup.isStagingTryNormalBuildEnabled() == tryNormalStagingCheckBox.isSelected()
+                Setup.isStagingTryNormalBuildEnabled() == tryNormalStagingCheckBox.isSelected() &&
+                Setup.isStagingTryNextTrackEnabled() == tryNextStagingTrackCheckBox.isSelected()
                 // Car routing enabled?
                 &&
                 Setup.isCarRoutingEnabled() == routerCheckBox.isSelected() &&

@@ -159,6 +159,7 @@
 <!ATTLIST buildOptions generateCsvManifest			(true | false ) "false">  
 <!ATTLIST buildOptions generateCsvSwitchList		(true | false ) "false">  
 <!ATTLIST buildOptions stagingTryNormal				(true | false ) "true">
+<!ATTLIST buildOptions stagingTryNextTrack			(true | false ) "false">
    
 <!ATTLIST buildReport level				CDATA #IMPLIED>    
 <!ATTLIST buildReport useEditor			(true | false ) "false">   

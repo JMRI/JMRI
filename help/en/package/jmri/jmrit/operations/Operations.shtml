@@ -1469,6 +1469,11 @@ Command sequences should also be enclose in "strong" formatting.    jerryg2003 2
       arrive on. Note that the program will only prompt you if there are two or more tracks
       available in staging that meet the train's requirements.
 
+      <h4 id="TryNextStagingOption">Try Next Staging Track if Build Failure from Staging</h4>
+      This option is disabled by default. When enabled, and a train departing staging fails to build,
+      the program will try to build the train using a different staging track. See <a
+        href="#TryNextStagingTrack">departing staging</a> for more info.
+
       <h4 id="TryNormalMode">Try Normal Mode if Build Failure from Staging</h4>
       When using <a href="#BuildOptions">Aggressive</a> mode to build a train, the program will
       first try and pull cars from all of the train's locations to free up space for cars departing
@@ -3582,6 +3587,17 @@ Command sequences should also be enclose in "strong" formatting.    jerryg2003 2
         will select the next available train from staging; and will ignore the number of locomotives
         leaving that staging track. See <a href="#TrainRequires">Optional locomotive
           requirements</a> for more info.
+      </p>
+
+      <p id="TryNextStagingTrack">
+        If you select the option <a href="#TryNextStagingOption">Try Next Staging Track if Build
+          Failure from Staging</a>, and a train departing staging fails to build, and there's another
+        staging track at the departure location that meets the train's requirements, the program will release the
+        locomotives and cars, and try to build the train using the next available track. The program
+        continues until the train is built, or there are no more tracks to try. If none of the tracks
+        work, the program reports the build failure for the first track that it tried. The build
+        report shows why each track failed. The program doesn't try a different track if you've selected the
+        option to <a href="#PromptDepartureTrack">prompt for the departure track</a>.
       </p>
 
       <p>

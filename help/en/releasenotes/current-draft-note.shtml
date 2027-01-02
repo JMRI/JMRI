@@ -518,6 +518,7 @@
         <ul>
             <li>OperationsPro now uses the time to switch one car when calculating how long it takes to switch a kernel at a location.</li>
             <li>When "Sort by Track" and "Print Headers" are selected, manifests and switch lists in the standard format now list all of the pick ups at a location before the set outs and local moves. If "Group Local Moves" is also selected, local moves and set outs are kept grouped. Each group is sorted by track.</li>
+            <li>New build option, "Try Next Staging Track if Build Failure from Staging".</li>
         </ul>
 
    <h3>Panel Editor</h3>
