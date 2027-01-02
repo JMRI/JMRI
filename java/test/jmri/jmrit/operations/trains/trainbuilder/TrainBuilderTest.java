@@ -8621,7 +8621,7 @@ public class TrainBuilderTest extends OperationsTestCase {
         Route localRoute = rmanager.newRoute("Local");
         localRoute.addLocation(yard);
         localRoute.addLocation(town);
-        RouteLocation localReturn = localRoute.addLocation(yard);
+        localRoute.addLocation(yard);
         Route interchangeRoute = rmanager.newRoute("Interchange");
         interchangeRoute.addLocation(yard);
         interchangeRoute.addLocation(beyond);
