@@ -87,6 +87,7 @@ public class ImportLocations extends ImportCommon {
     protected static final int FIELD_COMMENT_BOTH = 44;
     protected static final int FIELD_COMMENT_PICKUPS = 45;
     protected static final int FIELD_COMMENT_SETOUTS = 46;
+    protected static final int FIELD_PLANNED_PICKUPS_SCHEDULE = 47;
 
     @Override
     public void run() {
@@ -403,6 +404,10 @@ public class ImportLocations extends ImportCommon {
             if (inputLine.length >= FIELD_COMMENT_SETOUTS) {
                 String commentSetouts = inputLine[FIELD_COMMENT_SETOUTS].trim();
                 thisTrack.setCommentSetout(commentSetouts);
+            }
+            if (inputLine.length > FIELD_PLANNED_PICKUPS_SCHEDULE) {
+                thisTrack.setPlannedPickupsScheduleEnabled(
+                        inputLine[FIELD_PLANNED_PICKUPS_SCHEDULE].equals(Bundle.getMessage("ButtonYes")));
             }
         }
         ThreadingUtil.runOnGUI(() -> {

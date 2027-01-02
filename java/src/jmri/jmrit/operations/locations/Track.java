@@ -52,6 +52,7 @@ public class Track extends PropertyChangeSupport {
     protected int _usedLength = 0; // length of track filled by cars and engines
     protected int _usedCloneLength = 0; // length of track filled by clone cars and engines
     protected int _ignoreUsedLengthPercentage = IGNORE_0;
+    protected boolean _plannedPickupsSchedule = false;
     // ignore values 0 - 100%
     public static final int IGNORE_0 = 0;
     public static final int IGNORE_25 = 25;
@@ -276,6 +277,7 @@ public class Track extends PropertyChangeSupport {
         newTrack.setDropIds(getDropIds());
 
         newTrack.setIgnoreUsedLengthPercentage(getIgnoreUsedLengthPercentage());
+        newTrack.setPlannedPickupsScheduleEnabled(isPlannedPickupsScheduleEnabled());
         newTrack.setLength(getLength());
         newTrack.setLoadEmptyEnabled(isLoadEmptyEnabled());
         newTrack.setLoadNames(getLoadNames());
@@ -685,6 +687,101 @@ public class Track extends PropertyChangeSupport {
 
     public int getIgnoreUsedLengthPercentage() {
         return _ignoreUsedLengthPercentage;
+    }
+
+    /**
+     * When enabled, planned pickups is only used while there's a train that can
+     * still pull from this track, based on train schedules.
+     *
+     * @param enabled true to use train schedules
+     */
+    public void setPlannedPickupsScheduleEnabled(boolean enabled) {
+        boolean old = _plannedPickupsSchedule;
+        _plannedPickupsSchedule = enabled;
+        setDirtyAndFirePropertyChange(PLANNED_PICKUPS_CHANGED_PROPERTY, old, enabled);
+    }
+
+    public boolean isPlannedPickupsScheduleEnabled() {
+        return _plannedPickupsSchedule;
+    }
+
+    /*
+     * Determines if a train that hasn't run is able to pull from this track.
+     * When a train is being built, other trains have to depart after it does.
+     */
+    private boolean isPickupPending(Train building) {
+        for (Train train : InstanceManager.getDefault(TrainManager.class).getList()) {
+            // built trains are accounted for by their pick up times
+            if (train.isBuilt() || isTerminated(train) || !isAbleToPull(train)) {
+                continue;
+            }
+            for (RouteLocation rLoc : train.getRoute().getLocationsBySequenceList()) {
+                if (isScheduledPickupLocation(train, rLoc) &&
+                        (building == null ||
+                                train == building ||
+                                train.getExpectedDepartureTimeInMinutes(rLoc) > building.getDepartTimeMinutes())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /*
+     * Cars aren't pulled where a train terminates, unless it's a switcher, or
+     * from a staging location that the train passes through.
+     */
+    private boolean isScheduledPickupLocation(Train train, RouteLocation rLoc) {
+        return isPickupRouteLocation(train, rLoc) &&
+                (rLoc != train.getTrainTerminatesRouteLocation() || train.isLocalSwitcher()) &&
+                (!getLocation().isStaging() || rLoc == train.getTrainDepartsRouteLocation());
+    }
+
+    /*
+     * Determines if the train can pull any of the rolling stock on this track.
+     */
+    private boolean isAbleToPull(Train train) {
+        if (train.getRoute() == null || !isPickupTrainAccepted(train)) {
+            return false;
+        }
+        for (Car car : InstanceManager.getDefault(CarManager.class).getList(this)) {
+            if (train.isTypeNameAccepted(car.getTypeName()) &&
+                    train.isCarRoadNameAccepted(car.getRoadName()) &&
+                    train.isLoadNameAccepted(car.getLoadName(), car.getTypeName()) &&
+                    train.isOwnerNameAccepted(car.getOwnerName()) &&
+                    train.isBuiltDateAccepted(car.getBuilt())) {
+                return true;
+            }
+        }
+        for (Engine engine : InstanceManager.getDefault(EngineManager.class).getList(this)) {
+            if (train.isTypeNameAccepted(engine.getTypeName()) &&
+                    train.isLocoRoadNameAccepted(engine.getRoadName()) &&
+                    train.isOwnerNameAccepted(engine.getOwnerName()) &&
+                    train.isBuiltDateAccepted(engine.getBuilt())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isTerminated(Train train) {
+        return train.getStatusCode() == Train.CODE_TERMINATED;
+    }
+
+    /**
+     * The planned pickups percentage used to determine available track space.
+     * When using train schedules, it's zero unless a train that hasn't run is
+     * able to pull from this track. If a train is being built, the pull also
+     * has to be scheduled after it departs.
+     *
+     * @return the percentage of used track length to ignore
+     */
+    public int getActiveIgnoreUsedLengthPercentage() {
+        if (getIgnoreUsedLengthPercentage() == IGNORE_0 || !isPlannedPickupsScheduleEnabled()) {
+            return getIgnoreUsedLengthPercentage();
+        }
+        Train building = InstanceManager.getDefault(TrainManager.class).getTrainBuilding();
+        return isPickupPending(building) ? getIgnoreUsedLengthPercentage() : IGNORE_0;
     }
 
     /**
@@ -1521,25 +1618,9 @@ public class Track extends PropertyChangeSupport {
                 continue;
             }
             for (Train train : InstanceManager.getDefault(TrainManager.class).getTrainsByNameList()) {
-                if (!train.isTypeNameAccepted(carType) || !isPickupTrainAccepted(train)) {
-                    continue;
-                }
-                // does the train services this location and track?
-                Route route = train.getRoute();
-                if (route != null) {
-                    for (RouteLocation rLoc : route.getLocationsBySequenceList()) {
-                        if (rLoc.getName().equals(getLocation().getName()) &&
-                                rLoc.isPickUpAllowed() &&
-                                rLoc.getMaxCarMoves() > 0 &&
-                                !train.isLocationSkipped(rLoc) &&
-                                ((getTrainDirections() & rLoc.getTrainDirection()) != 0 || train.isLocalSwitcher()) &&
-                                ((getLocation().getTrainDirections() & rLoc.getTrainDirection()) != 0 ||
-                                        train.isLocalSwitcher())) {
-
-                            continue S1; // car type serviced by this train, try
-                                         // next car type
-                        }
-                    }
+                if (train.isTypeNameAccepted(carType) && isPickupTrainRouteServiced(train)) {
+                    continue S1; // car type serviced by this train, try next
+                                 // car type
                 }
             }
             // None of the trains servicing this track can pick up car type
@@ -1547,6 +1628,33 @@ public class Track extends PropertyChangeSupport {
             break;
         }
         return status;
+    }
+
+    /**
+     * Determines if the train is allowed to pull from this track, and if the
+     * train's route has a location where it can. Doesn't check the types of
+     * rolling stock serviced by the train.
+     */
+    private boolean isPickupTrainRouteServiced(Train train) {
+        Route route = train.getRoute();
+        if (route == null || !isPickupTrainAccepted(train)) {
+            return false;
+        }
+        for (RouteLocation rLoc : route.getLocationsBySequenceList()) {
+            if (isPickupRouteLocation(train, rLoc)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isPickupRouteLocation(Train train, RouteLocation rLoc) {
+        return rLoc.getName().equals(getLocation().getName()) &&
+                rLoc.isPickUpAllowed() &&
+                rLoc.getMaxCarMoves() > 0 &&
+                !train.isLocationSkipped(rLoc) &&
+                ((getTrainDirections() & rLoc.getTrainDirection()) != 0 || train.isLocalSwitcher()) &&
+                ((getLocation().getTrainDirections() & rLoc.getTrainDirection()) != 0 || train.isLocalSwitcher());
     }
 
     /**
@@ -1689,7 +1797,7 @@ public class Track extends PropertyChangeSupport {
      *         length currently consuming track space.
      */
     private boolean checkPlannedPickUps(int length) {
-        if (getIgnoreUsedLengthPercentage() > IGNORE_0 && getAvailableTrackSpace() >= length) {
+        if (getActiveIgnoreUsedLengthPercentage() > IGNORE_0 && getAvailableTrackSpace() >= length) {
             return true;
         }
         return false;
@@ -1797,12 +1905,13 @@ public class Track extends PropertyChangeSupport {
      * @return available track space
      */
     public int getAvailableTrackSpace() {
+        int ignorePercentage = getActiveIgnoreUsedLengthPercentage();
         // calculate the available space
         int available = getLength() -
-                (getUsedLength() * (IGNORE_100 - getIgnoreUsedLengthPercentage()) / IGNORE_100 + getReserved());
+                (getUsedLength() * (IGNORE_100 - ignorePercentage) / IGNORE_100 + getReserved());
         // could be less if track is overloaded
         int available3 = getLength() +
-                (getLength() * getIgnoreUsedLengthPercentage() / IGNORE_100) -
+                (getLength() * ignorePercentage / IGNORE_100) -
                 getUsedLength() -
                 getReserved();
         if (available3 < available) {
@@ -2799,6 +2908,9 @@ public class Track extends PropertyChangeSupport {
                 }
             }
         }
+        if ((a = e.getAttribute(Xml.PLANNED_PICKUPS_SCHEDULE)) != null) {
+            _plannedPickupsSchedule = a.getValue().equals(Xml.TRUE);
+        }
         if ((a = e.getAttribute(Xml.IGNORE_USED_PERCENTAGE)) != null) {
             try {
                 _ignoreUsedLengthPercentage = Integer.parseInt(a.getValue());
@@ -2919,6 +3031,10 @@ public class Track extends PropertyChangeSupport {
                 eLoads.addContent(eLoad);
             }
             e.addContent(eLoads);
+        }
+
+        if (isPlannedPickupsScheduleEnabled()) {
+            e.setAttribute(Xml.PLANNED_PICKUPS_SCHEDULE, Xml.TRUE);
         }
 
         // save list of car loads for this track

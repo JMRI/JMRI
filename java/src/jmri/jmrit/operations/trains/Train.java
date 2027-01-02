@@ -408,12 +408,22 @@ public class Train extends PropertyChangeSupport implements Identifiable, Proper
     }
 
     public String getExpectedDepartureTime(RouteLocation routeLocation, boolean isSortFormat) {
+        return parseTime(getExpectedDepartureTimeInMinutes(routeLocation), isSortFormat);
+    }
+
+    /**
+     * Used to determine when a train will depart a train's route location.
+     *
+     * @param routeLocation where in the train's route to get time
+     * @return Time in minutes
+     */
+    public int getExpectedDepartureTimeInMinutes(RouteLocation routeLocation) {
         int minutes = getExpectedTravelTimeInMinutes(routeLocation);
         if (minutes == Train.SERVICED) {
             minutes = 0; // provide the work time at routeLocation
         }
         if (routeLocation != null && !routeLocation.getDepartureTimeHourMinutes().equals(RouteLocation.NONE)) {
-            return parseTime(checkForDepartureTime(minutes, routeLocation), isSortFormat);
+            return checkForDepartureTime(minutes, routeLocation);
         }
         // figure out the work at this location, note that there can be
         // consecutive locations with the same name
@@ -434,7 +444,7 @@ public class Train extends PropertyChangeSupport implements Identifiable, Proper
             }
         }
 //        log.debug("Expected departure time {} for train ({}) at ({})", minutes, getName(), routeLocation.getName());
-        return parseTime(minutes, isSortFormat);
+        return minutes;
     }
 
     public int getWorkTimeAtLocation(RouteLocation routeLocation) {
