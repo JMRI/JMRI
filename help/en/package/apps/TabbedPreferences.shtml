@@ -406,6 +406,9 @@
 
               <li>DarkLaf HC &mdash; a high-contrast dark mode (white on black) style
 
+              <li>FlatLaf Light and FlatLaf Dark - modern, flat styles with a light or a dark
+              background, usable on all computers</li>
+
               <li>Nimbus &mdash; An alternate style, most use when using a screen reader.</li>
 
             </ul>

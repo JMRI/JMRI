@@ -91,6 +91,26 @@ public class ContinuousRunningScenarioTest {
     }
 
     /**
+     * Unticked once it has been allocated Sections beyond the end of its
+     * Transit, for its next round: it still ends its trip, as more of them are
+     * allocated.
+     */
+    @Test
+    public void testAutoRestartUntickedWithItsNextRoundAllocated() throws Exception {
+        TrainInfo info = round();
+        info.setAllocationMethod(ActiveTrain.ALLOCATE_AS_FAR_AS_IT_CAN);
+        ActiveTrain at = s.run(info);
+        s.waitFor(() -> at.getAllocatedSectionList().stream().anyMatch(as -> as.getSequence() == 3), "has Line1-3 beyond the end");
+        ThreadingUtil.runOnGUI(() -> s.dispatcher().activeTrainsTableModel.setValueAt(false, 0,
+                DispatcherFrame.ActiveTrainsTableModel.RESTARTCHECKBOX_COLUMN));
+        s.waitFor(() -> front() == s.block("Main"), "into Main");
+        s.waitFor(() -> at.getStatus() == ActiveTrain.DONE || front() != s.block("Main"), "trip ended");
+        assertEquals(s.block("Main"), front(), "not on round again");
+        s.waitForStop(at, train);
+        assertEquals(s.block("Main"), front(), "stands in Main");
+    }
+
+    /**
      * Reset When Done with a delay in fast minutes: the train stands at the end
      * of its Transit for that time, then runs round again.
      */

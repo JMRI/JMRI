@@ -4,9 +4,11 @@ import java.awt.Font;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Enumeration;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
@@ -554,11 +556,13 @@ public class GuiLafPreferencesManager extends Bean implements PreferencesManager
      * Calls {@link #getCalcFontSize(int) getCalcFontSize} to calculate new size
      * for each.
      */
-    private void applyFontSize() {
+    void applyFontSize() {
         if (log.isTraceEnabled()) {
             logAllFonts();
         }
         if (this.getFontSize() != this.getDefaultFontSize()) {
+            // Read all the fonts before the first change. In FlatLaf, a change to one font also changes others.
+            Map<Object, Font> newFonts = new HashMap<>();
             Enumeration<Object> keys = UIManager.getDefaults().keys();
             while (keys.hasMoreElements()) {
                 Object key = keys.nextElement();
@@ -567,10 +571,11 @@ public class GuiLafPreferencesManager extends Bean implements PreferencesManager
                         (value instanceof javax.swing.plaf.FontUIResource ||
                                 value instanceof java.awt.Font ||
                                 key.toString().endsWith(".font"))) {
-                    UIManager.put(key, UIManager.getFont(key).deriveFont(((Font) value).getStyle(),
+                    newFonts.put(key, UIManager.getFont(key).deriveFont(((Font) value).getStyle(),
                             getCalcFontSize(((Font) value).getSize())));
                 }
             }
+            newFonts.forEach(UIManager::put);
             if (log.isTraceEnabled()) {
                 logAllFonts();
             }

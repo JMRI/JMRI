@@ -343,7 +343,7 @@
 
         <h4>Public Domain and DIY decoders</h4>
             <ul>
-                <li></li>
+                <li>New definition for the ARD-LN-CON16T LocoNet turnout controller.</li>
             </ul>
 
         <h4>QSI</h4>
@@ -517,6 +517,7 @@
         <a id="Operations" name="Operations"></a>
         <ul>
             <li>OperationsPro now uses the time to switch one car when calculating how long it takes to switch a kernel at a location.</li>
+            <li>When "Sort by Track" and "Print Headers" are selected, manifests and switch lists in the standard format now list all of the pick ups at a location before the set outs and local moves. If "Group Local Moves" is also selected, local moves and set outs are kept grouped. Each group is sorted by track.</li>
             <li>New build option, "Try Next Staging Track if Build Failure from Staging".</li>
         </ul>
 
@@ -535,7 +536,9 @@
     <h3>Preferences</h3>
         <a id="Preferences" name="Preferences"></a>
         <ul>
-            <li></li>
+            <li>There are two new choices for how the program looks:
+                FlatLaf Light and FlatLaf Dark. They are in the
+                Display section of the preferences.</li>
         </ul>
 
     <h3>Resources</h3>
@@ -547,7 +550,8 @@
     <h3>Roster</h3>
         <a id="Roster" name="Roster"></a>
         <ul>
-            <li></li>
+            <li>The Roster and throttle windows are now easier to read
+                with a dark look and feel.</li>
         </ul>
 
     <h3>Routes</h3>

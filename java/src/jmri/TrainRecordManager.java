@@ -50,6 +50,14 @@ public interface TrainRecordManager extends PropertyChangeProvider {
     String PROPERTY_FOLLOWED_VALUES_USED = "followedValuesUsed"; // NOI18N
 
     /**
+     * Property name for a change in the trains a Block may hold (see
+     * {@link #getPossibleTrains(Block)}); the new value is the Block.
+     *
+     * @since 5.19.4
+     */
+    String PROPERTY_POSSIBLE_TRAINS = "possibleTrains"; // NOI18N
+
+    /**
      * Whether a Block value the Block passed along itself (see
      * {@link jmri.Block#isValueFollowed()}) places a train's record, or says
      * which of several trains entered a Block. Off unless turned on: where
@@ -172,6 +180,36 @@ public interface TrainRecordManager extends PropertyChangeProvider {
      */
     @Nonnull
     List<Block> getUnexplained();
+
+    /**
+     * The trains a Block may hold, when it is occupied by one of several and
+     * isn't yet known which. They are {@link TrainRecord.Confidence#AMBIGUOUS},
+     * and none has the Block among its {@link TrainRecord#getBlocks() Blocks}
+     * until something shows which it is. Any thread may ask.
+     *
+     * @param block the Block
+     * @return the trains; empty if there is no such doubt; unmodifiable
+     * @since 5.19.4
+     */
+    @Nonnull
+    default List<TrainRecord> getPossibleTrains(@Nonnull Block block) {
+        return List.of();
+    }
+
+    /**
+     * The Blocks a train may be in as one of several, when it isn't yet known
+     * which: those that have it among their possible trains. Any thread may
+     * ask.
+     *
+     * @param record the train's record
+     * @return the Blocks; empty if there is no such doubt
+     * @see #getPossibleTrains(Block)
+     * @since 5.19.4
+     */
+    @Nonnull
+    default java.util.Set<Block> getPossibleBlocks(@Nonnull TrainRecord record) {
+        return java.util.Set.of();
+    }
 
     /**
      * @param block a Block

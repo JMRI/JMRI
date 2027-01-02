@@ -1614,7 +1614,7 @@ public class RosterFrame extends TwoPaneTBWindow implements RosterEntrySelector,
                 log.debug("GPM Connection online 1");
                 serviceModeProgrammerLabel.setText(
                         Bundle.getMessage("ServiceModeProgOnline", serModeProCon.getConnectionName()));
-                serviceModeProgrammerLabel.setForeground(new Color(0, 128, 0));
+                serviceModeProgrammerLabel.setForeground(getOnlineColor(serviceModeProgrammerLabel.getBackground()));
             } else {
                 log.debug("GPM Connection offline");
                 serviceModeProgrammerLabel.setText(
@@ -1635,7 +1635,7 @@ public class RosterFrame extends TwoPaneTBWindow implements RosterEntrySelector,
                 log.debug("GPM Connection online 2");
                 serviceModeProgrammerLabel.setText(
                         Bundle.getMessage("ServiceModeProgOnline", gpm.getUserName()));
-                serviceModeProgrammerLabel.setForeground(new Color(0, 128, 0));
+                serviceModeProgrammerLabel.setForeground(getOnlineColor(serviceModeProgrammerLabel.getBackground()));
             } else {
                 log.debug("GPM Connection onffline");
                 serviceModeProgrammerLabel.setText(
@@ -1675,7 +1675,7 @@ public class RosterFrame extends TwoPaneTBWindow implements RosterEntrySelector,
                 log.debug("Ops Mode Connection online");
                 operationsModeProgrammerLabel.setText(
                         Bundle.getMessage("OpsModeProgOnline", opsModeProCon.getConnectionName()));
-                operationsModeProgrammerLabel.setForeground(new Color(0, 128, 0));
+                operationsModeProgrammerLabel.setForeground(getOnlineColor(operationsModeProgrammerLabel.getBackground()));
             } else {
                 log.debug("Ops Mode Connection offline");
                 operationsModeProgrammerLabel.setText(
@@ -1694,7 +1694,7 @@ public class RosterFrame extends TwoPaneTBWindow implements RosterEntrySelector,
                 log.debug("Ops Mode Connection online");
                 operationsModeProgrammerLabel.setText(
                         Bundle.getMessage("OpsModeProgOnline", apm.getUserName()));
-                operationsModeProgrammerLabel.setForeground(new Color(0, 128, 0));
+                operationsModeProgrammerLabel.setForeground(getOnlineColor(operationsModeProgrammerLabel.getBackground()));
             } else {
                 log.debug("Ops Mode Connection offline");
                 operationsModeProgrammerLabel.setText(
@@ -1740,6 +1740,17 @@ public class RosterFrame extends TwoPaneTBWindow implements RosterEntrySelector,
             strProgMode = "setprogedit";
         }
         firePropertyChange(strProgMode, "setSelected", true);
+    }
+
+    /**
+     * Get a green for status text that is easy to read on the given background.
+     *
+     * @param background the background color of the text
+     * @return dark green on a light background, light green on a dark background
+     */
+    static Color getOnlineColor(Color background) {
+        float brightness = Color.RGBtoHSB(background.getRed(), background.getGreen(), background.getBlue(), null)[2];
+        return brightness < 0.5f ? new Color(98, 190, 98) : new Color(0, 128, 0);
     }
 
     private boolean isProgrammingTrackEnabled() {

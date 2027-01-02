@@ -3,6 +3,7 @@ package jmri.jmrit.dispatcher;
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -594,21 +595,19 @@ public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.Ho
 
     /**
      * Record this train's own detection markers, if it has any, or else its
-     * Train Detection, unless the record has a custom list of detection
-     * markers from elsewhere, which Train Detection can't express; and its
-     * Max Train Length as the entered length.
+     * Train Detection; and its Max Train Length as the entered length. Without
+     * markers of its own the train follows Train Detection even if the record
+     * has a custom list: the record keeps the list of an earlier run, and
+     * nothing says whose it is.
      */
     private void copyToTrainRecord() {
         if (trainRecord == null || trainRecord.isDisposed()) {
             return;
         }
-        if (!detectionMarkers.isEmpty()) {
-            if (!detectionMarkers.equals(trainRecord.getMarkers())
-                    || trainRecord.getDetection() != TrainRecord.Detection.CUSTOM) {
-                trainRecord.setCustomMarkers(detectionMarkers);
-            }
-        } else if (trainRecord.getDetection() != TrainRecord.Detection.CUSTOM) {
+        if (detectionMarkers.isEmpty()) {
             trainRecord.setDetection(toRecordDetection(trainDetection));
+        } else {
+            trainRecord.setCustomMarkers(detectionMarkers);
         }
         trainRecord.setLength(TrainRecord.LengthSource.ENTERED,
                 maxTrainLengthMM > 0 ? Double.valueOf(maxTrainLengthMM) : null);
@@ -918,7 +917,7 @@ public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.Ho
                         try {
                             restartSensor.setKnownState(Sensor.INACTIVE);
                             log.debug("Restart sensor {} set back to inActive",
-                                getRestartSensor().getDisplayName(USERSYS));
+                                restartSensor.getDisplayName(USERSYS));
                         } catch (jmri.JmriException ex) {
                             log.error("Error resetting restart sensor back to inActive");
                         }
@@ -1329,10 +1328,12 @@ public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.Ho
         if (as.getSection() == mLastAllocatedSection) {
             mLastAllocatedSection = null;
             mLastAllocOverrideSafe = null;
-            if (!mAllocatedSections.isEmpty()) {
+            // as they are now: another thread may release the rest meanwhile
+            List<AllocatedSection> left = new ArrayList<>(mAllocatedSections);
+            if (!left.isEmpty()) {
                 // the most recent allocation along the Transit, ignoring extra Sections
-                AllocatedSection lastAs = mAllocatedSections.get(mAllocatedSections.size() - 1);
-                for (AllocatedSection a : mAllocatedSections) {
+                AllocatedSection lastAs = left.get(left.size() - 1);
+                for (AllocatedSection a : left) {
                     if (a.getAllocationNumber() > lastAs.getAllocationNumber()) {
                         lastAs = a;
                     }
@@ -1802,6 +1803,7 @@ public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.Ho
             sections.removeAll(releasing);
         }
         AllocatedSection aSec = null;
+        boolean turned = false;
         try {
             for (AllocatedSection as : sections) {
                 aSec = as;
@@ -1809,8 +1811,14 @@ public class ActiveTrain implements PropertyChangeProvider, jmri.BlockHolders.Ho
                 if (reverse) {
                     dir = (dir == Section.FORWARD) ? Section.REVERSE : Section.FORWARD;
                 }
+                turned |= as.getDirection() != dir;
                 aSec.getSection().setState(dir);
                 aSec.setStoppingSensors();
+            }
+            if (turned) {
+                // still in the order the train goes through them, the first behind it
+                List<AllocatedSection> was = new ArrayList<>(mAllocatedSections);
+                mAllocatedSections.sort(Comparator.comparingInt(as -> -was.indexOf(as)));
             }
         } finally {
             List<AllocatedSection> toRelease;

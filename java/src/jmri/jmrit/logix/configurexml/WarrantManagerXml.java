@@ -127,6 +127,9 @@ public class WarrantManagerXml extends jmri.configurexml.AbstractXmlAdapter {
         elem.setAttribute("runBlind", warrant.getRunBlind()?"true":"false");
         elem.setAttribute("shareRoute", warrant.getShareRoute()?"true":"false");
         elem.setAttribute("noRamp", warrant.getNoRamp()?"true":"false");
+        if (warrant.getHaltStart()) {
+            elem.setAttribute("haltStart", "true"); // written only when chosen
+        }
 
         str = warrant.getTrainName();
         if (str==null) {
@@ -381,6 +384,9 @@ public class WarrantManagerXml extends jmri.configurexml.AbstractXmlAdapter {
         }
         if (elem.getAttribute("noRamp") != null) {
             warrant.setNoRamp(elem.getAttribute("noRamp").getValue().equals("true"));
+        }
+        if (elem.getAttribute("haltStart") != null) {
+            warrant.setHaltStart(elem.getAttribute("haltStart").getValue().equals("true"));
         }
         if (elem.getAttribute("trainName") != null) {
             warrant.setTrainName(elem.getAttribute("trainName").getValue());

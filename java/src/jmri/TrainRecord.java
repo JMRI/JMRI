@@ -497,7 +497,10 @@ public interface TrainRecord extends PropertyChangeProvider {
 
     /**
      * The addresses of the train's locos, from their roster entries, lead
-     * loco first. Speed commands for each of these addresses, from any
+     * loco first. A train with no roster entry whose name is a DCC address in
+     * full, 42(S) for a short one or 1234(L) for a long one, has that
+     * address, unless a loco with it is in another placed train by its
+     * roster entry. A number alone is only a name. Speed commands for each of these addresses, from any
      * {@link LocoSpeedSource}, are kept with the record.
      *
      * @return the addresses, lead loco first, possibly empty; a copy

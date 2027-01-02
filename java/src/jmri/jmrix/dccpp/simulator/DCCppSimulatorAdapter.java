@@ -275,6 +275,11 @@ public class DCCppSimulatorAdapter extends DCCppSimulatorPortController implemen
                 getSystemConnectionMemo(), ConnectionStatus.CONNECTION_UP);
         for (;;) {
             DCCppMessage m = readMessage();
+            if (m == null) {
+                // nothing sends to it any more, as once the connection is closed
+                log.debug("Simulator Thread ended");
+                return;
+            }
             log.debug("Simulator Thread received message '{}'", m);
             DCCppReply r = generateReply(m);
             // If generateReply() returns null, do nothing. No reply to send.

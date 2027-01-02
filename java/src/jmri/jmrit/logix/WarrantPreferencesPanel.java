@@ -342,7 +342,7 @@ public class WarrantPreferencesPanel extends JPanel implements PreferencesPanel,
         });
         JPanel p = new JPanel();
         p.add(WarrantFrame.makeTextBoxPanel(vertical, button, "warrantTrace", "ToolTipTraceWarrant"));
-        p.setToolTipText(Bundle.getMessage("ToolTipTimeIncrement"));
+        p.setToolTipText(Bundle.getMessage("ToolTipTraceWarrant"));
         return p;
     }
 
@@ -354,7 +354,7 @@ public class WarrantPreferencesPanel extends JPanel implements PreferencesPanel,
         incrPanel.add(new JLabel(Bundle.getMessage("percent")));
         JPanel p = new JPanel();
         p.add(WarrantFrame.makeTextBoxPanel(vertical, incrPanel, "SpeedAssistance", "ToolTipSpeedAssistance"));
-        p.setToolTipText(Bundle.getMessage("ToolTipRampIncrement"));
+        p.setToolTipText(Bundle.getMessage("ToolTipSpeedAssistance"));
         return p;
     }
 
@@ -616,6 +616,7 @@ public class WarrantPreferencesPanel extends JPanel implements PreferencesPanel,
 
         if (preferences.getTrace() != _traceWarrants) {
             preferences.setTrace(_traceWarrants);
+            Warrant.setTrace(_traceWarrants);
             _isDirty = true;
         }
 
@@ -657,7 +658,8 @@ public class WarrantPreferencesPanel extends JPanel implements PreferencesPanel,
         try {
             scale = NumberFormat.getNumberInstance().parse(_speedAssistance.getText()).floatValue();
         } catch (java.text.ParseException pe) {
-            _rampIncre.setText(NumberFormat.getNumberInstance().format(preferences.getSpeedAssistance()*100));
+            scale *= 100; // as it was
+            _speedAssistance.setText(NumberFormat.getNumberInstance().format(scale));
         }
         scale /= 100;
         if (preferences.getSpeedAssistance() != scale) {

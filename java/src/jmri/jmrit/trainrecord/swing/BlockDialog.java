@@ -216,6 +216,7 @@ public class BlockDialog extends JmriJFrame {
             m.addPropertyChangeListener(TrainRecordManager.PROPERTY_RECORDS, recordsChanged);
             m.addPropertyChangeListener(TrainRecordManager.PROPERTY_UNEXPLAINED, recordsChanged);
             m.addPropertyChangeListener(TrainRecordManager.PROPERTY_UNTRUSTED, recordsChanged);
+            m.addPropertyChangeListener(TrainRecordManager.PROPERTY_POSSIBLE_TRAINS, recordsChanged);
         }
         refresh();
     }
@@ -269,7 +270,13 @@ public class BlockDialog extends JmriJFrame {
 
         holds.removeAll();
         StringBuilder whyText = new StringBuilder();
-        if (trains.isEmpty()) {
+        List<TrainRecord> possible = manager.getPossibleTrains(block);
+        if (trains.isEmpty() && !possible.isEmpty()) {
+            List<String> names = new ArrayList<>();
+            possible.forEach(r -> names.add(r.getName()));
+            holds.add(new JLabel(Bundle.getMessage("BlockDialogPossible", String.join(", ", names))));
+            whyText.append(Bundle.getMessage("BlockDialogPossibleWhy", String.join(", ", names)));
+        } else if (trains.isEmpty()) {
             holds.add(new JLabel(Bundle.getMessage("BlockDialogNoTrain")));
             whyText.append(Bundle.getMessage(manager.getUnexplained().contains(block) ? "BlockDialogUnexplained"
                     : "BlockDialogNoTrainWhy"));
@@ -440,6 +447,7 @@ public class BlockDialog extends JmriJFrame {
             m.removePropertyChangeListener(TrainRecordManager.PROPERTY_RECORDS, recordsChanged);
             m.removePropertyChangeListener(TrainRecordManager.PROPERTY_UNEXPLAINED, recordsChanged);
             m.removePropertyChangeListener(TrainRecordManager.PROPERTY_UNTRUSTED, recordsChanged);
+            m.removePropertyChangeListener(TrainRecordManager.PROPERTY_POSSIBLE_TRAINS, recordsChanged);
         }
         super.dispose();
     }

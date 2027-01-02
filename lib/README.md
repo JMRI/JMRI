@@ -118,6 +118,12 @@ which checks the dates of the control files to make sure they've been updated wh
  - These provide the DarkLaf look&feel package
  - https://github.com/weisJ/darklaf
  
+##### flatlaf-3.8.jar
+ - version 3.8
+ - from Maven Central
+ - This provides the FlatLaf look&feel package
+ - https://github.com/JFormDesigner/FlatLaf
+
 ##### swingx-core-1.6.5-1.jar   
  - used by DarkLaf look&feel at runtime
  - From https://repo1.maven.org/maven2/org/swinglabs/swingx/swingx-core/1.6.5-1/

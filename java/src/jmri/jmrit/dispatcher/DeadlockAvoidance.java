@@ -2,6 +2,7 @@ package jmri.jmrit.dispatcher;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -410,20 +411,29 @@ class DeadlockAvoidance {
     /**
      * Check that the trains as they are now can all keep running, as when a
      * train is started, and log a warning naming them if they can't, or if
-     * the check gives up before it knows.
+     * the check gives up before it knows. Trains given track ahead of them are
+     * first let run on to the end of it: two on a loop may hold all of it
+     * between them, and yet both go round.
      *
      * @param at the train just started
      * @return the result
      */
     Result checkNow(@Nonnull ActiveTrain at) {
         Map<Route, Position> state = new LinkedHashMap<>();
+        Map<ActiveTrain, Route> routes = new HashMap<>();
         for (ActiveTrain t : activeTrains()) {
             Route r = routeOf(t);
             if (r != null) {
+                routes.put(t, r);
                 state.put(r, positionOf(t, r));
             }
         }
-        Result result = new DeadlockCheck(Collections.emptyList(), budget).check(state, cacheFor(state));
+        DeadlockCheck check = new DeadlockCheck(Collections.emptyList(), budget);
+        Result result = check.check(state, cacheFor(state));
+        if (result == Result.UNSAFE) {
+            Map<Route, Position> arrived = onceArrived(routes, state, true, true);
+            result = check.check(arrived, cacheFor(arrived));
+        }
         if (result != Result.SAFE) {
             log.debug("{}: start checked {}: {}", at.getTrainName(), result, describe(state));
         }
@@ -870,6 +880,23 @@ class DeadlockAvoidance {
         return at.getAllocateMethod() == ActiveTrain.ALLOCATE_BY_SAFE_SECTIONS;
     }
 
+    /*
+     * The Sections allocated to a train, the one its head goes to first. By their
+     * allocation numbers, not the order of the list: a train that turns round goes
+     * back through Sections it still holds, and each keeps its place in the list
+     * but is given a new number.
+     */
+    private static List<Section> headFirst(ActiveTrain at) {
+        List<AllocatedSection> list = new ArrayList<>(at.getAllocatedSectionList());
+        Collections.reverse(list);
+        list.sort(Comparator.comparingInt(AllocatedSection::getAllocationNumber).reversed());
+        List<Section> held = new ArrayList<>();
+        for (AllocatedSection as : list) {
+            held.add(as.getSection());
+        }
+        return held;
+    }
+
     /**
      * Where a train is: the end of the run it has been given, or else its last
      * allocated Section, holding what it has allocated.
@@ -883,11 +910,7 @@ class DeadlockAvoidance {
         if (runEnd != null) {
             return runEnd;
         }
-        List<Section> held = new ArrayList<>();
-        List<AllocatedSection> list = at.getAllocatedSectionList();
-        for (int i = list.size() - 1; i >= 0; i--) {
-            held.add(list.get(i).getSection());
-        }
+        List<Section> held = headFirst(at);
         Section last = at.getLastAllocatedSection();
         int seq = at.getLastAllocatedSectionSeqNumber();
         if (last == null || seq < 1) {
@@ -931,10 +954,19 @@ class DeadlockAvoidance {
      */
     private Map<Route, Position> onceArrived(Map<ActiveTrain, Route> routes, Map<Route, Position> state,
             boolean tailsMayStay) {
+        return onceArrived(routes, state, tailsMayStay, false);
+    }
+
+    /*
+     * As above; with standingToo, a train standing with track ahead of it is
+     * taken to run on to the end of it as well, as it would once it starts.
+     */
+    private Map<Route, Position> onceArrived(Map<ActiveTrain, Route> routes, Map<Route, Position> state,
+            boolean tailsMayStay, boolean standingToo) {
         Map<Route, Position> arrived = new LinkedHashMap<>(state);
         routes.forEach((t, r) -> {
             Position p = state.get(r);
-            if (p == null || runEnds.containsKey(t) || r.getLength() <= 0 || isStanding(t)
+            if (p == null || runEnds.containsKey(t) || r.getLength() <= 0 || (isStanding(t) && !standingToo)
                     || (tailsMayStay && isInItsLastSection(t))) {
                 return;     // where a run it has been given ends is where it holds only what it covers
             }

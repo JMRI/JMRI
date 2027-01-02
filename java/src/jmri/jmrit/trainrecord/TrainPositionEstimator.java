@@ -549,7 +549,8 @@ public final class TrainPositionEstimator {
             return null;
         }
         TrainPositionEstimate detected = estimate(fix.getBlock(), fix.getFrom(), end, enteredNanos(fix),
-                record.getCommands(lead), measuredSpeeds(profile, measuredRatio(record)), momentum, nowNanos);
+                PowerCuts.obeyed(record.getCommands(lead), fix.getBlock()),
+                measuredSpeeds(profile, measuredRatio(record)), momentum, nowNanos);
         if (detected == null) {
             return null;
         }
@@ -593,18 +594,20 @@ public final class TrainPositionEstimator {
      * Shunting role is on, nor after the loco is released unless every cab's
      * commands to it will be heard.</li>
      * </ul>
+     * Once track power is known to have gone off since it entered the Block,
+     * no distance is counted from then until it is seen to enter the next.
      * Where there is no estimate (see the class description), the lower
      * bound is 0.
      *
      * @param record   the record
-     * @param nowNanos the moment, on the {@link System#nanoTime()} scale
+     * @param atNanos  the moment, on the {@link System#nanoTime()} scale
      * @return the distance in millimetres, 0 or more, the overhang at the
      *         leading end included, into the Block of the record's last trail
      *         entry
      * @since 5.19.3
      */
     @InvokeOnLayoutThread
-    public static double leastGoneMm(@Nonnull TrainRecord record, long nowNanos) {
+    public static double leastGoneMm(@Nonnull TrainRecord record, long atNanos) {
         if (!record.isPlaced() || record.getLeadingEnd() == null) {
             return 0;
         }
@@ -613,6 +616,8 @@ public final class TrainPositionEstimator {
             return 0;
         }
         TrailEntry fix = trail.get(trail.size() - 1);
+        // without power it goes no further, and is not known to go on by itself when power is back
+        long nowNanos = PowerCuts.sureUntil(fix.getBlock(), fix.getTimeNanos(), atNanos);
         TrainRecord.End end = fix.getEnd();
         BasicRosterEntry basic = record.getFirstRosterEntry();
         if (fix.getFrom() == null || end == null || !(basic instanceof RosterEntry)) {
@@ -967,7 +972,7 @@ public final class TrainPositionEstimator {
             this.end = end;
             this.reportedNanos = reportedNanos;
             this.fixNanos = fixNanos;
-            this.commands = List.copyOf(commands);
+            this.commands = List.copyOf(PowerCuts.obeyed(commands, block));
             this.speeds = speeds;
             this.speedRatio = speedRatio;
             this.speedMeasured = speedMeasured;

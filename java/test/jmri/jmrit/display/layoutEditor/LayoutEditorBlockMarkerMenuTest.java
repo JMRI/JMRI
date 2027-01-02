@@ -57,6 +57,14 @@ public class LayoutEditorBlockMarkerMenuTest {
         assertEquals(1, records.size());
         assertEquals(List.of(lb.getBlock()), records.get(0).getBlocks(), "the train is in the Block clicked");
 
+        assertEquals(List.of(), records.get(0).getLocoAddresses(), "a name says nothing of its loco's address");
+
+        LocoIcon addressed = ThreadingUtil.runOnGUIwithReturn(() -> le.addLocoIcon("42(S)"));
+        ThreadingUtil.runOnGUI(() -> le.placeMarker(addressed, clicked));
+        TrainRecord train = InstanceManager.getDefault(TrainRecordManager.class).getByName("42(S)");
+        assertNotNull(train);
+        assertEquals(List.of(new jmri.DccLocoAddress(42, false)), train.getLocoAddresses(), "tied to its throttle");
+
         le.setLocoMarkerPopupDisabled(true);
         assertNull(ThreadingUtil.runOnGUIwithReturn(() -> le.blockMarkerMenu(clicked)),
                 "no Marker menu when loco marker pop-up menus are disabled");

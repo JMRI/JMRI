@@ -1,5 +1,6 @@
 package jmri.jmrit.dispatcher;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -88,6 +89,36 @@ public class DeadlockAvoidanceTurnRoundTest {
     public void testATrainDrivenByHandDoesNotWait() {
         when(train.getMode()).thenReturn(ActiveTrain.MANUAL);
         assertFalse(avoidance.hasToTurnRoundFirst(train, 0));
+    }
+
+    /** It goes back through Sections it still holds: they keep their places in its list, with new numbers. */
+    @Test
+    public void testATrainGoingBackHoldsWhatItGoesIntoFirst() {
+        AllocatedSection line = allocated(3);
+        AllocatedSection points = allocated(4);
+        AllocatedSection platform = allocated(5);
+        AllocatedSection extra = allocated(-1);
+        when(train.getAllocatedSectionList()).thenReturn(List.of(line, points, extra, platform));
+        Section ahead = line.getSection();
+        when(train.getLastAllocatedSection()).thenReturn(ahead);
+        when(train.getLastAllocatedSectionSeqNumber()).thenReturn(3);
+        when(train.getEndBlockSectionSequenceNumber()).thenReturn(5);
+        when(train.isAllocationReversed()).thenReturn(true);
+        DeadlockCheck.Route route = new DeadlockCheck.Route("Long", List.of(List.of()), true, 900);
+        assertEquals(List.of(platform.getSection(), points.getSection(), line.getSection(), extra.getSection()),
+                avoidance.positionOf(train, route).getHeld(), "as it came in");
+        when(points.getAllocationNumber()).thenReturn(6);
+        when(line.getAllocationNumber()).thenReturn(7);
+        assertEquals(List.of(line.getSection(), points.getSection(), platform.getSection(), extra.getSection()),
+                avoidance.positionOf(train, route).getHeld(), "given the way back");
+    }
+
+    private static AllocatedSection allocated(int number) {
+        AllocatedSection as = mock(AllocatedSection.class);
+        Section s = mock(Section.class);
+        when(as.getSection()).thenReturn(s);
+        when(as.getAllocationNumber()).thenReturn(number);
+        return as;
     }
 
     @BeforeEach
