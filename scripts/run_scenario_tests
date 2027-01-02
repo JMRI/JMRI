@@ -1,0 +1,58 @@
+#! /bin/bash
+#
+# Run the scenario tests (*ScenarioTest.java), several at once
+#
+# These run simulated trains on a test layout in real time, so each spends most
+# of its time waiting. Each class runs in its own JVM, with its own screen and
+# its own settings directory, so they can't disturb each other.
+#
+# The Windows CI jobs leave them out: see .github/scenario-tests.txt
+#
+# Argument, if present, is how many to run at once; the default is one for each
+# processor
+#
+# The list of test files that fail goes into ./failed_files.txt
+#
+# Assumes that a build step i.e. "ant tests" has already taken place, so that
+# individual test classes are ready to run, and that xvfb-run is available.
+#
+
+at_once=${1:-$(nproc)}
+work=temp/scenario-tests
+rm -rf ./failed_files.txt "${work}"
+mkdir -p "${work}"
+touch ./failed_files.txt
+
+test_files=$(find java/test -name \*ScenarioTest.java | sort)
+if [ -z "${test_files}" ]; then
+    echo "ERROR: No scenario tests found."
+    exit 2
+fi
+
+# made here once, so that the tests don't all try to make it
+if [ scripts/AppScriptTemplate -nt .run.sh ]; then
+    ant run-sh || exit 1
+fi
+
+run_one() {
+    local file=${1#java/test/}
+    local name=${file%.java}
+    local dir="$2/${name##*/}"
+    local start=${SECONDS}
+    mkdir -p "${dir}"
+    if xvfb-run -a -s "-screen 0 1600x1200x24" \
+            ./runtest.csh "--settingsdir=${dir}" "${name}" > "${dir}/output.txt" 2>&1; then
+        echo "passed in $((SECONDS - start)) s: ${name}"
+    else
+        echo "${name}" >> ./failed_files.txt
+        # in one piece, as others are writing too
+        printf 'FAILED in %d s: %s\n%s\n' "$((SECONDS - start))" "${name}" "$(cat "${dir}/output.txt")"
+    fi
+}
+export -f run_one
+
+echo "${test_files}" | xargs -P "${at_once}" -I{} bash -c 'run_one "$1" "$2"' _ {} "${work}"
+
+# error exit if any failed
+if [ -s ./failed_files.txt ]; then echo "The following files failed"; cat ./failed_files.txt; exit 1; fi
+echo "All $(echo "${test_files}" | wc -l) scenario test classes passed"

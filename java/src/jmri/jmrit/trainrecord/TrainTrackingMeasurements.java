@@ -393,6 +393,9 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         if (!TrainTrackingDetectors.isDetector(crossed) || !TrainTrackingDetectors.isDetector(to)) {
             return null; // one of the two moments wasn't a detector's
         }
+        if (PowerCuts.anyBetween(List.of(from, crossed, to), fromNanos, toNanos)) {
+            return null; // it stood without power for some of the time
+        }
         bindPending();
         double seconds = (toNanos - fromNanos) / 1e9;
         double length = crossed.getRouteLengthMm(from, to);
@@ -452,7 +455,9 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
                 break;
             }
         }
-        if (crossing == null || guessed.contains(crossing)) {
+        if (crossing == null || guessed.contains(crossing)
+                || PowerCuts.anyBetween(r.getBlocks(), crossing.getTimeNanos(), leftNanos)
+                || PowerCuts.anyBetween(List.of(behind), crossing.getTimeNanos(), leftNanos)) {
             return null;
         }
         Block ahead = crossing.getBlock();
@@ -572,6 +577,11 @@ public class TrainTrackingMeasurements extends PropertyChangeSupport
         LocoAddress lead = entry.getDccLocoAddress();
         if (profile == null || lead == null) {
             return null;
+        }
+        List<Block> way = new ArrayList<>();
+        r.getTrail().forEach(t -> way.add(t.getBlock()));
+        if (PowerCuts.anyBetween(way, fromNanos, toNanos)) {
+            return null; // it didn't run at that speed all the time
         }
         TrainRecord.SpeedCommand inForce = null;
         for (TrainRecord.SpeedCommand c : r.getCommands(lead)) {

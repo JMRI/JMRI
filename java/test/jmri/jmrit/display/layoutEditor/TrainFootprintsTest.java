@@ -346,8 +346,11 @@ public class TrainFootprintsTest {
         TrainRecord r = org.mockito.Mockito.mock(TrainRecord.class);
         org.mockito.Mockito.when(r.getTrail()).thenReturn(List.of(
                 new TrainRecord.TrailEntry(b, a, TrainRecord.End.FRONT, 0L, java.time.Instant.now())));
-        Block behind = TrainFootprints.behind(r, List.of(a));
-        assertEquals(b, behind, "it came back from TB");
+        // its front went into TB and came back out: its front is the end towards TB
+        assertNull(TrainFootprints.behind(r, List.of(a)), "TB isn't behind its front");
+        Block ahead = TrainFootprints.ahead(r, List.of(a));
+        assertEquals(b, ahead, "it came back from TB, rear first");
+        Block behind = ahead;
 
         TrainFootprints.Track track = ThreadingUtil.runOnGUIwithReturn(() -> new TrainFootprints.Track(le));
         java.util.Set<TrainFootprints.Leg> route = track.route(List.of(a), behind);
@@ -355,9 +358,44 @@ public class TrainFootprintsTest {
                 "along TO1's continuing leg");
         assertTrue(route.stream().noneMatch(l -> l.end2.equals(v2.getCoordsB()) || l.end1.equals(v2.getCoordsB())
                 || l.end2.equals(v2.getCoordsA()) || l.end1.equals(v2.getCoordsA())), "not along TO2: " + route.size());
-        TrainFootprints.Front front = track.front(List.of(a), behind);
+        TrainFootprints.Front front = track.frontTowards(List.of(a), ahead);
+        assertNotNull(front, "its front is known");
+        assertEquals(v.getCoordsA(), front.at, "at the end towards TB");
+
+        // had its rear gone into TB, its front is at the far end of the way set from TB, as before
+        org.mockito.Mockito.when(r.getTrail()).thenReturn(List.of(
+                new TrainRecord.TrailEntry(b, a, TrainRecord.End.REAR, 0L, java.time.Instant.now())));
+        assertEquals(b, TrainFootprints.behind(r, List.of(a)));
+        assertNull(TrainFootprints.ahead(r, List.of(a)));
+        front = track.front(List.of(a), b);
         assertNotNull(front, "its front is known");
         assertEquals(v.getCoordsB(), front.at, "at the far end of the way set from TB");
+    }
+
+    /**
+     * A train backs into B2 from B1: its rear went in, so its front is the end
+     * towards B1, not the far end of B2.
+     */
+    @Test
+    public void testATrainThatBackedIntoABlockHasItsFrontWhereItCameIn() {
+        threeBlocksInALine();
+        TrainRecord r = org.mockito.Mockito.mock(TrainRecord.class);
+        org.mockito.Mockito.when(r.getTrail()).thenReturn(List.of(
+                new TrainRecord.TrailEntry(b2, b1, TrainRecord.End.REAR, 0L, java.time.Instant.now())));
+        assertNull(TrainFootprints.behind(r, List.of(b2)), "B1 is beyond its front, not behind it");
+        assertEquals(b1, TrainFootprints.ahead(r, List.of(b2)));
+
+        TrainFootprints.Track track = ThreadingUtil.runOnGUIwithReturn(() -> new TrainFootprints.Track(le));
+        TrainFootprints.Front front = track.frontTowards(List.of(b2), b1);
+        assertNotNull(front, "its front is known");
+        assertEquals(200.0, front.at.getX(), 0.01, "where B2 meets B1");
+        assertEquals(-1.0, front.dx, 0.001, "facing B1");
+
+        // front first, as ever
+        org.mockito.Mockito.when(r.getTrail()).thenReturn(List.of(
+                new TrainRecord.TrailEntry(b2, b1, TrainRecord.End.FRONT, 0L, java.time.Instant.now())));
+        assertEquals(b1, TrainFootprints.behind(r, List.of(b2)));
+        assertNull(TrainFootprints.ahead(r, List.of(b2)));
     }
 
     @Test

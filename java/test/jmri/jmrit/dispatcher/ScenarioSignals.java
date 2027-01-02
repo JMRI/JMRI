@@ -70,12 +70,29 @@ final class ScenarioSignals {
     @Nonnull
     static ScenarioSignals masts(@Nonnull DispatcherScenario s, @Nonnull String first, @Nonnull String second,
             @Nonnull String aspect) {
+        return masts(s, first, second, aspect, "basic:one-searchlight");
+    }
+
+    /**
+     * Put Signal Masts of a type at a boundary, and have Dispatcher's trains
+     * follow Signal Masts.
+     *
+     * @param s      the scenario
+     * @param first  a Block
+     * @param second the Block next to it, joined to it by an anchor point
+     * @param aspect what they show, such as "Stop"
+     * @param type   the signal system and mast type, such as "BR-2003:feather"
+     * @return the signals
+     */
+    @Nonnull
+    static ScenarioSignals masts(@Nonnull DispatcherScenario s, @Nonnull String first, @Nonnull String second,
+            @Nonnull String aspect, @Nonnull String type) {
         ScenarioSignals signals = new ScenarioSignals();
         PositionablePoint p = boundary(s, first, second);
         for (String name : List.of(first + " to " + second, second + " to " + first)) {
             SignalMastManager manager = InstanceManager.getDefault(SignalMastManager.class);
             SignalMast mast = new VirtualSignalMast(
-                    "IF$vsm:basic:one-searchlight($" + (manager.getNamedBeanSet().size() + 1) + ")", name);
+                    "IF$vsm:" + type + "($" + (manager.getNamedBeanSet().size() + 1) + ")", name);
             manager.register(mast);
             signals.masts.add(mast);
         }

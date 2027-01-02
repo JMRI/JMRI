@@ -7,8 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicLong;
 
 import jmri.DccThrottle;
 import jmri.InstanceManager;
@@ -102,7 +104,8 @@ public class ManualTrainBehindDispatcherScenarioTest {
                 "the automatic train leaves Line3");
         s.waitFor(() -> SimulationTestUtil.truth(manualTrain).getBlocks().contains(s.block("Line3")),
                 "the manual train goes on into Line3");
-        assertTrue(Float.isNaN(limits.getSpeedLimit(manual.getAddress()))
+        // it may be refused Line4 for a moment, until the automatic train is clear of that too
+        s.waitFor(() -> Float.isNaN(limits.getSpeedLimit(manual.getAddress()))
                 || limits.getSpeedLimit(manual.getAddress()) > 0.0f, "the limit lifted");
         // taken back up in steps from where it stood, close to Line3
         s.waitFor(() -> Math.abs(throttle.getSpeedSetting() - 0.5f) < 0.001f,
@@ -255,9 +258,11 @@ public class ManualTrainBehindDispatcherScenarioTest {
         placeRecord(manual, "Line3");
         DccThrottle throttle = SimulationTestUtil.throttle(manual.getAddress().getNumber());
         throttle.setIsForward(true);
+        SettingOff off = new SettingOff("Line4", 600.0);
         throttle.setSpeedSetting(0.8f);
         // it needs about 620 mm to stop from this speed: here it stopped 187 mm short of Main
-        double shortOfMain = runAtMainUntilStopped(manualTrain, 280.0);
+        double shortOfMain = runAtMainUntilStopped(manualTrain);
+        assertTrue(off.getMms() > 140.0, "it came fast: " + off.getMms());
         assertTrue(shortOfMain > 0.0 && shortOfMain < 350.0, "brought up close to Main: " + shortOfMain + " mm short");
         assertEquals(0.0f, InstanceManager.getDefault(ThrottleSpeedLimits.class).getSpeedLimit(
                 manual.getAddress(), true), 0.0001f, "held there");
@@ -281,9 +286,11 @@ public class ManualTrainBehindDispatcherScenarioTest {
         placeRecord(manual, "Line3");
         DccThrottle throttle = SimulationTestUtil.throttle(manual.getAddress().getNumber());
         throttle.setIsForward(true);
+        SettingOff off = new SettingOff("Line4", 600.0);
         throttle.setSpeedSetting(0.8f);
         // stopped as it goes into West, 250 mm long, from the speed it was kept to
-        double shortOfMain = runAtMainUntilStopped(manualTrain, 250.0);
+        double shortOfMain = runAtMainUntilStopped(manualTrain);
+        assertTrue(off.getMms() > 140.0, "it came fast: " + off.getMms());
         assertTrue(shortOfMain > 0.0 && shortOfMain < 250.0, "stopped in West: " + shortOfMain + " mm short");
         assertEquals(0.0f, InstanceManager.getDefault(ThrottleSpeedLimits.class).getSpeedLimit(
                 manual.getAddress(), true), 0.0001f, "held there");
@@ -303,9 +310,11 @@ public class ManualTrainBehindDispatcherScenarioTest {
         placeRecord(manual, "Line3");
         DccThrottle throttle = SimulationTestUtil.throttle(manual.getAddress().getNumber());
         throttle.setIsForward(true);
+        SettingOff off = new SettingOff("Line4", 600.0);
         throttle.setSpeedSetting(1.0f);
         // here it stopped 122 mm short of Main
-        double shortOfMain = runAtMainUntilStopped(manualTrain, 125.0);
+        double shortOfMain = runAtMainUntilStopped(manualTrain);
+        assertTrue(off.getMms() > 125.0, "it came fast: " + off.getMms());
         assertTrue(shortOfMain > 0.0 && shortOfMain < 300.0, "brought up close to Main: " + shortOfMain + " mm short");
         InstanceManager.getDefault(jmri.ThrottleManager.class).releaseThrottle(throttle, null);
     }
@@ -343,7 +352,7 @@ public class ManualTrainBehindDispatcherScenarioTest {
         assertTrue(throttle.getSpeedSetting() <= standing + 0.0001f, "sent no more than the limit: "
                 + throttle.getSpeedSetting() + " of " + standing);
         // here it stopped 100 mm short of Main
-        double shortOfMain = runAtMainUntilStopped(manualTrain, 0.0);
+        double shortOfMain = runAtMainUntilStopped(manualTrain);
         assertTrue(shortOfMain > 0.0 && shortOfMain < 300.0, "brought up close to Main: " + shortOfMain + " mm short");
         InstanceManager.getDefault(jmri.ThrottleManager.class).releaseThrottle(throttle, null);
     }
@@ -407,16 +416,13 @@ public class ManualTrainBehindDispatcherScenarioTest {
         placeRecord(manual, "Line4");
         DccThrottle throttle = SimulationTestUtil.throttle(manual.getAddress().getNumber());
         throttle.setIsForward(false);
+        SettingOff off = new SettingOff("Line2", 1100.0);
         throttle.setSpeedSetting(0.8f);
-        double[] fastest = {0.0};
-        s.waitFor(() -> {
-            fastest[0] = Math.max(fastest[0], -SimulationTestUtil.truth(manualTrain).getSpeedMmPerSecond());
-            return SimulationTestUtil.truth(manualTrain).getBlocks().contains(s.block("Line2"));
-        }, "backs into Line2");
+        s.waitFor(() -> SimulationTestUtil.truth(manualTrain).getBlocks().contains(s.block("Line2")), "backs into Line2");
         ThrottleSpeedLimits limits = InstanceManager.getDefault(ThrottleSpeedLimits.class);
         s.waitFor(() -> SimulationTestUtil.truth(manualTrain).getSpeedMmPerSecond() == 0.0
                 && limits.getSpeedLimit(manual.getAddress(), false) == 0.0f, "stopped, held back in reverse");
-        assertTrue(fastest[0] > 250.0, "it was going fast: " + fastest[0]);
+        assertTrue(off.getMms() > 180.0, "it came fast: " + off.getMms());
         SimulationTruth.TrainTruth stopped = SimulationTestUtil.truth(manualTrain);
         assertFalse(stopped.getBlocks().contains(s.block("Line1")), "stopped before Line1: " + stopped.getBlocks());
         assertEquals(s.block("Line2"), stopped.getBlocks().get(stopped.getBlocks().size() - 1),
@@ -449,21 +455,49 @@ public class ManualTrainBehindDispatcherScenarioTest {
     }
 
     /**
+     * How fast a train goes, on average, from setting off to where a detector
+     * first sees it in a Block, by the time that is reported with. Looked at
+     * now and then instead, on a computer busy with other tests, a train could
+     * be past its highest speed, and slowing, by the next look. The diesel,
+     * which has momentum, gets up to twice this.
+     */
+    private final class SettingOff {
+
+        private final double mm;
+        private final long fromNanos = System.nanoTime();
+        private final AtomicLong seenNanos = new AtomicLong(0);
+
+        /**
+         * Make this just before the train is told to go.
+         *
+         * @param to the Block's name
+         * @param mm how far the train has to go to it
+         */
+        SettingOff(String to, double mm) {
+            this.mm = mm;
+            Objects.requireNonNull(s.block(to).getSensor()).addRawStateListener((sensor, was, now, timeNanos) -> {
+                if (now == Sensor.ACTIVE) {
+                    seenNanos.compareAndSet(0, timeNanos);
+                }
+            });
+        }
+
+        double getMms() {
+            s.waitFor(() -> seenNanos.get() != 0, "seen in the Block");
+            return mm / ((seenNanos.get() - fromNanos) / 1.0e9);
+        }
+    }
+
+    /**
      * Wait for a train running front first through Line4 and West at Main
      * to stop.
      *
-     * @param atLeastMms the speed it is to have reached on the way, mm/s
      * @return how far short of Main its front has stopped, mm; negative if
      *         it is in Main
      */
-    private double runAtMainUntilStopped(VirtualTrain train, double atLeastMms) {
-        double[] fastest = {0.0};
-        s.waitFor(() -> {
-            fastest[0] = Math.max(fastest[0], SimulationTestUtil.truth(train).getSpeedMmPerSecond());
-            return SimulationTestUtil.truth(train).getFrontBlock() == s.block("Line4")
-                    && SimulationTestUtil.truth(train).getFrontPositionMm() > 200.0;
-        }, "the manual train well into Line4");
-        assertTrue(fastest[0] >= atLeastMms, "going fast: " + fastest[0]);
+    private double runAtMainUntilStopped(VirtualTrain train) {
+        s.waitFor(() -> SimulationTestUtil.truth(train).getFrontBlock() == s.block("Line4")
+                && SimulationTestUtil.truth(train).getFrontPositionMm() > 200.0, "the manual train well into Line4");
         s.waitFor(() -> SimulationTestUtil.truth(train).getSpeedMmPerSecond() == 0.0
                 && InstanceManager.getDefault(ThrottleSpeedLimits.class).getSpeedLimit(
                         train.getLocos().get(0).getAddress(), true) == 0.0f,

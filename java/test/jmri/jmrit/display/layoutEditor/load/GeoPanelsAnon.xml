@@ -2220,6 +2220,9 @@
       </path>
       <path todir="80" fromdir="160" block="IB37">
         <beansetting setting="2">
+          <turnout systemName="ITLT21:SL5-East" />
+        </beansetting>
+        <beansetting setting="2">
           <turnout systemName="ITLT36:Inside Lead/27...30" />
         </beansetting>
         <beansetting setting="4">
@@ -2454,13 +2457,20 @@
           <turnout systemName="ITLT38:SF-Main 1/SF-Main 3" />
         </beansetting>
       </path>
-      <path todir="32" fromdir="16" block="IB13" />
+      <path todir="32" fromdir="16" block="IB13">
+        <beansetting setting="2">
+          <turnout systemName="ITLT40:SF-Main 1/SF-Main 2 (South)" />
+        </beansetting>
+      </path>
       <path todir="160" fromdir="80" block="IB23">
         <beansetting setting="4">
           <turnout systemName="ITLT40:SF-Main 1/SF-Main 2 (South)" />
         </beansetting>
       </path>
       <path todir="64" fromdir="128" block="IB37">
+        <beansetting setting="2">
+          <turnout systemName="ITLT15:SL4-East" />
+        </beansetting>
         <beansetting setting="2">
           <turnout systemName="ITLT38:SF-Main 1/SF-Main 3" />
         </beansetting>
@@ -2478,6 +2488,9 @@
         </beansetting>
       </path>
       <path todir="64" fromdir="128" block="IB37">
+        <beansetting setting="4">
+          <turnout systemName="ITLT13:SL2-East" />
+        </beansetting>
         <beansetting setting="2">
           <turnout systemName="ITLT40:SF-Main 1/SF-Main 2 (South)" />
         </beansetting>
@@ -2492,7 +2505,11 @@
           <turnout systemName="ITLT37:SF-Main 3/Yard,27...30" />
         </beansetting>
       </path>
-      <path todir="64" fromdir="128" block="IB37" />
+      <path todir="64" fromdir="128" block="IB37">
+        <beansetting setting="4">
+          <turnout systemName="ITLT21:SL5-East" />
+        </beansetting>
+      </path>
     </block>
     <block systemName="IB25" length="558.8" curve="0">
       <systemName>IB25</systemName>
@@ -2583,8 +2600,22 @@
       <userName>SF-Yard</userName>
       <permissive>no</permissive>
       <occupancysensor>ISLS94:BOD-SF-Yard</occupancysensor>
-      <path todir="160" fromdir="80" block="IB1" />
-      <path todir="64" fromdir="128" block="IB2" />
+      <path todir="160" fromdir="80" block="IB1">
+        <beansetting setting="2">
+          <turnout systemName="ITLT21:SL5-East" />
+        </beansetting>
+      </path>
+      <path todir="64" fromdir="128" block="IB2">
+        <beansetting setting="2">
+          <turnout systemName="ITLT1:Pocket/1" />
+        </beansetting>
+        <beansetting setting="2">
+          <turnout systemName="ITLT3:Pocket...1/2...3" />
+        </beansetting>
+        <beansetting setting="4">
+          <turnout systemName="ITLT4:Pocket...3/4" />
+        </beansetting>
+      </path>
       <path todir="64" fromdir="128" block="IB15">
         <beansetting setting="4">
           <turnout systemName="ITLT29:Yard/23" />
@@ -2612,9 +2643,21 @@
           <turnout systemName="ITLT29:Yard/23" />
         </beansetting>
       </path>
-      <path todir="128" fromdir="64" block="IB22" />
-      <path todir="128" fromdir="64" block="IB23" />
-      <path todir="128" fromdir="64" block="IB24" />
+      <path todir="128" fromdir="64" block="IB22">
+        <beansetting setting="2">
+          <turnout systemName="ITLT15:SL4-East" />
+        </beansetting>
+      </path>
+      <path todir="128" fromdir="64" block="IB23">
+        <beansetting setting="4">
+          <turnout systemName="ITLT13:SL2-East" />
+        </beansetting>
+      </path>
+      <path todir="128" fromdir="64" block="IB24">
+        <beansetting setting="4">
+          <turnout systemName="ITLT21:SL5-East" />
+        </beansetting>
+      </path>
       <path todir="64" fromdir="128" block="IB25">
         <beansetting setting="4">
           <turnout systemName="ITLT1:Pocket/1" />
@@ -2626,17 +2669,109 @@
           <turnout systemName="ITLT4:Pocket...3/4" />
         </beansetting>
       </path>
-      <path todir="64" fromdir="128" block="IB26" />
-      <path todir="64" fromdir="128" block="IB27" />
-      <path todir="64" fromdir="128" block="IB28" />
-      <path todir="64" fromdir="128" block="IB29" />
-      <path todir="64" fromdir="128" block="IB30" />
-      <path todir="64" fromdir="128" block="IB31" />
-      <path todir="64" fromdir="128" block="IB32" />
-      <path todir="64" fromdir="128" block="IB33" />
-      <path todir="64" fromdir="128" block="IB34" />
-      <path todir="64" fromdir="128" block="IB35" />
-      <path todir="64" fromdir="128" block="IB36" />
+      <path todir="64" fromdir="128" block="IB26">
+        <beansetting setting="2">
+          <turnout systemName="ITLT2:2/3" />
+        </beansetting>
+        <beansetting setting="4">
+          <turnout systemName="ITLT3:Pocket...1/2...3" />
+        </beansetting>
+        <beansetting setting="4">
+          <turnout systemName="ITLT4:Pocket...3/4" />
+        </beansetting>
+      </path>
+      <path todir="64" fromdir="128" block="IB27">
+        <beansetting setting="4">
+          <turnout systemName="ITLT2:2/3" />
+        </beansetting>
+        <beansetting setting="4">
+          <turnout systemName="ITLT3:Pocket...1/2...3" />
+        </beansetting>
+        <beansetting setting="4">
+          <turnout systemName="ITLT4:Pocket...3/4" />
+        </beansetting>
+      </path>
+      <path todir="64" fromdir="128" block="IB28">
+        <beansetting setting="2">
+          <turnout systemName="ITLT4:Pocket...3/4" />
+        </beansetting>
+      </path>
+      <path todir="64" fromdir="128" block="IB29">
+        <beansetting setting="4">
+          <turnout systemName="ITLT10:SL1-West" />
+        </beansetting>
+      </path>
+      <path todir="64" fromdir="128" block="IB30">
+        <beansetting setting="2">
+          <turnout systemName="ITLT12:SL3-West" />
+        </beansetting>
+      </path>
+      <path todir="64" fromdir="128" block="IB31">
+        <beansetting setting="2">
+          <turnout systemName="ITLT17:7/8...12" />
+        </beansetting>
+      </path>
+      <path todir="64" fromdir="128" block="IB32">
+        <beansetting setting="4">
+          <turnout systemName="ITLT6:8/9...10" />
+        </beansetting>
+        <beansetting setting="2">
+          <turnout systemName="ITLT5:8...10/11...12" />
+        </beansetting>
+        <beansetting setting="4">
+          <turnout systemName="ITLT17:7/8...12" />
+        </beansetting>
+      </path>
+      <path todir="64" fromdir="128" block="IB33">
+        <beansetting setting="4">
+          <turnout systemName="ITLT8" />
+        </beansetting>
+        <beansetting setting="2">
+          <turnout systemName="ITLT6:8/9...10" />
+        </beansetting>
+        <beansetting setting="2">
+          <turnout systemName="ITLT5:8...10/11...12" />
+        </beansetting>
+        <beansetting setting="4">
+          <turnout systemName="ITLT17:7/8...12" />
+        </beansetting>
+      </path>
+      <path todir="64" fromdir="128" block="IB34">
+        <beansetting setting="2">
+          <turnout systemName="ITLT8" />
+        </beansetting>
+        <beansetting setting="2">
+          <turnout systemName="ITLT6:8/9...10" />
+        </beansetting>
+        <beansetting setting="2">
+          <turnout systemName="ITLT5:8...10/11...12" />
+        </beansetting>
+        <beansetting setting="4">
+          <turnout systemName="ITLT17:7/8...12" />
+        </beansetting>
+      </path>
+      <path todir="64" fromdir="128" block="IB35">
+        <beansetting setting="4">
+          <turnout systemName="ITLT7:11/12" />
+        </beansetting>
+        <beansetting setting="4">
+          <turnout systemName="ITLT5:8...10/11...12" />
+        </beansetting>
+        <beansetting setting="4">
+          <turnout systemName="ITLT17:7/8...12" />
+        </beansetting>
+      </path>
+      <path todir="64" fromdir="128" block="IB36">
+        <beansetting setting="2">
+          <turnout systemName="ITLT7:11/12" />
+        </beansetting>
+        <beansetting setting="4">
+          <turnout systemName="ITLT5:8...10/11...12" />
+        </beansetting>
+        <beansetting setting="4">
+          <turnout systemName="ITLT17:7/8...12" />
+        </beansetting>
+      </path>
       <path todir="144" fromdir="96" block="IB38" />
       <path todir="160" fromdir="80" block="IB39">
         <beansetting setting="4">

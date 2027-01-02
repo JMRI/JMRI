@@ -30,6 +30,13 @@
       detector (see Ghost Blocks in the <a href="../beantable/BlockTable.shtml">Block Table</a>
       help).</p>
 
+      <p id="namedAddress">A train's throttle is known by the DCC addresses of its locos, from their
+      roster entries. A train with no roster entry, such as one placed by dropping a loco marker on
+      a Layout Editor panel, has its loco's address if it is named after it in full:
+      <strong>42(S)</strong> for short address 42, <strong>1234(L)</strong> for long address 1234.
+      A number alone, such as 42, is only a name. While another train on the layout has a loco with
+      that address by its roster entry, the address is that train's.</p>
+
       <p id="followedValues">When a Block becomes occupied it takes the value of the neighbour the
       train seems to have come from. Where trains run close together, as in a yard, that can be
       another train's value. So train tracking places a train, or decides which of several trains
@@ -59,13 +66,70 @@
       to 300 seconds: longer is safer for trains with heavy momentum; shorter settles more often
       which train moved. A train with no speed command JMRI has heard is never ruled out this way.</p>
 
+      <p><span class="since">since 5.19.4</span>At a double slip drawn on a Layout Editor panel, the
+      slip's turnouts say which of the trains beside it can go into its Block. A turnout with no
+      feedback isn't known until it is first commanded: a train is followed over one if it is the
+      only train that could have gone that way. A train kept in a Block that has shown empty for ten
+      seconds, and that JMRI hasn't heard told to move, isn't taken to have gone on where a train
+      seen next to the Block could have: its record was left there. Put it right with <strong>Train
+      here</strong> in the Block dialog, or <strong>Removed</strong> in Train Positions.</p>
+
+      <h3 id="junctions">Which way a train can go at a junction</h3>
+      <p><span class="since">since 5.19.4</span>Train tracking, the values Blocks pass on, the
+      Blocks held for trains and Dispatcher take the ways over a junction from the track as a Layout
+      Editor panel draws it:</p>
+
+      <table border="1">
+        <tr>
+          <th>Junction</th>
+          <th>Where a train can go</th>
+        </tr>
+
+        <tr>
+          <td>Right-hand, left-hand or wye turnout</td>
+          <td>Between the throat and the leg it is set for.</td>
+        </tr>
+
+        <tr>
+          <td>Crossover</td>
+          <td>Straight on along each line, or across, as it is set. Never from one line to the
+          other where it has no track across. Give each line's half a Block of its own: with all of
+          it in one Block, that Block can't show whether a train went straight on or across.</td>
+        </tr>
+
+        <tr>
+          <td>Single or double slip</td>
+          <td>Between the two tracks its turnouts are set for.</td>
+        </tr>
+
+        <tr>
+          <td>Level crossing</td>
+          <td>Straight on along each line, even where both lines are in one Block. Never from one
+          line to the other.</td>
+        </tr>
+
+        <tr>
+          <td>Turntable or traverser worked by turnouts</td>
+          <td>Between the bridge and the track whose turnout is thrown, or the one opposite. While
+          none is thrown it is turning, and a train could go to any. A train on the bridge can leave
+          by whichever track it is turned to. Give the bridge a Block of its own.</td>
+        </tr>
+      </table>
+
+      <p>While a turnout's state isn't known, as when it has no feedback and hasn't been moved since
+      JMRI started, a train may have gone either way. A turnout with a second turnout goes by the
+      first, as JMRI sets the two together.</p>
+
       <p>For each train, train tracking records how sure it is of where the train is:</p>
       <ul>
         <li><strong>Confirmed</strong>: just seen by a detector, or placed.</li>
         <li><strong>Position estimated</strong>: between detectors, or not seen since a detector
         dropped out.</li>
         <li><strong>Ambiguous</strong>: one of several trains that could have entered a
-        Block.</li>
+        Block.
+        <span class="since">since 5.19.4</span>If a Block beyond is then entered too, it was by the
+        same train, whichever that is: the Block dialog of each such Block says which trains it may
+        be, and once something shows which it was, that train is in them all.</li>
         <li><strong>Stalled</strong>: told to move, but not seen to reach the next Block in
         time.</li>
         <li><strong>Lost</strong>: expected to have reached the next Block, with nothing telling
@@ -166,6 +230,8 @@
       go</strong> ticked, a train no one runs automatically, such as one placed by dropping its
       loco marker on a Block and driven with a throttle, holds track. Dispatcher, Warrants and
       Entry/Exit always keep off that track, whatever their own options. It is off unless ticked.
+      A train that Dispatcher or a Warrant is running automatically isn't one of these: it has the
+      track they have allocated to it. It is one again when they are done with it.
       The train holds:</p>
 
       <ul>
@@ -184,8 +250,9 @@
 
       <p>Where another train or system already holds the track ahead, the train doesn't take it: its
       locos are held back going that way, whatever the throttle asks for, until that track is free.
-      The throttle window and the session log say which Block it is and who holds it. Driven the
-      other way, the train can back away. The same goes for:</p>
+      The throttle window and the session log say which Block it is and who holds it, and so does a
+      message on the phone or tablet for a loco driven with Engine Driver or another WiThrottle app.
+      Driven the other way, the train can back away. The same goes for:</p>
 
       <ul>
         <li>track that crosses its way on the level: the other line of a level crossing with a
@@ -213,7 +280,8 @@
       <p>Until the train has been seen to move into a Block, which way each loco takes it isn't
       known. Its locos are then held back either way: to 15% speed if another holds the track one
       way only, so that the train can be driven off the other way. Driven towards the track another
-      holds, it is stopped only as it comes into it. A consist driven by its own address is held
+      holds, it is stopped only as it comes into it, or, where another train is in that Block already,
+      as it leaves its own. A consist driven by its own address is held
       back either way too. When a limit is lifted or raised, the loco is taken back up to the speed
       asked for in steps. Only throttles that JMRI works are limited: its throttle windows,
       WiThrottle and Engine Driver, and scripts. A handheld plugged into the command station is
@@ -541,6 +609,12 @@
       <code>traintracking/recordings</code> folder of the profile's user files, named for when it
       started; the 10 most recent are kept. It is off unless chosen.</p>
 
+      <p><span class="since">since 5.19.4</span>Beside each session's recording is a text file, its
+      name starting <code>held-track</code>, that says when each Block's track was taken and let go
+      of and by what, and which train waited for what. If trains end up waiting for each other, read
+      it back from the end to see how they came to. It is looked at twice a second, so track held for
+      less than that may be missed.</p>
+
       <p><span class="since">since 5.19.3</span><strong>Replay...</strong> sets the state the
       recording started with, places its trains, then plays it back at the speed it was recorded.
       The first change is played at once: the time the recording ran before anything happened is
@@ -586,6 +660,9 @@
       Warrant stops before such a Block in the same way, and an Entry/Exit route isn't set through
       it.</p>
 
+      <p><span class="since">since 5.19.4</span>A Block that one of several trains has entered, when
+      it isn't known which, is held for each of them in the same way until it is.</p>
+
       <p>How far a train reaches is worked out from its length (the longest length any source
       gives it, such as Max Train Length in Dispatcher), less what its detection covers. The part
       it can't see is laid back along the Blocks the train came through, from its trailing end,
@@ -594,6 +671,18 @@
       length counts as nothing, so more Blocks are held rather than fewer. A train whose length
       isn't known is taken to be no longer than its detected part.</p>
 
+      <p><span class="since">since 5.19.4</span>While track power is known to be off, a train is
+      taken to stand still, whatever its throttle says, and its Blocks stay held. They stay held
+      for a second after power is back too, as detectors take a moment to show trains again, and
+      the Blocks behind the train until it is seen to enter its next Block. Nothing is learned
+      about its speed from a Block it was in while power was off, and it isn't shown as stalled.
+      Power is the Block's power sensor's, if it has one (Edit Block window, Track tab);
+      otherwise the layout's, as the Power button shows it. With several connections, that is the
+      power of the connection that runs the throttles, if it has one. On a system that doesn't
+      tell JMRI about its power, nothing changes. Nor does it where the connection goes on
+      saying power is off though a train is seen to go into another Block more than ten seconds
+      later: power is then taken as not known, until the connection reports a change.</p>
+
       <p>A Block can read empty while a train is still in it, if the train's detection drops out
       for a moment. So for a train whose length is known, however it is detected, its rear is
       taken to be its length behind its front, and a Block behind its front is held until the
@@ -601,7 +690,19 @@
       surely gone is the least it can have gone, from its lead loco's speed profile slowed by the
       arrival allowance (Preferences &gt; Train Tracking), the speeds it was commanded, its
       momentum and start delay, and its Brake, Drive Hold, Shunting and Load functions; with no
-      profile, the Block is held until the front reaches a Block far enough on. A train that
+      profile, the Block is held until the front reaches a Block far enough on. It is held until
+      then too if detection doesn't see the train's rear, as with Head Only, or has lost the
+      train since it entered its Block, as when track power goes off and JMRI isn't told: the
+      train may have stalled, and nothing would show it. A train's front may have gone on unseen
+      too, once its lead loco's speed profile and the speeds it was commanded could have taken it
+      to the end of its Block: Blocks ahead with no detector are held, as far as the next Block
+      with one, or else the next Block, in case its detector has failed. With no speed profile,
+      only Blocks with no detector are, once the train is told to move. After a train turns back,
+      the next Block is held at both ends until it is seen to enter one. Once the train has
+      stopped, a next Block with a detector is held only if it would be past the end of its Block
+      even at those speeds slowed by the arrival allowance. A train detected all along lets go of
+      a Block behind it that shows empty once it has stopped, if by its speed profile it may be
+      clear of it and that Block's detector has never been seen to drop out. Any other train that
       stops holds the Blocks behind it until it moves on.</p>
 
       <p><span class="since">since 5.19.4</span>A train that no detector sees any longer may have

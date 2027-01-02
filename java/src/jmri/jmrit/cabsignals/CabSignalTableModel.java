@@ -44,12 +44,7 @@ public class CabSignalTableModel extends javax.swing.table.AbstractTableModel {
     static final int[] STARTUPCOLUMNS = {0,1,2,3,4,5,6,7,8};
 
     CabSignalTableModel(int row, int column) {
-        cabSignalManager = InstanceManager.getNullableDefault(CabSignalManager.class);
-        if(cabSignalManager == null){
-           log.info("creating new DefaultCabSignalManager");
-           InstanceManager.store(new jmri.managers.DefaultCabSignalManager(), CabSignalManager.class);
-           cabSignalManager = InstanceManager.getNullableDefault(CabSignalManager.class);
-        }
+        cabSignalManager = InstanceManager.getDefault(CabSignalManager.class);
     }
 
     // order needs to match column list top of dtabledatamodel

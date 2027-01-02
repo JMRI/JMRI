@@ -1,5 +1,10 @@
 package jmri.util.swing;
 
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+
+import javax.swing.UIManager;
+
 import jmri.util.JUnitUtil;
 
 import org.junit.jupiter.api.*;
@@ -14,6 +19,16 @@ public class ResizableImagePanelTest {
     public void testCTor() {
         ResizableImagePanel t = new ResizableImagePanel();
         Assertions.assertNotNull( t, "exists");
+    }
+
+    @Test
+    public void testEmptyPanelUsesLookAndFeelBackground() {
+        ResizableImagePanel t = new ResizableImagePanel(null, 10, 10);
+        BufferedImage painted = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = painted.createGraphics();
+        t.paintComponent(graphics);
+        graphics.dispose();
+        Assertions.assertEquals( UIManager.getColor("Panel.background").getRGB(), painted.getRGB(5, 5));
     }
 
     @BeforeEach

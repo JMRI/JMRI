@@ -5,6 +5,11 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.ToIntFunction;
+
+import javax.annotation.CheckForNull;
+import javax.annotation.Nonnull;
+
 import jmri.util.MathUtil;
 
 /**
@@ -120,14 +125,64 @@ public class Path implements Comparable<Path> {
     }
 
     /**
+     * What a path needs that its settings can't say, as where it leads over a
+     * turntable: the bridge is lined up with a track by that track's turnout or
+     * by the one opposite. A panel gives a path its condition when it makes the
+     * path, so it isn't stored with it.
+     *
+     * @since 5.19.4
+     */
+    @FunctionalInterface
+    public interface Condition {
+
+        /**
+         * @param stateOf the state of a turnout or other bean, now or at some
+         *                other time
+         * @return false if those states show that the path can't be used; true
+         *         if it can, or if they don't tell
+         */
+        boolean mayBeMet(@Nonnull ToIntFunction<NamedBean> stateOf);
+    }
+
+    private Condition _condition = null;
+
+    /**
+     * Set what this path needs besides its settings.
+     *
+     * @param condition the condition, or null for none
+     * @since 5.19.4
+     */
+    public void setCondition(@CheckForNull Condition condition) {
+        _condition = condition;
+    }
+
+    /**
+     * Whether what this path needs besides its settings may be so.
+     *
+     * @param stateOf the state of a turnout or other bean, now or at some other
+     *                time
+     * @return false if it is known not to be; true otherwise, and where the
+     *         path needs nothing more
+     * @since 5.19.4
+     */
+    public boolean mayConditionBeMet(@Nonnull ToIntFunction<NamedBean> stateOf) {
+        return _condition == null || _condition.mayBeMet(stateOf);
+    }
+
+    /**
      * Check that the Path can be traversed. This means that any path elements
      * are set to the proper state, e.g. that the Turnouts on this path are set
-     * to the proper CLOSED or OPEN status.
+     * to the proper CLOSED or OPEN status, and that a turntable or traverser it
+     * leads over isn't known to be lined up with another track.
      *
      * @return true if the path can be traversed; always true if no path
-     *         elements (BeanSettings) are defined.
+     *         elements (BeanSettings) are defined and it has no other
+     *         condition.
      */
     public boolean checkPathSet() {
+        if (!mayConditionBeMet(NamedBean::getState)) {
+            return false;
+        }
         // empty conditions are always set
         if (_beans.isEmpty()) {
             return true;

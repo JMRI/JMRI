@@ -5,6 +5,7 @@ import java.awt.Component;
 import java.awt.event.ActionEvent;
 import java.beans.*;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.annotation.CheckForNull;
 import javax.annotation.Nonnull;
@@ -848,6 +849,13 @@ public class LayoutBlock extends AbstractNamedBean implements PropertyChangeList
     private void updateBlockPaths(List<LayoutConnectivity> c, LayoutEditor panel) {
         addRouteLog.debug("From {} updateBlockPaths Called", getDisplayName());
         auxTools = panel.getLEAuxTools();
+        // worked out when first asked, and again once the track has changed
+        Map<List<Block>, Boolean> joined = new ConcurrentHashMap<>();
+        block.setTracksJoined((from, to) -> joined.computeIfAbsent(List.of(from, to),
+                ends -> TrackThroughBlock.isWay(panels, this, from, to)));
+        Map<List<Block>, Boolean> connected = new ConcurrentHashMap<>();
+        block.setTracksConnected((from, to) -> connected.computeIfAbsent(List.of(from, to),
+                ends -> TrackThroughBlock.isJoined(panels, this, from, to)));
         List<Path> paths = block.getPaths();
         boolean[] used = new boolean[c.size()];
         int[] need = new int[paths.size()];

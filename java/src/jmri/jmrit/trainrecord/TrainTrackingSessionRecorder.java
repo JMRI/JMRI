@@ -51,6 +51,7 @@ public class TrainTrackingSessionRecorder extends AbstractPreferencesManager {
     private static final DateTimeFormatter NAME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"); // NOI18N
 
     private TrainTrackingRecording recording = null;
+    private HeldTrackHistory heldTrack = null;
     private File file = null;
     private Profile profile = null;
     private final Runnable shutDown = this::stop;
@@ -124,6 +125,13 @@ public class TrainTrackingSessionRecorder extends AbstractPreferencesManager {
             log.info("Train tracking is recording this session to {}", f);
         } catch (IOException ex) {
             log.error("Train tracking can't record this session to {}: {}", f, ex.getMessage());
+            return;
+        }
+        File held = heldTrackFile(f);
+        try {
+            heldTrack = new HeldTrackHistory(held);
+        } catch (IOException ex) {
+            log.error("Train tracking can't record who holds track to {}: {}", held, ex.getMessage());
         }
     }
 
@@ -135,6 +143,10 @@ public class TrainTrackingSessionRecorder extends AbstractPreferencesManager {
         if (recording != null) {
             recording.stop();
             recording = null;
+            if (heldTrack != null) {
+                heldTrack.stop();
+                heldTrack = null;
+            }
             InstanceManager.getDefault(ShutDownManager.class).deregister(shutDown);
         }
     }
@@ -161,6 +173,17 @@ public class TrainTrackingSessionRecorder extends AbstractPreferencesManager {
         return files.length == 0 ? null : Arrays.stream(files).max(Comparator.comparing(File::getName)).orElse(null);
     }
 
+    /**
+     * The file beside a session's recording that says who held which track.
+     *
+     * @param recording the recording
+     * @return the file, which may not exist
+     */
+    @Nonnull
+    static File heldTrackFile(@Nonnull File recording) {
+        return new File(recording.getParentFile(), "held-track-" + recording.getName().substring(PREFIX.length())); // NOI18N
+    }
+
     @Nonnull
     private static File[] recordings(@Nonnull File dir) {
         File[] files = dir.listFiles((d, n) -> n.startsWith(PREFIX) && n.endsWith(".txt")); // NOI18N
@@ -183,6 +206,10 @@ public class TrainTrackingSessionRecorder extends AbstractPreferencesManager {
         for (int i = 0; i < files.length - keep; i++) {
             if (!files[i].delete()) {
                 log.warn("Old train tracking recording {} could not be deleted", files[i]);
+            }
+            File held = heldTrackFile(files[i]);
+            if (held.exists() && !held.delete()) {
+                log.warn("Old held track file {} could not be deleted", held);
             }
         }
     }

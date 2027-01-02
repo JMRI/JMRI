@@ -1129,7 +1129,11 @@
         more than 6 characters should be entered. Usually the locomotive number is entered. After
         entering a Loco ID, click OK, and your a new white marker will appear at the center of the
         panel window. Use the marker's popup menu to change its color, etc. Dismiss this window by
-        clicking the close icon in its title bar.</li>
+        clicking the close icon in its title bar.<br>
+        For <a href="../trainrecord/TrainTracking.shtml">train tracking</a> to know which throttle
+        drives a loco that isn't in the roster, enter its DCC address in full as its Loco ID:
+        <strong>42(S)</strong> for short address 42, <strong>1234(L)</strong> for long address
+        1234. A number alone is only a name.</li>
 
         <li><strong>Add loco from roster...</strong> - Selecting this item brings up a small window
         that allows a Marker to be created for a locomotive in the JMRI roster. To use this item,

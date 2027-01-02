@@ -98,12 +98,13 @@ public class TrainRecordMakeupWatcherTest {
         source.changed();
         JUnitUtil.waitFor(() -> r.getTrainComponents().size() == 1, "the rake set out");
         assertEquals(List.of(ON), r.getTrainComponents());
-        assertEquals(300.0, r.getLength(LengthSource.OPERATIONS));
+        // set after the components, on the layout thread (Swing thread)
+        JUnitUtil.waitFor(() -> Double.valueOf(300.0).equals(r.getLength(LengthSource.OPERATIONS)), "its length alone");
 
         source.makeup = makeup(ON, new TrainComponent("North Industries", null));
         source.changed();
         JUnitUtil.waitFor(() -> r.getTrainComponents().size() == 2, "a car of no known length picked up");
-        assertNull(r.getLength(LengthSource.OPERATIONS), "the whole length isn't known");
+        JUnitUtil.waitFor(() -> r.getLength(LengthSource.OPERATIONS) == null, "the whole length isn't known");
 
         source.makeup = null; // the train terminated, or was reset
         source.changed();

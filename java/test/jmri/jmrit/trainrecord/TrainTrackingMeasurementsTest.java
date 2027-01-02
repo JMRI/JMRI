@@ -109,6 +109,32 @@ public class TrainTrackingMeasurementsTest {
         assertTrue(measurements.getMeasurements(a).isEmpty());
     }
 
+    /** The time from Block to Block with track power off on the way says nothing about the train's speed. */
+    @Test
+    public void testNothingLearntAcrossAPowerCut() throws jmri.JmriException {
+        jmri.PowerManager power = new jmri.PowerManagerScaffold();
+        InstanceManager.store(power, jmri.PowerManager.class);
+        Block a = block("A", 1, 1000);
+        Block b = block("B", 2, 400);
+        Block c = block("C", 3, 600);
+        TrainRecordManager manager = InstanceManager.getDefault(TrainRecordManager.class);
+        TrainRecord r = ThreadingUtil.runOnGUIwithReturn(() -> manager.newRecord("T1"));
+        TrainTrackingMeasurements measurements = InstanceManager.getDefault(TrainTrackingMeasurements.class);
+        jmri.BlockPower blockPower = InstanceManager.getDefault(jmri.BlockPower.class);
+
+        long before = System.nanoTime();
+        power.setPower(jmri.PowerManager.OFF);
+        JUnitUtil.waitFor(() -> blockPower.getPower(b) == jmri.BlockPower.State.UNPOWERED, "off");
+        power.setPower(jmri.PowerManager.ON);
+        JUnitUtil.waitFor(() -> blockPower.getPower(b) == jmri.BlockPower.State.POWERED, "on");
+        long after = System.nanoTime();
+
+        assertNull(ThreadingUtil.runOnGUIwithReturn(() -> measurements.measure(r, b, a, c, before, after)));
+        assertTrue(measurements.getMeasurements().isEmpty(), "nothing learnt");
+        assertNotNull(ThreadingUtil.runOnGUIwithReturn(
+                () -> measurements.measure(r, b, a, c, after, after + 2 * S)), "with power on throughout");
+    }
+
     @Test
     public void testAgainstProfile() {
         Block a = block("A", 1, 1000);

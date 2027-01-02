@@ -539,7 +539,8 @@ public interface Manager<E extends NamedBean> extends SilenceablePropertyChangeP
      * Note: This is the fastest of the accessors, and is the only long-term
      * form.
      * <p>
-     * Note: This is a live set; the contents are kept up to date
+     * Note: This is a live set; the contents are kept up to date. It can be
+     * gone through while another thread adds or removes beans.
      *
      * @return Unmodifiable access to a SortedSet of NamedBeans
      */

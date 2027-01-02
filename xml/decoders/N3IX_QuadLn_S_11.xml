@@ -12,9 +12,9 @@
 <!-- FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License  -->
 <!-- for more details.                                                      -->
 <decoder-config xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/decoder-4-15-2.xsd" showEmptyPanes="no">
-    <version author="robin@n3ix.com" version="3.06.0" lastUpdated="20261210"/>
+    <version author="robin@n3ix.com" version="3.06.0" lastUpdated="20261227"/>
     <decoder>
-        <family name="Quad-LN_S" mfg="N3IX Engineering" type="stationary" comment="The Quad-LN_S is programmed in OPs mode except for the device address.">
+        <family name="QLN_S" mfg="N3IX Engineering" type="stationary" comment="The QLNS is programmed in OPs mode except for the device address.">
             <model model="QLNS_v1" comment="4 or 8 Servo Driver with Signaling and Detection options" lowVersionID="6"/>
             <model model="QLNS_v3" comment="4, 8, 12 or 16 Servo Driver with Signaling and Detection options" lowVersionID="7"/>
         </family>
@@ -63,67 +63,67 @@
                     <enumVal>
                         <enumChoice choice="Relay"/>
                         <enumChoice choice="Signaling"/>
-                        <enumChoice choice="Servo" include="Quad-LN_S_v1" />
-                        <enumChoice choice="Turnout" value="2" include="Quad-LN_S_v3" />
+                        <enumChoice choice="Servo" include="QLNS_v1" />
+                        <enumChoice choice="Turnout" value="2" include="QLNS_v3" />
                     </enumVal>
                 </variable>
-                <variable item="ServoExp" CV="11" mask="XXXXXXVX" default="0" include="Quad-LN_S_v3">
+                <variable item="ServoExp" CV="11" mask="XXXXXXVX" default="0" include="QLNS_v3">
                     <decVal/>
                 </variable>
-                <variable item="ServoExp" CV="11" mask="XXXXXXXX" default="0" include="Quad-LN_S_v1">
+                <variable item="ServoExp" CV="11" mask="XXXXXXXX" default="0" include="QLNS_v1">
                     <decVal/>
                 </variable>
              
-                <variable item="IO Mode" CV="11" mask="XXVVXXXX" default="0" include="Quad-LN_S_v3">
+                <variable item="IO Mode" CV="11" mask="XXVVXXXX" default="0" include="QLNS_v3">
                     <enumVal>
                         <enumChoice choice="Both IO"/>
                         <enumChoice choice="Main IO, Aux Turnout" />
                         <enumChoice choice="Both Turnout" value="3" />
                     </enumVal>
                 </variable>
-                <variable item="ServoMain" CV="11" mask="XXVXXXXX" default="0" include="Quad-LN_S_v3">
+                <variable item="ServoMain" CV="11" mask="XXVXXXXX" default="0" include="QLNS_v3">
                     <decVal/>
                 </variable>
-                <variable item="ServoAux" CV="11" mask="XXXVXXXX" default="0" exclude="Quad-LN_S_v1">
+                <variable item="ServoAux" CV="11" mask="XXXVXXXX" default="0" exclude="QLNS_v1">
                     <decVal/>
                 </variable>
-                <variable item="ServoMain" CV="11" mask="XXXXXXXX" default="0" include="Quad-LN_S_v1">
+                <variable item="ServoMain" CV="11" mask="XXXXXXXX" default="0" include="QLNS_v1">
                     <decVal/>
                 </variable>
-                <variable item="ServoAux" CV="11" mask="XXXXXXXX" default="0" include="Quad-LN_S_v1">
+                <variable item="ServoAux" CV="11" mask="XXXXXXXX" default="0" include="QLNS_v1">
                     <decVal/>
                 </variable>
-                <variable item="Servo16" CV="11" mask="XXVVXXVX" default="0" exclude="Quad-LN_S_v1">
+                <variable item="Servo16" CV="11" mask="XXVVXXVX" default="0" exclude="QLNS_v1">
                     <decVal/>
                 </variable>
-                <variable item="Servo16" CV="11" mask="XXXXXXVX" default="0" include="Quad-LN_S_v1">
+                <variable item="Servo16" CV="11" mask="XXXXXXVX" default="0" include="QLNS_v1">
                     <decVal/>
                 </variable>
-                <variable item="Send Output Off" CV="11" mask="XXXVXXXX" default="1" include="Quad-LN_S_v1">
+                <variable item="Send Output Off" CV="11" mask="XXXVXXXX" default="1" include="QLNS_v1">
                     <enumVal>
                         <enumChoice choice="Disable"/>
                         <enumChoice choice="Enable"/>
                     </enumVal>
                 </variable>
-                <variable item="Local Actions" CV="11" mask="XXVXXXXX" default="1" include="Quad-LN_S_v1">
+                <variable item="Local Actions" CV="11" mask="XXVXXXXX" default="1" include="QLNS_v1">
                     <enumVal>
                         <enumChoice choice="Perform Internally"/>
                         <enumChoice choice="Visible on Loconet"/>
                     </enumVal>
                 </variable>
-                 <variable item="IO Mode" CV="11" mask="XXXXXXXX" default="0" include="Quad-LN_S_v1">
+                 <variable item="IO Mode" CV="11" mask="XXXXXXXX" default="0" include="QLNS_v1">
                     <enumVal>
                         <enumChoice choice="Both IO"/>
                     </enumVal>
                 </variable>
              
-                <variable item="Servo State Memory" CV="11" mask="XXXXXVXX" default="1" include="Quad-LN_S_v1">
+                <variable item="Servo State Memory" CV="11" mask="XXXXXVXX" default="1" include="QLNS_v1">
                     <enumVal>
                         <enumChoice choice="Disable"/>
                         <enumChoice choice="Enable"/>
                     </enumVal>
                 </variable>
-                <variable item="Turnout State Memory" CV="11" mask="XXXXXVXX" default="1" exclude="Quad-LN_S_v1">
+                <variable item="Turnout State Memory" CV="11" mask="XXXXXVXX" default="1" exclude="QLNS_v1">
                     <enumVal>
                         <enumChoice choice="Disable"/>
                         <enumChoice choice="Enable"/>
@@ -153,7 +153,7 @@
                             <enumChoice choice="Inverted"/>
                         </enumVal>
                     </variable>
-                    <variable item="Local Actions" CV="12" mask="XXXXVXXX" default="1" exclude="Quad-LN_S_v1">
+                    <variable item="Local Actions" CV="12" mask="XXXXVXXX" default="1" exclude="QLNS_v1">
                         <enumVal>
                             <enumChoice choice="Perform Internally"/>
                             <enumChoice choice="Visible on Loconet"/>
@@ -277,7 +277,7 @@
                     </variables>
                 </variables>
                 
-                <variable item="Servo Drive" CV="12" mask="XXXXXXVX" default="0" include="Quad-LN_S_v1">
+                <variable item="Servo Drive" CV="12" mask="XXXXXXVX" default="0" include="QLNS_v1">
                     <enumVal>
                         <enumChoice choice="Always On"/>
                         <enumChoice choice="Off when Stopped"/>
@@ -309,10 +309,10 @@
                         <splitVal offset="1" min="1" max="2045" /> 
                     </variable>
 
-                    <variable item="Servo Start Address" CV="2,3" mask="VVVVVVVV XXXXXVVV" default="0" include="Quad-LN_S_v1">
+                    <variable item="Servo Start Address" CV="2,3" mask="VVVVVVVV XXXXXVVV" default="0" include="QLNS_v1">
                         <splitVal offset="1" min="1" max="2045" />
                     </variable>
-                    <variable item="Turnout Start Address" CV="2,3" mask="VVVVVVVV XXXXXVVV" default="0" include="Quad-LN_S_v3">
+                    <variable item="Turnout Start Address" CV="2,3" mask="VVVVVVVV XXXXXVVV" default="0" include="QLNS_v3">
                         <splitVal offset="1" min="1" max="2045" />
                     </variable>
                     <variable item="Main IO Start Address" CV="9,10" mask="VVVVVVVV XXXXVVVV" default="0">
@@ -459,7 +459,7 @@
     </decoder>
 
     <pane> 
-        <name>Quad-LN_S</name>
+        <name>QLNS</name>
         <column>
             <row>
                 <column>
@@ -650,7 +650,7 @@
             <row>
                 <column>
                     <display item="Version ID">
-                        <tooltip>Quad-LN_S</tooltip>
+                        <tooltip>QLNS</tooltip>
                         <label>  Product ID</label>
                     </display>
                 </column>
@@ -696,25 +696,25 @@
                             <value>0</value>
                         </qualifier>
                         <label>
-                            <text>&lt;html&gt;&lt;b&gt;ACTION REQUIRED: The installed FIRMWARE VERSION must be READ from the Quad-LN_S&lt;/b&gt;&lt;/html&gt;  </text>
+                            <text>&lt;html&gt;&lt;b&gt;ACTION REQUIRED: The installed FIRMWARE VERSION must be READ from the QLNS&lt;/b&gt;&lt;/html&gt;  </text>
                         </label>
                         <label>
                             <text>   </text>
                         </label>
                         <label>
-                            <text>Note: the Quad-LN_S Board Address must match the Board Address in this Roster Entry.  See below.  </text>
+                            <text>Note: the QLNS Board Address must match the Board Address in this Roster Entry.  See below.  </text>
                         </label>
                         <label>
                             <text>   </text>
                         </label>
                         <label>
-                            <text>&lt;html&gt;&lt;b&gt;Reading the Quad-LN_S Firmware Version&lt;/b&gt;&lt;/html&gt;   </text>
+                            <text>&lt;html&gt;&lt;b&gt;Reading the QLNS Firmware Version&lt;/b&gt;&lt;/html&gt;   </text>
                         </label>
                         <label>
                             <text>* OPEN this roster entry using "Programming on Main" (Ops Mode Programmer).  </text>
                         </label>
                         <label>
-                            <text>* Go to the Quad-LN_S Tab.  </text>
+                            <text>* Go to the QLNS Tab.  </text>
                         </label>
                         <label>
                             <text>* If you need to change the Board Address in this Roster Entry then Save, Close and Reopen the Roster Entry.  </text>
@@ -729,13 +729,13 @@
                             <text>* SAVE the Roster Entry.  </text>
                         </label>
                         <label>
-                            <text>Note: if JMRI shows Programming Errors while Reading, STOP the Read and confirm that the Quad-LN_S Board Address is programmed properly.  </text>
+                            <text>Note: if JMRI shows Programming Errors while Reading, STOP the Read and confirm that the QLNS Board Address is programmed properly.  </text>
                         </label>
                         <label>
                             <text>   </text>
                         </label>
                         <label>
-                            <text>&lt;html&gt;&lt;b&gt;Programming the Board Address in the Quad-LN_S to match this Roster Entry&lt;/b&gt;&lt;/html&gt; </text>
+                            <text>&lt;html&gt;&lt;b&gt;Programming the Board Address in the QLNS to match this Roster Entry&lt;/b&gt;&lt;/html&gt; </text>
                         </label>
                         <label>
                             <text>* Ensure that there is no loco on your programming track.  </text>
@@ -744,19 +744,19 @@
                             <text>* OPEN this Roster Entry using "On Programming Track" (Service Mode Programmer).  </text>
                         </label>
                         <label>
-                            <text>  (If Quad-LN_S firmware 3.3 or later is installed you can also use "Programming On Main" (Ops Mode Programmer) when setting the board address.)  </text>
+                            <text>  (If QLNS firmware 3.3 or later is installed you can also use "Programming On Main" (Ops Mode Programmer) when setting the board address.)  </text>
                         </label>
                         <label>
-                            <text>* Install the ADDR JUMPER on the Quad-LN_S.  </text>
+                            <text>* Install the ADDR JUMPER on the QLNS.  </text>
                         </label>
                         <label>
-                            <text>* Observe that the LEDs on the Quad-LN_S are flashing.  </text>
+                            <text>* Observe that the LEDs on the QLNS are flashing.  </text>
                         </label>
                         <label>
                             <text>* Go to the CV TAB, then WRITE CV17 and WRITE CV18 in that order.  </text>
                         </label>
                         <label>
-                            <text>* Confirm that the LEDs on the Quad-LN_S have stopped flashing.  </text>
+                            <text>* Confirm that the LEDs on the QLNS have stopped flashing.  </text>
                         </label>
                         <label>
                             <text>* REMOVE the ADDR JUMPER.  </text>
@@ -765,10 +765,10 @@
                             <text>* CLOSE the Roster Entry.  </text>
                         </label>
                         <label>
-                            <text>You are now done using "On Programming Track" (Service Mode Prgrammer) for this Quad-LN_S.  </text>
+                            <text>You are now done using "On Programming Track" (Service Mode Prgrammer) for this QLNS.  </text>
                         </label>
                         <label>
-                            <text>Use "Program On Main" (Ops Mode Programmer) anytime you wish to change settings (other than the Board Address) on this QuadLN_S.  </text>
+                            <text>Use "Program On Main" (Ops Mode Programmer) anytime you wish to change settings (other than the Board Address) on this QLNS.  </text>
                         </label>
                         <label>
                             <text>   </text>
@@ -780,59 +780,59 @@
                             <relation>ge</relation>
                             <value>1</value>
                         </qualifier>
-                        <group include="Quad-LN_S_v3">
+                        <group include="QLNS_v3">
                             <qualifier>
                                 <variableref>Major Version</variableref>
                                 <relation>lt</relation>
                                 <value>3</value>
                             </qualifier>
                             <label>
-                                <text>FIRMWARE VERSION 3.x IS REQUIRED TO USE THE Quad-LN_S_v3 TEMPLATE.</text>
+                                <text>FIRMWARE VERSION 3.x IS REQUIRED TO USE THE QLNS_v3 TEMPLATE.</text>
                             </label>
                             <label>
-                                <text>DO A READ SHEET.  IF THIS MESSAGE IS STILL PRESENT THEN USE THE Quad-LN_S_v1 TEMPLATE OR UPDATE YOUR FIRMWARE.</text>
+                                <text>DO A READ SHEET.  IF THIS MESSAGE IS STILL PRESENT THEN USE THE QLNS_v1 TEMPLATE OR UPDATE YOUR FIRMWARE.</text>
                             </label>
                         </group>
-                        <group include="Quad-LN_S_v3">
+                        <group include="QLNS_v3">
                             <qualifier>
                                 <variableref>Major Version</variableref>
                                 <relation>ge</relation>
                                 <value>4</value>
                             </qualifier>
                             <label>
-                                <text>FIRMWARE VERSION 4.x or LATER REQUIRES USE OF THE Quad-LN_S_v4 TEMPLATE.</text>
+                                <text>FIRMWARE VERSION 4.x or LATER REQUIRES USE OF THE QLNS_v4 TEMPLATE.</text>
                             </label>
                             <label>
-                                <text>DO A READ SHEET.  IF THIS MESSAGE IS STILL PRESENT THEN USE THE Quad-LN_S_v4 TEMPLATE.</text>
+                                <text>DO A READ SHEET.  IF THIS MESSAGE IS STILL PRESENT THEN USE THE QLNS_v4 TEMPLATE.</text>
                             </label>
                         </group>
-                        <group include="Quad-LN_S_v1">
+                        <group include="QLNS_v1">
                             <qualifier>
                                  <variableref>Major Version</variableref>
                                  <relation>eq</relation>
                                  <value>3</value>
                             </qualifier>
                             <label>
-                                <text>FIRMWARE VERSION 3.x REQUIRES USE OF THE Quad-LN_S_v3 TEMPLATE.</text>
+                                <text>FIRMWARE VERSION 3.x REQUIRES USE OF THE QLNS_v3 TEMPLATE.</text>
                             </label>
                             <label>
-                                <text>DO A READ SHEET.  IF THIS MESSAGE IS STILL PRESENT THEN USE THE Quad-LN_S_v3 TEMPLATE.</text>
+                                <text>DO A READ SHEET.  IF THIS MESSAGE IS STILL PRESENT THEN USE THE QLNS_v3 TEMPLATE.</text>
                             </label>
                         </group>
-                        <group include="Quad-LN_S_v1">
+                        <group include="QLNS_v1">
                             <qualifier>
                                  <variableref>Major Version</variableref>
                                  <relation>ge</relation>
                                  <value>4</value>
                             </qualifier>
                             <label>
-                                <text>FIRMWARE VERSION 4.x REQUIRES USE OF THE Quad-LN_S_v4 TEMPLATE.</text>
+                                <text>FIRMWARE VERSION 4.x REQUIRES USE OF THE QLNS_v4 TEMPLATE.</text>
                             </label>
                             <label>
-                                <text>DO A READ SHEET.  IF THIS MESSAGE IS STILL PRESENT THEN USE THE Quad-LN_S_v4 TEMPLATE.</text>
+                                <text>DO A READ SHEET.  IF THIS MESSAGE IS STILL PRESENT THEN USE THE QLNS_v4 TEMPLATE.</text>
                             </label>
                         </group>
-                        <group include="Quad-LN_S_v1">
+                        <group include="QLNS_v1">
                             <qualifier>
                                 <variableref>Major Version</variableref>
                                 <relation>lt</relation>
@@ -848,7 +848,7 @@
                     </group>
                     <label label=" "/>
                     <label>
-                        <text>Decoder Template File Version: 3.05.0</text>
+                        <text>Decoder Template File Version: 3.06.0</text>
                     </label>
                     <label>
                         <text>Decoder Transform File Version: x.xx.x</text>
@@ -984,7 +984,7 @@
         </qualifier>
     </pane>
 
-    <pane include="Quad-LN_S_v3">
+    <pane include="QLNS_v3">
         <name>Group 9</name>
         <!-- Dodeca version -->
         <qualifier>
@@ -994,7 +994,7 @@
         </qualifier>
     </pane>
    
-    <pane include="Quad-LN_S_v3">
+    <pane include="QLNS_v3">
         <name>Group 10</name>
         <!-- Dodeca version -->
         <qualifier>
@@ -1004,7 +1004,7 @@
         </qualifier>
     </pane>
    
-    <pane include="Quad-LN_S_v3">
+    <pane include="QLNS_v3">
         <name>Group 11</name>
         <!-- Dodeca version -->
         <qualifier>
@@ -1014,7 +1014,7 @@
         </qualifier>
     </pane>
    
-    <pane include="Quad-LN_S_v3">
+    <pane include="QLNS_v3">
         <name>Group 12</name>
         <!-- Dodeca version -->
         <qualifier>
@@ -1024,7 +1024,7 @@
         </qualifier>
     </pane>
    
-    <pane include="Quad-LN_S_v3">
+    <pane include="QLNS_v3">
         <name>Group 13</name>
         <!-- Hex version -->
         <qualifier>
@@ -1034,7 +1034,7 @@
         </qualifier>
     </pane>
    
-    <pane include="Quad-LN_S_v3">
+    <pane include="QLNS_v3">
         <name>Group 14</name>
         <!-- Hex version -->
         <qualifier>
@@ -1044,7 +1044,7 @@
         </qualifier>
     </pane>
    
-    <pane include="Quad-LN_S_v3">
+    <pane include="QLNS_v3">
         <name>Group 15</name>
         <!-- Hex version -->
         <qualifier>
@@ -1054,7 +1054,7 @@
         </qualifier>
     </pane>
    
-    <pane include="Quad-LN_S_v3">
+    <pane include="QLNS_v3">
         <name>Group 16</name>
         <!-- Hex version -->
         <qualifier>

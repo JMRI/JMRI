@@ -270,6 +270,10 @@ signJarMember $tmpoutdir/JMRI/lib/jython-standalone-2.7.4.jar jni/Darwin/libjffi
 signJarMember $tmpoutdir/JMRI/lib/darklaf-macos-3.0.2.jar com/github/weisj/darklaf/platform/darklaf-macos/libdarklaf-macos-x86-64.dylib
 signJarMember $tmpoutdir/JMRI/lib/darklaf-macos-3.0.2.jar com/github/weisj/darklaf/platform/darklaf-macos/libdarklaf-macos-arm64.dylib
 
+# added 2026-12-31 for FlatLaf
+signJarMember $tmpoutdir/JMRI/lib/flatlaf-3.8.jar com/formdev/flatlaf/natives/libflatlaf-macos-x86_64.dylib
+signJarMember $tmpoutdir/JMRI/lib/flatlaf-3.8.jar com/formdev/flatlaf/natives/libflatlaf-macos-arm64.dylib
+
 # add an Applications icon
 $SUDO ln -s /Applications "$tmpoutdir"
 
