@@ -40,6 +40,12 @@ public class SpecificMessage extends SerialMessage {
         super(m, l);
     }
 
+    @Override
+    public boolean replyExpected() {
+        // The simulator consumes commands without sending replies.
+        return false;
+    }
+
     boolean interlocked = false;
 
     @Override
