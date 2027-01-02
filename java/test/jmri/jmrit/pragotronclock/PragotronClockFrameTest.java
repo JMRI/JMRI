@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import jmri.util.JUnitAppender;
 import jmri.util.JUnitUtil;
 import jmri.util.ThreadingUtil;
 import jmri.util.junit.annotations.DisabledIfHeadless;
+import jmri.util.swing.JemmyUtil;
 
 import org.junit.jupiter.api.*;
 import org.netbeans.jemmy.operators.JButtonOperator;
@@ -17,7 +19,7 @@ import org.netbeans.jemmy.operators.JFrameOperator;
  *
  * @author Petr Sidlo Copyright (C) 2019
  *
- * Based on NixieClockFrameTest by Paul Bender 
+ * Based on NixieClockFrameTest by Paul Bender
  */
 @DisabledIfHeadless
 public class PragotronClockFrameTest extends jmri.util.JmriJFrameTestBase {
@@ -45,7 +47,7 @@ public class PragotronClockFrameTest extends jmri.util.JmriJFrameTestBase {
            "button back to run text");
 
     }
-    
+
     /**
      * Tests button is displayed and starts / stops clock.
      */
@@ -61,22 +63,42 @@ public class PragotronClockFrameTest extends jmri.util.JmriJFrameTestBase {
             assertNotNull(frame);
         }
     }
-    
+
+    /**
+     * Tests the user is told when the clock can't start or stop.
+     */
+    @Test
+    public void testButtonRefused(){
+
+        ThreadingUtil.runOnGUI( () -> frame.setVisible(true));
+        // the computer clock can't stop
+        JUnitUtil.useComputerTimeProvider();
+
+        JFrameOperator jfo = new JFrameOperator( frame);
+        Thread dialog = JemmyUtil.createModalDialogOperatorThread(Bundle.getMessage("ErrorTitle"), Bundle.getMessage("ButtonOK"));
+        new JButtonOperator(jfo).doClick();
+        JUnitUtil.waitThreadTerminated(dialog);
+        JUnitAppender.assertWarnMessageStartsWith("Unable to start or stop the clock:");
+        assertTrue( new JButtonOperator(jfo,Bundle.getMessage("ButtonPauseClock")).isEnabled(),
+            "button matches the running clock");
+
+    }
+
     @Test
     public void testNoButton(){
 
         frame.dispose();
         clock.setShowStopButton(false);
-        
+
         java.util.Calendar cal = new java.util.GregorianCalendar();
         cal.set(2020, 5, 4, 13, 33, 00); // 02:00:00
         clock.setTime(cal.getTime());
-        
+
         frame = new PragotronClockFrame();
         frame.setVisible(true);
         new org.netbeans.jemmy.QueueTool().waitEmpty();
         assertNotNull(frame);
-        
+
     }
 
     @Test
@@ -85,9 +107,9 @@ public class PragotronClockFrameTest extends jmri.util.JmriJFrameTestBase {
         frame.dispose();
         assertEquals( 0, clock.getMinuteChangeListeners().length, "0 listener when clock disposed");
     }
-    
+
     private jmri.Timebase clock;
-    
+
     /**
      * Clock started paused.
      */
@@ -96,6 +118,7 @@ public class PragotronClockFrameTest extends jmri.util.JmriJFrameTestBase {
     public void setUp() {
         JUnitUtil.setUp();
         JUnitUtil.resetProfileManager();
+        JUnitUtil.initTimeProviderManager();
 
         // force time, not running
         clock = jmri.InstanceManager.getDefault(jmri.Timebase.class);

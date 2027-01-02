@@ -781,13 +781,13 @@ public class DefaultConditional extends AbstractNamedBean
                         conditionalExecute.runScript(action, getActionString(action), actionCount);
                         break;
                     case SET_FAST_CLOCK_TIME:
-                        conditionalExecute.setFastClockTime(action, actionCount);
+                        conditionalExecute.setFastClockTime(action, actionCount, errorList);
                         break;
                     case START_FAST_CLOCK:
-                        conditionalExecute.startFastClock(actionCount);
+                        conditionalExecute.startFastClock(actionCount, errorList);
                         break;
                     case STOP_FAST_CLOCK:
-                        conditionalExecute.stopFastClock(actionCount);
+                        conditionalExecute.stopFastClock(actionCount, errorList);
                         break;
                     case CONTROL_AUDIO:
                         conditionalExecute.controlAudio(action, devName);
